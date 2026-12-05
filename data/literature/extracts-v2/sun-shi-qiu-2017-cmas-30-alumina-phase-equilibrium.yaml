@@ -1,0 +1,5404 @@
+schema_version: battery_observations.v2.1
+sources:
+- data/literature/extracts/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium.yaml
+observations:
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S1_L_CaO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S1
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: CaO
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '50.00'
+        - - SiO2
+          - '15.00'
+        - - MgO
+          - '4.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: value
+      value: melt
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '50.34'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices:
+  - Linked Table 1 initial composition sums to 99.00 mass% as printed; source value is preserved without normalization.
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S1, dark gray, L
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S1, dark gray, L
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, dark gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, dark gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '50.00'
+          - - SiO2
+            - '15.00'
+          - - MgO
+            - '4.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S1
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S1
+    phase_as_printed: L
+    contrast_as_printed: dark gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S1
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+    starting_composition_total_note: Table 1 S1 values sum to 99.00 mass% as printed; not normalized.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S1_L_SiO2
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S1
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '50.00'
+        - - SiO2
+          - '15.00'
+        - - MgO
+          - '4.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: value
+      value: melt
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '13.99'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices:
+  - Linked Table 1 initial composition sums to 99.00 mass% as printed; source value is preserved without normalization.
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S1, dark gray, L
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S1, dark gray, L
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, dark gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, dark gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '50.00'
+          - - SiO2
+            - '15.00'
+          - - MgO
+            - '4.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S1
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S1
+    phase_as_printed: L
+    contrast_as_printed: dark gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S1
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+    starting_composition_total_note: Table 1 S1 values sum to 99.00 mass% as printed; not normalized.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S1_L_MgO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S1
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: MgO
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '50.00'
+        - - SiO2
+          - '15.00'
+        - - MgO
+          - '4.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: value
+      value: melt
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '4.53'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices:
+  - Linked Table 1 initial composition sums to 99.00 mass% as printed; source value is preserved without normalization.
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S1, dark gray, L
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S1, dark gray, L
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, dark gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, dark gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '50.00'
+          - - SiO2
+            - '15.00'
+          - - MgO
+            - '4.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S1
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S1
+    phase_as_printed: L
+    contrast_as_printed: dark gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S1
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+    starting_composition_total_note: Table 1 S1 values sum to 99.00 mass% as printed; not normalized.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S1_L_Al2O3
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S1
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: Al2O3
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '50.00'
+        - - SiO2
+          - '15.00'
+        - - MgO
+          - '4.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: value
+      value: melt
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '31.14'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices:
+  - Linked Table 1 initial composition sums to 99.00 mass% as printed; source value is preserved without normalization.
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S1, dark gray, L
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S1, dark gray, L
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, dark gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, dark gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '50.00'
+          - - SiO2
+            - '15.00'
+          - - MgO
+            - '4.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S1
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S1
+    phase_as_printed: L
+    contrast_as_printed: dark gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S1
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+    starting_composition_total_note: Table 1 S1 values sum to 99.00 mass% as printed; not normalized.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S1_2CaO_SiO2_CaO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S1
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: CaO
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '50.00'
+        - - SiO2
+          - '15.00'
+        - - MgO
+          - '4.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '64.23'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices:
+  - Linked Table 1 initial composition sums to 99.00 mass% as printed; source value is preserved without normalization.
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S1, light gray, 2CaO·SiO2
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S1, light gray, 2CaO·SiO2
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature
+          1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, light gray, 2CaO·SiO2
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, light gray, 2CaO·SiO2
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '50.00'
+          - - SiO2
+            - '15.00'
+          - - MgO
+            - '4.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S1
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S1
+    phase_as_printed: 2CaO·SiO2
+    contrast_as_printed: light gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S1
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+    starting_composition_total_note: Table 1 S1 values sum to 99.00 mass% as printed; not normalized.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S1_2CaO_SiO2_SiO2
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S1
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '50.00'
+        - - SiO2
+          - '15.00'
+        - - MgO
+          - '4.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '35.03'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices:
+  - Linked Table 1 initial composition sums to 99.00 mass% as printed; source value is preserved without normalization.
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S1, light gray, 2CaO·SiO2
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S1, light gray, 2CaO·SiO2
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature
+          1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, light gray, 2CaO·SiO2
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, light gray, 2CaO·SiO2
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '50.00'
+          - - SiO2
+            - '15.00'
+          - - MgO
+            - '4.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S1
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S1
+    phase_as_printed: 2CaO·SiO2
+    contrast_as_printed: light gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S1
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+    starting_composition_total_note: Table 1 S1 values sum to 99.00 mass% as printed; not normalized.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S1_2CaO_SiO2_MgO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S1
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: MgO
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '50.00'
+        - - SiO2
+          - '15.00'
+        - - MgO
+          - '4.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '0.31'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices:
+  - Linked Table 1 initial composition sums to 99.00 mass% as printed; source value is preserved without normalization.
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S1, light gray, 2CaO·SiO2
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S1, light gray, 2CaO·SiO2
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature
+          1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, light gray, 2CaO·SiO2
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, light gray, 2CaO·SiO2
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '50.00'
+          - - SiO2
+            - '15.00'
+          - - MgO
+            - '4.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S1
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S1
+    phase_as_printed: 2CaO·SiO2
+    contrast_as_printed: light gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S1
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+    starting_composition_total_note: Table 1 S1 values sum to 99.00 mass% as printed; not normalized.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S1_2CaO_SiO2_Al2O3
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S1
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: Al2O3
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '50.00'
+        - - SiO2
+          - '15.00'
+        - - MgO
+          - '4.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '0.43'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices:
+  - Linked Table 1 initial composition sums to 99.00 mass% as printed; source value is preserved without normalization.
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S1, light gray, 2CaO·SiO2
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S1, light gray, 2CaO·SiO2
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature
+          1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, light gray, 2CaO·SiO2
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S1, light gray, 2CaO·SiO2
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S1, contrast light gray, phase label 2CaO·SiO2; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '50.00'
+          - - SiO2
+            - '15.00'
+          - - MgO
+            - '4.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S1
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S1
+    phase_as_printed: 2CaO·SiO2
+    contrast_as_printed: light gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S1
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+    starting_composition_total_note: Table 1 S1 values sum to 99.00 mass% as printed; not normalized.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S2_L_CaO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S2
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: CaO
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '57.00'
+        - - SiO2
+          - '7.00'
+        - - MgO
+          - '6.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: value
+      value: melt
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '54.65'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S2, light gray, L
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S2, light gray, L
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '57.00'
+          - - SiO2
+            - '7.00'
+          - - MgO
+            - '6.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S2
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S2
+    phase_as_printed: L
+    contrast_as_printed: light gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S2
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S2_L_SiO2
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S2
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '57.00'
+        - - SiO2
+          - '7.00'
+        - - MgO
+          - '6.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: value
+      value: melt
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '7.85'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S2, light gray, L
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S2, light gray, L
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '57.00'
+          - - SiO2
+            - '7.00'
+          - - MgO
+            - '6.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S2
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S2
+    phase_as_printed: L
+    contrast_as_printed: light gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S2
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S2_L_MgO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S2
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: MgO
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '57.00'
+        - - SiO2
+          - '7.00'
+        - - MgO
+          - '6.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: value
+      value: melt
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '6.52'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S2, light gray, L
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S2, light gray, L
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '57.00'
+          - - SiO2
+            - '7.00'
+          - - MgO
+            - '6.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S2
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S2
+    phase_as_printed: L
+    contrast_as_printed: light gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S2
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S2_L_Al2O3
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S2
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: Al2O3
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '57.00'
+        - - SiO2
+          - '7.00'
+        - - MgO
+          - '6.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: value
+      value: melt
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '30.98'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S2, light gray, L
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S2, light gray, L
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '57.00'
+          - - SiO2
+            - '7.00'
+          - - MgO
+            - '6.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S2
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S2
+    phase_as_printed: L
+    contrast_as_printed: light gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S2
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S2_CaO_CaO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S2
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: CaO
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '57.00'
+        - - SiO2
+          - '7.00'
+        - - MgO
+          - '6.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '98.50'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S2, ellipse shape, CaO
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S2, ellipse shape, CaO
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '57.00'
+          - - SiO2
+            - '7.00'
+          - - MgO
+            - '6.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S2
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S2
+    phase_as_printed: CaO
+    contrast_as_printed: ellipse shape
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S2
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S2_CaO_SiO2
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S2
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '57.00'
+        - - SiO2
+          - '7.00'
+        - - MgO
+          - '6.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '0.12'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S2, ellipse shape, CaO
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S2, ellipse shape, CaO
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '57.00'
+          - - SiO2
+            - '7.00'
+          - - MgO
+            - '6.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S2
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S2
+    phase_as_printed: CaO
+    contrast_as_printed: ellipse shape
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S2
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S2_CaO_MgO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S2
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: MgO
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '57.00'
+        - - SiO2
+          - '7.00'
+        - - MgO
+          - '6.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '1.21'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S2, ellipse shape, CaO
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S2, ellipse shape, CaO
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '57.00'
+          - - SiO2
+            - '7.00'
+          - - MgO
+            - '6.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S2
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S2
+    phase_as_printed: CaO
+    contrast_as_printed: ellipse shape
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S2
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S2_CaO_Al2O3
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S2
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: Al2O3
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '57.00'
+        - - SiO2
+          - '7.00'
+        - - MgO
+          - '6.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '0.17'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S2, ellipse shape, CaO
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S2, ellipse shape, CaO
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S2, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S2, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '57.00'
+          - - SiO2
+            - '7.00'
+          - - MgO
+            - '6.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S2
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S2
+    phase_as_printed: CaO
+    contrast_as_printed: ellipse shape
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S2
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S3_L_CaO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: CaO
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '55.00'
+        - - SiO2
+          - '5.00'
+        - - MgO
+          - '10.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: value
+      value: melt
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '52.12'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S3, light gray, L
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S3, light gray, L
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '55.00'
+          - - SiO2
+            - '5.00'
+          - - MgO
+            - '10.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S3
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S3
+    phase_as_printed: L
+    contrast_as_printed: light gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S3
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S3_L_SiO2
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '55.00'
+        - - SiO2
+          - '5.00'
+        - - MgO
+          - '10.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: value
+      value: melt
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '8.74'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S3, light gray, L
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S3, light gray, L
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '55.00'
+          - - SiO2
+            - '5.00'
+          - - MgO
+            - '10.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S3
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S3
+    phase_as_printed: L
+    contrast_as_printed: light gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S3
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S3_L_MgO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: MgO
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '55.00'
+        - - SiO2
+          - '5.00'
+        - - MgO
+          - '10.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: value
+      value: melt
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '7.74'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S3, light gray, L
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S3, light gray, L
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '55.00'
+          - - SiO2
+            - '5.00'
+          - - MgO
+            - '10.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S3
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S3
+    phase_as_printed: L
+    contrast_as_printed: light gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S3
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S3_L_Al2O3
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: Al2O3
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '55.00'
+        - - SiO2
+          - '5.00'
+        - - MgO
+          - '10.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: value
+      value: melt
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '31.41'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S3, light gray, L
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S3, light gray, L
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, light gray, L
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast light gray, phase label L; reported equilibration temperature 1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '55.00'
+          - - SiO2
+            - '5.00'
+          - - MgO
+            - '10.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S3
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S3
+    phase_as_printed: L
+    contrast_as_printed: light gray
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S3
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S3_CaO_CaO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: CaO
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '55.00'
+        - - SiO2
+          - '5.00'
+        - - MgO
+          - '10.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '98.79'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S3, ellipse shape, CaO
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S3, ellipse shape, CaO
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '55.00'
+          - - SiO2
+            - '5.00'
+          - - MgO
+            - '10.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S3
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S3
+    phase_as_printed: CaO
+    contrast_as_printed: ellipse shape
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S3
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S3_CaO_SiO2
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '55.00'
+        - - SiO2
+          - '5.00'
+        - - MgO
+          - '10.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '0.19'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S3, ellipse shape, CaO
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S3, ellipse shape, CaO
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '55.00'
+          - - SiO2
+            - '5.00'
+          - - MgO
+            - '10.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S3
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S3
+    phase_as_printed: CaO
+    contrast_as_printed: ellipse shape
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S3
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S3_CaO_MgO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: MgO
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '55.00'
+        - - SiO2
+          - '5.00'
+        - - MgO
+          - '10.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '0.87'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S3, ellipse shape, CaO
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S3, ellipse shape, CaO
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '55.00'
+          - - SiO2
+            - '5.00'
+          - - MgO
+            - '10.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S3
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S3
+    phase_as_printed: CaO
+    contrast_as_printed: ellipse shape
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S3
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S3_CaO_Al2O3
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: Al2O3
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '55.00'
+        - - SiO2
+          - '5.00'
+        - - MgO
+          - '10.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '0.15'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S3, ellipse shape, CaO
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S3, ellipse shape, CaO
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, ellipse shape, CaO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast ellipse shape, phase label CaO; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '55.00'
+          - - SiO2
+            - '5.00'
+          - - MgO
+            - '10.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S3
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S3
+    phase_as_printed: CaO
+    contrast_as_printed: ellipse shape
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S3
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S3_MgO_CaO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: CaO
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '55.00'
+        - - SiO2
+          - '5.00'
+        - - MgO
+          - '10.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '1.14'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S3, polygon phase, MgO
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S3, polygon phase, MgO
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, polygon phase, MgO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, polygon phase, MgO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '55.00'
+          - - SiO2
+            - '5.00'
+          - - MgO
+            - '10.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S3
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S3
+    phase_as_printed: MgO
+    contrast_as_printed: polygon phase
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S3
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S3_MgO_SiO2
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '55.00'
+        - - SiO2
+          - '5.00'
+        - - MgO
+          - '10.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '0.21'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S3, polygon phase, MgO
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S3, polygon phase, MgO
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, polygon phase, MgO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, polygon phase, MgO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '55.00'
+          - - SiO2
+            - '5.00'
+          - - MgO
+            - '10.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S3
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S3
+    phase_as_printed: MgO
+    contrast_as_printed: polygon phase
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S3
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S3_MgO_MgO
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: MgO
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '55.00'
+        - - SiO2
+          - '5.00'
+        - - MgO
+          - '10.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '98.39'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S3, polygon phase, MgO
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S3, polygon phase, MgO
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, polygon phase, MgO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, polygon phase, MgO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '55.00'
+          - - SiO2
+            - '5.00'
+          - - MgO
+            - '10.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S3
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S3
+    phase_as_printed: MgO
+    contrast_as_printed: polygon phase
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S3
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
+- observation_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::table_2_S3_MgO_Al2O3
+  experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  identity:
+    quantity:
+      tag: value
+      value: equilibrium_phase_composition
+    species:
+      formula: Al2O3
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: The table does not specify a polymorph for the solid phase.
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: wt_percent
+    per:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use per
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reference_state
+    reservoir:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_mass_percent
+        components:
+        - - CaO
+          - '55.00'
+        - - SiO2
+          - '5.00'
+        - - MgO
+          - '10.00'
+        - - Al2O3
+          - '30.00'
+        amount_basis: mass_percent
+    fO2_Pa:
+      tag: unknown
+      reason: No oxygen fugacity or partial pressure is stated.
+    total_pressure_Pa:
+      tag: unknown
+      reason: Total pressure is not stated.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use wall
+    phase_role:
+      tag: unknown
+      reason: The phase is crystalline; no crystal role token is available.
+    counter_phase_role:
+      tag: not_applicable
+      reason: profile equilibrium_phase_composition does not use counter_phase_role
+  value:
+    kind: point
+    point: '0.26'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: pending
+    reason: No observation admission status is stated in the source.
+  notices: []
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    row: S3, polygon phase, MgO
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature 1500°C.
+  read_from: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 4
+        published_page: 1261
+        pdf_page_index: 3
+        table: '2'
+        row: S3, polygon phase, MgO
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature 1500°C.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, polygon phase, MgO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature
+                1500°C.
+        - - offset
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 4
+              published_page: 1261
+              pdf_page_index: 3
+              table: '2'
+              row: S3, polygon phase, MgO
+              source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+              source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+              note: Table 2, sample S3, contrast polygon phase, phase label MgO; reported equilibration temperature
+                1500°C.
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_mass_percent
+          components:
+          - - CaO
+            - '55.00'
+          - - SiO2
+            - '5.00'
+          - - MgO
+            - '10.00'
+          - - Al2O3
+            - '30.00'
+          amount_basis: mass_percent
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        row: S3
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+        source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+        note: Table 1, initial composition row.
+  provenance:
+    sample_id_as_printed: S3
+    phase_as_printed: MgO
+    contrast_as_printed: polygon phase
+    composition_basis_as_published: mass %
+    initial_recipe_locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: '1'
+      row: S3
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+      source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+      note: Table 1, initial composition row.
