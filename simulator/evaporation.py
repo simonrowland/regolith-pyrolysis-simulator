@@ -7217,6 +7217,18 @@ class EvaporationMixin:
                 )
                 if pressure > 0.0
             }
+            # Same known-zero oxygen partial as the hourly condenser
+            # setup. This fallback is the configure that runs when the
+            # hour has not already stored one.
+            from simulator.overhead import (
+                OverheadGasModel,
+                _retain_known_zero_condenser_oxygen_mbar,
+            )
+            _retain_known_zero_condenser_oxygen_mbar(
+                surface_partials_mbar,
+                self.melt,
+                OverheadGasModel.surface_cover_partials_Pa(self.melt),
+            )
             # Same split as the hourly condenser setup. The surface
             # partials are the species inlet only. The chamber total,
             # max(transport pressure, sum of partials), is what Knudsen

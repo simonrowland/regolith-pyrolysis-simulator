@@ -1040,21 +1040,27 @@ def _duct_wall_oxygen_partial_Pa(
 ) -> float | None:
     """Commanded wall pO2 for the duct walk, in pascals.
 
-    Derivation. The cover map keeps a partial only when it is
-    strictly positive, so ``cover.get("O2")`` is None both when the
-    commanded cover is 0.0 Pa and when no oxygen partial was given.
-    The crown face and the liner do not share that collapse, and
-    neither does this walk.
+    Derivation. The crown, the liner, and this walk do not share one
+    pO2. The crown face uses ``melt.pO2_mbar or 0.0``, times
+    100 Pa/mbar, plus ``q_O2 / C_vent`` (at most about 1e-12 Pa).
+    ``None`` becomes 0.0 on the crown. The liner reads the condenser
+    stream map, and a missing ``O2`` key there is unavailable. This
+    walk uses the commanded setpoint. An explicit cover ``O2``
+    entry, including 0.0 Pa, is that partial. Otherwise a finite
+    nonnegative ``melt.pO2_mbar``, including 0.0, is the setpoint,
+    converted by the same mbar × 100 = Pa factor
+    ``surface_cover_partials_Pa`` uses. A missing or non-numeric
+    setpoint stays unavailable. It is not coerced to 0.0, and this
+    duct does not add the crown vent drop.
 
-    Known value. A finite nonnegative ``melt.pO2_mbar``, including
-    0.0, is the commanded cover. The crown converts it by
-    mbar × 100 = Pa, the same factor ``surface_cover_partials_Pa``
-    uses, and the exact-zero wall limit runs only at
-    ``wall_pO2_Pa == 0.0``. An explicit cover ``O2`` entry, including
-    0.0, is that partial and is used as given. The crown face also
-    adds ``q_O2 / C_vent``, at most about 1e-12 Pa; this duct sink
-    does not. Co-evolved oxygen at the wall is b-588 and is not
-    this number.
+    The cover builder keeps a partial only when it is strictly
+    positive, so ``cover.get("O2")`` is None both for a commanded
+    0.0 and when no oxygen partial was given. This walk does not
+    use that collapse. A known 0.0 is written onto the condenser
+    stream as an explicit ``O2: 0.0`` before ``route()``, so the
+    liner's release limit is the walk's zero. The exact-zero wall
+    limit inside this walk runs only at ``wall_pO2_Pa == 0.0``.
+    Co-evolved oxygen at the wall is b-588 and is not this number.
 
     Unavailable. ``None`` is not coerced to 0.0. A missing setpoint
     or a non-numeric one is unavailable. A negative or non-finite
@@ -1105,6 +1111,30 @@ def _duct_wall_oxygen_partial_Pa(
     return commanded_mbar * 100.0
 
 
+def _retain_known_zero_condenser_oxygen_mbar(
+    partials_mbar: dict[str, float],
+    melt: MeltState,
+    cover_partials_Pa: Mapping[str, float],
+) -> None:
+    """Put a commanded wall pO2 of exactly 0.0 on the condenser map.
+
+    The surface-balance filter drops a non-positive partial, and
+    ``wall_pO2_known`` is true only when ``O2`` is a key of the
+    stream. Without the key the liner treats the wall pO2 as
+    unavailable and a release species stays in the gas. An explicit
+    ``O2: 0.0`` mbar is the zero ``_duct_wall_oxygen_partial_Pa``
+    returned. It adds nothing to the partial sum. A missing setpoint
+    stays absent. A key the balance already stored is left as
+    computed. The crown vent drop is not added.
+    """
+
+    if "O2" in partials_mbar:
+        return
+    wall_pa = _duct_wall_oxygen_partial_Pa(melt, cover_partials_Pa)
+    if wall_pa == 0.0:
+        partials_mbar["O2"] = 0.0
+
+
 def _duct_first_capturing_sink_pa(
     species: str,
     equilibrium_Pa: float,
@@ -1150,11 +1180,14 @@ def _duct_first_capturing_sink_pa(
     would pick the hot duct. The stage-1 result is the band below
     that Psat. 1500 C is the melt hour, not a stage temperature.
 
-    Oxide wall laws. The walk is given the same wall pO2 the liner
-    and the crown face use for this hour. A known 0.0 stays 0.0,
-    including a cover the builder dropped because it was not
-    positive. That value calls the crown's existing exact-zero
-    limit inside ``_crown_species_sink_pa``. A release
+    Oxide wall laws. The crown, the liner, and this walk do not
+    share one pO2. The crown uses ``melt.pO2_mbar or 0.0`` plus
+    ``q_O2 / C_vent``. The liner reads the condenser stream map,
+    and a missing key is unavailable. This walk uses the commanded
+    setpoint, and a missing setpoint stays unavailable. A known
+    0.0 stays 0.0, including a cover the builder dropped because
+    it was not positive. That value calls the crown's existing
+    exact-zero limit inside ``_crown_species_sink_pa``. A release
     (nu_O2 < 0) is full capture at ``sys.float_info.min`` and the
     short-circuit's rows are returned for the hour as
     ``crown_wall_pO2_zero_limit``. A consume-only route is no

@@ -2724,6 +2724,110 @@ def test_na_partial_below_collector_psat_books_off_the_designated_stage():
     )
 
 
+def test_c0_known_zero_wall_po2_books_cro2_off_the_gas():
+    """A commanded wall pO2 of 0.0 is on the condenser map before route.
+
+    The cover builder drops that zero. The walk still captures CrO2
+    at stage_0_hot_duct. Stage 0 has no capture surface, so the
+    router's saturation test books the release on the hot-duct liner.
+    The overhead residual of that capture is zero and the route mass
+    closes. An unavailable setpoint does not insert the key. A
+    partial the balance already stored is not replaced by 0.0.
+    """
+
+    from simulator.condensation_routing import pipe_segment_name
+
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    sim.melt.campaign = CampaignPhase.C0
+    sim.melt.atmosphere = Atmosphere.ARGON_FLOW
+    sim.melt.background_gas_species = "Ar"
+    sim.melt.pO2_mbar = 0.0
+    sim.melt.p_total_mbar = 0.2
+    sim.melt.temperature_C = 1500.0
+    equilibrium_Pa = 1.0
+    state, cover = _duct_backpressure(
+        sim, "CrO2", equilibrium_Pa=equilibrium_Pa,
+    )
+    assert "O2" not in cover
+    assert state["sink_pressures_Pa"]["CrO2"] == sys.float_info.min
+    assert state["sink_stage_differs_from_designated"] == [{
+        "species": "CrO2",
+        "designated_stage_key": "stage_2_cr_oxide_harvest",
+        "chosen_stage_key": "stage_0_hot_duct",
+    }]
+
+    partial_Pa = 1.0
+    inlet_kg_hr = 1.0e-4
+    sim._surface_backpressure_vector_for_committed_flux = (
+        lambda _flux: {"CrO2": partial_Pa}
+    )
+    headspace_before = dict(sim._melt_headspace_composition_mbar)
+    sim._configure_condensation_operating_conditions(
+        EvaporationFlux(
+            species_kg_hr={"CrO2": inlet_kg_hr},
+            total_kg_hr=inlet_kg_hr,
+        )
+    )
+    condenser = sim.condensation_model.species_partial_pressures_mbar
+    assert condenser["O2"] == 0.0
+    assert condenser["CrO2"] == pytest.approx(partial_Pa / 100.0)
+    assert sum(condenser.values()) == pytest.approx(condenser["CrO2"])
+    assert sim._melt_headspace_composition_mbar == headspace_before
+    assert "O2" not in sim.overhead_model.surface_cover_partials_Pa(sim.melt)
+
+    result = sim.condensation_model.route(
+        EvaporationFlux(
+            species_kg_hr={"CrO2": inlet_kg_hr},
+            total_kg_hr=inlet_kg_hr,
+        ),
+        sim.melt,
+    )
+    condensed, wall, remaining, retained = _route_mass_kg(result, "CrO2")
+    assert condensed + wall + remaining + retained == pytest.approx(
+        inlet_kg_hr, rel=0.0, abs=1.0e-12,
+    )
+    assert remaining == pytest.approx(0.0, abs=1.0e-12)
+    assert retained == pytest.approx(0.0, abs=1.0e-12)
+    assert condensed == pytest.approx(0.0, abs=1.0e-12)
+    segment = pipe_segment_name(0, 1)
+    assert segment == "stage_0_to_stage_1"
+    assert result.wall_deposit_by_segment_species[segment]["CrO2"] == (
+        pytest.approx(inlet_kg_hr, abs=1.0e-12)
+    )
+    assert wall == pytest.approx(inlet_kg_hr, abs=1.0e-12)
+    account = f"process.wall_deposit_segment_{segment}"
+    assert result.wall_deposit_account_fractions_by_species["CrO2"] == {
+        account: pytest.approx(1.0),
+    }
+    assert result.condensed_by_stage_species.get(
+        "stage_0_hot_duct", {},
+    ).get("CrO2", 0.0) == 0.0
+
+    sim.melt.pO2_mbar = None
+    sim._configure_condensation_operating_conditions(
+        EvaporationFlux(
+            species_kg_hr={"CrO2": inlet_kg_hr},
+            total_kg_hr=inlet_kg_hr,
+        )
+    )
+    assert "O2" not in sim.condensation_model.species_partial_pressures_mbar
+
+    sim.melt.pO2_mbar = 0.0
+    stored_o2_Pa = 5.0
+    sim._surface_backpressure_vector_for_committed_flux = (
+        lambda _flux: {"CrO2": partial_Pa, "O2": stored_o2_Pa}
+    )
+    sim._configure_condensation_operating_conditions(
+        EvaporationFlux(
+            species_kg_hr={"CrO2": inlet_kg_hr},
+            total_kg_hr=inlet_kg_hr,
+        )
+    )
+    assert sim.condensation_model.species_partial_pressures_mbar[
+        "O2"
+    ] == pytest.approx(stored_o2_Pa / 100.0)
+
+
 def test_c4_na_backpressure_closes_in_same_step():
     from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
 

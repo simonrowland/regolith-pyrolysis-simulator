@@ -4023,9 +4023,26 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             for species, pressure in surface_partials_Pa.items()
             if float(pressure) > 0.0 or str(species) in condensable_flux_species
         }
-        # Two quantities. surface_partials_mbar is the same-step
-        # surface-balance vector: condenser species inlet, and the only
-        # map copied into the headspace the next tick's P_bulk reads.
+        # The filter drops a commanded wall pO2 of 0.0. The duct walk
+        # still treats that zero as known. Put it back on this map so
+        # the liner and the stage take the same release limit. 0.0
+        # adds nothing to the sum below. Unavailable stays absent. A
+        # key the balance already stored is not replaced. The headspace
+        # is copied later from the balance vector and still drops
+        # non-positive pressures. The crown vent drop is not added.
+        from simulator.overhead import (
+            OverheadGasModel,
+            _retain_known_zero_condenser_oxygen_mbar,
+        )
+        _retain_known_zero_condenser_oxygen_mbar(
+            surface_partials_mbar,
+            self.melt,
+            OverheadGasModel.surface_cover_partials_Pa(self.melt),
+        )
+        # Two quantities. surface_partials_mbar is the condenser
+        # species inlet for this step. The next tick's headspace is
+        # built later from the balance vector, and that copy drops
+        # non-positive pressures, so an O2 key of 0.0 stays off it.
         # overhead_pressure_mbar is the chamber total: Knudsen number,
         # regime, conductance, and the condenser operating pressure
         # (wall total_pressure_pa). Dalton requires P_total >= sum(p_i).
