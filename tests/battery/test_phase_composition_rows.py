@@ -29,6 +29,7 @@ from simulator.battery.enums import (
     QUANTITY_UNITS,
     AmountBasis,
     Authority,
+    BenchIdentityBasis,
     Engine,
     EvidenceClass,
     ExecutionState,
@@ -50,25 +51,33 @@ from simulator.battery.enums import (
 from simulator.battery.identity import Identity, ValenceBasis, celsius_to_kelvin, profile_for
 from simulator.battery.migrate import REPO_ROOT, is_engine_map_oxide_key, migrate
 from simulator.battery.records import (
+    Bench,
+    BenchIdentity,
     Composition,
     Derivation,
     Execution,
+    Located,
     Residual,
     ResidualRefusal,
     Species,
     State,
+    Value,
+    ValueKind,
 )
 from simulator.battery.score import (
     DECISION_BAND_RATCHET_RELATIVE_PATH,
     EnginePrediction,
+    FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE,
     ScoreContext,
     _ScorePayloadAccumulator,
     _alignment_axes,
     _phase_component_reference_wt_percent,
     _phase_mole_sibling_amounts,
+    _phase_total_pressure_input,
     _residual_engine_observable,
     compile_residual,
     compute_metric,
+    flagged_strata,
     metric_operation_for_identity,
     no_headline_rail_reason,
     populate_numeric,
@@ -772,6 +781,56 @@ def _phase_identity(
     return Identity(**kwargs)
 
 
+def _without_experiment_pressure(experiment):
+    return replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.unknown("not printed"),
+                locator=F.loc(page=1, section="apparatus"),
+            ),
+        ),
+    )
+
+
+def _vacuum_text_phase_case():
+    experiment = _without_experiment_pressure(
+        F.tabulation_experiment(method=MethodToken.TABULATION)
+    )
+    bench = Bench(
+        "bench-vacuum",
+        "work-1",
+        BenchIdentity(BenchIdentityBasis.DESCRIBED_IN_THIS_WORK),
+        pumping_type=F.located("mechanical vacuum pump", page=1, section="apparatus"),
+    )
+    identity = replace(
+        _phase_identity(
+            "SiO2",
+            Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+            role=PhaseRole.MELT,
+            fO2_Pa=None,
+            total_pressure_Pa=None,
+        ),
+        composition=State.of(
+            Composition(
+                "oxides",
+                (("FeO", Decimal("0.2")), ("SiO2", Decimal("0.8"))),
+                AmountBasis.MOLE_FRACTION,
+            )
+        ),
+    )
+    observation = F.observation(
+        "sio2-vacuum-pump-no-bound",
+        experiment.experiment_id,
+        identity,
+        Decimal("5"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="fixture-phase-source",
+    )
+    return experiment, bench, observation
+
+
 def _dex(candidate: Decimal, reference: Decimal) -> Decimal:
     produced = compute_metric(MetricOperation.DEX, candidate, reference)
     assert produced is not None
@@ -886,16 +945,15 @@ def test_phase_row_uses_flagged_ambient_air_fO2_when_unprinted(
     monkeypatch.setattr(
         "simulator.battery.score._equilibrate_phase_assemblage", hook
     )
-    experiment = F.tabulation_experiment(
-        method=MethodToken.TABULATION,
-        total_P=Decimal("101325"),
+    experiment = _without_experiment_pressure(
+        F.tabulation_experiment(method=MethodToken.TABULATION)
     )
     identity = _phase_identity(
         "SiO2",
         Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
         role=PhaseRole.MELT,
         fO2_Pa=None,
-        total_pressure_Pa=Decimal("101325"),
+        total_pressure_Pa=None,
     )
     observation = F.observation(
         "sio2-no-fo2-non-vacuum",
@@ -920,6 +978,7 @@ def test_phase_row_uses_flagged_ambient_air_fO2_when_unprinted(
     assert prediction.execution.state is ExecutionState.PRODUCED
     assert len(calls) == 1
     assert calls[0]["fO2_log"] == resolved.log10_fO2_bar
+    assert calls[0]["pressure_bar"] == pytest.approx(1.01325)
     assert any(
         notice.origin == "fo2_ladder"
         and "stated_default_fo2:" in notice.reason
@@ -929,6 +988,173 @@ def test_phase_row_uses_flagged_ambient_air_fO2_when_unprinted(
     assert prediction.identity is not None
     assert prediction.identity.fO2_Pa is not None
     assert prediction.identity.fO2_Pa.is_value
+    assert prediction.identity.total_pressure_Pa is not None
+    assert prediction.identity.total_pressure_Pa.value == Decimal("101325")
+    pressure_notice = next(
+        notice
+        for notice in prediction.notices
+        if "stated_default_total_pressure:" in notice.reason
+    )
+    assert "defaulted_fields=total_pressure_Pa" in pressure_notice.reason
+    assert "original_reason=" in pressure_notice.reason
+    assert "default=1 atm = 101325 Pa = 1.01325 bar" in pressure_notice.reason
+    assert pressure_notice.authority is Authority.EXTRAPOLATED
+    assert (
+        FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE
+        in flagged_strata((pressure_notice,))
+    )
+
+
+def test_vacuum_pump_text_without_bound_uses_one_bar_and_blocks_ambient(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery.fo2_ladder import resolve_row_fo2
+
+    calls: list[dict] = []
+
+    def hook(
+        _engine,
+        *,
+        temperature_C,
+        composition_kg,
+        fO2_log,
+        pressure_bar,
+        handles=None,
+    ):
+        calls.append({"fO2_log": fO2_log, "pressure_bar": pressure_bar})
+        return EquilibriumResult(
+            liquid_fraction=1.0,
+            phase_compositions={"liquid": {"SiO2": 10.0}},
+        )
+
+    monkeypatch.setattr(
+        "simulator.battery.score._equilibrate_phase_assemblage", hook
+    )
+    experiment, bench, observation = _vacuum_text_phase_case()
+    resolved = resolve_row_fo2(
+        experiment,
+        bench,
+        observation,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+    prediction = predict_with_engine(
+        Engine.ALPHAMELTS,
+        observation,
+        experiment=experiment,
+        bench=bench,
+    )
+
+    assert resolved is not None
+    assert resolved.route != "ambient_air_default"
+    assert prediction.execution.state is ExecutionState.PRODUCED
+    assert calls == [
+        {"fO2_log": resolved.log10_fO2_bar, "pressure_bar": 1.0}
+    ]
+    assert prediction.identity is not None
+    assert prediction.identity.total_pressure_Pa is not None
+    assert prediction.identity.total_pressure_Pa.value == Decimal("100000")
+    pressure_notice = next(
+        notice
+        for notice in prediction.notices
+        if "stated_default_total_pressure:" in notice.reason
+    )
+    assert "vacuum study; no printed or bounded pressure" in pressure_notice.reason
+    assert "condensed-phase default" in pressure_notice.reason
+    assert "default=1 bar = 100000 Pa" in pressure_notice.reason
+    assert pressure_notice.authority is Authority.EXTRAPOLATED
+    assert (
+        FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE
+        in flagged_strata((pressure_notice,))
+    )
+
+
+def test_mutation_dropping_vacuum_text_detection_breaks_both_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.fo2_ladder as ladder
+    from simulator.battery.fo2_ladder import resolve_row_fo2
+
+    experiment, bench, observation = _vacuum_text_phase_case()
+    monkeypatch.setattr(ladder, "is_vacuum_study", lambda *_args, **_kwargs: False)
+    resolved = resolve_row_fo2(
+        experiment,
+        bench,
+        observation,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+    pressure_input = _phase_total_pressure_input(
+        observation.identity,
+        observation,
+        experiment,
+        bench,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+
+    assert resolved is not None
+    assert pressure_input is not None
+    with pytest.raises(AssertionError):
+        assert resolved.route != "ambient_air_default"
+    with pytest.raises(AssertionError):
+        assert pressure_input[0] == Decimal("1")
+
+
+def test_vacuum_pressure_route_supplies_the_phase_pressure_bound(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[dict] = []
+
+    def hook(
+        _engine,
+        *,
+        temperature_C,
+        composition_kg,
+        fO2_log,
+        pressure_bar,
+        handles=None,
+    ):
+        calls.append({"fO2_log": fO2_log, "pressure_bar": pressure_bar})
+        return EquilibriumResult(
+            liquid_fraction=1.0,
+            phase_compositions={"liquid": {"SiO2": 10.0}},
+        )
+
+    monkeypatch.setattr(
+        "simulator.battery.score._equilibrate_phase_assemblage", hook
+    )
+    experiment, bench, observation = _vacuum_text_phase_case()
+    vacuum_bound = F.located(
+        Value(
+            ValueKind.BOUND,
+            bound_operator="<=",
+            bound_value=Decimal("0.1"),
+        ),
+        page=2,
+        section="vacuum pressure",
+        note="printed vacuum pressure <= 0.1 Pa",
+    )
+    experiment = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=vacuum_bound,
+        ),
+    )
+    prediction = predict_with_engine(
+        Engine.ALPHAMELTS,
+        observation,
+        experiment=experiment,
+        bench=bench,
+    )
+
+    assert prediction.execution.state is ExecutionState.PRODUCED
+    assert calls[0]["pressure_bar"] == pytest.approx(1e-6)
+    assert prediction.identity is not None
+    assert prediction.identity.total_pressure_Pa is not None
+    assert prediction.identity.total_pressure_Pa.value == Decimal("0.1")
+    assert any(
+        "vacuum_total_pressure_upper_bound" in notice.reason
+        for notice in prediction.notices
+    )
 
 
 def test_phase_row_still_refuses_missing_composition_before_defaults(
@@ -1598,8 +1824,22 @@ def test_distribution_ratio_dex_uses_both_phase_amounts(
 def test_non_phase_engines_refuse_and_the_refusal_is_counted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def hook(*args, **kwargs):
-        raise AssertionError("phase assemblage must not be called")
+    calls: list[dict] = []
+
+    def hook(
+        engine,
+        *,
+        temperature_C,
+        composition_kg,
+        fO2_log,
+        pressure_bar,
+        handles=None,
+    ):
+        calls.append({"engine": engine, "pressure_bar": pressure_bar})
+        return EquilibriumResult(
+            liquid_fraction=1.0,
+            phase_compositions={"liquid": {"SiO2": 10.0}},
+        )
 
     monkeypatch.setattr(
         "simulator.battery.score._equilibrate_phase_assemblage", hook
@@ -1676,9 +1916,14 @@ def test_non_phase_engines_refuse_and_the_refusal_is_counted(
     )
 
     pressure_prediction = predict_with_engine(Engine.ALPHAMELTS, missing_pressure_observation)
-    assert pressure_prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
-    assert pressure_prediction.refusal_detail["input"] == "total_pressure_Pa"
-    assert pressure_prediction.execution.state is ExecutionState.NOT_PROBED
+    assert pressure_prediction.execution.state is ExecutionState.PRODUCED
+    assert pressure_prediction.value == Decimal("10")
+    assert calls == [{"engine": Engine.ALPHAMELTS, "pressure_bar": pytest.approx(1.01325)}]
+    assert any(
+        "stated_default_total_pressure:" in notice.reason
+        and notice.authority is Authority.EXTRAPOLATED
+        for notice in pressure_prediction.notices
+    )
 
     phase_prediction = predict_with_engine(Engine.VAPOROCK, composition_observation)
     phase_residual = Residual(
@@ -1819,12 +2064,25 @@ def test_printed_experiment_pressure_reaches_the_scorer(
     missing = _with_bulk(_row(migrate(bare, write=False), "sample1-sio2-melt"))
     assert missing.identity.total_pressure_Pa.is_unknown
     assert missing.identity.total_pressure_Pa.is_not_applicable is False
-    refused = predict_with_engine(Engine.ALPHAMELTS, missing)
-    assert refused.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
-    assert refused.refusal_detail["input"] == "total_pressure_Pa"
-    assert refused.execution.state is ExecutionState.NOT_PROBED
-    assert refused.value is None
-    assert calls == []
+    # d-460: absent pressure is a stated default on a callable engine path.
+    defaulted = predict_with_engine(Engine.ALPHAMELTS, missing)
+    assert defaulted.execution.state is ExecutionState.PRODUCED
+    assert defaulted.value == Decimal("10")
+    assert len(calls) == 1
+    assert calls[0]["pressure_bar"] == pytest.approx(1.01325)
+    assert defaulted.identity is not None
+    assert defaulted.identity.total_pressure_Pa is not None
+    assert defaulted.identity.total_pressure_Pa.value == Decimal("101325")
+    pressure_notice = next(
+        notice
+        for notice in defaulted.notices
+        if "stated_default_total_pressure:" in notice.reason
+    )
+    assert "default=1 atm = 101325 Pa = 1.01325 bar" in pressure_notice.reason
+    assert (
+        FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE
+        in flagged_strata((pressure_notice,))
+    )
 
 
 def test_legacy_alignment_axes_match_the_stored_ratchet() -> None:

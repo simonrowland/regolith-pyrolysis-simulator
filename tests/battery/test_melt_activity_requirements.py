@@ -726,6 +726,33 @@ def test_non_vacuum_iron_without_oxygen_uses_flagged_ambient_default():
         assert FLAGGED_STRATUM_STATED_DEFAULT_FO2 in flagged_strata((notice,))
 
 
+def test_pump_text_without_vacuum_bound_blocks_ambient_fO2():
+    experiment, bench, observation = _case(
+        composition=_composition(("FeO", "0.2"), ("SiO2", "0.8")),
+        formula="SiO2",
+    )
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    bench = replace(
+        bench,
+        pumping_type=f.located(
+            "mechanical vacuum pump", page=1, section="apparatus"
+        ),
+    )
+
+    results = _melt(experiment, bench, observation)
+    comparable = [item for item in results if item.readiness.engine != "magemin"]
+
+    assert all(item.payload is not None for item in comparable)
+    assert all(
+        item.payload["fO2_route"] == "intrinsic_melt_fO2"
+        for item in comparable
+    )
+    assert all(
+        item.payload["fO2_route"] != "ambient_air_default"
+        for item in comparable
+    )
+
+
 def test_iron_with_point_oxygen_is_ready():
     experiment, bench, observation = _case(
         composition=_composition(("FeO", "0.2"), ("SiO2", "0.8")),
