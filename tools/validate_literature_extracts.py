@@ -816,9 +816,20 @@ def _whole_cell_number(cell: str) -> Decimal | None:
 # * <number><unit-token>±<number><unit-token> has value and uncertainty roles;
 #   Zheng 2021 prints 1600℃±2℃.
 # The only unit tokens are ℃, °C, and K; ℃ and °C denote the same Celsius
-# unit. This grammar is used only for an addressed MinerU HTML cell. A stored
-# unit, when present, must match the printed token; no unit conversion occurs.
+# unit. This grammar is used only for an addressed MinerU HTML cell. A printed
+# unit requires a known matching leaf unit; no unit conversion occurs.
 _COMPOSITE_UNIT_CANONICAL = {"℃": "celsius", "°C": "celsius", "K": "kelvin"}
+# Only these declared temperature-field suffixes imply a unit. In particular,
+# a trailing ``_C`` or ``_K`` on an arbitrary quantity is not enough.
+_TEMPERATURE_FIELD_UNIT_SUFFIXES = (
+    ("T_C", "celsius"),
+    ("temperature_C", "celsius"),
+    ("temp_C", "celsius"),
+    ("T_K", "kelvin"),
+    ("temperature_K", "kelvin"),
+    ("temp_K", "kelvin"),
+    ("T_range_K", "kelvin"),
+)
 _COMPOSITE_NUMBER_PATTERN = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
 _COMPOSITE_UNIT_PATTERN = "(?:" + "|".join(
     re.escape(unit)
@@ -3366,60 +3377,43 @@ def _sample_stored_units(
     return None
 
 
-def _unit_from_stored_description(value: Any, *, exact: bool) -> str | None:
+def _unit_from_stored_description(value: Any) -> str | None:
     """Canonical unit token, None when absent, or empty when ambiguous/unknown."""
     if not isinstance(value, str):
         return None if value is None else ""
     text = value.strip()
     if not text:
         return None
-    if exact:
-        return _COMPOSITE_UNIT_CANONICAL.get(text, "")
-    units = {
-        canonical
-        for token, canonical in _COMPOSITE_UNIT_CANONICAL.items()
-        if token in text
-    }
-    return next(iter(units)) if len(units) == 1 else ""
+    return _COMPOSITE_UNIT_CANONICAL.get(text, "")
 
 
 def _stored_unit_for_path(field_path: tuple[str, ...], stored_units: Any) -> str | None:
     """Unit for one leaf from its field name and observation declaration."""
     inferred = None
     for field_name in reversed(field_path):
-        if field_name.endswith("_C"):
-            inferred = "celsius"
-            break
-        if field_name.endswith("_K"):
-            inferred = "kelvin"
+        for suffix, unit in _TEMPERATURE_FIELD_UNIT_SUFFIXES:
+            if field_name == suffix or field_name.endswith("_" + suffix):
+                inferred = unit
+                break
+        if inferred is not None:
             break
     if isinstance(stored_units, Mapping):
         for field_name in reversed(field_path):
             if field_name in stored_units and stored_units[field_name] is not None:
-                explicit = _unit_from_stored_description(
-                    stored_units[field_name], exact=True
-                )
+                explicit = _unit_from_stored_description(stored_units[field_name])
                 if explicit is None:
                     return inferred
-                if inferred is not None and explicit != inferred:
+                if not explicit or (inferred is not None and explicit != inferred):
                     return ""
                 return explicit
         return inferred
-    explicit = _unit_from_stored_description(stored_units, exact=False)
+    explicit = _unit_from_stored_description(stored_units)
     if explicit is None:
         return inferred
     if not explicit:
-        return inferred if inferred is not None else ""
+        return ""
     if inferred is not None and explicit != inferred:
-        # Observation-level prose can list units for several fields. A lone
-        # canonical token is a direct declaration; otherwise a field suffix
-        # such as T_C is the narrower declaration for this leaf.
-        if (
-            isinstance(stored_units, str)
-            and stored_units.strip() in _COMPOSITE_UNIT_CANONICAL
-        ):
-            return ""
-        return inferred
+        return ""
     return explicit
 
 
@@ -3508,8 +3502,8 @@ def _composite_cell_certifies_leaf(leaf: _PinnedLeaf, cell: str) -> bool:
         number_text, unit_token = uncertainty, uncertainty_unit
     else:
         return False
-    if unit_token is not None and leaf.unit is not None:
-        if _COMPOSITE_UNIT_CANONICAL[unit_token] != leaf.unit:
+    if unit_token is not None:
+        if leaf.unit is None or _COMPOSITE_UNIT_CANONICAL[unit_token] != leaf.unit:
             return False
     return _composite_component_matches(leaf.value, number_text)
 
