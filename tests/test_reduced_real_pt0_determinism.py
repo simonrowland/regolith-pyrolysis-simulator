@@ -10635,6 +10635,58 @@ def test_corrupt_repair_notices_raise_before_stale_codec_miss(
         reader._lookup(artifact, key, sim=sim)
 
 
+def test_pt0_exact_lookup_refuses_corrupt_codec_before_invalid_controls_miss(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "pt0-invalid-controls-corrupt-codec.sqlite"
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    artifact = "equilibrium_post_record"
+    key = capture._equilibrium_key(sim)
+    payload = rrd.canonical_replay_output_projection(artifact, sim, result)
+    capture._store(artifact, key, payload, law_disclosures=[])
+
+    original_key_hash = _key_hash(key)
+    invalid_controls_key = {**key, "controls": None}
+    key_bytes = canonical_json_bytes(invalid_controls_key)
+    key_hash = rrd._sha256(key_bytes)
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ?, "
+            "payload_codec_version = -1 WHERE key_hash = ?",
+            (
+                key_hash,
+                key_hash,
+                sqlite3.Binary(key_bytes),
+                original_key_hash,
+            ),
+        )
+        (
+            stored_key_hash,
+            stored_key_sha256,
+            stored_key_bytes,
+            payload_sha256,
+            payload_bytes,
+        ) = connection.execute(
+            f"SELECT key_hash, key_sha256, key_bytes, payload_sha256, "
+            f"payload_bytes FROM {PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert stored_key_hash == key_hash
+    assert stored_key_sha256 == key_hash
+    assert bytes(stored_key_bytes) == key_bytes
+    assert payload_sha256 == rrd._sha256(bytes(payload_bytes))
+
+    replay = PT0DeterminismStore("replay", db_path=db_path)
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="payload codec stamp is unknown: -1",
+    ):
+        replay._lookup(artifact, invalid_controls_key)
+
+
 def test_pt1_non_mapping_payload_misses_and_is_replaceable(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -12442,6 +12494,11 @@ def test_pt1_structural_corruption_refuses_in_every_reader_before_staleness(
         error_pattern = "missing query columns: fields=replay_scope_sha256"
     elif defect == "missing-epoch-seed-key-hash":
         error_pattern = "missing query columns: fields=key_hash"
+    elif reader.startswith("rekey-") and defect in {
+        "missing-engine-version",
+        "missing-precodec-engine-version",
+    }:
+        error_pattern = "unrecognized equilibrium table layout"
 
     db_path = tmp_path / f"structural-{defect}-{reader}.sqlite"
     seed_schema = epoch_grind.RecipeSchema()

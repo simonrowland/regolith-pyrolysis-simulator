@@ -80,6 +80,126 @@ def test_legacy_key_only_admission_accepts_absent_artifact_column(
     assert admitted.entry["key"]["engine_version"] == "one"
 
 
+def test_prune_and_rekey_refuse_unrecognized_layout_with_artifact_dropped(
+    tmp_path: Path,
+    target_corpus_version: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = tmp_path / "current-layout-without-artifact.db"
+    key_hash, _payload_bytes = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = -1 WHERE key_hash = ?",
+            (key_hash,),
+        )
+        columns = tuple(
+            str(info[1])
+            for info in conn.execute(
+                f"PRAGMA table_info({rekey.PT1_EQUILIBRIUM_TABLE})"
+            )
+            if info[1] != "artifact"
+        )
+        projection = ", ".join(f'"{column}"' for column in columns)
+        conn.execute(
+            f"CREATE TABLE {rekey.PT1_EQUILIBRIUM_TABLE}_damaged AS "
+            f"SELECT {projection} FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        )
+        conn.execute(f"DROP TABLE {rekey.PT1_EQUILIBRIUM_TABLE}")
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE}_damaged "
+            f"RENAME TO {rekey.PT1_EQUILIBRIUM_TABLE}"
+        )
+        row_before = conn.execute(
+            f"SELECT key_hash, payload_codec_version, key_bytes "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchall()
+    digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+    vacuum_calls: list[sqlite3.Connection] = []
+    monkeypatch.setattr(
+        rrd,
+        "_vacuum_pt1_cache",
+        lambda connection: vacuum_calls.append(connection),
+    )
+
+    for apply in (False, True):
+        with pytest.raises(rrd.PT1PersistentStoreCorrupt, match="unrecognized"):
+            rrd._prune_pt1_payload_codec_rows(db_path, apply=apply)
+        assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+        assert vacuum_calls == []
+
+    for dry_run in (True, False):
+        with pytest.raises(rrd.PT1PersistentStoreCorrupt, match="unrecognized"):
+            rekey.rekey_cache(
+                db_path,
+                target_corpus_version=target_corpus_version,
+                dry_run=dry_run,
+            )
+        assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+
+    assert not list(tmp_path.glob("current-layout-without-artifact.db.backup-*"))
+    with sqlite3.connect(db_path) as conn:
+        assert conn.execute(
+            f"SELECT key_hash, payload_codec_version, key_bytes "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchall() == row_before
+
+
+def test_rekey_and_shared_admission_report_same_first_structural_error(
+    tmp_path: Path,
+    target_corpus_version: str,
+) -> None:
+    db_path = tmp_path / "same-structural-error.db"
+    key_hash, _payload_bytes = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = ?, key_sha256 = ? "
+            "WHERE key_hash = ?",
+            ("pt1-unsupported", "bad-checksum", key_hash),
+        )
+        table_columns = rekey._table_columns(conn)
+        row = conn.execute(
+            f"SELECT * FROM {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert row is not None
+
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt) as admission_error:
+        rrd._admit_stored_row(
+            row,
+            store_kind="pt1",
+            scope="key",
+            validate_store_schema_version=True,
+            key_only=True,
+            table_columns=table_columns,
+        )
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt) as rekey_error:
+        rekey.rekey_cache(
+            db_path,
+            target_corpus_version=target_corpus_version,
+            dry_run=True,
+        )
+
+    assert str(rekey_error.value) == str(admission_error.value)
+
+
 def test_failed_rekey_retry_reuses_content_addressed_backup(
     tmp_path: Path,
     target_corpus_version: str,

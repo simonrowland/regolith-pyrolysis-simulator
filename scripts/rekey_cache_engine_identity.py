@@ -20,22 +20,19 @@ if str(REPO_ROOT) not in sys.path:
 
 from simulator.reduced_real_determinism import (  # noqa: E402
     _PT1_STORED_ROW_ADMISSION_COLUMNS,
-    _PT1_SOURCE_REQUIRED_TEXT_FIELDS,
     _PT1StoredRow,
     PT1_EQUILIBRIUM_TABLE,
-    PT1_STORE_SCHEMA_VERSION,
     PT1PersistentStoreCorrupt,
     UncacheableKey,
     _admit_stored_row,
     _derive_pt1_key_indexes,
     _pt1_physics_index_column_names,
     _pt1_physics_index_columns,
-    _pt1_missing_columns,
-    _pt1_classify_payload_codec_stamp,
-    _pt1_raise_for_payload_codec_error,
+    _pt1_require_table_layout,
     _pt1_sql_projection,
     _pt1_store_schema_version_is_supported,
     _validate_pt1_key_indexes,
+    _validate_pt1_structural_integrity,
     _sha256,
     cache_row_needs_rekey,
     canonical_json_bytes,
@@ -134,83 +131,36 @@ def _table_columns(conn: sqlite3.Connection) -> set[str]:
     }
 
 
-def _has_current_layout(columns: set[str]) -> bool:
-    return (
-        set(_PT1_SOURCE_REQUIRED_TEXT_FIELDS)
-        | {"key_bytes", "payload_bytes", "payload_codec_version", "git_dirty"}
-    ) <= columns
-
-
 def _iter_rekey_rows(
     conn: sqlite3.Connection,
     *,
     table_columns: set[str],
 ):
-    missing = _pt1_missing_columns(table_columns, ("key_hash",))
-    if missing:
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 rekey source table is missing query columns: "
-            f"fields={','.join(missing)}"
-        )
-    stamp_columns = (
-        "key_hash",
-        "artifact",
-        "store_schema_version",
-        "payload_codec_version",
-    )
-    stamp_projection = _pt1_sql_projection(
-        stamp_columns,
+    layout = _pt1_require_table_layout(table_columns)
+    current_layout = layout == "current"
+    validation_projection = _pt1_sql_projection(
+        _PT1_STORED_ROW_ADMISSION_COLUMNS[
+            "full" if current_layout else "rekey"
+        ],
         available_columns=table_columns,
     )
-    stamps = conn.execute(
-        f"SELECT {stamp_projection} FROM {PT1_EQUILIBRIUM_TABLE}"
+    rows = conn.execute(
+        f"SELECT {validation_projection} FROM {PT1_EQUILIBRIUM_TABLE}"
     )
-    artifact_column_present = "artifact" in table_columns
-    schema_column_present = "store_schema_version" in table_columns
-    current_layout = _has_current_layout(table_columns)
-    while stamp_batch := stamps.fetchmany(900):
+    while validation_batch := rows.fetchmany(900):
         grouped_hashes: dict[bool, list[str]] = {True: [], False: []}
-        for stamp in stamp_batch:
-            key_hash = stamp["key_hash"]
-            if not isinstance(key_hash, str):
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 rekey source row has invalid key_hash storage type"
-                )
-            schema_version = stamp["store_schema_version"]
-            if schema_column_present and schema_version is not None and not (
-                _pt1_store_schema_version_is_supported(schema_version)
-                or schema_version == "pt1"
-            ):
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 row store schema version drift: "
-                    f"{schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: "
-                    f"{key_hash}"
-                )
-            if current_layout and not _pt1_store_schema_version_is_supported(
-                schema_version
-            ):
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 row store schema version drift: "
-                    f"{schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: "
-                    f"{key_hash}"
-                )
-            if artifact_column_present:
-                codec_status, codec_error, _codec_matches = (
-                    _pt1_classify_payload_codec_stamp(
-                        stamp["artifact"],
-                        stamp["payload_codec_version"],
-                    )
-                )
-                _pt1_raise_for_payload_codec_error(
-                    stamp["artifact"],
-                    stamp["payload_codec_version"],
-                    codec_status,
-                    codec_error,
-                    key_hash,
-                )
-            else:
-                codec_status = "stale"
-            grouped_hashes[codec_status == "current"].append(key_hash)
+        for row in validation_batch:
+            structural = _validate_pt1_structural_integrity(
+                row,
+                table_columns,
+                scope="key",
+                key_only=True,
+                validate_store_schema_version=current_layout,
+                allow_legacy_seed_store_schema_stamp=False,
+            )
+            grouped_hashes[structural.payload_codec_is_current].append(
+                structural.row_hash
+            )
         for current_codec, key_hashes in grouped_hashes.items():
             if not key_hashes:
                 continue
@@ -241,7 +191,7 @@ def _count_rows_needing_rekey(
 ) -> int:
     count = 0
     table_columns = _table_columns(conn)
-    current_layout = _has_current_layout(table_columns)
+    current_layout = _pt1_require_table_layout(table_columns) == "current"
     for row, _current_codec in _iter_rekey_rows(
         conn,
         table_columns=table_columns,
@@ -338,7 +288,7 @@ def rekey_cache(
         _ensure_corpus_column(conn)
         updated = 0
         table_columns = _table_columns(conn)
-        current_layout = _has_current_layout(table_columns)
+        current_layout = _pt1_require_table_layout(table_columns) == "current"
         physics_index_columns = set(_pt1_physics_index_column_names())
         physics_columns_present = physics_index_columns & table_columns
         for row, _current_codec in _iter_rekey_rows(

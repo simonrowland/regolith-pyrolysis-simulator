@@ -359,65 +359,6 @@ def _pt1_store_schema_metadata_version(metadata: sqlite3.Row | None) -> Any:
     return version
 
 
-def _pt1_classify_payload_codec_stamp(
-    artifact: Any,
-    payload_codec_version: Any,
-) -> tuple[str, str | None, bool]:
-    """Classify a PT-1 stamp and report current-codec match semantics."""
-
-    if not isinstance(artifact, str):
-        return "corrupt", "artifact", False
-    expected_version = _payload_codec_version(artifact)
-    matches = expected_version is None
-    if payload_codec_version is None:
-        return "stale", None, matches
-    if type(payload_codec_version) is not int:
-        return "corrupt", "type", False
-
-    if expected_version is None or payload_codec_version < 0:
-        return "corrupt", "unknown", False
-    if payload_codec_version > expected_version:
-        return "corrupt", "newer", matches
-    if payload_codec_version == expected_version:
-        return "current", None, True
-    return "stale", None, matches
-
-
-def _pt1_raise_for_payload_codec_error(
-    artifact: Any,
-    payload_codec_version: Any,
-    status: str,
-    error: str | None,
-    row_identifier: Any,
-) -> None:
-    """Raise the shared corruption error for a classified PT-1 row stamp."""
-
-    if status != "corrupt":
-        return
-    if error == "artifact":
-        message = (
-            "PT-1 row artifact identity is invalid: "
-            f"{artifact!r}: {row_identifier}"
-        )
-    elif error == "type":
-        message = (
-            "PT-1 cache source row invalid storage types: "
-            "fields=payload_codec_version"
-        )
-    elif error == "newer":
-        current_version = _payload_codec_version(artifact)
-        message = (
-            "PT-1 row payload codec stamp is newer than this checkout: "
-            f"{payload_codec_version} > {current_version}: {row_identifier}"
-        )
-    else:
-        message = (
-            "PT-1 row payload codec stamp is unknown: "
-            f"{payload_codec_version!r}: {row_identifier}"
-        )
-    raise PT1PersistentStoreCorrupt(message)
-
-
 def _sqlite_readonly_uri(path: Path) -> str:
     return f"{path.resolve().as_uri()}?mode=ro"
 
@@ -459,6 +400,7 @@ def _prune_pt1_payload_codec_rows(
             raise ValueError(f"not a PT-1 reduced-real cache: {path}")
 
         columns = set(_pt1_table_columns(connection, PT1_EQUILIBRIUM_TABLE))
+        layout = _pt1_require_table_layout(columns)
         metadata_table_exists = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
             (PT1_METADATA_TABLE,),
@@ -472,7 +414,9 @@ def _prune_pt1_payload_codec_rows(
             else None
         )
         metadata_version = _pt1_store_schema_metadata_version(metadata)
-        artifact_column_present = "artifact" in columns
+        artifact_column_present = (
+            "artifact" in _PT1_NAMED_TABLE_LAYOUTS[layout]
+        )
         if artifact_column_present and "store_schema_version" not in columns:
             raise PT1PersistentStoreCorrupt(
                 "PT-1 persistent store is missing store_schema_version column"
@@ -2480,12 +2424,6 @@ class PT0DeterminismStore:
     ) -> Any:
         if not keys:
             raise PT0CacheMiss(f"PT-0 cached replay miss: no keys for {artifact}")
-        if any(_ladder_indexability(key) is not None for key in keys):
-            self.last_cache_state = None
-            raise PT0CacheMiss(
-                f"PT-0 cached replay miss: unindexable query for {artifact}"
-            )
-
         checked: list[tuple[Mapping[str, Any], bytes, str]] = []
         for key in _expand_compatible_replay_keys(keys):
             key_bytes = canonical_json_bytes(key)
@@ -3730,6 +3668,167 @@ _PT1_STORED_ROW_ADMISSION_COLUMNS = {
     ),
 }
 
+# The current physical signature is the table created by `_initialize`
+# completed by `_ensure_physics_bucket_columns`. The remaining signatures are
+# legacy layouts still accepted by prune, rekey, or the backfill path.
+_PT1_LEGACY_KEY_ONLY_COLUMNS = frozenset(
+    {
+        "key_hash",
+        "key_sha256",
+        "key_bytes",
+        "engine_version",
+        "corpus_version",
+    }
+)
+_PT1_LEGACY_REKEY_COLUMNS = frozenset(
+    {
+        "key_hash",
+        "artifact",
+        "store_schema_version",
+        "request_schema_version",
+        "key_sha256",
+        "payload_sha256",
+        "key_bytes",
+        "payload_bytes",
+        "code_version",
+        "engine_version",
+        "data_digests_json",
+        "created_at",
+        "git_dirty",
+    }
+)
+_PT1_NAMED_TABLE_LAYOUTS = {
+    "legacy_key_only": _PT1_LEGACY_KEY_ONLY_COLUMNS,
+    "legacy_key_only_replay_scope": (
+        _PT1_LEGACY_KEY_ONLY_COLUMNS | {"replay_scope_sha256"}
+    ),
+    "legacy_key_only_h40_distance": (
+        _PT1_LEGACY_KEY_ONLY_COLUMNS | {"physics_bucket_h40_distance"}
+    ),
+    "legacy_key_only_bucket_indexes": (
+        _PT1_LEGACY_KEY_ONLY_COLUMNS
+        | {
+            "physics_bucket_schema_version",
+            "physics_bucket_sha256",
+            "replay_scope_sha256",
+            "physics_key_bytes",
+        }
+    ),
+    "legacy_key_only_bucket_hash": (
+        _PT1_LEGACY_KEY_ONLY_COLUMNS
+        | {"physics_bucket_schema_version", "physics_bucket_sha256"}
+    ),
+    "legacy_payload_without_codec_and_indexes": frozenset(
+        {
+            "key_hash",
+            "artifact",
+            "store_schema_version",
+            "request_schema_version",
+            "key_sha256",
+            "payload_sha256",
+            "key_bytes",
+            "payload_bytes",
+            "code_version",
+            "corpus_version",
+            "engine_version",
+            "data_digests_json",
+            "created_at",
+            "git_dirty",
+        }
+    ),
+    "legacy_rekey_pt1": _PT1_LEGACY_REKEY_COLUMNS,
+    "legacy_rekey_precodec_without_git_dirty": (
+        frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
+        - {"git_dirty"}
+    ),
+    "legacy_pre_stamp": (
+        frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
+        - {"payload_codec_version"}
+    ),
+    "current": frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"]),
+}
+
+
+def _pt1_classify_table_layout(columns: Iterable[str]) -> str | None:
+    signature = frozenset(columns)
+    return next(
+        (
+            name
+            for name, known_signature in _PT1_NAMED_TABLE_LAYOUTS.items()
+            if signature == known_signature
+        ),
+        None,
+    )
+
+
+def _pt1_require_table_layout(columns: Iterable[str]) -> str:
+    layout = _pt1_classify_table_layout(columns)
+    if layout is None:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 persistent store has an unrecognized equilibrium table layout"
+        )
+    return layout
+
+
+def _pt1_classify_payload_codec_stamp(
+    artifact: Any,
+    payload_codec_version: Any,
+) -> tuple[str, str | None, bool]:
+    """Classify a PT-1 stamp and report current-codec match semantics."""
+
+    if not isinstance(artifact, str):
+        return "corrupt", "artifact", False
+    expected_version = _payload_codec_version(artifact)
+    matches = expected_version is None
+    if payload_codec_version is None:
+        return "stale", None, matches
+    if type(payload_codec_version) is not int:
+        return "corrupt", "type", False
+
+    if expected_version is None or payload_codec_version < 0:
+        return "corrupt", "unknown", False
+    if payload_codec_version > expected_version:
+        return "corrupt", "newer", matches
+    if payload_codec_version == expected_version:
+        return "current", None, True
+    return "stale", None, matches
+
+
+def _pt1_raise_for_payload_codec_error(
+    artifact: Any,
+    payload_codec_version: Any,
+    status: str,
+    error: str | None,
+    row_identifier: Any,
+) -> None:
+    """Raise the shared corruption error for a classified PT-1 row stamp."""
+
+    if status != "corrupt":
+        return
+    if error == "artifact":
+        message = (
+            "PT-1 row artifact identity is invalid: "
+            f"{artifact!r}: {row_identifier}"
+        )
+    elif error == "type":
+        message = (
+            "PT-1 cache source row invalid storage types: "
+            "fields=payload_codec_version"
+        )
+    elif error == "newer":
+        current_version = _payload_codec_version(artifact)
+        message = (
+            "PT-1 row payload codec stamp is newer than this checkout: "
+            f"{payload_codec_version} > {current_version}: {row_identifier}"
+        )
+    else:
+        message = (
+            "PT-1 row payload codec stamp is unknown: "
+            f"{payload_codec_version!r}: {row_identifier}"
+        )
+    raise PT1PersistentStoreCorrupt(message)
+
+
 _PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN = "_law_disclosures_json_sqlite_type"
 
 
@@ -4000,13 +4099,6 @@ def _validate_pt1_structural_integrity(
             f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
         )
 
-    _pt1_raise_for_payload_codec_error(
-        codec_artifact,
-        payload_codec_version,
-        payload_codec_status,
-        payload_codec_error,
-        row_hash,
-    )
     if (
         artifact_column_present
         and "artifact" in row
@@ -4022,6 +4114,13 @@ def _validate_pt1_structural_integrity(
     decode_repair_notices_json(repair_notices_json)
     law_disclosures = _law_disclosures_from_json(
         row.get("law_disclosures_json"),
+    )
+    _pt1_raise_for_payload_codec_error(
+        codec_artifact,
+        payload_codec_version,
+        payload_codec_status,
+        payload_codec_error,
+        row_hash,
     )
     return _PT1StructuralIntegrity(
         row=row,
@@ -4218,6 +4317,13 @@ def _admit_stored_row(
                 f"{artifact}:{key_hash}"
             ) from exc
 
+        _pt1_raise_for_payload_codec_error(
+            stored_artifact,
+            raw_row.get("payload_codec_version"),
+            codec_status,
+            codec_error,
+            codec_row_identifier,
+        )
         if validate_interpolation_domain:
             from simulator.reduced_real_cache_interpolation import (
                 interpolation_key_domain_violation,
@@ -4231,13 +4337,6 @@ def _admit_stored_row(
             or _sha256(stored_bucket_bytes) != physics_bucket_hash
         ):
             return None
-        _pt1_raise_for_payload_codec_error(
-            stored_artifact,
-            raw_row.get("payload_codec_version"),
-            codec_status,
-            codec_error,
-            codec_row_identifier,
-        )
         if not codec_matches:
             return _AdmittedStoredRow(
                 dict(raw_row), None, stale_payload_codec=True
@@ -5187,11 +5286,20 @@ class PT1PersistentEquilibriumStore:
         key_bytes: bytes,
         key_hash: str,
     ) -> tuple[dict[str, Any], Any] | None:
-        if _ladder_indexability(key) is not None:
-            return None
+        query_is_unindexable = _ladder_indexability(key) is not None
         with self._connect() as conn:
             self._initialize(conn)
             for row in self._fetch_candidates(conn, key_hash):
+                if query_is_unindexable:
+                    _validate_pt1_structural_integrity(
+                        row,
+                        getattr(row, "table_columns", None),
+                        scope="full",
+                        key_only=False,
+                        validate_store_schema_version=True,
+                        allow_legacy_seed_store_schema_stamp=False,
+                    )
+                    continue
                 entry, decoded = self._entry_from_row(
                     row,
                     artifact=artifact,
