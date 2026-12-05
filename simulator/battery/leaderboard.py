@@ -13,7 +13,7 @@ import re
 import sys
 import tarfile
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -47,9 +47,41 @@ from simulator.battery.reality_panel import (
 TEMPERATURE_MARGIN_K = 100.0
 
 
-def _default_panel_identity_resolver() -> _RealityPanelIdentityResolver:
+def _default_panel_identity_resolver(
+    *, comparison_rows: Iterable[Mapping[str, object]] | None = None
+) -> _RealityPanelIdentityResolver:
     observations, identity_index = _load_reality_panel_observation_index(ROOT)
-    return _build_identity_resolver(observations, identity_index=identity_index)
+    if comparison_rows is None:
+        from simulator.battery.compilation_tier import iter_compilation_comparisons_jsonl
+
+        comparison_path = ROOT / "data" / "battery" / "compilation-comparisons.jsonl"
+        comparison_rows = (
+            tuple(iter_compilation_comparisons_jsonl(comparison_path))
+            if comparison_path.is_file()
+            else ()
+        )
+    return _build_identity_resolver(
+        observations,
+        comparison_rows=comparison_rows,
+        identity_index=identity_index,
+    )
+
+
+def _archive_comparison_rows(path: Path) -> tuple[dict[str, object], ...]:
+    if not path.name.endswith(".tgz"):
+        return ()
+    rows: list[dict[str, object]] = []
+    with _open_battery_archive_member(
+        path, "data/battery/compilation-comparisons.jsonl"
+    ) as source:
+        if source is not None:
+            for line in source:
+                if not line.strip():
+                    continue
+                payload = json.loads(line)
+                if isinstance(payload, dict):
+                    rows.append(payload)
+    return tuple(rows)
 
 
 def _state_value(value: object) -> object | None:
@@ -1566,7 +1598,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         source_rows = tuple(
             _iter_residual_jsonl_rows(io.BytesIO(ledger_bytes), args.archive)
         )
-        resolver = _default_panel_identity_resolver()
+        resolver = _default_panel_identity_resolver(
+            comparison_rows=(
+                _archive_comparison_rows(args.archive)
+                if args.archive.name.endswith(".tgz")
+                else None
+            )
+        )
         public_rows, _held_out_rows = partition_panel_rows(
             source_rows, resolver=resolver
         )

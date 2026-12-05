@@ -1906,7 +1906,16 @@ def _residual_key_parts(key: object) -> tuple[str, str, str, str] | None:
 def _temperature_token(head: str) -> Decimal | None:
     """Identity temperature ``residual_key`` appends as ``:T=`` on the reference head."""
 
-    parts = _temperature_identity_parts(head)
+    from simulator.battery.stable_ids import (
+        parse_series_point_id,
+        temperature_identity_parts,
+    )
+
+    # A stored point id already has its own temperature. The residual key only
+    # has a temperature when it appends the legacy ``:T=`` suffix itself.
+    if parse_series_point_id(head) is not None:
+        return None
+    parts = temperature_identity_parts(head)
     if parts is None:
         return None
     try:
@@ -1916,43 +1925,6 @@ def _temperature_token(head: str) -> Decimal | None:
     if not value.is_finite():
         return None
     return value
-
-
-_STORE_ID_PATTERN = re.compile(
-    r"^(?P<source>[^:]+)::(?P<record>[^:]+)::T=(?P<temperature>[^:]+)"
-    r":row=(?P<row>[^:]+):h=(?P<digest>[^:]+)$"
-)
-
-
-def _store_id_parts(
-    value: object,
-) -> tuple[str, str, str, str, str] | None:
-    """Parse one migrated store point id: source, record, T, row, digest."""
-
-    if not isinstance(value, str):
-        return None
-    match = _STORE_ID_PATTERN.fullmatch(value)
-    if match is None:
-        return None
-    return (
-        match.group("source"),
-        match.group("record"),
-        match.group("temperature"),
-        match.group("row"),
-        match.group("digest"),
-    )
-
-
-def _temperature_identity_parts(head: str) -> tuple[str, str] | None:
-    """Return the exact identity base and token for a temperature-qualified id."""
-
-    store_parts = _store_id_parts(head)
-    if store_parts is not None:
-        return (f"{store_parts[0]}::{store_parts[1]}", store_parts[2])
-    prefix, marker, token = head.rpartition(":T=")
-    if not marker or not token:
-        return None
-    return (prefix, token)
 
 
 def residual_key_slots(key: object) -> tuple[str, str, str, Decimal | None]:
@@ -20192,11 +20164,14 @@ def write_residuals_jsonl(
     *,
     root: Path | None = None,
 ) -> None:
+    """Write the public residual ledger using ``candidates`` as its catalog."""
+
     from simulator.battery.reality_panel import (
         _build_identity_resolver,
-        _load_reality_panel_observation_index,
+        _observation_source_index,
         partition_panel_rows,
     )
+    from simulator.battery.compilation_tier import iter_compilation_comparisons_jsonl
 
     rows = [
         json.loads(
@@ -20206,16 +20181,25 @@ def write_residuals_jsonl(
         )
         for residual in residuals
     ]
-    observations, identity_index = _load_reality_panel_observation_index(
-        root or REPO_ROOT
+    store_root = root or REPO_ROOT
+    observations = candidates
+    comparison_path = (
+        store_root / "data" / "battery" / "compilation-comparisons.jsonl"
+    )
+    comparison_rows = (
+        tuple(iter_compilation_comparisons_jsonl(comparison_path))
+        if comparison_path.is_file()
+        else ()
     )
     resolver = _build_identity_resolver(
-        observations, identity_index=identity_index
+        observations,
+        comparison_rows=comparison_rows,
+        identity_index=_observation_source_index(observations),
     )
     public_rows, _held_out_rows = partition_panel_rows(rows, resolver=resolver)
     public_ids = {id(row) for row in public_rows}
     path.parent.mkdir(parents=True, exist_ok=True)
-    stamp = derive_store_stamp(root or REPO_ROOT)
+    stamp = derive_store_stamp(store_root)
     lines = [dumps_store_stamp(stamp)]
     lines.extend(
         json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
@@ -24851,6 +24835,7 @@ class _ResidualJsonlStream:
         compact_static_refusals: bool = False,
         observations: Mapping[str, Observation] | None = None,
         identity_index: Mapping[str, tuple[str, ...]] | None = None,
+        comparison_rows: Iterable[Mapping[str, object]] | None = None,
     ) -> None:
         self.sort_on_finalize = sort_on_finalize
         self.observations = observations
@@ -24864,6 +24849,7 @@ class _ResidualJsonlStream:
                 )
             self.panel_identity_resolver = _build_identity_resolver(
                 observations,
+                comparison_rows=comparison_rows,
                 identity_index=identity_index,
             )
         else:
@@ -25001,10 +24987,7 @@ class _ResidualJsonlStream:
             resolver = self.panel_identity_resolver
             assert resolver is not None
             source_ids = resolver.source_ids(payload)
-            if not source_ids or any(
-                resolver.exposures.get(source_id) == "independent"
-                for source_id in source_ids
-            ):
+            if not resolver.is_public(payload):
                 self.panel_rows.append(payload)
                 return
             if any(source_id in self.panel_exposures for source_id in source_ids):
@@ -26222,6 +26205,7 @@ def write_headline_summary_from_payloads_json(
     store_stamp: Mapping[str, object] | None = None,
 ) -> None:
     from simulator.battery.reality_panel import (
+        _observation_source_index,
         _reality_panel_sidecar_path,
         load_reality_panel_report_for_rows,
         partition_panel_rows,

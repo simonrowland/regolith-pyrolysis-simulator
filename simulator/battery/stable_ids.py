@@ -8,9 +8,48 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 
 from decimal import Decimal
 from typing import Any, Mapping
+
+
+_SERIES_POINT_ID_PATTERN = re.compile(
+    r"^(?:(?P<source>[^:]+)::)?(?P<record>[^:]+)::T=(?P<temperature>[^:]+)"
+    r":row=(?P<row>.+):h=(?P<digest>[^:]+)$"
+)
+
+
+def parse_series_point_id(
+    value: object,
+) -> tuple[str, str, str, str, str] | None:
+    """Parse a stored temperature/row point id, with or without its source prefix."""
+
+    if not isinstance(value, str):
+        return None
+    match = _SERIES_POINT_ID_PATTERN.fullmatch(value)
+    if match is None:
+        return None
+    return (
+        match.group("source") or "",
+        match.group("record"),
+        match.group("temperature"),
+        match.group("row"),
+        match.group("digest"),
+    )
+
+
+def temperature_identity_parts(value: str) -> tuple[str, str] | None:
+    """Return the record and temperature from a point id or legacy ``record:T=`` id."""
+
+    point = parse_series_point_id(value)
+    if point is not None:
+        source, record, temperature, _row, _digest = point
+        return (f"{source}::{record}" if source else record, temperature)
+    prefix, marker, token = value.rpartition(":T=")
+    if not marker or not token:
+        return None
+    return (prefix, token)
 
 
 def temperature_token(value: Any) -> str:

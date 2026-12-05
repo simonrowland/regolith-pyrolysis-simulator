@@ -928,6 +928,44 @@ def main(argv: list[str] | None = None) -> int:
         )
         engines = tuple(laptop)
 
+    compilation_filter = None
+    if species_formulas:
+        selected_species = set(species_formulas)
+        compilation_filter = lambda observation: _matches_species_filter(
+            observation, selected_species
+        )
+    with tempfile.TemporaryDirectory(prefix="battery-pin-evidence-") as evidence_dir:
+        full_comparisons_path = Path(evidence_dir) / "compilation-comparisons.jsonl"
+        _write_compilation_comparisons_jsonl(
+            context,
+            full_comparisons_path,
+            engines=engines,
+            invoke_pure_phase=not studio_routed,
+            work_id=args.work,
+            rail=rail,
+            **(
+                {"observation_filter": compilation_filter}
+                if compilation_filter is not None
+                else {}
+            ),
+        )
+        full_comparison_rows = tuple(
+            iter_compilation_comparisons_jsonl(full_comparisons_path)
+        )
+        if studio_comparisons_path is not None:
+            try:
+                full_comparison_rows += tuple(
+                    row
+                    for row in iter_compilation_comparisons_jsonl(
+                        studio_comparisons_path
+                    )
+                    if str(row.get("comparison_channel") or "").startswith(
+                        "nasa9_fit:"
+                    )
+                )
+            finally:
+                studio_comparisons_path.unlink(missing_ok=True)
+
     with _engine_cache_path_scope(engine_cache_path):
         written, metadata = _score_store_to_jsonl(
             context,
@@ -939,6 +977,7 @@ def main(argv: list[str] | None = None) -> int:
             work_id=args.work,
             limit=args.limit,
             workers=args.workers,
+            comparison_rows=full_comparison_rows,
             _build_reality_panel=not studio_routed,
         )
     partial_path = residuals_path.with_name(residuals_path.name + ".partial")
@@ -960,12 +999,6 @@ def main(argv: list[str] | None = None) -> int:
     compilation_comparisons_partial_path = compilation_comparisons_path.with_name(
         compilation_comparisons_path.name + ".partial"
     )
-    compilation_filter = None
-    if species_formulas:
-        selected_species = set(species_formulas)
-        compilation_filter = lambda observation: _matches_species_filter(
-            observation, selected_species
-        )
     failures: list[dict] = []
     unmapped: list[str] = []
     diffs: list[dict] = []
@@ -978,71 +1011,40 @@ def main(argv: list[str] | None = None) -> int:
             report_aggregate.reality_panel,
             ledger_path=partial_path,
         )
-        with tempfile.TemporaryDirectory(prefix="battery-pin-evidence-") as evidence_dir:
-            full_comparisons_path = Path(evidence_dir) / "compilation-comparisons.jsonl"
-            _write_compilation_comparisons_jsonl(
-                context,
-                full_comparisons_path,
-                engines=engines,
-                invoke_pure_phase=not studio_routed,
-                work_id=args.work,
-                rail=rail,
-                **(
-                    {"observation_filter": compilation_filter}
-                    if compilation_filter is not None
-                    else {}
-                ),
+        resolver = _build_identity_resolver(
+            context.observations,
+            comparison_rows=full_comparison_rows,
+            identity_index=context._reality_panel_identity_index,
+        )
+        full_residual_rows = (
+            *tuple(payloads),
+            *getattr(metadata, "held_out_panel_rows", ()),
+        )
+        if pins_file.is_file():
+            loaded = load_pins(pins_file)
+            key_map = loaded["key_map"]
+            failures = _pin_failures_from_payloads(
+                full_residual_rows,
+                loaded["pin_band_records"],
+                compilation_comparisons=full_comparison_rows,
+                resolver=resolver,
             )
-            full_comparison_rows = tuple(
-                iter_compilation_comparisons_jsonl(full_comparisons_path)
-            )
-            if studio_comparisons_path is not None:
-                try:
-                    full_comparison_rows += tuple(
-                        row
-                        for row in iter_compilation_comparisons_jsonl(
-                            studio_comparisons_path
-                        )
-                        if str(row.get("comparison_channel") or "").startswith(
-                            "nasa9_fit:"
-                        )
-                    )
-                finally:
-                    studio_comparisons_path.unlink(missing_ok=True)
-            resolver = _build_identity_resolver(
-                context.observations,
-                comparison_rows=full_comparison_rows,
-                identity_index=context._reality_panel_identity_index,
-            )
-            full_residual_rows = (
-                *tuple(payloads),
-                *getattr(metadata, "held_out_panel_rows", ()),
-            )
-            if pins_file.is_file():
-                loaded = load_pins(pins_file)
-                key_map = loaded["key_map"]
-                failures = _pin_failures_from_payloads(
-                    full_residual_rows,
-                    loaded["pin_band_records"],
-                    compilation_comparisons=full_comparison_rows,
-                    resolver=resolver,
+        public_comparisons, _held_out_comparisons = partition_panel_rows(
+            full_comparison_rows, resolver=resolver
+        )
+        compilation_comparisons_partial_path.write_text(
+            "".join(
+                json.dumps(
+                    row,
+                    sort_keys=True,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
                 )
-            public_comparisons, _held_out_comparisons = partition_panel_rows(
-                full_comparison_rows, resolver=resolver
-            )
-            compilation_comparisons_partial_path.write_text(
-                "".join(
-                    json.dumps(
-                        row,
-                        sort_keys=True,
-                        ensure_ascii=False,
-                        separators=(",", ":"),
-                    )
-                    + "\n"
-                    for row in public_comparisons
-                ),
-                encoding="utf-8",
-            )
+                + "\n"
+                for row in public_comparisons
+            ),
+            encoding="utf-8",
+        )
         old_rows, _held_out_legacy_rows = partition_panel_rows(
             load_legacy_score_rows(args.root), resolver=resolver
         )

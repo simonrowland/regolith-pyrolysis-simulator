@@ -349,6 +349,16 @@ def _is_residual_identity_row(row: Any) -> bool:
     )
 
 
+def _is_count_only_panel_row(row: Any) -> bool:
+    return (
+        isinstance(row, Mapping)
+        and set(row) == {"reason", "unattributed_unmatched_count"}
+        and isinstance(row.get("reason"), str)
+        and type(row.get("unattributed_unmatched_count")) is int
+        and row["unattributed_unmatched_count"] > 0
+    )
+
+
 def _normalized_identity_values(value: str) -> tuple[str, ...]:
     """Return catalog lookup forms for one row, pin, or alias identity."""
 
@@ -390,6 +400,7 @@ def _observation_source_index(
         )
         identities: list[object] = [
             key,
+            source_id,
             observation_id,
             experiment_id,
             field("id"),
@@ -455,31 +466,35 @@ class _RealityPanelIdentityResolver:
                             )
                         )
 
-    def _source_ids(
+    def _identity_sources(
         self,
         row: Any,
         *,
         matched_row: Any | None = None,
         comparison_links: bool = True,
-    ) -> tuple[str, ...]:
-        if _is_residual_identity_row(row):
-            comparison_links = False
+    ) -> tuple[tuple[str, ...], bool]:
+        is_residual = _is_residual_identity_row(row)
+        if is_residual:
             matched_row = None
         sources: list[str] = []
+        unresolved = False
         rows = (row,) if matched_row is None else (row, matched_row)
         for candidate in rows:
-            for form, value in _row_identifier_values(candidate):
+            values = _row_identifier_values(candidate)
+            if not values:
+                unresolved = True
+            for form, value in values:
+                resolved_sources: list[str] = []
                 if form in {"source_id", "candidate_observation.source_id"}:
                     if (
                         self.exposures.get(value) == "independent"
-                        and value not in sources
+                        and value not in resolved_sources
                     ):
-                        sources.append(value)
-                    continue
+                        resolved_sources.append(value)
                 for normalized in _normalized_identity_values(value):
                     for source_id in self.observation_sources.get(normalized, ()):
-                        if source_id not in sources:
-                            sources.append(source_id)
+                        if source_id not in resolved_sources:
+                            resolved_sources.append(source_id)
                     if comparison_links and form in {
                         "key",
                         "old_key",
@@ -488,9 +503,35 @@ class _RealityPanelIdentityResolver:
                         "comparison_key",
                     }:
                         for source_id in self.comparison_sources.get(normalized, ()):
-                            if source_id not in sources:
-                                sources.append(source_id)
-        return tuple(sources)
+                            if source_id not in resolved_sources:
+                                resolved_sources.append(source_id)
+                if not resolved_sources or (
+                    is_residual
+                    and not any(
+                        source_id
+                        in self.observation_sources.get(normalized, ())
+                        for normalized in _normalized_identity_values(value)
+                    )
+                    and self.exposures.get(value) != "independent"
+                ):
+                    unresolved = True
+                for source_id in resolved_sources:
+                    if source_id not in sources:
+                        sources.append(source_id)
+        return tuple(sources), unresolved
+
+    def _source_ids(
+        self,
+        row: Any,
+        *,
+        matched_row: Any | None = None,
+        comparison_links: bool = True,
+    ) -> tuple[str, ...]:
+        return self._identity_sources(
+            row,
+            matched_row=matched_row,
+            comparison_links=comparison_links,
+        )[0]
 
     def source_ids(
         self,
@@ -510,13 +551,17 @@ class _RealityPanelIdentityResolver:
         return self.source_class(row, matched_row=matched_row) == "public"
 
     def source_class(self, row: Any, *, matched_row: Any | None = None) -> str:
-        source_ids = self.source_ids(row, matched_row=matched_row)
+        if _is_count_only_panel_row(row):
+            return "public"
+        source_ids, unresolved = self._identity_sources(
+            row, matched_row=matched_row
+        )
         if any(
             self.exposures.get(source_id) == "independent"
             for source_id in source_ids
         ):
             return "held-out"
-        return "public" if source_ids else "unresolvable"
+        return "public" if source_ids and not unresolved else "unresolvable"
 
     def source_id(self, row: Any, *, matched_row: Any | None = None) -> str:
         source_ids = self.source_ids(row, matched_row=matched_row)

@@ -154,10 +154,10 @@ def pin_to_plain(record: PinBandRecord) -> dict[str, Any]:
 def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
     """Return the identity and parsed reference for one pin key or record."""
 
-    from simulator.battery.score import (
-        _residual_key_parts,
-        _store_id_parts,
-        _temperature_identity_parts,
+    from simulator.battery.score import _residual_key_parts
+    from simulator.battery.stable_ids import (
+        parse_series_point_id,
+        temperature_identity_parts,
     )
 
     keys = (
@@ -171,11 +171,12 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
             continue
         if key not in identities:
             identities.append(key)
-        store_parts = _store_id_parts(key)
+        store_parts = parse_series_point_id(key)
         if store_parts is not None:
+            source, record_id, _temperature, _row, _digest = store_parts
             for identity in (
-                f"{store_parts[0]}::{store_parts[1]}",
-                store_parts[1],
+                f"{source}::{record_id}" if source else record_id,
+                record_id,
             ):
                 if identity and identity not in identities:
                     identities.append(identity)
@@ -185,12 +186,12 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
         reference = parsed[1] if _pin_comparison_key(key) is not None else parsed[0]
         if reference and reference not in identities:
             identities.append(reference)
-        temperature_parts = _temperature_identity_parts(reference)
+        temperature_parts = temperature_identity_parts(reference)
         if temperature_parts is not None:
             record_reference = temperature_parts[0]
             if record_reference and record_reference not in identities:
                 identities.append(record_reference)
-            store_parts = _store_id_parts(reference)
+            store_parts = parse_series_point_id(reference)
             bare_record_id = (
                 store_parts[1]
                 if store_parts is not None
@@ -433,22 +434,25 @@ def _pin_live_comparison(row: Mapping[str, object]) -> _PinLiveComparison | None
 
 
 def _pin_comparison_key(key: str) -> str | None:
-    from simulator.battery.score import (
-        _residual_key_parts,
-        _store_id_parts,
-        _temperature_identity_parts,
-        _temperature_token,
+    from simulator.battery.score import _residual_key_parts, _temperature_token
+    from simulator.battery.stable_ids import (
+        parse_series_point_id,
+        temperature_identity_parts,
     )
 
     parts = _residual_key_parts(key)
     if parts is None:
         return None
     compilation_id, point, channel, quantity = parts
-    temperature_parts = _temperature_identity_parts(point)
-    temperature_K = _temperature_token(point)
+    temperature_parts = temperature_identity_parts(point)
+    store_parts = parse_series_point_id(point)
+    temperature_K = (
+        _temperature_token(point)
+        if store_parts is None
+        else _dec(store_parts[2])
+    )
     if temperature_K is None or temperature_parts is None:
         return None
-    store_parts = _store_id_parts(point)
     record_id = store_parts[1] if store_parts is not None else temperature_parts[0]
     if not record_id:
         return None
@@ -580,8 +584,6 @@ def _pin_failures_from_live(
         source_class = identity_resolver.source_class(record)
         if source_class == "held-out":
             return "held_out_panel_pin"
-        if source_class == "unresolvable":
-            return "unresolved_pin_identity"
         keys = pin_keys(record)
         comparison_engine = _pin_compilation_engine(channel)
         for comparison in held_out_comparisons:
@@ -599,11 +601,8 @@ def _pin_failures_from_live(
                 and live.reference in references
             ):
                 comparison_class = identity_resolver.source_class(comparison)
-                return (
-                    "held_out_panel_pin"
-                    if comparison_class == "held-out"
-                    else "unresolved_pin_identity"
-                )
+                if comparison_class == "held-out":
+                    return "held_out_panel_pin"
         for row in held_out_residuals:
             live = _pin_live_residual(row)
             if live is None:
@@ -614,11 +613,8 @@ def _pin_failures_from_live(
                 and (engine is None or live.engine is engine)
             ):
                 residual_class = identity_resolver.source_class(row)
-                return (
-                    "held_out_panel_pin"
-                    if residual_class == "held-out"
-                    else "unresolved_pin_identity"
-                )
+                if residual_class == "held-out":
+                    return "held_out_panel_pin"
         return None
 
     withheld_pin_counts: dict[str, int] = {}
@@ -944,7 +940,7 @@ def _pin_failures_from_live(
         if source_class == "held-out" or matched_class == "held-out":
             continue
         if source_class == "unresolvable" or matched_class == "unresolvable":
-            reason = "unresolved_pin_failure"
+            reason = str(failure.get("reason") or "unresolved_pin_failure")
             counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
             continue
         visible_failures.append(failure)

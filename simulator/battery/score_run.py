@@ -1222,6 +1222,7 @@ def _score_store_to_jsonl(
     handles: Mapping[str, object] | None = None,
     workers: int = 1,
     compact_static_refusals: bool = False,
+    comparison_rows: Sequence[Mapping[str, object]] = (),
     _build_reality_panel: bool = True,
 ) -> tuple[int, _ResidualReportMetadata]:
     """Score directly to a sorted ``.partial`` JSONL without retaining rows."""
@@ -1249,6 +1250,7 @@ def _score_store_to_jsonl(
         compact_static_refusals=compact_static_refusals,
         observations=context.observations,
         identity_index=context._reality_panel_identity_index,
+        comparison_rows=comparison_rows,
     )
     from simulator.engine_cache import (
         _engine_cache_path_scope_state,

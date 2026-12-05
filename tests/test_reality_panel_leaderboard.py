@@ -250,6 +250,8 @@ def _matrix_legacy_comparison_key() -> tuple[str, str]:
 
 def _heldout_row_for_identity_form(
     form: str,
+    *,
+    public_reference: str | None = None,
 ) -> tuple[
     dict[str, object],
     tuple[dict[str, object], ...],
@@ -403,6 +405,37 @@ def _heldout_row_for_identity_form(
                 DecisionBand(Decimal(_MATRIX_BAND), "dimensionless", "matrix"),
             ),
         )
+    elif form == "public-reference-linked-independent-comparison":
+        assert public_reference
+        opaque_key = "opaque-public-reference-linked-to-independent-comparison"
+        row["key"] = opaque_key
+        row["reference"] = public_reference
+        row["comparison_key"] = opaque_key
+        comparisons = (
+            {
+                "reference_id": _REAL_PANEL_OBSERVATION_ID,
+                "comparison_key": opaque_key,
+                "quantity": "p_partial",
+                "comparison_channel": "nasa_cea_9",
+                "status": "match",
+                "value": _MATRIX_RESIDUAL,
+                "band": _MATRIX_BAND,
+            },
+        )
+        typed_residual = F.residual(
+            key=opaque_key,
+            reference=public_reference,
+            status=ResidualStatus.MATCH,
+            rail=Rail.VAPOUR,
+            score_eligible=True,
+            candidate=public_reference,
+            numeric=ResidualNumeric(
+                MetricOperation.DEX,
+                "dimensionless",
+                Decimal(_MATRIX_RESIDUAL),
+                DecisionBand(Decimal(_MATRIX_BAND), "dimensionless", "matrix"),
+            ),
+        )
     elif form == "alias":
         row["aliases"] = [
             f"{_REAL_PANEL_OBSERVATION_ID}:T=1800::delta_fG::"
@@ -475,6 +508,19 @@ def _matrix_observation_context(
 ) -> ScoreContext:
     work = F.work(_REAL_PANEL_SOURCE)
     observations = _matrix_observations(catalog)
+    from simulator.battery.reality_panel import load_reality_panel
+
+    independent_sources = {
+        source.source_id
+        for source in load_reality_panel()
+        if source.exposure_class == "independent"
+    }
+    public_observation = next(
+        observation
+        for observation in catalog.values()
+        if observation.source_id not in independent_sources
+    )
+    observations[public_observation.observation_id] = public_observation
     observation = next(iter(observations.values()))
     experiment = F.tabulation_experiment(
         observation.experiment_id, work_id=work.work_id
@@ -559,6 +605,11 @@ def _matrix_output(
         "".join(json.dumps(item, sort_keys=True) + "\n" for item in comparisons),
         encoding="utf-8",
     )
+    store_comparison_path = battery / "compilation-comparisons.jsonl"
+    store_comparison_path.write_text(
+        "".join(json.dumps(item, sort_keys=True) + "\n" for item in comparisons),
+        encoding="utf-8",
+    )
     legacy_key, _canonical_key = _matrix_legacy_comparison_key()
     reference = pin_reference or str(row.get("reference") or _MATRIX_REFERENCE)
     normal_pin = _matrix_pin_record(reference, compilation=False, legacy_key=legacy_key)
@@ -584,6 +635,7 @@ def _matrix_output(
             path: Path,
             *,
             engines,
+            comparison_rows=(),
             **_kwargs,
         ):
             stream = score_module._ResidualJsonlStream(
@@ -592,6 +644,7 @@ def _matrix_output(
                 store_stamp=stamp,
                 observations=score_context.observations,
                 identity_index=score_context._reality_panel_identity_index,
+                comparison_rows=comparison_rows,
             )
             try:
                 stream.append_payload_line(
@@ -708,6 +761,7 @@ def _matrix_output(
             store_stamp=stamp,
             observations=context.observations,
             identity_index=context_identity_index,
+            comparison_rows=comparisons,
         )
         try:
             if typed_residual is None:
@@ -735,7 +789,7 @@ def _matrix_output(
         else:
             residual_input = (typed_residual,)
         score_module.write_residuals_jsonl(
-            residual_input, {}, path, root=leaderboard_module.ROOT
+            residual_input, context.observations, path, root=root
         )
         data_rows = tuple(
             line
@@ -875,34 +929,25 @@ def _matrix_output(
         return output, 0
     if output_path == "archive":
         archive = root / "matrix.tgz"
-        archive_observations = _matrix_observations(catalog)
-        archive_observation = next(iter(archive_observations.values()))
-        archive_residual = F.residual(
-            key=(
-                f"{archive_observation.observation_id}::p_partial::"
-                "vapour::internal-analytical"
-            ),
-            reference=archive_observation.observation_id,
-            status=ResidualStatus.MATCH,
-            rail=Rail.VAPOUR,
-            score_eligible=True,
-            candidate=archive_observation.observation_id,
-            numeric=ResidualNumeric(
-                MetricOperation.ABSOLUTE,
-                "dimensionless",
-                Decimal(_MATRIX_RESIDUAL),
-                DecisionBand(Decimal(_MATRIX_BAND), "dimensionless", "matrix"),
-            ),
-        )
         archive_ledger = score_directory / "archive-residuals.jsonl"
-        write_residuals_jsonl(
-            (archive_residual,),
-            archive_observations,
-            archive_ledger,
-            root=leaderboard_module.ROOT,
-        )
+        with monkeypatch.context() as archive_row_patch:
+            archive_row_patch.setattr(
+                score_module,
+                "dumps_residual_line",
+                lambda *_args: json.dumps(row, sort_keys=True),
+            )
+            write_residuals_jsonl(
+                (SimpleNamespace(candidate=None),),
+                context.observations,
+                archive_ledger,
+                root=root,
+            )
         with tarfile.open(archive, "w:gz") as bundle:
             bundle.add(archive_ledger, arcname="data/battery/residuals.jsonl")
+            bundle.add(
+                store_comparison_path,
+                arcname="data/battery/compilation-comparisons.jsonl",
+            )
         output_file = root / "leaderboard.json"
         assert leaderboard_module.main(
             [
@@ -918,6 +963,8 @@ def _matrix_output(
         ) == 0
         output = output_file.read_text(encoding="utf-8")
         archive_console = capsys.readouterr()
+        expected_total = 1 if resolver.is_public(row) else 0
+        assert int(json.loads(output)["total"]) == expected_total
         return (
             output + archive_console.out + archive_console.err,
             int(json.loads(output)["total"]),
@@ -966,6 +1013,18 @@ def test_reality_panel_identity_output_matrix(
         leaderboard_module.ROOT
     )
     matrix_failures: list[str] = []
+    from simulator.battery.reality_panel import load_reality_panel
+
+    held_out_sources = {
+        source.source_id
+        for source in load_reality_panel()
+        if source.exposure_class == "independent"
+    }
+    public_observation = next(
+        observation
+        for observation in catalog.values()
+        if observation.source_id not in held_out_sources
+    )
     tyurnina_id = (
         "tyurnina-2023-sro-al2o3-sio2-vaporization::"
         "tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample1_tmelt"
@@ -984,9 +1043,17 @@ def test_reality_panel_identity_output_matrix(
         "legacy-record-temperature-id",
         "standalone-comparison-key",
         "opaque-key-only-residual",
+        "public-reference-linked-independent-comparison",
     )
     for form in matrix_cells:
-        row, comparisons, typed_residual = _heldout_row_for_identity_form(form)
+        row, comparisons, typed_residual = _heldout_row_for_identity_form(
+            form,
+            public_reference=(
+                public_observation.observation_id
+                if form == "public-reference-linked-independent-comparison"
+                else None
+            ),
+        )
         if form == "standalone-comparison-key":
             legacy_key, _canonical_key = _matrix_legacy_comparison_key()
             assert comparisons == ()
@@ -998,16 +1065,20 @@ def test_reality_panel_identity_output_matrix(
             comparison_rows=comparisons,
             identity_index=identity_index,
         )
+        if form == "public-reference-linked-independent-comparison":
+            assert resolver.source_class(row) == "held-out"
+            assert typed_residual is not None
+            assert resolver.source_class(typed_residual) == "held-out"
         if form == "opaque-key-only-residual":
-            assert resolver.source_class(row) == "unresolvable"
+            assert resolver.source_class(row) == "held-out"
             assert resolver.source_class(
                 row, matched_row=comparisons[0]
-            ) == "unresolvable"
+            ) == "held-out"
             panel = reality_panel_report_payloads(
                 (row,), resolver=resolver, engines=(Engine.INTERNAL_ANALYTICAL,)
             )
             assert panel is not None
-            assert panel["unresolved_counts"] == {"catalog_identity_not_found": 1}
+            assert "unresolved_counts" not in panel
         public_rows, held_out_rows = partition_panel_rows((row,), resolver=resolver)
         if public_rows or held_out_rows != (row,):
             matrix_failures.append(f"partition/{form}: held-out row remained public")
@@ -1110,7 +1181,7 @@ def test_reality_panel_identity_output_matrix(
             f"{public_observation.observation_id}::delta_fG::thermochemistry::"
             "internal-analytical"
         )
-        rendered, _count = _matrix_output(
+        rendered, count = _matrix_output(
             output_path,
             "public-control",
             control_row,
@@ -1121,6 +1192,8 @@ def test_reality_panel_identity_output_matrix(
             monkeypatch=monkeypatch,
             capsys=capsys,
         )
+        if output_path == "archive":
+            assert count == 1
         control_outputs.append(rendered)
     control_bytes = "\n".join(control_outputs)
     assert _MATRIX_RESIDUAL in control_bytes
@@ -1152,8 +1225,9 @@ def test_identity_resolver_keeps_heldout_source_for_shared_observation_ids() -> 
 
 def test_store_point_id_parser_indexes_record_aliases_and_unresolved_counts() -> None:
     from simulator.battery.reality_panel import reality_panel_markdown_lines
+    from simulator.battery.stable_ids import parse_series_point_id
 
-    parsed = score_module._store_id_parts(_REAL_PANEL_OBSERVATION_ID)
+    parsed = parse_series_point_id(_REAL_PANEL_OBSERVATION_ID)
     assert parsed == (
         _REAL_PANEL_SOURCE,
         _REAL_PANEL_RECORD_ID,
@@ -1186,6 +1260,114 @@ def test_store_point_id_parser_indexes_record_aliases_and_unresolved_counts() ->
     rendered = "\n".join(reality_panel_markdown_lines(panel))
     assert "catalog_identity_not_found: 1" in rendered
     assert "opaque-comparison-key-only" not in rendered
+
+
+def test_series_point_parser_accepts_source_stripped_forms_from_real_catalog() -> None:
+    from simulator.battery.stable_ids import parse_series_point_id
+
+    catalog, _identity_index = _load_reality_panel_observation_index(
+        leaderboard_module.ROOT
+    )
+    parsed_count = 0
+    for observation in catalog.values():
+        point = parse_series_point_id(observation.observation_id)
+        if point is None:
+            continue
+        source, record, temperature, row, digest = point
+        assert source == observation.source_id
+        stripped = observation.observation_id.removeprefix(f"{source}::")
+        stripped_point = parse_series_point_id(stripped)
+        assert stripped_point is not None
+        assert stripped_point[1] == record
+        assert stripped_point == ("", record, temperature, row, digest)
+        parsed_count += 1
+    assert parsed_count > 0
+    assert (
+        score_module.residual_key_slots(
+            f"{_REAL_PANEL_OBSERVATION_ID}::p_partial::vapour::internal-analytical"
+        )[3]
+        is None
+    )
+
+
+def test_fresh_score_entrypoint_classifies_reference_from_full_store_catalog(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from simulator.battery import score_run
+
+    work = F.work("fixture-public-store")
+    experiment = F.tabulation_experiment(work_id=work.work_id)
+    reference = F.observation(
+        "fixture-catalog-only-reference",
+        experiment.experiment_id,
+        F.o2_identity(),
+        Decimal("0"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=work.work_id,
+    )
+    context = ScoreContext(
+        {work.work_id: work},
+        {experiment.experiment_id: experiment},
+        {reference.observation_id: reference},
+        root=tmp_path,
+    )
+    residual = F.residual(
+        key=(
+            f"{reference.observation_id}::delta_fG::thermochemistry::"
+            "internal-analytical"
+        ),
+        reference=reference.observation_id,
+        candidate=None,
+        status=ResidualStatus.MATCH,
+        rail=Rail.THERMOCHEMISTRY,
+        score_eligible=True,
+        experiment_id=experiment.experiment_id,
+    )
+    store_stamp = {
+        "kind": "battery_store_stamp",
+        "revision": "catalog-entrypoint-fixture",
+        "rows_in": 1,
+        "observations": 1,
+        "works": 1,
+        "experiments": 1,
+        "queue": 0,
+        "hard_issues": 0,
+    }
+    monkeypatch.setattr(
+        score_module, "derive_store_stamp", lambda _root=None: store_stamp
+    )
+
+    def emit_residual(score_context, *, _stream, engines, **_kwargs):
+        _stream.append(residual, None)
+        _stream.finalize(context=score_context, engines=engines)
+        return (), {}, []
+
+    monkeypatch.setattr(
+        score_module,
+        "_score_store_with_decisions",
+        emit_residual,
+    )
+    monkeypatch.setattr(engine_cache, "_engine_cache_path_scope_state", lambda: None)
+    monkeypatch.setattr(engine_cache, "engine_cache_counters", lambda reset=False: {})
+    monkeypatch.setattr(
+        engine_cache, "engine_cache_runtime_identities", lambda: {}
+    )
+
+    path = tmp_path / "catalog-entrypoint.jsonl"
+    count, _metadata = score_run._score_store_to_jsonl(
+        context,
+        path,
+        root=tmp_path,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+    )
+
+    assert residual.candidate is None
+    assert count == 1
+    rows = score_module.load_residuals_jsonl(
+        path.with_name(path.name + ".partial")
+    )
+    assert len(rows) == 1
+    assert rows[0]["reference"] == reference.observation_id
 
 
 def test_temperature_qualified_pin_requires_an_exact_residual_reference() -> None:
@@ -1585,6 +1767,34 @@ def test_manifest_source_label_alone_is_not_catalog_identity() -> None:
     }
     assert resolver.source_class(candidate_diagnosis_label) == "unresolvable"
     assert resolver.source_class({"source_id": independent_source}) == "held-out"
+
+
+def test_unresolved_carried_identity_restricts_a_public_sibling() -> None:
+    from simulator.battery.reality_panel import load_reality_panel
+
+    observations, identity_index = _load_reality_panel_observation_index(
+        leaderboard_module.ROOT
+    )
+    independent_sources = {
+        source.source_id
+        for source in load_reality_panel()
+        if source.exposure_class == "independent"
+    }
+    public_observation = next(
+        observation
+        for observation in observations.values()
+        if observation.source_id not in independent_sources
+    )
+    resolver = _build_identity_resolver(
+        observations, identity_index=identity_index
+    )
+    row = _row(public_observation.source_id, public_observation.observation_id)
+    row["aliases"] = ["unresolved-carried-alias"]
+    assert resolver.source_class(row) == "unresolvable"
+    assert partition_panel_rows((row,), resolver=resolver) == ((), (row,))
+
+    row["aliases"] = ["unresolved-carried-alias", _REAL_PANEL_OBSERVATION_ID]
+    assert resolver.source_class(row) == "held-out"
 
 
 def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
