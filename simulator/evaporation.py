@@ -1522,9 +1522,9 @@ class EvaporationMixin:
                 and state.get('regime') != 'carrier_balance'
                 and state.get('status') == 'ok'
             ):
-                # A crown species with no finite Psat publishes None.
-                # Do not cache that as a duct sink: the duct law floats
-                # every supplied sink, and None is not a pressure.
+                # Consume-only at zero face pO2 publishes None. Do not
+                # cache that as a duct sink: the duct law floats every
+                # supplied sink, and None is not a pressure.
                 for species, pressure in dict(
                     state.get('sink_pressures_Pa') or {}
                 ).items():
@@ -2283,16 +2283,15 @@ class EvaporationMixin:
                     merged_unavailable.append({
                         'species': species_name,
                         'detail': str(row.get('detail')),
+                        'outcome': str(row.get('outcome')),
                     })
             for record in species_records:
                 species_name = str(record['species'])
-                # None is the no-capture sink: consume-only at zero face
-                # pO2, or a species whose crown Psat was refused. Publish
-                # the surface P_eq already stored on the record. Do not
-                # leave None, and do not write 0.
+                # None is only the consume-only zero-pO2 sink. Publish
+                # that species' surface P_eq so q_i = 0. A refusal is
+                # already the full-capture bound and is left alone.
                 if (
                     species_name in no_capture
-                    or species_name in seen_unavailable
                     or published_sinks.get(species_name) is None
                 ):
                     published_sinks[species_name] = float(record['sink_Pa'])

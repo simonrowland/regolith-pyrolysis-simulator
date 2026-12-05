@@ -28,7 +28,8 @@ per-hour row always has `surface_backpressure_flags` and
 `wall_pO2_unknown_pO2_free_route_used`, and
 `crown_saturation_unavailable`. Each per-hour row also always has
 `crown_saturation_unavailable` (empty when every crown species had a
-finite sink). The version string is unchanged.
+finite sink). A refused row carries `outcome` `bounded_full_capture`:
+the sink is the full-capture bound. The version string is unchanged.
 
 Schema 1.9.0 adds the unconditional top-level
 `vapour_rail_instrumentation` and `condensation_refusals_by_species` fields,
@@ -830,7 +831,7 @@ mole, energy, pressure, or partition arithmetic.
     "transport_formula_id": "not_applicable_until_p0",
     "surface_backpressure_flags": [],       // always present; diagnostic flag strings
     "crown_wall_pO2_zero_limit": [],        // always present; zero face-pO2 rows
-    "crown_saturation_unavailable": [],     // always present; species with no crown Psat
+    "crown_saturation_unavailable": [],     // always present; refused species, outcome bounded_full_capture
     "redox_source_breakdown": {             // optional; present when melt redox source terms fired
       "terms_mol_o2_equiv_by_label": {
         "redox_source:c3_na_shuttle_reduction": -0.5

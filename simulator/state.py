@@ -1379,8 +1379,9 @@ class HourSnapshot:
     # declared oxygen coefficient, and full_capture or no_capture.
     crown_wall_pO2_zero_limit: List[Dict[str, Any]] = field(default_factory=list)
     # Species whose crown Psat could not be evaluated. Each row is
-    # species plus the refusal detail. Empty when every crown species
-    # had a finite sink.
+    # species, the refusal detail, and outcome bounded_full_capture.
+    # The sink used is the full-capture bound. Empty when every crown
+    # species had a finite sink.
     crown_saturation_unavailable: List[Dict[str, Any]] = field(default_factory=list)
 
 

@@ -814,8 +814,9 @@ DEGRADED_PATH_ENGAGEMENT_KEYS = (
     'antoine_pole_clausius_extension',
     'wall_saturation_pressure_out_of_validated_range',
     'wall_pO2_unknown_pO2_free_route_used',
-    # One crown species with no finite Psat. Counted once per hour.
-    # The species is not captured (q_i = 0). The run does not abort.
+    # One crown species whose Psat could not be evaluated. Counted
+    # once per hour. The sink is the full-capture bound. The run
+    # does not abort.
     'crown_saturation_unavailable',
 )
 
@@ -17772,6 +17773,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             {
                 'species': str(row.get('species')),
                 'detail': str(row.get('detail')),
+                'outcome': str(row.get('outcome')),
             }
             for row in list(
                 diagnostic.get('crown_saturation_unavailable') or []

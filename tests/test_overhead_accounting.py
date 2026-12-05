@@ -2577,16 +2577,20 @@ def test_c4_oxide_crown_sink_follows_cover_po2():
 
     # MnO_gas declares wall_reactions and has no evaluable thermo.
     # Lunar mare carries MnO, so this species can be in the crown set.
-    # Its refusal must not drop AlO2's finite sink or abort the call.
+    # The refusal is the full-capture bound, and the partial is published.
     mixed = _c4_crown_state(sim, {"AlO2": 1.0e-6, "MnO_gas": 1.0e-6})
     assert mixed["status"] == "ok"
     assert mixed["sink_pressures_Pa"]["AlO2"] == pytest.approx(
         1.739226128206135e-62, rel=1.0e-12
     )
-    assert mixed["sink_pressures_Pa"]["MnO_gas"] is None
-    assert "MnO_gas" not in mixed["partial_pressures_Pa"]
+    assert mixed["sink_pressures_Pa"]["MnO_gas"] == sys.float_info.min
+    assert mixed["partial_pressures_Pa"]["MnO_gas"] > 0.0
+    assert math.isfinite(mixed["partial_pressures_Pa"]["MnO_gas"])
     assert "crown_saturation_unavailable" in mixed["flags"]
     assert mixed["crown_saturation_unavailable"][0]["species"] == "MnO_gas"
+    assert mixed["crown_saturation_unavailable"][0]["outcome"] == (
+        "bounded_full_capture"
+    )
     assert "crown saturation unavailable" in mixed[
         "crown_saturation_unavailable"
     ][0]["detail"]

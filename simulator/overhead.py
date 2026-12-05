@@ -3567,10 +3567,9 @@ class OverheadGasModel:
         face_pO2_Pa = _crown_face_oxygen_partial_Pa(melt, molar_flow_mol_s)
 
         def _species_sink(species_name: str) -> float | None:
-            # One species with no finite Psat must not abort the hour.
-            # The sink stays unset (None). Evaporation sets it to that
-            # species' surface P_eq, so q_i = 0. The detail is flagged.
-            # 0.0 is not substituted.
+            # Bound, not a computed Psat. Evaluable oxide sinks at 550 K
+            # are <= 3e-13 Pa, decades below a C4 melt P_eq, so a refusal
+            # uses full capture (p_sink -> 0+). q = 0 would claim no flux.
             try:
                 return _crown_species_sink_pa(
                     species_name,
@@ -3585,8 +3584,9 @@ class OverheadGasModel:
                 unavailable.append({
                     "species": species_name,
                     "detail": str(exc),
+                    "outcome": "bounded_full_capture",
                 })
-                return None
+                return sys.float_info.min
         sinks: dict[str, float | None] = {}
         conductances: dict[str, float] = {}
         partials: dict[str, float] = {}
@@ -3624,12 +3624,9 @@ class OverheadGasModel:
             conductances[species] = conductance
             sinks[species] = sink_Pa
             if sink_Pa is None:
-                # No finite crown Psat: consume-only wall law at zero face
-                # pO2, or a saturation refusal. The sink stays None so the
-                # evaporation step can set it to this species' surface
-                # P_eq and q_i = 0. The partial is omitted, not written as
-                # 0. The fixed-flux total sums every published partial with
-                # float(), and a None there aborts the hour.
+                # Consume-only at zero face pO2: Psat -> infinity, so this
+                # species is not captured. The partial is omitted. A
+                # refusal does not reach here; its sink is the float minimum.
                 continue
             partials[species] = (
                 sink_Pa
