@@ -821,6 +821,50 @@ def test_rekey_current_layout_admits_full_row_for_count_and_write(
         assert kwargs["validate_interpolation_domain"] is True
 
 
+def test_pt1_named_layout_fixtures_keep_exact_classifier_names(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "named-layout-classifier.db"
+    put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        complete_current_columns = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({rekey.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+    assert rrd._pt1_classify_table_layout(complete_current_columns) == "current"
+
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"DROP INDEX IF EXISTS idx_{rekey.PT1_EQUILIBRIUM_TABLE}_h40"
+        )
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN physics_bucket_h40_distance"
+        )
+        current_without_optional_h40_columns = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({rekey.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+    assert (
+        rrd._pt1_classify_table_layout(current_without_optional_h40_columns)
+        == "current"
+    )
+
+    for layout_name, columns in rrd._PT1_NAMED_TABLE_LAYOUTS.items():
+        assert rrd._pt1_classify_table_layout(columns) == layout_name
+
+
 def test_rekey_and_prune_accept_current_layout_missing_optional_h40_distance(
     tmp_path: Path,
     target_corpus_version: str,
@@ -865,6 +909,34 @@ def test_rekey_and_prune_accept_current_layout_missing_optional_h40_distance(
     assert hashlib.sha256(bytes(stored_key_bytes)).hexdigest() == stored_hash
     assert stored_corpus == target_corpus_version
     assert "physics_bucket_h40_distance" not in columns
+
+    prune_result = rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
+    assert prune_result["rows_by_artifact"]["freeze_gate_curve"] == 1
+    assert prune_result["matched_by_artifact"]["freeze_gate_curve"] == 0
+    assert prune_result["deleted_by_artifact"]["freeze_gate_curve"] == 0
+    assert prune_result["vacuumed"]
+
+
+def test_prune_alone_accepts_current_layout_missing_optional_h40_distance(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "prune-current-layout-without-optional-h40-distance.db"
+    put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"DROP INDEX IF EXISTS idx_{rekey.PT1_EQUILIBRIUM_TABLE}_h40"
+        )
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN physics_bucket_h40_distance"
+        )
 
     prune_result = rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
     assert prune_result["rows_by_artifact"]["freeze_gate_curve"] == 1

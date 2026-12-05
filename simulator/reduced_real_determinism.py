@@ -3785,7 +3785,7 @@ _PT1_NAMED_TABLE_LAYOUTS = {
     "legacy_rekey_pt1": _PT1_LEGACY_REKEY_COLUMNS,
     "legacy_rekey_precodec_without_git_dirty": (
         frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
-        - {"git_dirty"}
+        - {"payload_codec_version", "git_dirty"}
     ),
     "legacy_pre_stamp": (
         frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
@@ -3796,6 +3796,15 @@ _PT1_NAMED_TABLE_LAYOUTS = {
         - {"repair_notices_json"}
     ),
     "current": frozenset(_pt1_full_row_admission_columns()[0]),
+}
+_PT1_NAMED_TABLE_LAYOUT_FORBIDDEN_COLUMNS = {
+    "legacy_rekey_precodec_without_git_dirty": frozenset(
+        {"payload_codec_version", "git_dirty"}
+    ),
+    "legacy_pre_stamp": frozenset({"payload_codec_version"}),
+    "codec_stamped_without_repair_notices": frozenset(
+        {"repair_notices_json"}
+    ),
 }
 
 _PT1_KNOWN_COLUMN_NAMES = frozenset(
@@ -3843,8 +3852,8 @@ def _pt1_classify_table_layout(columns: Iterable[str]) -> str | None:
         for name, required_columns in _PT1_NAMED_TABLE_LAYOUTS.items()
         if required_columns <= signature
         and not (
-            name == "codec_stamped_without_repair_notices"
-            and "repair_notices_json" in signature
+            _PT1_NAMED_TABLE_LAYOUT_FORBIDDEN_COLUMNS.get(name, frozenset())
+            & signature
         )
     ]
     if not matches:
