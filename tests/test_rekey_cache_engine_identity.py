@@ -861,6 +861,48 @@ def test_pt1_named_layout_fixtures_keep_exact_classifier_names(
         == "current"
     )
 
+    missing_git_dirty_db = tmp_path / "codec-layout-missing-git-dirty.db"
+    put_rekey_gate_row(
+        missing_git_dirty_db,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(missing_git_dirty_db) as conn:
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} DROP COLUMN git_dirty"
+        )
+        missing_git_dirty_columns = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({rekey.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = 'pt1', payload_codec_version = NULL"
+        )
+        payload_only_layout = rrd._pt1_classify_table_layout(
+            missing_git_dirty_columns
+        )
+        codec_version = rrd._payload_codec_version("freeze_gate_curve")
+        assert codec_version is not None
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = ?, payload_codec_version = ?",
+            (
+                rrd.PT1_STORE_SCHEMA_VERSION,
+                codec_version,
+            ),
+        )
+        codec_stamped_layout = rrd._pt1_classify_table_layout(
+            missing_git_dirty_columns
+        )
+    assert payload_only_layout == "legacy_rekey_precodec_without_git_dirty"
+    assert codec_stamped_layout == "legacy_rekey_precodec_without_git_dirty"
+
     for layout_name, columns in rrd._PT1_NAMED_TABLE_LAYOUTS.items():
         assert rrd._pt1_classify_table_layout(columns) == layout_name
 
