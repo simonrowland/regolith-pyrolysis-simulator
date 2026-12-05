@@ -152,7 +152,7 @@ class _GateCpuMeasurements:
         if self._current_test == item.nodeid:
             self._current_test = None
 
-    def pytest_sessionstart(self, _session) -> None:
+    def pytest_sessionstart(self, session) -> None:
         import simulator.melt_backend.alphamelts as alphamelts
         import simulator.melt_backend.liquidus as liquidus
         import simulator.melt_backend.magemin as magemin
@@ -452,7 +452,7 @@ class _GateCpuMeasurements:
         else:
             state['cpu_s'] = float(state['cpu_s']) + float(cpu_s)
 
-    def pytest_sessionfinish(self, _session, _exitstatus) -> None:
+    def pytest_sessionfinish(self, session, exitstatus) -> None:
         by_call = {
             key: [
                 row for row in self._samples
@@ -517,7 +517,7 @@ class _GateCpuMeasurements:
                     flush=True,
                 )
 
-    def pytest_unconfigure(self, _config) -> None:
+    def pytest_unconfigure(self, config) -> None:
         for pool, previous in reversed(self._pool_submit_patches):
             if previous is _ABSENT:
                 delattr(pool, 'submit')
@@ -534,6 +534,10 @@ def main() -> int:
         '--output', type=Path, required=True,
         help='JSON Lines destination (place it under the Studio $TMPDIR)',
     )
+    parser.add_argument(
+        '--collect-only', action='store_true',
+        help='register the observer and collect the configured nodes without running tests',
+    )
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     if str(root) not in sys.path:
@@ -544,9 +548,15 @@ def main() -> int:
 
     observer = _GateCpuMeasurements(args.output)
     # Run serially so the monkeypatched observers and per-test label stay in
-    # the pytest process. Keep the repository's 1800 s wall safety timeout.
+    # the pytest process. Collection mode validates plugin registration
+    # without running the measurement tests.
+    pytest_args = ['-o', 'addopts=']
+    if args.collect_only:
+        pytest_args.extend(['--collect-only', '-q'])
+    else:
+        pytest_args.append('--timeout=1800')
     return int(pytest.main(
-        ['-o', 'addopts=', '--timeout=1800', *TEST_NODES],
+        [*pytest_args, *TEST_NODES],
         plugins=[observer],
     ))
 
