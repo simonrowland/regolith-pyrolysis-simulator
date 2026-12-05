@@ -80,6 +80,33 @@ def test_legacy_key_only_admission_accepts_absent_artifact_column(
     assert admitted.entry["key"]["engine_version"] == "one"
 
 
+@pytest.mark.parametrize("dry_run", (True, False), ids=("preview", "apply"))
+def test_rekey_refuses_empty_bare_four_column_payload_layout(
+    tmp_path: Path,
+    target_corpus_version: str,
+    dry_run: bool,
+) -> None:
+    db_path = tmp_path / "bare-four-column-empty.db"
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"CREATE TABLE {rekey.PT1_EQUILIBRIUM_TABLE} ("
+            "key_hash TEXT, artifact TEXT, key_bytes BLOB, payload_bytes BLOB)"
+        )
+    digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="unrecognized equilibrium table layout",
+    ):
+        rekey.rekey_cache(
+            db_path,
+            target_corpus_version=target_corpus_version,
+            dry_run=dry_run,
+        )
+
+    assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+
+
 def test_pre_rekey_key_only_layout_is_accepted_by_prune_and_rekey(
     tmp_path: Path,
     target_corpus_version: str,

@@ -83,6 +83,7 @@ from simulator.reduced_real_determinism import (
     _pt1_require_table_layout,
     _pt1_sql_projection,
     _pt1_table_columns,
+    _sqlite_readonly_uri,
 )
 from simulator.interpolation_uncertainty import (
     DEFAULT_RANK_LIMIT as DEFAULT_INTERPOLATION_RANK_LIMIT,
@@ -1024,7 +1025,7 @@ def seed_job_cache(
         )
     if base_cache.exists():
         source_conn = sqlite3.connect(
-            f"{base_cache.resolve().as_uri()}?mode=ro",
+            _sqlite_readonly_uri(base_cache),
             uri=True,
         )
         source_conn.row_factory = sqlite3.Row
@@ -1088,7 +1089,7 @@ def _seed_cache_rows_from_base(
     try:
         conn.execute(
             f"ATTACH DATABASE ? AS {_SEED_BASE_ALIAS}",
-            (f"{base_cache.resolve().as_uri()}?mode=ro",),
+            (_sqlite_readonly_uri(base_cache),),
         )
         source_columns = _pt1_payload_columns(
             conn,

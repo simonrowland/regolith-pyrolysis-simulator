@@ -7012,6 +7012,50 @@ def test_pt1_merge_refuses_missing_source_table_before_target_touch(
         assert target.read_bytes() == target_before
 
 
+@pytest.mark.parametrize(
+    "key_hashes",
+    (None, []),
+    ids=("all-keys", "empty-selection"),
+)
+@pytest.mark.parametrize(
+    "target_exists",
+    (False, True),
+    ids=("target-absent", "target-existing"),
+)
+def test_pt1_merge_refuses_empty_key_only_source_before_target_touch(
+    tmp_path: Path,
+    key_hashes: list[str] | None,
+    target_exists: bool,
+) -> None:
+    source = tmp_path / "empty-key-only-source.sqlite"
+    target = tmp_path / "key-only-merge-target.sqlite"
+    with sqlite3.connect(source) as conn:
+        conn.execute(
+            f"CREATE TABLE {PT1_EQUILIBRIUM_TABLE} ("
+            "key_hash TEXT, key_sha256 TEXT, key_bytes BLOB, "
+            "engine_version TEXT, corpus_version TEXT)"
+        )
+    if target_exists:
+        PT1PersistentEquilibriumStore(target)
+    target_before = target.read_bytes() if target_exists else None
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="missing row-copy columns",
+    ):
+        rrd._copy_pt1_equilibrium_rows(
+            (source,),
+            target,
+            require_capture_epoch_match=False,
+            key_hashes=key_hashes,
+        )
+
+    if target_before is None:
+        assert not target.exists()
+    else:
+        assert target.read_bytes() == target_before
+
+
 def test_pt1_merge_reads_source_on_its_validated_connection(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -16497,10 +16541,10 @@ def test_attached_full_legacy_pt1_stamp_remains_corrupt_for_exact_reader(
 
 @pytest.mark.parametrize(
     "columns",
-    (("key_hash", "artifact"), ("key_hash", "payload_bytes")),
-    ids=("key-hash-artifact", "key-hash-payload"),
+    (("key_hash", "payload_bytes"),),
+    ids=("key-hash-payload",),
 )
-def test_attached_exact_reader_refuses_empty_unrecognized_table(
+def test_attached_exact_reader_refuses_empty_artifactless_table(
     tmp_path: Path,
     columns: tuple[str, str],
 ) -> None:
