@@ -194,6 +194,285 @@ def _install_b1318_cap_zero_input(sim, zero_species):
     }
 
 
+def test_capacity_cap_zero_filter_recomputes_for_each_trial_headspace(
+    monkeypatch,
+):
+    from engines.builtin.evaporation_flux import (
+        BuiltinEvaporationFluxProvider,
+    )
+    from simulator.capacity_coupling import (
+        CapacityShadowResult,
+        OxygenShadowPartition,
+        SaturationShadow,
+    )
+    from simulator.langmuir_surface_oxygen import (
+        LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
+        LangmuirSurfaceOxygen,
+    )
+    from simulator.vapour_rail.catalog import VapourRailCatalog
+
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    equilibrium = copy.deepcopy(sim._get_equilibrium())
+    carrier_species = ("Fe", "SiO")
+    _install_b1318_cap_zero_input(sim, carrier_species)
+
+    catalog = sim.vapour_rail_catalog
+    legacy_projection = catalog.legacy_view()
+    for rows in legacy_projection.values():
+        if isinstance(rows, dict):
+            for species in tuple(rows):
+                if species not in carrier_species:
+                    rows.pop(species, None)
+    sim.vapour_rail_catalog = VapourRailCatalog(
+        species={
+            species: catalog.species[species]
+            for species in carrier_species
+        },
+        legacy_projection=legacy_projection,
+        request_rules=tuple(
+            rule
+            for rule in catalog.request_rules
+            if rule.species_id in carrier_species
+        ),
+        catalog_payload=sim.vapor_pressure_catalog_data,
+    )
+    equilibrium.vapor_pressures_Pa = {
+        species: equilibrium.vapor_pressures_Pa[species]
+        for species in carrier_species
+    }
+    diagnostic = sim._last_vapor_pressure_diagnostic
+    for key in ("vapor_pressures_Pa", "backend_vapor_pressures_Pa"):
+        values = diagnostic.get(key)
+        if isinstance(values, dict):
+            diagnostic[key] = {
+                species: values[species] for species in carrier_species
+            }
+
+    independent_cap_pa = 1000.0
+    provenance = diagnostic["vapor_pressure_numerator_provenance"]
+    for species in carrier_species:
+        provenance[species]["P_reference_Antoine_Pa"] = independent_cap_pa
+    sim._freeze_gate_enabled = lambda: False
+    sim._cold_train_capacity_policy = lambda: (
+        FiniteCapacity(0.05),
+        SimpleNamespace(
+            accumulator_enabled=False,
+            relief={
+                "k_relief_kg_hr_Pa": 1.0e-30,
+                "p_open_Pa": 1.0e9,
+                "vessel_rating_Pa": 1.0e12,
+            },
+        ),
+    )
+
+    refused_surface = LangmuirSurfaceOxygen(
+        pressures_Pa={
+            species: independent_cap_pa for species in carrier_species
+        },
+        applied=True,
+        surface_pO2_bar=None,
+        relative_residual=None,
+        warning=None,
+        refused_species={
+            species: LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED
+            for species in carrier_species
+        },
+        persisted_pO2_bar_by_species={},
+        refusal_codes_by_species={
+            species: LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED
+            for species in carrier_species
+        },
+    )
+    solved_surface = LangmuirSurfaceOxygen(
+        pressures_Pa={
+            species: independent_cap_pa for species in carrier_species
+        },
+        applied=True,
+        surface_pO2_bar=0.1,
+        relative_residual=0.0,
+        warning=None,
+        refused_species={},
+        persisted_pO2_bar_by_species={},
+        refusal_codes_by_species={},
+    )
+    start_partials = {
+        species: independent_cap_pa + 500.0
+        for species in carrier_species
+    }
+    solved_partials = {
+        species: independent_cap_pa - 500.0
+        for species in carrier_species
+    }
+    assert all(
+        independent_cap_pa - start_partials[species] == -500.0
+        and independent_cap_pa - solved_partials[species] == 500.0
+        for species in carrier_species
+    )
+    trial_headspaces = []
+
+    def reclose_for_trial(partials):
+        headspace = float(partials["Fe"])
+        trial_headspaces.append(headspace)
+        return (
+            refused_surface
+            if headspace >= independent_cap_pa
+            else solved_surface
+        )
+
+    monkeypatch.setattr(sim, "_reclose_langmuir_pressures", reclose_for_trial)
+
+    def close_for_partial_state(host, publication, **kwargs):
+        headspace = float(kwargs["overhead_partials_Pa"]["Fe"])
+        return (
+            refused_surface
+            if headspace >= independent_cap_pa
+            else solved_surface
+        )
+
+    monkeypatch.setattr(
+        EvaporationMixin,
+        "_closed_langmuir_pressures_for_partials",
+        close_for_partial_state,
+    )
+    real_controls_for_state = (
+        EvaporationMixin._evaporation_provider_controls_for_state
+    )
+    owner_trial_snapshots = []
+
+    def capture_owner_trial(host, base_controls, **kwargs):
+        controls = real_controls_for_state(host, base_controls, **kwargs)
+        headspace = float(kwargs["overhead_partials_Pa"]["Fe"])
+        if headspace in {start_partials["Fe"], solved_partials["Fe"]}:
+            overlay = kwargs["flux_overlay"]
+            owner_trial_snapshots.append((
+                headspace,
+                dict(overlay.get("batch_channel_states", {})),
+                dict(overlay.get("net_driving_force_by_species", {})),
+                dict(controls.get("vapour_batch_flux_pressures_Pa", {}) or {}),
+            ))
+        return controls
+
+    monkeypatch.setattr(
+        EvaporationMixin,
+        "_evaporation_provider_controls_for_state",
+        capture_owner_trial,
+    )
+
+    provider_requests = []
+    real_dispatch = BuiltinEvaporationFluxProvider.dispatch
+
+    def capture_provider_request(provider, request):
+        controls = dict(request.control_inputs)
+        provider_requests.append((
+            set(controls.get("vapour_batch_flux_pressures_Pa", {}) or {}),
+            dict(controls.get("vapour_batch_flux_overlay", {}) or {}),
+        ))
+        return real_dispatch(provider, request)
+
+    monkeypatch.setattr(
+        BuiltinEvaporationFluxProvider,
+        "dispatch",
+        capture_provider_request,
+    )
+
+    capacity_results = []
+
+    def solve_start_then_solved(**kwargs):
+        start_rates = kwargs["flux_kg_hr_at_partials"](start_partials)
+        assert start_rates == {}
+        assert provider_requests == []
+        rates = kwargs["flux_kg_hr_at_partials"](solved_partials)
+        result_partials = {
+            str(species): 0.0 for species in kwargs["pre_holdup_mol"]
+        }
+        result_partials.update(solved_partials)
+        result = CapacityShadowResult(
+            capacity=kwargs["capacity"],
+            partial_pressures_Pa=result_partials,
+            evaporation_flux_kg_hr=rates,
+            bled_species_mol={},
+            terminal_offgas_mol={},
+            oxygen=OxygenShadowPartition(0.0, 0.0, 0.0, 0.0, 0.0),
+            saturation=SaturationShadow(0.0, None, 0.0, "pipe"),
+            iterations=2,
+            max_delta_history_Pa=(500.0, 0.0),
+            mass_closure_error_pct=0.0,
+        )
+        capacity_results.append(result)
+        return result
+
+    monkeypatch.setattr(
+        capacity_coupling, "solve_capacity_shadow", solve_start_then_solved
+    )
+    monkeypatch.setattr(
+        sim,
+        "_get_equilibrium",
+        lambda *args, **kwargs: copy.deepcopy(equilibrium),
+    )
+    sim.step()
+
+    assert len(capacity_results) == 1
+    result = capacity_results[0]
+    assert isinstance(result, CapacityShadowResult)
+    assert (
+        result.partial_pressures_Pa["Fe"] == solved_partials["Fe"]
+    )
+    assert trial_headspaces == [start_partials["Fe"], solved_partials["Fe"]]
+    start_owner_trials = [
+        snapshot
+        for snapshot in owner_trial_snapshots
+        if snapshot[0] == start_partials["Fe"]
+    ]
+    solved_owner_trials = [
+        snapshot
+        for snapshot in owner_trial_snapshots
+        if snapshot[0] == solved_partials["Fe"]
+    ]
+    assert start_owner_trials
+    assert all(
+        all(states.get(species) == "zero_by_physics" for species in carrier_species)
+        and all(
+            forces[species].get("driving_force_Pa")
+            == independent_cap_pa - start_partials[species]
+            for species in carrier_species
+        )
+        and requests == {}
+        for _headspace, states, forces, requests in start_owner_trials
+    ), start_owner_trials
+    assert solved_owner_trials
+    assert all(
+        all(
+            states.get(species) != "zero_by_physics"
+            and requests.get(species) == independent_cap_pa
+            for species in carrier_species
+        )
+        for _headspace, states, _forces, requests in solved_owner_trials
+    ), solved_owner_trials
+    assert len(provider_requests) == 2
+    for request_species, request_overlay in provider_requests:
+        assert set(carrier_species) <= request_species
+        assert all(
+            request_overlay.get("batch_channel_states", {}).get(species)
+            != "zero_by_physics"
+            for species in carrier_species
+        )
+    assert all(
+        result.evaporation_flux_kg_hr.get(species, 0.0) > 0.0
+        for species in carrier_species
+    )
+    final_overlay = sim._last_vapour_batch_flux_overlay
+    assert all(
+        final_overlay.get("batch_channel_states", {}).get(species)
+        == "eligible"
+        for species in carrier_species
+    )
+    assert not set(carrier_species).intersection(
+        final_overlay.get("net_driving_force_by_species", {})
+    )
+
+
 @pytest.mark.xdist_group("serial")
 def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
     """Drive channel states through production resolution, closure, and Picard."""
@@ -489,6 +768,35 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             "step": [],
         }
         active_provider_path = ["capacity"]
+        mixed_si_transport_controls = []
+
+        def apply_si_comparison_transport_controls(controls, requested):
+            series_config = dict(
+                controls.get("evaporation_series_resistance", {}) or {}
+            )
+            series_config["gas_resistance_enabled"] = True
+            controls.update({
+                "evaporation_series_resistance": series_config,
+                "overhead_pressure_pa": PA_PER_BAR,
+                "commanded_pressure_pa": PA_PER_BAR,
+                "overhead_partials_Pa": {
+                    species: 0.0 for species in requested
+                },
+            })
+            return controls
+
+        def si_transport_control_signature(controls):
+            series_config = dict(
+                controls.get("evaporation_series_resistance", {}) or {}
+            )
+            partials = dict(controls.get("overhead_partials_Pa", {}) or {})
+            return (
+                bool(series_config.get("gas_resistance_enabled")),
+                float(controls.get("overhead_pressure_pa")),
+                float(controls.get("commanded_pressure_pa")),
+                float(partials.get("Si", math.nan)),
+            )
+
         provider_stoich_memberships = []
         provider_unavailable_snapshots = []
         closure_publications = []
@@ -686,6 +994,16 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     requested = dict(
                         controls.get("vapour_batch_flux_pressures_Pa", {}) or {}
                     )
+                    if case_name == "provider_named_unavailable+resolved":
+                        controls = apply_si_comparison_transport_controls(
+                            controls, requested
+                        )
+                        mixed_si_transport_controls.append(
+                            si_transport_control_signature(controls)
+                        )
+                        request = replace(
+                            request, control_inputs=controls
+                        )
                     provider_request_maps.append(set(requested))
                     provider_request_maps_by_path[
                         active_provider_path[0]
@@ -1085,6 +1403,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             control_live_flux = None
             control_capacity_result = None
             control_request_maps = []
+            control_si_transport_controls = []
             from engines.builtin.evaporation_flux import (
                 BuiltinEvaporationFluxProvider,
             )
@@ -1098,18 +1417,12 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 )
                 control_request_maps.append(set(requested))
                 assert set(requested) == {"Si"}, requested
-                series_config = dict(
-                    controls.get("evaporation_series_resistance", {}) or {}
+                controls = apply_si_comparison_transport_controls(
+                    controls, requested
                 )
-                series_config["gas_resistance_enabled"] = True
-                controls.update({
-                    "evaporation_series_resistance": series_config,
-                    "overhead_pressure_pa": PA_PER_BAR,
-                    "commanded_pressure_pa": PA_PER_BAR,
-                    "overhead_partials_Pa": {
-                        species: 0.0 for species in requested
-                    },
-                })
+                control_si_transport_controls.append(
+                    si_transport_control_signature(controls)
+                )
                 return real_control_dispatch(
                     provider,
                     replace(request, control_inputs=controls),
@@ -1134,6 +1447,23 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 case_name,
                 control_request_maps,
             )
+            expected_si_transport_controls = (
+                True,
+                PA_PER_BAR,
+                PA_PER_BAR,
+                0.0,
+            )
+            assert mixed_si_transport_controls, case_name
+            assert control_si_transport_controls, case_name
+            assert set(mixed_si_transport_controls) == {
+                expected_si_transport_controls
+            }, (case_name, mixed_si_transport_controls)
+            assert set(control_si_transport_controls) == {
+                expected_si_transport_controls
+            }, (case_name, control_si_transport_controls)
+            assert set(mixed_si_transport_controls) == set(
+                control_si_transport_controls
+            ), (case_name, mixed_si_transport_controls, control_si_transport_controls)
             assert live_flux.species_kg_hr["Si"] == pytest.approx(
                 control_live_flux.species_kg_hr["Si"],
                 rel=1e-12,

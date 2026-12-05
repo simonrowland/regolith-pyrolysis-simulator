@@ -7974,6 +7974,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         from simulator.chemistry.kernel.dto import IntentRequest
         from simulator.evaporation import (
             EvaporationMixin,
+            _append_capacity_solve_exclusion_notice,
+            _capacity_unavailable_species_from_notices,
             _capacity_provider_trial_decision,
             _take_vapour_batch_selector_overlay,
             _take_vapour_batch_terminal_outcome,
@@ -8168,7 +8170,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 else None
             ),
             vapour_batch_flux_overlay=(
-                selection_flux_overlay
+                batch_flux_overlay
                 if batch_flux_pressures is not None
                 else None
             ),
@@ -8181,11 +8183,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self, capacity_flux_overlay
         )
         if batch_flux_pressures is not None:
-            batch_flux_pressures = dict(
-                controls[CONTROL_FLUX_PRESSURES_KEY] or {}
-                if CONTROL_FLUX_PRESSURES_KEY in controls
-                else pre_aux_batch_flux_pressures
-            )
+            batch_flux_pressures = dict(pre_aux_batch_flux_pressures)
         late_parent_unavailable = dict(
             getattr(control_result, 'unavailable_by_species', {}) or {}
         )
@@ -8212,19 +8210,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             else ()
         )
         flux_species = {str(species) for species in admitted_members}
-        initial_channel_states = batch_flux_overlay.get(
-            'batch_channel_states', {}
-        )
-        all_initial_channels_cap_proven_zero = (
-            bool(flux_species)
-            and isinstance(initial_channel_states, Mapping)
-            and isinstance(batch_flux_pressures, Mapping)
-            and all(
-                initial_channel_states.get(species) == 'zero_by_physics'
-                and batch_flux_pressures.get(species) == 0.0
-                for species in flux_species
-            )
-        )
         for species in pre_holdup:
             solver_molar_masses.setdefault(
                 species,
@@ -8294,12 +8279,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 for species, pressure in partials_Pa.items()
             ))
             if cache_key in rates_cache:
-                return dict(rates_cache[cache_key])
-            if all_initial_channels_cap_proven_zero:
-                rates_cache[cache_key] = {}
-                return {}
+                rates, cached_overlay, cached_bound = rates_cache[cache_key]
+                capacity_flux_overlay = copy.deepcopy(cached_overlay)
+                accepted_bound_notice = copy.deepcopy(cached_bound)
+                return dict(rates)
             iteration_overlay = copy.deepcopy(selection_flux_overlay)
-            iteration_flux_pressures = batch_flux_pressures
+            iteration_flux_pressures = dict(pre_aux_batch_flux_pressures)
             # The map in ``controls`` was closed on the partials at the
             # start of this shadow. Each trial vector re-enters the same
             # closure from the stored publication. Do not write the
@@ -8313,6 +8298,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # copied above were closed on the partials at the start of
             # the shadow; this trial must not keep that flag.
             owns_oxygen_drive = False
+            trial_surface = None
+            closure_failures = {}
             if reclosed is not None:
                 reclosed_pressures = {
                     str(species): float(pressure)
@@ -8322,7 +8309,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 (
                     reclosed_pressures,
                     closure_failures,
-                    trial_outcome,
+                    _trial_outcome,
                 ) = EvaporationMixin._classify_langmuir_trial_channels(
                     self,
                     iteration_overlay,
@@ -8340,45 +8327,23 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         equilibrium, 'liquid_fraction', None
                     ),
                     temperature_K=temperature_K,
-                    include_cap_proven_zero=True,
-                    admitted_species=flux_species,
                     capacity_solve=True,
                 )
-                if closure_failures:
-                    restart_or_refuse_capacity_members(
-                        closure_failures,
-                        batch_flux_pressures or {},
-                        iteration_overlay,
-                        detail_key='closure_failures',
-                        restart_message=(
-                            'Picard closure member became unavailable'
-                        ),
-                    )
-                if trial_outcome.refusal is not None:
-                    raise trial_outcome.refusal
                 iteration_flux_pressures = reclosed_pressures
+                trial_surface = reclosed
                 owns_oxygen_drive = bool(
                     reclosed.applied and reclosed.surface_pO2_bar is not None
                 )
-            else:
-                # No new closure state was produced for this trial. Keep the
-                # initial publisher's proof and its typed channel outcomes;
-                # when a trial does close, classify it from the clean selector
-                # overlay above so an earlier closure notice cannot leak into
-                # the new pressure vector.
-                iteration_overlay = copy.deepcopy(batch_flux_overlay)
             iteration_controls = EvaporationMixin._evaporation_provider_controls_for_state(
                 self,
                 controls,
                 overhead_partials_Pa=partials_Pa,
                 overhead_pressure_pa=None,
                 flux_pressures=iteration_flux_pressures,
-                flux_overlay=(
-                    iteration_overlay
-                    if iteration_flux_pressures is not None
-                    else None
-                ),
+                flux_overlay=iteration_overlay,
                 surface_oxygen_bound=owns_oxygen_drive,
+                vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                surface=trial_surface,
             )
             _publish_transport_parameter_notices(
                 iteration_overlay,
@@ -8387,10 +8352,98 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             iteration_flux_pressures = dict(
                 iteration_controls.get(CONTROL_FLUX_PRESSURES_KEY) or {}
             )
+            channel_states = iteration_overlay.get('batch_channel_states', {})
+            closure_failures = {
+                str(species): reason
+                for species, reason in closure_failures.items()
+                if not (
+                    isinstance(channel_states, Mapping)
+                    and channel_states.get(str(species)) == 'zero_by_physics'
+                )
+            }
+            if closure_failures:
+                restart_or_refuse_capacity_members(
+                    closure_failures,
+                    pre_aux_batch_flux_pressures,
+                    iteration_overlay,
+                    detail_key='closure_failures',
+                    restart_message=(
+                        'Picard closure member became unavailable'
+                    ),
+                )
+            trial_outcome = EvaporationMixin._vapour_batch_resolution_outcome(
+                self,
+                resolve_error,
+                iteration_overlay,
+                selector_overlay=selection_flux_overlay,
+                flux_pressures=iteration_flux_pressures,
+                include_unresolved_notices=True,
+                requested_species_ids=(
+                    getattr(vapour_batch, 'requested_species_ids', None)
+                    if vapour_batch is not None
+                    else None
+                ),
+                liquid_fraction=getattr(equilibrium, 'liquid_fraction', None),
+                temperature_K=temperature_K,
+                equilibrium_status=getattr(equilibrium, 'status', None),
+                equilibrium_zero_reason=(
+                    vapor_pressure_diagnostic.get('vapor_pressure_zero_reason')
+                    or (getattr(equilibrium, 'diagnostics', {}) or {}).get(
+                        'vapor_pressure_zero_reason'
+                    )
+                ),
+                capacity_solve=True,
+            )
             if not iteration_flux_pressures:
+                states = iteration_overlay.get('batch_channel_states', {})
+                driving_forces = iteration_overlay.get(
+                    'net_driving_force_by_species', {}
+                )
+                resolved_zero_species = {
+                    str(species)
+                    for species, state in (
+                        states.items() if isinstance(states, Mapping) else ()
+                    )
+                    if state == 'zero_by_physics'
+                    and isinstance(driving_forces, Mapping)
+                    and isinstance(driving_forces.get(species), Mapping)
+                    and driving_forces[species].get(
+                        'headspace_partial_pressure_Pa'
+                    ) == float(partials_Pa.get(str(species), math.nan))
+                    and driving_forces[species].get('driving_force_sign')
+                    == 'non_positive'
+                    and isinstance(
+                        driving_forces[species].get('driving_force_Pa'),
+                        (int, float),
+                    )
+                    and float(
+                        driving_forces[species]['driving_force_Pa']
+                    ) <= 0.0
+                }
+                capacity_unavailable = (
+                    _capacity_unavailable_species_from_notices(
+                        self, iteration_overlay
+                    )
+                )
+                accepted_bound_notice = (
+                    _append_capacity_solve_exclusion_notice(
+                        self,
+                        iteration_overlay,
+                        resolved_species=resolved_zero_species,
+                        unavailable_by_species=capacity_unavailable,
+                    )
+                )
+                if trial_outcome.refusal is not None and not resolved_zero_species:
+                    raise trial_outcome.refusal
                 capacity_flux_overlay = copy.deepcopy(iteration_overlay)
-                rates_cache[cache_key] = {}
+                rates_cache[cache_key] = (
+                    {},
+                    copy.deepcopy(iteration_overlay),
+                    copy.deepcopy(accepted_bound_notice),
+                )
                 return {}
+            if trial_outcome.refusal is not None:
+                raise trial_outcome.refusal
             request = IntentRequest(
                 intent=ChemistryIntent.EVAPORATION_FLUX,
                 account_view=account_view,
@@ -8443,7 +8496,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 raise provider_refusal
             accepted_bound_notice = provider_decision.exclusion_notice
             capacity_flux_overlay = copy.deepcopy(iteration_overlay)
-            rates_cache[cache_key] = dict(rates)
+            rates_cache[cache_key] = (
+                dict(rates),
+                copy.deepcopy(iteration_overlay),
+                copy.deepcopy(accepted_bound_notice),
+            )
             return rates
 
         def overhead_source_at_partials(partials_Pa):
@@ -17274,8 +17331,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             host=self,
         )
         capacity_result = None
-        capacity_overlay: Mapping[str, Any] = {}
-        capacity_cap_proven_zero_proofs: dict[str, dict[str, Any]] = {}
         if evaporation_campaign:
             try:
                 inspect.getattr_static(equilibrium, 'vapor_pressures_Pa')
@@ -17300,40 +17355,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     capacity_result = (
                         self._compute_capacity_coupling_shadow(equilibrium)
                     )
-                    capacity_overlay = (
-                        getattr(self, '_last_vapour_batch_flux_overlay', {})
-                        or {}
-                    )
-                    channel_states = capacity_overlay.get(
-                        'batch_channel_states', {}
-                    )
-                    driving_forces = capacity_overlay.get(
-                        'net_driving_force_by_species', {}
-                    )
-                    if (
-                        isinstance(channel_states, Mapping)
-                        and isinstance(driving_forces, Mapping)
-                    ):
-                        capacity_cap_proven_zero_proofs = {
-                            str(species): dict(force)
-                            for species, state in channel_states.items()
-                            if state == 'zero_by_physics'
-                            and isinstance(
-                                (force := driving_forces.get(species)), Mapping
-                            )
-                            and force.get('driving_force_sign')
-                            == 'non_positive'
-                            and isinstance(
-                                force.get('driving_force_Pa'), (int, float)
-                            )
-                            and not isinstance(
-                                force.get('driving_force_Pa'), bool
-                            )
-                            and math.isfinite(
-                                float(force['driving_force_Pa'])
-                            )
-                            and float(force['driving_force_Pa']) <= 0.0
-                        }
                     if isinstance(capacity_result, CapacityShadowRefusal):
                         if (
                             capacity_result.reason
@@ -17347,34 +17368,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 capacity_bound_notice = getattr(
                     self, '_last_capacity_solve_exclusion_notice', None
                 )
-                channel_states = capacity_overlay.get(
-                    'batch_channel_states', {}
-                )
-                driving_forces = capacity_overlay.get(
-                    'net_driving_force_by_species', {}
-                )
-                all_non_debit_channels_cap_proven_or_refused = (
-                    isinstance(channel_states, Mapping)
-                    and bool(channel_states)
-                    and isinstance(driving_forces, Mapping)
-                    and not capacity_result.evaporation_flux_kg_hr
-                    and bool(capacity_cap_proven_zero_proofs)
-                    and set(driving_forces).issubset(channel_states)
-                    and all(
-                        state == 'refusal'
-                        or species in capacity_cap_proven_zero_proofs
-                        for species, state in channel_states.items()
-                    )
-                )
-                live_raw_flux = self._calculate_step_evaporation(
+                live_raw_flux = self._calculate_evaporation(
                     equilibrium,
                     overhead_partials_override_Pa=(
-                        None
-                        if all_non_debit_channels_cap_proven_or_refused
-                        else capacity_result.partial_pressures_Pa
+                        capacity_result.partial_pressures_Pa
                     ),
                     capacity_bound_notice=capacity_bound_notice,
-                    cap_proven_zero_proofs=capacity_cap_proven_zero_proofs,
                 )
                 live_effective_flux = (
                     self._apply_analytic_evaporation_depletion(live_raw_flux)
@@ -17420,10 +17419,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 evap_flux.update_totals()
             else:
-                evap_flux = self._calculate_step_evaporation(
-                    equilibrium,
-                    cap_proven_zero_proofs=capacity_cap_proven_zero_proofs,
-                )
+                evap_flux = self._calculate_evaporation(equilibrium)
                 evap_flux = self._apply_analytic_evaporation_depletion(
                     evap_flux
                 )
