@@ -785,11 +785,25 @@ def test_shults_converted_pressure_widths_migrate_and_score_with_pa_units() -> N
             converted_width_rows.append(observation)
 
     assert len(converted_width_rows) == 37
+    target_band: Decimal | None = None
     for observation in converted_width_rows:
         result = _band(observation, Quantity.P_PARTIAL)
         assert result.refusal is None, observation.observation_id
         assert result.band is not None, observation.observation_id
         assert result.band.unit == "dimensionless"
+        if (
+            "shults_1994_t2_moo2_partial_pressure_2033k"
+            in observation.observation_id
+        ):
+            target_band = result.band.value
+
+    # Printed 5.78 ± 0.30 under ×10^8 atm gives p=5.78e-8 atm and sigma=0.30e-8 atm.
+    # At 101325 Pa/atm these become 5.856585e-3 Pa and 3.03975e-4 Pa; their ratio
+    # f=sigma/p=0.0519031 is dimensionless because the atm-to-Pa factor cancels.
+    # max(|log10(1+f)|, |log10(1-f)|)=|log10(0.948097)|=0.0231473 dex; ×1.959964
+    # gives the 95% ticket width 0.0453678. For small f, f/ln(10)=0.02254;
+    # max(...) selects the wider lower side.
+    assert target_band == Decimal("0.04536783501493999125912723287")
 
 
 def test_converted_uncertainty_basis_units_do_not_conflict_with_point_input(
