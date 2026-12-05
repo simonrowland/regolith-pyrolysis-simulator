@@ -136,24 +136,20 @@ def _iter_rekey_rows(
     table_columns: set[str],
 ):
     layout = _pt1_classify_table_layout(table_columns)
-    v2_without_repair_notices = (
-        set(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
-        - {"repair_notices_json"}
-    ) <= table_columns
     if layout is None:
         if (
-            not v2_without_repair_notices
-            and (
-                "engine_version" in table_columns
-                or conn.execute(
-                    f"SELECT 1 FROM {PT1_EQUILIBRIUM_TABLE} LIMIT 1"
-                ).fetchone()
-                is None
-            )
+            "engine_version" in table_columns
+            or conn.execute(
+                f"SELECT 1 FROM {PT1_EQUILIBRIUM_TABLE} LIMIT 1"
+            ).fetchone()
+            is None
         ):
             _pt1_require_table_layout(table_columns)
     current_layout = layout == "current"
-    current_columns_projection = current_layout or (
+    current_columns_projection = layout in {
+        "current",
+        "codec_stamped_without_repair_notices",
+    } or (
         layout is None and "payload_codec_version" in table_columns
     )
     validation_projection = _pt1_sql_projection(

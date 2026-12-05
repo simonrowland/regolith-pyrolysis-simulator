@@ -3766,6 +3766,10 @@ _PT1_NAMED_TABLE_LAYOUTS = {
         frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
         - {"payload_codec_version"}
     ),
+    "codec_stamped_without_repair_notices": (
+        frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
+        - {"repair_notices_json"}
+    ),
     "current": frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"]),
 }
 
@@ -3934,17 +3938,41 @@ def _pt1_copyable_table_columns(
     table: str,
 ) -> list[str]:
     columns = list(_pt1_table_columns(conn, table))
-    _pt1_classify_table_layout(columns)
-    missing = _pt1_missing_columns(columns, ("artifact", "payload_bytes"))
-    if missing:
-        layout_error = (
-            "PT-1 persistent store has an unrecognized equilibrium table layout; "
-            if "artifact" in missing
-            else ""
+    layout = _pt1_classify_table_layout(columns)
+    if layout is None:
+        if "artifact" in columns:
+            missing_query_columns = _pt1_missing_columns(
+                columns,
+                ("key_hash",),
+            )
+            if missing_query_columns:
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 source table is missing query columns: "
+                    f"fields={','.join(missing_query_columns)}"
+                )
+        missing_full_columns = _pt1_missing_columns(
+            columns,
+            _PT1_STORED_ROW_ADMISSION_COLUMNS["full"],
         )
+        if missing_full_columns:
+            if not set(columns) & _PT1_KNOWN_COLUMN_NAMES:
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 persistent store has an unrecognized equilibrium "
+                    "table layout"
+                )
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 source layout is missing full admission columns: "
+                f"fields={','.join(missing_full_columns)}"
+            )
+
+    missing_copy_columns = _pt1_missing_columns(
+        columns,
+        ("key_hash", "artifact", "payload_bytes"),
+    )
+    if missing_copy_columns:
         raise PT1PersistentStoreCorrupt(
-            f"{layout_error}PT-1 source layout is missing row-copy columns: "
-            f"fields={','.join(missing)}"
+            "PT-1 source layout is missing row-copy columns: "
+            f"fields={','.join(missing_copy_columns)}"
         )
     return columns
 
@@ -4116,7 +4144,11 @@ def _validate_pt1_structural_integrity(
     current_payload_layout = current_layout and not opaque_payloads
     if payload_codec_is_current and columns is not None:
         optional_columns = set(_pt1_physics_index_column_names())
-        if store_schema_version == PT1_LEGACY_STORE_SCHEMA_VERSION:
+        if (
+            store_schema_version == PT1_LEGACY_STORE_SCHEMA_VERSION
+            or _pt1_classify_table_layout(columns)
+            == "codec_stamped_without_repair_notices"
+        ):
             optional_columns.add("repair_notices_json")
         missing_full_columns = _pt1_missing_columns(
             columns,
@@ -5597,6 +5629,9 @@ class PT1PersistentEquilibriumStore:
                     params,
                 )
                 for row in rows:
+                    row_hash = str(row["key_hash"])
+                    if row_hash == exclude_key_hash or row_hash in seen_hashes:
+                        continue
                     admitted = _admit_stored_row(
                         row,
                         store_kind="pt1",
@@ -5611,11 +5646,6 @@ class PT1PersistentEquilibriumStore:
                         scope="full",
                     )
                     assert admitted is not None
-                    row_hash = str(row["key_hash"])
-                    if exclude_key_hash is not None and row_hash == exclude_key_hash:
-                        continue
-                    if row_hash in seen_hashes:
-                        continue
                     seen_hashes.add(row_hash)
                     if admitted.stale_payload_codec:
                         continue

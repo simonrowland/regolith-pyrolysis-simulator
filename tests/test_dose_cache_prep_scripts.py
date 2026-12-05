@@ -1424,6 +1424,37 @@ def test_seed_and_merge_accept_v2_source_without_modifying_it(
     assert hashlib.sha256(source.read_bytes()).hexdigest() == source_sha256
 
 
+def test_reduced_real_prune_accepts_v2_codec_layout_without_repair_notices(
+    tmp_path: Path,
+    capsys,
+) -> None:
+    db_path = tmp_path / "prune-legacy-v2-without-repair-notices.sqlite"
+    _put_cache_row(db_path, tag="prune-legacy-v2")
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET store_schema_version = ?",
+            (PT1_LEGACY_STORE_SCHEMA_VERSION,),
+        )
+        conn.execute(
+            f"UPDATE {PT1_METADATA_TABLE} SET value = ? "
+            "WHERE key = 'store_schema_version'",
+            (PT1_LEGACY_STORE_SCHEMA_VERSION,),
+        )
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN repair_notices_json"
+        )
+    source_sha256 = hashlib.sha256(db_path.read_bytes()).hexdigest()
+
+    dry_run = _run_reduced_real_prune(capsys, db_path)
+
+    assert dry_run["dry_run"] is True
+    assert dry_run["rows_by_artifact"]["freeze_gate_curve"] == 1
+    assert dry_run["matched_by_artifact"]["freeze_gate_curve"] == 0
+    assert dry_run["deleted_by_artifact"]["freeze_gate_curve"] == 0
+    assert hashlib.sha256(db_path.read_bytes()).hexdigest() == source_sha256
+
+
 def test_seed_cache_ignores_source_only_columns_and_leaves_source_unchanged(
     tmp_path: Path,
 ) -> None:

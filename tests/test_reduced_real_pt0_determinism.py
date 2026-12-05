@@ -7056,6 +7056,68 @@ def test_pt1_merge_refuses_empty_key_only_source_before_target_touch(
         assert target.read_bytes() == target_before
 
 
+@pytest.mark.parametrize(
+    "has_points",
+    (False, True),
+    ids=("empty-selection", "selected-points"),
+)
+def test_pt1_merge_refuses_source_missing_key_hash_before_target_creation(
+    tmp_path: Path,
+    has_points: bool,
+) -> None:
+    source = tmp_path / "missing-key-hash-source.sqlite"
+    target = tmp_path / "missing-key-hash-target.sqlite"
+    with sqlite3.connect(source) as conn:
+        conn.execute(
+            f"CREATE TABLE {PT1_EQUILIBRIUM_TABLE} ("
+            "artifact TEXT, payload_bytes BLOB)"
+        )
+        if has_points:
+            conn.execute(
+                f"INSERT INTO {PT1_EQUILIBRIUM_TABLE} "
+                "(artifact, payload_bytes) VALUES (?, ?)",
+                ("freeze_gate_curve", sqlite3.Binary(b"{}")),
+            )
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="missing query columns: fields=key_hash",
+    ):
+        rrd._copy_pt1_equilibrium_rows(
+            (source,),
+            target,
+            require_capture_epoch_match=False,
+            key_hashes=["selected"] if has_points else [],
+        )
+
+    assert not target.exists()
+
+
+def test_pt1_merge_refuses_empty_unrecognized_source_before_target_creation(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "empty-unrecognized-source.sqlite"
+    target = tmp_path / "empty-unrecognized-target.sqlite"
+    with sqlite3.connect(source) as conn:
+        conn.execute(
+            f"CREATE TABLE {PT1_EQUILIBRIUM_TABLE} ("
+            "key_hash TEXT, artifact TEXT, payload_bytes BLOB)"
+        )
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="missing full admission columns: fields=",
+    ):
+        rrd._copy_pt1_equilibrium_rows(
+            (source,),
+            target,
+            require_capture_epoch_match=False,
+            key_hashes=[],
+        )
+
+    assert not target.exists()
+
+
 def test_pt1_merge_reads_source_on_its_validated_connection(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

@@ -1545,6 +1545,114 @@ def test_epoch_seed_accepts_v2_source_without_repair_notices(
     assert repair_notices is None
 
 
+def test_epoch_seed_accepts_short_stamp_v2_source_without_repair_notices(
+    tmp_path: Path,
+) -> None:
+    base = tmp_path / "short-stamp-v2-base.sqlite"
+    point_id = _put_pt1_cache_row(base, "short-stamp-v2")
+    with sqlite3.connect(base) as conn:
+        conn.execute(
+            f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = 'pt1'"
+        )
+        conn.execute(
+            f"UPDATE {rrd.PT1_METADATA_TABLE} "
+            "SET value = 'pt1' WHERE key = 'store_schema_version'"
+        )
+        conn.execute(
+            f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN repair_notices_json"
+        )
+
+    shard = tmp_path / "short-stamp-v2-shard.sqlite"
+    summary = epoch_grind.seed_job_cache(
+        shard,
+        base,
+        point_sources=[{"point_id": point_id, "source": "ladder_polish"}],
+        job_id="short-stamp-v2",
+    )
+
+    with sqlite3.connect(shard) as conn:
+        stored_version, repair_notices = conn.execute(
+            f"SELECT store_schema_version, repair_notices_json "
+            f"FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (point_id,),
+        ).fetchone()
+    assert summary["seed_rows"] == 1
+    assert stored_version == rrd.PT1_STORE_SCHEMA_VERSION
+    assert repair_notices is None
+
+
+@pytest.mark.parametrize(
+    "has_points",
+    (False, True),
+    ids=("empty-selection", "selected-points"),
+)
+def test_epoch_seed_refuses_source_missing_key_hash_before_shard_mutation(
+    tmp_path: Path,
+    has_points: bool,
+) -> None:
+    base = tmp_path / "missing-key-hash-base.sqlite"
+    shard = tmp_path / "missing-key-hash-shard.sqlite"
+    with sqlite3.connect(base) as conn:
+        conn.execute(
+            f"CREATE TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} ("
+            "artifact TEXT, payload_bytes BLOB)"
+        )
+        if has_points:
+            conn.execute(
+                f"INSERT INTO {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "(artifact, payload_bytes) VALUES (?, ?)",
+                ("freeze_gate_curve", sqlite3.Binary(b"{}")),
+            )
+    shard.write_bytes(b"preserve this shard")
+    shard_before = shard.read_bytes()
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="missing query columns: fields=key_hash",
+    ):
+        epoch_grind.seed_job_cache(
+            shard,
+            base,
+            point_sources=(
+                [{"point_id": "selected", "source": "ladder_polish"}]
+                if has_points
+                else []
+            ),
+            job_id="missing-key-hash",
+        )
+
+    assert shard.read_bytes() == shard_before
+
+
+def test_epoch_seed_refuses_empty_unrecognized_source_before_shard_mutation(
+    tmp_path: Path,
+) -> None:
+    base = tmp_path / "empty-unrecognized-base.sqlite"
+    shard = tmp_path / "empty-unrecognized-shard.sqlite"
+    with sqlite3.connect(base) as conn:
+        conn.execute(
+            f"CREATE TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} ("
+            "key_hash TEXT, artifact TEXT, payload_bytes BLOB)"
+        )
+    shard.write_bytes(b"preserve this shard")
+    shard_before = shard.read_bytes()
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="missing full admission columns: fields=",
+    ):
+        epoch_grind.seed_job_cache(
+            shard,
+            base,
+            point_sources=[],
+            job_id="empty-unrecognized",
+        )
+
+    assert shard.read_bytes() == shard_before
+
+
 @pytest.mark.parametrize(
     "source_layout",
     ("missing-table", "generated-codec"),

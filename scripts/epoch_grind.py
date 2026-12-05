@@ -75,12 +75,10 @@ from simulator.reduced_real_determinism import (
     ControlQuantization,
     PT1_EQUILIBRIUM_TABLE,
     PT1PersistentEquilibriumStore,
-    PT1PersistentStoreCorrupt,
     _PT1_STORED_ROW_ADMISSION_COLUMNS,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
     _pt1_copyable_table_columns,
-    _pt1_missing_columns,
     _pt1_sql_projection,
     _sqlite_readonly_uri,
 )
@@ -1032,20 +1030,35 @@ def seed_job_cache(
             _pt1_copyable_table_columns(source_conn, PT1_EQUILIBRIUM_TABLE)
         finally:
             source_conn.close()
-    _remove_sqlite_file_set(shard_db)
     shard_db.parent.mkdir(parents=True, exist_ok=True)
-    PT1PersistentEquilibriumStore(
-        shard_db,
-        read_only_base_db_path=base_cache if base_cache.exists() else None,
-    )
-    seeded, rejected = _seed_cache_rows_from_base(
-        shard_db,
-        base_cache,
-        point_sources=point_sources,
-        job_id=job_id,
-        expected_seed_epoch=expected_seed_epoch,
-        strict_vapor_gate=strict_vapor_gate,
-    )
+    staging_db = shard_db.with_name(f".{shard_db.name}.seed-staging")
+    _remove_sqlite_file_set(staging_db)
+    try:
+        PT1PersistentEquilibriumStore(
+            staging_db,
+            read_only_base_db_path=base_cache if base_cache.exists() else None,
+        )
+        seeded, rejected = _seed_cache_rows_from_base(
+            staging_db,
+            base_cache,
+            point_sources=point_sources,
+            job_id=job_id,
+            expected_seed_epoch=expected_seed_epoch,
+            strict_vapor_gate=strict_vapor_gate,
+        )
+        staging_conn = sqlite3.connect(staging_db)
+        try:
+            staging_conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        finally:
+            staging_conn.close()
+        for sidecar in (
+            shard_db.with_name(shard_db.name + "-wal"),
+            shard_db.with_name(shard_db.name + "-shm"),
+        ):
+            sidecar.unlink(missing_ok=True)
+        os.replace(staging_db, shard_db)
+    finally:
+        _remove_sqlite_file_set(staging_db)
     seed_rows = len(seeded)
     return {
         "target": str(shard_db),
@@ -1094,12 +1107,6 @@ def _seed_cache_rows_from_base(
             conn,
             f"{_SEED_BASE_ALIAS}.{PT1_EQUILIBRIUM_TABLE}",
         )
-        missing = _pt1_missing_columns(source_columns, ("key_hash",))
-        if missing:
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 seed source table is missing query columns: "
-                f"fields={','.join(missing)}"
-            )
         selected_columns = tuple(
             column
             for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
