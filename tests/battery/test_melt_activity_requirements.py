@@ -427,13 +427,15 @@ def test_predict_with_engine_forwards_intrinsic_fo2_mode_to_activity_contract(
     seen_modes: list[Fo2Mode] = []
 
     def activity_request_for_engine(
-        _experiment, _observation, _engine, *, fo2_mode
+        _experiment, _observation, _engine, *, bench, fo2_mode
     ):
         seen_modes.append(fo2_mode)
         return None
 
     monkeypatch.setattr(
-        bench_module, "activity_request_for_engine", activity_request_for_engine
+        bench_module,
+        "_activity_request_for_engine_with_bench",
+        activity_request_for_engine,
     )
 
     for handles in ({}, None):
