@@ -1012,8 +1012,8 @@ def test_tier_notice_reaches_the_residual() -> None:
     )
     assert any(
         notice.origin == "fo2_ladder"
-        and notice.reason.startswith("fo2_tier=4;")
-        and "borrowed" in notice.reason
+        and notice.reason.startswith("fo2_tier=3;")
+        and "route=vacuum_total_pressure_upper_bound" in notice.reason
         for notice in residual.notices
     ), residual.notices
 

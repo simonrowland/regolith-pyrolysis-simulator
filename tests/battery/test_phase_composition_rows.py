@@ -1178,6 +1178,26 @@ def test_unit_converted_printed_pressure_reaches_the_phase_scorer() -> None:
     assert notice is None
 
 
+def test_unit_converted_pressure_bound_preserves_printed_provenance() -> None:
+    from simulator.battery.migrate import conversion_derivation
+    from simulator.battery.source_oxygen import pressure_has_only_unit_conversion
+
+    locator = F.loc(page=2, table="pressure")
+    pressure = Located(
+        State.of(
+            Value(
+                ValueKind.BOUND,
+                bound_operator="<",
+                bound_value=Decimal("0.0001"),
+            )
+        ),
+        locator=locator,
+        inference=conversion_derivation("bar_to_Pa", Decimal("1e-9"), locator),
+    )
+
+    assert pressure_has_only_unit_conversion(pressure)
+
+
 def test_mutation_dropping_converted_pressure_breaks_printed_point_pin(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
