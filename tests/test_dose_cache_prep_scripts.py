@@ -393,7 +393,7 @@ def test_reduced_real_prune_is_dry_by_default_and_deletes_only_stale_codecs(
     conflicting_payload_bytes = canonical_json_bytes(conflicting_payload)
     with pytest.raises(
         rrd.PT1PersistentStoreCorrupt,
-        match="payload collision for equilibrium_result",
+        match="payload conflict for identical cache key: equilibrium_result",
     ):
         store.put(
             artifact="equilibrium_result",
@@ -584,52 +584,119 @@ def test_reduced_real_prune_dry_run_does_not_checkpoint_leftover_wal(
     assert wal_path.read_bytes() == wal_before
 
 
-def test_reduced_real_prune_matches_admission_for_real_codec_stamp(
+def test_reduced_real_prune_refuses_unsupported_schema_metadata_without_changes(
     tmp_path: Path,
+    capsys,
 ) -> None:
-    db_path = tmp_path / "reduced-real-real-codec-stamp.sqlite"
+    db_path = tmp_path / "reduced-real-unsupported-schema.sqlite"
+    key_hash = _put_cache_row(db_path, tag="unsupported-schema")
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = NULL WHERE key_hash = ?",
+            (key_hash,),
+        )
+        conn.execute(
+            f"UPDATE {PT1_METADATA_TABLE} SET value = ? WHERE key = ?",
+            ("pt1-reduced-real-equilibrium-store-v1", "store_schema_version"),
+        )
+
+    with sqlite3.connect(db_path) as conn:
+        rows_before = conn.execute(
+            f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} ORDER BY key_hash"
+        ).fetchall()
+
+    for args in ((db_path,), (db_path, "--apply")):
+        assert prune_reduced_real_cache_main([str(arg) for arg in args]) == 1
+        output = capsys.readouterr()
+        assert "persistent store schema version drift" in output.err
+        with sqlite3.connect(db_path) as conn:
+            assert conn.execute(
+                f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} ORDER BY key_hash"
+            ).fetchall() == rows_before
+            assert conn.execute(
+                f"SELECT value FROM {PT1_METADATA_TABLE} WHERE key = ?",
+                ("store_schema_version",),
+            ).fetchone()[0] == "pt1-reduced-real-equilibrium-store-v1"
+
+
+def test_reduced_real_prune_refuses_newer_codec_without_changes(
+    tmp_path: Path,
+    capsys,
+) -> None:
+    db_path = tmp_path / "reduced-real-newer-codec.sqlite"
+    freeze_hash = _put_cache_row(db_path, tag="stale-freeze")
+    equilibrium_hash = _put_replayable_equilibrium_cache_row(
+        db_path,
+        tag="newer-equilibrium",
+    )
+    current_version = rrd._payload_codec_version("equilibrium_post_record")
+    assert current_version is not None
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = NULL WHERE key_hash = ?",
+            (freeze_hash,),
+        )
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = ? WHERE key_hash = ?",
+            (current_version + 1, equilibrium_hash),
+        )
+
+    with sqlite3.connect(db_path) as conn:
+        rows_before = conn.execute(
+            f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} ORDER BY key_hash"
+        ).fetchall()
+        assert conn.execute(
+            f"SELECT value FROM {PT1_METADATA_TABLE} WHERE key = ?",
+            ("store_schema_version",),
+        ).fetchone()[0] == PT1_STORE_SCHEMA_VERSION
+
+    for args in ((db_path,), (db_path, "--apply")):
+        assert prune_reduced_real_cache_main([str(arg) for arg in args]) == 1
+        output = capsys.readouterr()
+        assert "newer than this checkout" in output.err
+        with sqlite3.connect(db_path) as conn:
+            assert conn.execute(
+                f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} ORDER BY key_hash"
+            ).fetchall() == rows_before
+
+
+def test_reduced_real_prune_refuses_non_integer_codec_stamp_in_real_store(
+    tmp_path: Path,
+    capsys,
+) -> None:
+    db_path = tmp_path / "reduced-real-non-integer-codec-stamp.sqlite"
+    key_hash = _put_replayable_equilibrium_cache_row(db_path)
     artifact = "equilibrium_post_record"
     current_version = rrd._payload_codec_version(artifact)
     assert current_version is not None
-    replay_key, replay_payload = _replayable_equilibrium_payload()
     with sqlite3.connect(db_path) as conn:
         conn.execute(
-            f"CREATE TABLE {PT1_EQUILIBRIUM_TABLE} "
-            "(artifact TEXT, payload_codec_version REAL)"
-        )
-        conn.execute(
-            f"INSERT INTO {PT1_EQUILIBRIUM_TABLE} VALUES (?, ?)",
-            (artifact, float(current_version)),
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = ? WHERE key_hash = ?",
+            (current_version + 0.5, key_hash),
         )
         storage_type = conn.execute(
             f"SELECT typeof(payload_codec_version) "
-            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE artifact = ?",
-            (artifact,),
+            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
         ).fetchone()[0]
     assert storage_type == "real"
-    assert rrd._decode_payload_for_admission(
-        artifact,
-        replay_payload,
-        payload_codec_version=current_version,
-        keys=(replay_key,),
-    ) is not None
-    assert rrd._decode_payload_for_admission(
-        artifact,
-        replay_payload,
-        payload_codec_version=float(current_version),
-        keys=(replay_key,),
-    ) is None
 
-    dry_run = rrd._prune_pt1_payload_codec_rows(db_path)
-    assert dry_run["matched_by_artifact"][artifact] == 1
-
-    applied = rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
-    assert applied["deleted_by_artifact"][artifact] == 1
     with sqlite3.connect(db_path) as conn:
-        assert conn.execute(
-            f"SELECT count(*) FROM {PT1_EQUILIBRIUM_TABLE} WHERE artifact = ?",
-            (artifact,),
-        ).fetchone()[0] == 0
+        rows_before = conn.execute(
+            f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} ORDER BY key_hash"
+        ).fetchall()
+    for args in ((db_path,), (db_path, "--apply")):
+        assert prune_reduced_real_cache_main([str(arg) for arg in args]) == 1
+        output = capsys.readouterr()
+        assert "invalid storage types" in output.err
+        with sqlite3.connect(db_path) as conn:
+            assert conn.execute(
+                f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} ORDER BY key_hash"
+            ).fetchall() == rows_before
 
 
 def _put_internal_analytical_cache_row(db_path: Path) -> None:

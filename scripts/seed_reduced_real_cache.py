@@ -24,7 +24,6 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _PT1SourcePayloadInvalid,
     _admit_stored_row,
     _sqlite_readonly_uri,
-    canonical_json_bytes,
     _copy_pt1_equilibrium_rows,
     _pt1_reader_projection,
 )

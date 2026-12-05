@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prune PT-1 reduced-real rows with missing or superseded payload codecs."""
+"""Prune PT-1 reduced-real rows with missing or older payload codec stamps."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from simulator.reduced_real_determinism import (  # noqa: E402
+    PT1PersistentStoreCorrupt,
     _prune_pt1_payload_codec_rows,
 )
 
@@ -35,7 +36,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         result = _prune_pt1_payload_codec_rows(args.file, apply=args.apply)
-    except (OSError, sqlite3.Error, ValueError) as exc:
+    except (
+        OSError,
+        sqlite3.Error,
+        ValueError,
+        PT1PersistentStoreCorrupt,
+    ) as exc:
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
     output = {
