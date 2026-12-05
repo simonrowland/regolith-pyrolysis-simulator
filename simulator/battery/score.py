@@ -9752,6 +9752,7 @@ def _activity_request_or_contract_refusal(
     experiment: Experiment,
     observation: Observation,
     identity: Identity,
+    bench: Bench | None,
     channel: str,
     sources: tuple[str, ...],
     fo2_mode: Fo2Mode = Fo2Mode.SHARED_LADDER,
@@ -9763,10 +9764,16 @@ def _activity_request_or_contract_refusal(
     ``run_validity_gates`` does not read that composition.
     """
 
-    from simulator.battery.generators.bench import activity_request_for_engine
+    from simulator.battery.generators.bench import (
+        _activity_request_for_engine_with_bench,
+    )
 
-    generated = activity_request_for_engine(
-        experiment, observation, engine.value, fo2_mode=fo2_mode
+    generated = _activity_request_for_engine_with_bench(
+        experiment,
+        observation,
+        engine.value,
+        bench=bench,
+        fo2_mode=fo2_mode,
     )
     if generated is not None and generated.payload is not None:
         return generated, None
@@ -16885,6 +16892,7 @@ def _predict_with_engine(
             experiment=experiment,
             observation=observation,
             identity=identity,
+            bench=bench,
             channel=channel,
             sources=sources,
             fo2_mode=fo2_mode,
@@ -20403,6 +20411,7 @@ def _compile_residual_with_lineage(
                     experiment=experiment,
                     observation=contract_observation,
                     identity=contract_identity,
+                    bench=_bench_for_score(experiment, context.benches),
                     channel=ENGINE_CHANNELS[engine],
                     sources=ENGINE_COEFFICIENT_SOURCES[engine],
                     fo2_mode=fo2_mode or Fo2Mode.SHARED_LADDER,
