@@ -17,6 +17,7 @@ from simulator.account_ids import (
     SPENT_REDUCTANT_RESIDUE_ACCOUNT,
 )
 from simulator.accounting import AccountingError, resolve_species_formula
+from simulator.accounting.formulas import ATOMIC_WEIGHTS_G_PER_MOL
 from simulator.chemistry.kernel.capabilities import ChemistryIntent
 from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
 from simulator.chemistry.kernel.validation import _proposal_to_ledger_transition
@@ -32,6 +33,11 @@ from simulator.fe_redox import (
     KRESS91_LN_FO2_COEFFICIENT,
 )
 from simulator.melt_backend.base import InternalAnalyticalBackend
+from simulator.physical_constants import (
+    CELSIUS_TO_KELVIN_OFFSET,
+    GAS_CONSTANT,
+    PA_PER_BAR,
+)
 from simulator.runner import (
     RUNNER_MASS_BALANCE_LIMIT_PCT as MASS_BALANCE_MAX_PCT,
     build_per_hour_summary,
@@ -332,6 +338,11 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     # 0.14 wt% SiO2 solid residue as liquid. The MAGEMin silica-domain gate
     # correctly refuses that extrapolation, so C6 leaves Fe2O3 unreduced and
     # releases no respeciation O2.
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
     assert c6_solid_refusal_seen
     assert not c6_releases
     final_iron_atoms = math.fsum(
@@ -2943,6 +2954,50 @@ def test_fe_redox_respeciation_skips_below_liquid_calibration_band() -> None:
     assert after_buffer_o2 == pytest.approx(before_buffer_o2)
 
 
+def test_c6_hour_below_its_liquidus_refuses_respeciation() -> None:
+    """A C6 hold below the supplied liquidus is a typed not_liquid refusal.
+
+    The integrated lunar acceptance is not repinned here. This hour is
+    the C6 hold at 1400 C against a curve whose liquidus is 1494 C, so
+    the melt is below the liquidus and the ledger does not move.
+    """
+
+    sim = _make_sim()
+    sim.start_campaign(CampaignPhase.C6)
+    sim.melt.temperature_C = 1400.0
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas",
+        {"O2": 10_000.0},
+        source="test C6 below-liquidus oxygen",
+        material_origin="reagent",
+    )
+    before_melt = dict(sim.atom_ledger.mol_by_account("process.cleaned_melt"))
+    before_o2 = sim.atom_ledger.mol_by_account("process.overhead_gas").get(
+        "O2", 0.0,
+    )
+
+    diagnostic = sim._apply_fe_redox_respeciation(
+        gate_authority={
+            "source": "fold24_c6_below_liquidus",
+            "solidus_T_C": 1100.0,
+            "liquidus_T_C": 1494.0,
+        },
+    )
+
+    after_melt = sim.atom_ledger.mol_by_account("process.cleaned_melt")
+    after_o2 = sim.atom_ledger.mol_by_account("process.overhead_gas").get(
+        "O2", 0.0,
+    )
+    assert sim.melt.campaign == CampaignPhase.C6
+    assert sim.melt.temperature_C == pytest.approx(1400.0)
+    assert diagnostic["respeciation_status"] == "skipped_solid"
+    assert diagnostic["reason"] == "fe_redox_respeciation_not_liquid"
+    assert after_melt.get("Fe2O3", 0.0) == pytest.approx(
+        before_melt.get("Fe2O3", 0.0),
+    )
+    assert after_o2 == pytest.approx(before_o2)
+
+
 def test_full_c2a_step_reports_closed_ferric_divergence_after_respeciation() -> None:
     sim = _make_sim()
     sim.start_campaign(CampaignPhase.C2A)
@@ -2992,7 +3047,7 @@ def test_pn2_sweep_without_o2_does_not_phantom_oxidize_melt() -> None:
     assert reservoir.melt_intrinsic_fO2_log == pytest.approx(before_fO2)
 
 
-def test_pn2_sweep_transport_prediction_matches_authoritative_bleed_residual() -> None:
+def test_pn2_sweep_transport_is_surface_partial_not_bleed_residual() -> None:
     sim = _make_sim()
     sim.melt.temperature_C = 1450.0
     sim.melt.atmosphere = Atmosphere.PN2_SWEEP
@@ -3006,17 +3061,73 @@ def test_pn2_sweep_transport_prediction_matches_authoritative_bleed_residual() -
         source="test PN2 predictor/bleed parity holdup",
         material_origin="feedstock",
     )
-    head_o2_mol = sim.atom_ledger.mol_by_account("process.overhead_gas")["O2"]
+    # Premise: the argument is surface pO2 in bar, the value production
+    # passes from _surface_backpressure_pO2_bar(). This fixture never
+    # closes a surface balance, so that partial is 0. The sweep setpoint
+    # is 1e-6 mbar. The lunar feedstock has no body, so the oxygen
+    # numerical floor is the historical 1e-9 bar. Pure N2 cover adds no
+    # O2 and no CO2, so equilibration returns its input.
+    # Algebra: sweep_bar = (1e-6 mbar)/1000 floats just under 1e-9, and
+    # p = max(equilibrated(max(sweep_bar, 0)), 1e-9) = 1e-9 bar.
+    # Units: bar. Limit: a moon body floor of 1.3e-12 would leave the
+    # sweep division, which is still not the bleed residual.
+    assert not sim.melt.body
+    assert sim._overhead_headspace_config.get("temperature_offset_K") is None
+    assert (
+        sim._overhead_headspace_config.get("temperature_model") or "melt"
+    ) == "melt"
+    surface_pO2_bar = sim._surface_backpressure_pO2_bar()
+    predicted_pO2 = sim._pn2_sweep_transport_pO2_bar(surface_pO2_bar)
+    assert surface_pO2_bar == 0.0
+    assert predicted_pO2 == 1.0e-9
 
-    predicted_pO2 = sim._pn2_sweep_transport_pO2_bar(head_o2_mol)
-    bleed = sim._dispatch_overhead_bleed()
-    residual_o2_mol = sim.atom_ledger.mol_by_account("process.overhead_gas")["O2"]
-    authoritative_residual_pO2 = sim._headspace_ledger_pO2_bar_from_o2_mol(
-        residual_o2_mol
+    # The ledger residual is a different pressure. runtime_enforcement is
+    # false, so the cold train is NoColdTrain and the debit is the
+    # conductance bleed. Unset PN2 downstream pressure is 0 bar, and
+    # (1 - P2/P1)*(1 + P2/P1) = 1 while P1 > 0. dt_hr is 1.
+    # Algebra: bleed_kg = 1e-7 kg/s * 3600 s = 3.6e-4 kg, which is below
+    # the holdup, so the split stays proportional.
+    #   bleed_mol = bleed_kg / (total_kg / total_mol)
+    #   n_O2_bled = n_O2 * bleed_mol / total_mol
+    #   n_residual = n_O2 - n_O2_bled
+    #   p_bar = n_residual * R * T / (V * 1e5)
+    # M_O2 is the production oxygen mass. M_N2 = 2 * 14.007 g/mol.
+    # T = 1450 + 273.15 K. V is the equipment headspace, read as an
+    # input. Units: mol, then bar.
+    assert sim._overhead_headspace_config.get("downstream_pressure_bar") is None
+    assert sim._headspace_downstream_pressure_bar() == 0.0
+    assert sim._overhead_headspace_config.get("volume_m3") is None
+    volume_m3 = sim._headspace_volume_m3()
+    temperature_K = 1450.0 + CELSIUS_TO_KELVIN_OFFSET
+    n_o2 = 0.001
+    n_n2 = 0.099
+    total_mol = n_o2 + n_n2
+    molar_mass_n2 = 2.0 * ATOMIC_WEIGHTS_G_PER_MOL["N"] / 1000.0
+    total_kg = n_o2 * OXYGEN_MOLAR_MASS_KG_PER_MOL + n_n2 * molar_mass_n2
+    bleed_kg = 1.0e-7 * 3600.0
+    assert 0.0 < bleed_kg < total_kg
+    holdup_pressure_bar = (
+        total_mol * GAS_CONSTANT * temperature_K / (volume_m3 * PA_PER_BAR)
+    )
+    assert holdup_pressure_bar > 0.0
+    bleed_mol = bleed_kg / (total_kg / total_mol)
+    n_o2_bled = n_o2 * bleed_mol / total_mol
+    n_o2_residual = n_o2 - n_o2_bled
+    expected_residual_bar = (
+        n_o2_residual
+        * GAS_CONSTANT
+        * temperature_K
+        / (volume_m3 * PA_PER_BAR)
     )
 
-    assert bleed.diagnostic["bled_o2_mol"] > 0.0
-    assert predicted_pO2 == pytest.approx(authoritative_residual_pO2)
+    bleed = sim._dispatch_overhead_bleed()
+    residual_o2_mol = sim.atom_ledger.mol_by_account("process.overhead_gas")["O2"]
+    residual_bar = sim._headspace_ledger_pO2_bar_from_o2_mol(residual_o2_mol)
+
+    assert bleed.diagnostic["bled_o2_mol"] == pytest.approx(n_o2_bled)
+    assert residual_o2_mol == pytest.approx(n_o2_residual)
+    assert residual_bar == pytest.approx(expected_residual_bar)
+    assert predicted_pO2 != pytest.approx(expected_residual_bar)
 
 
 def test_update_temperature_refuses_nonfinite_transport_saturation() -> None:

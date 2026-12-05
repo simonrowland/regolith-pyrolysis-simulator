@@ -17,6 +17,27 @@ resolver reports a temperature-domain warning for its published coefficient.
 This branch keeps `RUNNER_SCHEMA_VERSION` at `1.10.0`; after this change lands,
 the concurrent b-1146 branch must rebase its schema version to `1.11.0`.
 
+Schema 1.10.0 also carries the b-1338 surface-backpressure ledger. Each
+per-hour row always has `surface_backpressure_flags` and
+`crown_wall_pO2_zero_limit` (empty lists when the hour has none).
+`degraded_path_engagement` adds `crown_geometry_defaulted`,
+`sweep_throughput_defaulted`, `defaulted_duct_geometry`,
+`sink_pressure_extrapolation`, `crown_wall_pO2_zero_limit`,
+`wall_condensation_thermo_extrapolated`, `antoine_pole_clausius_extension`,
+`wall_saturation_pressure_out_of_validated_range`,
+`wall_pO2_unknown_pO2_free_route_used`, and
+`crown_saturation_unavailable`. Each per-hour row also always has
+`crown_saturation_unavailable` (empty when every crown species had a
+finite sink). A refused row carries `outcome` `bounded_full_capture`:
+the sink is the full-capture bound. Each per-hour row also always has
+`sink_stage_differs_from_designated` and `crown_uncaptured_vented`
+(empty lists when the hour has none). A sink-stage row names the
+species, the designated stage key, and the chosen stage key
+(`pumped_exhaust` when no stage can condense it). A vent row names
+the species, the moles of that 1-hour tick, and the bleed account
+`terminal.offgas`. Neither list is a degraded-path key. The version
+string is unchanged.
+
 Schema 1.9.0 adds the unconditional top-level
 `vapour_rail_instrumentation` and `condensation_refusals_by_species` fields,
 plus required per-hour `vapour_batch_summary` and
@@ -695,22 +716,42 @@ both fields, preserving the exact top-level key contract.
   "capture_budget_regularizer": {...},
   "transport_d_ab_proxy": {...},
   "unmeasured_alpha_evaporation_fallback": {...},
-  "pipe_m_avg_fallback": {...}
+  "pipe_m_avg_fallback": {...},
+  "crown_geometry_defaulted": {...},
+  "sweep_throughput_defaulted": {...},
+  "defaulted_duct_geometry": {...},
+  "sink_pressure_extrapolation": {...},
+  "crown_wall_pO2_zero_limit": {...},
+  "wall_condensation_thermo_extrapolated": {...},
+  "antoine_pole_clausius_extension": {...},
+  "wall_saturation_pressure_out_of_validated_range": {...},
+  "wall_pO2_unknown_pO2_free_route_used": {...},
+  "crown_saturation_unavailable": {...}
 }
 ```
 
-The umbrella field and all six path objects are always present in success and
+The umbrella field and all sixteen path objects are always present in success and
 failure envelopes. A path that did not engage serializes as
 `{engaged: false, total_count: 0, by_hour: []}`. The field is additive in
 schema 1.3.3; it does not change any degraded-path calculation or gate.
 Schema 1.4.0 preserves this field shape and clarifies that Antoine
-extrapolation engagement counts records, not unique species.
+extrapolation engagement counts records, not unique species. The ten
+surface-backpressure keys added under schema 1.10.0 count hours: one
+engagement per hour whose diagnostic flag list contains that key.
+`crown_wall_pO2_zero_limit` details (species, reaction id, oxygen
+coefficient, `full_capture` or `no_capture`) are the per-hour list of the
+same name, not extra fields on the engagement row. Regime labels on the
+flag list (`molecular_flow`, `transitional_flow`,
+`molecular_long_tube_extrapolation`, `closed_line`) are not path keys.
+An unregistered catalog extrapolation status stays on its extrapolation
+record and is not a path key.
 
 `total_count` and each `by_hour[].count` count the path's native engagement
 units: flux-driving vapour-pressure extrapolated species, condensation Antoine
 extrapolation records, capture-regularizer route calls, transport-proxy species,
 unmeasured-alpha species, or pipe-conductance calculations using the documented
-M_avg fallback. The rows also carry campaign,
+M_avg fallback. Each surface-backpressure key above counts one per hour
+the flag is present, not one per species. The rows also carry campaign,
 global hour, and campaign hour so repeated engagements are attributable without
 parsing warnings. These counts are diagnostics only; they never enter mass,
 mole, energy, pressure, or partition arithmetic.
@@ -795,6 +836,11 @@ mole, energy, pressure, or partition arithmetic.
     "Kn": 0.00035,                           // Knudsen number, or null
     "regime": "viscous",                    // named Knudsen regime, or ""
     "transport_formula_id": "not_applicable_until_p0",
+    "surface_backpressure_flags": [],       // always present; diagnostic flag strings
+    "crown_wall_pO2_zero_limit": [],        // always present; zero face-pO2 rows
+    "crown_saturation_unavailable": [],     // always present; refused species, outcome bounded_full_capture
+    "sink_stage_differs_from_designated": [], // always present; species, designated stage, chosen stage
+    "crown_uncaptured_vented": [],          // always present; species, mol, bleed account
     "redox_source_breakdown": {             // optional; present when melt redox source terms fired
       "terms_mol_o2_equiv_by_label": {
         "redox_source:c3_na_shuttle_reduction": -0.5

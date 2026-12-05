@@ -177,64 +177,54 @@ class EquilibriumMixin:
         """
         Commanded oxygen partial pressure (bar) for this hour.
 
-        Finite-headspace mode reads the provider's gas inventory diagnostic;
-        non-finite mode reads the upstream melt-headspace partial projection.
+        Both headspace modes read the d-485 upstream surface partial. The
+        AtomLedger's intermediate nRT/V diagnostic includes staged hourly gas
+        before the end-of-step bleed, so it is not a surface backpressure.
 
         Resolution:
-          - ``_melt_headspace_composition_mbar['O2']`` is the upstream
-            melt-side partial. ``overhead.composition`` is downstream of
-            condensation and cannot set authoritative equilibrium pO₂.
+          - The active d-485 surface vector (persisted as
+            ``_melt_headspace_composition_mbar``) is upstream of
+            condensation. ``overhead.composition`` is a downstream residual
+            and cannot set authoritative equilibrium pO₂.
           - The commanded setpoint (``melt.pO2_mbar``) is applied again as
             an explicit *floor*, and only when the atmosphere is an
             actively O₂-controlled mode (turbine + bleed holding the
             setpoint). Uncontrolled HARD_VACUUM / PN2_SWEEP runs do not
             apply that setpoint. Effective pO₂ on those paths is
-            ``max(real_upstream_or_headspace_O2, vacuum_floor)``, so any
+            ``max(real_surface_O2, vacuum_floor)``, so any
             carried O₂ above the environmental floor still controls
             equilibrium. It does not collapse to the vacuum floor for the
             whole campaign.
           - A hard numerical floor (``self._oxygen_numerical_floor_bar()``) guards the
             1/√pO₂ and K/pO₂ divisions; it is not a setpoint.
 
-        With finite headspace enabled, melt-offgas O₂ remains in
-        ``process.overhead_gas`` until the OVERHEAD_BLEED provider moves it
-        to melt-offgas terminal bins, so this helper sees real carried
-        headspace pO₂ instead of a synthetic vacuum-floor setpoint.
         """
-        enabled = getattr(self, '_overhead_headspace_enabled', lambda: False)()
-        if enabled:
-            diagnostic = getattr(
-                self, '_overhead_gas_equilibrium_diagnostic', lambda: {}
-            )()
-            partials = dict(diagnostic.get('partial_pressures_bar') or {})
-            pO2_bar = float(
-                partials.get('O2', diagnostic.get('p_O2_bar', 0.0)) or 0.0
+        surface_reader = getattr(self, '_surface_backpressure_pO2_bar', None)
+        if callable(surface_reader):
+            pO2_bar = max(0.0, float(surface_reader()))
+        else:
+            partial_reader = getattr(
+                self, '_evaporation_bulk_partial_pressure_pa', None
             )
-            # 0.5.3 Phase A1 (2026-05-28): under finite-headspace ON, the
-            # holdup-derived O2 partial pressure replaces the synthetic
-            # commanded-pO2 setpoint from the legacy no-headspace branch.
-            # Re-apply melt.pO2_mbar as a floor in actively-controlled
-            # atmospheres so a recipe pO2 setpoint still gates SiO suppression
-            # via 1/sqrt(pO2) above the SiO reference. Uncontrolled
-            # HARD_VACUUM / PN2_SWEEP runs get no setpoint floor; they
-            # still return max(real O2, vacuum floor), not the vacuum
-            # floor alone.
-            if self.melt.atmosphere in _O2_CONTROLLED_ATMOSPHERES:
-                pO2_bar = max(pO2_bar, self.melt.pO2_mbar / 1000.0)
-            return max(self._headspace_equilibrated_pO2_bar(pO2_bar), self._oxygen_numerical_floor_bar())
-
-        upstream_partials = getattr(
-            self,
-            '_melt_headspace_composition_mbar',
-            {},
-        ) or {}
-        pO2_bar = max(
-            0.0,
-            float(upstream_partials.get('O2', 0.0) or 0.0) / 1000.0,
-        )
+            if callable(partial_reader):
+                pO2_bar = max(
+                    0.0, float(partial_reader('O2')) / PA_PER_BAR
+                )
+            else:
+                upstream_partials = getattr(
+                    self, '_melt_headspace_composition_mbar', {}
+                ) or {}
+                pO2_bar = max(
+                    0.0,
+                    float(upstream_partials.get('O2', 0.0) or 0.0)
+                    / 1000.0,
+                )
         if self.melt.atmosphere in _O2_CONTROLLED_ATMOSPHERES:
             pO2_bar = max(pO2_bar, self.melt.pO2_mbar / 1000.0)
-        return max(self._headspace_equilibrated_pO2_bar(pO2_bar), self._oxygen_numerical_floor_bar())
+        return max(
+            self._headspace_equilibrated_pO2_bar(pO2_bar),
+            self._oxygen_numerical_floor_bar(),
+        )
 
     def _headspace_transport_pO2_bar(self) -> float:
         """O2 transport reservoir pO2 consumed by SiO/vapor transport."""

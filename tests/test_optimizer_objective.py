@@ -11514,8 +11514,30 @@ def test_sso2_owner_gate_timeout_uses_flagged_floor_and_completes(monkeypatch):
     )
     execution = build_sso2_owner_recipe_execution(hours=9)
 
+    refusal = dict(execution.refusal_diagnostic or {})
+    nested = refusal.get('diagnostic')
+    nested = dict(nested) if isinstance(nested, dict) else {}
+    evaporation = getattr(
+        execution.simulator, '_last_evaporation_flux_diagnostic', {}
+    ) or {}
+    surface = getattr(
+        execution.simulator, '_surface_backpressure_diagnostic', {}
+    ) or {}
     assert gate_calls
-    assert execution.status in {'ok', 'partial'}
+    assert execution.status in {'ok', 'partial'}, (
+        f"reason={execution.reason!r}; "
+        f"error={str(execution.error_message)[:300]!r}; "
+        f"refusal_reason={refusal.get('reason')!r}; "
+        f"refusal_detail={str(refusal.get('detail'))[:300]!r}; "
+        f"nested_refusal_reason={nested.get('reason')!r}; "
+        f"nested_refusal_detail={str(nested.get('detail'))[:300]!r}; "
+        f"failure={str(execution.failure_exception)[:300]!r}; "
+        f"evaporation_reason={evaporation.get('reason')!r}; "
+        f"evaporation_detail={str(evaporation.get('detail'))[:300]!r}; "
+        f"surface_reason={surface.get('reason')!r}; "
+        f"surface_status={surface.get('status')!r}; "
+        f"surface_residual_Pa={surface.get('residual_Pa')!r}"
+    )
     assert timeout_curves
     floor = next(
         curve for curve in timeout_curves

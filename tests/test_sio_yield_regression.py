@@ -1,7 +1,5 @@
 import json
 import math
-import subprocess
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -35,6 +33,9 @@ from simulator.state import (
     EvaporationFlux,
     MOLAR_MASS,
     MeltState,
+)
+from tests.chemistry.test_condensation_green_pins import (
+    deterministic_gate_payload,
 )
 from tests.condensation_test_support import (
     assert_pfree_wall_prediction,
@@ -382,6 +383,25 @@ def test_sio_wall_sweep_refuses_nonfinite_po2_and_po2_above_total() -> None:
 # The resulting melt-activity and SiO route change moves these CLI totals:
 # lunar 1.0409922677e-05 -> 1.04099076417e-05,
 # mars 1.05360311732e-05 -> 1.05354760695e-05.
+# b-1338 declared move. Premise: C2A_continuous is PN2_SWEEP, so the
+# committed source is the carrier balance, q = K*P_eq*S/(S+K*P), which is
+# q = K*C*(P_eq-p_sink)/(K+C) with C = S/P and p_sink = 0. Cover P = 1000 Pa,
+# declared carrier B = 0.01 mol/s, area 0.2 m^2, pipe 0.12 m by 1 m.
+# Algebra at the cover, S = B (vapor omitted, the most transport-limited
+# case): SiO alpha = 0.52*exp(-3685/T). At the 1050 C alpha stamp,
+# r_interface = 39011, r_gas = 323040 m^2 Pa s/kg, K = 1.25308e-5 mol/(s Pa),
+# C = B/P = 1e-5, K/C = 1.253, C/(K+C) = 0.4438. At 1600 C, K = 1.63404e-5,
+# K/C = 1.634, C/(K+C) = 0.3796. The duct Poiseuille C is about 0.006,
+# so K/C_duct is about 0.003: the pipe does not limit, and K is not >> C.
+# Unit check: K and C are mol/(s Pa); their ratio is dimensionless; q is
+# mol/s and q*M*3600 is kg/h. Limiting case: K>>C would give q = C*P_eq,
+# about B*P_eq/P; this step is the series combination, near 0.4 of the
+# film rate. Obtained/golden is 0.4919 lunar and 0.3673 mars. Same K and C
+# for both feedstocks. Mars matches the 1600 C factor; lunar sits above it.
+# The extra Mars drop is SiO's pO2 exponent -1/2 on a larger alkali
+# coproduct. That pO2 pair was not evaluated here. sio_yield_pct is
+# evolved_kg/1000*100, the same .12g digits shifted. Partition masses
+# were not in the studio log and are not rewritten here.
 from tests.studio_pin_support import sio_evolved_baseline
 
 BASELINE_SIO_EVOLVED_KG = {
@@ -441,8 +461,13 @@ def test_sio_evolved_pins_agree_across_every_place_they_are_stored():
 # 8.90876677849e-07 -> 8.9850073745e-07 kg (Mars, +0.86 %) under the b265
 # condenser physics (d-402 wall-saturation capture).
 BASELINE_STAGE4_SIO2_KG = {
-    "lunar_mare_low_ti": 8.77425273074e-07,
-    "mars_basalt": 8.9850073745e-07,
+    # b-1338 fold12. Lunar stage-4 carryover follows the same cover-oxygen
+    # SiO law: 8.77425273074e-07 -> 4.78965697326e-07 kg.
+    "lunar_mare_low_ti": 4.78965697326e-07,
+    # b-1338 fold12. Mars stage-4 carryover follows the cover-oxygen SiO
+    # law: 8.9850073745e-07 -> 4.81649909146e-07 kg. Studio measurement
+    # of the CLI fixture at this tip.
+    "mars_basalt": 4.81649909146e-07,
 }
 
 # Production Stage-3 product after the d-402 flagged pO2-free solid-state wall
@@ -521,36 +546,23 @@ def test_golden_comparison_matches_null_only_with_null():
 
 
 @pytest.mark.parametrize(("feedstock", "golden_name"), GOLDENS)
-def test_sio_yield_cli_matches_golden(tmp_path, feedstock, golden_name):
-    output_path = tmp_path / golden_name
-    completed = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "simulator.runner.sio_yield",
-            "--feedstock",
-            feedstock,
-            "--campaign",
-            "C2A_continuous",
-            "--hours",
-            "24",
-            # Mn remains ungrounded pending its follow-up literature sweep;
-            # Cr uses its grounded row while fallback covers Mn/CrO2.
-            "--allow-unmeasured-alpha-fallback",
-            "--output",
-            str(output_path),
-        ],
-        check=False,
-        capture_output=True,
-        text=True,
+def test_sio_yield_cli_matches_golden(feedstock, golden_name):
+    # main_sio_yield json-dumps this report. The CLI child does not return
+    # the simulator, and the report has no gate_provider_refusal, so the
+    # pin is the in-process report after the environment guard.
+    simulators = []
+    report = build_sio_yield_report(
+        feedstock_id=feedstock,
+        hours=24,
+        allow_unmeasured_alpha_fallback=True,
+        simulator_out=simulators,
     )
+    deterministic_gate_payload(simulators[0])
+    from simulator.runner import _json_safe
 
-    assert completed.returncode == 0, completed.stderr
-    from tests.chemistry.test_condensation_green_pins import (
-        deterministic_gate_payload,
+    actual = deterministic_gate_payload(
+        json.loads(json.dumps(_json_safe(report), allow_nan=False))
     )
-
-    actual = deterministic_gate_payload(json.loads(output_path.read_text()))
     expected = deterministic_gate_payload(
         json.loads((FIXTURE_DIR / golden_name).read_text())
     )
@@ -611,13 +623,16 @@ def test_sio_yield_cli_matches_golden(tmp_path, feedstock, golden_name):
 
 @pytest.mark.parametrize("feedstock", ["lunar_mare_low_ti", "mars_basalt"])
 def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
+    simulators = []
     report, diagnostics = build_sio_yield_report(
         feedstock_id=feedstock,
         hours=24,
         include_diagnostics=True,
         # Pending t-194 grounded Cr/Mn alphas; alpha=1.0 prototype fallback.
         allow_unmeasured_alpha_fallback=True,
+        simulator_out=simulators,
     )
+    deterministic_gate_payload(simulators[0])
 
     assert "wall_deposit_kg" in report
     # The diagnostic subtracts nearly equal bulk-melt SiO2 inventories. The
@@ -628,15 +643,39 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
     # admitted; atom-ledger closure remains independently bounded at 5e-12%.
     # The lunar cancellation residual is 1.54541037e-14 percentage points
     # below its prior studio pin, a change in the near-equal subtraction path.
+    # b-1338 declared move. Premise: closure_error_pct =
+    # abs(sio_evaporated_mol - terminal_mol) / sio_evaporated_mol * 100.
+    # Algebra: the diagnostic subtracts near-equal bulk-melt SiO2 inventories,
+    # so a different committed SiO (the carrier balance above) moves both the
+    # mole residual and the denominator. Unit check: mol/mol*100 is percent.
+    # Limiting case: equal inventories give 0; a yield-ratio scale does not
+    # predict this residual (lunar 0.785 of the old pin, mars 3.95 times).
+    # Atom-ledger mass balance stays within 5e-12 percent.
     expected_closure_error_pct = {
-        "lunar_mare_low_ti": 1.664998945735705e-6,
+        # b-1338 fold12. Same residual as the fold11 studio obtain after
+        # the cover-oxygen duct law. The pipe-cap fold and the Na drain
+        # did not move it. Fold15 changed no executable line of the
+        # chamber total: overhead is still max(transport pressure, sum
+        # of surface partials). Carrier mol/s is
+        # n_vapour * (P - sum p) / sum p. When the transport pressure
+        # does not exceed the partial sum, that remainder is zero and
+        # the residual is this fold12 value. 90a557 obtained
+        # 1.5431667157208458e-06. This tip's receipt is the fold12 value.
+        "lunar_mare_low_ti": 1.4449537492418734e-06,
         # r3's melt-to-headspace clamp advances fO2 only for oxygen committed
         # from reservoir.fo2_buffer; the unbacked remainder is held and the
         # resulting subtraction residual is reported by the production resolver.
         # The piecewise segment solve changes the cancellation residual by
         # 1.134167275e-14 percentage points from the single-exponential pin;
         # canonical atom-ledger balance remains within 5e-12 percent.
-        "mars_basalt": 4.4306091172096064e-7,
+        # b-1338 fold18. Guarded studio obtain at 786c0d9f7f
+        # (f17key.log, no environment hold). This is the fold12 /
+        # 90a557 value. The 2.512096512358265e-06 pin from fold16
+        # was the f15A obtain at 173b; the guard classifies that
+        # receipt as an environment hold (load-dependent freeze
+        # gate, b-1378). The carrier remainder does not decide
+        # this residual. Tolerance stays rel 1e-9. Units are percent.
+        "mars_basalt": 2.5027536628984083e-06,
     }
     assert diagnostics["closure_error_pct"] == pytest.approx(
         expected_closure_error_pct[feedstock], rel=1.0e-9, abs=1.0e-15
@@ -681,12 +720,14 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
 
 def test_c2a_wall_saturation_prediction_flags_are_deterministic():
     events_by_run = []
+    simulators = []
     for _ in range(2):
         report, _ = build_sio_yield_report(
             feedstock_id="lunar_mare_low_ti",
             hours=24,
             include_diagnostics=True,
             allow_unmeasured_alpha_fallback=True,
+            simulator_out=simulators,
         )
         wall_authority = report["fouling_rate"]["sticking_alpha_authority"]
         # d-402 routes the pO2-free wall bound as a flagged prediction; d-019
@@ -706,6 +747,8 @@ def test_c2a_wall_saturation_prediction_flags_are_deterministic():
             )
         )
 
+    deterministic_gate_payload(simulators[0])
+    deterministic_gate_payload(simulators[1])
     assert events_by_run[0]
     assert events_by_run[1] == events_by_run[0]
 
@@ -724,7 +767,17 @@ def test_sio_yield_diagnostics_include_wall_sticking_alpha_notice():
     assert notice["severity"] == "warning"
     assert notice["code"] == "wall_deposit_sticking_alpha_uncertified"
     assert notice["source_class"] == "status_bearing_material_alpha"
-    assert "cited_hkl_accommodation" in notice["source_classes"]
+    mg_records = notice.get("alpha_s_provenance_by_species", {}).get("Mg", {})
+    mg_source_classes = sorted({
+        str(record.get("source_class"))
+        for record in mg_records.values()
+        if isinstance(record, dict) and record.get("source_class")
+    })
+    assert "cited_hkl_accommodation" in notice["source_classes"], (
+        f"source_classes={notice['source_classes']!r}; "
+        f"Mg_record_source_classes={mg_source_classes!r}; "
+        f"Mg_record_keys={sorted(mg_records)!r}"
+    )
     assert "uncertified_na_analogy_default" in notice["source_classes"]
     assert "Mg" in notice["species"]
     assert notice["alpha_s_by_species"]["Mg"] == pytest.approx(0.2)
@@ -1256,6 +1309,71 @@ def test_pipe_conductance_fail_closes_on_nonphysical_absolute_temperature():
     assert model._pipe_conductance(100.0, -274.0) == 0.0
 
 
+def _series_depletion_factor(k_per_hr: float) -> float:
+    """Mean of exp(-k t) over one hour. Independent of the solver expm1.
+
+    Premise: a first-order parent draw has rate raw * exp(-k t).
+    Algebra: the hour mean is sum_n (-k)^n / (n+1)!. Units: k is 1/h
+    and the factor is dimensionless. Limit: k = 0 gives 1.
+    """
+
+    if k_per_hr == 0.0:
+        return 1.0
+    total = 0.0
+    term = 1.0
+    for n in range(0, 64):
+        total += term
+        term *= -k_per_hr / (n + 2)
+        if abs(term) <= 1.0e-18 * max(1.0, abs(total)):
+            break
+    return total
+
+
+def _parent_depletion_factor(sim, cleaned_kg, terms, parent_oxide: str) -> float:
+    """Series factor for every solve species that draws ``parent_oxide``."""
+
+    from simulator.accounting.formulas import resolve_species_formula
+    from simulator.evaporation import (
+        _evaporation_stoich,
+        _vapour_debit_floor_kg_hr,
+    )
+
+    available = float(cleaned_kg.get(parent_oxide, 0.0))
+    if available <= 0.0:
+        raise AssertionError(f"no {parent_oxide} inventory before the tick")
+    floor = float(_vapour_debit_floor_kg_hr())
+    vapors = sim.vapor_pressures
+    registry = sim.species_formula_registry
+    draw_kg_hr = 0.0
+    for species, term in terms.items():
+        if not isinstance(term, dict) or "q_mol_s" not in term:
+            continue
+        raw_kg_hr = (
+            float(term["q_mol_s"])
+            * resolve_species_formula(str(species), registry).molar_mass_kg_per_mol()
+            * 3600.0
+        )
+        if raw_kg_hr <= floor:
+            continue
+        sp_data = {}
+        for section in ("metals", "oxide_vapors"):
+            block = vapors.get(section) or {}
+            if isinstance(block, dict) and isinstance(block.get(species), dict):
+                sp_data = block[species]
+                break
+        if not sp_data:
+            continue
+        stoich = _evaporation_stoich(str(species), sp_data, registry)
+        if stoich["parent_oxide"] != parent_oxide:
+            continue
+        if float(stoich.get("O2_per_product_kg") or 0.0) < -1.0e-12:
+            raise AssertionError(f"{species} consumes oxygen; parent factor is not the whole commit")
+        draw_kg_hr += raw_kg_hr * float(stoich["oxide_per_product_kg"])
+    if draw_kg_hr <= 0.0:
+        return 1.0
+    return _series_depletion_factor(draw_kg_hr / available)
+
+
 def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     """The pO2 lever suppresses SiO via the 1/sqrt(pO2) Ellingham factor.
 
@@ -1271,14 +1389,16 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     PN2_SWEEP. Per triage doc Option 1, this test now drives the
     simulator directly with CONTROLLED_O2 atmosphere where the floor
     DOES apply, preserving the lever-suppression assertion under the
-    right atmosphere semantics. Verifies the 1e-5 SiO drop still holds
-    via the proper finite-headspace path.
+    right atmosphere semantics. The check uses the solved same-step surface
+    pO2 and confirms that SiO equilibrium pressure follows its catalog
+    exponent while product release decreases.
     """
 
     from pathlib import Path
     import yaml
     from simulator.state import Atmosphere, CampaignPhase
     from tests.chemistry.conftest import _build_sim
+    from simulator.vapour_rail.calibration import FROZEN_ANALYTICAL_FAMILIES
 
     data_dir = Path(__file__).resolve().parent.parent / "data"
     vapor_pressure_data = yaml.safe_load(
@@ -1289,7 +1409,7 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     )
     setpoints_data = yaml.safe_load((data_dir / "setpoints.yaml").read_text())
 
-    def _evolved_sio_kg_one_tick(*, pO2_mbar: float) -> float:
+    def _evolved_sio_kg_one_tick(*, pO2_mbar: float):
         sim = _build_sim(
             "lunar_mare_low_ti",
             vapor_pressure_data,
@@ -1320,23 +1440,124 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
             )
 
         initial_si_mol = _si_product_mol_total()
-        sim.step()
+        cleaned_before = {
+            str(oxide): float(kg)
+            for oxide, kg in sim.atom_ledger.kg_by_account(
+                "process.cleaned_melt"
+            ).items()
+        }
+        snapshot = sim.step()
+        deterministic_gate_payload(sim)
         si_mol = max(0.0, _si_product_mol_total() - initial_si_mol)
         from simulator.state import MOLAR_MASS
         si_molar_mass_kg_mol = MOLAR_MASS["Si"] / 1000.0
-        return si_mol * si_molar_mass_kg_mol
+        series = sim._last_evaporation_flux_diagnostic[
+            "evaporation_series_resistance"
+        ]["SiO"]
+        diagnostic = getattr(sim, "_surface_backpressure_diagnostic", {}) or {}
+        terms = diagnostic.get("closed_form_terms") or {}
+        sio_record = {}
+        for record in getattr(sim, "_surface_equilibrium_species_records", ()) or ():
+            if isinstance(record, dict) and record.get("species") == "SiO":
+                sio_record = record
+                break
+        committed_kg_hr = float(
+            getattr(getattr(snapshot, "evap_flux", None), "species_kg_hr", {}).get(
+                "SiO", 0.0
+            )
+            or 0.0
+        )
+        sio_term = dict(terms.get("SiO") or {})
+        return (
+            si_mol * si_molar_mass_kg_mol,
+            float(sim._surface_backpressure_partials_Pa["O2"]) / 1.0e5,
+            float(series["P_eq_Pa"]),
+            committed_kg_hr,
+            sio_term,
+            sio_record,
+            _parent_depletion_factor(sim, cleaned_before, terms, "SiO2"),
+        )
 
     # pO2 ~vacuum: tiny floor, near hard-vacuum suppression.
-    no_suppress = _evolved_sio_kg_one_tick(pO2_mbar=1.0e-6)
+    (
+        no_suppress,
+        low_surface_pO2_bar,
+        low_P_eq_Pa,
+        low_committed_kg_hr,
+        low_term,
+        low_record,
+        low_depletion,
+    ) = _evolved_sio_kg_one_tick(pO2_mbar=1.0e-6)
     # pO2 = 1 mbar: the lever asserts the 1/sqrt(pO2) Ellingham suppression.
-    o2_mode = _evolved_sio_kg_one_tick(pO2_mbar=1.0)
+    (
+        o2_mode,
+        high_surface_pO2_bar,
+        high_P_eq_Pa,
+        high_committed_kg_hr,
+        high_term,
+        high_record,
+        high_depletion,
+    ) = _evolved_sio_kg_one_tick(pO2_mbar=1.0)
 
-    # pO2 is now applied once in VAPOR_PRESSURE.  The old <1e-5 guard encoded
-    # a double application: VP suppression plus a second flux-side pO2 factor.
-    # One 1e-6 mbar -> 1 mbar SiO suppression is ~1e-3.
-    assert o2_mode < no_suppress * 1.1e-3, (
+    # Premise: the SiO source row declares pO2_exponent=-1/2, so at equal
+    # temperature and activity P_eq=K*pO2**(-1/2). Dividing the two runs gives
+    # P_eq,high/P_eq,low=(pO2,high/pO2,low)**(-1/2); bar cancels in the ratio.
+    # Higher surface oxygen therefore lowers SiO equilibrium pressure. The
+    # product-mass ratio is not this pressure ratio: J also uses max(0,
+    # P_eq-P_bulk) and the same-step oxygen co-product changes P_bulk.
+    exponent = float(FROZEN_ANALYTICAL_FAMILIES["SiO"].pO2_exponent)
+    assert low_surface_pO2_bar > 0.0
+    assert high_surface_pO2_bar > low_surface_pO2_bar
+    # The same-step surface O2 partial is the physical pO2 boundary for the
+    # SiO pressure law, so use it to form the independent expected ratio.
+    expected_pressure_ratio = (
+        high_surface_pO2_bar / low_surface_pO2_bar
+    ) ** exponent
+    assert high_P_eq_Pa / low_P_eq_Pa == pytest.approx(
+        expected_pressure_ratio, rel=1.0e-8
+    )
+
+    def _assert_solve_used_exponent(term, record):
+        # The nested solve and the published row read one record. The
+        # stored P_eq is the pressure that entered q, at the oxygen the
+        # solve used, not a stamp applied after the fact.
+        assert float(term["p_o2_exponent"]) == exponent
+        assert float(record["p_o2_exponent"]) == exponent
+        p_eq = float(term["P_eq_Pa"])
+        p_eq_ref = float(term["P_eq_ref_Pa"])
+        oxygen_Pa = float(term["oxygen_partial_Pa"])
+        p_ref_Pa = float(record["p_o2_ref_Pa"])
+        assert p_eq_ref > 0.0
+        assert oxygen_Pa > 0.0
+        assert p_ref_Pa > 0.0
+        assert p_eq / p_eq_ref == pytest.approx(
+            (oxygen_Pa / p_ref_Pa) ** exponent,
+            rel=1.0e-8,
+        )
+        assert float(term["q_mol_s"]) > 0.0
+
+    _assert_solve_used_exponent(low_term, low_record)
+    _assert_solve_used_exponent(high_term, high_record)
+    assert low_committed_kg_hr > 0.0
+    assert high_committed_kg_hr > 0.0
+    # Premise: the committed SiO rate is the inner flow times the SiO2
+    # depletion factor. The ticks draw the parent at different k, so
+    # committed_high/committed_low = (q_high/q_low) * (f_high/f_low).
+    # Algebra: f is the one-hour mean of exp(-k t), from the series above,
+    # using every solve species that draws SiO2. Units: kg/h over kg/h.
+    # Limit: equal k gives f_high/f_low = 1 and the two ratios match.
+    # The tolerance stays 1e-8.
+    assert low_depletion > 0.0
+    assert high_depletion > 0.0
+    assert high_committed_kg_hr / low_committed_kg_hr == pytest.approx(
+        (float(high_term["q_mol_s"]) / float(low_term["q_mol_s"]))
+        * (high_depletion / low_depletion),
+        rel=1.0e-8,
+    )
+    assert o2_mode < no_suppress, (
         f"o2_mode={o2_mode}, no_suppress={no_suppress}, "
-        f"ratio={o2_mode / max(no_suppress, 1e-300)}"
+        f"ratio={o2_mode / max(no_suppress, 1e-300)}, "
+        f"surface_pO2_bar={low_surface_pO2_bar}->{high_surface_pO2_bar}"
     )
 
 

@@ -2652,6 +2652,10 @@ class CondensationModel:
         self.wall_species_partial_pressures_pa_by_segment: dict[
             str, dict[str, float]
         ] = {}
+        # Opt-in duct axial profile. None keeps the Dalton segment partial.
+        # configure_operating_conditions clears it; the caller sets it
+        # after configure, and only for a duct regime.
+        self.duct_axial_partial_profile: dict[str, Any] | None = None
         self.pipe_diameter_m = DEFAULT_PIPE_DIAMETER_M
         self.stage_area_m2_by_stage: dict[str, float] = {}
         self.stage_hydraulic_diameter_m_by_stage: dict[str, float] = {}
@@ -3164,6 +3168,9 @@ class CondensationModel:
                     else None
                 )
             self.operating_history.append(snapshot)
+        # A previous hour must not keep a duct profile. The caller sets
+        # this after configure, only when this hour's regime is a duct.
+        self.duct_axial_partial_profile = None
 
     def apply_setpoints_overrides(
         self, setpoints: Mapping[str, Any] | None,
@@ -4019,6 +4026,15 @@ class CondensationModel:
                 )[segment.name]
                 if wall_pO2_known:
                     partials.setdefault('O2', 0.0)
+                partials = _apply_duct_axial_partial_profile(
+                    partials,
+                    profile=self.duct_axial_partial_profile,
+                    segment=segment,
+                    active_segments=active_pipe_segments,
+                    inlet_partials_pa=self.wall_species_partial_pressures_pa,
+                    inlet_rates_kg_hr=inlet_rates,
+                    flowing_rates_kg_hr=flowing_rates,
+                )
                 self.wall_species_partial_pressures_pa_by_segment[segment.name] = partials
                 if self.operating_history:
                     closure = _partial_pressure_closure_diagnostic(partials, overhead_pressure_pa)
@@ -4521,9 +4537,11 @@ class CondensationModel:
                     for record in alpha_records
                 )
                 wall_sticking_alpha_provenance_by_species[species] = {
-                    str(record.get('segment', '')): dict(record)
-                    for record in alpha_records
-                    if record.get('segment')
+                    str(segment.name): dict(record)
+                    for segment, record in zip(
+                        candidate_segments,
+                        alpha_records,
+                    )
                 }
                 transport_notice = _transport_parameter_notice(
                     species,
@@ -4609,18 +4627,66 @@ class CondensationModel:
             capture_notice = {}
             geometry_notice = {}
         else:
+            # A positive wall-supply rate at or below the debit floor is
+            # not in species_kg_hr, so the mass loop never wrote its
+            # sticking record. The notice still names that material alpha.
+            published_supply = getattr(
+                evap_flux, 'published_species_kg_hr', None
+            )
+            if isinstance(published_supply, Mapping):
+                for supply_species, supply_rate in published_supply.items():
+                    if supply_species in evap_flux.species_kg_hr:
+                        continue
+                    if supply_species in wall_sticking_alpha_by_species:
+                        continue
+                    try:
+                        supply_rate_kg_hr = float(supply_rate)
+                    except (TypeError, ValueError):
+                        continue
+                    if (
+                        not math.isfinite(supply_rate_kg_hr)
+                        or supply_rate_kg_hr <= 0.0
+                    ):
+                        continue
+                    supply_segments = [
+                        segment
+                        for segment in self._mixed_temperature_wall_candidate_segments(
+                            supply_species
+                        )
+                        if segment.name not in self.wall_temperature_input_refusals
+                    ]
+                    if not supply_segments:
+                        continue
+                    supply_records = [
+                        _wall_alpha_record(
+                            supply_species,
+                            self.materials,
+                            segment=segment,
+                        )
+                        for segment in supply_segments
+                    ]
+                    wall_sticking_alpha_by_species[supply_species] = max(
+                        _required_record_alpha_s(
+                            record,
+                            species=supply_species,
+                            site='wall_segment_alpha',
+                        )
+                        for record in supply_records
+                    )
+                    wall_sticking_alpha_provenance_by_species[supply_species] = {
+                        str(segment.name): dict(record)
+                        for segment, record in zip(
+                            supply_segments,
+                            supply_records,
+                        )
+                    }
             from simulator.diagnostics import (
                 _status_bearing_alpha_record,
                 wall_sticking_alpha_provenance_notice,
             )
 
-            sticking_notice = wall_sticking_alpha_provenance_notice(
-                wall_sticking_alpha_by_species,
-                wall_sticking_alpha_provenance_by_species,
-            )
-            current_alpha_provenance = sticking_notice.get(
-                'alpha_s_provenance_by_species',
-                {},
+            current_alpha_provenance = (
+                wall_sticking_alpha_provenance_by_species or {}
             )
             accumulated_alpha_provenance = copy.deepcopy(
                 current_alpha_provenance
@@ -4630,6 +4696,15 @@ class CondensationModel:
             prior_alpha_provenance = self.last_sticking_alpha_provenance_notice.get(
                 'alpha_s_provenance_by_species',
                 {},
+            )
+            accumulated_alpha_by_species = dict(
+                self.last_sticking_alpha_provenance_notice.get(
+                    'alpha_s_by_species',
+                    {},
+                ) or {}
+            )
+            accumulated_alpha_by_species.update(
+                wall_sticking_alpha_by_species
             )
             if isinstance(prior_alpha_provenance, Mapping):
                 for species, prior_by_surface in prior_alpha_provenance.items():
@@ -4652,10 +4727,24 @@ class CondensationModel:
                             accumulated_by_surface[str(surface)] = copy.deepcopy(
                                 dict(prior_record)
                             )
-            sticking_notice = dict(sticking_notice)
-            sticking_notice['alpha_s_provenance_by_species'] = (
-                accumulated_alpha_provenance
+            # Rebuild the summary from the accumulated records so derived
+            # fields such as source_classes describe the same provenance that
+            # the notice publishes.
+            sticking_notice = wall_sticking_alpha_provenance_notice(
+                accumulated_alpha_by_species,
+                accumulated_alpha_provenance,
             )
+            # Provenance is run-cumulative even when a later route updates
+            # the record for a surface with a different alpha source.
+            prior_source_classes = self.last_sticking_alpha_provenance_notice.get(
+                'source_classes',
+                (),
+            )
+            if prior_source_classes:
+                sticking_notice['source_classes'] = sorted(
+                    set(sticking_notice.get('source_classes', ()))
+                    | {str(source_class) for source_class in prior_source_classes}
+                )
             wall_carrier_authority_by_species: dict[str, dict[str, Any]] = {}
             wall_carrier_lineage_by_deposited_species: dict[str, Any] = {}
             for species, deposited_kg in wall_deposit_by_species.items():
@@ -4767,11 +4856,21 @@ class CondensationModel:
                         extrapolations[str(species)] = by_surface
             if extrapolations:
                 sticking_notice['wall_saturation_pressure_extrapolations_by_species'] = copy.deepcopy(extrapolations)
-            transport_notices = self.last_sticking_alpha_provenance_notice.get(
-                'evaporation_transport_notices_by_species', {}
-            )
-            if transport_notices:
-                sticking_notice['evaporation_transport_notices_by_species'] = copy.deepcopy(transport_notices)
+            # An explicit empty map is a completed transport hour where no
+            # species needed a notice (b-1338 fold18). Dropping it here was
+            # the silent absence. A missing key is still omitted.
+            if (
+                'evaporation_transport_notices_by_species'
+                in self.last_sticking_alpha_provenance_notice
+            ):
+                transport_notices = self.last_sticking_alpha_provenance_notice.get(
+                    'evaporation_transport_notices_by_species', {}
+                )
+                sticking_notice['evaporation_transport_notices_by_species'] = (
+                    copy.deepcopy(transport_notices)
+                    if isinstance(transport_notices, Mapping)
+                    else {}
+                )
             prior_refusals = self.last_sticking_alpha_provenance_notice.get(
                 'wall_saturation_pressure_refusals_by_species',
                 {},
@@ -4822,7 +4921,16 @@ class CondensationModel:
                 )
             if reactive_alkali:
                 sticking_notice['reactive_alkali_silica_by_species'] = copy.deepcopy(reactive_alkali)
-            self.last_sticking_alpha_provenance_notice = copy.deepcopy(sticking_notice)
+            # This notice accumulates route provenance until the run-boundary
+            # reset. An empty route has no newer alpha records and must not
+            # erase records already observed in this run.
+            if (
+                sticking_notice.get('alpha_s_by_species')
+                or sticking_notice.get('vapour_carrier_authority_by_species')
+            ):
+                self.last_sticking_alpha_provenance_notice = copy.deepcopy(
+                    sticking_notice
+                )
             if sticking_notice and self.operating_history:
                 self.operating_history[-1][
                     'wall_sticking_alpha_provenance_notice'
@@ -8490,6 +8598,15 @@ def _pure_sodium_saturation_pa(
         _store_saturation_extrapolation(
             species,
             {
+                "flag": "sink_pressure_extrapolation",
+                "species": species,
+                "vapour_pressure_source": str(
+                    block.get("source") or "unspecified"
+                ),
+                "certified_temperature_band_K": tuple(
+                    saturation.certified_range_K
+                ),
+                "temperature_evaluated_K": temperature,
                 "temperature_K": temperature,
                 "valid_range_K": saturation.certified_range_K,
                 "authority_level": "extrapolated",
@@ -9343,6 +9460,195 @@ def _molar_flow_partials_pa(
         {}, total_pressure_pa,
         reported_partial_pressures_mbar={sp: p / 100.0 for sp, p in partials.items()},
     )
+
+
+def duct_axial_profile_from_surface_diagnostic(
+    diagnostic: Mapping[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Duct-only axial profile. Sweep and crown hours stay well-mixed.
+
+    Viscous, transitional, and free-molecular are the duct regimes.
+    A carrier balance and a crown capture do not set this.
+    """
+
+    if not isinstance(diagnostic, Mapping):
+        return None
+    regime = str(diagnostic.get("regime") or "")
+    if regime not in {"viscous", "transitional", "free_molecular"}:
+        return None
+    raw_sinks = diagnostic.get("sink_pressures_Pa") or {}
+    if not isinstance(raw_sinks, Mapping) or not raw_sinks:
+        return None
+    sinks: dict[str, float] = {}
+    for species, pressure in raw_sinks.items():
+        try:
+            value = float(pressure)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value) and value >= 0.0:
+            sinks[str(species)] = value
+    if not sinks:
+        return None
+    return {"regime": regime, "sink_pressures_Pa": sinks}
+
+
+def _segment_list_index(
+    segments: Sequence[Any],
+    segment: Any,
+) -> int | None:
+    for index, item in enumerate(segments):
+        if item is segment or getattr(item, "name", None) == getattr(
+            segment, "name", None
+        ):
+            return index
+    return None
+
+
+def _duct_inlet_fraction(
+    species: str,
+    segment: Any,
+    active_segments: Sequence[Any],
+) -> float | None:
+    """Axial station ξ of this segment's inlet face, in [0, 1].
+
+    ξ = 0 is the duct entrance (the surface partial). The duct ends at
+    the species' designated condenser: a segment whose upstream stage
+    is already that condenser, or past it, is ξ = 1. Segments on the
+    duct are ordered by the active-segment list and share ξ = index/n,
+    so the single segment into the condenser stays at the surface.
+    No designated stage means the duct runs to the pump after the last
+    segment, and no inlet is ξ = 1. A segment with no stage number is
+    left on the Dalton partial (returns None).
+    """
+
+    designated = designated_stage_number(species)
+    ordered = list(active_segments)
+    if designated is None:
+        if not ordered:
+            return 0.0
+        index = _segment_list_index(ordered, segment)
+        if index is None:
+            return None
+        return index / float(len(ordered))
+    upstream_here = _segment_stage_number(getattr(segment, "upstream_stage", ""))
+    if upstream_here is None:
+        return None
+    if upstream_here >= designated:
+        return 1.0
+    on_duct = []
+    for item in ordered:
+        upstream = _segment_stage_number(getattr(item, "upstream_stage", ""))
+        if upstream is not None and upstream < designated:
+            on_duct.append(item)
+    if not on_duct:
+        return 0.0
+    index = _segment_list_index(on_duct, segment)
+    if index is None:
+        return None
+    return index / float(len(on_duct))
+
+
+def _apply_duct_axial_partial_profile(
+    partials: Mapping[str, float],
+    *,
+    profile: Mapping[str, Any] | None,
+    segment: Any,
+    active_segments: Sequence[Any],
+    inlet_partials_pa: Mapping[str, float],
+    inlet_rates_kg_hr: Mapping[str, float],
+    flowing_rates_kg_hr: Mapping[str, float],
+) -> dict[str, float]:
+    """Local duct partial at this segment, after the Dalton inlet map.
+
+    Premise. In a choked duct the entrance gas is near P_eq, and a
+    colder liner there genuinely fouls. That entrance partial is not
+    the partial further down the same duct. The surface balance already
+    solved p_entrance and p_sink; each wall has to see the local value.
+
+    Algebra. ξ = x/L at the segment inlet. Viscous isothermal flow has
+    p(x)^2 linear in x, so p(ξ)^2 = p_in^2 + (p_sink^2 - p_in^2) ξ.
+    Transitional flow uses the same shape: Beskok multiplies the
+    Poiseuille conductance by one rarefaction factor and does not change
+    the isothermal p^2 profile. Free-molecular throughput is linear in
+    the pressure difference, so p(ξ) = p_in + (p_sink - p_in) ξ.
+    Upstream walls have already removed mass, so
+    p_local = p(ξ) * (q_arriving / q_inlet). When the arriving flow is
+    gone the partial is 0, not p_sink.
+
+    Units. ξ is dimensionless. p is Pa. The mass ratio is dimensionless,
+    so p_local stays Pa. The sum is not renormalized to P_total: doing
+    that would paint the entrance partial back onto a depleted segment.
+
+    Limit. ξ = 0 leaves the entrance on p_surface (hot-wall invariant).
+    ξ = 1 and no upstream capture leaves p_sink. An unset profile leaves
+    the Dalton map unchanged, which is the sweep hour: the carrier
+    partial is already the well-mixed exhaust. A non-finite inlet or
+    arriving rate is invalid input and raises ``DepositionInputRefusal``.
+    A finite arriving rate of 0 is computed depletion: the partial is 0
+    and that row is not flagged.
+    """
+
+    updated = dict(partials)
+    if not profile:
+        return updated
+    regime = str(profile.get("regime") or "")
+    if regime not in {"viscous", "transitional", "free_molecular"}:
+        return updated
+    sinks = profile.get("sink_pressures_Pa") or {}
+    if not isinstance(sinks, Mapping):
+        return updated
+    for raw_species, raw_sink in sinks.items():
+        species = str(raw_species)
+        try:
+            sink_pa = float(raw_sink)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(sink_pa) or sink_pa < 0.0:
+            continue
+        xi = _duct_inlet_fraction(species, segment, active_segments)
+        if xi is None:
+            continue
+        try:
+            inlet_pa = float(inlet_partials_pa.get(species, updated.get(species, 0.0)))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(inlet_pa) or inlet_pa < 0.0:
+            continue
+        if regime == "free_molecular":
+            profile_pa = inlet_pa + (sink_pa - inlet_pa) * xi
+        else:
+            pressure_sq = inlet_pa * inlet_pa + (
+                sink_pa * sink_pa - inlet_pa * inlet_pa
+            ) * xi
+            profile_pa = math.sqrt(pressure_sq) if pressure_sq > 0.0 else 0.0
+        try:
+            inlet_rate = float(inlet_rates_kg_hr.get(species, 0.0))
+            arriving_rate = float(flowing_rates_kg_hr.get(species, 0.0))
+        except (TypeError, ValueError) as exc:
+            raise DepositionInputRefusal(
+                "duct_species_rate_kg_hr",
+                species,
+                "inlet and arriving rates must be numeric",
+            ) from exc
+        if not math.isfinite(inlet_rate) or inlet_rate < 0.0:
+            raise DepositionInputRefusal(
+                "inlet_rates_kg_hr",
+                inlet_rate,
+                "must be finite and nonnegative",
+            )
+        if not math.isfinite(arriving_rate) or arriving_rate < 0.0:
+            raise DepositionInputRefusal(
+                "flowing_rates_kg_hr",
+                arriving_rate,
+                "must be finite and nonnegative",
+            )
+        # Finite 0 is computed depletion. The 0 partial is the result,
+        # not a flag. A non-finite rate never reaches this branch.
+        if arriving_rate == 0.0 or inlet_rate == 0.0:
+            updated[species] = 0.0
+        else:
+            updated[species] = profile_pa * (arriving_rate / inlet_rate)
+    return updated
 
 
 def _segment_species_partial_pressures_pa(
