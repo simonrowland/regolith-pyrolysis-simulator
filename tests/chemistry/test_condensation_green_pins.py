@@ -362,7 +362,6 @@ def test_terminal_gate_environment_stop_refuses_before_pin_comparison():
             "reason": "gate_engine_watchdog_exhausted",
             "disposition": "environment",
             "attempt_count": 3,
-            "cpu_seconds_consumed": 0.4,
         }),
     )
     with pytest.raises(AssertionError, match="freeze-gate engine stopped"):

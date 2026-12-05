@@ -165,14 +165,17 @@ ALPHAMELTS_SUBPROCESS_MIN_PRESSURE_BAR = 1.0
 # 20s is the established per-solve subprocess budget; bracket searches apply
 # it independently to each native call rather than treating it as a run budget.
 ALPHAMELTS_DEFAULT_TIMEOUT_S = 20.0
-# Co-tenancy slows wall time without increasing the engine CPU work. The
-# existing 20 s cooling-step allowance is therefore a 20 CPU-second budget
-# (user + system, summed across threads); at quiet-box wall ~= CPU, it keeps
-# the current limit. Wall time is retained only as a 10x hang watchdog.
+# Co-tenancy slows wall time without increasing the engine CPU work. Keep the
+# existing 20 s allowance as a 20 CPU-second resource guard (user + system,
+# summed across threads), not a physics criterion. Units are CPU seconds; on
+# a quiet box wall ~= CPU, which recovers the current threshold. Wall time is
+# only the named 10x hang watchdog.
 ALPHAMELTS_GATE_STEP_CPU_BUDGET_S = ALPHAMELTS_DEFAULT_TIMEOUT_S
 ALPHAMELTS_GATE_STEP_WATCHDOG_S = 10 * ALPHAMELTS_GATE_STEP_CPU_BUDGET_S
-# The existing 1800 s aggregate ceiling is likewise a CPU budget. The 10x
-# watchdog catches a hung/starved full path without making co-tenancy physics.
+# Co-tenancy slows wall time without increasing the engine CPU work. Keep the
+# existing 1800 s aggregate ceiling as a CPU-second resource guard, not a
+# physics criterion; quiet-box wall ~= CPU preserves the prior limit. Wall
+# time is only the named 10x hang watchdog.
 ALPHAMELTS_GATE_PATH_CPU_BUDGET_S = DEFAULT_LIQUIDUS_FINDER_BUDGET_S
 ALPHAMELTS_GATE_PATH_WATCHDOG_S = 10 * ALPHAMELTS_GATE_PATH_CPU_BUDGET_S
 _UNSET = object()
@@ -217,9 +220,9 @@ def _h2_melt_envelope_diagnostics(temperature_C: float) -> dict[str, Any]:
 ALPHAMELTS_REASON_TIMEOUT = 'timeout'
 ALPHAMELTS_REASON_SUBPROCESS_DIED = 'subprocess_died'
 # External kill. Not the binary's own fault, and not a cacheable crash.
-# SIGKILL is the timeout reaper. SIGPROF is the CPU-budget timer. The
-# cell category stays engine_crash so the score cell's refusal_reason
-# does not change.
+# SIGKILL is the watchdog reaper. CPU budget guards raise a typed environment
+# refusal; the cell category stays engine_crash so the score cell's
+# refusal_reason does not change.
 ALPHAMELTS_REASON_EXIT_SIGNAL = 'exit_signal'
 ALPHAMELTS_REASON_NONZERO_EXIT = 'nonzero_exit'
 ALPHAMELTS_REASON_NO_CONVERGENCE = 'no_convergence'
@@ -1588,6 +1591,8 @@ class _MELTSBackendSupport(MeltBackend):
             )
 
         try:
+            # Metadata-only availability probe; its timeout selects no
+            # equilibrium or freeze-gate curve.
             result = _run_alphamelts_subprocess(
                 ['alphamelts', '--version'],
                 capture_output=True,
@@ -1657,6 +1662,8 @@ class _MELTSBackendSupport(MeltBackend):
         )
         if not reported_version:
             try:
+                # Metadata-only version probe; this timeout cannot choose
+                # thermodynamic output.
                 result = _run_alphamelts_subprocess(
                     [str(binary), '--version'],
                     capture_output=True,
@@ -2492,13 +2499,11 @@ class _MELTSBackendSupport(MeltBackend):
 
                         def check_budgets(step_started, step_cpu_start):
                             now = time.monotonic()
-                            step_cpu = max(
-                                0.0,
-                                process_tree_cpu_seconds(process.pid) - step_cpu_start,
-                            )
+                            current_cpu = process_tree_cpu_seconds(process.pid)
+                            step_cpu = max(0.0, current_cpu - step_cpu_start)
                             path_cpu = max(
                                 0.0,
-                                process_tree_cpu_seconds(process.pid) - path_cpu_start,
+                                current_cpu - path_cpu_start,
                             )
                             last_attempt_cpu[0] = max(last_attempt_cpu[0], path_cpu)
                             if step_cpu > step_cpu_budget_s:
@@ -2543,7 +2548,7 @@ class _MELTSBackendSupport(MeltBackend):
                                     if not data:
                                         _require_live_gate_worker(
                                             process,
-                                            max(0.0, process_tree_cpu_seconds(process.pid) - path_cpu_start),
+                                            last_attempt_cpu[0],
                                         )
                                         raise ValueError('cooling process ended before completed row')
                                     output_parts[key.data].append(data)
@@ -2551,6 +2556,16 @@ class _MELTSBackendSupport(MeltBackend):
                                         parts.append(data)
                                         window = carry + data
                                         carry = marker if marker in window else window[-overlap:]
+                            # The completion marker makes this step complete.
+                            # Sample once for a possible later stop message,
+                            # but never reject a completed step on CPU time.
+                            completed_path_cpu = max(
+                                0.0,
+                                process_tree_cpu_seconds(process.pid) - path_cpu_start,
+                            )
+                            last_attempt_cpu[0] = max(
+                                last_attempt_cpu[0], completed_path_cpu,
+                            )
                             return ''.join(parts)
 
                         menu()
@@ -2567,7 +2582,7 @@ class _MELTSBackendSupport(MeltBackend):
                             # KeyError for row id 24 here).
                             _require_live_gate_worker(
                                 process,
-                                max(0.0, process_tree_cpu_seconds(process.pid) - path_cpu_start),
+                                last_attempt_cpu[0],
                             )
                             system_lines = (root / 'System_main_tbl.txt').read_text().splitlines()
                             header = next((line for line in system_lines if line.startswith('index ')), None)
@@ -2625,14 +2640,6 @@ class _MELTSBackendSupport(MeltBackend):
         try:
             points, result = run_gate_engine_with_watchdog_retries(
                 'alphamelts', run_attempt,
-            )
-        except _GateEngineCpuBudgetExceeded as exc:
-            return EquilibriumCrystallizationPathResult(
-                status='not_converged', warnings=(*path_warnings, str(exc)),
-                diagnostics={**diagnostics, 'reason': 'cpu_budget_exceeded',
-                             'cpu_budget_s': exc.budget_s,
-                             'cpu_seconds_consumed': exc.cpu_seconds_consumed,
-                             **last_attempt_state},
             )
         except (ValueError, OSError, IndexError) as exc:
             return EquilibriumCrystallizationPathResult(
@@ -4322,7 +4329,8 @@ class _MELTSBackendSupport(MeltBackend):
 
             # Run alphaMELTS directly. The alphaMELTS 2 app runner only
             # emits *_tbl.txt for path-style runs; single-point equilibria
-            # report the stable phase assemblage on stdout.
+            # report the stable phase assemblage on stdout. This one-point
+            # API is not the freeze-gate cooling path.
             timeout_s = _validated_timeout_s(getattr(
                 self,
                 '_timeout_s',

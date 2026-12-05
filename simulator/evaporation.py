@@ -4290,7 +4290,6 @@ class EvaporationMixin:
                     'disposition': 'environment',
                     'backend_failure_disposition': 'environment',
                     'attempt_count': 1,
-                    'cpu_seconds_consumed': 0.0,
                 })
             diagnostic['exception_class'] = type(exc).__name__
             diagnostic['exception_message'] = str(exc)
@@ -4314,9 +4313,6 @@ class EvaporationMixin:
                     'disposition': 'environment',
                     'backend_failure_disposition': 'environment',
                     'attempt_count': int(diagnostic.get('attempt_count', 1)),
-                    'cpu_seconds_consumed': float(
-                        diagnostic.get('cpu_seconds_consumed', 0.0)
-                    ),
                 },
             )
 

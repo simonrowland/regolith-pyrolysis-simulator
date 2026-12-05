@@ -755,7 +755,7 @@ def test_exhausted_gate_timeout_stops_without_provider_retry(
                 'projected_liquidus_diagnostics': (
                     {'backend_failure_exception': 'TimeoutExpired'}
                     if mode == 'backend_exception' else (
-                        {'reason': 'aggregate_budget_exceeded', 'budget_s': 60.0,
+                        {'reason': 'aggregate_budget_exceeded',
                          'call_count': 26, 'last_T_C': 1700.0}
                         if mode == 'aggregate_budget' else {'reason': 'engine_worker_timeout'}
                     )

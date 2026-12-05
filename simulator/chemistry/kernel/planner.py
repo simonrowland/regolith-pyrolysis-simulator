@@ -704,9 +704,7 @@ class ChemistryKernel:
                 raise _GateEngineEnvironmentRefusal(
                     provider.capability_profile().provider_id,
                     attempt_count=int(diagnostic.get('attempt_count', 1)),
-                    cpu_seconds_consumed=float(
-                        diagnostic.get('cpu_seconds_consumed', 0.0)
-                    ),
+                    cpu_seconds_consumed=0.0,
                 )
             if result.status == 'ok':
                 break

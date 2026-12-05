@@ -130,7 +130,9 @@ def test_exit_zero_without_rows_is_a_failed_provider(monkeypatch):
 
 
 @pytest.mark.engine_cache_off
-def test_gate_cpu_budget_overrun_is_deterministic_not_converged(monkeypatch):
+def test_gate_cpu_budget_overrun_stops_as_environment_without_fallback(monkeypatch):
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
     backend = AlphaMELTSBackend()
     backend._mode = 'subprocess'
     backend._timeout_s = 0.005
@@ -153,18 +155,15 @@ def test_gate_cpu_budget_overrun_is_deterministic_not_converged(monkeypatch):
         'simulator.melt_backend.alphamelts._run_alphamelts_subprocess',
         cpu_overrun,
     )
-    outcomes = [
-        backend.gate_cooling_path(
-            pressure_bar=1, fO2_log=-2, composition_mol_by_account={},
-            species_formula_registry={},
-        )
-        for _ in range(2)
-    ]
-
-    assert [(outcome.status, outcome.diagnostics['reason']) for outcome in outcomes] == [
-        ('not_converged', 'cpu_budget_exceeded'),
-        ('not_converged', 'cpu_budget_exceeded'),
-    ]
+    for _ in range(2):
+        with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+            backend.gate_cooling_path(
+                pressure_bar=1, fO2_log=-2, composition_mol_by_account={},
+                species_formula_registry={},
+            )
+        assert caught.value.reason == 'gate_engine_cpu_budget_exhausted'
+        assert caught.value.attempt_count == 1
+        assert caught.value.disposition == 'environment'
 
 
 @pytest.mark.engine_cache_off

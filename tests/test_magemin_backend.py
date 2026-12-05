@@ -1013,13 +1013,36 @@ def test_magemin_runtime_pool_separates_cpu_budget_from_watchdog(monkeypatch, re
     assert submitted['result_timeout_s'] is None
 
 
-def test_magemin_cold_start_envelope_covers_watchdog_and_worker_startup():
+def test_magemin_cold_start_envelope_returns_completed_future_result():
+    result = {'phases': {'liq': {'mass_kg': 1.0}}}
+    observed_timeouts = []
+
+    class CompletedFuture(Future):
+        def result(self, timeout=None):
+            observed_timeouts.append(timeout)
+            return super().result(timeout=timeout)
+
+    future = CompletedFuture()
+    future.set_result(result)
+    backend = MAGEMinBackend()
+    backend._bridge = 'subprocess'
+    backend._config = {'worker_startup_timeout_s': 30.0}
+    backend._subprocess_pool = types.SimpleNamespace(
+        submit=lambda _request, timeout_s: future,
+    )
+    projection = backend._build_db_bulk_projection({'SiO2': 50.0, 'MgO': 50.0})
+
     envelope_s = engine_pool.WarmEngineWorker._caller_future_timeout_s(
         MAGEMIN_WARM_CALL_WATCHDOG_S,
         30.0,
     )
+    returned = backend._call_magemin(
+        projection, 1200.0, 1.0, -8.0,
+    )
 
     assert envelope_s > MAGEMIN_WARM_CALL_WATCHDOG_S + 30.0
+    assert returned == result
+    assert observed_timeouts == [envelope_s]
 
 
 @pytest.mark.parametrize(
@@ -1290,11 +1313,55 @@ def test_magemin_liquidus_uses_same_hang_guard_for_all_modes(
         composition_mol={'SiO2': 1.0, 'MgO': 1.0},
     )
     assert captured['budget_s'] == pytest.approx(
-        liquidus_module.DEFAULT_LIQUIDUS_FINDER_BUDGET_S
+        magemin_module.MAGEMIN_LIQUIDUS_FINDER_WATCHDOG_MULTIPLIER
+        * liquidus_module.DEFAULT_LIQUIDUS_FINDER_BUDGET_S
     )
 
 
-def test_magemin_liquidus_budget_is_a_generous_hang_guard():
+def test_magemin_liquidus_watchdog_retries_whole_search_on_fresh_pool(
+    monkeypatch,
+):
+    import simulator.melt_backend.magemin as magemin_module
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    searches = []
+    pool_restarts = []
+
+    def timed_out_finder(_sample_fraction, **_kwargs):
+        searches.append('same-search')
+        return liquidus_module.LiquidusSolidusResult(
+            status='not_converged',
+            diagnostics={'reason': 'aggregate_budget_exceeded'},
+        )
+
+    monkeypatch.setattr(
+        magemin_module, 'find_liquidus_solidus_by_fraction', timed_out_finder,
+    )
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = 'subprocess'
+    backend._binary_path = Path('/fake/MAGEMin')
+    backend._config = {'warm_worker': True}
+
+    def restart_pool(config):
+        pool_restarts.append(dict(config))
+        return True
+
+    monkeypatch.setattr(backend, 'initialize', restart_pool)
+
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        backend.find_liquidus_solidus(
+            composition_mol={'SiO2': 1.0, 'MgO': 1.0},
+        )
+
+    assert searches == ['same-search'] * 3
+    assert len(pool_restarts) == 2
+    assert caught.value.reason == 'gate_engine_watchdog_exhausted'
+    assert caught.value.attempt_count == 3
+    assert caught.value.disposition == 'environment'
+
+
+def test_magemin_liquidus_cpu_budget_is_1800_seconds():
     assert liquidus_module.DEFAULT_LIQUIDUS_FINDER_BUDGET_S == pytest.approx(
         1800.0
     )
@@ -2474,51 +2541,113 @@ def test_magemin_projected_retry_preserves_buffer_offset_per_sample(monkeypatch)
     _assert_magemin_cli_redox_state_targets(calls, state)
 
 
-def test_magemin_liquidus_finder_honors_aggregate_budget_config(monkeypatch):
-    clock = {"t": 0.0}
-
+def test_magemin_liquidus_cpu_aggregate_overrun_is_environment_stop(monkeypatch):
     def minimize(**kwargs):
         temperature_C = float(kwargs["T_C"])
-        clock["t"] += 0.1
         frac = max(0.0, min(1.0, (temperature_C - 1000.0) / 300.0))
         phases = {}
         if frac > 0.0:
             phases["liq"] = {"mass_kg": frac}
         if frac < 1.0:
             phases["ol"] = {"mass_kg": 1.0 - frac}
-        return {"phases": phases}
+        return {
+            "phases": phases,
+            "_gate_engine_cpu_seconds": 0.06,
+        }
 
     fake_module = types.SimpleNamespace(minimize=minimize)
     _make_available_magemin(monkeypatch, fake_module)
-    patch_module_time(
-        monkeypatch, liquidus_module, monotonic=lambda: clock["t"]
-    )
 
     backend = MAGEMinBackend()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         assert backend.initialize({"liquidus_finder_budget_s": 0.05}) is True
 
-    result = backend.find_liquidus_solidus(
-        composition_mol={"SiO2": 1.0, "MgO": 1.0},
-        fO2_log=-8.0,
-        pressure_bar=1e-6,
-        min_T_C=800.0,
-        max_T_C=1500.0,
-        scan_step_C=100.0,
-        tolerance_C=1.0,
-    )
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
 
-    assert result.status == "not_converged"
-    assert len(result.samples) == 1
-    assert any(
-        "liquidus finder exceeded aggregate budget 0.05s after 1 calls"
-        in warning
-        for warning in result.warnings
-    )
-    assert result.diagnostics["reason"] == "aggregate_budget_exceeded"
-    assert result.diagnostics["call_count"] == 1
-    assert result.diagnostics["last_T_C"] == pytest.approx(800.0)
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        backend.find_liquidus_solidus(
+            composition_mol={"SiO2": 1.0, "MgO": 1.0},
+            fO2_log=-8.0,
+            pressure_bar=1e-6,
+            min_T_C=800.0,
+            max_T_C=1500.0,
+            scan_step_C=100.0,
+            tolerance_C=1.0,
+        )
+
+    assert caught.value.reason == 'gate_engine_cpu_budget_exhausted'
+    assert caught.value.disposition == 'environment'
+    assert caught.value.attempt_count == 1
+    assert caught.value.cpu_seconds_consumed == pytest.approx(0.06)
+
+
+def test_gate_payload_is_byte_identical_across_fake_cpu_and_wall_timings(
+    monkeypatch,
+):
+    timing = {'cpu': 0.01, 'wall_offset': 0.0, 'tick': 0}
+
+    def fake_monotonic():
+        timing['tick'] += 1
+        return timing['wall_offset'] + timing['tick'] * 0.001
+
+    def minimize(**kwargs):
+        temperature_C = float(kwargs['T_C'])
+        fraction = max(0.0, min(1.0, (temperature_C - 1000.0) / 300.0))
+        phases = {}
+        if fraction > 0.0:
+            phases['liq'] = {'mass_kg': fraction}
+        if fraction < 1.0:
+            phases['ol'] = {'mass_kg': 1.0 - fraction}
+        return {
+            'phases': phases,
+            '_gate_engine_cpu_seconds': timing['cpu'],
+        }
+
+    _make_available_magemin(monkeypatch, types.SimpleNamespace(minimize=minimize))
+    patch_module_time(monkeypatch, liquidus_module, monotonic=fake_monotonic)
+    backend = MAGEMinBackend()
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', UserWarning)
+        assert backend.initialize({}) is True
+
+    def committed_payload():
+        timing['tick'] = 0
+        result = backend.find_liquidus_solidus(
+            composition_mol={'SiO2': 1.0, 'MgO': 1.0},
+            fO2_log=-8.0,
+            pressure_bar=1e-6,
+            min_T_C=800.0,
+            max_T_C=1500.0,
+            scan_step_C=100.0,
+            tolerance_C=1.0,
+        )
+        assert 'elapsed_s' not in result.diagnostics
+        assert 'cpu_seconds_consumed' not in result.diagnostics
+        return json.dumps(
+            {
+                'liquidus_T_C': result.liquidus_T_C,
+                'liquidus_T_K': result.liquidus_T_K,
+                'solidus_T_C': result.solidus_T_C,
+                'liquid_fraction': result.liquid_fraction,
+                'status': result.status,
+                'warnings': result.warnings,
+                'samples': [
+                    {'temperature_C': sample.temperature_C, 'frac_M': sample.frac_M}
+                    for sample in result.samples
+                ],
+                'iterations': result.iterations,
+                'diagnostics': result.diagnostics,
+            },
+            sort_keys=True,
+            separators=(',', ':'),
+        ).encode()
+
+    first = committed_payload()
+    timing.update(cpu=1.5, wall_offset=1000.0)
+    second = committed_payload()
+
+    assert second == first
 
 
 def test_magemin_liquidus_finder_rejects_none_budget(monkeypatch):
@@ -2632,61 +2761,68 @@ def test_magemin_subprocess_timeout_clamped_to_remaining_budget(
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_magemin_liquidus_subprocess_path_preserves_sample_timeout_diagnostics(
-    monkeypatch,
-):
-    """A per-sample timeout stays independent of the finder hang guard.
+def test_magemin_nonwarm_gate_watchdog_retries_then_refuses(monkeypatch, tmp_path):
+    import simulator.melt_backend.magemin as magemin_module
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
 
-    Mock the subprocess boundary; the explicit call timeout remains in
-    seconds and is not clamped to the aggregate finder budget.
-    """
-    clock = {"t": 0.0}
-    seen_timeouts: list[float] = []
+    clock = {'t': 0.0}
+    attempts = []
 
-    def fake_run(*args, **kwargs):
-        timeout = float(kwargs["timeout"])
-        seen_timeouts.append(timeout)
-        # The sample fails after its independently configured call timeout.
-        clock["t"] += timeout
-        raise subprocess.TimeoutExpired(cmd=args[0], timeout=timeout)
+    class HungProcess:
+        pid = 987654321
+        returncode = None
 
+        def __init__(self):
+            self.killed = False
+
+        def communicate(self, timeout=None):
+            if self.killed:
+                self.returncode = -9
+                return '', ''
+            clock['t'] += 151.0
+            raise subprocess.TimeoutExpired('fake-MAGEMin', timeout)
+
+        def kill(self):
+            self.killed = True
+
+    def launch(*_args, **_kwargs):
+        attempts.append('same-input')
+        return HungProcess()
+
+    patch_module_time(
+        monkeypatch, magemin_module, monotonic=lambda: clock['t'],
+    )
+    monkeypatch.setattr(magemin_module.subprocess, 'Popen', launch)
     monkeypatch.setattr(
-        "simulator.melt_backend.magemin.subprocess.run", fake_run
+        magemin_module, '_MAGEMIN_SUBPROCESS_LOCK_DIR', tmp_path,
     )
-    patch_module_time(
-        monkeypatch, liquidus_module, monotonic=lambda: clock["t"]
+    monkeypatch.setattr(
+        magemin_module, '_MAGEMIN_SUBPROCESS_LOCK', tmp_path / 'magemin.lock',
     )
-    patch_module_time(
-        monkeypatch, magemin_module, monotonic=lambda: clock["t"]
-    )
-
     backend = MAGEMinBackend()
     backend._available = True
-    backend._bridge = "subprocess"
-    backend._binary_path = Path("/tmp/fake-MAGEMin")
-    backend._config = {
-        "timeout_s": 60.0,
-        "database": "ig",
-        "liquidus_finder_budget_s": 0.05,
-    }
-    backend._database = "ig"
-    backend._magemin_module = None
-
-    result = backend.find_liquidus_solidus(
-        composition_mol={"SiO2": 1.0, "MgO": 1.0},
-        fO2_log=-8.0,
-        pressure_bar=1e-6,
-        min_T_C=800.0,
-        max_T_C=1500.0,
-        scan_step_C=100.0,
-        tolerance_C=1.0,
+    backend._bridge = 'subprocess'
+    backend._binary_path = Path('/fake/MAGEMin')
+    backend._database = 'ig'
+    backend._config = {'database': 'ig', 'warm_worker': False}
+    monkeypatch.setattr(
+        backend,
+        '_build_magemin_subprocess_args',
+        lambda **_kwargs: (['fake-MAGEMin'], 'qfm', 0.0, ()),
     )
 
-    assert result.status == "not_converged"
-    assert seen_timeouts == [pytest.approx(60.0)]
-    assert result.diagnostics["backend_failure_exception"] == "TimeoutExpired"
-    assert result.diagnostics["backend_failure_disposition"] == "environment"
-    assert result.diagnostics.get("reason") != "aggregate_budget_exceeded"
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        backend.find_liquidus_solidus(
+            composition_mol={'SiO2': 1.0, 'MgO': 1.0},
+            min_T_C=800.0,
+            max_T_C=1500.0,
+            scan_step_C=100.0,
+        )
+
+    assert attempts == ['same-input'] * 3
+    assert caught.value.reason == 'gate_engine_watchdog_exhausted'
+    assert caught.value.attempt_count == 3
+    assert caught.value.disposition == 'environment'
 
 
 def test_magemin_liquidus_finder_unavailable_without_backend():
