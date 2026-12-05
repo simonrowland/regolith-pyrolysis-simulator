@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import os
+import re
 import subprocess
 import sys
 from dataclasses import replace
@@ -76,6 +77,11 @@ _COMPARABLE = (
     "thermoengine",
     "openimcc",
     "internal-analytical",
+)
+_PRESSURE_LOCATOR_ONLY_VACUUM_NOTES = (
+    "residual rms",
+    "chamber pressure",
+    "during evaporation",
 )
 
 
@@ -170,13 +176,25 @@ def test_langmuir_method_and_subpascal_pressure_block_ambient_air() -> None:
     assert langmuir is not None
     assert langmuir.route != "ambient_air_default"
 
-    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    experiment = replace(
+        experiment,
+        method=State.of(MethodToken.TABULATION),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=State.unknown("not printed"),
+        ),
+    )
     low_pressure_observation = replace(
         observation,
         identity=replace(
             observation.identity,
             total_pressure_Pa=State.of(Decimal("1e-6")),
         ),
+        point_conditions={
+            key: value
+            for key, value in (observation.point_conditions or {}).items()
+            if key != "total_pressure_Pa"
+        },
     )
     assert is_vacuum_study(experiment, bench, low_pressure_observation)
     low_pressure = resolve_row_fo2(
@@ -186,7 +204,176 @@ def test_langmuir_method_and_subpascal_pressure_block_ambient_air() -> None:
         quantity=Quantity.ACTIVITY,
     )
     assert low_pressure is not None
-    assert low_pressure.route != "ambient_air_default"
+    assert low_pressure.route == "vacuum_total_pressure_upper_bound"
+    assert low_pressure.log10_fO2_bar == pytest.approx(-11.0)
+    assert low_pressure.po2_bar is not None
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    commanded_po2_pa = Decimal(str(low_pressure.po2_bar)) * BAR_PA_DECIMAL
+    assert commanded_po2_pa <= Decimal("1e-6")
+
+
+def test_pressure_locator_phrase_with_subpascal_bound_remains_vacuum() -> None:
+    experiment, bench, observation = _feo_case()
+    pressure = F.located(
+        Decimal("1e-6"),
+        note="residual chamber pressure during evaporation",
+    )
+    experiment = replace(
+        experiment,
+        method=State.of(MethodToken.TABULATION),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=pressure,
+        ),
+    )
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            total_pressure_Pa=State.unknown("not printed"),
+        ),
+    )
+
+    resolved = resolve_row_fo2(
+        experiment, bench, observation, quantity=Quantity.ACTIVITY
+    )
+
+    assert resolved is not None
+    assert resolved.route == "vacuum_total_pressure_upper_bound"
+    assert resolved.log10_fO2_bar == pytest.approx(-11.0)
+    pressure_route = next(
+        route
+        for route in oxygen_condition(experiment, bench, observation).routes
+        if route.route == "vacuum_total_pressure_upper_bound"
+    )
+    assert pressure_route.notice is not None
+    assert "residual chamber pressure during evaporation" in pressure_route.notice
+
+
+@pytest.mark.parametrize("note", _PRESSURE_LOCATOR_ONLY_VACUUM_NOTES)
+def test_pressure_phrases_in_unrelated_notes_do_not_select_vacuum(note: str) -> None:
+    experiment, bench, observation = _feo_case()
+    experiment = replace(
+        experiment,
+        method=State.of(MethodToken.TABULATION),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=F.located(Decimal("100000")),
+        ),
+    )
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            total_pressure_Pa=State.of(Decimal("100000")),
+        ),
+    )
+    bench = replace(bench, detector=F.located(note))
+
+    assert not is_vacuum_study(experiment, bench, observation)
+    resolved = resolve_row_fo2(
+        experiment, bench, observation, quantity=Quantity.ACTIVITY
+    )
+    assert resolved is not None
+    assert resolved.route == "ambient_air_default"
+
+
+@pytest.mark.parametrize("note", _PRESSURE_LOCATOR_ONLY_VACUUM_NOTES)
+def test_mutation_global_pressure_phrase_scan_breaks_ambient_pin(
+    note: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import simulator.battery.waypoints as waypoints
+
+    experiment, bench, observation = _feo_case()
+    experiment = replace(
+        experiment,
+        method=State.of(MethodToken.TABULATION),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=F.located(Decimal("100000")),
+        ),
+    )
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            total_pressure_Pa=State.of(Decimal("100000")),
+        ),
+    )
+    bench = replace(bench, detector=F.located(note))
+    monkeypatch.setattr(
+        waypoints,
+        "_VACUUM_TEXT",
+        re.compile(
+            r"(?<!\w)(?:vacuum|evacuat\w*|pump(?:s|ed|ing)?|knudsen|residual|"
+            r"chamber\s+pressure|during\s+evaporation)(?!\w)",
+            re.IGNORECASE,
+        ),
+    )
+
+    resolved = resolve_row_fo2(
+        experiment, bench, observation, quantity=Quantity.ACTIVITY
+    )
+    assert resolved is not None
+    with pytest.raises(AssertionError):
+        assert resolved.route == "ambient_air_default"
+
+
+def test_mutation_ignoring_identity_pressure_fails_commanded_po2_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.fo2_ladder as ladder
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    original_oxygen_condition = ladder.oxygen_condition
+
+    def without_identity_pressure(experiment, bench, observation=None):
+        if observation is None:
+            return original_oxygen_condition(experiment, bench, observation)
+        observation = replace(
+            observation,
+            identity=replace(
+                observation.identity,
+                total_pressure_Pa=State.unknown("mutation removed the pressure"),
+            ),
+        )
+        return original_oxygen_condition(experiment, bench, observation)
+
+    monkeypatch.setattr(ladder, "oxygen_condition", without_identity_pressure)
+    experiment, bench, observation = _feo_case()
+    experiment = replace(
+        experiment,
+        method=State.of(MethodToken.TABULATION),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=State.unknown("not printed"),
+        ),
+    )
+    total_pressure_pa = Decimal("1e-6")
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            total_pressure_Pa=State.of(total_pressure_pa),
+        ),
+        point_conditions={
+            key: value
+            for key, value in (observation.point_conditions or {}).items()
+            if key != "total_pressure_Pa"
+        },
+    )
+
+    resolved = resolve_row_fo2(
+        experiment, bench, observation, quantity=Quantity.ACTIVITY
+    )
+
+    assert resolved is not None
+    commanded_po2_pa = (
+        Decimal("10") ** Decimal(str(resolved.log10_fO2_bar))
+    ) * BAR_PA_DECIMAL
+    with pytest.raises(AssertionError):
+        assert commanded_po2_pa <= total_pressure_pa
 
 
 def test_solar_vacuum_alias_is_vacuum_but_solar_furnace_is_not() -> None:
