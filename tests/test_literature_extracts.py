@@ -5982,7 +5982,16 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     ambiguous_ids = unmounted["ambiguous_observation_id"]
     missing_ids = unmounted["missing_observation_id"]
     non_finite = unmounted["non_finite_evidence"]
-    assert source_blind_pins == 124
+    # Exact unmounted census, not a ceiling. Without the corpus mounted, every pin
+    # whose locator opens corpus text counts as source-blind. Derivation
+    # (2026-12-05, recount on Mac-Studio-256-1, corpus 32345ccd6):
+    #   124 (previous census)
+    #   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
+    #   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
+    #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
+    #   = 1993, all mount-dependent. Mounted: source_blind_pin 0, and the
+    #   uncovered/unattested ceilings are unchanged and hold.
+    assert source_blind_pins == 1993
     record_property("mount_dependent_pins", mount_dependent_pins)
     assert mount_dependent_pins <= source_blind_pins
     assert uncovered_obs <= _UNCOVERED_OBSERVATIONS_CEILING, uncovered_obs
