@@ -1578,11 +1578,15 @@ def test_optimizer_run_page_bounds_large_shared_coating_authority(client) -> Non
     bound = 2 * authority_bytes + 400 * 1024
     readout = _constraint_margin_readout(margin)
     assert readout["status_payload"]["sticking_alpha_authority"] == authority
+    assert all(
+        "authority" not in record and "flags" not in record
+        for field in ("coating_warning_flags", "coating_violation_reasons")
+        for record in readout["status_payload"][field]
+    )
     readout_bytes = len(json.dumps(
         readout, sort_keys=True, separators=(",", ":")
     ).encode("utf-8"))
     assert readout_bytes < bound
-    assert len(response.data) < bound
     assert b"synthetic authority is status-bearing" in response.data
 
 

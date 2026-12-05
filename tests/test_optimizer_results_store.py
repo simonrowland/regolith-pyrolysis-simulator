@@ -810,6 +810,52 @@ def test_coating_margin_with_shared_authority_round_trips_full_status_payload(
     )
 
 
+@pytest.mark.parametrize(
+    ("record_value", "record_value_type"),
+    ((1.0, float), (True, bool)),
+    ids=("float-authority", "bool-authority"),
+)
+def test_type_distinct_coating_record_authority_survives_result_store_round_trip(
+    tmp_path,
+    record_value: float | bool,
+    record_value_type: type,
+) -> None:
+    status_payload = {
+        "sticking_alpha_authority": {"k": 1},
+        "coating_verdict": "violated",
+        "coating_violation_reasons": [
+            {"reason": "typed authority", "authority": {"k": record_value}},
+        ],
+    }
+    margin = _coating_margin(feasible=False, status_payload=status_payload)
+    normalized_record = margin.status_payload["coating_violation_reasons"][0]
+
+    assert type(normalized_record["authority"]["k"]) is record_value_type
+
+    spec = _base_spec(recipe_id=f"coating-type-distinct-{record_value_type.__name__}")
+    scored = replace(
+        _scored(spec, margins={"coating": margin}),
+        feasible=False,
+        failure_category=FailureCategory.INFEASIBLE_RECIPE,
+        failing_gates=("coating",),
+    )
+    store = ResultStore(
+        tmp_path / "results.sqlite",
+        current_code_version=spec.code_version,
+        current_data_digests=spec.data_digests,
+    )
+
+    store.store(spec, scored, created_at="2026-12-04T00:00:00Z")
+    loaded = store.lookup(spec)
+
+    assert loaded is not None
+    restored_record = loaded.feasibility_margins["coating"].status_payload[
+        "coating_violation_reasons"
+    ][0]
+    assert restored_record["authority"] == {"k": record_value}
+    assert type(restored_record["authority"]["k"]) is record_value_type
+
+
 def test_nullable_objective_value_round_trips_with_status_and_does_not_win_ranking(
     tmp_path,
 ) -> None:

@@ -4368,6 +4368,42 @@ _COATING_AUTHORITY_KEY = "sticking_alpha_authority"
 _COATING_FLAGS_KEY = "coating_authority_flags"
 
 
+def _coating_values_equal(left: Any, right: Any) -> bool:
+    """Compare coating values recursively without Python's numeric type coercion.
+
+    Python's ``==`` considers values such as ``1``, ``1.0``, and ``True``
+    equal, including when they appear inside nested mappings or sequences.
+    """
+
+    if left is right:
+        return True
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, Mapping):
+        if len(left) != len(right):
+            return False
+        unmatched_items = list(right.items())
+        for left_key, left_value in left.items():
+            for index, (right_key, right_value) in enumerate(unmatched_items):
+                if not _coating_values_equal(left_key, right_key):
+                    continue
+                if not _coating_values_equal(left_value, right_value):
+                    return False
+                unmatched_items.pop(index)
+                break
+            else:
+                return False
+        return True
+    if isinstance(left, (list, tuple)):
+        return len(left) == len(right) and all(
+            _coating_values_equal(left_item, right_item)
+            for left_item, right_item in zip(left, right)
+        )
+    if isinstance(left, float) and math.isnan(left):
+        return math.isnan(right)
+    return left == right
+
+
 def _normalize_coating_status_payload(
     status_payload: Mapping[str, Any],
 ) -> dict[str, Any]:
@@ -4426,14 +4462,20 @@ def _normalize_coating_status_payload(
             if (
                 isinstance(authority, Mapping)
                 and isinstance(record_authority, Mapping)
-                and (record_authority is authority or record_authority == authority)
+                and (
+                    record_authority is authority
+                    or _coating_values_equal(record_authority, authority)
+                )
             ):
                 record.pop("authority")
             record_flags = record.get("flags")
             if (
                 isinstance(flags, Mapping)
                 and isinstance(record_flags, Mapping)
-                and (record_flags is flags or record_flags == flags)
+                and (
+                    record_flags is flags
+                    or _coating_values_equal(record_flags, flags)
+                )
             ):
                 record.pop("flags")
             normalized.append(record)
@@ -4485,12 +4527,15 @@ def _coating_record_maps_equal(
 ) -> bool:
     left_authority = left.get("authority")
     right_authority = right.get("authority")
-    if left_authority is not right_authority and left_authority != right_authority:
+    if left_authority is not right_authority and not _coating_values_equal(
+        left_authority,
+        right_authority,
+    ):
         return False
 
     left_flags = left.get("flags")
     right_flags = right.get("flags")
-    return left_flags is right_flags or left_flags == right_flags
+    return left_flags is right_flags or _coating_values_equal(left_flags, right_flags)
 
 
 def _priced_upstream_deposit_kg(

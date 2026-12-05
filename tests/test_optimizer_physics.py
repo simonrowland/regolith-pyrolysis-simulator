@@ -1080,6 +1080,32 @@ def test_coating_status_payload_normalizes_shared_maps_for_211_records() -> None
     assert objective_bytes < bound
 
 
+def test_coating_record_dedup_preserves_type_distinct_authority_maps() -> None:
+    from simulator.optimize.physics import (
+        _coating_values_equal,
+        _unique_coating_records,
+    )
+
+    assert not _coating_values_equal(
+        {"nested": [{"k": 1}]},
+        {"nested": [{"k": 1.0}]},
+    )
+    assert _coating_values_equal(
+        {"value": float("nan")},
+        {"value": float("nan")},
+    )
+
+    records = [
+        {"reason": "same visible finding", "authority": {"k": 1}},
+        {"reason": "same visible finding", "authority": {"k": 1.0}},
+    ]
+
+    unique = _unique_coating_records(records)
+
+    assert len(unique) == 2
+    assert [type(record["authority"]["k"]) for record in unique] == [int, float]
+
+
 def test_d045_refused_species_bound_above_threshold_is_unavailable() -> None:
     report = _d045_report(
         sticking_alpha_authority={
