@@ -1444,6 +1444,7 @@ def test_subnormal_composition_is_not_a_ladder_neighbor_and_put_is_typed(
     def fail_if_read():
         pytest.fail("unindexable query reached the PT1 store")
 
+    digest_before_read = hashlib.sha256(db_path.read_bytes()).hexdigest()
     monkeypatch.setattr(persistent, "_connect", fail_if_read)
     bad_bucket_bytes = canonical_json_bytes(bad_bucket_key)
     assert persistent.get_by_physics_bucket(
@@ -1466,6 +1467,12 @@ def test_subnormal_composition_is_not_a_ladder_neighbor_and_put_is_typed(
         key_bytes=key_bytes,
         key_hash=key_hash,
     ) is None
+
+    replay = PT0DeterminismStore("replay", db_path=db_path)
+    assert replay.persistent_store is not None
+    monkeypatch.setattr(replay.persistent_store, "_connect", fail_if_read)
+    assert replay._lookup_optional(artifact, key) is None
+    assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before_read
 
 
 def test_interpolation_refuses_dependency_vector_mismatch() -> None:

@@ -28,6 +28,7 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _derive_pt1_key_indexes,
     _pt1_physics_index_column_names,
     _pt1_physics_index_columns,
+    _pt1_classify_table_layout,
     _pt1_require_table_layout,
     _pt1_sql_projection,
     _pt1_store_schema_version_is_supported,
@@ -136,18 +137,35 @@ def _iter_rekey_rows(
     *,
     table_columns: set[str],
 ):
-    layout = _pt1_require_table_layout(table_columns)
+    layout = _pt1_classify_table_layout(table_columns)
+    if layout is None:
+        layout_markers = {"payload_codec_version", "store_schema_version"}
+        if (
+            "engine_version" in table_columns
+            or (
+                "artifact" not in table_columns
+                and layout_markers & table_columns
+            )
+            or conn.execute(
+                f"SELECT 1 FROM {PT1_EQUILIBRIUM_TABLE} LIMIT 1"
+            ).fetchone()
+            is None
+        ):
+            _pt1_require_table_layout(table_columns)
     current_layout = layout == "current"
+    current_columns_projection = current_layout or (
+        layout is None and "payload_codec_version" in table_columns
+    )
     validation_projection = _pt1_sql_projection(
         _PT1_STORED_ROW_ADMISSION_COLUMNS[
-            "full" if current_layout else "rekey"
+            "full" if current_columns_projection else "rekey"
         ],
         available_columns=table_columns,
     )
-    rows = conn.execute(
+    scan_rows = conn.execute(
         f"SELECT {validation_projection} FROM {PT1_EQUILIBRIUM_TABLE}"
     )
-    while validation_batch := rows.fetchmany(900):
+    while validation_batch := scan_rows.fetchmany(900):
         grouped_hashes: dict[bool, list[str]] = {True: [], False: []}
         for row in validation_batch:
             structural = _validate_pt1_structural_integrity(
@@ -169,7 +187,7 @@ def _iter_rekey_rows(
                 current_codec=current_codec,
             )
             placeholders = ",".join("?" for _ in key_hashes)
-            rows = conn.execute(
+            batch_rows = conn.execute(
                 f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE} "
                 f"WHERE key_hash IN ({placeholders})",
                 tuple(key_hashes),
@@ -179,7 +197,7 @@ def _iter_rekey_rows(
                     _PT1StoredRow(row, table_columns=table_columns),
                     current_codec,
                 )
-                for row in rows
+                for row in batch_rows
             )
 
 
@@ -191,7 +209,7 @@ def _count_rows_needing_rekey(
 ) -> int:
     count = 0
     table_columns = _table_columns(conn)
-    current_layout = _pt1_require_table_layout(table_columns) == "current"
+    current_layout = _pt1_classify_table_layout(table_columns) == "current"
     for row, _current_codec in _iter_rekey_rows(
         conn,
         table_columns=table_columns,
@@ -288,7 +306,7 @@ def rekey_cache(
         _ensure_corpus_column(conn)
         updated = 0
         table_columns = _table_columns(conn)
-        current_layout = _pt1_require_table_layout(table_columns) == "current"
+        current_layout = _pt1_classify_table_layout(table_columns) == "current"
         physics_index_columns = set(_pt1_physics_index_column_names())
         physics_columns_present = physics_index_columns & table_columns
         for row, _current_codec in _iter_rekey_rows(

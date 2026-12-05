@@ -414,9 +414,7 @@ def _prune_pt1_payload_codec_rows(
             else None
         )
         metadata_version = _pt1_store_schema_metadata_version(metadata)
-        artifact_column_present = (
-            "artifact" in _PT1_NAMED_TABLE_LAYOUTS[layout]
-        )
+        artifact_column_present = "artifact" in columns
         if artifact_column_present and "store_schema_version" not in columns:
             raise PT1PersistentStoreCorrupt(
                 "PT-1 persistent store is missing store_schema_version column"
@@ -2407,6 +2405,11 @@ class PT0DeterminismStore:
         sim: Any | None = None,
         return_decoded: bool = False,
     ) -> Any:
+        if _pt1_exact_query_is_unindexable(key):
+            self.last_cache_state = None
+            raise PT0CacheMiss(
+                f"PT-0 cached replay miss: unindexable query for {artifact}"
+            )
         return self._lookup_first_available(
             artifact,
             tuple(_compatible_replay_keys(key)),
@@ -3668,17 +3671,13 @@ _PT1_STORED_ROW_ADMISSION_COLUMNS = {
     ),
 }
 
-# The current physical signature is the table created by `_initialize`
-# completed by `_ensure_physics_bucket_columns`. The remaining signatures are
-# legacy layouts still accepted by prune, rekey, or the backfill path.
-_PT1_LEGACY_KEY_ONLY_COLUMNS = frozenset(
-    {
-        "key_hash",
-        "key_sha256",
-        "key_bytes",
-        "engine_version",
-        "corpus_version",
-    }
+# These are the required columns for each supported PT-1 layout. Extra columns
+# are allowed and preserved, as in green's rekey and migration paths.
+_PT1_LEGACY_PRE_REKEY_COLUMNS = frozenset(
+    {"key_hash", "key_sha256", "key_bytes", "engine_version"}
+)
+_PT1_LEGACY_KEY_ONLY_COLUMNS = (
+    _PT1_LEGACY_PRE_REKEY_COLUMNS | {"corpus_version"}
 )
 _PT1_LEGACY_REKEY_COLUMNS = frozenset(
     {
@@ -3700,23 +3699,28 @@ _PT1_LEGACY_REKEY_COLUMNS = frozenset(
 _PT1_NAMED_TABLE_LAYOUTS = {
     "legacy_key_only": _PT1_LEGACY_KEY_ONLY_COLUMNS,
     "legacy_key_only_replay_scope": (
-        _PT1_LEGACY_KEY_ONLY_COLUMNS | {"replay_scope_sha256"}
+        _PT1_LEGACY_KEY_ONLY_COLUMNS
+        | {_PT1_PHYSICS_BUCKET_INDEX_COLUMNS[2]}
     ),
     "legacy_key_only_h40_distance": (
         _PT1_LEGACY_KEY_ONLY_COLUMNS | {"physics_bucket_h40_distance"}
     ),
     "legacy_key_only_bucket_indexes": (
         _PT1_LEGACY_KEY_ONLY_COLUMNS
-        | {
-            "physics_bucket_schema_version",
-            "physics_bucket_sha256",
-            "replay_scope_sha256",
-            "physics_key_bytes",
-        }
+        | frozenset(_PT1_PHYSICS_BUCKET_INDEX_COLUMNS)
     ),
     "legacy_key_only_bucket_hash": (
         _PT1_LEGACY_KEY_ONLY_COLUMNS
-        | {"physics_bucket_schema_version", "physics_bucket_sha256"}
+        | frozenset(_PT1_PHYSICS_BUCKET_INDEX_COLUMNS[:2])
+    ),
+    "legacy_key_only_h40_rekey": (
+        _PT1_LEGACY_KEY_ONLY_COLUMNS
+        | {
+            "store_schema_version",
+            "artifact",
+            "payload_bytes",
+            "physics_bucket_h40_distance",
+        }
     ),
     "legacy_payload_without_codec_and_indexes": frozenset(
         {
@@ -3751,14 +3755,29 @@ _PT1_NAMED_TABLE_LAYOUTS = {
 
 def _pt1_classify_table_layout(columns: Iterable[str]) -> str | None:
     signature = frozenset(columns)
-    return next(
-        (
-            name
-            for name, known_signature in _PT1_NAMED_TABLE_LAYOUTS.items()
-            if signature == known_signature
-        ),
-        None,
-    )
+    if (
+        "artifact" not in signature
+        and {"payload_codec_version", "store_schema_version"} & signature
+    ):
+        return None
+    matches = [
+        (name, required_columns)
+        for name, required_columns in _PT1_NAMED_TABLE_LAYOUTS.items()
+        if required_columns <= signature
+    ]
+    if not matches:
+        return None
+    if "payload_codec_version" in signature and not any(
+        "payload_codec_version" in required_columns
+        for _name, required_columns in matches
+    ):
+        return None
+    if "store_schema_version" in signature and not any(
+        "store_schema_version" in required_columns
+        for _name, required_columns in matches
+    ):
+        return None
+    return max(matches, key=lambda match: len(match[1]))[0]
 
 
 def _pt1_require_table_layout(columns: Iterable[str]) -> str:
@@ -5286,20 +5305,11 @@ class PT1PersistentEquilibriumStore:
         key_bytes: bytes,
         key_hash: str,
     ) -> tuple[dict[str, Any], Any] | None:
-        query_is_unindexable = _ladder_indexability(key) is not None
+        if _pt1_exact_query_is_unindexable(key):
+            return None
         with self._connect() as conn:
             self._initialize(conn)
             for row in self._fetch_candidates(conn, key_hash):
-                if query_is_unindexable:
-                    _validate_pt1_structural_integrity(
-                        row,
-                        getattr(row, "table_columns", None),
-                        scope="full",
-                        key_only=False,
-                        validate_store_schema_version=True,
-                        allow_legacy_seed_store_schema_stamp=False,
-                    )
-                    continue
                 entry, decoded = self._entry_from_row(
                     row,
                     artifact=artifact,
@@ -9317,6 +9327,17 @@ def _ladder_indexability(
             ):
                 return UncacheableKey(current_rung, f"controls.{name}")
     return None
+
+
+def _pt1_exact_query_is_unindexable(key: Mapping[str, Any]) -> bool:
+    indexability_error = _ladder_indexability(key)
+    if indexability_error is None:
+        return False
+    # controls=None is canonical exact-key data. Keep reading a matching row
+    # so stored structural corruption still wins over query-domain rejection.
+    return not (
+        indexability_error.field == "controls" and key.get("controls") is None
+    )
 
 
 def _composition_items(value: Any) -> list[tuple[str, float]]:

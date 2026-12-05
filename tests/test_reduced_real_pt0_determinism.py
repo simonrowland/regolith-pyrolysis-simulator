@@ -10687,6 +10687,38 @@ def test_pt0_exact_lookup_refuses_corrupt_codec_before_invalid_controls_miss(
         replay._lookup(artifact, invalid_controls_key)
 
 
+@pytest.mark.parametrize("lookup_path", ("exact", "optional"))
+def test_pt0_exact_and_optional_lookup_refuse_corrupt_codec_stamp(
+    tmp_path: Path,
+    lookup_path: str,
+) -> None:
+    db_path = tmp_path / f"pt0-corrupt-codec-{lookup_path}.sqlite"
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    artifact = "equilibrium_post_record"
+    key = capture._equilibrium_key(sim)
+    payload = rrd.canonical_replay_output_projection(artifact, sim, result)
+    capture._store(artifact, key, payload, law_disclosures=[])
+    assert rrd._ladder_indexability(key) is None
+    key_hash = _key_hash(key)
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = -1 WHERE key_hash = ?",
+            (key_hash,),
+        )
+
+    replay = PT0DeterminismStore("replay", db_path=db_path)
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="payload codec stamp is unknown: -1",
+    ):
+        if lookup_path == "exact":
+            replay._lookup(artifact, key)
+        else:
+            replay._lookup_optional(artifact, key)
+
+
 def test_pt1_non_mapping_payload_misses_and_is_replaceable(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -12494,11 +12526,8 @@ def test_pt1_structural_corruption_refuses_in_every_reader_before_staleness(
         error_pattern = "missing query columns: fields=replay_scope_sha256"
     elif defect == "missing-epoch-seed-key-hash":
         error_pattern = "missing query columns: fields=key_hash"
-    elif reader.startswith("rekey-") and defect in {
-        "missing-engine-version",
-        "missing-precodec-engine-version",
-    }:
-        error_pattern = "unrecognized equilibrium table layout"
+    # Rekey shares the structural validator, so missing engine columns retain
+    # the same current and compact row diagnostics as admission.
 
     db_path = tmp_path / f"structural-{defect}-{reader}.sqlite"
     seed_schema = epoch_grind.RecipeSchema()

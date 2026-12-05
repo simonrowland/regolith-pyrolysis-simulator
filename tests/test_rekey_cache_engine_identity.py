@@ -80,6 +80,85 @@ def test_legacy_key_only_admission_accepts_absent_artifact_column(
     assert admitted.entry["key"]["engine_version"] == "one"
 
 
+def test_rekey_scans_past_first_batch_for_corrupt_schema_stamp(
+    tmp_path: Path,
+    target_corpus_version: str,
+) -> None:
+    db_path = tmp_path / "rekey-late-corrupt-stamp.db"
+    engine_versions = tuple(f"version-{index:04d}" for index in range(901))
+    _write_rekeyable_rows(db_path, engine_versions)
+    payload_bytes = b"opaque legacy payload"
+    payload_sha256 = hashlib.sha256(payload_bytes).hexdigest()
+    legacy_columns = (
+        ("artifact", "TEXT"),
+        ("store_schema_version", "TEXT"),
+        ("request_schema_version", "TEXT"),
+        ("payload_sha256", "TEXT"),
+        ("payload_bytes", "BLOB"),
+        ("code_version", "TEXT"),
+        ("data_digests_json", "TEXT"),
+        ("created_at", "TEXT"),
+        ("git_dirty", "INTEGER"),
+    )
+    with sqlite3.connect(db_path) as conn:
+        for column, declaration in legacy_columns:
+            conn.execute(
+                f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+                f"ADD COLUMN {column} {declaration}"
+            )
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} SET "
+            "artifact = ?, store_schema_version = 'pt1', "
+            "request_schema_version = 'legacy', payload_sha256 = ?, "
+            "payload_bytes = ?, code_version = 'legacy', "
+            "data_digests_json = '{}', "
+            "created_at = '2020-01-01T00:00:00+00:00', git_dirty = 0",
+            (
+                "equilibrium_post_record",
+                payload_sha256,
+                sqlite3.Binary(payload_bytes),
+            ),
+        )
+
+    preview = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+        dry_run=True,
+    )
+    assert preview.rows_before == 901
+    assert preview.rows_updated == 0
+
+    with sqlite3.connect(db_path) as conn:
+        rowid, maximum_rowid = conn.execute(
+            f"SELECT (SELECT rowid FROM {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE engine_version = ?), "
+            f"MAX(rowid) FROM {rekey.PT1_EQUILIBRIUM_TABLE}",
+            (engine_versions[-1],),
+        ).fetchone()
+        assert rowid == maximum_rowid
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = 'unsupported' "
+            "WHERE engine_version = ?",
+            (engine_versions[-1],),
+        )
+    digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+
+    for dry_run in (True, False):
+        with pytest.raises(
+            rrd.PT1PersistentStoreCorrupt,
+            match="store schema version drift",
+        ):
+            rekey.rekey_cache(
+                db_path,
+                target_corpus_version=target_corpus_version,
+                dry_run=dry_run,
+            )
+        assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+
+    assert not list(tmp_path.glob("rekey-late-corrupt-stamp.db.backup-*"))
+
+
 def test_prune_and_rekey_refuse_unrecognized_layout_with_artifact_dropped(
     tmp_path: Path,
     target_corpus_version: str,
