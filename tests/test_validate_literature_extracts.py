@@ -113,10 +113,10 @@ def test_attached_unit_tokens_include_degree_c_and_kelvin(
     assert _composite_cell_matches(leaf, cell)
 
 
-def test_compound_observation_unit_description_is_not_a_temperature_unit() -> None:
+def test_field_unit_precedes_unrelated_unit_in_observation_description() -> None:
     _, _, leaf = _inline_path_pin("T_C", 1500, "degrees Celsius, K/minute")
 
-    assert not _composite_cell_matches(leaf, "1500℃")
+    assert _composite_cell_matches(leaf, "1500℃")
 
 
 def test_as_printed_string_requires_the_whole_cell() -> None:

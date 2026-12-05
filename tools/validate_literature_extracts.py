@@ -3411,7 +3411,7 @@ def _stored_unit_for_path(field_path: tuple[str, ...], stored_units: Any) -> str
     if explicit is None:
         return inferred
     if not explicit:
-        return ""
+        return inferred if inferred is not None else ""
     if inferred is not None and explicit != inferred:
         return ""
     return explicit
