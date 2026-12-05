@@ -806,6 +806,7 @@ def test_converted_uncertainty_basis_units_do_not_conflict_with_point_input(
         re.compile(r"\bconverted\b.*?\bto\s+([^\s,;.)]+)", re.IGNORECASE),
     )
     offenders = []
+    compared_rows = 0
     started_cpu = time.process_time()
 
     legacy_extracts = REPO_ROOT / "data" / "literature" / "extracts"
@@ -855,6 +856,7 @@ def test_converted_uncertainty_basis_units_do_not_conflict_with_point_input(
                                 point_input_unit = _normalize_printed_unit(
                                     point_units.split(";", 1)[0]
                                 )
+                                compared_rows += 1
                                 if width_unit != point_input_unit:
                                     offenders.append(
                                         f"{extract_path.name}::{item.get('observation_id', '<unknown>')} "
@@ -866,7 +868,15 @@ def test_converted_uncertainty_basis_units_do_not_conflict_with_point_input(
 
     cpu_seconds = time.process_time() - started_cpu
     with capsys.disabled():
-        print(f"legacy uncertainty unit guard CPU: {cpu_seconds:.3f} s")
+        print(
+            "legacy uncertainty unit guard: "
+            f"{compared_rows} comparisons in {cpu_seconds:.3f} CPU s"
+        )
+    # 17 comes from the 2026-12-05 Mac-Studio-256-2 receipt; pin against schema drift.
+    assert compared_rows >= 17, (
+        f"legacy uncertainty unit guard compared {compared_rows} rows; "
+        "expected at least 17"
+    )
     assert cpu_seconds < 60, f"legacy raw-YAML scan took {cpu_seconds:.3f} CPU s"
     assert offenders == [], "converted uncertainty units are missing:\n" + "\n".join(
         offenders
