@@ -10711,6 +10711,41 @@ def test_optional_controls_none_exact_miss_returns_miss_without_bucket_key() -> 
     assert store.replay_sequence == []
 
 
+@pytest.mark.parametrize(
+    ("tier_ceiling", "miss_kind"),
+    (
+        ("cached_exact", "controls_none"),
+        (None, "indexable"),
+        ("cached_exact", "indexable"),
+    ),
+    ids=("certify-controls-none", "default-tier", "indexable-exact-tier"),
+)
+def test_optional_miss_clears_last_cache_state_after_hit(
+    tier_ceiling: str | None,
+    miss_kind: str,
+) -> None:
+    key = _freeze_gate_key()
+    payload = _valid_test_gate_payload()
+    store = PT0DeterminismStore("capture")
+    store._store("freeze_gate_curve", key, payload, law_disclosures=[])
+
+    assert store._lookup_optional("freeze_gate_curve", key) == payload
+    assert store.last_cache_state == "cached_exact"
+    if tier_ceiling is not None:
+        store.cache_tier_ceiling = tier_ceiling
+    else:
+        assert store.cache_tier_ceiling == "cached_interpolated"
+
+    miss_key = copy.deepcopy(key)
+    if miss_kind == "controls_none":
+        miss_key["controls"] = None
+    else:
+        miss_key["controls"]["log_fO2"] += 1.0
+    assert not rrd._pt1_exact_query_is_unindexable(miss_key)
+    assert store._lookup_optional("freeze_gate_curve", miss_key) is None
+    assert store.last_cache_state is None
+
+
 @pytest.mark.parametrize("lookup_path", ("exact", "optional"))
 def test_pt0_exact_and_optional_lookup_refuse_corrupt_codec_stamp(
     tmp_path: Path,

@@ -140,8 +140,14 @@ def test_pre_rekey_key_only_layout_is_accepted_by_prune_and_rekey(
         ("payload_bytes",),
         ("payload_sha256",),
         ("payload_bytes", "payload_sha256"),
+        ("PAYLOAD_BYTES",),
     ),
-    ids=("payload-bytes", "payload-sha256", "both-payload-columns"),
+    ids=(
+        "payload-bytes",
+        "payload-sha256",
+        "both-payload-columns",
+        "uppercase-payload-bytes",
+    ),
 )
 def test_payload_bearing_legacy_key_layout_without_artifact_is_refused(
     tmp_path: Path,
@@ -165,7 +171,10 @@ def test_payload_bearing_legacy_key_layout_without_artifact_is_refused(
         "key_bytes BLOB",
         "engine_version TEXT",
     ]
-    columns.extend(f"{column} {payload_types[column]}" for column in payload_columns)
+    columns.extend(
+        f"{column} {payload_types[column.casefold()]}"
+        for column in payload_columns
+    )
     values: list[object] = [
         key_hash,
         key_hash,
@@ -175,7 +184,7 @@ def test_payload_bearing_legacy_key_layout_without_artifact_is_refused(
     for column in payload_columns:
         values.append(
             sqlite3.Binary(opaque_payload)
-            if column == "payload_bytes"
+            if column.casefold() == "payload_bytes"
             else hashlib.sha256(opaque_payload).hexdigest()
         )
     with sqlite3.connect(db_path) as conn:
@@ -215,6 +224,18 @@ def test_payload_bearing_legacy_key_layout_without_artifact_is_refused(
         assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
     assert vacuum_calls == []
     assert not list(tmp_path.glob(f"{db_path.name}.backup-*"))
+
+
+def test_mixed_case_current_pt1_layout_is_accepted() -> None:
+    mixed_case_columns = {
+        "".join(
+            character.upper() if index % 2 else character.lower()
+            for index, character in enumerate(column)
+        )
+        for column in rrd._PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
+    }
+
+    assert rrd._pt1_classify_table_layout(mixed_case_columns) == "current"
 
 
 def test_rekey_scans_past_first_batch_for_corrupt_schema_stamp(
