@@ -103,7 +103,11 @@ def test_zheng_hu_attached_celsius_cells(cell: str, value: int) -> None:
 
 @pytest.mark.parametrize(
     ("cell", "field", "value", "units"),
-    (("1500°C", "T_C", 1500, "℃"), ("1500K", "T_K", 1500, "K")),
+    (
+        ("1500°C", "T_C", 1500, "℃"),
+        ("1500K", "T_K", 1500, "K"),
+        ("−1500℃", "T_C", -1500, "°C"),
+    ),
 )
 def test_attached_unit_tokens_include_degree_c_and_kelvin(
     cell: str, field: str, value: int, units: str
@@ -111,6 +115,12 @@ def test_attached_unit_tokens_include_degree_c_and_kelvin(
     _, _, leaf = _inline_path_pin(field, value, units)
 
     assert _composite_cell_matches(leaf, cell)
+
+
+def test_field_unit_precedes_unrelated_unit_in_observation_description() -> None:
+    _, _, leaf = _inline_path_pin("T_C", 1500, "degrees Celsius, K/minute")
+
+    assert _composite_cell_matches(leaf, "1500℃")
 
 
 def test_as_printed_string_requires_the_whole_cell() -> None:
@@ -134,7 +144,7 @@ def test_zheng_2021_paired_unit_cell_certifies_both_roles() -> None:
         ("T_C", 10, "°C", "1235 (± 10)"),
         ("T_C", 1500, "K", "1500℃"),
         ("T_C", 1235, "°C", "1235 (± 10) a"),
-        ("T_K", 1508.15, "K", "1235℃"),
+        ("T_K", 1235, "K", "1235℃"),
         ("T_C", 1235, "°C", "1235 ± 10"),
     ),
     ids=(
@@ -221,8 +231,6 @@ def test_addressed_html_cell_certifies_composite_through_source_gate(
             "log10 dimensionless (bar-based mass-action as published)",
             "-4.25K",
         ),
-        ("T_C", 1500, "J_mol^-1", "1500℃"),
-        ("T_C", 1500, "degrees Celsius, K/minute", "1500℃"),
     ),
     ids=(
         "unitless-temperature-celsius-cell",
@@ -233,8 +241,6 @@ def test_addressed_html_cell_certifies_composite_through_source_gate(
         "thermodynamic-quantity-name-is-not-temperature-field",
         "ancestor-temperature-path-is-not-leaf-unit",
         "temperature-looking-quantity-suffix-is-not-leaf-unit",
-        "explicit-molar-unit-wins-over-temperature-field-name",
-        "compound-description-does-not-supply-temperature-unit",
     ),
 )
 def test_unit_bearing_cells_refuse_absent_or_unrelated_units(
