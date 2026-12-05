@@ -1712,13 +1712,9 @@ def _record_unavailable_provider_flux_channels(
     )
     unavailable: dict[str, str] = {}
     candidates = {str(species) for species in expected_species}
-    provider_status = str(provider_status or '').strip().lower()
-    refusal_species = diagnostic.get('species')
     candidates.update(str(species) for species in missing_transport)
     candidates.update(str(species) for species in missing_molar_mass)
     candidates.update(str(species) for species in invalid_stoich)
-    if refusal_species is not None:
-        candidates.add(str(refusal_species))
     for species_id in sorted(candidates - computed_species):
         refusal = missing_transport.get(species_id)
         missing_mass = missing_molar_mass.get(species_id)
@@ -1742,18 +1738,10 @@ def _record_unavailable_provider_flux_channels(
                 missing_mass.get('policy') or reason
             )
             extra = dict(missing_mass)
-        elif provider_status in {'refused', 'unavailable'}:
-            if refusal_species is None or str(refusal_species) != species_id:
-                continue
-            reason = str(
-                diagnostic.get('reason') or f'provider_{provider_status}'
-            )
-            refusal_code = str(diagnostic.get('refusal_type') or reason)
-            extra = dict(diagnostic)
         else:
             # Green treats a status-ok omission with no typed species-local
-            # refusal as no debit. In particular, the selected channel is not
-            # made unavailable and cannot trigger a late retry from silence.
+            # refusal as no debit. Whole-request provider refusal is handled
+            # by the terminal response classifier below.
             continue
         unavailable[species_id] = reason
         if flux is not None:
@@ -1840,7 +1828,6 @@ def _frozen_member_unavailable_by_species(
 def _provider_flux_outcome_refusal(
     status: Any,
     diagnostic: Mapping[str, Any],
-    provider_unavailable: Mapping[str, str],
     *,
     provider_warnings: Iterable[str] = (),
 ) -> EvaporationFluxRefusal | None:
@@ -1848,7 +1835,6 @@ def _provider_flux_outcome_refusal(
     provider_refusal = _provider_response_refusal(
         status,
         diagnostic,
-        provider_unavailable,
         provider_warnings=provider_warnings,
     )
     if provider_refusal is not None:
@@ -1859,10 +1845,8 @@ def _provider_flux_outcome_refusal(
 def _provider_response_refusal(
     status: Any,
     diagnostic: Mapping[str, Any],
-    provider_unavailable: Mapping[str, str],
     *,
     provider_warnings: Iterable[str] = (),
-    capacity_solve: bool = False,
 ) -> EvaporationFluxRefusal | None:
     """Preserve request failures while allowing explicit local outcomes."""
     status_name = str(status or '').strip().lower()
@@ -1872,28 +1856,6 @@ def _provider_response_refusal(
     ):
         return None
     reason = str(diagnostic.get('reason') or '').strip()
-    if capacity_solve:
-        # Consume the recorder's classification for the provider's named
-        # species; a peer's matching reason cannot localize this refusal.
-        named_species_reason = provider_unavailable.get(
-            str(diagnostic.get('species') or '')
-        )
-        named_stoich_refusal = (
-            status_name == 'refused'
-            and reason == INVALID_STOICHIOMETRY_BY_SPECIES_DIAGNOSTIC
-            and named_species_reason in {
-                reason,
-                INVALID_EVAPORATION_STOICHIOMETRY_REASON,
-            }
-            and not diagnostic.get('missing_alpha')
-        )
-        local_typed_outcome = (
-            not reason
-            and not diagnostic.get('missing_alpha')
-            and bool(provider_unavailable)
-        )
-        if named_stoich_refusal or local_typed_outcome:
-            return None
     missing_transport = diagnostic.get('missing_transport_parameters', {})
     if not reason and isinstance(missing_transport, Mapping) and missing_transport:
         warnings = tuple(str(warning) for warning in provider_warnings)
@@ -2098,9 +2060,7 @@ def _capacity_provider_trial_decision(
     whole_response_refusal = _provider_response_refusal(
         status,
         diagnostic,
-        unavailable,
         provider_warnings=provider_warnings,
-        capacity_solve=True,
     )
     if whole_response_refusal is not None:
         return _CapacityProviderTrialDecision(
@@ -4993,7 +4953,6 @@ class EvaporationMixin:
         provider_refusal = _provider_flux_outcome_refusal(
             provider_status,
             diagnostic,
-            provider_unavailable,
             provider_warnings=getattr(kernel_result, 'warnings', ()) or (),
         )
         if provider_refusal is not None:

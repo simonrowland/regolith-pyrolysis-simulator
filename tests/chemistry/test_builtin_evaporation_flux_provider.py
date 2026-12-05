@@ -2206,7 +2206,6 @@ def test_request_wide_provider_refusal_keeps_original_reason():
     refusal = _provider_flux_outcome_refusal(
         result.status,
         result.diagnostic,
-        unavailable,
     )
     assert isinstance(refusal, EvaporationFluxRefusal)
     assert refusal.reason == "invalid_melt_surface_area_m2"

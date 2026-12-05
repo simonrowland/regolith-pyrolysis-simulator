@@ -925,6 +925,11 @@ def _build_cost_rollup_diagnostic(
     pumping_context: Mapping[str, Any] | None = None,
     snapshots: tuple[Any, ...] = (),
 ) -> dict[str, Any]:
+    # core imports cost_ledger before the evaporation module is loaded.
+    from simulator.evaporation import (
+        _CAPACITY_SOLVE_EXCLUDES_UNAVAILABLE_SPECIES,
+    )
+
     per_hour = _per_hour_with_snapshot_electrical_breakdown(per_hour, snapshots)
     summary = cost_ledger.summary()
     furnace_input = _run_furnace_input_cost(per_hour)
@@ -1052,14 +1057,14 @@ def _build_cost_rollup_diagnostic(
                 continue
             authority = authorities.get(str(species))
             bound = (
-                authority.get("capacity_solve_excludes_unavailable_species")
+                authority.get(_CAPACITY_SOLVE_EXCLUDES_UNAVAILABLE_SPECIES)
                 if isinstance(authority, Mapping)
                 else None
             )
             if (
                 not isinstance(bound, Mapping)
                 or bound.get("kind")
-                != "capacity_solve_excludes_unavailable_species"
+                != _CAPACITY_SOLVE_EXCLUDES_UNAVAILABLE_SPECIES
             ):
                 continue
             flag = dict(bound)
@@ -1074,7 +1079,7 @@ def _build_cost_rollup_diagnostic(
                 continue
             updated = dict(entry)
             flag = dict(updated.get("flag") or {})
-            flag["capacity_solve_excludes_unavailable_species"] = (
+            flag[_CAPACITY_SOLVE_EXCLUDES_UNAVAILABLE_SPECIES] = (
                 capacity_bounds
             )
             updated["flag"] = flag
