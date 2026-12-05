@@ -2751,6 +2751,7 @@ def test_committed_pin_catalog_resolves_every_source_identity(
     }
     assert actually_unresolvable == expected_unresolved
     actual_reason_by_key = {}
+    direct_failures = []
     for record in unresolved_records:
         single_failures = pin_failures(
             [],
@@ -2762,7 +2763,18 @@ def test_committed_pin_catalog_resolves_every_source_identity(
         )
         assert len(single_failures) == 1
         actual_reason_by_key[record.key] = single_failures[0]["reason"]
+        direct_failures.extend(single_failures)
     assert actual_reason_by_key == expected_reason_by_key
+
+    direct_output = "\n".join(json.dumps(failure) for failure in direct_failures)
+    assert '"centre"' not in direct_output
+    assert '"pin_band"' not in direct_output
+    for record in unresolved_records:
+        for sentinel in (record.key, *record.aliases, record.old_key):
+            if sentinel:
+                assert sentinel not in direct_output
+        if record.pin_band_value is not None:
+            assert str(record.pin_band_value) not in direct_output
 
     checker_output = capsys.readouterr().out
     assert (
