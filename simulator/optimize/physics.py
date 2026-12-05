@@ -159,6 +159,8 @@ class GateMargin:
 
     def __post_init__(self) -> None:
         status_payload = _plain_payload(self.status_payload)
+        if self.gate == "coating":
+            status_payload = _normalize_coating_status_payload(status_payload)
         object.__setattr__(
             self,
             "status_payload",
@@ -4362,334 +4364,83 @@ def _coating_authority_flags(authority: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-_COATING_AUTHORITY_REFERENCE_KEY = "sticking_alpha_authority"
-_COATING_FLAGS_REFERENCE_KEY = "coating_authority_flags"
-_COATING_STORAGE_ADDED_KEYS_KEY = "_coating_storage_added_keys"
-_COATING_RECORD_POSITION_KEY = "_coating_position"
-_COATING_RECORD_OCCURRENCES_KEY = "_coating_occurrences"
-_COATING_RECORD_GROUP_SPECIES_KEY = "_coating_group_species"
+_COATING_AUTHORITY_KEY = "sticking_alpha_authority"
+_COATING_FLAGS_KEY = "coating_authority_flags"
 
 
-def _compact_coating_status_payload(
+def _normalize_coating_status_payload(
     status_payload: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Store shared coating authority once and group same-hour record shapes.
-
-    Each occurrence keeps its source position and every field that differs
-    within its (species, reason, flags) group. This is a storage projection:
-    `_expand_coating_records` restores the original flat sequence exactly.
-    """
+    """Lift the run-constant authority maps out of repeated coating records."""
 
     payload = dict(status_payload)
     record_fields = ("coating_warning_flags", "coating_violation_reasons")
-    records = []
-    for field_name in record_fields:
-        raw_records = payload.get(field_name)
-        if isinstance(raw_records, (tuple, list)):
-            records.extend(
-                record for record in raw_records if isinstance(record, Mapping)
-            )
-    if not records:
-        return payload
-
-    shared_authority = payload.get(_COATING_AUTHORITY_REFERENCE_KEY)
-    if not isinstance(shared_authority, Mapping):
-        shared_authority = next(
+    records = [
+        record
+        for field_name in record_fields
+        for record in (
+            payload.get(field_name)
+            if isinstance(payload.get(field_name), (tuple, list))
+            else ()
+        )
+        if isinstance(record, Mapping)
+    ]
+    authority = payload.get(_COATING_AUTHORITY_KEY)
+    if not isinstance(authority, Mapping):
+        authority = next(
             (
-                record["authority"]
+                record.get("authority")
                 for record in records
                 if isinstance(record.get("authority"), Mapping)
             ),
             None,
         )
-    authority_ref: str | None = None
-    flags_ref: str | None = None
-    shared_flags: Mapping[str, Any] | None = None
-    added_reference_keys: list[str] = []
-    if isinstance(shared_authority, Mapping):
-        if _COATING_AUTHORITY_REFERENCE_KEY not in payload:
-            authority_ref = _COATING_AUTHORITY_REFERENCE_KEY
-            payload[authority_ref] = _plain_value(shared_authority)
-            added_reference_keys.append(authority_ref)
-        elif isinstance(payload[_COATING_AUTHORITY_REFERENCE_KEY], Mapping):
-            authority_ref = _COATING_AUTHORITY_REFERENCE_KEY
-        flags_ref = _COATING_FLAGS_REFERENCE_KEY
-        shared_flags = _coating_authority_flags(shared_authority)
-        if any(record.get("flags") == shared_flags for record in records):
-            if flags_ref not in payload:
-                payload[flags_ref] = shared_flags
-                added_reference_keys.append(flags_ref)
-            elif payload[flags_ref] != shared_flags:
-                flags_ref = None
+    flags = payload.get(_COATING_FLAGS_KEY)
+    if not isinstance(flags, Mapping):
+        flags = next(
+            (
+                record.get("flags")
+                for record in records
+                if isinstance(record.get("flags"), Mapping)
+            ),
+            None,
+        )
+    if isinstance(authority, Mapping):
+        payload[_COATING_AUTHORITY_KEY] = authority
+        if not isinstance(flags, Mapping):
+            flags = _coating_authority_flags(authority)
+    if isinstance(flags, Mapping):
+        payload[_COATING_FLAGS_KEY] = flags
 
     for field_name in record_fields:
         raw_records = payload.get(field_name)
-        if isinstance(raw_records, (tuple, list)):
-            if any(
-                isinstance(record, Mapping)
-                and (
-                    _COATING_RECORD_POSITION_KEY in record
-                    or _COATING_RECORD_OCCURRENCES_KEY in record
-                    or "authority_ref" in record
-                    or "flags_ref" in record
-                )
-                for record in raw_records
-            ):
+        if not isinstance(raw_records, (tuple, list)):
+            continue
+        normalized: list[Any] = []
+        for raw_record in raw_records:
+            if not isinstance(raw_record, Mapping):
+                normalized.append(raw_record)
                 continue
-            payload[field_name] = _compact_coating_record_list(
-                raw_records,
-                authority=shared_authority,
-                authority_ref=authority_ref,
-                flags=shared_flags,
-                flags_ref=flags_ref,
-            )
-    if added_reference_keys:
-        payload[_COATING_STORAGE_ADDED_KEYS_KEY] = added_reference_keys
-    return payload
-
-
-def _compact_coating_record_list(
-    records: Sequence[Any],
-    *,
-    authority: Mapping[str, Any] | None,
-    authority_ref: str | None,
-    flags: Mapping[str, Any] | None,
-    flags_ref: str | None,
-) -> list[Any]:
-    if not all(isinstance(record, Mapping) for record in records):
-        return list(records)
-    groups: dict[tuple[Any, ...], list[tuple[int, dict[str, Any]]]] = {}
-    for position, raw_record in enumerate(records):
-        record: dict[str, Any] = {}
-        for key, value in raw_record.items():
-            if key == "authority":
-                if (
-                    isinstance(authority, Mapping)
-                    and (value is authority or value == authority)
-                    and authority_ref is not None
-                ):
-                    record["authority_ref"] = authority_ref
-                else:
-                    record[key] = _plain_value(value)
-            elif key == "flags" and isinstance(flags, Mapping):
-                if value == flags and flags_ref is not None:
-                    record["flags_ref"] = flags_ref
-                else:
-                    record[key] = _plain_value(value)
-            else:
-                record[str(key)] = _plain_value(value)
-        group_key = _coating_record_group_key(record)
-        key = ("group", *group_key) if group_key is not None else ("single", position)
-        groups.setdefault(key, []).append((position, record))
-
-    compacted: list[tuple[int, Any]] = []
-    for key, entries in groups.items():
-        first_position = entries[0][0]
-        if key[0] != "group" or len(entries) == 1:
-            record = dict(entries[0][1])
-            record[_COATING_RECORD_POSITION_KEY] = first_position
-            compacted.append((first_position, record))
-            continue
-
-        common = dict(entries[0][1])
-        for _position, record in entries[1:]:
-            common = {
-                field_name: value
-                for field_name, value in common.items()
-                if field_name in record and record[field_name] == value
-            }
-        finding_maps = [
-            record.get("finding")
-            for _position, record in entries
-            if isinstance(record.get("finding"), Mapping)
-        ]
-        if len(finding_maps) == len(entries) and "finding" not in common:
-            common_finding = {
-                field_name: value
-                for field_name, value in finding_maps[0].items()
-                if all(
-                    field_name in finding and finding[field_name] == value
-                    for finding in finding_maps[1:]
-                )
-            }
-            if common_finding:
-                common["finding"] = common_finding
-        occurrences = [
-            {
-                "position": position,
-                "fields": _coating_record_occurrence_fields(record, common),
-            }
-            for position, record in entries
-        ]
-        grouped = dict(common)
-        grouped[_COATING_RECORD_GROUP_SPECIES_KEY] = key[1]
-        grouped[_COATING_RECORD_OCCURRENCES_KEY] = occurrences
-        compacted.append((first_position, grouped))
-
-    return [record for _position, record in sorted(compacted, key=lambda item: item[0])]
-
-
-def _coating_record_occurrence_fields(
-    record: Mapping[str, Any],
-    common: Mapping[str, Any],
-) -> dict[str, Any]:
-    fields: dict[str, Any] = {}
-    common_finding = common.get("finding")
-    for field_name, value in record.items():
-        if (
-            field_name == "finding"
-            and isinstance(value, Mapping)
-            and isinstance(common_finding, Mapping)
-        ):
-            differences = {
-                key: nested_value
-                for key, nested_value in value.items()
-                if key not in common_finding or common_finding[key] != nested_value
-            }
-            if differences:
-                fields[field_name] = differences
-        elif field_name not in common:
-            fields[field_name] = value
-    return fields
-
-
-def _coating_record_group_key(record: Mapping[str, Any]) -> tuple[Any, ...] | None:
-    reason = record.get("reason")
-    species = record.get("species")
-    if not species and isinstance(record.get("finding"), Mapping):
-        species = record["finding"].get("species")
-    if not species or not reason:
-        return None
-    flags_identity = (
-        ("ref", record["flags_ref"])
-        if "flags_ref" in record
-        else ("value", repr(record.get("flags")))
-    )
-    return str(species), str(reason), flags_identity
-
-
-def _expand_coating_records(
-    status_payload: Mapping[str, Any],
-    field_name: str,
-) -> list[Any]:
-    """Reconstruct flat coating records from the compact status payload."""
-
-    expanded: list[tuple[int, Any]] = []
-    for default_position, compact_record in enumerate(
-        status_payload.get(field_name, ())
-    ):
-        if not isinstance(compact_record, Mapping):
-            expanded.append((default_position, _plain_value(compact_record)))
-            continue
-
-        shared = {
-            key: _plain_value(value)
-            for key, value in compact_record.items()
-            if key not in {
-                _COATING_RECORD_POSITION_KEY,
-                _COATING_RECORD_OCCURRENCES_KEY,
-                _COATING_RECORD_GROUP_SPECIES_KEY,
-            }
-        }
-        occurrences = compact_record.get(_COATING_RECORD_OCCURRENCES_KEY)
-        if isinstance(occurrences, (tuple, list)):
-            rows = []
-            for occurrence in occurrences:
-                if not isinstance(occurrence, Mapping):
-                    continue
-                fields = _plain_value(occurrence.get("fields", {}))
-                record = dict(shared)
-                if (
-                    isinstance(record.get("finding"), Mapping)
-                    and isinstance(fields.get("finding"), Mapping)
-                ):
-                    record["finding"] = {
-                        **record["finding"],
-                        **fields.pop("finding"),
-                    }
-                record.update(fields)
-                rows.append((int(occurrence["position"]), record))
-        else:
-            position = int(compact_record.get(
-                _COATING_RECORD_POSITION_KEY,
-                default_position,
-            ))
-            rows = [(position, shared)]
-        for position, record in rows:
-            authority_ref = record.pop("authority_ref", None)
-            if authority_ref is not None:
-                if authority_ref not in status_payload:
-                    raise ValueError(
-                        f"coating record has unknown authority reference {authority_ref!r}"
-                    )
-                record["authority"] = status_payload[authority_ref]
-            flags_ref = record.pop("flags_ref", None)
-            if flags_ref is not None:
-                if flags_ref not in status_payload:
-                    raise ValueError(
-                        f"coating record has unknown flags reference {flags_ref!r}"
-                    )
-                record["flags"] = status_payload[flags_ref]
-            expanded.append((position, record))
-    return [record for _position, record in sorted(expanded, key=lambda item: item[0])]
-
-
-def _expand_coating_status_payload(
-    status_payload: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Expand the coating storage projection back to its in-memory shape."""
-
-    payload = dict(status_payload)
-    compacted = False
-    for field_name in ("coating_warning_flags", "coating_violation_reasons"):
-        records = payload.get(field_name)
-        if isinstance(records, (tuple, list)):
-            if any(
-                isinstance(record, Mapping)
-                and (
-                    _COATING_RECORD_POSITION_KEY in record
-                    or _COATING_RECORD_OCCURRENCES_KEY in record
-                    or "authority_ref" in record
-                    or "flags_ref" in record
-                )
-                for record in records
+            record = dict(raw_record)
+            record_authority = record.get("authority")
+            if (
+                isinstance(authority, Mapping)
+                and isinstance(record_authority, Mapping)
+                and (record_authority is authority or record_authority == authority)
             ):
-                compacted = True
-                payload[field_name] = _expand_coating_records(payload, field_name)
-
-    added_keys = payload.pop(_COATING_STORAGE_ADDED_KEYS_KEY, ())
-    if isinstance(added_keys, (tuple, list)):
-        for key in added_keys:
-            if isinstance(key, str):
-                payload.pop(key, None)
-    elif compacted and any(
-        isinstance(records, (tuple, list))
-        and any(
-            isinstance(record, Mapping) and "flags_ref" in record
-            for record in records
+                record.pop("authority")
+            record_flags = record.get("flags")
+            if (
+                isinstance(flags, Mapping)
+                and isinstance(record_flags, Mapping)
+                and (record_flags is flags or record_flags == flags)
+            ):
+                record.pop("flags")
+            normalized.append(record)
+        payload[field_name] = (
+            tuple(normalized) if isinstance(raw_records, tuple) else normalized
         )
-        for records in (
-            status_payload.get("coating_warning_flags", ()),
-            status_payload.get("coating_violation_reasons", ()),
-        )
-    ):
-        # Rows written before the storage projection tracked added reference
-        # keys are still readable; coating_authority_flags was projection-only.
-        payload.pop(_COATING_FLAGS_REFERENCE_KEY, None)
     return payload
-
-
-def _coating_record_reference_payload(
-    status_payload: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Return the shared maps needed by compact coating record references."""
-
-    keys = (_COATING_AUTHORITY_REFERENCE_KEY, _COATING_FLAGS_REFERENCE_KEY)
-    return {
-        key: _plain_value(status_payload[key])
-        for key in keys
-        if key in status_payload
-    }
 
 
 def _coating_reason_record(
@@ -4702,7 +4453,6 @@ def _coating_reason_record(
         "reason": reason,
         **payload,
         "authority": authority,
-        "flags": _coating_authority_flags(authority),
     }
 
 
@@ -4710,13 +4460,11 @@ def _coating_explicit_reason_record(
     record: Mapping[str, Any],
     authority: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Add missing run-level maps without copying them into each record."""
+    """Keep explicitly supplied maps; the margin lifts shared maps once."""
 
     result = dict(record)
     if "authority" not in result:
         result["authority"] = authority
-    if "flags" not in result:
-        result["flags"] = _coating_authority_flags(authority)
     return result
 
 

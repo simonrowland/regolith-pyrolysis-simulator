@@ -702,85 +702,57 @@ def test_store_rejects_json_column_over_limit_before_sqlite_insert(
 def test_coating_margin_with_shared_authority_round_trips_full_status_payload(
     tmp_path,
 ) -> None:
+    import json
+    import math
+
+    from optimizer_fixtures import large_coating_margin
     from simulator.optimize.sso2_evidence import _gate_margin_payload
 
-    authority = {
-        "code": "wall_saturation_pressure_refused",
-        "authoritative_for_coating": False,
-        "authoritative_for_deposit_mass": False,
-        "wall_saturation_pressure_refused_species": ["Fe"],
-        "wall_saturation_pressure_refusals_by_species": {
-            "Fe": {"reason": "above_source_certified_range"},
-        },
-    }
-    flags = {
-        "code": authority["code"],
-        "authoritative_for_coating": False,
-        "authoritative_for_deposit_mass": False,
-        "wall_saturation_pressure_refused_species": ["Fe"],
-        "wall_saturation_pressure_refusals_by_species": {
-            "Fe": {"reason": "above_source_certified_range"},
-        },
-    }
+    metric = "sso2_pn2_fe_drain_silica"
+    margin = large_coating_margin(200)
+    source_payload = dict(margin.status_payload)
     warning_records = [
-        {
-            "reason": "upstream_hot_wall_refused",
-            "species": "Fe",
-            "segment": "stage_0_to_stage_1",
-            "hour": hour,
-            "authority": authority,
-            "flags": flags,
-        }
-        for hour in range(211)
+        dict(record) for record in source_payload["coating_warning_flags"]
     ]
-    violation_records = [
+    warning_records[0].update(
         {
-            "reason": "positive_upstream_wall_deposit",
-            "species": "Fe",
-            "hour": hour,
-            "deposit_kg_per_campaign": hour + 1,
-            "authority": authority,
-            "flags": flags,
+            "diagnostic_tuple": ("phase-a", "phase-b"),
+            "diagnostic_nan": math.nan,
+            "diagnostic_positive_inf": math.inf,
+            "diagnostic_negative_inf": -math.inf,
         }
-        for hour in range(211)
-    ]
-    status_payload = {
-        "sticking_alpha_authority": authority,
-        "coating_verdict": "violated",
-        "coating_warning_flags": warning_records,
-        "coating_violation_reasons": violation_records,
-        "coating_positive_deposit_tolerance_kg_per_campaign": 1e-12,
-    }
-    margin = GateMargin(
-        gate="coating",
-        feasible=False,
-        margin=-0.25,
-        threshold=ThresholdSpec(
-            id="coating-test",
-            value=0.05,
-            units="fraction",
-            source="engineering_envelope",
-            source_ref="synthetic 211-hour payload",
-        ),
-        observed=0.30,
-        detail="synthetic coating violation",
-        status="warning",
-        authoritative=False,
-        output_status="status_bearing",
-        status_reason="wall authority is non-authoritative",
-        status_payload=status_payload,
     )
-    assert margin.status_payload == status_payload
-    assert margin.status_payload["coating_warning_flags"][0]["authority"] is (
-        margin.status_payload["sticking_alpha_authority"]
+    source_payload["coating_warning_flags"] = warning_records
+    margin = replace(margin, status_payload=source_payload)
+    status_payload = margin.status_payload
+    authority = status_payload["sticking_alpha_authority"]
+    assert len(authority) >= 10_000
+    assert len(status_payload["coating_warning_flags"]) == 200
+    assert len(status_payload["coating_violation_reasons"]) == 200
+    assert all(
+        "authority" not in record and "flags" not in record
+        for field in ("coating_warning_flags", "coating_violation_reasons")
+        for record in status_payload[field]
     )
 
-    metric = "sso2_pn2_fe_drain_silica"
     evidence = _gate_margin_payload(margin)
     objectives = ObjectiveVector(
         (ObjectiveValue(metric, "maximize", 0.5, "score_0_1"),),
         evidence={metric: evidence},
     )
+    stored_margins = _serialize_margins({"coating": margin})
+    stored_objectives = _serialize_objectives(objectives)
+    authority_bytes = len(json.dumps(
+        authority, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8"))
+    bound = 2 * authority_bytes + 400 * 1024
+    assert len(json.dumps(
+        stored_margins, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")) < bound
+    assert len(json.dumps(
+        stored_objectives, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")) < bound
+
     spec = _base_spec(recipe_id="coating-shared-authority-round-trip")
     scored = replace(
         _scored(spec, objectives=objectives, margins={"coating": margin}),
@@ -799,26 +771,42 @@ def test_coating_margin_with_shared_authority_round_trips_full_status_payload(
 
     assert loaded is not None
     restored_margin = loaded.feasibility_margins["coating"]
-    assert restored_margin.status_payload == status_payload
+    expected_status_payload = {
+        **status_payload,
+        "coating_warning_flags": [
+            {
+                **record,
+                **({
+                    "diagnostic_tuple": ["phase-a", "phase-b"],
+                    "diagnostic_nan": "nan",
+                    "diagnostic_positive_inf": "inf",
+                    "diagnostic_negative_inf": "-inf",
+                } if index == 0 else {}),
+            }
+            for index, record in enumerate(status_payload["coating_warning_flags"])
+        ],
+    }
+    assert restored_margin.status_payload == expected_status_payload
     assert [
         record["hour"] for record in restored_margin.status_payload["coating_warning_flags"]
-    ] == list(range(211))
+    ] == list(range(200))
     assert [
         record["hour"] for record in restored_margin.status_payload["coating_violation_reasons"]
-    ] == list(range(211))
-    assert (
-        restored_margin.status_payload["coating_warning_flags"][0]["authority"]
-        is restored_margin.status_payload["coating_warning_flags"][1]["authority"]
-    )
-    assert (
-        restored_margin.status_payload["coating_warning_flags"][0]["flags"]
-        is restored_margin.status_payload["coating_warning_flags"][1]["flags"]
-    )
+    ] == list(range(200))
+    restored_first_warning = restored_margin.status_payload[
+        "coating_warning_flags"
+    ][0]
+    assert restored_first_warning["diagnostic_tuple"] == ["phase-a", "phase-b"]
+    assert restored_first_warning["diagnostic_nan"] == "nan"
+    assert restored_first_warning["diagnostic_positive_inf"] == "inf"
+    assert restored_first_warning["diagnostic_negative_inf"] == "-inf"
     assert loaded.objectives is not None
     assert loaded.objectives.evidence[metric] == evidence
-    assert (
-        loaded.objectives.evidence[metric]["coating_violation_reasons"][0]["authority"]
-        is loaded.objectives.evidence[metric]["coating_violation_reasons"][1]["authority"]
+    restored_objective = loaded.objectives.evidence[metric]
+    assert len(restored_objective["coating_violation_reasons"]) == 200
+    assert all(
+        "authority" not in record and "flags" not in record
+        for record in restored_objective["coating_violation_reasons"]
     )
 
 

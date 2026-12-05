@@ -14,7 +14,6 @@ from simulator.core import PyrolysisSimulator
 from simulator.optimize.physics import (
     GateMargin,
     PhysicsConstraintSet,
-    _coating_record_reference_payload,
 )
 from simulator.optimize.recipe import RecipePatch, RecipeSchema
 from simulator.optimize.sso_r_owner_surface import (
@@ -1108,7 +1107,9 @@ def _gate_margin_payload(margin: GateMargin) -> dict[str, Any]:
         "threshold": _threshold_payload(margin.threshold),
     }
     if margin.gate == "coating":
-        payload.update(_coating_record_reference_payload(margin.status_payload))
+        for key in ("sticking_alpha_authority", "coating_authority_flags"):
+            if key in margin.status_payload:
+                payload[key] = margin.status_payload[key]
         if "coating_verdict" in margin.status_payload:
             payload["coating_verdict"] = margin.status_payload["coating_verdict"]
         if "coating_unavailable_reason" in margin.status_payload:
