@@ -110,62 +110,246 @@ experiments:
       test_slag_composition_mass_percent: {CaO: '42.68', SiO2: '35.57', Al2O3: '15.00', MgO: '6.75'}
       al_in_tin_analysis: ICP-AES
 fidelity_samples:
-  - path: species.Al2O3.observations[zheng_hu_2018_example_1_table1_activity].values
-    value:
-      quantity: activity
-      method_class: model_derived
-      activity: '0.027'
-      X_Al_test_as_published: '0.012'
-      X_Al_reference_as_published: '0.002'
-      X_Al_basis: mole_fraction_of_Al_in_Sn
+  - path: species.Al2O3.observations[zheng_hu_2018_example_1_table1_activity].values.activity
+    value: '0.027'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
     note: Table 1 row 实施例1, activity and measured Sn mole fractions.
-    locator: {page: 5, published_page: 5, pdf_page_index: 4, table: '1', row: 'Example 1', patent_number: CN108344838A}
-  - path: species.Al2O3.observations[zheng_hu_2018_example_2_table1_activity].values
-    value:
-      quantity: activity
-      method_class: model_derived
-      activity: '0.024'
-      X_Al_test_as_published: '0.011'
-      X_Al_reference_as_published: '0.0017'
-      X_Al_basis: mole_fraction_of_Al_in_Sn
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      table: '1'
+      row: Example 1
+      patent_number: CN108344838A
+      source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
+      source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
+      line_range: '119'
+      table_row: 2
+      table_column: 4
+  - path: species.Al2O3.observations[zheng_hu_2018_example_1_table1_activity].values.X_Al_test_as_published
+    value: '0.012'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例1, activity and measured Sn mole fractions.
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      table: '1'
+      row: Example 1
+      patent_number: CN108344838A
+      source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
+      source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
+      line_range: '119'
+      table_row: 2
+      table_column: 2
+  - path: species.Al2O3.observations[zheng_hu_2018_example_1_table1_activity].values.X_Al_reference_as_published
+    value: '0.002'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例1, activity and measured Sn mole fractions.
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      table: '1'
+      row: Example 1
+      patent_number: CN108344838A
+      source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
+      source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
+      line_range: '119'
+      table_row: 2
+      table_column: 3
+  - path: species.Al2O3.observations[zheng_hu_2018_example_2_table1_activity].values.activity
+    value: '0.024'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
     note: Table 1 row 实施例2, activity and measured Sn mole fractions.
-    locator: {page: 5, published_page: 5, pdf_page_index: 4, table: '1', row: 'Example 2', patent_number: CN108344838A}
-  - path: species.Al2O3.observations[zheng_hu_2018_example_3_table1_activity].values
-    value:
-      quantity: activity
-      method_class: model_derived
-      activity: '0.015'
-      X_Al_test_as_published: '0.013'
-      X_Al_reference_as_published: '0.0016'
-      X_Al_basis: mole_fraction_of_Al_in_Sn
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      table: '1'
+      row: Example 2
+      patent_number: CN108344838A
+      source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
+      source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
+      line_range: '119'
+      table_row: 3
+      table_column: 4
+  - path: species.Al2O3.observations[zheng_hu_2018_example_2_table1_activity].values.X_Al_test_as_published
+    value: '0.011'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例2, activity and measured Sn mole fractions.
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      table: '1'
+      row: Example 2
+      patent_number: CN108344838A
+      source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
+      source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
+      line_range: '119'
+      table_row: 3
+      table_column: 2
+  - path: species.Al2O3.observations[zheng_hu_2018_example_2_table1_activity].values.X_Al_reference_as_published
+    value: '0.0017'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例2, activity and measured Sn mole fractions.
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      table: '1'
+      row: Example 2
+      patent_number: CN108344838A
+      source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
+      source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
+      line_range: '119'
+      table_row: 3
+      table_column: 3
+  - path: species.Al2O3.observations[zheng_hu_2018_example_3_table1_activity].values.activity
+    value: '0.015'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
     note: Table 1 row 实施例3, activity and measured Sn mole fractions.
-    locator: {page: 5, published_page: 5, pdf_page_index: 4, table: '1', row: 'Example 3', patent_number: CN108344838A}
-  - path: species.Al2O3.observations[zheng_hu_2018_example_4_table1_activity].values
-    value:
-      quantity: activity
-      method_class: model_derived
-      activity: '0.016'
-      X_Al_test_as_published: '0.015'
-      X_Al_reference_as_published: '0.0019'
-      X_Al_basis: mole_fraction_of_Al_in_Sn
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      table: '1'
+      row: Example 3
+      patent_number: CN108344838A
+      source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
+      source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
+      line_range: '119'
+      table_row: 4
+      table_column: 4
+  - path: species.Al2O3.observations[zheng_hu_2018_example_3_table1_activity].values.X_Al_test_as_published
+    value: '0.013'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例3, activity and measured Sn mole fractions.
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      table: '1'
+      row: Example 3
+      patent_number: CN108344838A
+      source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
+      source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
+      line_range: '119'
+      table_row: 4
+      table_column: 2
+  - path: species.Al2O3.observations[zheng_hu_2018_example_3_table1_activity].values.X_Al_reference_as_published
+    value: '0.0016'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例3, activity and measured Sn mole fractions.
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      table: '1'
+      row: Example 3
+      patent_number: CN108344838A
+      source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
+      source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
+      line_range: '119'
+      table_row: 4
+      table_column: 3
+  - path: species.Al2O3.observations[zheng_hu_2018_example_4_table1_activity].values.activity
+    value: '0.016'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
     note: Table 1 row 实施例4, activity and measured Sn mole fractions.
-    locator: {page: 5, published_page: 5, pdf_page_index: 4, table: '1', row: 'Example 4', patent_number: CN108344838A}
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      table: '1'
+      row: Example 4
+      patent_number: CN108344838A
+      source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
+      source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
+      line_range: '119'
+      table_row: 5
+      table_column: 4
+  - path: species.Al2O3.observations[zheng_hu_2018_example_4_table1_activity].values.X_Al_test_as_published
+    value: '0.015'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例4, activity and measured Sn mole fractions.
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      table: '1'
+      row: Example 4
+      patent_number: CN108344838A
+      source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
+      source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
+      line_range: '119'
+      table_row: 5
+      table_column: 2
+  - path: species.Al2O3.observations[zheng_hu_2018_example_4_table1_activity].values.X_Al_reference_as_published
+    value: '0.0019'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例4, activity and measured Sn mole fractions.
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      table: '1'
+      row: Example 4
+      patent_number: CN108344838A
+      source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
+      source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
+      line_range: '119'
+      table_row: 5
+      table_column: 3
   - path: species.Al2O3.observations[zheng_hu_2018_example_1_table1_activity].T_range_K
     value: [1773.15, 1773.15]
     note: Kelvin conversion from the printed example temperature 1500 °C; not printed in Kelvin.
-    locator: {page: 4, published_page: 4, pdf_page_index: 3, patent_number: CN108344838A, paragraph: '[0026]'}
+    locator:
+      page: 4
+      published_page: 4
+      pdf_page_index: 3
+      patent_number: CN108344838A
+      paragraph: '[0026]'
   - path: species.Al2O3.observations[zheng_hu_2018_example_2_table1_activity].T_range_K
     value: [1793.15, 1793.15]
     note: Kelvin conversion from the printed example temperature 1520 °C; not printed in Kelvin.
-    locator: {page: 4, published_page: 4, pdf_page_index: 3, patent_number: CN108344838A, paragraph: '[0032]'}
+    locator:
+      page: 4
+      published_page: 4
+      pdf_page_index: 3
+      patent_number: CN108344838A
+      paragraph: '[0032]'
   - path: species.Al2O3.observations[zheng_hu_2018_example_3_table1_activity].T_range_K
     value: [1813.15, 1813.15]
     note: Kelvin conversion from the printed example temperature 1540 °C; not printed in Kelvin.
-    locator: {page: 5, published_page: 5, pdf_page_index: 4, patent_number: CN108344838A, paragraph: '[0038]'}
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      patent_number: CN108344838A
+      paragraph: '[0038]'
   - path: species.Al2O3.observations[zheng_hu_2018_example_4_table1_activity].T_range_K
     value: [1873.15, 1873.15]
     note: Kelvin conversion from the printed example temperature 1600 °C; not printed in Kelvin.
-    locator: {page: 5, published_page: 5, pdf_page_index: 4, patent_number: CN108344838A, paragraph: '[0044]'}
+    locator:
+      page: 5
+      published_page: 5
+      pdf_page_index: 4
+      patent_number: CN108344838A
+      paragraph: '[0044]'
 species:
   Al2O3:
     observations:
