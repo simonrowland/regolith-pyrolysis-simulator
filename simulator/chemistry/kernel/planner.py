@@ -672,7 +672,9 @@ class ChemistryKernel:
             failed_provider_attempt_is_environment,
             gate_curve_provider_diagnostic_reasons,
             gate_curve_provider_has_terminal_input,
+            gate_curve_provider_timeout_reason,
         )
+        from simulator.gate_engine import _GateEngineEnvironmentRefusal
 
         attempts = []
         order = self._registry.gate_provider_order
@@ -697,6 +699,15 @@ class ChemistryKernel:
             if primary_result is None:
                 primary_result = result
             diagnostic = dict(result.diagnostic or {})
+            timeout_reason = gate_curve_provider_timeout_reason(diagnostic)
+            if timeout_reason is not None:
+                raise _GateEngineEnvironmentRefusal(
+                    provider.capability_profile().provider_id,
+                    attempt_count=int(diagnostic.get('attempt_count', 1)),
+                    cpu_seconds_consumed=float(
+                        diagnostic.get('cpu_seconds_consumed', 0.0)
+                    ),
+                )
             if result.status == 'ok':
                 break
             reasons = gate_curve_provider_diagnostic_reasons(diagnostic)

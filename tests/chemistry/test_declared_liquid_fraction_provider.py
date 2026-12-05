@@ -463,7 +463,7 @@ def test_runner_reports_typed_startup_missing_input(monkeypatch):
     }
 
 
-@pytest.mark.parametrize('reason', ['engine_not_converged', 'engine_worker_timeout'])
+@pytest.mark.parametrize('reason', ['engine_not_converged'])
 @pytest.mark.parametrize('status', ['unavailable', 'not_converged', 'out_of_domain'])
 def test_projected_solve_status_survives_actual_adapter_wrapping(
     monkeypatch, status, reason, vapor_pressure_data, feedstocks_data, setpoints_data,
@@ -530,11 +530,7 @@ def test_projected_solve_status_survives_actual_adapter_wrapping(
                 ]['projected_liquidus_diagnostics']
                 assert projected_failure['backend_status_reason'] == reason
                 assert held_failure['backend_status_reason'] == reason
-                if reason == 'engine_worker_timeout':
-                    assert notice['backend_failure_disposition'] == 'environment'
-                    assert sim._freeze_gate_provider_outcome is GateCurveProviderOutcome.FAILED
-                else:
-                    assert notice['outcome'] == 'numerical_failure'
+                assert notice['outcome'] == 'numerical_failure'
                 assert sim._freeze_gate_liquid_fraction_cache is None
                 assert sim._freeze_gate_liquid_fraction_curve_memo == {}
                 assert shared_cache == {}
@@ -742,19 +738,14 @@ def test_wrapped_diagnostic_distinguishes_numerical_and_environment_failure(
 
 
 @pytest.mark.parametrize('mode', ['reason', 'exception', 'backend_exception', 'aggregate_budget'])
-@pytest.mark.parametrize('recover', [False, True])
-def test_timeout_retries_same_declared_gate_once(
-    monkeypatch, mode, recover, vapor_pressure_data, feedstocks_data, setpoints_data,
+def test_exhausted_gate_timeout_stops_without_provider_retry(
+    monkeypatch, mode, vapor_pressure_data, feedstocks_data, setpoints_data,
 ):
     sim = _sim('magemin', vapor_pressure_data, feedstocks_data, setpoints_data)
     calls = []
 
     def dispatch(intent, **kwargs):
         calls.append((intent, kwargs))
-        if recover and len(calls) == 2:
-            return SimpleNamespace(status='ok', diagnostic={
-                'solidus_T_C': 1000.0, 'liquidus_T_C': 1300.0,
-            })
         if mode == 'exception':
             raise EngineWorkerTimeout('magemin', 15.0, phase='liquidus')
         return SimpleNamespace(status='out_of_domain', diagnostic={
@@ -773,26 +764,22 @@ def test_timeout_retries_same_declared_gate_once(
         })
 
     monkeypatch.setattr(sim, '_dispatch_only', dispatch)
-    if recover:
-        assert sim._freeze_gate_curve()['source'] == 'gate_liquid_fraction'
-    else:
-        curve = sim._freeze_gate_curve()
-        notice = curve['gate_provider_refusal']
-        assert curve['source'] == 'kress91_liquid_calibration_floor'
-        assert notice['provider'] == 'magemin'
-        assert notice['backend_failure_disposition'] == 'environment'
-        assert notice['authority'] == 'extrapolated (lower-rung)'
-        assert sim._freeze_gate_liquid_fraction_cache is None
-        assert sim._freeze_gate_liquid_fraction_curve_memo == {}
-    assert len(calls) == 2
-    assert calls[0] == calls[1]
+    before = sim.atom_ledger.mol_by_account()
+    with pytest.raises(EvaporationFluxRefusal) as caught:
+        sim._melt_redox_liquidus_gate_curve()
+    assert caught.value.reason == 'gate_engine_environment_refusal'
+    assert caught.value.diagnostic['disposition'] == 'environment'
+    assert len(calls) == 1
+    assert sim._freeze_gate_liquid_fraction_cache is None
+    assert sim._freeze_gate_liquid_fraction_curve_memo == {}
+    assert sim.atom_ledger.mol_by_account() == before
 
 
 @pytest.mark.parametrize('failure', [
     LiquidusSampleError('not_converged', (), {'reason': 'aggregate_budget_exceeded'}),
     EngineWorkerTimeout('magemin', 15.0, phase='liquidus'),
 ])
-def test_first_call_gate_exception_uses_flagged_calibration_floor(
+def test_first_call_gate_timeout_stops_before_calibration_floor(
     monkeypatch, failure, vapor_pressure_data, feedstocks_data, setpoints_data,
 ):
     sim = _sim('magemin', vapor_pressure_data, feedstocks_data, setpoints_data)
@@ -800,10 +787,10 @@ def test_first_call_gate_exception_uses_flagged_calibration_floor(
         raise failure
     monkeypatch.setattr(sim, '_dispatch_only', fail)
     before = sim.atom_ledger.mol_by_account()
-    floor = KRESS91_LIQUID_CALIBRATION_MIN_T_C
-    assert sim._melt_redox_liquid_fraction_factor(floor + 1.0 + 273.15) == 1.0
-    notice = sim._melt_redox_liquidus_gate_curve()['gate_provider_refusal']
-    assert notice['authority'] == 'extrapolated (lower-rung)'
+    with pytest.raises(EvaporationFluxRefusal) as caught:
+        sim._melt_redox_liquidus_gate_curve()
+    assert caught.value.reason == 'gate_engine_environment_refusal'
+    assert caught.value.diagnostic['disposition'] == 'environment'
     assert sim.atom_ledger.mol_by_account() == before
 
 
@@ -907,6 +894,23 @@ def test_declared_gate_holds_or_uses_first_call_floor_and_retries_next_hour(
     sim.melt.hour = 7
     sim.melt.temperature_C = 1500.0
     timed_out = failure.endswith('timeout')
+    if timed_out and not prior_good:
+        store = PT0DeterminismStore('capture')
+        sim.configure_pt0_determinism_store(store)
+        before = sim.atom_ledger.mol_by_account()
+        with pytest.raises(EvaporationFluxRefusal) as caught:
+            sim._melt_redox_liquidus_gate_curve()
+        assert caught.value.reason == 'gate_engine_environment_refusal'
+        assert caught.value.diagnostic['disposition'] == 'environment'
+        assert caught.value.diagnostic['attempt_count'] == 1
+        assert sim._freeze_gate_last_good_curve is None
+        assert sim._freeze_gate_liquid_fraction_cache is None
+        assert sim._freeze_gate_liquid_fraction_curve_memo == {}
+        assert shared == {}
+        assert store.capture_sequence == []
+        assert sim.atom_ledger.mol_by_account() == before
+        assert len(calls) == 1
+        return
     if not prior_good:
         store = PT0DeterminismStore('capture')
         sim.configure_pt0_determinism_store(store)
@@ -1003,6 +1007,19 @@ def test_declared_gate_holds_or_uses_first_call_floor_and_retries_next_hour(
     composition.update(SiO2=40.0, MgO=60.0)
     store = PT0DeterminismStore('capture')
     sim.configure_pt0_determinism_store(store)
+    if timed_out:
+        last_good = deepcopy(sim._freeze_gate_last_good_curve)
+        before = sim.atom_ledger.mol_by_account()
+        with pytest.raises(EvaporationFluxRefusal) as caught:
+            sim._melt_redox_liquidus_gate_curve()
+        assert caught.value.reason == 'gate_engine_environment_refusal'
+        assert caught.value.diagnostic['disposition'] == 'environment'
+        assert caught.value.diagnostic['attempt_count'] == 1
+        assert sim._freeze_gate_last_good_curve == last_good
+        assert sim.atom_ledger.mol_by_account() == before
+        assert len(calls) == 2
+        assert store.capture_sequence == []
+        return
     held = sim._melt_redox_liquidus_gate_curve()
     notice = held['gate_provider_refusal']
     assert {

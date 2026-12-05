@@ -25,7 +25,7 @@ import time
 import types
 import warnings
 import copy
-from concurrent.futures import Future, TimeoutError as FutureTimeoutError
+from concurrent.futures import Future
 from dataclasses import replace
 from pathlib import Path
 
@@ -64,7 +64,8 @@ from simulator.fe_redox import (
 from simulator.melt_backend.magemin import (
     COMPOSITION_PROJECTED,
     MAGEMIN_MODE_VECTOR_MASS_DEFICIT,
-    MAGEMIN_WARM_CALL_TIMEOUT_S,
+    MAGEMIN_WARM_CALL_CPU_BUDGET_S,
+    MAGEMIN_WARM_CALL_WATCHDOG_S,
     MAGEMinBackend,
     _magemin_subprocess_env,
     _magemin_subprocess_slot,
@@ -354,6 +355,15 @@ def _make_pooled_subprocess_backend(exception):
 def test_magemin_unfinished_pool_future_is_timed_out_and_aborted(
     monkeypatch, database, capture_error, nonfinite_projection,
 ):
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    monkeypatch.setattr(magemin_module, 'MAGEMIN_WARM_CALL_WATCHDOG_S', 0.001)
+    monkeypatch.setattr(
+        engine_pool.WarmEngineWorker,
+        '_caller_future_timeout_s',
+        staticmethod(lambda *_args, **_kwargs: 0.001),
+    )
+
     class RunningFuture(Future):
         cancel_attempted = False
 
@@ -391,8 +401,8 @@ def test_magemin_unfinished_pool_future_is_timed_out_and_aborted(
             fail_diagnostic_capture,
         )
     backend._config = {
-        'warm_call_timeout_s': 0.05,
-        'worker_startup_timeout_s': 0.05,
+        'warm_call_timeout_s': 0.0001,
+        'worker_startup_timeout_s': 0.0001,
     }
     pool = PendingPool()
     _attach_fake_magemin_worker(pool, backend)
@@ -430,12 +440,12 @@ def test_magemin_unfinished_pool_future_is_timed_out_and_aborted(
             'MAGEMin waited forever on its pool future'
         )
         assert len(outcomes) == 1
-        assert isinstance(outcomes[0], EngineWorkerTimeout)
-        assert outcomes[0].phase == 'job'
-        assert outcomes[0].timeout_s == pytest.approx(2.5)
+        assert isinstance(outcomes[0], _GateEngineEnvironmentRefusal)
+        assert outcomes[0].attempt_count == 3
+        assert outcomes[0].cpu_seconds_consumed >= 0.0
         assert pending.cancel_attempted
         assert pending.running()
-        assert pool.abort_calls == 1
+        assert pool.abort_calls == 3
         assert pool.diagnostic_detail is not None
         assert len(pool.diagnostic_detail) <= 8192
         diagnostic = json.loads(pool.diagnostic_detail)
@@ -487,9 +497,17 @@ def test_magemin_timeout_kills_and_reaps_a_hung_worker(
     monkeypatch,
     failure_kind,
 ):
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    monkeypatch.setattr(magemin_module, 'MAGEMIN_WARM_CALL_WATCHDOG_S', 0.02)
+    monkeypatch.setattr(
+        engine_pool.WarmEngineWorker,
+        '_caller_future_timeout_s',
+        staticmethod(lambda *_args, **_kwargs: 0.5),
+    )
     diagnostic_log_path = tmp_path / 'magemin-diagnostics-0.log'
     worker_config = {
-        'warm_call_timeout_s': 0.05,
+        'warm_call_timeout_s': 0.002,
         'worker_startup_timeout_s': 2.0,
     }
     pool = engine_pool.EngineWorkerPool(
@@ -556,41 +574,21 @@ def test_magemin_timeout_kills_and_reaps_a_hung_worker(
         waiter.join(timeout=6.0)
         assert not waiter.is_alive(), 'MAGEMin did not bound its pool future'
         assert len(outcomes) == 1
-        assert isinstance(outcomes[0], EngineWorkerTimeout)
-        assert outcomes[0].phase == 'job'
-        assert outcomes[0].timeout_s == pytest.approx(4.45)
-        assert outcomes[0].diagnostic_detail
-        assert outcomes[0].diagnostic_detail in str(outcomes[0])
-        timeout_text = str(outcomes[0])
-        for field in (
-            'composition_mol',
-            'SiO2',
-            'MgO',
-            'projected_bulk',
-            'oxide_names',
-            'temperature_C',
-            'pressure_bar',
-            'fO2_log',
-            'buffer',
-            'buffer_n',
-            'database',
-            'argv',
-        ):
-            assert field in timeout_text
+        assert isinstance(outcomes[0], _GateEngineEnvironmentRefusal)
+        assert outcomes[0].attempt_count == 3
+        assert outcomes[0].diagnostics['disposition'] == 'environment'
+        assert outcomes[0].cpu_seconds_consumed >= 0.0
         if failure_kind == 'capture-error':
-            assert json.loads(outcomes[0].diagnostic_detail)[
-                'diagnostic_capture_error'
-            ] == 'RuntimeError'
             diagnostic_log = diagnostic_log_path.read_text(encoding='utf-8')
-            assert outcomes[0].diagnostic_detail in diagnostic_log
+            records = [json.loads(line) for line in diagnostic_log.splitlines()]
+            assert len(records) == 3
+            assert all(
+                record['diagnostic_capture_error'] == 'RuntimeError'
+                for record in records
+            )
         else:
-            for arg in (
-                '--Temp=1200.000000',
-                '--Pres=0.001000',
-                '--db=ig',
-            ):
-                assert arg in timeout_text
-        assert time.monotonic() - started_at < 5.5
+            assert not diagnostic_log_path.exists()
+        assert time.monotonic() - started_at < 6.0
         assert worker.process is None
         with pytest.raises(ProcessLookupError):
             os.kill(worker_pid, 0)
@@ -601,10 +599,13 @@ def test_magemin_timeout_kills_and_reaps_a_hung_worker(
 
 @pytest.mark.cpu_budget(20)
 @pytest.mark.timeout(20)
-def test_magemin_unmodified_worker_timeout_captures_request(tmp_path):
+def test_magemin_unmodified_worker_timeout_retries_then_stops(tmp_path, monkeypatch):
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    monkeypatch.setattr(magemin_module, 'MAGEMIN_WARM_CALL_WATCHDOG_S', 0.02)
     diagnostic_log_path = tmp_path / 'magemin-diagnostics-0.log'
     worker_config = {
-        'warm_call_timeout_s': 0.05,
+        'warm_call_timeout_s': 0.002,
         'worker_startup_timeout_s': 2.0,
     }
     pool = engine_pool.EngineWorkerPool(
@@ -614,7 +615,7 @@ def test_magemin_unmodified_worker_timeout_captures_request(tmp_path):
             bootstrap_args=('/fake/MAGEMin', 'ig', worker_config),
             handler=_handle_sleeping_magemin_request,
             startup_timeout_s=2.0,
-            call_timeout_s=0.05,
+            call_timeout_s=0.02,
             diagnostic_log_path=diagnostic_log_path,
         ),
         size=1,
@@ -642,28 +643,13 @@ def test_magemin_unmodified_worker_timeout_captures_request(tmp_path):
     waiter = threading.Thread(target=call, daemon=True)
     waiter.start()
     try:
-        waiter.join(timeout=3.0)
+        waiter.join(timeout=6.0)
         assert not waiter.is_alive(), 'worker timeout did not complete the future'
         assert len(outcomes) == 1
-        timeout = outcomes[0]
-        assert isinstance(timeout, EngineWorkerTimeout)
-        assert timeout.worker_name == 'fake MAGEMin slot 0'
-        assert timeout.timeout_s == pytest.approx(0.05)
-        assert timeout.phase == 'job'
-        assert timeout.diagnostic_detail in str(timeout)
-        diagnostic = json.loads(timeout.diagnostic_detail)
-        assert diagnostic['composition_mol']
-        assert diagnostic['composition_wt_pct']
-        assert diagnostic['projected_bulk_vector_wt_pct']
-        assert diagnostic['oxide_names']
-        assert diagnostic['temperature_C'] == 1200.0
-        assert diagnostic['pressure_bar'] == 1.0
-        assert diagnostic['fO2_log'] == -8.0
-        assert diagnostic['buffer'] == 'qfm'
-        assert diagnostic['database'] == 'ig'
-        assert '--Temp=1200.000000' in diagnostic['argv']
-        assert len(timeout.diagnostic_detail) <= 8192
-
+        refusal = outcomes[0]
+        assert isinstance(refusal, _GateEngineEnvironmentRefusal)
+        assert refusal.attempt_count == 3
+        assert refusal.cpu_seconds_consumed >= 0.0
         json_records = [
             json.loads(line)
             for line in diagnostic_log_path.read_text(
@@ -671,7 +657,19 @@ def test_magemin_unmodified_worker_timeout_captures_request(tmp_path):
             ).splitlines()
             if line.lstrip().startswith('{')
         ]
-        assert json_records == [diagnostic]
+        assert len(json_records) == 3
+        for diagnostic in json_records:
+            assert diagnostic['composition_mol']
+            assert diagnostic['composition_wt_pct']
+            assert diagnostic['projected_bulk_vector_wt_pct']
+            assert diagnostic['oxide_names']
+            assert diagnostic['temperature_C'] == 1200.0
+            assert diagnostic['pressure_bar'] == 1.0
+            assert diagnostic['fO2_log'] == -8.0
+            assert diagnostic['buffer'] == 'qfm'
+            assert diagnostic['database'] == 'ig'
+            assert '--Temp=1200.000000' in diagnostic['argv']
+            assert len(json.dumps(diagnostic)) <= 8192
         assert worker.process is None
         with pytest.raises(ProcessLookupError):
             os.kill(worker_pid, 0)
@@ -717,9 +715,10 @@ def test_successful_magemin_worker_call_writes_no_timeout_record(tmp_path):
 
 @pytest.mark.cpu_budget(20)
 @pytest.mark.timeout(20)
-def test_magemin_blocked_send_timeout_reaps_and_restarts_worker_slot():
+def test_magemin_blocked_send_watchdog_retries_on_fresh_worker(monkeypatch):
+    monkeypatch.setattr(magemin_module, 'MAGEMIN_WARM_CALL_WATCHDOG_S', 0.02)
     worker_config = {
-        'warm_call_timeout_s': 0.05,
+        'warm_call_timeout_s': 0.002,
         'worker_startup_timeout_s': 2.0,
     }
     pool = engine_pool.EngineWorkerPool(
@@ -776,18 +775,19 @@ def test_magemin_blocked_send_timeout_reaps_and_restarts_worker_slot():
     pool.submit = capture_submit
     caller_finished = threading.Event()
     caller_outcomes = []
+    caller_results = []
     caller_elapsed = []
 
     def call_magemin():
         started_at = time.monotonic()
         try:
-            backend._call_magemin(
+            caller_results.append(backend._call_magemin(
                 projection,
                 temperature_C=1200.0,
                 pressure_bar=1.0,
                 fO2_log=-8.0,
                 composition_mol={'SiO2': 0.5, 'MgO': 0.25},
-            )
+            ))
         except BaseException as exc:
             caller_outcomes.append(exc)
         finally:
@@ -798,24 +798,22 @@ def test_magemin_blocked_send_timeout_reaps_and_restarts_worker_slot():
     caller.start()
     try:
         assert send_entered.wait(timeout=5.0)
-        # The MAGEMin future wait is 4.45 s for these configured budgets;
-        # the remaining margin covers the worker kill and reap joins.
         assert caller_finished.wait(timeout=7.0), (
-            'caller did not return after aborting the blocked send'
+            'caller did not retry after aborting the blocked send'
         )
         assert caller_elapsed[0] < 7.0
-        assert len(caller_outcomes) == 1
-        assert isinstance(caller_outcomes[0], EngineWorkerTimeout)
-        assert caller_outcomes[0].timeout_s == pytest.approx(4.45)
-        # The consumer publishes the send failure after the caller's abort
-        # returns; this is a hang guard, not a latency assertion.
+        assert caller_outcomes == []
+        assert len(caller_results) == 1
+        assert len(submitted) == 2
         with pytest.raises(EngineWorkerDied) as send_failure:
             submitted[0].result(timeout=_RENDEZVOUS_TIMEOUT_S)
         assert send_failure.value.phase == 'call'
+        assert submitted[1].result(timeout=_RENDEZVOUS_TIMEOUT_S) is None
         assert send_unblocked.is_set()
-        assert worker.process is None
         with pytest.raises(ProcessLookupError):
             os.kill(worker_pid, 0)
+        assert worker.process is not None
+        assert worker.process.pid != worker_pid
 
         next_future = pool.submit({'request_id': 'slot-reused'}, timeout_s=2.0)
         assert next_future.result(timeout=5.0) == 'slot-reused'
@@ -949,12 +947,15 @@ def test_magemin_reinitialize_closes_existing_warm_pool(monkeypatch):
     assert backend._subprocess_pool is None
 
 
-def test_magemin_runtime_pool_uses_right_sized_warm_timeout(monkeypatch, request):
+def test_magemin_runtime_pool_separates_cpu_budget_from_watchdog(monkeypatch, request):
     import simulator.melt_backend.magemin as magemin_module
 
     submitted = {}
 
     class FakeFuture:
+        def done(self):
+            return True
+
         def result(self, timeout=None):
             submitted['result_timeout_s'] = timeout
             return {'phases': {'liq': {'mass_kg': 1.0}}}
@@ -988,21 +989,20 @@ def test_magemin_runtime_pool_uses_right_sized_warm_timeout(monkeypatch, request
     assert backend.initialize({}) is True
     assert backend._subprocess_pool.size == 1
     assert backend._subprocess_pool.workers[0].call_timeout_s == pytest.approx(
-        MAGEMIN_WARM_CALL_TIMEOUT_S
+        MAGEMIN_WARM_CALL_WATCHDOG_S
     )
+    assert MAGEMIN_WARM_CALL_WATCHDOG_S >= 10 * MAGEMIN_WARM_CALL_CPU_BUDGET_S
 
     projection = backend._build_db_bulk_projection({
         'SiO2': 60.0,
         'MgO': 40.0,
     })
     assert backend._call_magemin(projection, 1200.0, 1.0, -8.0)
-    assert submitted['timeout_s'] == pytest.approx(MAGEMIN_WARM_CALL_TIMEOUT_S)
+    assert submitted['timeout_s'] == pytest.approx(MAGEMIN_WARM_CALL_WATCHDOG_S)
     assert submitted['request']['call_timeout_s'] == pytest.approx(
-        MAGEMIN_WARM_CALL_TIMEOUT_S + 0.5
+        MAGEMIN_WARM_CALL_CPU_BUDGET_S
     )
-    assert submitted['result_timeout_s'] == pytest.approx(
-        47.4
-    )
+    assert submitted['result_timeout_s'] is None
     assert backend._call_magemin(
         projection,
         1200.0,
@@ -1010,78 +1010,16 @@ def test_magemin_runtime_pool_uses_right_sized_warm_timeout(monkeypatch, request
         -8.0,
         call_timeout_s=20.0,
     )
-    assert submitted['result_timeout_s'] == pytest.approx(20.0)
+    assert submitted['result_timeout_s'] is None
 
 
-@pytest.mark.parametrize(
-    ('completion_s', 'should_timeout'),
-    [
-        pytest.param(45.97, False, id='legal-spawn-startup-solve'),
-        pytest.param(47.45, True, id='one-poll-tick-past-envelope'),
-    ],
-)
-def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
-    completion_s,
-    should_timeout,
-):
-    class ScheduledFuture:
-        def __init__(self):
-            self.timeout_s = None
-            self.cancelled = False
+def test_magemin_cold_start_envelope_covers_watchdog_and_worker_startup():
+    envelope_s = engine_pool.WarmEngineWorker._caller_future_timeout_s(
+        MAGEMIN_WARM_CALL_WATCHDOG_S,
+        30.0,
+    )
 
-        def result(self, timeout=None):
-            self.timeout_s = timeout
-            if completion_s > timeout:
-                raise FutureTimeoutError()
-            return {'phases': {'liq': {'mass_kg': 1.0}}}
-
-        def cancel(self):
-            self.cancelled = True
-            return False
-
-    class ScheduledPool:
-        def __init__(self):
-            self.future = ScheduledFuture()
-            self.abort_detail = None
-
-        def submit(self, *_args, **_kwargs):
-            return self.future
-
-        def _abort_request(self, _future, *, diagnostic_detail=None):
-            self.abort_detail = diagnostic_detail
-            return False
-
-    pool = ScheduledPool()
-    backend = _make_pooled_subprocess_backend(None)
-    backend._config = {
-        'warm_call_timeout_s': 15.0,
-        'worker_startup_timeout_s': 30.0,
-    }
-    _attach_fake_magemin_worker(pool, backend)
-    backend._subprocess_pool = pool
-    projection = backend._build_db_bulk_projection({'SiO2': 60.0, 'MgO': 40.0})
-
-    if should_timeout:
-        with pytest.raises(EngineWorkerTimeout) as caught:
-            backend._call_magemin(
-                projection,
-                temperature_C=1200.0,
-                pressure_bar=1.0,
-                fO2_log=-8.0,
-            )
-        assert caught.value.timeout_s == pytest.approx(47.4)
-        assert pool.future.cancelled
-        assert pool.abort_detail is not None
-    else:
-        assert backend._call_magemin(
-            projection,
-            temperature_C=1200.0,
-            pressure_bar=1.0,
-            fO2_log=-8.0,
-        ) == {'phases': {'liq': {'mass_kg': 1.0}}}
-        assert completion_s == pytest.approx(0.99 + 29.99 + 14.99)
-
-    assert pool.future.timeout_s == pytest.approx(47.4)
+    assert envelope_s > MAGEMIN_WARM_CALL_WATCHDOG_S + 30.0
 
 
 @pytest.mark.parametrize(
@@ -1116,6 +1054,8 @@ def test_magemin_initialize_rejects_invalid_worker_startup_timeout(
 
 
 def test_magemin_equilibrate_surfaces_typed_hang_without_disabling_backend():
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
     timeout = EngineWorkerTimeout(
         'MAGEMin slot 0',
         2.0,
@@ -1124,17 +1064,15 @@ def test_magemin_equilibrate_surfaces_typed_hang_without_disabling_backend():
     )
     backend = _make_pooled_subprocess_backend(timeout)
 
-    with pytest.raises(EngineWorkerTimeout) as raised:
+    with pytest.raises(_GateEngineEnvironmentRefusal) as raised:
         backend.equilibrate(
             1200.0,
             composition_mol={'SiO2': 1.0, 'MgO': 1.0},
         )
 
-    assert raised.value is timeout
-    assert raised.value.worker_name == 'MAGEMin slot 0'
-    assert raised.value.timeout_s == 2.0
-    assert raised.value.phase == 'job'
-    assert raised.value.failed_slots == (0,)
+    assert raised.value.engine == 'magemin'
+    assert raised.value.attempt_count == 3
+    assert raised.value.diagnostics['disposition'] == 'environment'
     assert backend.is_available() is True
 
 
@@ -4315,6 +4253,8 @@ def test_magemin_live_liquidus_finder_lunar_mare_low_ti_sane(request):
     part 1, sample 12009. This feedstock is only an Apollo 12/15 low-Ti soil
     analog, so the test checks a sane bracket rather than a forced retune.
     """
+    from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
+
     backend = MAGEMinBackend()
     request.addfinalizer(backend.close)
     with warnings.catch_warnings():
@@ -4335,15 +4275,20 @@ def test_magemin_live_liquidus_finder_lunar_mare_low_ti_sane(request):
         "Cr2O3": 0.35,
     }
 
-    result = backend.find_liquidus_solidus(
-        composition_kg=lunar_mare_low_ti_wt_pct,
-        fO2_log=-9.0,
-        pressure_bar=1.0,
-        min_T_C=800.0,
-        max_T_C=1500.0,
-        scan_step_C=100.0,
-        tolerance_C=2.0,
-    )
+    try:
+        result = backend.find_liquidus_solidus(
+            composition_kg=lunar_mare_low_ti_wt_pct,
+            fO2_log=-9.0,
+            pressure_bar=1.0,
+            min_T_C=800.0,
+            max_T_C=1500.0,
+            scan_step_C=100.0,
+            tolerance_C=2.0,
+        )
+    except Exception as exc:
+        deterministic_gate_payload(exc)
+        raise
+    deterministic_gate_payload(result)
 
     assert result.status == "ok", result.warnings
     assert 900.0 <= result.solidus_T_C <= 1100.0

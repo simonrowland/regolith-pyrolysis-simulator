@@ -94,6 +94,7 @@ def test_route_totals_measure_only_returned_allocation(route_totals):
 
 def assert_pin(name, actual, tmp_path, runner_output=None):
     if runner_output is not None:
+        deterministic_gate_payload(runner_output)
         assert runner_output.get("status") == "ok", (
             "runner output must complete successfully before pinning its "
             f"digest; status={runner_output.get('status')!r}, "
@@ -268,6 +269,10 @@ _ENVIRONMENT_HOLD_MESSAGE = (
     "environment: gate_provider_refusal records a load timeout "
     "(disposition=environment); the held-last-good curve is not a golden mismatch"
 )
+_ENVIRONMENT_STOP_MESSAGE = (
+    "environment: freeze-gate engine stopped after its watchdog; "
+    "refusing to compare that pin"
+)
 
 
 def _refusal_is_environment_hold(refusal: Mapping) -> bool:
@@ -297,6 +302,24 @@ def _refuse_environment_gate_hold(value) -> None:
             refusal = node.get("gate_provider_refusal")
             if isinstance(refusal, Mapping) and _refusal_is_environment_hold(refusal):
                 raise AssertionError(_ENVIRONMENT_HOLD_MESSAGE)
+            failure_reason = " ".join(
+                str(node.get(key) or "")
+                for key in ("reason", "error_message", "failure_reason")
+            ).lower()
+            if any(token in failure_reason for token in (
+                "gate_engine_environment_refusal",
+                "gate_engine_watchdog_exhausted",
+            )) or (
+                node.get("disposition") == "environment"
+                and any(token in failure_reason for token in (
+                    "gate_engine", "engine_worker_timeout",
+                ))
+            ):
+                raise AssertionError(_ENVIRONMENT_STOP_MESSAGE)
+            for key in ("failure_exception", "exception", "diagnostic"):
+                child = node.get(key, _MISSING)
+                if child is not _MISSING:
+                    walk(child)
             for item in node.values():
                 walk(item)
             return
@@ -304,7 +327,15 @@ def _refuse_environment_gate_hold(value) -> None:
             for item in node:
                 walk(item)
             return
-        for name in ("record", "snapshots", "liquid_fraction_gate"):
+        diagnostic = getattr(node, "diagnostic", _MISSING)
+        if diagnostic is not _MISSING:
+            walk(diagnostic)
+        diagnostics = getattr(node, "diagnostics", _MISSING)
+        if diagnostics is not _MISSING:
+            walk(diagnostics)
+        for name in (
+            "record", "snapshots", "liquid_fraction_gate", "failure_exception",
+        ):
             child = getattr(node, name, _MISSING)
             if child is not _MISSING:
                 walk(child)
@@ -315,12 +346,33 @@ def _refuse_environment_gate_hold(value) -> None:
 def deterministic_gate_payload(value):
     """Gate payload a golden or digest compares.
 
-    Load-timeout attempts stay in the production payload and are omitted here.
-    A held-last-good curve refuses before that compare.
+    Environment attempts stay in the production payload and are omitted here.
+    A held curve or terminal watchdog refusal stops before that compare.
     """
 
     _refuse_environment_gate_hold(value)
     return _without_environment_attempts(value)
+
+
+def test_terminal_gate_environment_stop_refuses_before_pin_comparison():
+    from types import SimpleNamespace
+
+    value = SimpleNamespace(
+        failure_exception=SimpleNamespace(diagnostic={
+            "reason": "gate_engine_watchdog_exhausted",
+            "disposition": "environment",
+            "attempt_count": 3,
+            "cpu_seconds_consumed": 0.4,
+        }),
+    )
+    with pytest.raises(AssertionError, match="freeze-gate engine stopped"):
+        deterministic_gate_payload(value)
+
+    with pytest.raises(AssertionError, match="freeze-gate engine stopped"):
+        deterministic_gate_payload({
+            "status": "failed",
+            "reason": "backend failure: gate_engine_environment_refusal",
+        })
 
 
 def _planner_attempt(diagnostic, provider="magemin-shadow"):
