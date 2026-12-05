@@ -5,6 +5,7 @@ from dataclasses import replace
 import builtins
 import errno
 import multiprocessing.process
+import signal
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -27,6 +28,7 @@ from simulator.melt_backend.base import EquilibriumResult
 from simulator.melt_backend.magemin import MAGEMinBackend
 import simulator.melt_backend.magemin as magemin_module
 from simulator.melt_backend.magemin import (
+    MAGEMIN_WARM_CALL_WATCHDOG_S,
     _bootstrap_magemin_subprocess_worker,
     _handle_magemin_subprocess_request,
 )
@@ -125,6 +127,124 @@ def _warm_magemin_launch_failure_pool(backend, exception_name):
         )
 
     return EngineWorkerPool(worker_factory, size=1)
+
+
+def _bootstrap_magemin_signal_worker(
+    binary_path, database, config, signal_number,
+):
+    backend, ready = _bootstrap_magemin_subprocess_worker(
+        binary_path, database, config,
+    )
+    return (backend, int(signal_number)), ready
+
+
+def _fake_signal_exit_process(signal_number, usage):
+    class SignalExitProcess:
+        pid = 991338
+        returncode = -int(signal_number)
+
+        def communicate(self, timeout=None):
+            usage['cpu_seconds'] += 0.125
+            return '', 'injected signal exit'
+
+        def kill(self):
+            self.returncode = -signal.SIGKILL
+
+    return SignalExitProcess()
+
+
+def _handle_magemin_signal_request(resource, request, errlog):
+    backend, signal_number = resource
+    original_popen = magemin_module.subprocess.Popen
+    original_getrusage = magemin_module.resource.getrusage
+    usage = {'cpu_seconds': 0.0}
+
+    def fake_getrusage(_who):
+        return SimpleNamespace(ru_utime=usage['cpu_seconds'], ru_stime=0.0)
+
+    def fake_popen(*_args, **_kwargs):
+        return _fake_signal_exit_process(signal_number, usage)
+
+    magemin_module.subprocess.Popen = fake_popen
+    magemin_module.resource.getrusage = fake_getrusage
+    try:
+        return _handle_magemin_subprocess_request(backend, request, errlog)
+    finally:
+        magemin_module.subprocess.Popen = original_popen
+        magemin_module.resource.getrusage = original_getrusage
+
+
+def _warm_magemin_signal_pool(backend, signal_number):
+    def worker_factory(index):
+        return WarmEngineWorker(
+            name=f'MAGEMin injected signal slot {index}',
+            bootstrap=_bootstrap_magemin_signal_worker,
+            handler=_handle_magemin_signal_request,
+            bootstrap_args=(
+                str(backend._binary_path),
+                backend._database,
+                backend._config,
+                int(signal_number),
+            ),
+            startup_timeout_s=30.0,
+            call_timeout_s=MAGEMIN_WARM_CALL_WATCHDOG_S,
+        )
+
+    return EngineWorkerPool(worker_factory, size=1)
+
+
+def _prepare_magemin_signal_gate(
+    monkeypatch, tmp_path, signal_number, execution_mode,
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _sim(
+        'magemin', vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    sim._register_freeze_gate_liquid_fraction_providers()
+    provider = sim._chem_registry.fallback_for(
+        ChemistryIntent.GATE_LIQUID_FRACTION,
+    )
+    monkeypatch.setattr(
+        MAGEMinBackend, '_locate_binary',
+        staticmethod(lambda _explicit: Path('/fake/MAGEMin')),
+    )
+    monkeypatch.setattr(
+        MAGEMinBackend, '_import_magemin_bridge',
+        lambda self, *, requested: ('subprocess', None),
+    )
+    monkeypatch.setattr(
+        magemin_module, '_MAGEMIN_SUBPROCESS_LOCK_DIR', tmp_path,
+    )
+    monkeypatch.setattr(
+        magemin_module, '_MAGEMIN_SUBPROCESS_LOCK',
+        tmp_path / 'magemin.lock',
+    )
+    backend = MAGEMinBackend()
+    assert backend.initialize({'warm_worker': False})
+    if execution_mode == 'direct':
+        usage = {'cpu_seconds': 0.0}
+
+        def fake_getrusage(_who):
+            return SimpleNamespace(ru_utime=usage['cpu_seconds'], ru_stime=0.0)
+
+        monkeypatch.setattr(
+            magemin_module.resource, 'getrusage', fake_getrusage,
+        )
+        monkeypatch.setattr(
+            magemin_module.subprocess, 'Popen',
+            lambda *_args, **_kwargs: _fake_signal_exit_process(
+                signal_number, usage,
+            ),
+        )
+    elif execution_mode == 'warm_pool':
+        backend._subprocess_pool = _warm_magemin_signal_pool(
+            backend, signal_number,
+        )
+    else:
+        raise AssertionError(f'unknown execution mode {execution_mode!r}')
+    provider._backend = backend
+    provider._backend_initialised = True
+    return sim, backend
 
 
 def _warm_magemin_respawn_pool(backend):
@@ -599,6 +719,77 @@ def test_actual_magemin_launch_oserror_is_typed_environment_refusal(
         assert projected['backend_failure_disposition'] == 'environment'
         assert calls
         assert sim.atom_ledger.mol_by_account() == before
+    finally:
+        backend.close()
+
+
+@pytest.mark.engine_cache_off
+@pytest.mark.parametrize('execution_mode', ['direct', 'warm_pool'])
+def test_magemin_sigsegv_is_flagged_not_converged_and_uses_floor_fallback(
+    monkeypatch, tmp_path, execution_mode,
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim, backend = _prepare_magemin_signal_gate(
+        monkeypatch, tmp_path, signal.SIGSEGV, execution_mode,
+        vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    dispatch_results = []
+    original_dispatch = sim._dispatch_only
+
+    def capture_dispatch(*args, **kwargs):
+        result = original_dispatch(*args, **kwargs)
+        if args[0] is ChemistryIntent.GATE_LIQUID_FRACTION:
+            dispatch_results.append(result.diagnostic)
+        return result
+
+    monkeypatch.setattr(sim, '_dispatch_only', capture_dispatch)
+    try:
+        curve = sim._melt_redox_liquidus_gate_curve()
+
+        assert curve['source'] == 'kress91_liquid_calibration_floor'
+        refusal = curve['gate_provider_refusal']
+        assert refusal['outcome'] == 'numerical_failure'
+        provider_diagnostics = refusal['provider_diagnostic']
+        finder_diagnostics = provider_diagnostics['backend_diagnostics']
+        assert (
+            finder_diagnostics['projected_liquidus_status']
+            == 'not_converged'
+        )
+        signal_failure = finder_diagnostics['projected_liquidus_diagnostics'][
+            'subprocess_failure'
+        ]
+        assert signal_failure['signal'] == 'SIGSEGV'
+        assert signal_failure['returncode'] == -signal.SIGSEGV
+        assert backend._last_gate_engine_cpu_seconds == pytest.approx(0.125)
+        assert dispatch_results
+        assert dispatch_results[-1]['backend_diagnostics'][
+            'projected_liquidus_status'
+        ] == 'not_converged'
+    finally:
+        backend.close()
+
+
+@pytest.mark.engine_cache_off
+@pytest.mark.parametrize('execution_mode', ['direct', 'warm_pool'])
+@pytest.mark.parametrize('signal_number', [signal.SIGTERM, signal.SIGKILL])
+def test_external_magemin_signal_is_environment_stop_without_floor(
+    monkeypatch, tmp_path, execution_mode, signal_number,
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim, backend = _prepare_magemin_signal_gate(
+        monkeypatch, tmp_path, signal_number, execution_mode,
+        vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    try:
+        with pytest.raises(EvaporationFluxRefusal) as caught:
+            sim._melt_redox_liquidus_gate_curve()
+
+        assert caught.value.reason == 'gate_engine_environment_refusal'
+        assert caught.value.diagnostic['reason'] == 'gate_engine_worker_exited'
+        assert caught.value.diagnostic['disposition'] == 'environment'
+        assert caught.value.diagnostic['attempt_count'] == 1
+        assert sim._freeze_gate_last_good_curve is None
+        assert sim._freeze_gate_liquid_fraction_cache is None
     finally:
         backend.close()
 

@@ -129,8 +129,13 @@ class _FakeGateProcess:
             return
         if command.startswith('4\n'):
             self.cooling_steps += 1
-            if self.mode == 'native_signal':
-                self.returncode = -signal.SIGABRT
+            if self.mode in {'native_signal', 'native_fpe'}:
+                native_signal = (
+                    signal.SIGFPE
+                    if self.mode == 'native_fpe'
+                    else signal.SIGABRT
+                )
+                self.returncode = -native_signal
                 self.write_stdout('Your choice:')
                 self.close_stdout()
                 return
@@ -341,8 +346,14 @@ def test_completed_prompt_wins_over_cpu_and_step_deadline(monkeypatch):
 
 
 @pytest.mark.engine_cache_off
-@pytest.mark.parametrize('mode', ('native_signal', 'final_native_signal'))
-def test_native_binary_fault_is_engine_not_converged(monkeypatch, mode):
+@pytest.mark.parametrize(('mode', 'signal_name'), [
+    ('native_signal', 'SIGABRT'),
+    ('native_fpe', 'SIGFPE'),
+    ('final_native_signal', 'SIGABRT'),
+])
+def test_native_binary_fault_is_engine_not_converged(
+    monkeypatch, mode, signal_name,
+):
     backend = _fake_gate_subprocess(
         monkeypatch, mode=mode, clock=_FakeGateClock(),
     )
@@ -353,7 +364,18 @@ def test_native_binary_fault_is_engine_not_converged(monkeypatch, mode):
 
     assert result.status == 'not_converged'
     assert result.diagnostics['reason'] == 'incomplete_cooling_path'
-    assert 'native SIGABRT' in result.warnings[-1]
+    assert f'native {signal_name}' in result.warnings[-1]
+
+
+def test_binary_fault_signal_set_excludes_external_stops():
+    from simulator.melt_backend.base import signal_is_binary_fault
+
+    assert all(signal_is_binary_fault(name) for name in (
+        'SIGABRT', 'SIGSEGV', 'SIGBUS', 'SIGFPE', 'SIGILL',
+    ))
+    assert not any(signal_is_binary_fault(name) for name in (
+        'SIGKILL', 'SIGTERM', 'SIGHUP', 'SIGINT', 'SIGPROF',
+    ))
 
 
 @pytest.mark.engine_cache_off

@@ -157,7 +157,7 @@ def run_gate_engine_with_watchdog_retries(engine: str, call):
         except _GateEngineCpuBudgetExceeded as exc:
             raise _GateEngineEnvironmentRefusal(
                 engine,
-                attempt_count=attempt,
+                attempt_count=1,
                 cpu_seconds_consumed=exc.cpu_seconds_consumed,
                 reason='gate_engine_cpu_budget_exhausted',
             ) from exc

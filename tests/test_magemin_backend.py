@@ -1051,7 +1051,11 @@ def test_magemin_runtime_pool_separates_cpu_budget_from_watchdog(monkeypatch, re
         'MgO': 40.0,
     })
     assert backend._call_magemin(projection, 1200.0, 1.0, -8.0)
-    assert slot_wait_timeouts == [None]
+    slot_wait_s = (
+        MAGEMIN_WARM_CALL_WATCHDOG_S
+        + magemin_module._MAGEMIN_GATE_SLOT_WAIT_GRACE_S
+    )
+    assert slot_wait_timeouts == pytest.approx([slot_wait_s])
     assert submitted['timeout_s'] == pytest.approx(MAGEMIN_WARM_CALL_WATCHDOG_S)
     assert submitted['request']['call_timeout_s'] == pytest.approx(
         MAGEMIN_WARM_CALL_CPU_BUDGET_S
@@ -1069,7 +1073,7 @@ def test_magemin_runtime_pool_separates_cpu_budget_from_watchdog(monkeypatch, re
         -8.0,
         call_timeout_s=20.0,
     )
-    assert slot_wait_timeouts == [None, None]
+    assert slot_wait_timeouts == pytest.approx([slot_wait_s, slot_wait_s])
     assert submitted['result_timeout_s'] == pytest.approx(
         engine_pool.WarmEngineWorker._caller_future_timeout_s(
             MAGEMIN_WARM_CALL_WATCHDOG_S,
@@ -1300,6 +1304,46 @@ def test_magemin_subprocess_slot_timeout_returns_typed_not_converged(
         'MAGEMinSubprocessSlotTimeout'
     )
     assert 'slot timed out' in result.diagnostics['backend_failure_message']
+
+
+def test_magemin_gate_slot_wait_has_separate_finite_environment_stop(
+    monkeypatch,
+):
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    backend, calls = _make_fake_magemin_cli_liquidus(monkeypatch)
+    slot_timeouts = []
+
+    class TimedOutSlot:
+        def __enter__(self):
+            raise magemin_module._MAGEMinEngineLifecycleError(
+                'MAGEMinSubprocessSlotTimeout', 'injected full-slot wait',
+            )
+
+        def __exit__(self, *_args):
+            return False
+
+    def acquire_slot(timeout_s):
+        slot_timeouts.append(timeout_s)
+        return TimedOutSlot()
+
+    monkeypatch.setattr(magemin_module, '_magemin_subprocess_slot', acquire_slot)
+
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        backend.find_liquidus_solidus(
+            composition_mol={'SiO2': 1.0, 'MgO': 1.0},
+            min_T_C=800.0,
+            max_T_C=1500.0,
+            scan_step_C=100.0,
+        )
+
+    assert caught.value.reason == 'gate_engine_slot_wait_exhausted'
+    assert caught.value.attempt_count == 1
+    assert slot_timeouts == pytest.approx([
+        MAGEMIN_WARM_CALL_WATCHDOG_S
+        + magemin_module._MAGEMIN_GATE_SLOT_WAIT_GRACE_S,
+    ])
+    assert calls == []
 
 
 def test_magemin_subprocess_slot_permission_error_returns_not_converged(
@@ -3457,11 +3501,20 @@ def test_magemin_subprocess_argument_vector_matches_golden():
 
 def test_magemin_pure_phase_probe_argument_vector_is_preserved(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     backend = MAGEMinBackend()
     backend._binary_path = Path('/fake/MAGEMin')
     backend._database = 'ig'
     backend._config = {'fO2_buffer': 'nno', 'timeout_s': 2.0}
+    monkeypatch.setattr(
+        magemin_module, '_MAGEMIN_SUBPROCESS_LOCK_DIR', tmp_path / 'slots',
+    )
+    monkeypatch.setattr(
+        magemin_module,
+        '_MAGEMIN_SUBPROCESS_LOCK',
+        tmp_path / 'slots' / 'magemin.lock',
+    )
     buffer_name, buffer_n, buffer_warnings = backend._resolve_buffer(
         temperature_C=1200.0,
         fO2_log=-9.0,

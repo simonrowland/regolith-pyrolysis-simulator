@@ -105,6 +105,7 @@ import os
 import re
 import resource
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -143,6 +144,7 @@ from simulator.melt_backend.base import (
     RealBackendFamily,
     liquid_fraction_from_phase_masses,
     projection_diagnostics_for_melt_input,
+    signal_is_binary_fault,
     project_melt_to_oxide_projection,
     split_cleaned_melt_account,
 )
@@ -193,6 +195,10 @@ _MAGEMIN_FO2_TOL_DEX = 2.0e-5
 # hangs.
 MAGEMIN_WARM_CALL_CPU_BUDGET_S = 15.0
 MAGEMIN_WARM_CALL_WATCHDOG_S = 10 * MAGEMIN_WARM_CALL_CPU_BUDGET_S
+# Keep queue time separate from the engine watchdog. The extra margin lets a
+# current holder finish and release its lock; it also stops a gate call from
+# waiting forever if every slot remains held.
+_MAGEMIN_GATE_SLOT_WAIT_GRACE_S = 30.0
 MAGEMIN_LIQUIDUS_FINDER_WATCHDOG_MULTIPLIER = 10
 _MAGEMIN_TIMEOUT_DIAGNOSTIC_MAX_CHARS = 8192
 _MAGEMIN_TIMEOUT_DIAGNOSTIC_MAX_ENTRIES = 16
@@ -375,6 +381,15 @@ def _handle_magemin_subprocess_request(backend, request, _errlog):
             '_gate_engine_stop': {
                 'kind': 'watchdog_exhausted',
                 'cpu_seconds_consumed': exc.cpu_seconds_consumed,
+            },
+        }
+    except _GateEngineEnvironmentRefusal as exc:
+        if exc.reason != 'gate_engine_worker_exited':
+            raise
+        return {
+            '_gate_engine_stop': {
+                'kind': 'environment_refusal',
+                'reason': exc.reason,
             },
         }
     except _MAGEMinEngineLifecycleError as exc:
@@ -2061,6 +2076,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             )
 
         self._last_gate_engine_cpu_seconds = None
+        signal_failure = None
         try:
             raw = self._call_magemin(
                 bulk_projection=bulk_projection,
@@ -2074,6 +2090,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             if isinstance(raw, Mapping):
                 raw = dict(raw)
                 cpu_sample = raw.pop('_gate_engine_cpu_seconds', None)
+                signal_failure = raw.pop('_gate_engine_signal_failure', None)
                 if cpu_sample is not None:
                     try:
                         cpu_sample = float(cpu_sample)
@@ -2116,6 +2133,26 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     if isinstance(exc, _MAGEMinDeclaredInputError)
                     else 'not_converged'
                 ),
+                warnings=[*prior_warnings, *bulk_projection.warnings, message],
+                diagnostics=failure_diagnostics,
+            )
+
+        if isinstance(signal_failure, Mapping):
+            signal_name = str(signal_failure['signal'])
+            message = f'MAGEMin binary raised native {signal_name}'
+            failure_diagnostics = dict(result_diagnostics)
+            failure_diagnostics.update({
+                'backend_status': 'not_converged',
+                'backend_status_reason': 'subprocess_died',
+                'backend_failure_exception': 'MAGEMinProcessExit',
+                'backend_failure_message': message,
+                'subprocess_failure': dict(signal_failure),
+            })
+            return EquilibriumResult(
+                temperature_C=temperature_C,
+                pressure_bar=pressure_bar,
+                fO2_log=fO2_log,
+                status='not_converged',
                 warnings=[*prior_warnings, *bulk_projection.warnings, message],
                 diagnostics=failure_diagnostics,
             )
@@ -3382,6 +3419,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 watchdog_s = max(
                     MAGEMIN_WARM_CALL_WATCHDOG_S, 10 * cpu_budget_s,
                 )
+                slot_wait_s = watchdog_s + _MAGEMIN_GATE_SLOT_WAIT_GRACE_S
                 startup_timeout_s = float(self._config.get(
                     'worker_startup_timeout_s', 30.0
                 ))
@@ -3392,9 +3430,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 try:
                     def run_worker_attempt():
                         try:
-                            # Waiting for a host launch slot is queue time, not
-                            # part of this engine call's wall watchdog.
-                            with _magemin_subprocess_slot(None):
+                            # Queue time has its own finite deadline; it is
+                            # separate from the engine call's watchdog.
+                            with _magemin_subprocess_slot(slot_wait_s):
                                 return call_reserved_worker()
                         except _MAGEMinEngineLifecycleError as exc:
                             if exc.exception_type != 'MAGEMinSubprocessSlotTimeout':
@@ -3490,6 +3528,13 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                             if kind == 'cpu_measurement_unavailable':
                                 raise _GateEngineCpuMeasurementUnavailable(
                                     'magemin',
+                                )
+                            if kind == 'environment_refusal':
+                                raise _GateEngineEnvironmentRefusal(
+                                    'magemin',
+                                    attempt_count=1,
+                                    cpu_seconds_consumed=None,
+                                    reason=str(stop['reason']),
                                 )
                             if kind == 'watchdog_exhausted':
                                 raise _GateEngineWatchdogTimeout('magemin', cpu_seconds)
@@ -3588,8 +3633,11 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                         or not self._gate_cpu_time_budget
                     ):
                         raise
-                    raise _GateEngineWatchdogTimeout(
-                        'magemin', None,
+                    raise _GateEngineEnvironmentRefusal(
+                        'magemin',
+                        attempt_count=1,
+                        cpu_seconds_consumed=None,
+                        reason='gate_engine_slot_wait_exhausted',
                     ) from exc
 
             return run_gate_engine_with_watchdog_retries(
@@ -3756,7 +3804,11 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         # Slot acquisition is outside the engine call. Keep its bounded wait
         # separate from the engine watchdog so contention cannot consume the
         # engine's call allowance.
-        slot_timeout_s = None if cpu_budget_s is not None else watchdog_s
+        slot_timeout_s = (
+            watchdog_s + _MAGEMIN_GATE_SLOT_WAIT_GRACE_S
+            if cpu_budget_s is not None
+            else watchdog_s
+        )
         slot_context = (
             nullcontext()
             if slot_reserved
@@ -3902,6 +3954,29 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 'MAGEMin QFM initial-offset reference: out_of_certified_band '
                 f'at {temperature_C + CELSIUS_TO_KELVIN_OFFSET:g} K (extrapolated)'
             ))
+
+        if completed.returncode < 0:
+            try:
+                signal_name = signal.Signals(-completed.returncode).name
+            except ValueError:
+                signal_name = f'signal {-completed.returncode}'
+            signal_failure = {
+                'stage': 'magemin_subprocess_execute',
+                'returncode': completed.returncode,
+                'signal': signal_name,
+                'timeout_s': None,
+            }
+            if not signal_is_binary_fault(signal_name):
+                raise _GateEngineEnvironmentRefusal(
+                    'magemin',
+                    attempt_count=1,
+                    cpu_seconds_consumed=None,
+                    reason='gate_engine_worker_exited',
+                )
+            result = {'_gate_engine_signal_failure': signal_failure}
+            if cpu_budget_s is not None:
+                result['_gate_engine_cpu_seconds'] = engine_cpu_seconds
+            return result
 
         if completed.returncode != 0:
             stderr = (completed.stderr or '').strip()

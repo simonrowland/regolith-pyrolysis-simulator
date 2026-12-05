@@ -2486,7 +2486,6 @@ class _MELTSBackendSupport(MeltBackend):
         path_watchdog_s = max(
             ALPHAMELTS_GATE_PATH_WATCHDOG_S, 10 * path_cpu_budget_s,
         )
-        last_attempt_cpu = [0.0]
         last_attempt_state = {
             'last_completed_temperature_C': None,
             'completed_rows': 0,
@@ -2494,7 +2493,6 @@ class _MELTSBackendSupport(MeltBackend):
 
         def run_attempt():
             points = []
-            last_attempt_cpu[0] = 0.0
             last_attempt_state.update({
                 'last_completed_temperature_C': None,
                 'completed_rows': 0,
@@ -2557,7 +2555,6 @@ class _MELTSBackendSupport(MeltBackend):
                                 0.0,
                                 current_cpu - path_cpu_start,
                             )
-                            last_attempt_cpu[0] = max(last_attempt_cpu[0], path_cpu)
                             watchdog_expired = (
                                 now - step_started >= step_watchdog_s
                                 or now >= path_deadline
@@ -2672,17 +2669,8 @@ class _MELTSBackendSupport(MeltBackend):
                                         parts.append(data)
                                         window = carry + data
                                         carry = marker if marker in window else window[-overlap:]
-                            # The completion marker makes this step complete.
-                            # Sample once for a possible later stop message,
-                            # but never reject a completed step on CPU time.
-                            completed_cpu = process_cpu_seconds(process.pid)
-                            if completed_cpu is not None:
-                                completed_path_cpu = max(
-                                    0.0, completed_cpu - path_cpu_start,
-                                )
-                                last_attempt_cpu[0] = max(
-                                    last_attempt_cpu[0], completed_path_cpu,
-                                )
+                            # A completion marker makes this step complete;
+                            # the aggregate cap is checked before the next one.
                             return ''.join(parts)
 
                         menu()
@@ -2704,7 +2692,6 @@ class _MELTSBackendSupport(MeltBackend):
                                     'alphamelts',
                                 )
                             path_cpu = max(0.0, path_cpu_sample - path_cpu_start)
-                            last_attempt_cpu[0] = max(last_attempt_cpu[0], path_cpu)
                             if path_cpu > path_cpu_budget_s:
                                 raise _GateEngineCpuBudgetExceeded(
                                     'alphamelts', path_cpu_budget_s, path_cpu,
@@ -4600,9 +4587,9 @@ class _MELTSBackendSupport(MeltBackend):
                     melts_path,
                     result.stderr,
                 ))
-                # SIGABRT, SIGSEGV, and SIGBUS are the binary failing on
-                # this input. SIGKILL, SIGPROF, and every other signal are
-                # an external kill and must not be stored as that crash.
+                # These five native fault signals are deterministic for the
+                # input. SIGKILL, SIGTERM, SIGHUP, SIGINT, SIGPROF, and every
+                # other signal are external exits, not engine convergence.
                 # The category of both reasons is engine_crash, so the
                 # score cell's refusal_reason stays engine_crash.
                 reason_code = (

@@ -55,6 +55,24 @@ def test_cpu_budget_overrun_is_typed_environment_stop_without_retry():
     assert 'cpu_seconds_consumed' not in caught.value.diagnostics
 
 
+def test_cpu_overrun_attempt_count_is_stable_after_watchdog_retry():
+    calls = []
+
+    def call():
+        calls.append('same-input')
+        if len(calls) == 1:
+            raise _GateEngineWatchdogTimeout('fake', 0.25)
+        raise _GateEngineCpuBudgetExceeded('fake', 1.0, 1.25)
+
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        run_gate_engine_with_watchdog_retries('fake', call)
+
+    assert calls == ['same-input', 'same-input']
+    assert caught.value.reason == 'gate_engine_cpu_budget_exhausted'
+    assert caught.value.attempt_count == 1
+    assert caught.value.cpu_seconds_consumed == pytest.approx(1.25)
+
+
 def test_three_watchdog_expiries_raise_environment_refusal_with_cpu_total():
     attempts = []
 
