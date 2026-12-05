@@ -15031,7 +15031,7 @@ def _pressure_observation_temperature_K(
                 return value
             celsius = _as_dec_or_none(point.get("T_C"))
             if celsius is not None:
-                return celsius + Decimal("273.15")
+                return celsius_to_kelvin(celsius)
     conditions = obs.get("point_conditions")
     if isinstance(conditions, Mapping):
         temperature = conditions.get("temperature_K")
