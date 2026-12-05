@@ -305,10 +305,7 @@ def _point_condition(
 
 
 _VACUUM_PRESSURE_THRESHOLD_PA = Decimal("1")
-# Free-text evidence is limited to explicit method/apparatus terms. Words such
-# as "residual", "chamber pressure", and "during evaporation" stay attached
-# to a qualifying pressure locator; a validated total-pressure value at or
-# below the threshold above is the vacuum evidence for those rows.
+# Free-text evidence is limited to explicit method/apparatus terms.
 _VACUUM_TEXT = re.compile(
     r"(?<!\w)(?:vacuum|evacuat\w*|pump(?:s|ed|ing)?|knudsen)(?!\w)",
     re.IGNORECASE,
