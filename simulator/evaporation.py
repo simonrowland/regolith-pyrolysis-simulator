@@ -6178,9 +6178,9 @@ class EvaporationMixin:
         pre_batch_available = float(
             reservation.get('pre_batch_available_mol', overhead_o2_mol)
         )
-        reserved_draw = (
-            float(reservation.get('demanded_mol', 0.0) or 0.0) * factor
-        )
+        # This is the owner's exact fsum of reconstructed mol draws after
+        # already committed consumers; do not rebuild it as raw demand * f.
+        reserved_draw = float(reservation['remaining_net_demand_mol'])
         precommitted_credit_species: set[str] = set()
         if credit_species and (
             factor < 1.0 or reserved_draw > pre_batch_available

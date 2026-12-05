@@ -1433,7 +1433,7 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
     original_condensation_dispatch = (
         EvaporationMixin._dispatch_condensation_route
     )
-    original_reserve = CondensationRouteResult.reserve_overhead_oxygen
+    original_reserve = CondensationRouteResult._reserve_overhead_oxygen
     h31_condense_cr_o2: list[dict] = []
 
     def capture_reservation(route_result, *args, **kwargs):
@@ -1547,7 +1547,7 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
 
     monkeypatch.setattr(
         CondensationRouteResult,
-        "reserve_overhead_oxygen",
+        "_reserve_overhead_oxygen",
         capture_reservation,
     )
     monkeypatch.setattr(EvaporationMixin, "_route_to_condensation", capture_route)
@@ -1825,9 +1825,16 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     )
     transport_calls = _record_transport_estimates(sim)
     route_results = []
+    routed_fluxes = []
     original_route = sim.condensation_model.route
 
     def capture_route(*args, **kwargs):
+        if args:
+            routed_flux = args[0]
+            routed_fluxes.append({
+                "species_kg_hr": dict(routed_flux.species_kg_hr),
+                "total_kg_hr": float(routed_flux.total_kg_hr),
+            })
         result = original_route(*args, **kwargs)
         route_results.append(result)
         return result
@@ -1869,10 +1876,26 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
         for species, rate in snapshot.evap_flux.species_kg_hr.items()
         if float(rate) > 0.0
     }
+    assert len(routed_fluxes) == 1
+    # The C0 cap computes scale=C/demand, with C and demand in kg/h. The
+    # scaled flux builder drops rates at or below 1e-15 kg/h, so the Studio
+    # route input is 1.9025e-15 kg/h below C. Its committed source flux is a
+    # further 7.01236444e-13 kg/h lower: the route writer reconstructs the
+    # source debit from materializable products and retains an ordinary vapor
+    # remainder below EMPTY_KG_TOLERANCE (1e-12 kg) in the source. The Studio
+    # reservation has f=1 and no O2-limited flags, so this subfloor remainder
+    # is not an O2 clamp.
+    assert routed_fluxes[0]["total_kg_hr"] == pytest.approx(
+        0.00025385914969553624, rel=0.0, abs=0.0,
+    )
     assert released_kg_hr == pytest.approx(
-        capacity_kg_hr,
+        0.0002538591489942998,
         rel=0.0,
-        abs=_NONTRIVIAL_FLUX_KG_HR,
+        abs=0.0,
+    ), (
+        f"post-route species={released_species!r}; "
+        f"pre-route species={routed_fluxes[0]['species_kg_hr']!r}; "
+        f"pipe capacity={capacity_kg_hr!r}"
     )
     assert demand_kg_hr - capacity_kg_hr > _NONTRIVIAL_FLUX_KG_HR
 
@@ -2092,7 +2115,7 @@ def test_default_off_c0_cover_does_not_apply_pipe_cap():
     assert snapshot.evap_flux.total_kg_hr == pytest.approx(
         max(call["demand_kg_hr"] for call in transport_calls),
         rel=0.0,
-        abs=_NONTRIVIAL_FLUX_KG_HR,
+        abs=0.0,
     )
 
 
@@ -2178,7 +2201,7 @@ def test_unscaled_c0_commits_reversible_si_condensation():
     assert snapshot.evap_flux.total_kg_hr == pytest.approx(
         owner_demand_kg_hr,
         rel=0.0,
-        abs=_NONTRIVIAL_FLUX_KG_HR,
+        abs=0.0,
     )
     bakeout = getattr(sim, "_last_subsolidus_bakeout", None) or {}
     assert "transport_cap" not in bakeout

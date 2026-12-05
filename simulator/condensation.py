@@ -2472,16 +2472,21 @@ def draw_overhead_oxygen(
     Premise: D is the reserved net O2 draw in mol for the linked consumers,
     with a same-transition O2 credit represented as a negative reconstructed
     row. All linked legs use one dimensionless extent. For live O2 A in mol,
-    the starting extent is ``min(maximum_factor, A / fsum(D))``. Thus A >= D
-    preserves f=1 exactly, while A=0 reduces a positive draw to zero and
-    flags it. The one-hour simulator tick makes the projected mol/h values
-    mol per transition. The writer is reconstructed at that same extent;
+    the starting extent is ``min(maximum_factor, A / fsum(D))``. For a
+    full-rate request (maximum_factor=1), A >= D preserves f=1 exactly; a
+    refresh capped by a prior factor cannot increase above that factor. As A
+    approaches zero it drives the extent to zero; at A=0 a positive request
+    produces a flagged zero draw. In a one-hour tick, projected mol/h values
+    are numerically mol per transition. The writer is reconstructed at that
+    extent;
     this checks its exact fsum and every positive debit against A. If float
     rounding leaves an overrun, scale by A/S (dimensionless, where S is the
-    largest measured total or leg), step down one ULP, and reconstruct. At
-    A=0, any positive reconstructed leg sets f=0 directly. At most 64
-    corrections run; each reconstruction walks the consumers once, so draw
-    cost is bounded O(number of consumers). If 64 corrections do not fit,
+    largest measured total or leg), step down one ULP, and reconstruct.
+    Every correction strictly lowers f and never raises it; at most 64
+    corrections run, so the loop terminates even if a reconstruction cannot
+    fit. At A=0, any positive reconstructed leg sets f=0 directly. Each
+    reconstruction walks the consumers once, so draw cost is bounded
+    O(number of consumers). If 64 corrections do not fit,
     the function returns a typed refusal instead of looping or overdraw.
     Residual is A minus the reconstructed net draw.
     """
