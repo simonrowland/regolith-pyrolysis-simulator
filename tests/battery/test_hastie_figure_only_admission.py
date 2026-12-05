@@ -7,6 +7,7 @@ from pathlib import Path
 
 from simulator.battery.enums import (
     AdmissionStatus,
+    Authority,
     Engine,
     EvidenceClass,
     NoticeKind,
@@ -195,7 +196,7 @@ def test_hastie_figure_rows_without_supported_inputs_keep_typed_refusals(
             assert prediction.refusal_detail["reason"] == "quantity_unknown"
 
 
-def test_hastie_unknown_kms_regime_rows_still_refuse_with_their_reason(
+def test_hastie_unknown_kms_regime_rows_are_flagged_before_engine_refusals(
     tmp_path,
 ) -> None:
     works, experiments, observations = _hastie_store(tmp_path)
@@ -236,7 +237,23 @@ def test_hastie_unknown_kms_regime_rows_still_refuse_with_their_reason(
             )
             assert residual.numeric is None
             assert residual.refusal is not None
-            assert residual.refusal.reason is RefusalReason.EFFUSION_REGIME_UNVERIFIED
+            assert residual.refusal.reason is RefusalReason.UNSUPPORTED
+            notice = next(
+                notice
+                for notice in residual.notices
+                if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+                and notice.reason.startswith(
+                    "apparatus_unverified:in_cell_partial_pressure_sum;"
+                )
+            )
+            assert notice.origin == row.observation_id
+            assert notice.authority is Authority.EXTRAPOLATED
+            assert notice.reason.startswith(
+                "apparatus_unverified:in_cell_partial_pressure_sum;"
+            )
+            assert "check_detail=" in notice.reason
+            assert "original_reason=" in notice.reason
+            assert "engine-native input path on the unchanged row" in notice.reason
 
 
 def test_hastie_fig5_points_use_the_printed_initial_glass_proxy(tmp_path) -> None:
@@ -310,7 +327,7 @@ def test_hastie_fig4_rows_refuse_when_method_and_pressure_sum_are_missing(
             assert (
                 _missing_apparatus_fact(
                     method_check,
-                    allow_calibration=False,
+                    experiment=experiment,
                     allow_unknown_method=True,
                 )
                 == "method_unknown"
@@ -327,8 +344,7 @@ def test_hastie_fig4_rows_refuse_when_method_and_pressure_sum_are_missing(
             assert (
                 _missing_apparatus_fact(
                     pressure_sum_check,
-                    allow_calibration=False,
-                    allow_unknown_method=True,
+                    experiment=experiment,
                 )
                 == "in_cell_partial_pressure_sum"
             )
