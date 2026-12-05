@@ -90,6 +90,35 @@ def test_eliezer_howald_source_cells_and_render_pins():
     assert contexts["eliezer_howald_1978_figure3_context"]["values"]["marker_legend_as_printed"].startswith(
         "Diamonds: nonequilibrium glass"
     )
+    figure_context = contexts["eliezer_howald_1978_figure1_context"]["values"]
+    assert figure_context["point_read_count"] == 11
+    expected_figure_reads = {
+        "01": ("5.33", "-3.98", (258, 151)),
+        "02": ("5.41", "-4.50", (284, 283)),
+        "03": ("5.60", "-4.75", (344, 350)),
+        "06": ("5.64", "-5.11", (354, 441)),
+        "07": ("5.99", "-5.56", (466, 554)),
+        "08": ("6.38", "-6.04", (587, 686)),
+        "09": ("6.31", "-6.27", (565, 744)),
+        "10": ("6.46", "-6.47", (613, 795)),
+        "11": ("6.62", "-6.56", (663, 819)),
+        "12": ("6.91", "-7.25", (752, 991)),
+        "13": ("7.25", "-8.24", (860, 1253)),
+    }
+    figure_prefix = "eliezer_howald_1978_figure1_point"
+    actual_figure_reads = {
+        observation_id[len(figure_prefix) : -len("_context")]: (
+            context["values"]["ten4_over_T_as_printed"],
+            context["values"]["log_p_as_printed"],
+            (
+                context["values"]["pixel_center_600dpi_crop"]["x"],
+                context["values"]["pixel_center_600dpi_crop"]["y"],
+            ),
+        )
+        for observation_id, context in contexts.items()
+        if observation_id.startswith(figure_prefix)
+    }
+    assert actual_figure_reads == expected_figure_reads
     table3 = contexts["eliezer_howald_1978_table3_standard_state_context"]["values"]
     assert table3["printed_row_count"] == 8
     assert len(table3["rows_as_printed"]) == 8
