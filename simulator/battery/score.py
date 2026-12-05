@@ -158,6 +158,7 @@ from simulator.battery.input_provenance import (
 )
 from simulator.physical_constants import (
     ATM_PA_DECIMAL,
+    BAR_PA_DECIMAL,
     CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT,
     GAS_CONSTANT_DECIMAL,
@@ -653,6 +654,7 @@ FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION = "mass_loss_assumption"
 # a reference transition leaves the compilation clean tier.
 FLAGGED_STRATUM_STATED_DEFAULT_JANAF = "stated_default_janaf"
 FLAGGED_STRATUM_STATED_DEFAULT_FO2 = "stated-default-fo2"
+FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE = "stated-default-total-pressure"
 FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION = "near_reference_transition"
 
 
@@ -2739,6 +2741,11 @@ def _classify_flagged_notice_facts(
         for _kind, reason, _band in notices
     ):
         strata.append(FLAGGED_STRATUM_STATED_DEFAULT_FO2)
+    if any(
+        isinstance(reason, str) and "stated_default_total_pressure:" in reason
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE)
     if any(
         isinstance(reason, str) and "near_reference_transition" in reason
         for _kind, reason, _band in notices
@@ -11997,6 +12004,114 @@ def _prediction_identity_with_fo2(
     )
 
 
+def _phase_total_pressure_input(
+    identity: Identity,
+    observation: Observation,
+    experiment: Experiment | None,
+    bench: Bench | None,
+    *,
+    quantity: Quantity,
+) -> tuple[Decimal, Identity, Notice | None] | None:
+    """Resolve pressure for a condensed phase prediction, flagging defaults."""
+
+    printed_bar = _printed_total_pressure_bar(identity, observation)
+    if printed_bar is not None:
+        return printed_bar, identity, None
+    for located_or_state in (
+        identity.total_pressure_Pa,
+        (observation.point_conditions or {}).get("total_pressure_Pa"),
+    ):
+        if located_or_state is None:
+            continue
+        state = getattr(located_or_state, "state", located_or_state)
+        if not state.is_value or state.value is None:
+            continue
+        raw_pressure = state.value
+        if isinstance(raw_pressure, Value) and raw_pressure.kind in {
+            ValueKind.BOUND,
+            ValueKind.INTERVAL,
+            ValueKind.SERIES,
+        }:
+            continue
+        if isinstance(raw_pressure, Value) and raw_pressure.kind is not ValueKind.POINT:
+            return None
+        pressure_pa = nominal_pressure_pa(located_or_state)
+        if pressure_pa is None or not pressure_pa.is_finite() or pressure_pa <= 0:
+            return None
+
+    from simulator.battery.fo2_ladder import (
+        is_vacuum_study,
+        vacuum_pressure_route,
+    )
+
+    vacuum_route = vacuum_pressure_route(experiment, bench, observation)
+    pressure_bar: Decimal | None = None
+    original_reason: str
+    default_text: str
+    if vacuum_route is not None and vacuum_route.value.kind is ValueKind.POINT:
+        bound_log_bar = vacuum_route.value.point
+        try:
+            candidate_bar = Decimal(10) ** bound_log_bar
+        except (InvalidOperation, OverflowError, ValueError):
+            candidate_bar = Decimal(0)
+        if candidate_bar.is_finite() and candidate_bar > 0:
+            pressure_bar = candidate_bar
+            pressure_pa = pressure_bar * PA_PER_BAR_DEC
+            original_reason = (
+                "vacuum study has no printed point pressure; using the existing "
+                f"{vacuum_route.route} bound ({vacuum_route.notice or 'pressure upper bound'})"
+            )
+            default_text = (
+                f"vacuum pressure upper bound={pressure_pa} Pa="
+                f"{pressure_bar} bar; bound, not a measurement"
+            )
+
+    vacuum = vacuum_route is not None or is_vacuum_study(
+        experiment, bench, observation
+    )
+    if pressure_bar is None:
+        # DP-010: “we live on Earth”, so a study with no vacuum evidence uses
+        # 1 atm = 101325 Pa; P_bar = P_Pa / (100000 Pa/bar) = 1.01325 bar.
+        # A vacuum study uses the ladder's admitted run-pressure bound above;
+        # with no bound, condensed-phase equilibrium uses the reference 1 bar.
+        # Its PV term is dG = dV*dP: 1e-5 m3/mol * 1e5 Pa = 1 J/mol, far below
+        # RT ~= 1.4e4 J/mol at 1700 K. This default is not for vapour pressures.
+        if vacuum:
+            pressure_pa = BAR_PA_DECIMAL
+            original_reason = (
+                "vacuum study; no printed or bounded pressure; "
+                "condensed-phase default"
+            )
+            default_text = "1 bar = 100000 Pa"
+        else:
+            pressure_pa = ATM_PA_DECIMAL
+            original_reason = (
+                "no vacuum mention and no printed or bounded pressure; "
+                "ambient Earth-pressure default"
+            )
+            default_text = "1 atm = 101325 Pa = 1.01325 bar"
+        pressure_bar = pressure_pa / PA_PER_BAR_DEC
+
+    notice = Notice(
+        kind=NoticeKind.FALLBACK,
+        affected_quantities=(quantity,),
+        reason=(
+            "stated_default_total_pressure: "
+            "defaulted_fields=total_pressure_Pa; "
+            f"original_reason={original_reason}; "
+            "authority=extrapolated; "
+            f"default={default_text}"
+        ),
+        origin=observation.observation_id,
+        authority=Authority.EXTRAPOLATED,
+    )
+    pressure_identity = replace(
+        identity,
+        total_pressure_Pa=State.of(pressure_bar * PA_PER_BAR_DEC),
+    )
+    return pressure_bar, pressure_identity, notice
+
+
 def _phase_fo2_input(
     identity: Identity,
     observation: Observation,
@@ -13564,18 +13679,26 @@ def _predict_element_mass_fraction_phase(
             execution=ExecutionState.NOT_PROBED,
             notices=notices,
         )
-    pressure_bar = _printed_total_pressure_bar(identity, observation)
-    if pressure_bar is None:
+    pressure_input = _phase_total_pressure_input(
+        identity,
+        observation,
+        experiment,
+        bench,
+        quantity=quantity,
+    )
+    if pressure_input is None:
         return refused(
             RefusalReason.IDENTITY_INCOMPLETE,
             {"reason": "missing_input", "input": "total_pressure_Pa"},
             execution=ExecutionState.NOT_PROBED,
             notices=notices,
         )
+    pressure_bar, prediction_identity, pressure_notice = pressure_input
+    if pressure_notice is not None:
+        notices = union_notices(notices, (pressure_notice,))
 
     redox_mode: str | None = None
     fo2_log: float | None = None
-    prediction_identity = identity
     if decision.redox_kind == "ferric_fraction":
         from simulator.melt_backend.base import REDOX_MODE_NOT_AN_INPUT
 
@@ -13583,7 +13706,7 @@ def _predict_element_mass_fraction_phase(
         redox_mode = REDOX_MODE_NOT_AN_INPUT
     elif decision.redox_kind == "conditions":
         fo2_input = _phase_fo2_input(
-            identity,
+            prediction_identity,
             observation,
             experiment,
             bench,
@@ -13990,8 +14113,25 @@ def _predict_phase_row(
             name: float(Decimal(100) * amount / kept_total)
             for name, amount in kept
         }
-    fo2_input = _phase_fo2_input(
+    pressure_input = _phase_total_pressure_input(
         identity,
+        observation,
+        experiment,
+        bench,
+        quantity=quantity,
+    )
+    if pressure_input is None:
+        return refused(
+            RefusalReason.IDENTITY_INCOMPLETE,
+            {"reason": "missing_input", "input": "total_pressure_Pa"},
+            execution=ExecutionState.NOT_PROBED,
+            notices=exclusion_notices,
+        )
+    pressure_bar, prediction_identity, pressure_notice = pressure_input
+    if pressure_notice is not None:
+        exclusion_notices = union_notices(exclusion_notices, (pressure_notice,))
+    fo2_input = _phase_fo2_input(
+        prediction_identity,
         observation,
         experiment,
         bench,
@@ -14007,14 +14147,6 @@ def _predict_phase_row(
         )
     fo2_log, prediction_identity, fo2_notice = fo2_input
     exclusion_notices = union_notices(exclusion_notices, (fo2_notice,))
-    pressure_bar = _printed_total_pressure_bar(identity, observation)
-    if pressure_bar is None:
-        return refused(
-            RefusalReason.IDENTITY_INCOMPLETE,
-            {"reason": "missing_input", "input": "total_pressure_Pa"},
-            execution=ExecutionState.NOT_PROBED,
-            notices=exclusion_notices,
-        )
     anion_pa: Decimal | None = None
     law: _CapacityLaw | None = None
     if solute is not None:

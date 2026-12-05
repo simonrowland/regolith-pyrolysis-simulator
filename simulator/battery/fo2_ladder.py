@@ -569,17 +569,107 @@ def is_vacuum_study(
     *,
     oxygen: WaypointResult | None = None,
 ) -> bool:
-    """Use the ladder's pressure rung and method tokens to block ambient air."""
+    """Use one vacuum decision for pressure-bound and text-evidence routes."""
 
     if vacuum_pressure_route(
         experiment, bench, observation, oxygen=oxygen
     ) is not None:
         return True
-    return bool(
+    if _is_knudsen(experiment) or (
         experiment is not None
         and experiment.method.is_value
-        and experiment.method.value
-        in {MethodToken.KNUDSEN_EFFUSION, MethodToken.VACUUM_CHAMBER_PYROLYSIS}
+        and experiment.method.value is MethodToken.VACUUM_CHAMBER_PYROLYSIS
+    ):
+        return True
+
+    texts: list[str] = []
+
+    def collect_text(evidence: object) -> None:
+        state = getattr(evidence, "state", None)
+        if state is not None and getattr(state, "is_value", False):
+            value = getattr(state, "value", None)
+        else:
+            value = evidence
+        if isinstance(value, str):
+            texts.append(value)
+        elif (
+            isinstance(value, Value)
+            and value.kind is ValueKind.CATEGORICAL
+            and value.categorical is not None
+        ):
+            texts.append(value.categorical)
+        note = getattr(evidence, "note", None)
+        if not isinstance(note, str):
+            note = getattr(getattr(evidence, "locator", None), "note", None)
+        if isinstance(note, str):
+            texts.append(note)
+
+    def collect_mapping(mapping: object) -> None:
+        if isinstance(mapping, Mapping):
+            for value in mapping.values():
+                collect_text(value)
+
+    if experiment is not None:
+        collect_text(experiment.method)
+        collect_text(experiment.locator)
+        collect_text(experiment.sample.form)
+        collect_text(experiment.sample.container)
+        collect_text(experiment.sample.pretreatment)
+        collect_mapping(experiment.conditions)
+        apparatus = experiment.apparatus
+        if apparatus is not None:
+            collect_text(apparatus.cell_material_and_liner)
+            for name in ("ionization", "calibration", "temperature_measurement", "wall"):
+                collect_mapping(getattr(apparatus, name, None))
+            if apparatus.geometry is not None:
+                collect_text(apparatus.geometry.orifice_shape)
+                collect_mapping(apparatus.geometry.cell_internal_dimensions)
+                collect_mapping(apparatus.geometry.chamber_dimensions)
+        pressure = experiment.pressure_environment
+        collect_text(pressure.total_pressure_Pa)
+        collect_text(pressure.pressure_profile)
+        collect_text(pressure.cell_internal_pressure_note)
+        collect_mapping(pressure.gauge)
+        collect_mapping(pressure.pumping)
+        sweep = pressure.sweep_gas.state
+        if sweep.is_value:
+            collect_text(sweep.value.species)
+            for component in sweep.value.components or ():
+                collect_text(component.species)
+            for alternative in sweep.value.alternatives or ():
+                collect_text(alternative.species)
+        control = experiment.fO2_control
+        if control is not None:
+            collect_text(control.buffer)
+    if bench is not None:
+        for name in (
+            "apparatus_family",
+            "method",
+            "cell_material_and_liner",
+            "pumping_type",
+            "detector",
+            "heating_method",
+            "pumping_speed_m3_s",
+        ):
+            collect_text(getattr(bench, name, None))
+        collect_mapping(getattr(bench, "gauges", None))
+        for name in ("ionization", "temperature_measurement", "temperature_calibration"):
+            collect_mapping(getattr(bench, name, None))
+        geometry = getattr(bench, "geometry", None)
+        if geometry is not None:
+            collect_text(geometry.orifice_shape)
+            collect_mapping(geometry.cell_internal_dimensions)
+            collect_mapping(geometry.chamber_dimensions)
+        for fact in getattr(bench, "other_facts", ()):
+            collect_text(getattr(fact, "name", None))
+            collect_text(getattr(fact, "value", None))
+    if observation is not None:
+        collect_text(observation.locator)
+        collect_mapping(observation.point_conditions)
+    return any(
+        marker in text.casefold()
+        for text in texts
+        for marker in ("vacuum", "evacuat", "pump", "knudsen")
     )
 
 
