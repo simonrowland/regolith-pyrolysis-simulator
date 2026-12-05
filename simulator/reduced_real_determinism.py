@@ -3739,11 +3739,6 @@ _PT1_NAMED_TABLE_LAYOUTS = {
             "physics_bucket_h40_distance",
         }
     ),
-    # The base merge projection requires these core columns. The green v2
-    # seed/merge fixture retains them while dropping repair_notices_json.
-    "legacy_payload_with_codec": (
-        _PT1_LEGACY_REKEY_COLUMNS | {"payload_codec_version"}
-    ),
     "legacy_payload_without_codec_and_indexes": frozenset(
         {
             "key_hash",
@@ -3932,6 +3927,26 @@ def _pt1_missing_columns(
     return tuple(
         column for column in required_columns if column not in available
     )
+
+
+def _pt1_copyable_table_columns(
+    conn: sqlite3.Connection,
+    table: str,
+) -> list[str]:
+    columns = list(_pt1_table_columns(conn, table))
+    _pt1_classify_table_layout(columns)
+    missing = _pt1_missing_columns(columns, ("artifact", "payload_bytes"))
+    if missing:
+        layout_error = (
+            "PT-1 persistent store has an unrecognized equilibrium table layout; "
+            if "artifact" in missing
+            else ""
+        )
+        raise PT1PersistentStoreCorrupt(
+            f"{layout_error}PT-1 source layout is missing row-copy columns: "
+            f"fields={','.join(missing)}"
+        )
+    return columns
 
 
 def _pt1_sql_projection(
@@ -6229,20 +6244,10 @@ def _copy_pt1_equilibrium_rows(
             source_conn = sqlite3.connect(source_uri, uri=True)
             source_connections_by_path[source_path] = source_conn
             source_conn.row_factory = sqlite3.Row
-            source_columns = _pt1_table_columns(
+            _pt1_copyable_table_columns(
                 source_conn,
                 PT1_EQUILIBRIUM_TABLE,
             )
-            _pt1_require_table_layout(source_columns)
-            missing_copy_columns = _pt1_missing_columns(
-                source_columns,
-                ("artifact", "payload_bytes"),
-            )
-            if missing_copy_columns:
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 merge source layout is missing row-copy columns: "
-                    f"fields={','.join(missing_copy_columns)}"
-                )
 
         selected_hashes = (
             None if key_hashes is None else {str(item) for item in key_hashes}

@@ -161,6 +161,84 @@ def test_pre_rekey_key_only_layout_is_accepted_by_prune_and_rekey(
     assert stored_corpus_version == target_corpus_version
 
 
+def test_rekey_accepts_populated_v2_layout_without_repair_notices(
+    tmp_path: Path,
+    target_corpus_version: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = tmp_path / "legacy-v2-without-repair-notices.sqlite"
+    key_hash, _payload_bytes = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = ?",
+            (rrd.PT1_LEGACY_STORE_SCHEMA_VERSION,),
+        )
+        conn.execute(
+            f"UPDATE {rrd.PT1_METADATA_TABLE} "
+            "SET value = ? WHERE key = 'store_schema_version'",
+            (rrd.PT1_LEGACY_STORE_SCHEMA_VERSION,),
+        )
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN repair_notices_json"
+        )
+
+    validation_columns: list[set[str]] = []
+    original_validate = rekey._validate_pt1_structural_integrity
+
+    def record_validation_projection(row, *args, **kwargs):
+        validation_columns.append(set(row.keys()))
+        return original_validate(row, *args, **kwargs)
+
+    monkeypatch.setattr(
+        rekey,
+        "_validate_pt1_structural_integrity",
+        record_validation_projection,
+    )
+    digest_before_preview = hashlib.sha256(db_path.read_bytes()).hexdigest()
+    preview = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+        dry_run=True,
+    )
+    assert preview.rows_before == 1
+    assert preview.rows_updated == 0
+    assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before_preview
+
+    applied = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+    )
+    assert applied.rows_before == 1
+    assert applied.rows_updated == 1
+    assert validation_columns
+    assert all("git_dirty" in columns for columns in validation_columns)
+
+    with sqlite3.connect(db_path) as conn:
+        table_columns = rekey._table_columns(conn)
+        (
+            stored_key_hash,
+            stored_corpus_version,
+            store_schema_version,
+        ) = conn.execute(
+            f"SELECT key_hash, corpus_version, store_schema_version "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE} WHERE key_hash != ?",
+            (key_hash,),
+        ).fetchone()
+    assert "repair_notices_json" not in table_columns
+    assert stored_key_hash != key_hash
+    assert stored_corpus_version == target_corpus_version
+    assert store_schema_version == rrd.PT1_LEGACY_STORE_SCHEMA_VERSION
+
+
 @pytest.mark.parametrize(
     "payload_columns",
     (

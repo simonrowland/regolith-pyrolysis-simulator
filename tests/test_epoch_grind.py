@@ -1513,11 +1513,13 @@ def test_epoch_seed_accepts_v2_source_without_repair_notices(
     with sqlite3.connect(base) as conn:
         conn.execute(
             f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
-            "SET store_schema_version = 'pt1'"
+            "SET store_schema_version = ?",
+            (rrd.PT1_LEGACY_STORE_SCHEMA_VERSION,),
         )
         conn.execute(
             f"UPDATE {rrd.PT1_METADATA_TABLE} "
-            "SET value = 'pt1' WHERE key = 'store_schema_version'"
+            "SET value = ? WHERE key = 'store_schema_version'",
+            (rrd.PT1_LEGACY_STORE_SCHEMA_VERSION,),
         )
         conn.execute(
             f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "

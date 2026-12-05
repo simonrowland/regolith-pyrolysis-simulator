@@ -136,13 +136,20 @@ def _iter_rekey_rows(
     table_columns: set[str],
 ):
     layout = _pt1_classify_table_layout(table_columns)
+    v2_without_repair_notices = (
+        set(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
+        - {"repair_notices_json"}
+    ) <= table_columns
     if layout is None:
         if (
-            "engine_version" in table_columns
-            or conn.execute(
-                f"SELECT 1 FROM {PT1_EQUILIBRIUM_TABLE} LIMIT 1"
-            ).fetchone()
-            is None
+            not v2_without_repair_notices
+            and (
+                "engine_version" in table_columns
+                or conn.execute(
+                    f"SELECT 1 FROM {PT1_EQUILIBRIUM_TABLE} LIMIT 1"
+                ).fetchone()
+                is None
+            )
         ):
             _pt1_require_table_layout(table_columns)
     current_layout = layout == "current"

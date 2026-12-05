@@ -79,10 +79,9 @@ from simulator.reduced_real_determinism import (
     _PT1_STORED_ROW_ADMISSION_COLUMNS,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
+    _pt1_copyable_table_columns,
     _pt1_missing_columns,
-    _pt1_require_table_layout,
     _pt1_sql_projection,
-    _pt1_table_columns,
     _sqlite_readonly_uri,
 )
 from simulator.interpolation_uncertainty import (
@@ -1030,7 +1029,7 @@ def seed_job_cache(
         )
         source_conn.row_factory = sqlite3.Row
         try:
-            _pt1_payload_columns(source_conn, PT1_EQUILIBRIUM_TABLE)
+            _pt1_copyable_table_columns(source_conn, PT1_EQUILIBRIUM_TABLE)
         finally:
             source_conn.close()
     _remove_sqlite_file_set(shard_db)
@@ -1091,7 +1090,7 @@ def _seed_cache_rows_from_base(
             f"ATTACH DATABASE ? AS {_SEED_BASE_ALIAS}",
             (_sqlite_readonly_uri(base_cache),),
         )
-        source_columns = _pt1_payload_columns(
+        source_columns = _pt1_copyable_table_columns(
             conn,
             f"{_SEED_BASE_ALIAS}.{PT1_EQUILIBRIUM_TABLE}",
         )
@@ -1263,12 +1262,6 @@ def _seed_epoch_rejection(
     return None
 
 
-def _pt1_payload_columns(conn: sqlite3.Connection, table: str) -> list[str]:
-    columns = list(_pt1_table_columns(conn, table))
-    _pt1_require_table_layout(columns)
-    return columns
-
-
 def _sqlite_column_names(conn: sqlite3.Connection, table: str) -> list[str]:
     if "." in table:
         schema, table_name = table.split(".", 1)
@@ -1307,7 +1300,7 @@ def _merge_seed_source_tables(base_cache: Path, sources: Sequence[Path]) -> int:
         for source in source_paths:
             conn.execute(
                 f"ATTACH DATABASE ? AS {_SEED_SOURCE_MERGE_ALIAS}",
-                (f"{source.resolve().as_uri()}?mode=ro",),
+                (_sqlite_readonly_uri(source),),
             )
             try:
                 try:
