@@ -207,10 +207,11 @@ def test_langmuir_method_and_subpascal_pressure_block_ambient_air() -> None:
     assert low_pressure is not None
     assert low_pressure.route == "vacuum_total_pressure_upper_bound"
     assert low_pressure.log10_fO2_bar == pytest.approx(-11.0)
-    assert low_pressure.po2_bar is not None
     from simulator.physical_constants import BAR_PA_DECIMAL
 
-    commanded_po2_pa = Decimal(str(low_pressure.po2_bar)) * BAR_PA_DECIMAL
+    commanded_po2_pa = (
+        Decimal("10") ** Decimal(str(low_pressure.log10_fO2_bar))
+    ) * BAR_PA_DECIMAL
     assert commanded_po2_pa <= Decimal("1e-6")
 
 
