@@ -652,17 +652,17 @@ def _series_point_cell(
     reaction = identity.reaction
     # The stored series has one id. A reference that changes with temperature
     # is unknown on that id and resolved here, at the printed temperature.
+    from simulator.battery.migrate import (
+        _REFERENCE_CHANGES_INSIDE_SERIES, _formation_window_notices,
+        compilation_formation_at_temperature,
+    )
+
     if (
         isinstance(reaction, State)
         and reaction.is_unknown
         and reaction.reason
-        and "element reference reaction changes inside this series" in reaction.reason
+        and _REFERENCE_CHANGES_INSIDE_SERIES in reaction.reason
     ):
-        from simulator.battery.migrate import (
-            _formation_window_notices,
-            compilation_formation_at_temperature,
-        )
-
         species = identity.species
         quantity = quantity_token(identity)
         source_id = observation.source_id
