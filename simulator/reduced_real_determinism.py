@@ -337,14 +337,47 @@ def _payload_codec_version(artifact: str) -> int | None:
 
 def _pt1_store_schema_version_is_supported(
     version: Any,
-    *,
-    allow_missing: bool = False,
 ) -> bool:
     """Use the same PT-1 store schema gate in initialization and row reads."""
 
-    return (allow_missing and version is None) or (
-        version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
+    return version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
+
+
+def _pt1_store_schema_metadata_version(metadata: sqlite3.Row | None) -> Any:
+    """Return a supported metadata version, allowing only an absent row."""
+
+    if metadata is None:
+        return None
+    version = metadata["value"]
+    if not _pt1_store_schema_version_is_supported(version):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 persistent store schema version drift: "
+            f"{version} != {PT1_STORE_SCHEMA_VERSION}"
+        )
+    return version
+
+
+def _pt1_classify_payload_codec_stamp(
+    artifact: Any,
+    payload_codec_version: Any,
+) -> tuple[str, str | None]:
+    """Classify a PT-1 codec stamp as stale, current, or corrupt."""
+
+    if payload_codec_version is None:
+        return "stale", None
+    if type(payload_codec_version) is not int:
+        return "corrupt", "type"
+
+    expected_version = (
+        _payload_codec_version(artifact) if isinstance(artifact, str) else None
     )
+    if expected_version is None or payload_codec_version < 0:
+        return "corrupt", "unknown"
+    if payload_codec_version > expected_version:
+        return "corrupt", "newer"
+    if payload_codec_version == expected_version:
+        return "current", None
+    return "stale", None
 
 
 def _sqlite_readonly_uri(path: Path) -> str:
@@ -400,15 +433,7 @@ def _prune_pt1_payload_codec_rows(
             if metadata_table_exists is not None
             else None
         )
-        metadata_version = None if metadata is None else metadata["value"]
-        if not _pt1_store_schema_version_is_supported(
-            metadata_version,
-            allow_missing=True,
-        ):
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 persistent store schema version drift: "
-                f"{metadata_version} != {PT1_STORE_SCHEMA_VERSION}"
-            )
+        metadata_version = _pt1_store_schema_metadata_version(metadata)
         if "store_schema_version" not in columns:
             raise PT1PersistentStoreCorrupt(
                 "PT-1 persistent store is missing store_schema_version column"
@@ -452,28 +477,28 @@ def _prune_pt1_payload_codec_rows(
                     f"{schema_version!r} != {PT1_STORE_SCHEMA_VERSION}"
                 )
             artifact = str(artifact_value)
-            current_codec_version = _payload_codec_version(artifact)
-            if payload_codec_version is None:
+            codec_status, codec_error = _pt1_classify_payload_codec_stamp(
+                artifact,
+                payload_codec_version,
+            )
+            if codec_status == "stale":
                 stale_rowids_by_artifact[artifact].append(int(rowid))
-            elif type(payload_codec_version) is not int:
+            elif codec_error == "type":
                 raise PT1PersistentStoreCorrupt(
                     "PT-1 cache source row invalid storage types: "
                     "fields=payload_codec_version"
                 )
-            elif current_codec_version is None or payload_codec_version < 0:
+            elif codec_error == "unknown":
                 raise PT1PersistentStoreCorrupt(
                     "PT-1 row payload codec stamp is unknown: "
                     f"{payload_codec_version!r}: {rowid}"
                 )
-            elif payload_codec_version > current_codec_version:
+            elif codec_error == "newer":
+                current_codec_version = _payload_codec_version(artifact)
                 raise PT1PersistentStoreCorrupt(
                     "PT-1 row payload codec stamp is newer than this checkout: "
                     f"{payload_codec_version} > {current_codec_version}: {rowid}"
                 )
-            elif not _pt1_payload_codec_stamp_is_current(
-                artifact, payload_codec_version
-            ):
-                stale_rowids_by_artifact[artifact].append(int(rowid))
 
         for artifact in artifacts:
             stale_rowids = stale_rowids_by_artifact[artifact]
@@ -3166,21 +3191,6 @@ def _pt1_row_byte_integrity(
     )
 
 
-def _pt1_payload_codec_stamp_is_current(
-    artifact: Any,
-    payload_codec_version: Any,
-) -> bool:
-    """Return whether a PT-1 row carries its artifact's current codec stamp."""
-
-    if not isinstance(artifact, str):
-        return False
-    expected_version = _payload_codec_version(artifact)
-    return expected_version is not None and _payload_codec_stamp_matches(
-        expected_version,
-        payload_codec_version,
-    )
-
-
 def _pt1_row_key(raw: bytes, *, key_hash: str) -> Mapping[str, Any]:
     value = _pt1_row_json(raw, field="key", key_hash=key_hash)
     return _validate_pt1_row_key_shape(value, key_hash=key_hash)
@@ -3854,10 +3864,11 @@ def _validate_pt1_structural_integrity(
     schema_is_current = _pt1_store_schema_version_is_supported(
         store_schema_version
     )
-    payload_codec_is_current = _pt1_payload_codec_stamp_is_current(
+    payload_codec_status, payload_codec_error = _pt1_classify_payload_codec_stamp(
         row_artifact,
         payload_codec_version,
     )
+    payload_codec_is_current = payload_codec_status == "current"
     opaque_payloads = scope == "key" and not payload_codec_is_current
     current_layout = schema_is_current
     current_payload_layout = current_layout and not opaque_payloads
@@ -3958,16 +3969,12 @@ def _validate_pt1_structural_integrity(
     law_disclosures = _law_disclosures_from_json(
         row.get("law_disclosures_json"),
     )
-    expected_codec_version = _payload_codec_version(row_artifact)
-    if payload_codec_version is not None and type(payload_codec_version) is not int:
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 cache source row invalid storage types: "
-            "fields=payload_codec_version"
-        )
-    if payload_codec_version is not None and (
-        expected_codec_version is None
-        or not 0 <= payload_codec_version <= expected_codec_version
-    ):
+    if payload_codec_status == "corrupt":
+        if payload_codec_error == "type":
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 cache source row invalid storage types: "
+                "fields=payload_codec_version"
+            )
         raise PT1PersistentStoreCorrupt(
             "PT-1 row payload codec stamp is unknown: "
             f"{payload_codec_version!r}: {row_hash}"
@@ -5659,19 +5666,13 @@ class PT1PersistentEquilibriumStore:
             f"SELECT value FROM {PT1_METADATA_TABLE} WHERE key = ?",
             ("store_schema_version",),
         ).fetchone()
-        if metadata is not None and not _pt1_store_schema_version_is_supported(
-            metadata["value"]
-        ):
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 persistent store schema version drift: "
-                f"{metadata['value']} != {PT1_STORE_SCHEMA_VERSION}"
-            )
+        metadata_version = _pt1_store_schema_metadata_version(metadata)
         conn.execute(
             f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET store_schema_version = ? "
             "WHERE store_schema_version = ?",
             (PT1_STORE_SCHEMA_VERSION, PT1_LEGACY_STORE_SCHEMA_VERSION),
         )
-        if metadata is not None and metadata["value"] != PT1_STORE_SCHEMA_VERSION:
+        if metadata is not None and metadata_version != PT1_STORE_SCHEMA_VERSION:
             conn.execute(
                 f"UPDATE {PT1_METADATA_TABLE} SET value = ? WHERE key = ?",
                 (PT1_STORE_SCHEMA_VERSION, "store_schema_version"),

@@ -22,7 +22,6 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _PT1_STORED_ROW_ADMISSION_COLUMNS,
     _PT1_SOURCE_REQUIRED_TEXT_FIELDS,
     _PT1StoredRow,
-    PT1_SUPPORTED_STORE_SCHEMA_VERSIONS,
     PT1_EQUILIBRIUM_TABLE,
     PT1PersistentStoreCorrupt,
     UncacheableKey,
@@ -31,8 +30,9 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _pt1_physics_index_column_names,
     _pt1_physics_index_columns,
     _pt1_missing_columns,
-    _pt1_payload_codec_stamp_is_current,
+    _pt1_classify_payload_codec_stamp,
     _pt1_sql_projection,
+    _pt1_store_schema_version_is_supported,
     _validate_pt1_key_indexes,
     _sha256,
     cache_row_needs_rekey,
@@ -170,11 +170,11 @@ def _iter_rekey_rows(
                 raise PT1PersistentStoreCorrupt(
                     "PT-1 rekey source row has invalid key_hash storage type"
                 )
-            current_codec = _pt1_payload_codec_stamp_is_current(
+            codec_status, _codec_error = _pt1_classify_payload_codec_stamp(
                 stamp["artifact"],
                 stamp["payload_codec_version"],
             )
-            grouped_hashes[current_codec].append(key_hash)
+            grouped_hashes[codec_status == "current"].append(key_hash)
         for current_codec, key_hashes in grouped_hashes.items():
             if not key_hashes:
                 continue
@@ -326,9 +326,8 @@ def rekey_cache(
             old_key_hash = str(row["key_hash"])
             row_columns = set(row.keys())
             artifact = row["artifact"] if "artifact" in row_columns else None
-            legacy_layout = (
+            legacy_layout = not _pt1_store_schema_version_is_supported(
                 row_values.get("store_schema_version")
-                not in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
             )
             candidate_row = dict(row_values)
             key_bytes = canonical_json_bytes(key)

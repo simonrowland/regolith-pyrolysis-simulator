@@ -620,6 +620,41 @@ def test_reduced_real_prune_refuses_unsupported_schema_metadata_without_changes(
             ).fetchone()[0] == "pt1-reduced-real-equilibrium-store-v1"
 
 
+def test_reduced_real_prune_refuses_null_schema_metadata_without_changes(
+    tmp_path: Path,
+    capsys,
+) -> None:
+    db_path = tmp_path / "reduced-real-null-schema.sqlite"
+    _put_cache_row(db_path, tag="null-schema")
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(f"DROP TABLE {PT1_METADATA_TABLE}")
+        conn.execute(
+            f"CREATE TABLE {PT1_METADATA_TABLE} (key TEXT PRIMARY KEY, value TEXT)"
+        )
+        conn.execute(
+            f"INSERT INTO {PT1_METADATA_TABLE} (key, value) VALUES (?, NULL)",
+            ("store_schema_version",),
+        )
+        rows_before = conn.execute(
+            f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} ORDER BY key_hash"
+        ).fetchall()
+
+    sha_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+    for args in ((db_path,), (db_path, "--apply")):
+        assert prune_reduced_real_cache_main([str(arg) for arg in args]) == 1
+        output = capsys.readouterr()
+        assert "persistent store schema version drift" in output.err
+        with sqlite3.connect(db_path) as conn:
+            assert conn.execute(
+                f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} ORDER BY key_hash"
+            ).fetchall() == rows_before
+            assert conn.execute(
+                f"SELECT value FROM {PT1_METADATA_TABLE} WHERE key = ?",
+                ("store_schema_version",),
+            ).fetchone()[0] is None
+        assert hashlib.sha256(db_path.read_bytes()).hexdigest() == sha_before
+
+
 def test_reduced_real_prune_refuses_newer_codec_without_changes(
     tmp_path: Path,
     capsys,

@@ -26,6 +26,7 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _sqlite_readonly_uri,
     _copy_pt1_equilibrium_rows,
     _pt1_reader_projection,
+    _pt1_store_schema_version_is_supported,
 )
 
 
@@ -76,7 +77,7 @@ def validate_source_schema(source: Path) -> None:
             ).fetchone()
             if row is not None:
                 found_schema = str(row[0])
-        if found_schema not in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS:
+        if not _pt1_store_schema_version_is_supported(found_schema):
             raise CacheSourceSchemaMismatch(
                 _format_schema_mismatch(
                     source,
@@ -100,7 +101,7 @@ def validate_source_schema(source: Path) -> None:
         mismatched = sorted(
             version
             for version in versions
-            if version not in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
+            if not _pt1_store_schema_version_is_supported(version)
         )
         if mismatched:
             raise CacheSourceSchemaMismatch(
