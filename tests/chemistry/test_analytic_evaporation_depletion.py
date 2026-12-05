@@ -121,9 +121,10 @@ def test_evaporation_batch_redox_is_independent_of_carrier_commit_order(
         else:
             sim._route_to_condensation(flux)
             assert set(sim._ledger_committed_evap_flux_this_tick.species_kg_hr) == set(flux.species_kg_hr)
-        assert tuple(committed) == (
-            ("TiO", "Mg", "Fe") if mode == "producer_first" else canonical_order
-        )
+        # This fixture has no O2-consuming reservation. Its TiO source credit
+        # therefore does not need to move ahead of any draw, and the ledger
+        # keeps the canonical carrier order in every orchestration mode.
+        assert tuple(committed) == canonical_order
         assert sim._redox_source_terms_this_hr["redox_source:evaporative_oxygen_loss"] < 0.0
         assert sim._redox_source_terms_this_hr["redox_source:evaporative_metal_loss"] > 0.0
         results.append((
@@ -344,7 +345,7 @@ def test_depletion_output_ignores_tier_one_phase_context_fields(
     assert actual.total_kg_hr == expected.total_kg_hr
 
 
-def test_o2_consuming_vapors_share_overhead_o2_reactant(
+def test_o2_consuming_vapor_waits_for_tick_reservation(
     vapor_pressure_data, feedstocks_data, setpoints_data
 ):
     sim = _build_sim(
@@ -356,7 +357,7 @@ def test_o2_consuming_vapors_share_overhead_o2_reactant(
     available_o2_kg = 0.001
     sim.atom_ledger.load_external(
         "process.overhead_gas", {"O2": available_o2_kg},
-        source="test O2 reactant",
+        source="test O2 reservation boundary",
         material_origin="feedstock",
     )
     stoich = sim._evaporation_stoich("CrO2", _species_data(sim, "CrO2"))
@@ -377,18 +378,8 @@ def test_o2_consuming_vapors_share_overhead_o2_reactant(
     )
     parent_only_o2_draw_kg = parent_only_product_kg * abs(
         stoich["O2_per_product_kg"])
-    expected_fraction = max(
-        0.0,
-        min(
-            math.nextafter(1.0, 0.0),
-            -math.expm1(-(parent_only_o2_draw_kg / available_o2_kg)),
-        ),
-    )
-    expected_o2_draw_kg = available_o2_kg * expected_fraction
-
-    assert required_o2_kg <= available_o2_kg
-    assert required_o2_kg < parent_only_o2_draw_kg
-    assert required_o2_kg == pytest.approx(expected_o2_draw_kg, rel=1e-12)
+    assert required_o2_kg > available_o2_kg
+    assert required_o2_kg == pytest.approx(parent_only_o2_draw_kg, rel=1e-12)
 
 
 def test_representative_c2a_parent_pool_depletes_as_tail_not_dump(

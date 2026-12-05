@@ -80,7 +80,7 @@ from simulator.condensation_routing import (
 import copy
 import math
 import warnings
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from functools import lru_cache
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -2446,6 +2446,182 @@ _ANTOINE_REQUIRED_KEYS = frozenset(('A', 'B', 'C'))
 
 
 @dataclass(frozen=True)
+class OverheadOxygenDraw:
+    """Exact O2 draw selected against one live overhead-gas balance."""
+
+    status: str
+    factor: float
+    reserved_mol_by_key: Dict[str, float]
+    committed_mol_by_key: Dict[str, float]
+    submitted_mol_by_key: Dict[str, float]
+    residual_mol: float
+    flag: Dict[str, Any] | None = None
+    reason: str | None = None
+
+
+def draw_overhead_oxygen(
+    reserved_mol_by_key: Mapping[str, float],
+    live_available_mol: float,
+    *,
+    maximum_factor: float = 1.0,
+    reconstruct: Callable[[float], Mapping[str, float]] | None = None,
+    reconstruct_submitted: Callable[[float], Mapping[str, float]] | None = None,
+) -> OverheadOxygenDraw:
+    """Choose one common extent whose exact O2 vector fits the live balance.
+
+    Premise: D is the reserved net O2 draw in mol for the linked consumers,
+    with a same-transition O2 credit represented as a negative reconstructed
+    row. All linked legs use one dimensionless extent. For live O2 A in mol,
+    the starting extent is ``min(maximum_factor, A / fsum(D))``. For a
+    full-rate request (maximum_factor=1), A >= D preserves f=1 exactly; a
+    refresh capped by a prior factor cannot increase above that factor. As A
+    approaches zero it drives the extent to zero; at A=0 a positive request
+    produces a flagged zero draw. In a one-hour tick, projected mol/h values
+    are numerically mol per transition. The writer is reconstructed at that
+    extent;
+    this checks its exact fsum and every positive debit against A. If float
+    rounding leaves an overrun, scale by A/S (dimensionless, where S is the
+    largest measured total or leg), step down one ULP, and reconstruct.
+    Every correction strictly lowers f and never raises it; at most 64
+    corrections run, so the loop terminates even if a reconstruction cannot
+    fit. At A=0, any positive reconstructed leg sets f=0 directly. Each
+    reconstruction walks the consumers once, so draw cost is bounded
+    O(number of consumers). If 64 corrections do not fit,
+    the function returns a typed refusal instead of looping or overdraw.
+    Residual is A minus the reconstructed net draw.
+    """
+
+    def refused(reason: str, available: float, requested: float = 0.0):
+        return OverheadOxygenDraw(
+            status="refused",
+            factor=0.0,
+            reserved_mol_by_key={},
+            committed_mol_by_key={},
+            submitted_mol_by_key={},
+            residual_mol=available if math.isfinite(available) else 0.0,
+            reason=reason,
+            flag={
+                "code": "overhead_o2_draw_refused",
+                "reason": reason,
+                "demanded_mol": requested,
+                "available_mol": available,
+            },
+        )
+
+    try:
+        available = float(live_available_mol)
+        limit = float(maximum_factor)
+        raw = {
+            str(key): float(value)
+            for key, value in reserved_mol_by_key.items()
+        }
+        requested = math.fsum(raw.values())
+    except (TypeError, ValueError, OverflowError):
+        return refused("invalid_overhead_o2_draw", 0.0)
+    if (
+        not math.isfinite(available)
+        or available < 0.0
+        or not math.isfinite(limit)
+        or not 0.0 <= limit <= 1.0
+        or not math.isfinite(requested)
+        or requested < 0.0
+        or any(not math.isfinite(value) for value in raw.values())
+    ):
+        return refused("invalid_overhead_o2_draw", available, requested)
+
+    factor = min(limit, available / requested) if requested > 0.0 else limit
+    gross_requested = math.fsum(max(0.0, value) for value in raw.values())
+    has_positive_request = requested > 0.0 or gross_requested > 0.0
+    for _ in range(65):
+        reserved = {key: amount * factor for key, amount in raw.items()}
+        try:
+            reconstructed = (
+                {
+                    str(key): float(value)
+                    for key, value in reconstruct(factor).items()
+                }
+                if reconstruct is not None
+                else dict(reserved)
+            )
+            submitted = (
+                {
+                    str(key): float(value)
+                    for key, value in reconstruct_submitted(factor).items()
+                }
+                if reconstruct_submitted is not None
+                else dict(reconstructed)
+            )
+            committed = dict(reconstructed)
+            reserved_total = math.fsum(reserved.values())
+            committed_total = math.fsum(committed.values())
+            submitted_total = math.fsum(submitted.values())
+        except (TypeError, ValueError, OverflowError):
+            return refused("invalid_overhead_o2_reconstruction", available, requested)
+        if (
+            any(not math.isfinite(value) for value in committed.values())
+            or any(
+                not math.isfinite(value) or value < 0.0
+                for value in submitted.values()
+            )
+            or not all(math.isfinite(value) for value in (
+                reserved_total, committed_total, submitted_total,
+            ))
+        ):
+            return refused("invalid_overhead_o2_reconstruction", available, requested)
+        positive_legs = tuple(
+            value for value in committed.values() if value > 0.0
+        )
+        if positive_legs:
+            has_positive_request = True
+            gross_requested = max(gross_requested, math.fsum(positive_legs))
+        if (
+            reserved_total <= available
+            and committed_total <= available
+            and submitted_total <= available
+            and all(value <= available for value in committed.values())
+            and all(value <= available for value in submitted.values())
+        ):
+            limited = factor < limit or factor < 1.0
+            flag = None
+            if has_positive_request and limited:
+                flag = {
+                    "code": "overhead_o2_supply_limited",
+                    "demanded_mol": (
+                        requested if requested > 0.0 else gross_requested
+                    ),
+                    "available_mol": available,
+                    "f": factor,
+                    "residual_mol": available - committed_total,
+                }
+            return OverheadOxygenDraw(
+                status="ok",
+                factor=factor,
+                reserved_mol_by_key=reserved,
+                committed_mol_by_key=committed,
+                submitted_mol_by_key=submitted,
+                residual_mol=available - committed_total,
+                flag=flag,
+            )
+        if factor == 0.0:
+            return refused("overhead_o2_draw_cannot_fit_live_balance", available, requested)
+        measured = max(
+            reserved_total,
+            committed_total,
+            submitted_total,
+            *(positive_legs or (0.0,)),
+            *(submitted.values() or (0.0,)),
+        )
+        if measured > available and available == 0.0:
+            factor = 0.0
+        elif measured > available:
+            corrected = factor * (available / measured)
+            factor = math.nextafter(min(factor, corrected), 0.0)
+        else:
+            factor = math.nextafter(factor, 0.0)
+    return refused("overhead_o2_draw_ulps_exceeded", available, requested)
+
+
+@dataclass(frozen=True)
 class CondensationRouteResult:
     """Per-hour routing plan; quantities are projections until ledger credit."""
 
@@ -2500,6 +2676,9 @@ class CondensationRouteResult:
     # static condensation map, or the vapour species itself, still applies.
     wall_reaction_booking_by_species: Dict[str, Dict[str, Any]] = field(
         default_factory=dict)
+    overhead_o2_reservation: Dict[str, Any] | None = None
+    overhead_o2_supply_flags_by_species: Dict[str, tuple[dict[str, Any], ...]] = field(
+        default_factory=dict)
     # Stage-4 sub_order 1 only. One record per species that reached the
     # alkali freeze-out cartridge: f_eq, NTU, vapour eta, aerosol eta.
     cartridge_capture_by_species: Dict[str, Dict[str, Any]] = field(
@@ -2510,6 +2689,1007 @@ class CondensationRouteResult:
             stage_species.get(species, 0.0)
             for stage_species in self.condensed_by_stage_species.values()
         )
+
+    def mark_overhead_o2_consumer_committed(
+        self, species: str, *, consumer: str,
+    ) -> None:
+        """Record a committed tick consumer for later reservation checks."""
+
+        reservation = self.overhead_o2_reservation
+        if not isinstance(reservation, dict):
+            return
+        field = {
+            "evaporation": "committed_evaporation_species",
+            "condensation": "committed_condensation_species",
+        }.get(consumer)
+        if field is None:
+            raise ValueError(f"unsupported overhead O2 consumer: {consumer!r}")
+        committed = set(reservation.get(field) or ())
+        species = str(species)
+        if species in committed:
+            return
+        committed.add(species)
+        reservation[field] = tuple(sorted(committed))
+        remaining = reservation.get("remaining_net_demand_mol")
+        if isinstance(remaining, (int, float)) and math.isfinite(float(remaining)):
+            committed_net = self._committed_overhead_o2_draw_mol(
+                reservation, species, consumer,
+            )
+            reservation["remaining_net_demand_mol"] = max(
+                0.0, float(remaining) - committed_net,
+            )
+
+    @staticmethod
+    def _committed_overhead_o2_draw_mol(
+        reservation: Mapping[str, Any], species: str, consumer: str,
+    ) -> float:
+        """Return the reserved net O2 consumed by one committed consumer."""
+
+        if consumer == "evaporation":
+            debits = reservation.get(
+                "submitted_evaporation_o2_debit_mol_by_species", {}
+            )
+            credits = reservation.get(
+                "submitted_evaporation_o2_credit_mol_by_species", {}
+            )
+            debit = float(
+                debits.get(species, 0.0)
+                if isinstance(debits, Mapping) else 0.0
+            )
+            credit = float(
+                credits.get(species, 0.0)
+                if isinstance(credits, Mapping) else 0.0
+            )
+            return max(0.0, debit - credit)
+        route_debits = reservation.get(
+            "submitted_o2_debit_mol_by_species", {}
+        )
+        return float(
+            route_debits.get(species, 0.0)
+            if isinstance(route_debits, Mapping) else 0.0
+        )
+
+    def _submitted_condensation_o2_debits(
+        self,
+        carriers: Iterable[str],
+        scaled_species: set[str],
+        factor: float,
+        *,
+        consumer_debits_by_key: dict[str, float] | None = None,
+    ) -> Dict[str, float]:
+        """Rebuild the route writer's O2 vector at one common extent."""
+
+        if consumer_debits_by_key is not None:
+            consumer_debits_by_key.clear()
+        submitted_by_carrier: dict[str, float] = {}
+        for carrier in carriers:
+            carrier_extent = factor if carrier in scaled_species else 1.0
+            reaction = self.stage3_reactive_alkali_by_species.get(carrier, {})
+            reactive_debit = float(reaction.get("oxygen_debit_mol") or 0.0) * carrier_extent
+            if reactive_debit > 0.0 or float(
+                reaction.get("oxygen_debit_mol") or 0.0
+            ) > 0.0:
+                if consumer_debits_by_key is not None:
+                    consumer_debits_by_key[
+                        f"stage3:{carrier}"
+                    ] = reactive_debit
+            booking = self.wall_reaction_booking_by_species.get(carrier)
+            booking_debit = 0.0
+            if isinstance(booking, Mapping):
+                scaled_legs = []
+                for leg_index, leg in enumerate(
+                    booking.get("reaction_legs") or ()
+                ):
+                    if not isinstance(leg, Mapping):
+                        raise ValueError(
+                            "wall-reaction booking leg is not a mapping"
+                        )
+                    leg_debit = float(
+                        leg.get("oxygen_debit_mol") or 0.0
+                    ) * carrier_extent
+                    if (
+                        consumer_debits_by_key is not None
+                        and float(leg.get("oxygen_debit_mol") or 0.0) > 0.0
+                        and str(leg.get("surface") or "") in {"baffle", "wall"}
+                    ):
+                        consumer_debits_by_key[
+                            f"wall:{carrier}:{leg_index}"
+                        ] = leg_debit
+                    scaled_legs.append({
+                        "surface": leg.get("surface"),
+                        "products_mol": {},
+                        "oxygen_debit_mol": leg_debit,
+                        "oxygen_credit_mol": float(
+                            leg.get("oxygen_credit_mol") or 0.0
+                        ) * carrier_extent,
+                    })
+                aggregate = _wall_reaction_booking_aggregates(scaled_legs)
+                booking_debit = float(
+                    aggregate["baffle_oxygen_debit_mol"]
+                )
+                if aggregate["wall_oxygen_debit_mol"] > 0.0:
+                    booking_debit += float(
+                        aggregate["wall_oxygen_debit_mol"]
+                    )
+            submitted = reactive_debit
+            if booking_debit > 0.0:
+                submitted += booking_debit
+            submitted_by_carrier[carrier] = submitted
+        return submitted_by_carrier
+
+    @staticmethod
+    def _overhead_o2_consumer_key(row: Mapping[str, Any]) -> str | None:
+        """Map one reservation row to its exact reconstructed debit key."""
+
+        species = str(row.get("species") or "")
+        consumer = row.get("consumer")
+        if consumer == "oxidative_evaporation":
+            return f"evaporation:{species}"
+        if consumer == "stage3_reactive_alkali":
+            return f"stage3:{species}"
+        leg_index = row.get("booking_leg_index")
+        if leg_index is not None:
+            return f"wall:{species}:{int(leg_index)}"
+        return None
+
+    def reserve_overhead_oxygen(
+        self,
+        available_mol: float,
+        *,
+        species_order: Iterable[str] = (),
+        evaporation_o2_debit_mol_by_species: Mapping[str, float] | None = None,
+        evaporation_o2_credit_mol_by_species: Mapping[str, float] | None = None,
+        condensation_o2_credit_mol_by_species: Mapping[str, float] | None = None,
+        committed_evaporation_species: Iterable[str] = (),
+    ) -> Dict[str, Any]:
+        """Reserve one exact overhead O2 balance across this route result."""
+
+        return self._reserve_overhead_oxygen(
+            available_mol,
+            species_order=species_order,
+            evaporation_o2_debit_mol_by_species=(
+                evaporation_o2_debit_mol_by_species
+            ),
+            evaporation_o2_credit_mol_by_species=(
+                evaporation_o2_credit_mol_by_species
+            ),
+            condensation_o2_credit_mol_by_species=(
+                condensation_o2_credit_mol_by_species
+            ),
+            committed_evaporation_species=committed_evaporation_species,
+        )
+
+    def _reserve_overhead_oxygen(
+        self,
+        available_mol: float,
+        *,
+        species_order: Iterable[str] = (),
+        evaporation_o2_debit_mol_by_species: Mapping[str, float] | None = None,
+        evaporation_o2_credit_mol_by_species: Mapping[str, float] | None = None,
+        condensation_o2_credit_mol_by_species: Mapping[str, float] | None = None,
+        committed_evaporation_species: Iterable[str] = (),
+        _evaporation_o2_debit_credit_at_extent: (
+            Callable[[str, float], tuple[float, float]] | None
+        ) = None,
+    ) -> Dict[str, Any]:
+        """Build a reservation, optionally reconstructing source O2 at f."""
+
+        def store(reservation: Dict[str, Any]) -> Dict[str, Any]:
+            if roundoff_zeroed is not None:
+                reservation["o2_roundoff_flag"] = dict(roundoff_zeroed)
+            object.__setattr__(self, "overhead_o2_reservation", reservation)
+            return reservation
+
+        available = float(available_mol)
+        existing = self.overhead_o2_reservation
+        roundoff_zeroed = None
+        if math.isfinite(available) and available < 0.0 and isinstance(
+            existing, Mapping,
+        ):
+            prior_draw_flag = existing.get("o2_supply_flag")
+            prior_draw_available = (
+                prior_draw_flag.get("available_mol")
+                if isinstance(prior_draw_flag, Mapping)
+                else None
+            )
+            if prior_draw_available is None:
+                roundoff_flag = existing.get("o2_roundoff_flag")
+                prior_draw_available = (
+                    roundoff_flag.get("available_mol")
+                    if isinstance(roundoff_flag, Mapping)
+                    else existing.get("available_mol")
+                )
+            try:
+                prior_draw_available = float(prior_draw_available)
+            except (TypeError, ValueError, OverflowError):
+                prior_draw_available = math.nan
+            if math.isfinite(prior_draw_available) and prior_draw_available > 0.0:
+                # The preceding fsum draw reserved n consumers summing to A;
+                # sequential ledger subtraction accumulates about n*eps*A
+                # error. 16*eps (eps=2.22e-16) provides margin in mol and
+                # covers the captured 6.6e-17*A and 7.7e-17*A residues, while
+                # a 1e-12*A overdraw remains a typed invalid balance.
+                roundoff_bound_mol = 16.0 * math.ulp(1.0) * max(
+                    prior_draw_available,
+                    abs(available),
+                )
+                if -available <= roundoff_bound_mol:
+                    roundoff_zeroed = {
+                        "code": "overhead_o2_roundoff_zeroed",
+                        "residue_mol": available,
+                        "available_mol": prior_draw_available,
+                        "bound_mol": roundoff_bound_mol,
+                    }
+                    available = 0.0
+        pre_batch_available = available
+        if not math.isfinite(available) or available < 0.0:
+            return store({
+                "status": "invalid",
+                "available_mol": available,
+                "reason": "invalid_overhead_o2_balance",
+            })
+
+        carriers = tuple(species_order) or tuple(
+            self.wall_route_species_order or sorted(
+                set(self.stage3_reactive_alkali_by_species)
+                | set(self.wall_reaction_booking_by_species)
+                | set(evaporation_o2_debit_mol_by_species or {})
+            )
+        )
+        evaporation_demands = {
+            str(species): float(raw_demand)
+            for species, raw_demand in (
+                evaporation_o2_debit_mol_by_species or {}
+            ).items()
+        }
+        if any(
+            not math.isfinite(demand) or demand < 0.0
+            for demand in evaporation_demands.values()
+        ):
+            return store({
+                "status": "invalid",
+                "available_mol": available,
+                "reason": "invalid_overhead_o2_demand",
+            })
+        evaporation_credits = {
+            str(species): float(raw_credit)
+            for species, raw_credit in (
+                evaporation_o2_credit_mol_by_species or {}
+            ).items()
+        }
+        condensation_credits = {
+            str(species): float(raw_credit)
+            for species, raw_credit in (
+                condensation_o2_credit_mol_by_species or {}
+            ).items()
+        }
+        if any(
+            not math.isfinite(credit) or credit < 0.0
+            for credit in (*evaporation_credits.values(),
+                           *condensation_credits.values())
+        ):
+            return store({
+                "status": "invalid",
+                "available_mol": available,
+                "reason": "invalid_overhead_o2_credit",
+            })
+        requested_committed_evaporation = {
+            str(species) for species in committed_evaporation_species
+        }
+        committed_evaporation = set(requested_committed_evaporation)
+        committed_condensation: set[str] = set()
+        # Keep the common batch extent while this carrier's reserved debit
+        # still fits. A stale refresh replaces it with a single-carrier plan,
+        # so a later O2 consumer missing from that plan is refreshed as well.
+        if isinstance(existing, Mapping):
+            if existing.get("status") != "ok":
+                return existing
+            if roundoff_zeroed is not None:
+                existing["o2_roundoff_flag"] = dict(roundoff_zeroed)
+                existing["available_mol"] = available
+            already_committed_evaporation = {
+                str(species)
+                for species in existing.get("committed_evaporation_species", ())
+            }
+            committed_evaporation.update(already_committed_evaporation)
+            newly_committed_evaporation = (
+                requested_committed_evaporation
+                - already_committed_evaporation
+            )
+            committed_condensation.update(
+                str(species)
+                for species in existing.get("committed_condensation_species", ())
+            )
+            planned = existing.get("submitted_o2_debit_mol_by_species")
+            if isinstance(planned, Mapping):
+                planned_evaporation = existing.get(
+                    "submitted_evaporation_o2_debit_mol_by_species", {},
+                )
+                existing_consumers = tuple(existing.get("consumers") or ())
+                existing_evaporation_demands = existing.get(
+                    "evaporation_demand_mol_by_species", {},
+                )
+                if not isinstance(existing_evaporation_demands, Mapping):
+                    existing_evaporation_demands = {}
+                refresh_transition = None
+                unlisted_consumer = False
+                try:
+                    allocation_fits = True
+                    for carrier in carriers:
+                        reaction = self.stage3_reactive_alkali_by_species.get(
+                            carrier, {},
+                        )
+                        booking = self.wall_reaction_booking_by_species.get(
+                            carrier,
+                        )
+                        requires_reservation = (
+                            float(reaction.get("oxygen_debit_mol") or 0.0) > 0.0
+                        )
+                        if isinstance(booking, Mapping):
+                            requires_reservation = requires_reservation or any(
+                                float(booking.get(key) or 0.0) > 0.0
+                                for key in (
+                                    "baffle_oxygen_debit_mol",
+                                    "wall_oxygen_debit_mol",
+                                )
+                            )
+                        existing_evap_demand = float(
+                            existing_evaporation_demands.get(carrier, 0.0)
+                            or 0.0
+                        )
+                        listed_evaporation = existing_evap_demand > 0.0
+                        requires_evaporation = (
+                            evaporation_demands.get(carrier, 0.0) > 0.0
+                            or listed_evaporation
+                        )
+                        listed = (
+                            (not requires_reservation or carrier in planned)
+                            and (
+                                not requires_evaporation
+                                or (
+                                    isinstance(planned_evaporation, Mapping)
+                                    and carrier in planned_evaporation
+                                )
+                            )
+                        )
+                        current_evap_demand = evaporation_demands.get(
+                            carrier, 0.0,
+                        )
+                        if current_evap_demand > 0.0:
+                            if existing_evap_demand != current_evap_demand:
+                                listed = False
+                        if (
+                            (requires_reservation or requires_evaporation)
+                            and not listed
+                        ):
+                            allocation_fits = False
+                            unlisted_consumer = True
+                            refresh_transition = f"condense_{carrier}"
+                            break
+                except (TypeError, ValueError):
+                    allocation_fits = False
+                    if carriers:
+                        refresh_transition = f"condense_{carriers[0]}"
+                if unlisted_consumer:
+                    # This route added a consumer after the saved vector was
+                    # built. Drop that partial plan and reserve the new writer
+                    # input from the live balance; the next caller refreshes
+                    # any other omitted consumer. Clearing first bounds this
+                    # one recursive retry to exactly one extra reservation.
+                    object.__setattr__(self, "overhead_o2_reservation", None)
+                    refreshed = self._reserve_overhead_oxygen(
+                        available,
+                        species_order=carriers,
+                        evaporation_o2_debit_mol_by_species=evaporation_demands,
+                        evaporation_o2_credit_mol_by_species=evaporation_credits,
+                        condensation_o2_credit_mol_by_species=condensation_credits,
+                        committed_evaporation_species=committed_evaporation,
+                        _evaporation_o2_debit_credit_at_extent=(
+                            _evaporation_o2_debit_credit_at_extent
+                        ),
+                    )
+                    if refreshed.get("status") == "ok":
+                        if roundoff_zeroed is not None:
+                            refreshed["o2_roundoff_flag"] = dict(
+                                roundoff_zeroed,
+                            )
+                        refreshed["committed_condensation_species"] = tuple(
+                            sorted(committed_condensation)
+                        )
+                        refreshed[
+                            "reservation_refreshed_unlisted_consumer"
+                        ] = {
+                            "code": "reservation_refreshed_unlisted_consumer",
+                            "transition": refresh_transition,
+                        }
+                    return refreshed
+                remaining_net = existing.get("remaining_net_demand_mol")
+                if allocation_fits and isinstance(remaining_net, (int, float)):
+                    remaining_net = float(remaining_net)
+                    for species in sorted(newly_committed_evaporation):
+                        remaining_net = max(
+                            0.0,
+                            remaining_net
+                            - self._committed_overhead_o2_draw_mol(
+                                existing, species, "evaporation",
+                            ),
+                        )
+                    if remaining_net > available:
+                        allocation_fits = False
+                    else:
+                        if remaining_net == 0.0:
+                            existing["f"] = 1.0
+                        # The caller supplies this species only after its
+                        # EVAPORATION_TRANSITION has committed. Store that
+                        # fact before the route commit so its post-commit
+                        # refresh does not count the same source debit twice.
+                        existing["committed_evaporation_species"] = tuple(
+                            sorted(committed_evaporation)
+                        )
+                        existing["remaining_net_demand_mol"] = remaining_net
+                if allocation_fits:
+                    return existing
+
+                if not allocation_fits:
+                    remaining_rows: list[dict[str, Any]] = []
+                    existing_rows: list[dict[str, Any]] = []
+                    for raw_row in existing_consumers:
+                        if not isinstance(raw_row, Mapping):
+                            continue
+                        row = dict(raw_row)
+                        species = str(row.get("species") or "")
+                        committed = (
+                            species in committed_evaporation
+                            if row.get("consumer") == "oxidative_evaporation"
+                            else species in committed_condensation
+                        )
+                        if not committed:
+                            remaining_rows.append(row)
+                        existing_rows.append(row)
+                    remaining_reserved = math.fsum(
+                        float(row.get("reserved_mol") or 0.0)
+                        for row in remaining_rows
+                    )
+                    remaining_route_species = tuple(dict.fromkeys(
+                        str(row.get("species") or "")
+                        for row in remaining_rows
+                        if row.get("consumer") != "oxidative_evaporation"
+                    ))
+                    remaining_evaporation = {
+                        species: math.fsum(
+                            float(row.get("demanded_mol") or 0.0)
+                            for row in remaining_rows
+                            if row.get("species") == species
+                            and row.get("consumer") == "oxidative_evaporation"
+                        )
+                        for species in dict.fromkeys(
+                            str(row.get("species") or "")
+                            for row in remaining_rows
+                            if row.get("consumer") == "oxidative_evaporation"
+                        )
+                    }
+                    remaining_scaled_species = {
+                        str(row.get("species") or "")
+                        for row in remaining_rows
+                    }
+                    remaining_carriers = tuple(dict.fromkeys(
+                        str(row.get("species") or "")
+                        for row in remaining_rows
+                    ))
+                    remaining_evaporation_credits = {
+                        species: float(
+                            (existing.get(
+                                "evaporation_o2_credit_mol_by_species", {}
+                            ) or {}).get(species, 0.0)
+                            or 0.0
+                        )
+                        for species in remaining_evaporation
+                    }
+
+                    def remaining_evaporation_components(
+                        species: str, extent: float,
+                    ) -> tuple[float, float]:
+                        if _evaporation_o2_debit_credit_at_extent is None:
+                            return (
+                                remaining_evaporation.get(species, 0.0)
+                                * extent,
+                                remaining_evaporation_credits.get(species, 0.0)
+                                * extent,
+                            )
+                        return _evaporation_o2_debit_credit_at_extent(
+                            species, extent,
+                        )
+
+                    def remaining_evaporation_net(
+                        species: str, extent: float,
+                    ) -> float:
+                        debit, credit = remaining_evaporation_components(
+                            species, extent,
+                        )
+                        return max(0.0, float(debit) - float(credit))
+
+                    remaining_route_raw = self._submitted_condensation_o2_debits(
+                        remaining_route_species,
+                        remaining_scaled_species,
+                        1.0,
+                    )
+                    remaining_net_by_species = {
+                        species: max(
+                            0.0,
+                            float(remaining_route_raw.get(species, 0.0))
+                            + remaining_evaporation_net(species, 1.0),
+                        )
+                        for species in remaining_carriers
+                    }
+
+                    remaining_components: dict[str, dict[str, float]] = {}
+
+                    def reconstruct_remaining_rows(
+                        extent: float,
+                    ) -> dict[str, float]:
+                        route_consumer_debits: dict[str, float] = {}
+                        route_at_extent = self._submitted_condensation_o2_debits(
+                            remaining_route_species,
+                            remaining_scaled_species,
+                            extent,
+                            consumer_debits_by_key=route_consumer_debits,
+                        )
+                        evaporation_debits: dict[str, float] = {}
+                        evaporation_credits: dict[str, float] = {}
+                        reconstructed_rows = dict(route_consumer_debits)
+                        submitted_by_species: dict[str, float] = {}
+                        for species in remaining_carriers:
+                            if species in remaining_evaporation:
+                                debit, credit = (
+                                    remaining_evaporation_components(
+                                        species, extent,
+                                    )
+                                )
+                                evaporation_debits[species] = float(debit)
+                                evaporation_credits[species] = float(credit)
+                                reconstructed_rows[f"evaporation:{species}"] = (
+                                    float(debit)
+                                )
+                                if float(credit) > 0.0:
+                                    reconstructed_rows[
+                                        f"evaporation_credit:{species}"
+                                    ] = -float(credit)
+                            else:
+                                debit = credit = 0.0
+                            submitted_by_species[species] = max(
+                                0.0,
+                                math.fsum((
+                                    float(route_at_extent.get(species, 0.0)),
+                                    max(0.0, float(debit) - float(credit)),
+                                )),
+                            )
+                        remaining_components.clear()
+                        remaining_components.update({
+                            "route": route_at_extent,
+                            "route_consumers": route_consumer_debits,
+                            "evaporation_debits": evaporation_debits,
+                            "evaporation_credits": evaporation_credits,
+                            "submitted": submitted_by_species,
+                        })
+                        return reconstructed_rows
+
+                    def reconstruct_remaining_submitted(
+                        _extent: float,
+                    ) -> Mapping[str, float]:
+                        return remaining_components.get("submitted", {})
+
+                    draw = draw_overhead_oxygen(
+                        remaining_net_by_species,
+                        available,
+                        maximum_factor=float(existing.get("f", 1.0)),
+                        reconstruct=reconstruct_remaining_rows,
+                        reconstruct_submitted=(
+                            reconstruct_remaining_submitted
+                        ),
+                    )
+                    if draw.status != "ok":
+                        return store({
+                            "status": "refused",
+                            "available_mol": available,
+                            "demanded_mol": remaining_reserved,
+                            "reason": draw.reason,
+                            "flag": dict(draw.flag or {}),
+                            "o2_draw": draw,
+                        })
+                    for row in existing_rows:
+                        species = str(row.get("species") or "")
+                        committed = (
+                            species in committed_evaporation
+                            if row.get("consumer") == "oxidative_evaporation"
+                            else species in committed_condensation
+                        )
+                        if not committed:
+                            key = self._overhead_o2_consumer_key(row)
+                            if key is None or key not in draw.committed_mol_by_key:
+                                return store({
+                                    "status": "refused",
+                                    "available_mol": available,
+                                    "reason": (
+                                        "missing_overhead_o2_consumer_draw"
+                                    ),
+                                    "species": species,
+                                })
+                            if row.get("consumer") == "oxidative_evaporation":
+                                row["reserved_mol"] = float(
+                                    remaining_components.get(
+                                        "evaporation_debits", {},
+                                    ).get(species, 0.0)
+                                )
+                            else:
+                                row["reserved_mol"] = (
+                                    draw.committed_mol_by_key[key]
+                                )
+                    route_debits = dict(planned)
+                    route_debits.update(
+                        remaining_components.get("route", {})
+                    )
+                    evaporation_debits = dict(planned_evaporation)
+                    evaporation_debits.update(
+                        remaining_components.get("evaporation_debits", {})
+                    )
+                    evaporation_credit_debits = dict(
+                        existing.get(
+                            "submitted_evaporation_o2_credit_mol_by_species", {}
+                        ) or {}
+                    )
+                    evaporation_credit_debits.update(
+                        remaining_components.get("evaporation_credits", {})
+                    )
+                    existing["consumers"] = existing_rows
+                    existing["committed_evaporation_species"] = tuple(
+                        sorted(committed_evaporation)
+                    )
+                    if not committed_evaporation and not committed_condensation:
+                        existing["available_mol"] = available
+                    existing["submitted_o2_debit_mol_by_species"] = route_debits
+                    existing[
+                        "submitted_evaporation_o2_debit_mol_by_species"
+                    ] = evaporation_debits
+                    existing[
+                        "submitted_evaporation_o2_credit_mol_by_species"
+                    ] = evaporation_credit_debits
+                    existing["f"] = draw.factor
+                    existing["o2_draw_residual_mol"] = draw.residual_mol
+                    existing["remaining_net_demand_mol"] = max(
+                        0.0,
+                        math.fsum(draw.committed_mol_by_key.values()),
+                    )
+                    if draw.flag is not None:
+                        supply_flag = dict(existing.get("o2_supply_flag") or {})
+                        supply_flag.update(draw.flag)
+                        supply_flag["consumers"] = [
+                            dict(row) for row in existing_rows
+                        ]
+                        existing["o2_supply_flag"] = supply_flag
+                    if refresh_transition is not None:
+                        existing["reservation_refreshed_unlisted_consumer"] = {
+                            "code": "reservation_refreshed_unlisted_consumer",
+                            "transition": refresh_transition,
+                        }
+                    return existing
+            else:
+                refresh_transition = (
+                    f"condense_{carriers[0]}" if carriers else None
+                )
+        else:
+            refresh_transition = None
+
+        consumers: list[dict[str, Any]] = []
+        for carrier in carriers:
+            evaporation_debit = evaporation_demands.get(carrier, 0.0)
+            if evaporation_debit > 0.0:
+                # These rates are molecular O2: Cr2O3 + 1/2 O2 -> 2 CrO2
+                # consumes 1/4 mol O2/mol CrO2; Cr2O3 + 3/2 O2 -> 2 CrO3
+                # consumes 3/4 mol O2/mol CrO3. The source projection
+                # converts kg vapor/h × kg O2/kg vapor ÷ M(O2) to mol O2/h;
+                # the one-hour tick makes each row a mol O2 draw.
+                consumers.append({
+                    "consumer": "oxidative_evaporation",
+                    "species": carrier,
+                    "surface": "evaporation",
+                    "demanded_mol": evaporation_debit,
+                })
+            reaction = self.stage3_reactive_alkali_by_species.get(carrier, {})
+            reactive_debit = float(reaction.get("oxygen_debit_mol") or 0.0)
+            if reactive_debit > 0.0:
+                consumers.append({
+                    "consumer": "stage3_reactive_alkali",
+                    "species": carrier,
+                    "surface": "baffle",
+                    "demanded_mol": reactive_debit,
+                })
+            booking = self.wall_reaction_booking_by_species.get(carrier)
+            if not isinstance(booking, Mapping):
+                continue
+            for leg_index, leg in enumerate(booking.get("reaction_legs") or ()):
+                if not isinstance(leg, Mapping):
+                    continue
+                demanded = float(leg.get("oxygen_debit_mol") or 0.0)
+                if demanded <= 0.0:
+                    continue
+                surface = str(leg.get("surface") or "")
+                if surface not in {"baffle", "wall"}:
+                    continue
+                row = {
+                    "consumer": str(
+                        leg.get("reaction_id") or f"reaction_{leg_index}"
+                    ),
+                    "species": carrier,
+                    "surface": surface,
+                    "demanded_mol": demanded,
+                    "booking_leg_index": leg_index,
+                }
+                if leg.get("account") is not None:
+                    row["account"] = leg["account"]
+                consumers.append(row)
+
+        gross_demand_terms_by_species: dict[str, list[float]] = {}
+        for row in consumers:
+            species = str(row["species"])
+            gross_demand_terms_by_species.setdefault(species, []).append(
+                float(row["demanded_mol"])
+            )
+        gross_demanded_by_species = {
+            species: math.fsum(terms)
+            for species, terms in gross_demand_terms_by_species.items()
+        }
+
+        # An evaporation credit shares the scaled extent when its source draw
+        # also consumes O2. A no-draw credit raises A only when that carrier
+        # has no planned condensation draw: otherwise it has not been selected
+        # for precommit and cannot fund its own later condensation debit.
+        # Condensation credits still commit after their O2 debit and cannot
+        # fund it without an atomic, per-leg commit.
+        scaled_evaporation_credits = {
+            species: credit
+            for species, credit in evaporation_credits.items()
+            if evaporation_demands.get(species, 0.0) > 0.0
+        }
+        unscaled_evaporation_credits = {
+            species: credit
+            for species, credit in evaporation_credits.items()
+            if (
+                evaporation_demands.get(species, 0.0) == 0.0
+                and gross_demanded_by_species.get(species, 0.0) == 0.0
+            )
+        }
+        net_demanded_by_species = {
+            species: max(
+                0.0,
+                gross_demand
+                - scaled_evaporation_credits.get(species, 0.0),
+            )
+            for species, gross_demand in gross_demanded_by_species.items()
+        }
+        unscaled_condensation_credits = {
+            species: credit
+            for species, credit in condensation_credits.items()
+            if gross_demanded_by_species.get(species, 0.0) == 0.0
+        }
+        unscaled_o2_credits = dict(unscaled_evaporation_credits)
+        for species, credit in unscaled_condensation_credits.items():
+            unscaled_o2_credits[species] = (
+                unscaled_o2_credits.get(species, 0.0) + credit
+            )
+        available = math.fsum((
+            available,
+            *unscaled_evaporation_credits.values(),
+            *unscaled_condensation_credits.values(),
+        ))
+        if not math.isfinite(available):
+            return store({
+                "status": "invalid",
+                "available_mol": available,
+                "reason": "invalid_overhead_o2_balance",
+            })
+        demanded = math.fsum(net_demanded_by_species.values())
+        if not math.isfinite(demanded) or demanded < 0.0:
+            return store({
+                "status": "invalid",
+                "demanded_mol": demanded,
+                "available_mol": available,
+                "reason": "invalid_overhead_o2_demand",
+            })
+
+        scaled_evaporation_species = {
+            species for species, demand in evaporation_demands.items()
+            if demand > 0.0
+        }
+        scaled_condensation_species = {
+            str(row["species"])
+            for row in consumers
+            if float(row["demanded_mol"]) > 0.0
+        }
+        scaled_species = (
+            scaled_evaporation_species | scaled_condensation_species
+        )
+
+        def evaporation_components_at_extent(
+            species: str, extent: float,
+        ) -> tuple[float, float]:
+            if _evaporation_o2_debit_credit_at_extent is None:
+                return (
+                    evaporation_demands.get(species, 0.0) * extent,
+                    evaporation_credits.get(species, 0.0) * extent,
+                )
+            return _evaporation_o2_debit_credit_at_extent(
+                species, extent,
+            )
+
+        initial_components: dict[str, dict[str, float]] = {}
+
+        def reconstructed_net_by_species(extent: float) -> dict[str, float]:
+            route_consumer_debits: dict[str, float] = {}
+            route_debits = self._submitted_condensation_o2_debits(
+                carriers,
+                scaled_species,
+                extent,
+                consumer_debits_by_key=route_consumer_debits,
+            )
+            evaporation_debits: dict[str, float] = {}
+            evaporation_credit_debits: dict[str, float] = {}
+            reconstructed_rows = dict(route_consumer_debits)
+            submitted_by_species: dict[str, float] = {}
+            for carrier in carriers:
+                if evaporation_demands.get(carrier, 0.0) > 0.0:
+                    source_debit, source_credit = (
+                        evaporation_components_at_extent(carrier, extent)
+                    )
+                    evaporation_debits[carrier] = float(source_debit)
+                    evaporation_credit_debits[carrier] = float(source_credit)
+                else:
+                    source_debit = source_credit = 0.0
+                source_net = max(
+                    0.0, float(source_debit) - float(source_credit),
+                )
+                if carrier in evaporation_demands:
+                    reconstructed_rows[f"evaporation:{carrier}"] = float(
+                        source_debit
+                    )
+                    if float(source_credit) > 0.0:
+                        reconstructed_rows[
+                            f"evaporation_credit:{carrier}"
+                        ] = -float(source_credit)
+                submitted_by_species[carrier] = max(
+                    0.0,
+                    math.fsum((
+                        float(route_debits.get(carrier, 0.0) or 0.0),
+                        source_net,
+                    )),
+                )
+            initial_components.clear()
+            initial_components.update({
+                "route": route_debits,
+                "route_consumers": route_consumer_debits,
+                "evaporation_debits": evaporation_debits,
+                "evaporation_credits": evaporation_credit_debits,
+                "submitted": submitted_by_species,
+            })
+            return reconstructed_rows
+
+        def reconstructed_submitted_by_species(
+            _extent: float,
+        ) -> Mapping[str, float]:
+            return initial_components.get("submitted", {})
+
+        draw = draw_overhead_oxygen(
+            net_demanded_by_species,
+            available,
+            reconstruct=reconstructed_net_by_species,
+            reconstruct_submitted=reconstructed_submitted_by_species,
+        )
+        if draw.status != "ok":
+            return store({
+                "status": "refused",
+                "demanded_mol": demanded,
+                "available_mol": available,
+                "reason": draw.reason,
+                "flag": dict(draw.flag or {}),
+                "o2_draw": draw,
+            })
+        factor = draw.factor
+        planned = dict(initial_components.get("route", {}))
+        planned_evaporation = dict(
+            initial_components.get("evaporation_debits", {})
+        )
+        planned_evaporation_credits = dict(
+            initial_components.get("evaporation_credits", {})
+        )
+        for row in consumers:
+            key = self._overhead_o2_consumer_key(row)
+            if row.get("consumer") == "oxidative_evaporation":
+                row["reserved_mol"] = float(
+                    planned_evaporation.get(
+                        str(row.get("species") or ""), 0.0,
+                    )
+                )
+            elif key is not None and key in draw.committed_mol_by_key:
+                row["reserved_mol"] = draw.committed_mol_by_key[key]
+            else:
+                return store({
+                    "status": "refused",
+                    "available_mol": available,
+                    "reason": "missing_overhead_o2_consumer_draw",
+                    "species": str(row.get("species") or ""),
+                })
+        supply_flag = dict(draw.flag) if draw.flag is not None else None
+        if supply_flag is not None:
+            supply_flag.update({
+                "net_demanded_mol_by_species": dict(
+                    net_demanded_by_species
+                ),
+                "consumers": [dict(row) for row in consumers],
+            })
+        reservation = {
+            "status": "ok",
+            "demanded_mol": demanded,
+            "available_mol": available,
+            "pre_batch_available_mol": pre_batch_available,
+            "f": factor,
+            "o2_draw_residual_mol": draw.residual_mol,
+            "remaining_net_demand_mol": max(
+                0.0,
+                math.fsum(draw.committed_mol_by_key.values()),
+            ),
+            "consumers": consumers,
+            "gross_demanded_mol": math.fsum(
+                gross_demanded_by_species.values()
+            ),
+            "net_demanded_mol_by_species": dict(
+                net_demanded_by_species
+            ),
+            "evaporation_o2_credit_mol_by_species": dict(
+                evaporation_credits
+            ),
+            "evaporation_demand_mol_by_species": dict(
+                evaporation_demands
+            ),
+            "condensation_o2_credit_mol_by_species": dict(
+                condensation_credits
+            ),
+            "unscaled_o2_credit_mol_by_species": dict(
+                unscaled_o2_credits
+            ),
+            "scaled_species": tuple(sorted(scaled_species)),
+            "scaled_evaporation_species": tuple(
+                sorted(scaled_evaporation_species)
+            ),
+            "submitted_o2_debit_mol_by_species": planned,
+            "submitted_evaporation_o2_debit_mol_by_species": (
+                planned_evaporation
+            ),
+            "submitted_evaporation_o2_credit_mol_by_species": (
+                planned_evaporation_credits
+            ),
+            "committed_evaporation_species": tuple(
+                sorted(committed_evaporation)
+            ),
+            "committed_condensation_species": tuple(
+                sorted(committed_condensation)
+            ),
+            "o2_supply_flag": supply_flag,
+        }
+        remaining_net = float(reservation["remaining_net_demand_mol"])
+        for species in sorted(committed_evaporation):
+            remaining_net = max(
+                0.0,
+                remaining_net
+                - self._committed_overhead_o2_draw_mol(
+                    reservation, species, "evaporation",
+                ),
+            )
+        reservation["remaining_net_demand_mol"] = remaining_net
+        if refresh_transition is not None:
+            reservation["reservation_refreshed_unlisted_consumer"] = {
+                "code": "reservation_refreshed_unlisted_consumer",
+                "transition": refresh_transition,
+            }
+        return store(reservation)
 
     def silica_capture_kg(self, stage_number: int | None = None) -> float:
         """SiO2 product from the existing 2SiO -> Si + SiO2 split."""
@@ -4318,27 +5498,13 @@ class CondensationModel:
                         )
                     stage_removed[species] = deposit
             if reactive_stage_capture_kg:
-                demand_mol = math.fsum(
-                    reactive_alkali[species]['transport_uptake_mol']
-                    for species in reactive_stage_capture_kg
-                )
-                # 4 M + O2 -> 2 M2O. All species share this step's oxygen
-                # budget: uptake is demand * min(1, 4*n_O2/sum(demand)).
-                # The ratio is dimensionless; the debit cannot exceed n_O2,
-                # and zero oxygen produces zero reactive capture.
-                uptake_scale = (
-                    min(1.0, 4.0 * oxygen_mol / demand_mol)
-                    if demand_mol > 0.0
-                    else 0.0
-                )
-                if 0.0 < uptake_scale < 1.0:
-                    # Round downward so species-to-mol projections cannot
-                    # exceed the shared oxygen inventory by one floating ULP.
-                    uptake_scale = math.nextafter(uptake_scale, 0.0)
+                # 4 M + O2 -> 2 M2O. Keep the transported extent at full
+                # demand; the route result applies one factor after every
+                # Stage-3 and wall consumer has been counted.
                 for species, transport_kg in reactive_stage_capture_kg.items():
                     reaction = reactive_alkali[species]
-                    uptake_mol = reaction['transport_uptake_mol'] * uptake_scale
-                    reactive_kg = transport_kg * uptake_scale
+                    uptake_mol = reaction['transport_uptake_mol']
+                    reactive_kg = transport_kg
                     stage_route = stage_route_by_species[species]
                     stage_route['reactive_kg'] += reactive_kg
                     # Same visit identity as an HKL deposit. Stage 3 is the
@@ -4356,7 +5522,7 @@ class CondensationModel:
                         uptake_mol=uptake_mol,
                         oxygen_debit_mol=uptake_mol / 4.0,
                         oxide_product_mol=uptake_mol / 2.0,
-                        oxidant_limited=uptake_scale < 1.0,
+                        oxidant_limited=False,
                     )
                     if reactive_kg > 1e-15:
                         stage_removed[species] = reactive_kg
@@ -8637,8 +9803,12 @@ def _species_declares_wall_reactions(
         return True
 
 
-def _empty_wall_reaction_booking() -> dict[str, Any]:
-    return {
+def _wall_reaction_booking_aggregates(
+    reaction_legs: Iterable[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Rebuild every wall-booking total from its ordered reaction legs."""
+
+    booking = {
         "baffle_products_mol": {},
         "baffle_products_mol_by_stage": {},
         "baffle_oxygen_debit_mol": 0.0,
@@ -8647,6 +9817,46 @@ def _empty_wall_reaction_booking() -> dict[str, Any]:
         "wall_oxygen_debit_mol": 0.0,
         "wall_oxygen_credit_mol": 0.0,
     }
+    for leg in reaction_legs:
+        surface = str(leg.get("surface") or "")
+        products = dict(leg.get("products_mol") or {})
+        debit = float(leg.get("oxygen_debit_mol") or 0.0)
+        credit = float(leg.get("oxygen_credit_mol") or 0.0)
+        if surface == "baffle":
+            stage_products = booking["baffle_products_mol_by_stage"].setdefault(
+                str(leg.get("stage_key")), {},
+            )
+            for product, mol in products.items():
+                value = float(mol)
+                if value > 0.0:
+                    key = str(product)
+                    booking["baffle_products_mol"][key] = (
+                        booking["baffle_products_mol"].get(key, 0.0) + value
+                    )
+                    stage_products[key] = stage_products.get(key, 0.0) + value
+            booking["baffle_oxygen_debit_mol"] += debit
+            booking["baffle_oxygen_credit_mol"] += credit
+        elif surface == "wall":
+            account = str(leg.get("account"))
+            account_products = booking["wall_products_mol_by_account"].setdefault(
+                account, {},
+            )
+            for product, mol in products.items():
+                value = float(mol)
+                if value > 0.0:
+                    key = str(product)
+                    account_products[key] = account_products.get(key, 0.0) + value
+            booking["wall_oxygen_debit_mol"] += debit
+            booking["wall_oxygen_credit_mol"] += credit
+        else:
+            raise ValueError(f"unsupported wall-reaction surface: {surface!r}")
+    return booking
+
+
+def _empty_wall_reaction_booking() -> dict[str, Any]:
+    booking = {"reaction_legs": []}
+    booking.update(_wall_reaction_booking_aggregates(()))
+    return booking
 
 
 def _assign_declared_wall_capture(
@@ -8669,31 +9879,27 @@ def _assign_declared_wall_capture(
     It does not recompute K.
 
     Transport uses the minimum P_sat, often the near-zero oxidative route at
-    trace pO2; this split spends only committed O2 and sends an exhausted
-    remainder through a supersaturated pO2-free route. The coupling moves
-    f_eq by about 0.6% at the Stage-3 design peak; forecast O2 must not be fed
-    back to erase it (d-402: committed O2 only).
+    trace pO2. This walk bounds each oxidative leg by the O2 already committed
+    to this route and lets the remaining vapor fall through the saturation
+    ladder. The complete tick reservation later applies one shared factor to
+    these legs and Stage-3 alkali uptake using the exact batch-start ledger.
+    Forecast O2 is not fed back to erase the transport response (d-402).
 
-    Oxygen is the committed parcel inventory, never a forecast coproduct.
-    For n_v mol captured and a = ν_O2/ν_v mol O2 per mol vapour,
-    n_oxidised = min(n_v, n_O2/a); n_free = n_v - n_oxidised.
-    Units: mol/(mol/mol) = mol. n_O2 = 0 leaves only the free route;
-    n_O2 >= a*n_v permits full oxidation. The residual uses the free
-    route only if supersaturated; otherwise it remains vapour.
+    For n_v mol captured and a = ν_O2/ν_v mol O2 per mol vapour, this walk
+    takes min(n_remaining, n_O2/a) mol on an oxidative leg and books
+    n_take*a mol O2. The remaining vapor is offered to the next reaction only
+    when that reaction is also supersaturated. These booked legs join the
+    Stage-3 and other carrier demands in the batch reservation, which applies
+    one shared extent factor. A leg with ν_O2 <= 0 takes the remaining
+    supersaturated vapor without spending O2; an O2 credit adds
+    |ν_O2/ν_v| mol O2 per mol vapour to the ledger proposal (not to the
+    spendable start balance). Anything left is unbooked vapor, not a deposit.
 
-    Algebra. Walk the reactions in ascending Psat. A reaction takes
-    vapour only while ``Psat < p_local``. An oxidative leg takes
-    ``min(remaining, n_O2 / (ν_O2/ν_v))`` and debits that times
-    ``ν_O2/ν_v``. When the budget is short, the take is rounded down
-    by one ULP so the debit cannot exceed ``n_O2``. A leg with
-    ``ν_O2 <= 0`` takes the rest; a credit adds ``|ν_O2/ν_v|`` mol O2
-    per mol vapour to the ledger proposal (not the available budget).
-    The next reaction is reached
-    only when it is itself supersaturated. Anything left is unbooked
-    vapour, not a deposit.
-
-    Units. Extents and the oxygen budget are moles. Pressures are
-    pascals. Stoichiometry ratios are mol per mol of vapour.
+    Units. Extents, O2 demand and availability are mol; the stoichiometric
+    ratio is mol O2 per mol vapor, and the common extent factor is
+    dimensionless. Pressures are pascals. At zero available O2, the later
+    reservation keeps oxidative vapor unreacted while oxygen-independent
+    legs remain eligible.
     """
 
     from simulator.vapour_rail.nasa_cea import NasaCeaError, WallSaturationLawRefusal
@@ -8783,10 +9989,14 @@ def _keep_declared_wall_deposit(
     stage_key: str | None = None,
     account: str | None = None,
 ) -> tuple[float, float]:
-    """Keep only the capture the oxygen budget can book.
+    """Assign captured vapor to its declared wall-reaction ladder.
 
-    A species with no wall block is unchanged. A declared reaction that
-    cannot take the extent returns that mass to the flowing vapour.
+    The returned oxygen balance is the walk balance after the assigned
+    oxidative wall legs' debits. Stage-3 does not debit this walk balance; the
+    batch owner reserves all recorded oxygen-consuming legs together before
+    any route commits. A
+    species with no wall block is unchanged. A declared ladder that leaves
+    vapor unbooked returns that mass to the flowing stream.
     """
 
     from simulator.accounting.formulas import resolve_species_formula
@@ -8819,25 +10029,7 @@ def _keep_declared_wall_deposit(
             booking.setdefault("reaction_legs", []).append({
                 **leg, "surface": surface, "stage_key": stage_key, "account": account,
             })
-            products = leg["products_mol"]
-            if surface == "wall":
-                account_products = booking["wall_products_mol_by_account"].setdefault(
-                    str(account), {},
-                )
-                for product, mol in products.items():
-                    account_products[product] = account_products.get(product, 0.0) + mol
-                booking["wall_oxygen_debit_mol"] += leg["oxygen_debit_mol"]
-                booking["wall_oxygen_credit_mol"] += leg["oxygen_credit_mol"]
-            else:
-                baffle = booking["baffle_products_mol"]
-                by_stage = booking["baffle_products_mol_by_stage"].setdefault(
-                    str(stage_key), {},
-                )
-                for product, mol in products.items():
-                    baffle[product] = baffle.get(product, 0.0) + mol
-                    by_stage[product] = by_stage.get(product, 0.0) + mol
-                booking["baffle_oxygen_debit_mol"] += leg["oxygen_debit_mol"]
-                booking["baffle_oxygen_credit_mol"] += leg["oxygen_credit_mol"]
+        booking.update(_wall_reaction_booking_aggregates(booking["reaction_legs"]))
     kept_mol = max(0.0, captured_mol - unbooked_mol)
     return kept_mol * molar_mass, oxygen_mol
 

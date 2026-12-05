@@ -94,9 +94,11 @@ from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.account_ids import CONDENSATION_RETAINED_HOLDUP_ACCOUNT
 from simulator.condensation import (
     C4B_WALL_ROUTE_ORDER,
+    CondensationRouteResult,
     WALL_DEPOSIT_ACCOUNT,
     WALL_REACTIVITY_MATRIX,
     WALL_REACTIVITY_MATRIX_PATH,
+    _wall_reaction_booking_aggregates,
 )
 from simulator.state import (
     declared_wall_deposit_accounts,
@@ -182,23 +184,70 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         )
         retained_holdup_kg = prior_holdup_mol * vapor_molar_mass
 
-        if current_condensed_kg <= 1e-12:
+        def may_draw_o2(value: Any) -> bool:
+            try:
+                debit = float(value or 0.0)
+            except (TypeError, ValueError):
+                return True
+            return not math.isfinite(debit) or debit != 0.0
+
+        reaction_input = controls.get("stage3_reactive_alkali")
+        booking_input = controls.get("wall_reaction_booking")
+        o2_draw_expected = (
+            isinstance(reaction_input, Mapping)
+            and may_draw_o2(
+                reaction_input.get("oxygen_debit_mol")
+            )
+        )
+        if isinstance(booking_input, Mapping):
+            o2_draw_expected = o2_draw_expected or any(
+                isinstance(leg, Mapping)
+                and may_draw_o2(leg.get("oxygen_debit_mol"))
+                for leg in booking_input.get("reaction_legs") or ()
+            )
+
+        def below_floor_noop(
+            *,
+            flags: tuple[Mapping[str, Any], ...] = (),
+            clear_plan: bool = False,
+        ) -> IntentResult:
+            diagnostic = {
+                "credited_condensed_kg": 0.0,
+                "reason_skipped": "below numerical floor",
+                "retained_holdup_account": "process.overhead_gas",
+                "retained_holdup_kg": float(current_condensed_kg),
+                "retained_holdup_lifecycle": (
+                    "nonretryable_overhead_holdup_pending_typed_bleed"
+                ),
+                "typed_retry_holdup_kg": float(retained_holdup_kg),
+            }
+            if flags:
+                diagnostic["flags"] = [dict(flag) for flag in flags]
+            if clear_plan and isinstance(booking_input, Mapping):
+                empty_booking = {"reaction_legs": []}
+                empty_booking.update(_wall_reaction_booking_aggregates(()))
+                diagnostic["wall_reaction_booking"] = empty_booking
+            if clear_plan and isinstance(reaction_input, Mapping):
+                no_op_reaction = dict(reaction_input)
+                no_op_reaction.update({
+                    "uptake_mol": 0.0,
+                    "oxygen_debit_mol": 0.0,
+                    "oxide_product_mol": 0.0,
+                    "materialization_status": (
+                        "reactive_parcel_retained_below_numerical_floor"
+                    ),
+                })
+                diagnostic["stage3_reactive_alkali"] = no_op_reaction
             return IntentResult(
                 intent=ChemistryIntent.CONDENSATION_ROUTE,
                 status="ok",
                 transition=None,
                 control_audit=control_audit,
-                diagnostic={
-                    "credited_condensed_kg": 0.0,
-                    "reason_skipped": "below numerical floor",
-                    "retained_holdup_account": "process.overhead_gas",
-                    "retained_holdup_kg": float(current_condensed_kg),
-                    "retained_holdup_lifecycle": (
-                        "nonretryable_overhead_holdup_pending_typed_bleed"
-                    ),
-                    "typed_retry_holdup_kg": float(retained_holdup_kg),
-                },
+                diagnostic=diagnostic,
             )
+
+        if current_condensed_kg <= 1e-12 and not o2_draw_expected:
+            return below_floor_noop()
 
         declared_accounts = self._declared_accounts()
         refused_account = self._undeclared_wall_deposit_account(
@@ -228,12 +277,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         wall_account_fractions = self._wall_deposit_account_fractions(
             controls, declared_accounts)
 
-        # Build the per-product mol map. Disproportionation branch
-        # (SiO -> Si + SiO2) is the canonical case; non-disproportionation
-        # species deposit as themselves. Mirrors
-        # ``_condensation_product_mol_ratios`` / ``_condensed_products_for_vapor``
-        # in simulator/evaporation.py exactly -- this is a refactor of
-        # where the math lives, not a re-derivation.
+        # The product map is built after all route O2 consumers are reserved.
         wall_fraction = self._wall_deposit_fraction(controls)
         wall_deposit_kg = condensed_kg * wall_fraction
         baffle_condensed_kg = max(0.0, condensed_kg - wall_deposit_kg)
@@ -244,57 +288,42 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         oxide = reaction.get('oxide_species')
         if reactive_mol > 0.0:
             if (species not in ('Na', 'K') or oxide not in ('Na2O', 'K2O')
-                    or reactive_mol * vapor_molar_mass > baffle_condensed_kg + 1e-12
-                    or oxygen_mol > float(request.account_view.accounts.get(
-                        'process.overhead_gas', {}).get('O2', 0.0))):
+                    or reactive_mol * vapor_molar_mass > baffle_condensed_kg + 1e-12):
                 return IntentResult(
                     intent=ChemistryIntent.CONDENSATION_ROUTE, status='refused',
                     control_audit=control_audit,
                     diagnostic={'reason': 'invalid_or_unavailable_reactive_alkali_supply'})
-            if min(reactive_mol * vapor_molar_mass,
-                   oxygen_mol * resolve_species_formula('O2', registry).molar_mass_kg_per_mol(),
-                   oxide_mol * resolve_species_formula(oxide, registry).molar_mass_kg_per_mol()
-                   ) <= EMPTY_KG_TOLERANCE:
-                # Keep the entire coupled reaction in overhead; ordinary
-                # downstream condensate must still commit. MaterialLot would
-                # otherwise floor only its O2 debit and break oxygen closure.
-                deferred_kg = reactive_mol * vapor_molar_mass
-                current_condensed_kg -= deferred_kg
-                baffle_condensed_kg = max(0.0, baffle_condensed_kg - deferred_kg)
-                reactive_mol = oxygen_mol = oxide_mol = 0.0
-                reaction['materialization_status'] = 'reactive_parcel_retained_below_numerical_floor'
-                if current_condensed_kg <= EMPTY_KG_TOLERANCE:
-                    return IntentResult(
-                        intent=ChemistryIntent.CONDENSATION_ROUTE, status='ok',
-                        control_audit=control_audit,
-                        diagnostic={'credited_condensed_kg': 0.0,
-                                    'reason_skipped': 'coupled reactive parcel below numerical floor'})
+        current_condensed_mol = current_condensed_kg / vapor_molar_mass
         booking = controls.get("wall_reaction_booking")
-        if isinstance(booking, Mapping):
-            # The route already assigned the captured extent to the winning
-            # reaction. These mols replace the static product map for this
-            # parcel. The yaml map is left in place for parcels that do not
-            # carry a booking.
-            condensed_product_mol = {
-                str(product): float(mol)
-                for product, mol in dict(
-                    booking.get("baffle_products_mol") or {}
-                ).items()
-                if float(mol) > 0.0
-            }
-        else:
+        if not isinstance(booking, Mapping):
             booking = None
-            condensed_product_mol = self._condensed_product_mol(
-                species, baffle_condensed_kg, sp_data, registry,
-                resolve_species_formula,
-            )
-        if reactive_mol > 0.0:
-            ordinary_mol = max(0.0, condensed_product_mol.get(species, 0.0) - reactive_mol)
-            if ordinary_mol > 0.0:
-                condensed_product_mol[species] = ordinary_mol
-            else:
-                condensed_product_mol.pop(species, None)
-            condensed_product_mol[oxide] = condensed_product_mol.get(oxide, 0.0) + oxide_mol
+        else:
+            booking = dict(booking)
+            try:
+                aggregate = _wall_reaction_booking_aggregates(
+                    booking.get("reaction_legs") or ()
+                )
+            except (TypeError, ValueError) as exc:
+                return self._route_refusal(
+                    "unscalable_overhead_o2_booking",
+                    control_audit,
+                    detail=str(exc),
+                )
+            for surface in ("baffle", "wall"):
+                booked_debit = float(
+                    aggregate[f"{surface}_oxygen_debit_mol"]
+                )
+                declared_debit = float(
+                    booking.get(f"{surface}_oxygen_debit_mol") or 0.0
+                )
+                if booked_debit != declared_debit:
+                    return self._route_refusal(
+                        "unscalable_overhead_o2_booking",
+                        control_audit,
+                        surface=surface,
+                        aggregate_mol=declared_debit,
+                        reaction_legs_mol=booked_debit,
+                    )
         wall_deposit_mol = self._wall_deposit_mol(
             species, wall_deposit_kg, registry, resolve_species_formula,
         )
@@ -338,7 +367,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         # reaction removes all of its substrate debits and product credits,
         # while replacing the parcel's vapor debit with an equal-mol credit of
         # the unchanged vapor species.
-        wall_plan, retained_wall_mol_by_account = (
+        wall_plan, retained_wall_mol_by_account, rolled_back_wall_accounts = (
             self._materialization_safe_wall_plan(
                 species,
                 wall_deposit_mol_by_account,
@@ -353,6 +382,290 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 EMPTY_KG_TOLERANCE,
             )
         )
+
+        live_available_o2_mol = float(
+            request.account_view.accounts.get(
+                "process.overhead_gas", {},
+            ).get("O2", 0.0)
+        )
+        reservation = controls.get("overhead_o2_reservation")
+        if not isinstance(reservation, Mapping):
+            single_route = CondensationRouteResult(
+                stage3_reactive_alkali_by_species={species: reaction},
+                wall_reaction_booking_by_species=(
+                    {species: booking} if isinstance(booking, Mapping) else {}
+                ),
+            )
+            reservation = single_route.reserve_overhead_oxygen(
+                live_available_o2_mol,
+                species_order=(species,),
+            )
+        if reservation.get("status") != "ok":
+            return self._route_refusal(
+                str(reservation.get("reason") or "invalid_overhead_o2_reservation"),
+                control_audit,
+                available_mol=reservation.get("available_mol"),
+                demanded_mol=reservation.get("demanded_mol"),
+            )
+
+        demanded_o2_mol = float(reservation.get("demanded_mol") or 0.0)
+        available_o2_mol = float(reservation.get("available_mol") or 0.0)
+        factor = float(reservation.get("f", 1.0))
+        if not math.isfinite(factor) or not 0.0 <= factor <= 1.0:
+            return self._route_refusal(
+                "invalid_overhead_o2_reservation_factor",
+                control_audit,
+                factor=factor,
+            )
+        consumers_with_reservation = tuple(
+            dict(row) for row in reservation.get("consumers", ())
+        )
+        reservation_supply_flag = reservation.get("o2_supply_flag")
+        if demanded_o2_mol > 0.0 and factor < 1.0 and not isinstance(
+            reservation_supply_flag, Mapping,
+        ):
+            return self._route_refusal(
+                "missing_overhead_o2_supply_flag",
+                control_audit,
+                demanded_mol=demanded_o2_mol,
+                available_mol=available_o2_mol,
+            )
+        scaled_species = set(reservation.get("scaled_species") or ())
+        if not scaled_species:
+            scaled_species = {
+                str(row.get("species"))
+                for row in consumers_with_reservation
+                if float(row.get("demanded_mol") or 0.0) > 0.0
+            }
+        species_factor = factor if species in scaled_species else 1.0
+        o2_supply_flag = (
+            reservation_supply_flag
+            if species in scaled_species and factor < 1.0
+            else None
+        )
+        if current_condensed_kg <= 1e-12 and species_factor == 1.0:
+            return below_floor_noop(clear_plan=True)
+
+        source_vapor_mol_adjustments: list[float] = []
+        original_reactive_mol = reactive_mol
+        if species_factor < 1.0 and original_reactive_mol > 0.0:
+            oxygen_mol = math.fsum(
+                float(row.get("reserved_mol") or 0.0)
+                for row in consumers_with_reservation
+                if row.get("consumer") == "stage3_reactive_alkali"
+                and row.get("species") == species
+            )
+            # Premise: overhead O2 is the shared limiting reagent for this
+            # batch, so every O2 consumer gets the common extent
+            # f=min(1, A/D), with A and D both measured in mol O2. For
+            # 4 M + O2 -> 2 M2O, M uptake = 4 O2 and oxide = 2 O2; these
+            # products therefore use the exact reserved mol-O2 entry, not a
+            # separately rescaled demand. Units are mol O2 -> mol M / mol M2O.
+            # At f -> 1 this branch is bypassed and green arithmetic is kept;
+            # at f -> 0 both oxidative products vanish while free capture stays.
+            reactive_mol = oxygen_mol * 4.0
+            oxide_mol = oxygen_mol * 2.0
+            reaction.update({
+                "uptake_mol": reactive_mol,
+                "oxygen_debit_mol": oxygen_mol,
+                "oxide_product_mol": oxide_mol,
+                "oxidant_limited": True,
+            })
+            unreacted_reactive_mol = original_reactive_mol - reactive_mol
+            unreacted_reactive_kg = unreacted_reactive_mol * vapor_molar_mass
+            source_vapor_mol_adjustments.extend((
+                -original_reactive_mol, reactive_mol,
+            ))
+            baffle_condensed_kg -= unreacted_reactive_kg
+
+        scaled_evaporation_species = set(
+            reservation.get("scaled_evaporation_species") or ()
+        )
+        source_vapor_already_scaled = species in scaled_evaporation_species
+        has_booked_reaction_legs = bool(
+            booking is not None and booking.get("reaction_legs")
+        )
+        if species_factor < 1.0 and has_booked_reaction_legs:
+            # Evaporation has already scaled this source vapor lot when it is
+            # listed in scaled_evaporation_species. The wall booking still
+            # carries the unscaled reaction extent, so scale its products and
+            # vapor here without subtracting the unreacted vapor a second time.
+            # Positive O2 debits come from the reservation owner's reconstructed
+            # per-leg values; rebuilding them from raw debit * factor can differ
+            # by one ULP from the amount that the batch draw actually reserved.
+            reserved_wall_debit_by_leg = {
+                int(row["booking_leg_index"]): float(
+                    row.get("reserved_mol") or 0.0
+                )
+                for row in consumers_with_reservation
+                if row.get("species") == species
+                and row.get("booking_leg_index") is not None
+            }
+            try:
+                booking, unreacted_booking_vapor = (
+                    self._scale_wall_booking_for_o2_limited_chain(
+                        booking,
+                        species_factor,
+                        whole_chain=source_vapor_already_scaled,
+                        reserved_debit_mol_by_leg=(
+                            reserved_wall_debit_by_leg
+                        ),
+                    )
+                )
+            except ValueError as exc:
+                return self._route_refusal(
+                    "unscalable_overhead_o2_booking",
+                    control_audit,
+                    detail=str(exc),
+                )
+            if not source_vapor_already_scaled:
+                unreacted_baffle_mol = float(
+                    unreacted_booking_vapor["baffle_mol"]
+                )
+                unreacted_wall_by_account = dict(
+                    unreacted_booking_vapor["wall_mol_by_account"]
+                )
+                unreacted_baffle_kg = (
+                    unreacted_baffle_mol * vapor_molar_mass
+                )
+                unreacted_wall_mol = math.fsum(
+                    float(mol)
+                    for mol in unreacted_wall_by_account.values()
+                )
+                unreacted_wall_kg = unreacted_wall_mol * vapor_molar_mass
+                baffle_condensed_kg -= unreacted_baffle_kg
+                wall_deposit_kg -= unreacted_wall_kg
+                source_vapor_mol_adjustments.extend((
+                    -float(unreacted_booking_vapor["baffle_original_mol"]),
+                    float(unreacted_booking_vapor["baffle_scaled_mol"]),
+                ))
+                for account in set(
+                    unreacted_booking_vapor[
+                        "wall_original_mol_by_account"
+                    ]
+                ) | set(
+                    unreacted_booking_vapor[
+                        "wall_scaled_mol_by_account"
+                    ]
+                ):
+                    source_vapor_mol_adjustments.extend((
+                        -float(unreacted_booking_vapor[
+                            "wall_original_mol_by_account"
+                        ].get(account, 0.0)),
+                        float(unreacted_booking_vapor[
+                            "wall_scaled_mol_by_account"
+                        ].get(account, 0.0)),
+                    ))
+                wall_deposit_mol_by_account = {
+                    account: float(mol)
+                    - float(unreacted_wall_by_account.get(account, 0.0))
+                    for account, mol in wall_deposit_mol_by_account.items()
+                }
+                wall_deposit_mol = math.fsum(
+                    wall_deposit_mol_by_account.values()
+                )
+            wall_plan = self._booked_wall_plan(booking)
+            (
+                wall_plan,
+                retained_wall_mol_by_account,
+                rolled_back_wall_accounts,
+            ) = self._materialization_safe_wall_plan(
+                species,
+                wall_deposit_mol_by_account,
+                wall_plan,
+                self._copy_alkali_state(
+                    controls.get(
+                        "wall_alkali_binding_diagnostic_state_by_account"
+                    )
+                ),
+                registry,
+                resolve_species_formula,
+                EMPTY_KG_TOLERANCE,
+            )
+            retained_wall_kg_by_account = {
+                account: mol * vapor_molar_mass
+                for account, mol in retained_wall_mol_by_account.items()
+            }
+            retained_wall_kg = sum(retained_wall_kg_by_account.values())
+
+        if reactive_mol > 0.0 and min(
+            reactive_mol * vapor_molar_mass,
+            oxygen_mol * resolve_species_formula(
+                "O2", registry
+            ).molar_mass_kg_per_mol(),
+            oxide_mol * resolve_species_formula(
+                str(oxide), registry
+            ).molar_mass_kg_per_mol(),
+        ) <= EMPTY_KG_TOLERANCE:
+            # Keep the entire coupled reaction in overhead; ordinary baffle
+            # condensate can still commit. MaterialLot would otherwise floor
+            # only one side of the reaction. This check follows reservation so
+            # zero-supply and sub-floor routes still publish their supply flag.
+            source_vapor_mol_adjustments.extend((-reactive_mol, 0.0))
+            baffle_condensed_kg = max(
+                0.0, baffle_condensed_kg - reactive_mol * vapor_molar_mass,
+            )
+            reactive_mol = oxygen_mol = oxide_mol = 0.0
+            reaction.update({
+                "uptake_mol": 0.0,
+                "oxygen_debit_mol": 0.0,
+                "oxide_product_mol": 0.0,
+                "materialization_status": (
+                    "reactive_parcel_retained_below_numerical_floor"
+                ),
+            })
+
+        if source_vapor_mol_adjustments:
+            current_condensed_mol = math.fsum((
+                current_condensed_mol,
+                *source_vapor_mol_adjustments,
+            ))
+            current_condensed_kg = current_condensed_mol * vapor_molar_mass
+        if current_condensed_kg <= 1e-12:
+            return below_floor_noop(
+                flags=(() if o2_supply_flag is None else (o2_supply_flag,)),
+                clear_plan=True,
+            )
+        if booking is not None and rolled_back_wall_accounts:
+            booking = self._remove_rolled_back_wall_reactions(
+                booking, rolled_back_wall_accounts,
+            )
+
+        # Build products after reservation so every O2-consuming extent and
+        # its product lots use the same scale factor.
+        if booking is not None:
+            condensed_product_mol = {
+                str(product): float(mol)
+                for product, mol in dict(
+                    booking.get("baffle_products_mol") or {}
+                ).items()
+                if float(mol) > 0.0
+            }
+        else:
+            condensed_product_mol = self._condensed_product_mol(
+                species, baffle_condensed_kg, sp_data, registry,
+                resolve_species_formula,
+            )
+        if reactive_mol > 0.0:
+            ordinary_mol = max(
+                0.0, condensed_product_mol.get(species, 0.0) - reactive_mol
+            )
+            ordinary_kg = ordinary_mol * vapor_molar_mass
+            if ordinary_kg > EMPTY_KG_TOLERANCE:
+                condensed_product_mol[species] = ordinary_mol
+            else:
+                # Premise: the accepted reactive extent is fixed by the
+                # reserved O2 debit, so an unreacted vapor remainder may be a
+                # positive rounding residual. Algebra: mol vapor * kg/mol is
+                # kg; at or below the MaterialLot floor that residual cannot
+                # form a product lot. Omitting its product row lets the
+                # source debit below be reconstructed from the committed
+                # oxide atoms, leaving the unreacted vapor in overhead instead
+                # of rolling back the whole O2-limited reaction.
+                condensed_product_mol.pop(species, None)
+            condensed_product_mol[oxide] = (
+                condensed_product_mol.get(oxide, 0.0) + oxide_mol
+            )
 
         credits = self._credits_by_product_account(
             condensed_product_mol,
@@ -431,7 +744,11 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             # stable, validated positive baffle product ratios bound the hold
             # by floor/min(product mass fraction) plus one current parcel. A
             # finite value with no later arrival is reported terminal holdup.
-            current_mol = current_condensed_kg / vapor_molar_mass
+            current_mol = (
+                current_condensed_mol
+                if o2_supply_flag is not None
+                else current_condensed_kg / vapor_molar_mass
+            )
             retain_debits = {
                 "process.overhead_gas": {species: current_mol},
             }
@@ -486,6 +803,11 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                             )
                         )
                     ),
+                    **({"wall_reaction_booking": booking}
+                       if isinstance(booking, Mapping) else {}),
+                    **({"stage3_reactive_alkali": reaction}
+                       if reaction else {}),
+                    **({"flags": (o2_supply_flag,)} if o2_supply_flag else {}),
                 },
             )
 
@@ -498,8 +820,51 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 diagnostic={
                     "credited_condensed_kg": 0.0,
                     "reason_skipped": "empty condensation product credits",
+                    **({"wall_reaction_booking": booking}
+                       if isinstance(booking, Mapping) else {}),
+                    **({"stage3_reactive_alkali": reaction}
+                       if reaction else {}),
+                    **({"flags": (o2_supply_flag,)} if o2_supply_flag else {}),
                 },
             )
+
+        if o2_supply_flag is not None and species in {"Na", "K"}:
+            # The overhead debit must follow the same scaled product vector
+            # that will be committed. Reconstructing it from the pre-reservation
+            # vapor mass and then applying a separate uptake delta can differ
+            # from baffle_mol + wall_mol by several ULPs. Sum the source metal
+            # atoms in current products, then remove atoms funded by the prior
+            # hold-up and by wall substrates. One atom of Na/K is one mol of
+            # the monatomic vapor, so the result is the exact current debit.
+            source_atom_terms: list[float] = []
+            product_rows = (
+                *credits.values(),
+                *wall_plan["product_mol_by_account"].values(),
+            )
+            for product_mol in product_rows:
+                for product_species, mol in product_mol.items():
+                    atom_count = resolve_species_formula(
+                        product_species, registry,
+                    ).atom_moles(1.0).get(species, 0.0)
+                    if atom_count:
+                        source_atom_terms.append(float(mol) * atom_count)
+            for product_mol in prior_credits.values():
+                for product_species, mol in product_mol.items():
+                    atom_count = resolve_species_formula(
+                        product_species, registry,
+                    ).atom_moles(1.0).get(species, 0.0)
+                    if atom_count:
+                        source_atom_terms.append(-float(mol) * atom_count)
+            for substrate_debit in wall_plan[
+                "substrate_debit_mol_by_account"
+            ].values():
+                for debit_species, mol in substrate_debit.items():
+                    atom_count = resolve_species_formula(
+                        debit_species, registry,
+                    ).atom_moles(1.0).get(species, 0.0)
+                    if atom_count:
+                        source_atom_terms.append(-float(mol) * atom_count)
+            current_condensed_mol = math.fsum(source_atom_terms)
 
         baffle_condensed_kg += retained_holdup_kg
 
@@ -511,28 +876,74 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         # ------------------------------------------------------------------
         debits: dict[str, dict[str, float]] = {
             "process.overhead_gas": {
-                species: current_condensed_kg / vapor_molar_mass
+                species: (
+                    current_condensed_mol
+                    if o2_supply_flag is not None
+                    else current_condensed_kg / vapor_molar_mass
+                )
             },
         }
         if prior_holdup_mol > 0.0:
             debits[self.RETAINED_HOLDUP_ACCOUNT] = {
                 species: prior_holdup_mol
             }
-        if reactive_mol > 0.0:
-            debits['process.overhead_gas']['O2'] = oxygen_mol
+        submitted_o2_debit_mol = oxygen_mol if reactive_mol > 0.0 else 0.0
         if isinstance(booking, Mapping):
-            wall_survived = self._booked_wall_products_survived(booking, wall_plan)
-            o2_debit = float(booking.get("baffle_oxygen_debit_mol") or 0.0)
+            booking_o2_debit = float(
+                booking.get("baffle_oxygen_debit_mol") or 0.0
+            )
             o2_credit = float(booking.get("baffle_oxygen_credit_mol") or 0.0)
-            if wall_survived:
-                o2_debit += float(booking.get("wall_oxygen_debit_mol") or 0.0)
-                o2_credit += float(booking.get("wall_oxygen_credit_mol") or 0.0)
-            if o2_debit > 0.0:
-                overhead = debits['process.overhead_gas']
-                overhead['O2'] = overhead.get('O2', 0.0) + o2_debit
+            wall_o2_debit = float(
+                booking.get("wall_oxygen_debit_mol") or 0.0
+            )
+            wall_o2_credit = float(
+                booking.get("wall_oxygen_credit_mol") or 0.0
+            )
+            if wall_o2_debit > 0.0:
+                booking_o2_debit += wall_o2_debit
+            o2_credit += wall_o2_credit
+            if booking_o2_debit > 0.0:
+                if submitted_o2_debit_mol > 0.0:
+                    submitted_o2_debit_mol += booking_o2_debit
+                else:
+                    submitted_o2_debit_mol = booking_o2_debit
             if o2_credit > 0.0:
                 overhead_credit = credits.setdefault('process.overhead_gas', {})
                 overhead_credit['O2'] = overhead_credit.get('O2', 0.0) + o2_credit
+        reserved_o2_debit_mol = float(
+            dict(reservation.get("submitted_o2_debit_mol_by_species") or {}).get(
+                species, 0.0,
+            )
+        )
+        if submitted_o2_debit_mol > reserved_o2_debit_mol:
+            return self._route_refusal(
+                "submitted_overhead_o2_exceeds_reservation",
+                control_audit,
+                submitted_mol=submitted_o2_debit_mol,
+                reserved_mol=reserved_o2_debit_mol,
+            )
+        if submitted_o2_debit_mol > live_available_o2_mol:
+            return self._route_refusal(
+                "submitted_overhead_o2_exceeds_reservation",
+                control_audit,
+                submitted_mol=submitted_o2_debit_mol,
+                reserved_mol=reserved_o2_debit_mol,
+                available_mol=live_available_o2_mol,
+            )
+        if (
+            submitted_o2_debit_mol != reserved_o2_debit_mol
+            and not rolled_back_wall_accounts
+            and reaction.get("materialization_status")
+            != "reactive_parcel_retained_below_numerical_floor"
+        ):
+            return self._route_refusal(
+                "submitted_overhead_o2_reservation_mismatch",
+                control_audit,
+                submitted_mol=submitted_o2_debit_mol,
+                reserved_mol=reserved_o2_debit_mol,
+            )
+        if submitted_o2_debit_mol > 0.0:
+            debits['process.overhead_gas']['O2'] = submitted_o2_debit_mol
         for account, species_mol in wall_plan[
             "substrate_debit_mol_by_account"
         ].items():
@@ -641,6 +1052,9 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 "wall_alkali_binding_diagnostic_state_by_account": (
                     wall_plan["alkali_state_by_account"]
                 ),
+                **({"wall_reaction_booking": booking}
+                   if isinstance(booking, Mapping) else {}),
+                **({"flags": (o2_supply_flag,)} if o2_supply_flag else {}),
             },
         )
 
@@ -826,46 +1240,6 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             data["condensation_product_accounts"] = accounts
         return data
 
-    @staticmethod
-    def _booked_wall_products_survived(
-        booking: Mapping[str, Any],
-        wall_plan: Mapping[str, Any],
-    ) -> bool:
-        """False when materialization replaced the booked wall solids.
-
-        The O2 debit belongs to those solids. A rolled-back vapour credit
-        has no oxygen movement.
-        """
-
-        booked = {
-            str(account): {
-                str(product): float(mol)
-                for product, mol in dict(species_mol).items()
-            }
-            for account, species_mol in dict(
-                booking.get("wall_products_mol_by_account") or {}
-            ).items()
-        }
-        surviving = {
-            str(account): {
-                str(product): float(mol)
-                for product, mol in dict(species_mol).items()
-            }
-            for account, species_mol in dict(
-                wall_plan.get("product_mol_by_account") or {}
-            ).items()
-        }
-        if set(booked) != set(surviving):
-            return False
-        for account, products in booked.items():
-            other = surviving[account]
-            if set(products) != set(other):
-                return False
-            for product, mol in products.items():
-                if abs(mol - other[product]) > 1.0e-12:
-                    return False
-        return True
-
     def _booked_wall_plan(self, booking: Mapping[str, Any]) -> dict[str, Any]:
         """Wall-account products from the same winning reactions as the baffle.
 
@@ -927,6 +1301,135 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             "diagnostics_by_account": diagnostics_by_account,
             "alkali_state_by_account": {},
         }
+
+    @staticmethod
+    def _scale_wall_booking_for_o2_limited_chain(
+        booking: Mapping[str, Any],
+        factor: float,
+        *,
+        whole_chain: bool,
+        reserved_debit_mol_by_leg: Mapping[int, float],
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Scale oxygen-consuming legs or their linked vapor chain.
+
+        A linked wall leg may return oxygen without drawing it itself. It
+        belongs to the same extent when upstream evaporation consumes O2.
+        Otherwise only legs with a positive O2 debit are reagent-limited.
+
+        Premise: O2 is the limiting reagent shared across the reserved batch.
+        Algebra: f=min(1, A/D), where A and D are available and demanded mol
+        O2; f is dimensionless. A condensation sibling with zero O2 debit
+        keeps its own extent, while an upstream oxidative evaporation draw
+        scales the whole linked vapor lot. At f=0, limited legs vanish; at
+        f=1, all legs retain their booked extent. For positive O2 debits, the
+        reservation's reconstructed per-leg mol value is authoritative; only
+        products, vapor, and credits are scaled here from the common extent.
+        """
+
+        raw_legs = booking.get("reaction_legs") or ()
+        if not raw_legs:
+            raise ValueError("O2 booking has no reaction legs to scale")
+
+        scaled_booking = dict(booking)
+        scaled_legs: list[dict[str, Any]] = []
+        unreacted_baffle_mol = 0.0
+        unreacted_wall_mol_by_account: dict[str, float] = {}
+        baffle_original_mol = 0.0
+        baffle_scaled_mol = 0.0
+        wall_original_mol_by_account: dict[str, float] = {}
+        wall_scaled_mol_by_account: dict[str, float] = {}
+
+        for leg_index, raw_leg in enumerate(raw_legs):
+            if not isinstance(raw_leg, Mapping):
+                raise ValueError("O2 booking reaction leg is not a mapping")
+            leg = dict(raw_leg)
+            surface = str(leg.get("surface") or "")
+            if surface not in {"baffle", "wall"}:
+                raise ValueError(f"unsupported O2 booking surface: {surface!r}")
+            oxygen_debit = float(leg.get("oxygen_debit_mol") or 0.0)
+            oxygen_credit = float(leg.get("oxygen_credit_mol") or 0.0)
+            products = dict(leg.get("products_mol") or {})
+            vapor_mol = float(leg.get("vapour_mol") or 0.0)
+            leg_factor = factor if whole_chain or oxygen_debit > 0.0 else 1.0
+            scaled_vapor_mol = vapor_mol * leg_factor
+            if surface == "baffle":
+                baffle_original_mol += vapor_mol
+                baffle_scaled_mol += scaled_vapor_mol
+                unreacted_baffle_mol += vapor_mol - scaled_vapor_mol
+            else:
+                account = str(leg.get("account") or "")
+                wall_original_mol_by_account[account] = (
+                    wall_original_mol_by_account.get(account, 0.0)
+                    + vapor_mol
+                )
+                wall_scaled_mol_by_account[account] = (
+                    wall_scaled_mol_by_account.get(account, 0.0)
+                    + scaled_vapor_mol
+                )
+                unreacted_wall_mol_by_account[account] = (
+                    unreacted_wall_mol_by_account.get(account, 0.0)
+                    + vapor_mol - scaled_vapor_mol
+                )
+            leg["vapour_mol"] = scaled_vapor_mol
+            products = {
+                str(product): float(mol) * leg_factor
+                for product, mol in products.items()
+            }
+            if oxygen_debit > 0.0:
+                try:
+                    oxygen_debit = float(
+                        reserved_debit_mol_by_leg[leg_index]
+                    )
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"missing reserved O2 debit for wall leg {leg_index}"
+                    ) from exc
+            oxygen_credit *= leg_factor
+            leg["products_mol"] = products
+            leg["oxygen_debit_mol"] = oxygen_debit
+            leg["oxygen_credit_mol"] = oxygen_credit
+            scaled_legs.append(leg)
+
+        scaled_booking.update(_wall_reaction_booking_aggregates(scaled_legs))
+        scaled_booking.update({
+            "reaction_legs": scaled_legs,
+        })
+        return scaled_booking, {
+            "baffle_mol": unreacted_baffle_mol,
+            "wall_mol_by_account": unreacted_wall_mol_by_account,
+            "baffle_original_mol": baffle_original_mol,
+            "baffle_scaled_mol": baffle_scaled_mol,
+            "wall_original_mol_by_account": wall_original_mol_by_account,
+            "wall_scaled_mol_by_account": wall_scaled_mol_by_account,
+        }
+
+    @staticmethod
+    def _remove_rolled_back_wall_reactions(
+        booking: Mapping[str, Any],
+        rolled_back_accounts: set[str],
+    ) -> dict[str, Any]:
+        """Remove a rolled-back account's oxygen debit and products together."""
+
+        actual = dict(booking)
+        legs: list[dict[str, Any]] = []
+        for raw_leg in booking.get("reaction_legs") or ():
+            leg = dict(raw_leg)
+            account = str(leg.get("account") or "")
+            if (
+                str(leg.get("surface") or "") == "wall"
+                and account in rolled_back_accounts
+            ):
+                leg.update({
+                    "materialization_status": "rolled_back_to_unchanged_vapor",
+                    "vapour_mol": 0.0,
+                    "products_mol": {},
+                    "oxygen_debit_mol": 0.0,
+                    "oxygen_credit_mol": 0.0,
+                })
+            legs.append(leg)
+        actual["reaction_legs"] = legs
+        actual.update(_wall_reaction_booking_aggregates(legs))
+        return actual
 
     def _wall_reaction_plan(
         self,
@@ -1073,7 +1576,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         registry: Mapping[str, Any],
         resolve_species_formula,
         floor_kg: float,
-    ) -> tuple[dict[str, Any], dict[str, float]]:
+    ) -> tuple[dict[str, Any], dict[str, float], set[str]]:
         products_by_account = {
             account: dict(species_mol)
             for account, species_mol in dict(
@@ -1093,6 +1596,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             ).items()
         }
         retained_by_account: dict[str, float] = {}
+        rolled_back_accounts: set[str] = set()
         alkali_state_by_account = dict(wall_plan["alkali_state_by_account"])
 
         def has_subfloor_component(side: Mapping[str, float]) -> bool:
@@ -1117,6 +1621,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 or has_subfloor_component(debits)
             ):
                 continue
+            rolled_back_accounts.add(str(account))
 
             diagnostics_by_account.setdefault(account, {}).update({
                 "materialization_adjustment": (
@@ -1146,7 +1651,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             "substrate_debit_mol_by_account": debits_by_account,
             "diagnostics_by_account": diagnostics_by_account,
             "alkali_state_by_account": alkali_state_by_account,
-        }, retained_by_account)
+        }, retained_by_account, rolled_back_accounts)
 
     @staticmethod
     def _fold_subfloor_baffle_credits(

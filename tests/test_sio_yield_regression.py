@@ -626,10 +626,13 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
     # routed SiO capture. d-402's Stage-3 pO2-free bound removes the former
     # 4.89580870473e-9 kg Mars capture that the reactive Psat=0 backstop
     # admitted; atom-ledger closure remains independently bounded at 5e-12%.
-    # The lunar cancellation residual is 1.54541037e-14 percentage points
-    # below its prior studio pin, a change in the near-equal subtraction path.
+    # The shared O2 budget includes Cr source terms D_CrO2=n(CrO2)/4 and
+    # D_CrO3=3*n(CrO3)/4 mol O2 from Cr2O3+1/2 O2->2 CrO2 and
+    # Cr2O3+3/2 O2->2 CrO3. A linked route uses f=min(1,A/fsum(D)) when
+    # oxygen limited. Routed Cr-bearing capture enters this near-equal
+    # closure subtraction; the residual itself is not an O2 debit.
     expected_closure_error_pct = {
-        "lunar_mare_low_ti": 1.664998945735705e-6,
+        "lunar_mare_low_ti": 1.6647475538296389e-6,
         # r3's melt-to-headspace clamp advances fO2 only for oxygen committed
         # from reservoir.fo2_buffer; the unbacked remainder is held and the
         # resulting subtraction residual is reported by the production resolver.
@@ -689,25 +692,30 @@ def test_c2a_wall_saturation_prediction_flags_are_deterministic():
             allow_unmeasured_alpha_fallback=True,
         )
         wall_authority = report["fouling_rate"]["sticking_alpha_authority"]
-        # d-402 routes the pO2-free wall bound as a flagged prediction; d-019
-        # keeps out-of-range thermochemistry visible instead of refusing it.
+        # d-402 routes eligible pO2-free wall bounds as flagged predictions;
+        # d-019 keeps out-of-range thermochemistry visible instead of refusing it.
         refusals = wall_authority.get(
             "wall_saturation_pressure_refusals_by_species", {}
         )
-        assert not refusals
+        # CrO2's declared wall reactions exchange O2, so unknown wall pO2 is
+        # a typed refusal; do not replace it with a pO2-free reaction path.
+        cr_o2_refusal = refusals.get("CrO2", {}).get("stage_0_to_stage_1", {})
+        assert cr_o2_refusal.get("reason") == "wall_pO2_required"
         extrapolations = wall_authority.get(
             "wall_saturation_pressure_extrapolations_by_species", {}
         )
-        events_by_run.append(
-            tuple(
-                (species, segment, json.dumps(record, sort_keys=True))
-                for species, by_segment in extrapolations.items()
-                for segment, record in by_segment.items()
-            )
-        )
+        events_by_run.append(json.dumps(
+            {
+                "refusals": refusals,
+                "extrapolations": extrapolations,
+            },
+            sort_keys=True,
+        ))
 
     assert events_by_run[0]
-    assert events_by_run[1] == events_by_run[0]
+    assert events_by_run[1] == events_by_run[0], json.dumps(
+        events_by_run, sort_keys=True,
+    )
 
 
 def test_sio_yield_diagnostics_include_wall_sticking_alpha_notice():
@@ -724,7 +732,9 @@ def test_sio_yield_diagnostics_include_wall_sticking_alpha_notice():
     assert notice["severity"] == "warning"
     assert notice["code"] == "wall_deposit_sticking_alpha_uncertified"
     assert notice["source_class"] == "status_bearing_material_alpha"
-    assert "cited_hkl_accommodation" in notice["source_classes"]
+    assert "cited_hkl_accommodation" in notice["source_classes"], json.dumps(
+        notice, sort_keys=True,
+    )
     assert "uncertified_na_analogy_default" in notice["source_classes"]
     assert "Mg" in notice["species"]
     assert notice["alpha_s_by_species"]["Mg"] == pytest.approx(0.2)

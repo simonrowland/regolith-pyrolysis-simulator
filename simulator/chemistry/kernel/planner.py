@@ -23,6 +23,7 @@ reference.  This is the invariant covered by
 
 from __future__ import annotations
 
+import math
 import weakref
 from collections.abc import Mapping
 from dataclasses import replace
@@ -959,12 +960,68 @@ class ChemistryKernel:
 
         validate_atom_balance(proposal, self._species_formula_registry)
 
+        committed_meta = dict(transition_meta or {})
         transition = _proposal_to_ledger_transition(
             proposal,
             self._species_formula_registry,
             lot_source=transition_source,
-            lot_meta=transition_meta,
+            lot_meta=committed_meta,
         )
+        flags = committed_meta.get("flags", ())
+        if isinstance(flags, Mapping):
+            flags = (flags,)
+        else:
+            flags = tuple(flags or ())
+        draw_available_mol = next(
+            (
+                float(flag["available_mol"])
+                for flag in flags
+                if (
+                    isinstance(flag, Mapping)
+                    and flag.get("code") == "overhead_o2_supply_limited"
+                    and flag.get("available_mol") is not None
+                )
+            ),
+            None,
+        )
+        zeroed_o2_residue = None
+        if (
+            draw_available_mol is not None
+            and math.isfinite(draw_available_mol)
+            and draw_available_mol > 0.0
+        ):
+            projected = self._ledger.project(transition)
+            projected_o2_mol = float(
+                projected.get("process.overhead_gas", {}).get("O2", 0.0)
+            )
+            # Premise: the shared fsum draw reserves n consumers whose O2
+            # debits sum to A, while commit_batch applies those debits in
+            # separate floating-point subtractions. Their accumulated error
+            # is about n * eps * A; 16 * eps leaves margin for mol/kg
+            # projection and subtraction order. eps=2.22e-16, so this bound
+            # contains the captured 6.6e-17*A and 7.7e-17*A residues but not a
+            # 1e-12*A overdraw. The bound is in mol.
+            roundoff_bound_mol = 16.0 * math.ulp(1.0) * max(
+                draw_available_mol,
+                abs(projected_o2_mol),
+            )
+            if (
+                projected_o2_mol < 0.0
+                and -projected_o2_mol <= roundoff_bound_mol
+            ):
+                zeroed_o2_residue = {
+                    "code": "overhead_o2_roundoff_zeroed",
+                    "residue_mol": projected_o2_mol,
+                    "available_mol": draw_available_mol,
+                    "bound_mol": roundoff_bound_mol,
+                }
+                committed_meta["flags"] = (*flags, zeroed_o2_residue)
+                transition = _proposal_to_ledger_transition(
+                    proposal,
+                    self._species_formula_registry,
+                    lot_source=transition_source,
+                    lot_meta=committed_meta,
+                )
         try:
             terminal_debit_capability = (
                 _C7_TERMINAL_SLAG_REWORK_CAPABILITY
@@ -976,6 +1033,10 @@ class ChemistryKernel:
                 transition,
                 _terminal_debit_capability=terminal_debit_capability,
             )
+            if zeroed_o2_residue is not None:
+                self._ledger._balances.setdefault(
+                    "process.overhead_gas", {},
+                )["O2"] = 0.0
         except AccountingError as exc:
             raise ProposalRejected(str(exc)) from exc
         return applied
