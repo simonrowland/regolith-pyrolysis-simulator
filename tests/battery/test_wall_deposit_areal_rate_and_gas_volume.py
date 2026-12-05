@@ -12,6 +12,7 @@ from simulator.battery.composition import (
 )
 from simulator.battery.enums import (
     AmountBasis,
+    Authority,
     Engine,
     EvidenceClass,
     ExecutionState,
@@ -472,6 +473,33 @@ def _admit_all(monkeypatch) -> None:
         "simulator.condensation._condensation_admission_refusal",
         lambda _species, **_kwargs: None,
     )
+
+
+def test_wall_pressure_gate_baseline_hides_missing_flux_inputs() -> None:
+    row = _areal_observation(
+        formula="Na2SO4",
+        diameter=None,
+        alpha=None,
+        observation_id="missing-inputs-unresolved-vapor-pressure",
+    )
+
+    prediction = predict_with_engine(Engine.INTERNAL_ANALYTICAL, row)
+
+    assert prediction.refusal_detail["reason"] == "antoine_data_unavailable"
+
+
+def test_out_of_band_wall_pressure_baseline_keeps_numeric_flux() -> None:
+    row = _areal_observation(
+        formula="Mg",
+        wall_temperature_K="700",
+        observation_id="mg-below-source-band-baseline",
+    )
+
+    prediction = predict_with_engine(Engine.INTERNAL_ANALYTICAL, row)
+
+    assert prediction.value == Decimal("3.51361536346336377435E-7")
+    assert prediction.authority is Authority.BRIDGE
+    assert prediction.notices == ()
 
 
 def test_areal_rate_calls_the_existing_wall_flux(monkeypatch) -> None:
