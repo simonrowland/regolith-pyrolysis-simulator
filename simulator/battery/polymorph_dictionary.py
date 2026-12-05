@@ -144,9 +144,17 @@ JANAF_TRANSITION_ALIASES: dict[tuple[str, Polymorph], Polymorph] = {
 # standard states (Chase 1998: alpha through 1135 K, beta 1135–2125 K).
 # The letter is that element's card suffix. It is not a second allotrope
 # and it is not an alias for any other formula.
+# JANAF B-001 prints beta for the crystal B-002 stores as beta_rhombohedral.
+# That pair is one allotrope for formula B. Phosphorus red and black stay
+# distinct, and beta on any other formula stays beta.
+# C-002 is crystal graphite. The token is formula-scoped so another
+# formula's "graphite" string is not this allotrope.
 CEA_ELEMENT_ALLOTROPE_ALIASES: dict[tuple[str, str], Polymorph] = {
     ("Zr", "a"): Polymorph.ALPHA,
     ("Zr", "b"): Polymorph.BETA,
+    ("B", "beta"): Polymorph.BETA_RHOMBOHEDRAL,
+    ("B", "beta_rhombohedral"): Polymorph.BETA_RHOMBOHEDRAL,
+    ("C", "graphite"): Polymorph.GRAPHITE,
 }
 
 # Printed names / legacy free-form strings → closed token. Not a qualifier-only
@@ -243,6 +251,14 @@ POLYMORPH_ALIASES: dict[str, Polymorph] = {
     "arsenolite": Polymorph.ARSENOLITE,
     "crystalline": Polymorph.CRYSTALLINE,
     "reference": Polymorph.REFERENCE,
+    # Printed "graphite" is not an alias. The element-table owners stamp
+    # that allotrope on the carbon reference species. An omitted graphite
+    # product still matches it; a decoded diamond product does not.
+    "diamond": Polymorph.DIAMOND,
+    # B1452 record 0015, printed p. 41, captures DIAMOND as these spellings.
+    # The token is the printed name. The formation value is not an input.
+    "dlli!ond": Polymorph.DIAMOND,
+    "oiaaond": Polymorph.DIAMOND,
 }
 
 # Named phases whose tokens are valid only beside their mineral formula.
@@ -256,6 +272,8 @@ POLYMORPH_FORMULAS: dict[Polymorph, frozenset[str]] = {
     Polymorph.DIOPSIDE: frozenset({"CaMgSi2O6", "CaMg(SiO3)2"}),
     Polymorph.ALBITE_HIGH: frozenset({"NaAlSi3O8"}),
     Polymorph.SANIDINE_HIGH: frozenset({"KAlSi3O8"}),
+    Polymorph.GRAPHITE: frozenset({"C"}),
+    Polymorph.DIAMOND: frozenset({"C"}),
 }
 
 
@@ -312,6 +330,11 @@ NAMED_POLYMORPH_FORMULAS.update(
         "kaliophillite high": POLYMORPH_FORMULAS[Polymorph.KALIOPHILLITE_HIGH],
     }
 )
+# No JANAF crystal row names diamond, so the builder above leaves an empty
+# set and would refuse formula C. These spellings are carbon only.
+NAMED_POLYMORPH_FORMULAS["diamond"] = frozenset({"C"})
+NAMED_POLYMORPH_FORMULAS["dlli!ond"] = frozenset({"C"})
+NAMED_POLYMORPH_FORMULAS["oiaaond"] = frozenset({"C"})
 
 
 def classify_printed_qualifier(qualifier: str | None) -> PrintedQualifierKind:
@@ -343,6 +366,9 @@ def printed_qualifier_from_title(title: str | None) -> str | None:
 
 _UNRECOGNISED_POLYMORPH_RE = re.compile(
     r"^unrecognised polymorph (.+) is not a closed Polymorph token$"
+)
+_UNCLOSED_PRINTED_RE = re.compile(
+    r"^(?:name_as_published(?:/phase)? )(.+) is not a closed Polymorph token$"
 )
 
 
@@ -384,6 +410,25 @@ def unrecognised_polymorph_spelling(reason: str | None) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def quoted_unclosed_polymorph(reason: str | None) -> str | None:
+    """Printed label quoted by a generator that could not close a token.
+
+    This is the USGS ``name_as_published`` reason. An unrecognised-token
+    reason is a different sentence and stays unresolved.
+    """
+
+    if not reason:
+        return None
+    match = _UNCLOSED_PRINTED_RE.fullmatch(reason)
+    if match is None:
+        return None
+    try:
+        value = ast.literal_eval(match.group(1))
+    except (SyntaxError, ValueError):
+        return None
+    return value if isinstance(value, str) else None
+
+
 def coerce_polymorph_token(value: object) -> Polymorph:
     if isinstance(value, Polymorph):
         return value
@@ -403,10 +448,11 @@ def canonicalize_janaf_transition(formula: str, token: Polymorph) -> Polymorph:
 def canonical_element_allotrope(formula: str, token: str | None) -> str | None:
     """One allotrope identity for an elemental token.
 
-    Formula-scoped CEA letters are applied first. Other printed names use
-    ``POLYMORPH_ALIASES``. An unrecognised token stays itself, so two
-    distinct labels still compare as distinct. ``None`` is an omitted
-    allotrope.
+    Formula-scoped aliases are applied first: CEA ``Zr(a)`` / ``Zr(b)``,
+    boron ``beta`` / ``beta_rhombohedral``, and carbon ``graphite``. Other
+    printed names use ``POLYMORPH_ALIASES``. An unrecognised token stays
+    itself, so two distinct labels still compare as distinct. ``None`` is
+    an omitted allotrope.
     """
 
     if token is None:
@@ -513,6 +559,48 @@ def resolve_printed_name_polymorph(name: str | None) -> Polymorph | None:
         return coerce_polymorph_token(text)
     except ValueError:
         return None
+
+
+def _printed_label_token(label: str) -> Polymorph | None:
+    aliased = POLYMORPH_ALIASES.get(label) or POLYMORPH_ALIASES.get(label.lower())
+    if aliased is not None:
+        return aliased
+    token = resolve_printed_name_polymorph(label)
+    # The enum value ``graphite`` is the carbon reference allotrope. A
+    # printed product that only spells that word stays omitted.
+    if token is None or token is Polymorph.GRAPHITE:
+        return None
+    return token
+
+
+def resolve_printed_label_polymorph(text: str | None) -> Polymorph | None:
+    """Closed token for a USGS printed name or phase label.
+
+    Walks the whole label, its first word, each parenthetical, and the
+    hyphen-to-space spelling. ``reference state`` is the reference token.
+    Printed graphite is not a product allotrope; the element-table owners
+    stamp that token on the reference species.
+    """
+
+    stripped = re.sub(r"\s+", " ", str(text or "")).strip()
+    parenthetical = re.findall(r"\(([^)]+)\)", stripped)
+    candidates = [stripped]
+    if stripped:
+        candidates.append(stripped.split()[0])
+    candidates.extend(parenthetical)
+    for candidate in candidates:
+        label = candidate.strip().lower()
+        if not label or label in {"reference state", "ideal gas"}:
+            continue
+        token = _printed_label_token(label)
+        if token is not None:
+            return token
+        token = _printed_label_token(label.replace("-", " "))
+        if token is not None:
+            return token
+    if "reference state" in stripped.lower():
+        return _printed_label_token("reference")
+    return None
 
 
 def resolve_formula_polymorph(

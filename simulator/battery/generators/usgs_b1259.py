@@ -61,9 +61,15 @@ from simulator.battery.identity import (
     atm_to_pa,
     log10K_from_delta_fG_kJ_mol,
 )
-from simulator.battery.migrate import dump_yaml, fill_identity, make_species, to_plain
+from simulator.battery.migrate import (
+    dump_yaml,
+    fill_identity,
+    formation_reaction_from_element_reactants,
+    make_species,
+    to_plain,
+)
 from simulator.battery.polymorph_dictionary import (
-    resolve_printed_name_polymorph,
+    resolve_printed_label_polymorph,
     unrecognised_polymorph_state,
 )
 from simulator.battery.stable_ids import tabulated_cell_suffix
@@ -1180,26 +1186,9 @@ def _phase_from_text(text: str) -> tuple[State[Phase], State[Polymorph]]:
 
 
 def _polymorph_from_text(text: str) -> State[Polymorph]:
-    stripped = re.sub(r"\s+", " ", text).strip()
-    parenthetical = re.findall(r"\(([^)]+)\)", stripped)
-    candidates = [stripped]
-    if stripped:
-        candidates.append(stripped.split()[0])
-    candidates.extend(parenthetical)
-    for candidate in candidates:
-        label = candidate.strip().lower()
-        if not label or label in {"reference state", "ideal gas"}:
-            continue
-        token = resolve_printed_name_polymorph(label)
-        if token is not None:
-            return State.of(token)
-        token = resolve_printed_name_polymorph(label.replace("-", " "))
-        if token is not None:
-            return State.of(token)
-    if "reference state" in stripped.lower():
-        token = resolve_printed_name_polymorph("reference")
-        if token is not None:
-            return State.of(token)
+    token = resolve_printed_label_polymorph(text)
+    if token is not None:
+        return State.of(token)
     return State.unknown(
         f"name_as_published/phase {text!r} is not a closed Polymorph token"
     )
@@ -1560,20 +1549,17 @@ def _formation_identity(
     counts = _parse_counts(product.formula)
     if counts is None:
         return None
-    terms = [ReactionTerm(product, Fraction(1))]
     if basis != "from_the_elements":
         return None
-    elements: list[tuple[str, Species]] = []
+    reactants: list[tuple[str, Species, Fraction, Fraction]] = []
     for element, amount in counts.items():
         reference = _element_reference_species(element, temperature)
         if reference is None:
             return None
         species, atoms_per_formula = reference
-        elements.append((element, species))
-        terms.append(
-            ReactionTerm(species, -amount / atoms_per_formula)
-        )
-    return Reaction(tuple(terms)), tuple(sorted(elements))
+        reactants.append((element, species, amount, atoms_per_formula))
+    reaction, elements = formation_reaction_from_element_reactants(product, reactants)
+    return reaction, tuple(sorted(elements))
 
 
 def _basis_states(
