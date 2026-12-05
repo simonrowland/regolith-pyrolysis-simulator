@@ -4,6 +4,7 @@ import importlib.metadata
 import io
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import pytest
@@ -56,7 +57,7 @@ def _count(source: str, filename: str) -> int:
     return check(source, filename, Reporter(stdout, stderr))
 
 
-def test_pyflakes_410_touched_file_counts_do_not_rise(tmp_path, capsys) -> None:
+def test_pyflakes_410_touched_file_counts_do_not_rise(tmp_path) -> None:
     _ensure_pyflakes_410(tmp_path)
     version = importlib.metadata.version("pyflakes")
     assert version == "4.1.0"
@@ -76,8 +77,10 @@ def test_pyflakes_410_touched_file_counts_do_not_rise(tmp_path, capsys) -> None:
 
     base_total = sum(base_counts.values())
     tip_total = sum(tip_counts.values())
-    with capsys.disabled():
-        print(f"pyflakes {version}")
-        print(f"base {BASE_SHA}: {base_total} ({base_counts})")
-        print(f"tip: {tip_total} ({tip_counts})")
+    warnings.warn(
+        f"pyflakes {version}; base {BASE_SHA}: {base_total} {base_counts}; "
+        f"tip: {tip_total} {tip_counts}",
+        UserWarning,
+        stacklevel=1,
+    )
     assert tip_total <= base_total
