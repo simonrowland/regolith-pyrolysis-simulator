@@ -30,6 +30,7 @@ from typing import (
     Sequence,
 )
 
+from simulator.physical_constants import NASA_CEA_R_J_MOL_K
 from simulator.yaml_cache import load_cached_safe_yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1706,11 +1707,6 @@ def _janaf_fusion_gibbs_kJ_per_mol(
     )
 
 
-# NASA/TP-2002-211556 nondimensionalizes H/R with this gas constant.
-# Dex sizing in the scorer still divides by the JANAF R (8.31441 J/mol/K).
-_NASA_CEA_R_J_MOL_K = Decimal("8.314510")
-
-
 def _nasa7_enthalpy_over_r(
     coefficients: tuple[Decimal, ...], temperature_K: Decimal
 ) -> Decimal:
@@ -1738,7 +1734,7 @@ def _cited_fusion_enthalpy_J_per_mol(
     return (
         _nasa7_enthalpy_over_r(liquid, melting_K)
         - _nasa7_enthalpy_over_r(solid, melting_K)
-    ) * _NASA_CEA_R_J_MOL_K
+    ) * NASA_CEA_R_J_MOL_K
 
 
 # K2O(a) and K2O(L) in NASA Glenn thermo.inp share every Cp coefficient
@@ -1746,7 +1742,7 @@ def _cited_fusion_enthalpy_J_per_mol(
 # dH_fus/R is b1(L) - b1(a). The bridge still records dCp_fus as neglected.
 _K2O_FUSION_ENTHALPY_J_PER_MOL = (
     Decimal("-4.389860860E+04") - Decimal("-4.714594370E+04")
-) * _NASA_CEA_R_J_MOL_K
+) * NASA_CEA_R_J_MOL_K
 # Burcat BU-2745 MnO(S) high interval (1000 K to 2115 K) and BU-2746 MnO(L)
 # high interval (2115 K to 2500 K). Barin 1989. Evaluated at the shared bound.
 _MNO_SOLID_NASA7 = (
