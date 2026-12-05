@@ -3576,8 +3576,56 @@ observations:
       species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity); identity.reference_state=ideal-gas
       P2(g) at 1 bar from source-declared partial pressure
     inputs: []
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00012'
+        locator:
+          page: 22
+          published_page: '16'
+          pdf_page_index: 21
+          table: '2'
+          note: row=P2
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00012'
+              locator:
+                page: 22
+                published_page: '16'
+                pdf_page_index: 21
+                table: '2'
+                note: row=P2
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 22
+                published_page: '16'
+                pdf_page_index: 21
+                table: '2'
+                note: row=P2
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 22
+          published_page: '16'
+          pdf_page_index: 21
+          table: '2'
+          note: row=P2
+    output_unit: Pa
     raw_inputs:
       state:
         tag: value
@@ -9760,8 +9808,10 @@ observations:
       tag: value
       value: '298.15'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -9898,8 +9948,10 @@ observations:
       tag: value
       value: '298.15'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -10030,8 +10082,10 @@ observations:
       tag: value
       value: '298.15'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -10168,8 +10222,10 @@ observations:
       tag: value
       value: '298.15'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -10300,8 +10356,10 @@ observations:
       tag: value
       value: '298.15'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -10438,8 +10496,10 @@ observations:
       tag: value
       value: '298.15'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -10570,8 +10630,10 @@ observations:
       tag: value
       value: '298.15'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -10827,8 +10889,10 @@ observations:
       tag: value
       value: '298.15'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -11084,8 +11148,10 @@ observations:
       tag: value
       value: '298.15'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -11341,8 +11407,10 @@ observations:
       tag: value
       value: '298.15'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -11608,8 +11676,10 @@ observations:
       tag: value
       value: '2000'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -11824,8 +11894,10 @@ observations:
       tag: value
       value: '2000'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -12040,8 +12112,10 @@ observations:
       tag: value
       value: '2000'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -12256,8 +12330,10 @@ observations:
       tag: value
       value: '2000'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -12383,8 +12459,10 @@ observations:
       tag: value
       value: '2000'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -12641,8 +12719,10 @@ observations:
       tag: value
       value: '2000'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -12857,8 +12937,10 @@ observations:
       tag: value
       value: '2000'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction
@@ -13097,8 +13179,10 @@ observations:
       tag: value
       value: '2000'
     standard_pressure_Pa:
-      tag: unknown
-      reason: no standard_pressure_Pa mapped from source
+      tag: value
+      value: '101325'
+      reason: hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state
+        conditions; JANAF (1971) uses the older 1 atm standard pressure.
     reaction:
       tag: not_applicable
       reason: profile S does not use reaction

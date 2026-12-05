@@ -981,22 +981,6 @@ observations:
     note: row=10
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00528'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '10'
-        note: 'row=10; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0850'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '10'
-        note: 'row=10; S (cm2)'
     composition:
       state:
         tag: value
@@ -1041,6 +1025,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00528'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=10; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.085'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=10; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -1174,22 +1176,6 @@ observations:
     note: row=11
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00384'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '11'
-        note: 'row=11; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0703'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '11'
-        note: 'row=11; S (cm2)'
     composition:
       state:
         tag: value
@@ -1234,6 +1220,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00384'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=11; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0703'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=11; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -1367,22 +1371,6 @@ observations:
     note: row=12
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00845'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '12'
-        note: 'row=12; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.1133'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '12'
-        note: 'row=12; S (cm2)'
     composition:
       state:
         tag: value
@@ -1427,6 +1415,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00845'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=12; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.1133'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=12; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -1560,22 +1566,6 @@ observations:
     note: row=13
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00331'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '13'
-        note: 'row=13; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0637'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '13'
-        note: 'row=13; S (cm2)'
     composition:
       state:
         tag: value
@@ -1620,6 +1610,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00331'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=13; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0637'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=13; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -1753,22 +1761,6 @@ observations:
     note: row=14
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00373'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '14'
-        note: 'row=14; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0603'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '14'
-        note: 'row=14; S (cm2)'
     composition:
       state:
         tag: value
@@ -1813,6 +1805,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00373'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=14; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0603'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=14; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -1946,22 +1956,6 @@ observations:
     note: row=15
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00516'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '15'
-        note: 'row=15; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0757'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '15'
-        note: 'row=15; S (cm2)'
     composition:
       state:
         tag: value
@@ -2006,6 +2000,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00516'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=15; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0757'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=15; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -2139,22 +2151,6 @@ observations:
     note: row=16
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00387'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '16'
-        note: 'row=16; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0667'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '16'
-        note: 'row=16; S (cm2)'
     composition:
       state:
         tag: value
@@ -2199,6 +2195,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00387'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=16; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0667'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=16; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -2332,22 +2346,6 @@ observations:
     note: row=17
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00472'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '17'
-        note: 'row=17; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0767'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '17'
-        note: 'row=17; S (cm2)'
     composition:
       state:
         tag: value
@@ -2392,6 +2390,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00472'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=17; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0767'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=17; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -2525,22 +2541,6 @@ observations:
     note: row=18
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00498'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '18'
-        note: 'row=18; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0752'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '18'
-        note: 'row=18; S (cm2)'
     composition:
       state:
         tag: value
@@ -2585,6 +2585,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00498'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=18; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0752'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=18; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -3591,22 +3609,6 @@ observations:
     note: row=1
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00693'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '1'
-        note: 'row=1; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0821'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '1'
-        note: 'row=1; S (cm2)'
     composition:
       state:
         tag: value
@@ -3651,6 +3653,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00693'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=1; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0821'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=1; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -3784,22 +3804,6 @@ observations:
     note: row=2
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00837'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '2'
-        note: 'row=2; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0969'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '2'
-        note: 'row=2; S (cm2)'
     composition:
       state:
         tag: value
@@ -3844,6 +3848,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00837'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=2; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0969'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=2; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -3977,22 +3999,6 @@ observations:
     note: row=3
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00453'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '3'
-        note: 'row=3; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0655'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '3'
-        note: 'row=3; S (cm2)'
     composition:
       state:
         tag: value
@@ -4037,6 +4043,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00453'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=3; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0655'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=3; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -4170,22 +4194,6 @@ observations:
     note: row=4
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00498'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '4'
-        note: 'row=4; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0713'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '4'
-        note: 'row=4; S (cm2)'
     composition:
       state:
         tag: value
@@ -4230,6 +4238,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00498'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=4; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0713'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=4; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -4363,22 +4389,6 @@ observations:
     note: row=5
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00362'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '5'
-        note: 'row=5; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0560'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '5'
-        note: 'row=5; S (cm2)'
     composition:
       state:
         tag: value
@@ -4423,6 +4433,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00362'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=5; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.056'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=5; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -4556,22 +4584,6 @@ observations:
     note: row=6
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00206'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '6'
-        note: 'row=6; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0449'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '6'
-        note: 'row=6; S (cm2)'
     composition:
       state:
         tag: value
@@ -4616,6 +4628,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00206'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=6; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0449'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=6; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -4749,22 +4779,6 @@ observations:
     note: row=7
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00403'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '7'
-        note: 'row=7; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0605'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '7'
-        note: 'row=7; S (cm2)'
     composition:
       state:
         tag: value
@@ -4809,6 +4823,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00403'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=7; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0605'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=7; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -4942,22 +4974,6 @@ observations:
     note: row=8
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.01333'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '8'
-        note: 'row=8; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.1357'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '8'
-        note: 'row=8; S (cm2)'
     composition:
       state:
         tag: value
@@ -5002,6 +5018,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.01333'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=8; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.1357'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=8; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -5135,22 +5169,6 @@ observations:
     note: row=9
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00546'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '9'
-        note: 'row=9; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0738'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '9'
-        note: 'row=9; S (cm2)'
     composition:
       state:
         tag: value
@@ -5195,6 +5213,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00546'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=9; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0738'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=9; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -6201,22 +6237,6 @@ observations:
     note: row=19
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00162'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '19'
-        note: 'row=19; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0336'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '19'
-        note: 'row=19; S (cm2)'
     composition:
       state:
         tag: value
@@ -6261,6 +6281,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00162'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=19; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0336'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=19; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -6394,22 +6432,6 @@ observations:
     note: row=20
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00174'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '20'
-        note: 'row=20; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0343'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '20'
-        note: 'row=20; S (cm2)'
     composition:
       state:
         tag: value
@@ -6454,6 +6476,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00174'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=20; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0343'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=20; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -6587,22 +6627,6 @@ observations:
     note: row=21
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00128'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '21'
-        note: 'row=21; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0302'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '21'
-        note: 'row=21; S (cm2)'
     composition:
       state:
         tag: value
@@ -6647,6 +6671,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00128'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=21; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0302'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=21; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -6780,22 +6822,6 @@ observations:
     note: row=22
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00280'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '22'
-        note: 'row=22; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0521'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '22'
-        note: 'row=22; S (cm2)'
     composition:
       state:
         tag: value
@@ -6840,6 +6866,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.0028'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=22; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0521'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=22; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -6973,22 +7017,6 @@ observations:
     note: row=23
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00351'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '23'
-        note: 'row=23; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0544'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '23'
-        note: 'row=23; S (cm2)'
     composition:
       state:
         tag: value
@@ -7033,6 +7061,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00351'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=23; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0544'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=23; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -7166,22 +7212,6 @@ observations:
     note: row=24
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00351'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '24'
-        note: 'row=24; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0507'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '24'
-        note: 'row=24; S (cm2)'
     composition:
       state:
         tag: value
@@ -7226,6 +7256,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00351'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=24; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0507'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=24; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -7359,22 +7407,6 @@ observations:
     note: row=25
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00906'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '25'
-        note: 'row=25; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.1089'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '25'
-        note: 'row=25; S (cm2)'
     composition:
       state:
         tag: value
@@ -7419,6 +7451,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00906'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=25; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.1089'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=25; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -7552,22 +7602,6 @@ observations:
     note: row=26
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00371'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '26'
-        note: 'row=26; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0621'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '26'
-        note: 'row=26; S (cm2)'
     composition:
       state:
         tag: value
@@ -7612,6 +7646,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00371'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=26; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0621'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=26; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -7745,22 +7797,6 @@ observations:
     note: row=27
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
-    sample_mass_g:
-      state: {tag: value, value: '0.00185'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '27'
-        note: 'row=27; W0 (g)'
-    exposed_area_cm2:
-      state: {tag: value, value: '0.0338'}
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        row: '27'
-        note: 'row=27; S (cm2)'
     composition:
       state:
         tag: value
@@ -7805,6 +7841,24 @@ observations:
         published_page: 721
         pdf_page_index: 8
         table: '3'
+    sample_mass_g:
+      state:
+        tag: value
+        value: '0.00185'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=27; W0 (g)
+    exposed_area_cm2:
+      state:
+        tag: value
+        value: '0.0338'
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        note: row=27; S (cm2)
   derivation:
     relation: percent_to_fraction
     inputs:
