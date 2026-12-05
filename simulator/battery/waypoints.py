@@ -1837,13 +1837,16 @@ def thermal_path(
 
 def _c_co_pressure_Pa(
     experiment: Experiment, bench: Bench, observation: Observation | None
-) -> tuple[Value, tuple[str, ...]] | None:
+) -> tuple[Value, tuple[str, ...], bool] | None:
     """Printed P_CO in Pa, or total P when the paper states CO is the gas.
 
     Prefer a single-species CO sweep (or a mixture with exactly one printed CO
     component partial pressure). Use total pressure only when the sweep
     explicitly states CO is the sole gas; never invent a mole fraction or pick
     among CO/Ar alternatives.
+
+    The bool is True only for that total-pressure branch. A printed CO
+    partial is False even when its number happens to equal total P.
     """
     sweep = experiment.pressure_environment.sweep_gas
     if sweep.state.is_value and sweep.state.value.alternatives is None:
@@ -1852,6 +1855,7 @@ def _c_co_pressure_Pa(
             return (
                 Value.point_of(gas.partial_pressure_Pa.value),
                 ("experiment.pressure_environment.sweep_gas",),
+                False,
             )
         if gas.components is not None:
             printed_co = [
@@ -1863,6 +1867,7 @@ def _c_co_pressure_Pa(
                 return (
                     Value.point_of(printed_co[0].partial_pressure_Pa.value),
                     ("experiment.pressure_environment.sweep_gas",),
+                    False,
                 )
     if sweep.state.is_value and sweep.state.value.alternatives is None:
         gas = sweep.state.value
@@ -1871,7 +1876,7 @@ def _c_co_pressure_Pa(
                 pressure_boundary(experiment, bench, observation), experiment.method
             )
             if boundary is not None and boundary.value.kind is ValueKind.POINT:
-                return boundary.value, boundary.inputs
+                return boundary.value, boundary.inputs, True
     return None
 
 
@@ -1979,6 +1984,7 @@ def oxygen_condition(
         from simulator.chemistry.graphite_c_co import is_c_co_buffer_token
         from simulator.oxygen_buffers import (
             frost_condensed_buffer_log10_fO2_bar,
+            stated_co_regime_notice,
             _stated_co_pressure_result,
         )
         from benchmarks.buffer_reproduction import PUBLISHED_BUFFERS
@@ -1991,12 +1997,15 @@ def oxygen_condition(
                 temperature = thermal.value
                 if temperature.kind is ValueKind.SERIES and len({t for _, t in temperature.series}) == 1:
                     temperature = Value.point_of(temperature.series[0][1])
-                pressure_value, pressure_inputs = p_co
+                pressure_value, pressure_inputs, used_total_pressure = p_co
                 if temperature.kind is ValueKind.POINT and pressure_value.kind is ValueKind.POINT:
                     T = temperature.point
-                    # Premise: paper states graphite / C–CO buffering and prints
-                    # T and P_CO (or total P when CO is the stated gas); the
-                    # oxygen-buffer owner evaluates the stated-CO JANAF relation.
+                    # Premise: graphite + stated CO. p_CO is the printed CO
+                    # partial, or total P only when CO is the stated gas and
+                    # no partial is printed. Algebra and the 1573.15 K sanity
+                    # check (-16.5895 at 1 atm = 1.01325 bar; not the JO1994
+                    # -9.534) live on log10_fo2_c_co_bar.
+                    # Units: P_bar = Pa / (Pa/bar).
                     nominal_pa = nominal_pressure_pa(pressure_value)
                     if nominal_pa is not None:
                         P_bar = nominal_pa / BAR_PA_DECIMAL
@@ -2010,6 +2019,7 @@ def oxygen_condition(
                             WaypointAuthority.DERIVED,
                             ("experiment.fO2_control.buffer", *thermal.inputs, *pressure_inputs),
                             notice=(
+                                f"{stated_co_regime_notice(used_total_pressure=used_total_pressure)}; "
                                 "implied_pCO2_bar="
                                 f"{c_co_state.p_co2_bar:.12g}; JANAF C-095"
                             ),
