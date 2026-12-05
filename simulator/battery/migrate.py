@@ -2139,6 +2139,7 @@ class _MassPercentClosureResult:
     dropped_components: tuple[tuple[str, Decimal], ...] = ()
     dropped_mass: Decimal = Decimal("0")
     printed_analysis_total: Decimal | None = None
+    unclosed_printed_oxide_total: Decimal | None = None
 
     def __iter__(self) -> Iterator[Composition | _CompositionRefusal | None]:
         # Preserve the established two-value unpacking at validation callers.
@@ -5429,6 +5430,12 @@ _PRINTED_COMPOSITION_MAP_KEYS = (
     "oxide_wt_percent",
     "printed_composition",
 )
+_ACTIVITY_COMPOSITION_MASS_MAP = (
+    "_migrate_activity_composition_mass_map"
+)
+_ACTIVITY_COMPOSITION_UNKNOWN_BASIS_MAP = (
+    "_migrate_activity_composition_unknown_basis_map"
+)
 _PRINTED_COMPOSITION_TOTAL_KEYS = frozenset(
     {
         "total",
@@ -5639,6 +5646,75 @@ def _declared_printed_composition_map(payload: object) -> Mapping[str, Any] | No
     ):
         return _printed_composition_map(payload)
     return None
+
+
+def _composition_map_amount_basis(payload: object) -> AmountBasis | None:
+    if not isinstance(payload, Mapping):
+        return None
+    state = payload.get("state")
+    if isinstance(state, Mapping) and state.get("tag") == "value":
+        payload = state.get("value")
+    if not isinstance(payload, Mapping):
+        return None
+    return _enum(AmountBasis, payload.get("amount_basis"))
+
+
+def _feo_activity_composition_context(
+    payload: object,
+    *,
+    quantity: Quantity | None,
+    formula: object,
+) -> object:
+    """Mark only FeO activity rows whose printed map has a known or unknown basis."""
+
+    if (
+        quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        or re.sub(r"\s+", "", str(formula or "")).casefold() != "feo"
+        or not isinstance(payload, Mapping)
+    ):
+        return payload
+    if any(
+        isinstance(payload.get(key), Mapping)
+        for key in ("composition_mol", "composition_mole_fraction")
+    ):
+        return payload
+    explicit_mass_map = any(
+        isinstance(payload.get(key), Mapping)
+        for key in _PRINTED_COMPOSITION_MAP_KEYS
+        if key != "printed_composition"
+    ) or _composition_map_amount_basis(payload) is AmountBasis.MASS_PERCENT
+    if not explicit_mass_map:
+        point_conditions = payload.get("point_conditions")
+        printed = (
+            point_conditions.get("printed_composition")
+            if isinstance(point_conditions, Mapping)
+            else payload.get("printed_composition")
+        )
+        printed_map = _printed_composition_map(printed)
+        if printed_map is not None:
+            explicit_mass_map = (
+                _composition_map_amount_basis(printed)
+                is AmountBasis.MASS_PERCENT
+            )
+            if not explicit_mass_map and isinstance(printed, Mapping):
+                locator = printed.get("locator")
+                note = (
+                    locator.get("note")
+                    if isinstance(locator, Mapping)
+                    else None
+                )
+                explicit_mass_map = (
+                    isinstance(note, str)
+                    and "oxide weights" in note.casefold()
+                )
+            if not explicit_mass_map:
+                return {
+                    **payload,
+                    _ACTIVITY_COMPOSITION_UNKNOWN_BASIS_MAP: True,
+                }
+    if explicit_mass_map:
+        return {**payload, _ACTIVITY_COMPOSITION_MASS_MAP: True}
+    return payload
 
 
 def _is_printed_chemical_component_name(name: str) -> bool:
@@ -6007,6 +6083,24 @@ def _mass_percent_composition_derivation(
                 )
             ),
         )
+    if (
+        component_vocabulary == "oxide"
+        and derivation is not None
+        and closure_result.unclosed_printed_oxide_total is not None
+    ):
+        unclosed_total = closure_result.unclosed_printed_oxide_total
+        derivation = replace(
+            derivation,
+            inputs=tuple(
+                dict.fromkeys(
+                    (
+                        *derivation.inputs,
+                        "unclosed printed oxide total S="
+                        f"{unclosed_total} wt%; normalized listed oxides only",
+                    )
+                )
+            ),
+        )
     dropped = dict(closure_result.dropped_components)
     dropped_mass = closure_result.dropped_mass
     if (
@@ -6099,6 +6193,85 @@ def _mass_percent_renormalization_notice(
         origin=origin,
         band="95-102 wt% kept oxide total",
         original=kept_total,
+    )
+
+
+def _unclosed_mass_percent_notice(
+    point_conditions: Mapping[str, object] | None,
+    *,
+    quantity: Quantity | None,
+    origin: str,
+) -> Notice | None:
+    located = (point_conditions or {}).get("composition")
+    if (
+        not isinstance(quantity, Quantity)
+        or not isinstance(located, Located)
+        or not located.state.is_value
+        or located.inference is None
+    ):
+        return None
+    prefix = "unclosed printed oxide total S="
+    kept_total = next(
+        (
+            _as_dec_or_none(item.split(prefix, 1)[1].split(" wt%", 1)[0])
+            for item in located.inference.inputs
+            if item.startswith(prefix)
+        ),
+        None,
+    )
+    if kept_total is None:
+        return None
+    return _hold_reason_notice(
+        "out_of_certified_band: unclosed printed oxide mass-percent total="
+        f"{kept_total} wt%; mole fractions normalize listed oxides only",
+        quantity=quantity,
+        origin=origin,
+        band=(
+            f"{_MASS_PERCENT_MINIMUM_KEPT_SUM}-"
+            f"{_MASS_PERCENT_MAXIMUM_KEPT_SUM} wt% kept oxide total"
+        ),
+        original=kept_total,
+    )
+
+
+def _feo_activity_omitted_volatile_notices(
+    *payloads: object,
+    quantity: Quantity | None,
+    formula: object,
+    origin: str,
+) -> tuple[Notice, ...]:
+    """Flag printed closure volatiles omitted from FeO activity mole maps."""
+
+    if (
+        quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        or re.sub(r"\s+", "", str(formula or "")).casefold() != "feo"
+        or not any(
+            isinstance(payload, Mapping)
+            and payload.get(_ACTIVITY_COMPOSITION_MASS_MAP) is True
+            for payload in payloads
+        )
+    ):
+        return ()
+    return tuple(
+        Notice(
+            kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+            affected_quantities=(quantity,),
+            reason=(
+                "d-460 stated default: printed closure volatile "
+                f"{component}={amount} wt% is omitted; mole fractions cover "
+                "listed oxides only"
+            ),
+            origin=origin,
+            band=(
+                "omitted printed closure volatile; mole fractions cover "
+                "listed oxides only"
+            ),
+            original=amount,
+        )
+        for component, amount in _printed_volatile_mass_percent(
+            *payloads
+        ).items()
+        if amount != 0
     )
 
 
@@ -6641,6 +6814,9 @@ def _mole_fraction_from_wt_percent_components(
     if unidentified:
         raise ValueError(unidentified_component_refusal(unidentified))
 
+    # For weights in g per 100 g, w_i/M_i has units mol; dividing by the sum
+    # gives x_i = (w_i/M_i)/Σ(w_j/M_j), a dimensionless mole fraction. Pure
+    # FeO gives one mole over one mole, so x_FeO = 1.
     moles: dict[str, Decimal] = {}
     total = Decimal("0")
     for oxide, weight in wt.items():
@@ -7093,6 +7269,21 @@ def _wt_percent_conversion_or_refusal(
     declared_component_map: Mapping[str, Any] | None = None,
     component_vocabulary: Literal["oxide", "elemental"] = "oxide",
 ) -> _MassPercentClosureResult:
+    if (
+        isinstance(closure_context, Mapping)
+        and closure_context.get(_ACTIVITY_COMPOSITION_UNKNOWN_BASIS_MAP)
+    ):
+        return _MassPercentClosureResult(
+            None,
+            _CompositionRefusal(
+                "composition basis is not stated (wt% vs mol% unknown)"
+            ),
+        )
+    allow_unclosed_activity_mass = (
+        isinstance(closure_context, Mapping)
+        and closure_context.get(_ACTIVITY_COMPOSITION_MASS_MAP) is True
+    )
+    unclosed_printed_oxide_total: Decimal | None = None
     try:
         retain_phase_chloride = _phase_assay_retains_chloride(closure_context)
         declared_maps = [declared_component_map]
@@ -7410,6 +7601,28 @@ def _wt_percent_conversion_or_refusal(
             ),
             None,
         )
+        if (
+            allow_unclosed_activity_mass
+            and sum(
+                source == _M1_ONLY_CLOSURE_CONTRIBUTOR
+                for source, _reason in diagnostics
+            )
+            == 1
+            and m1_reason == closure_error
+            and closure_error is not None
+            and closure_error.startswith(
+                (
+                    "mass-percent composition is a partial analysis:",
+                    "mass-percent composition exceeds the accepted kept-sum limit:",
+                )
+            )
+        ):
+            # Explicit oxide weights still define a relative composition when
+            # the printed analysis is open. Predict from listed oxides and
+            # carry the out-of-band total as a typed notice; do not infer the
+            # missing mass or relax any other closure diagnostic.
+            unclosed_printed_oxide_total = kept_total
+            m1_reason = None
         if green_reason is not None:
             return _MassPercentClosureResult(
                 None,
@@ -7463,6 +7676,7 @@ def _wt_percent_conversion_or_refusal(
             dropped_components=tuple(dropped.items()),
             dropped_mass=dropped_mass,
             printed_analysis_total=printed_analysis_total,
+            unclosed_printed_oxide_total=unclosed_printed_oxide_total,
         )
     except (ArithmeticError, ValueError) as exc:
         return _MassPercentClosureResult(
@@ -26896,6 +27110,11 @@ class Migrator:
         obs_type = obs.get("type") if isinstance(obs.get("type"), str) else None
         quantity, q_reason, declared_schema_gap = sg.map_quantity(map_quantity, source_id, raw_obs_id, values, context, obs)
         q_token = quantity.value if quantity.is_value else None
+        composition_closure_context = _feo_activity_composition_context(
+            composition_closure_context,
+            quantity=q_token,
+            formula=formula,
+        )
         identity_profile_uses_composition = _composition_axis_is_required(
             q_token,
             values.get("basis")
@@ -29308,6 +29527,63 @@ class Migrator:
                 mixture_binding,
                 context.get("phase_analysis_parent_ids"),
             )
+        activity_mass_map = (
+            isinstance(composition_closure_context, Mapping)
+            and composition_closure_context.get(
+                _ACTIVITY_COMPOSITION_MASS_MAP
+            )
+            is True
+        )
+        current_point_composition = (point_conditions or {}).get("composition")
+        current_point_value = (
+            current_point_composition.state.value
+            if isinstance(current_point_composition, Located)
+            and current_point_composition.state.is_value
+            else None
+        )
+        current_point_is_mole_map = (
+            isinstance(current_point_value, Composition)
+            and current_point_value.amount_basis
+            in {AmountBasis.MOLE_FRACTION, AmountBasis.MOL_INVENTORY}
+        )
+        if (
+            activity_mass_map
+            and q_token in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+            and row_oxide_map
+            and not composition_role_refusal
+            and composition_role_error is None
+            and not current_point_is_mole_map
+        ):
+            closure_result = _wt_percent_conversion_or_refusal(
+                row_oxide_map,
+                closure_context=composition_closure_context,
+                declared_component_map=_named_printed_composition_map(
+                    composition_closure_context
+                ),
+            )
+            converted_point_state = _wt_percent_conversion_state(
+                row_oxide_map,
+                closure_context=composition_closure_context,
+                declared_component_map=_named_printed_composition_map(
+                    composition_closure_context
+                ),
+                closure_result=closure_result,
+            )
+            if converted_point_state.is_value:
+                converted_point_locator = projected_oxide_locator or locator
+                point_conditions = {
+                    **(point_conditions or {}),
+                    "composition": Located(
+                        converted_point_state,
+                        locator=converted_point_locator,
+                        inference=_mass_percent_composition_derivation(
+                            row_oxide_map,
+                            converted_point_locator,
+                            closure_result=closure_result,
+                            admitted=True,
+                        ),
+                    ),
+                }
         _finalize_input_provenance(
             ident_kwargs,
             quantity=q_token if isinstance(q_token, Quantity) else None,
@@ -30097,6 +30373,22 @@ class Migrator:
         )
         if renormalization_notice is not None:
             observation_notices.append(renormalization_notice)
+        unclosed_notice = _unclosed_mass_percent_notice(
+            point_conditions,
+            quantity=q_token,
+            origin=obs_id,
+        )
+        if unclosed_notice is not None:
+            observation_notices.append(unclosed_notice)
+        if value_sel is not None and value_sel.available:
+            observation_notices.extend(
+                _feo_activity_omitted_volatile_notices(
+                    composition_closure_context,
+                    quantity=q_token,
+                    formula=formula,
+                    origin=obs_id,
+                )
+            )
         projection_notice = _composition_projection_notice(
             (point_conditions or {}).get("composition"),
             quantity=(q_token if isinstance(q_token, Quantity) else None),
@@ -30685,6 +30977,26 @@ class Migrator:
                 # row is the sample bulk and owns closure and identity.
                 point_composition_context = parent_values
                 point_declared_component_map = parent_printed_map
+            point_composition_context = _feo_activity_composition_context(
+                point_composition_context,
+                quantity=q_for_species,
+                formula=species.formula,
+            )
+            activity_basis_unknown = (
+                isinstance(point_composition_context, Mapping)
+                and point_composition_context.get(
+                    _ACTIVITY_COMPOSITION_UNKNOWN_BASIS_MAP
+                )
+                is True
+            )
+            if activity_basis_unknown:
+                basis_reason = (
+                    "composition basis is not stated (wt% vs mol% unknown)"
+                )
+                point_composition_refusal.append(basis_reason)
+                point_composition_refusal_classifications.append(
+                    _CompositionRefusal(basis_reason)
+                )
             sample = raw_item.get("sample") or raw_item.get("id")
             sample_label = _sample_label_formula_candidate(
                 parent_formula=species.formula,
@@ -30709,7 +31021,7 @@ class Migrator:
                 )
             ):
                 point_composition_axis_required = True
-            if not point_composition_axis_required:
+            if not point_composition_axis_required or activity_basis_unknown:
                 point_oxide_map = None
             elif row_bound_redox_composition:
                 point_oxide_map = _oxide_map_from_mapping(
@@ -30750,7 +31062,7 @@ class Migrator:
                         else None
                     ),
                     declared_map=point_map_declared,
-                    closure_context=raw_item,
+                    closure_context=point_composition_context,
                     preserve_printed_map_on_refusal=True,
                 )
             if q_for_species is Quantity.MASS_LOSS_FRACTION:
@@ -31140,7 +31452,7 @@ class Migrator:
         if q_token_point is Quantity.P_PARTIAL and point_oxide_map:
             ident_kwargs["composition"] = _wt_percent_conversion_state(
                 point_oxide_map,
-                closure_context=raw_item,
+                closure_context=point_composition_context,
                 declared_component_map=_named_printed_composition_map(raw_item),
             )
         elif (
@@ -31159,7 +31471,7 @@ class Migrator:
             # example Guo Table 5's printed mole fractions) authoritative.
             ident_kwargs["composition"] = _wt_percent_conversion_state(
                 point_oxide_map,
-                closure_context=raw_item,
+                closure_context=point_composition_context,
                 declared_component_map=_named_printed_composition_map(raw_item),
             )
         elif (
@@ -31172,7 +31484,7 @@ class Migrator:
             # identity target when no parent identity composition is available.
             ident_kwargs["composition"] = _wt_percent_conversion_state(
                 point_oxide_map,
-                closure_context=raw_item,
+                closure_context=point_composition_context,
                 declared_component_map=_named_printed_composition_map(raw_item),
             )
         elif (
@@ -32181,7 +32493,18 @@ class Migrator:
                 ),
             }
         elif (
-            source_id == "liu-2023-chromium-oxide-activity"
+            (
+                source_id == "liu-2023-chromium-oxide-activity"
+                or (
+                    isinstance(point_composition_context, Mapping)
+                    and point_composition_context.get(
+                        _ACTIVITY_COMPOSITION_MASS_MAP
+                    )
+                    is True
+                )
+            )
+            and q_token_point
+            in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
             and point_oxide_map
             and identity.composition is not None
             and identity.composition.is_value
@@ -32412,6 +32735,28 @@ class Migrator:
         )
         if renormalization_notice is not None:
             child_notices.append(renormalization_notice)
+        unclosed_notice = _unclosed_mass_percent_notice(
+            notice_point_conditions,
+            quantity=q_token_point,
+            origin=point_id,
+        )
+        if unclosed_notice is not None:
+            child_notices.append(unclosed_notice)
+        if value_sel is not None and value_sel.available:
+            child_notices.extend(
+                _feo_activity_omitted_volatile_notices(
+                    raw_item,
+                    point_composition_context,
+                    parent_values,
+                    quantity=q_token_point,
+                    formula=(
+                        identity.species.formula
+                        if identity.species is not None
+                        else None
+                    ),
+                    origin=point_id,
+                )
+            )
         projection_notice = _composition_projection_notice(
             notice_composition_located,
             quantity=(
