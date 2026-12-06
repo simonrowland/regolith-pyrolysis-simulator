@@ -14530,33 +14530,17 @@ def _predict_mass_loss_with_residue(
         )
     except ResidueInventoryRefusal as exc:
         reason = exc.reason
-        if reason in {
-            "engine_capability_unsupported", "residue_method_unsupported",
-        }:
-            refusal = RefusalReason.UNSUPPORTED
-            execution = ExecutionState.UNSUPPORTED
-        elif reason.endswith("_not_stated"):
-            refusal = RefusalReason.IDENTITY_INCOMPLETE
-            execution = ExecutionState.NOT_PROBED
-        elif reason == "openimcc_not_importable":
-            refusal = RefusalReason.OPENIMCC_NOT_IMPORTABLE
-            execution = ExecutionState.ATTEMPTED_UNAVAILABLE
-        elif reason == "initial_composition_invalid":
-            refusal = RefusalReason.METRIC_DOMAIN
-            execution = ExecutionState.NOT_PROBED
-        elif reason in {
-            "area_shape_not_self_similar", "preheat_bound_not_negligible",
-        }:
-            refusal = RefusalReason.UNDERDETERMINED_APPARATUS
-            execution = ExecutionState.NOT_PROBED
-        else:
-            refusal = RefusalReason.ATTEMPTED_UNAVAILABLE
-            execution = ExecutionState.ATTEMPTED_UNAVAILABLE
+        refusal, execution = _residue_reason_classification(reason)
         detail: dict[str, object] = {"reason": reason, "detail": exc.detail}
         detail.update(_residue_exception_provenance(exc))
         if reason.endswith("_not_stated"):
             detail["missing_input"] = exc.detail
-        if refusal is RefusalReason.UNSUPPORTED:
+        # Capability text belongs to the capability refusals. The shared
+        # table also uses UNSUPPORTED for an unclassified integrator string,
+        # and that string is not an engine capability.
+        if execution is ExecutionState.UNSUPPORTED and reason in {
+            "engine_capability_unsupported", "residue_method_unsupported",
+        }:
             detail.update({"engine": engine.value, "capability": exc.detail})
         payload = getattr(exc, "below_threshold_omissions", None)
         if isinstance(payload, str) and payload:
@@ -18932,25 +18916,14 @@ def _hashimoto_residue_prediction(
         notices = _hashimoto_engine_floor_inversion_notices(
             engine, engine_floor_diagnostics
         )
+        refusal, execution_state = _residue_reason_classification(str(reason))
         return EnginePrediction(
             engine=engine,
             channel=channel,
-            execution=Execution(
-                state=(
-                    ExecutionState.ATTEMPTED_UNAVAILABLE
-                    if infrastructure_failure
-                    else ExecutionState.NOT_PROBED
-                )
-            ),
+            execution=Execution(state=execution_state),
             coefficient_sources=sources,
             notices=notices,
-            refusal_reason=(
-                RefusalReason.ATTEMPTED_UNAVAILABLE
-                if infrastructure_failure
-                else RefusalReason.OPENIMCC_NOT_IMPORTABLE
-                if str(reason) == "openimcc_not_importable"
-                else RefusalReason.UNSUPPORTED
-            ),
+            refusal_reason=refusal,
             refusal_detail=detail,
             identity=reference.identity,
         )
@@ -19089,11 +19062,16 @@ def _knudsen_residue_prediction(
                 "duration_s": duration_s,
                 "duration_source": duration_source,
             }
+        if isinstance(exc, ResidueEngineNonconvergence):
+            refusal = RefusalReason.ATTEMPTED_UNAVAILABLE
+            execution = ExecutionState.ATTEMPTED_UNAVAILABLE
+        else:
+            refusal, execution = _residue_reason_classification(str(exc.reason))
         return EnginePrediction(
             engine=engine, channel=ENGINE_CHANNELS[engine],
-            execution=Execution(state=ExecutionState.ATTEMPTED_UNAVAILABLE if isinstance(exc, ResidueEngineNonconvergence) else ExecutionState.NOT_PROBED),
+            execution=Execution(state=execution),
             coefficient_sources=ENGINE_COEFFICIENT_SOURCES[engine], lineage_complete=False,
-            refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE if isinstance(exc, ResidueEngineNonconvergence) else RefusalReason.UNSUPPORTED,
+            refusal_reason=refusal,
             refusal_detail={**getattr(exc, "provenance", {}), "reason": exc.reason, "detail": exc.detail},
             notices=getattr(exc, "notices", ()), identity=reference.identity,
         )
@@ -19121,17 +19099,17 @@ def _sossi_residue_prediction(
         selected_experiment_ids, test_experiment_ids
     )
     if formula not in {"Mn", "Ti"}:
+        reason = "element_unavailable" if is_retention else "channel_missing"
+        refusal, execution_state = _residue_reason_classification(reason)
         return EnginePrediction(
             engine=engine,
             channel=channel,
-            execution=Execution(state=ExecutionState.UNSUPPORTED),
+            execution=Execution(state=execution_state),
             coefficient_sources=sources,
             lineage_complete=False,
-            refusal_reason=RefusalReason.OUTSIDE_SUPPORTED_SPECIES,
+            refusal_reason=refusal,
             refusal_detail={
-                "reason": (
-                    "element_unavailable" if is_retention else "channel_missing"
-                ),
+                "reason": reason,
                 "element": formula,
                 "quantity": reported_quantity.value,
             },
@@ -19419,26 +19397,11 @@ def _sossi_residue_prediction(
                 cohort_selection,
                 value={"__cohort_error__": str(reason)},
             )
-        if infrastructure_failure:
-            refusal = RefusalReason.ATTEMPTED_UNAVAILABLE
-        elif reason == "oxygen_condition_missing":
-            refusal = RefusalReason.IDENTITY_INCOMPLETE
-        elif reason == "channel_missing":
-            refusal = RefusalReason.OUTSIDE_SUPPORTED_SPECIES
-        elif reason == "openimcc_not_importable":
-            refusal = RefusalReason.OPENIMCC_NOT_IMPORTABLE
-        else:
-            refusal = RefusalReason.UNSUPPORTED
+        refusal, execution_state = _residue_reason_classification(str(reason))
         return EnginePrediction(
             engine=engine,
             channel=channel,
-            execution=Execution(
-                state=(
-                    ExecutionState.ATTEMPTED_UNAVAILABLE
-                    if infrastructure_failure
-                    else ExecutionState.NOT_PROBED
-                )
-            ),
+            execution=Execution(state=execution_state),
             coefficient_sources=sources,
             refusal_reason=refusal,
             refusal_detail={
@@ -19546,6 +19509,31 @@ def _si_amount_text(raw: str, scale: Decimal) -> str | None:
     return format(amount, "f")
 
 
+# Printed mass, area and duration scales. _printed_run_inputs and the
+# observation resolvers both read these fields. One table, so a unit change
+# cannot land in only one of them. residue._MASS_LOSS_EXPOSED_AREA_FIELDS is
+# the float copy used after the scorer has already stored SI values.
+_GRAMS_TO_KG = Decimal("0.001")
+_MILLIGRAMS_TO_KG = Decimal("1e-6")
+_CM2_TO_M2 = Decimal("0.0001")
+_MM2_TO_M2 = Decimal("1e-6")
+_HOURS_TO_SECONDS = Decimal(3600)
+_PRINTED_MASS_FIELD_SCALES = (
+    ("sample_mass_kg", Decimal(1)),
+    ("sample_mass_g", _GRAMS_TO_KG),
+    ("sample_mass_mg", _MILLIGRAMS_TO_KG),
+)
+_PRINTED_AREA_FIELD_SCALES = (
+    ("exposed_area_m2", Decimal(1)),
+    ("exposed_area_cm2", _CM2_TO_M2),
+    ("exposed_area_mm2", _MM2_TO_M2),
+)
+_PRINTED_DURATION_FIELD_SCALES = (
+    ("duration_s", Decimal(1)),
+    ("duration_h", _HOURS_TO_SECONDS),
+)
+
+
 @lru_cache(maxsize=4)
 def _printed_run_inputs(
     source_id: str,
@@ -19593,7 +19581,7 @@ def _printed_run_inputs(
                     row.get("sample"),
                     "mass_kg",
                     row.get("starting_weight_g_as_printed"),
-                    Decimal("0.001"),
+                    _GRAMS_TO_KG,
                     locator,
                 )
         for observation in block.get("observations") or ():
@@ -19609,7 +19597,7 @@ def _printed_run_inputs(
                     run.get("sample"),
                     "mass_kg",
                     run.get("mass_before_mg"),
-                    Decimal("1e-6"),
+                    _MILLIGRAMS_TO_KG,
                     run.get("locator") or observation.get("locator"),
                 )
             sample = values.get("sample")
@@ -19620,13 +19608,18 @@ def _printed_run_inputs(
             if not isinstance(conditions, Mapping):
                 continue
             for condition_name, kind, scale in (
-                ("sample_mass_kg", "mass_kg", Decimal(1)),
-                ("sample_mass_g", "mass_kg", Decimal("0.001")),
-                ("sample_mass_mg", "mass_kg", Decimal("1e-6")),
-                ("exposed_area_m2", "area_m2", Decimal(1)),
-                ("exposed_area_cm2", "area_m2", Decimal("0.0001")),
-                ("exposed_area_mm2", "area_m2", Decimal("1e-6")),
-                ("duration_s", "duration_s", Decimal(1)),
+                *(
+                    (name, "mass_kg", scale)
+                    for name, scale in _PRINTED_MASS_FIELD_SCALES
+                ),
+                *(
+                    (name, "area_m2", scale)
+                    for name, scale in _PRINTED_AREA_FIELD_SCALES
+                ),
+                *(
+                    (name, "duration_s", scale)
+                    for name, scale in _PRINTED_DURATION_FIELD_SCALES
+                ),
             ):
                 located = conditions.get(condition_name)
                 if not isinstance(located, Mapping):
@@ -19750,6 +19743,58 @@ def _is_openimcc_input_refusal(reason: str) -> bool:
     return reason in ISOLATED_OPENIMCC_CACHEABLE_ERRORS.values()
 
 
+def _residue_reason_classification(
+    reason: str,
+) -> tuple[RefusalReason, ExecutionState]:
+    """Map one integrator reason string to the scored refusal.
+
+    Mass-loss, Hashimoto, Knudsen, Sossi and Langmuir all call this. A caller
+    that branches on the string again would put the same reason in two enums.
+    """
+
+    if reason in {
+        "element_unavailable",
+        "oxide_not_in_starting_charge",
+        "oxide_not_in_integrator_inventory",
+        "residue_basis_unsupported",
+        "channel_missing",
+    } or _is_openimcc_input_refusal(reason):
+        return (
+            RefusalReason.OUTSIDE_SUPPORTED_SPECIES,
+            ExecutionState.UNSUPPORTED,
+        )
+    if reason in {
+        "engine_capability_unsupported",
+        "residue_method_unsupported",
+    }:
+        return RefusalReason.UNSUPPORTED, ExecutionState.UNSUPPORTED
+    if reason.endswith("_not_stated") or reason == "oxygen_condition_missing":
+        return RefusalReason.IDENTITY_INCOMPLETE, ExecutionState.NOT_PROBED
+    if reason == "openimcc_not_importable":
+        return (
+            RefusalReason.OPENIMCC_NOT_IMPORTABLE,
+            ExecutionState.ATTEMPTED_UNAVAILABLE,
+        )
+    if reason in {
+        "initial_composition_invalid",
+        "mass_kg_ambiguous",
+        "area_m2_ambiguous",
+        "duration_s_ambiguous",
+    }:
+        return RefusalReason.METRIC_DOMAIN, ExecutionState.NOT_PROBED
+    if reason in {"area_shape_not_self_similar", "preheat_bound_not_negligible"}:
+        return (
+            RefusalReason.UNDERDETERMINED_APPARATUS,
+            ExecutionState.NOT_PROBED,
+        )
+    if _is_residue_worker_infrastructure_failure(reason):
+        return (
+            RefusalReason.ATTEMPTED_UNAVAILABLE,
+            ExecutionState.ATTEMPTED_UNAVAILABLE,
+        )
+    return RefusalReason.UNSUPPORTED, ExecutionState.NOT_PROBED
+
+
 def _langmuir_refusal_from_reason(
     engine: Engine,
     channel: str,
@@ -19759,46 +19804,7 @@ def _langmuir_refusal_from_reason(
     detail: str = "",
     element: str | None = None,
 ) -> EnginePrediction:
-    if reason in {
-        "element_unavailable",
-        "oxide_not_in_starting_charge",
-        "oxide_not_in_integrator_inventory",
-        "residue_basis_unsupported",
-    }:
-        refusal = RefusalReason.OUTSIDE_SUPPORTED_SPECIES
-        execution = ExecutionState.UNSUPPORTED
-    elif _is_openimcc_input_refusal(reason):
-        refusal = RefusalReason.OUTSIDE_SUPPORTED_SPECIES
-        execution = ExecutionState.UNSUPPORTED
-    elif reason in {
-        "engine_capability_unsupported",
-        "residue_method_unsupported",
-    }:
-        refusal = RefusalReason.UNSUPPORTED
-        execution = ExecutionState.UNSUPPORTED
-    elif reason.endswith("_not_stated"):
-        refusal = RefusalReason.IDENTITY_INCOMPLETE
-        execution = ExecutionState.NOT_PROBED
-    elif reason == "openimcc_not_importable":
-        refusal = RefusalReason.OPENIMCC_NOT_IMPORTABLE
-        execution = ExecutionState.ATTEMPTED_UNAVAILABLE
-    elif reason in {
-        "initial_composition_invalid",
-        "mass_kg_ambiguous",
-        "area_m2_ambiguous",
-        "duration_s_ambiguous",
-    }:
-        refusal = RefusalReason.METRIC_DOMAIN
-        execution = ExecutionState.NOT_PROBED
-    elif reason in {"area_shape_not_self_similar", "preheat_bound_not_negligible"}:
-        refusal = RefusalReason.UNDERDETERMINED_APPARATUS
-        execution = ExecutionState.NOT_PROBED
-    elif _is_residue_worker_infrastructure_failure(reason):
-        refusal = RefusalReason.ATTEMPTED_UNAVAILABLE
-        execution = ExecutionState.ATTEMPTED_UNAVAILABLE
-    else:
-        refusal = RefusalReason.UNSUPPORTED
-        execution = ExecutionState.NOT_PROBED
+    refusal, execution = _residue_reason_classification(reason)
     return _langmuir_cell_prediction(
         engine,
         channel,
@@ -19931,11 +19937,7 @@ def _resolved_mass_kg(
 ) -> tuple[Decimal, Locator | None]:
     from simulator.battery.residue import ResidueInventoryRefusal
 
-    for condition_name, scale in (
-        ("sample_mass_kg", Decimal(1)),
-        ("sample_mass_g", Decimal("0.001")),
-        ("sample_mass_mg", Decimal("1e-6")),
-    ):
+    for condition_name, scale in _PRINTED_MASS_FIELD_SCALES:
         found = _observation_condition_amount(observation, condition_name, scale)
         if found is not None and found[0] > 0:
             return found
@@ -19951,11 +19953,7 @@ def _resolved_mass_kg(
 def _resolved_printed_area_m2(
     observation: Observation, sample_token: str
 ) -> tuple[Decimal, Locator | None] | None:
-    for condition_name, scale in (
-        ("exposed_area_m2", Decimal(1)),
-        ("exposed_area_cm2", Decimal("0.0001")),
-        ("exposed_area_mm2", Decimal("1e-6")),
-    ):
+    for condition_name, scale in _PRINTED_AREA_FIELD_SCALES:
         found = _observation_condition_amount(observation, condition_name, scale)
         if found is not None and found[0] > 0:
             return found
@@ -20021,6 +20019,7 @@ def _langmuir_preset_notices(
     from simulator.battery.residue import (
         _HASHIMOTO_DENSITY_KG_M3,
         _HASHIMOTO_DENSITY_SOURCE,
+        residue_extension_notice_fields,
     )
 
     if geometry_default:
@@ -20084,6 +20083,20 @@ def _langmuir_preset_notices(
                 "not measured and not taken from a derived coefficient table"
             )
         else:
+            extension = residue_extension_notice_fields(flag)
+            if extension is not None:
+                band, authority_token = extension
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                        affected_quantities=(quantity,),
+                        reason=flag,
+                        origin=_LANGMUIR_PRESET_ORIGIN,
+                        band=band,
+                        authority=Authority(authority_token),
+                    )
+                )
+                continue
             kind = NoticeKind.ENGINE_MODEL_CAVEAT
             reason = flag
         notices.append(
@@ -20232,10 +20245,7 @@ def _langmuir_residue_prediction(
             try:
                 pressure_pa = _langmuir_evaluated_pressure_pa(scoring, scoring_row)
                 duration_amount = None
-                for condition_name, scale in (
-                    ("duration_s", Decimal(1)),
-                    ("duration_h", Decimal(3600)),
-                ):
+                for condition_name, scale in _PRINTED_DURATION_FIELD_SCALES:
                     found = _observation_condition_amount(scoring_row, condition_name, scale)
                     if found is not None:
                         duration_amount = found[0]
@@ -20251,7 +20261,12 @@ def _langmuir_residue_prediction(
             except ResidueInventoryRefusal as exc:
                 cached = {"error": exc.reason, "detail": str(exc.detail or "")}
             except ResidueEngineNonconvergence as exc:
-                cached = {"error": exc.reason, "detail": str(exc.detail or "")}
+                cached = {
+                    "error": exc.reason,
+                    "detail": str(exc.detail or ""),
+                    "engine": str(exc.engine),
+                    "failure": "nonconvergence",
+                }
             except IsolatedOpenImccWorkerError as exc:
                 cached = {
                     "error": ISOLATED_OPENIMCC_CACHEABLE_ERRORS.get(
@@ -20281,6 +20296,12 @@ def _langmuir_residue_prediction(
                 value=cached,
             )
         if cached.get("error"):
+            if cached.get("failure") == "nonconvergence":
+                raise ResidueEngineNonconvergence(
+                    str(cached.get("engine") or engine.value),
+                    str(cached.get("detail") or ""),
+                    reason=str(cached["error"]),
+                )
             raise ResidueInventoryRefusal(
                 str(cached["error"]), str(cached.get("detail") or "")
             )
@@ -20360,29 +20381,23 @@ def _langmuir_residue_prediction(
             ),
         )
     except Exception as exc:
+        # An unexpected failure, including nonconvergence, was attempted.
+        # It is not an unsupported species. ResidueInventoryRefusal stays on
+        # the typed table above.
         if isinstance(exc, ResidueEngineNonconvergence):
             reason = exc.reason
             detail = str(exc.detail)
         else:
-            reason = getattr(exc, "reason", None) or type(exc).__name__
+            reason = type(exc).__name__
             detail = str(exc)
-        infrastructure = _is_residue_worker_infrastructure_failure(reason)
         return _langmuir_cell_prediction(
             engine,
             channel,
             sources,
             reference,
             reason=str(reason),
-            execution=(
-                ExecutionState.ATTEMPTED_UNAVAILABLE
-                if infrastructure
-                else ExecutionState.NOT_PROBED
-            ),
-            refusal=(
-                RefusalReason.ATTEMPTED_UNAVAILABLE
-                if infrastructure
-                else RefusalReason.UNSUPPORTED
-            ),
+            execution=ExecutionState.ATTEMPTED_UNAVAILABLE,
+            refusal=RefusalReason.ATTEMPTED_UNAVAILABLE,
             detail=detail,
         )
 

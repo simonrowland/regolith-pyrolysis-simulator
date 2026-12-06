@@ -1486,6 +1486,9 @@ def _make_residue_pressure_model(
         pressure_state_cache: dict[
             tuple[tuple[str, float], ...], Mapping[str, float]
         ] = {}
+        # Frozen on the first out-of-domain inventory so later steps, whose
+        # in-domain moles have moved, do not mint a second wt% flag.
+        frozen_spectator_flag: list[str] = []
 
         def pressure_model(
             inventory: Mapping[str, float], log10_pO2_bar: float
@@ -1498,10 +1501,28 @@ def _make_residue_pressure_model(
                 current_composition = {
                     oxide: amount for oxide, amount in key if amount > 0.0
                 }
+                # Same object when every positive oxide is in the parent basis,
+                # so an in-domain charge keeps today's cache key and floats.
+                engine_composition, spectators = (
+                    _partition_openimcc_residue_composition(current_composition)
+                )
+                if spectators and not engine_composition:
+                    raise ResidueInventoryRefusal(
+                        "initial_composition_invalid",
+                        "no oxide inside the IMCC-SF04 parent basis",
+                    )
+                if spectators:
+                    if not frozen_spectator_flag:
+                        frozen_spectator_flag.append(
+                            _residue_spectator_flag(
+                                current_composition, spectators, gas_channels
+                            )
+                        )
+                    engine_flags.add(frozen_spectator_flag[0])
                 try:
                     timeout_s = _ENGINE_OUTER_TIMEOUT_S["openimcc"]
                     state = _cached_isolated_openimcc_state(
-                        current_composition,
+                        engine_composition,
                         temperature_K,
                         timeout_s=timeout_s,
                         allow_extrapolation=True,
@@ -1579,7 +1600,6 @@ def _make_residue_pressure_model(
         omission_notices: list[Any] = []
         omission_records: dict[str, dict[str, Any]] = {}
         noticed_omissions: set[str] = set()
-
         def pressure_model(
             inventory: Mapping[str, float], log10_pO2_bar: float
         ) -> Mapping[str, float]:
@@ -1657,10 +1677,13 @@ def _make_residue_pressure_model(
                 accepted_diagnostics_by_logp[float(log10_pO2_bar)] = tuple(
                     evaluation_diagnostics
                 )
+            # A missing channel is not a zero flux. NaO and KO are not aliases
+            # of Na and K: the monoxide pO2 exponent has the opposite sign, and
+            # the analytical catalog has no partial pressure for them or for Rb.
             missing = [
                 str(species)
                 for species, _reaction in gas_channels
-                if species not in pressures
+                if str(species) not in pressures
             ]
             if missing:
                 if floor_inversion_diagnostics is None:
@@ -1851,13 +1874,34 @@ def _mass_loss_sourced_alphas(
 
     experiment_id = str(getattr(experiment, "experiment_id", ""))
     local_id = experiment_id.rsplit("::", 1)[-1]
+    document_experiment_ids = {
+        str(item.get("experiment_id"))
+        for item in (source_document.get("experiments") or ())
+        if isinstance(item, Mapping) and item.get("experiment_id")
+    }
     fits: dict[str, dict[str, Any]] = {}
     for _formula, rows in iter_extract_context_containers(source_document):
         for row in rows or ():
             if not isinstance(row, Mapping):
                 continue
-            applies = row.get("applies_to_experiments") or ()
-            if local_id not in applies and experiment_id not in applies:
+            applies = {
+                str(name) for name in (row.get("applies_to_experiments") or ())
+            }
+            # A source that prints one campaign names that experiment on the
+            # coefficient. Residue rows from the same document are migrated
+            # under another id; the coefficient still belongs to them. A
+            # document with two experiments keeps the id match, so one
+            # campaign's coefficient is not applied to the other.
+            same_campaign = (
+                len(document_experiment_ids) == 1
+                and bool(applies)
+                and applies <= document_experiment_ids
+            )
+            if (
+                local_id not in applies
+                and experiment_id not in applies
+                and not same_campaign
+            ):
                 continue
             values = row.get("values")
             if not isinstance(values, Mapping) or "alpha_form" not in values:
@@ -1932,6 +1976,10 @@ def _mass_loss_sourced_alphas(
     return fits
 
 
+# Float copy of the scorer's printed area scales. The integrator reads the
+# SI value the scorer already stored. The Decimal owner is
+# score._PRINTED_AREA_FIELD_SCALES. Converting this path would change the
+# mass-loss floats.
 _MASS_LOSS_EXPOSED_AREA_FIELDS = (
     ("exposed_area_m2", 1.0),
     ("exposed_area_mm2", 1.0e-6),
@@ -2565,13 +2613,10 @@ def predict_mass_loss_fraction(
         _mass_loss_duration_provenance(experiment, observation)
     )
     if duration_s is None or duration_s <= 0.0:
-        duration_detail = (
-            duration_source
-            if "each printed temperature step" in duration_source
-            else "thermal_schedule.total_duration_s"
-        )
+        # Name the field the duration owner read. A printed zero on the row
+        # is not experiment.thermal_schedule.total_duration_s.
         refusal = ResidueInventoryRefusal(
-            "duration_not_stated", duration_detail
+            "duration_not_stated", duration_source
         )
         refusal.provenance = duration_provenance
         raise refusal
@@ -4811,3 +4856,154 @@ def _predict_sossi_residue_cohort(
             )
         )
     return tuple(prediction_rows)
+
+
+# OpenIMCC can be called on a charge that also carries Cr2O3 and MnO.
+# Those two are the only oxides held out of the activity call. Na2O, K2O,
+# Rb2O and Fe2O3 are not held: alkalis are the evaporating species, and
+# positive Fe2O3 is the kernel's ferric refusal. Do not fold Fe2O3 onto FeO.
+#
+# Derivation, Neuman fused-bead cation fractions at 2073.15 K and IW-1,
+# catalog liquid-oxide Antoine, Raoultian activity:
+#   Na 4.2e5 Pa, K 6.8e5 Pa, Cr 7.0e-3 Pa, Mn 0.15 Pa.
+#   Fe metal psat at a_Fe=1 is 127 Pa and is an upper bound, not the melt
+#   pressure. Cr is about 8 orders below Na; Mn is about 6 orders below Na
+#   and about 3 orders below that Fe ceiling. At 1600 K, inside the Na fit
+#   band 1405-1600 K, Cr is 2.6e-7 Pa against Na 2.4e4 Pa. A gamma_NaO0.5
+#   of 1e-3 still leaves Na about 3 orders above Mn. The 10 s residue assay
+#   does not separately prove conservation. The vapor-pressure ratio does.
+#   Rb has no analytical vapor-pressure row. OpenIMCC has gas stoichiometry
+#   for Rb but no Rb2O activity, so a positive Rb2O stays on the charge and
+#   the engine refuses. A missing NaO, KO or Rb channel is not set to 0.
+#   Not openimcc_bridge._OPENIMCC_CRMN_RELAXED_OXIDES: that set only exempts
+#   the same names from the cleaned-melt 1 wt% drop gate. This path keeps
+#   the mass and does not call that projection.
+_NEGLIGIBLE_OPENIMCC_SPECTATORS = frozenset({"Cr2O3", "MnO"})
+RESIDUE_SPECTATOR_FLAG_PREFIX = "residue_spectator:"
+
+
+def _certified_openimcc_parent_oxides() -> frozenset[str]:
+    from simulator.melt_backend.openimcc_bridge import OPENIMCC_PARENT_OXIDES
+
+    return frozenset(OPENIMCC_PARENT_OXIDES)
+
+
+def _certified_openimcc_parent_band() -> str:
+    return ",".join(sorted(_certified_openimcc_parent_oxides()))
+
+
+def _partition_openimcc_residue_composition(
+    composition: Mapping[str, float],
+) -> tuple[Mapping[str, float], dict[str, float]]:
+    """Hold Cr2O3 and MnO when they are the only oxides outside the basis.
+
+    Premise: the IMCC-SF04 parent basis is the certified composition domain.
+    The kernel raises on any other component, and the activity basis must
+    match the parent-mole sum, so a held oxide cannot be diluted inside the
+    call. Cr2O3 and MnO at the printed Neuman weights have catalog partial
+    pressures orders of magnitude below Na, K and Fe, so holding them does
+    not invent a zero for a major flux. Any other positive oxide outside
+    the basis, including Rb2O and Fe2O3, is returned on the original mapping
+    so the engine's own refusal still fires.
+
+    Effect on the other components: the activity call sees
+    x_i = n_i / sum(n_domain), larger than the true melt fraction by
+    1 / (1 - x_spectator). Reported residue wt% still divides by the total
+    mass, so the held mass is kept and not renormalised away.
+
+    Limiting case: no non-parent key returns the same composition object.
+    A non-positive extra key is omitted and the engine composition equals
+    the in-domain charge, with no flag. x_spectator -> 0 recovers that call.
+    """
+
+    certified = _certified_openimcc_parent_oxides()
+    has_extra = False
+    spectators: dict[str, float] = {}
+    for oxide, amount in composition.items():
+        name = str(oxide)
+        if name in certified:
+            continue
+        has_extra = True
+        if float(amount) > 0.0:
+            if name not in _NEGLIGIBLE_OPENIMCC_SPECTATORS:
+                return composition, {}
+            spectators[name] = float(amount)
+    if not has_extra:
+        return composition, {}
+    domain = {
+        str(oxide): amount
+        for oxide, amount in composition.items()
+        if str(oxide) in certified and float(amount) > 0.0
+    }
+    return domain, spectators
+
+
+def _format_residue_spectator_flag(
+    spectator_wt_pct: Mapping[str, float],
+) -> str:
+    amounts = ",".join(
+        f"{oxide}={float(spectator_wt_pct[oxide]):.6g} wt%"
+        for oxide in sorted(spectator_wt_pct)
+    )
+    return (
+        f"{RESIDUE_SPECTATOR_FLAG_PREFIX} authority=extrapolated; "
+        f"certified_band={_certified_openimcc_parent_band()}; "
+        f"spectators={amounts}; "
+        "evaporation_negligible_next_to=Na,K,Fe; "
+        "held in the residue mass because the oxide is outside the "
+        "IMCC-SF04 parent basis and its catalog partial pressure at the "
+        "printed weight percent is orders of magnitude below Na, K and Fe; "
+        "the analytical catalog still has a gas channel, so this is not a "
+        "missing-channel zero; "
+        "activity mole fractions use only the parent-basis sum, so each "
+        "in-domain x_i exceeds the true melt fraction by 1/(1-x_spectator); "
+        "x_spectator->0 recovers the in-domain call; "
+        "spectator mass stays in the residue and is not renormalised away"
+    )
+
+
+def _residue_spectator_flag(
+    composition: Mapping[str, float],
+    spectators: Mapping[str, float],
+    gas_channels: Sequence[tuple[str, Sequence[Any]]],
+) -> str:
+    # The channel list stays in the signature so the caller passes the
+    # selected gases. The flag does not re-decide which of them evaporate.
+    del gas_channels
+    projected = _hashimoto_project_oxide_wt_pct(
+        {
+            str(oxide): float(amount)
+            for oxide, amount in composition.items()
+            if float(amount) > 0.0
+        }
+    )
+    spectator_wt = {
+        oxide: projected[oxide]
+        for oxide in sorted(spectators)
+        if oxide in projected
+    }
+    return _format_residue_spectator_flag(spectator_wt)
+
+
+def residue_extension_notice_fields(flag: str) -> tuple[str, str] | None:
+    """Return (certified_band, authority token) for a residue spectator flag.
+
+    The scorer translates these two tokens into a notice. It does not decide
+    which oxide is held.
+    """
+
+    if not flag.startswith(RESIDUE_SPECTATOR_FLAG_PREFIX):
+        return None
+    band = ""
+    authority = ""
+    for part in flag.split(";"):
+        piece = part.strip()
+        if piece.startswith(RESIDUE_SPECTATOR_FLAG_PREFIX):
+            piece = piece.split(":", 1)[1].strip()
+        if piece.startswith("certified_band="):
+            band = piece.split("=", 1)[1].strip()
+        elif piece.startswith("authority="):
+            authority = piece.split("=", 1)[1].strip()
+    if not band or not authority:
+        return None
+    return band, authority
