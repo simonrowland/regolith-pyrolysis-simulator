@@ -1086,8 +1086,140 @@ def test_prune_deletes_stale_row_by_key_hash_when_rowid_is_shadowed(
             f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
         ).fetchall()
     assert rows == [
-        (current_key_hash, 17, rrd._payload_codec_version("freeze_gate_curve"))
+        (current_key_hash, 17, 3)
     ]
+
+
+def test_prune_uses_binary_key_equality_for_nocase_column(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "prune-nocase-key-hash.db"
+    stale_key_hash, _ = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+            "prune_case": "stale",
+        },
+        engine_version="one",
+    )
+    current_key_hash, _ = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+            "prune_case": "current",
+        },
+        engine_version="one",
+    )
+    table = rekey.PT1_EQUILIBRIUM_TABLE
+    nocase_table = f"{table}_nocase"
+    with sqlite3.connect(db_path) as conn:
+        table_sql = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name=?",
+            (table,),
+        ).fetchone()[0]
+        nocase_sql = table_sql.replace(
+            f"CREATE TABLE {table}", f"CREATE TABLE {nocase_table}", 1
+        ).replace("key_hash TEXT PRIMARY KEY", "key_hash TEXT COLLATE NOCASE", 1)
+        assert "key_hash TEXT COLLATE NOCASE" in nocase_sql
+        conn.execute(nocase_sql)
+        conn.execute(f"INSERT INTO {nocase_table} SELECT * FROM {table}")
+        conn.execute(f"DROP TABLE {table}")
+        conn.execute(f"ALTER TABLE {nocase_table} RENAME TO {table}")
+        conn.execute(
+            f"CREATE UNIQUE INDEX prune_binary_key_hash "
+            f"ON {table}(key_hash COLLATE BINARY)"
+        )
+        stale_binary_key = "A" * 64
+        current_binary_key = "a" * 64
+        conn.execute(
+            f"UPDATE {table} SET key_hash=?, payload_codec_version=NULL "
+            "WHERE key_hash=?",
+            (stale_binary_key, stale_key_hash),
+        )
+        conn.execute(
+            f"UPDATE {table} SET key_hash=?, payload_codec_version=3 "
+            "WHERE key_hash=?",
+            (current_binary_key, current_key_hash),
+        )
+
+    result = rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
+
+    assert result["matched_by_artifact"]["freeze_gate_curve"] == 1
+    assert result["deleted_by_artifact"]["freeze_gate_curve"] == 1
+    assert result["vacuumed"]
+    with sqlite3.connect(db_path) as conn:
+        rows = conn.execute(
+            f"SELECT key_hash, payload_codec_version FROM {table}"
+        ).fetchall()
+    assert rows == [(current_binary_key, 3)]
+
+
+def test_prune_refuses_null_key_hash_before_deleting_rows(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "prune-null-key-hash.db"
+    key_hash, _ = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    table = rekey.PT1_EQUILIBRIUM_TABLE
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {table} SET key_hash=NULL, payload_codec_version=NULL "
+            "WHERE key_hash=?",
+            (key_hash,),
+        )
+        before_rows = conn.execute(f"SELECT * FROM {table}").fetchall()
+
+    for apply in (False, True):
+        with pytest.raises(
+            rrd.PT1PersistentStoreCorrupt,
+            match="NULL key_hash",
+        ):
+            rrd._prune_pt1_payload_codec_rows(db_path, apply=apply)
+        with sqlite3.connect(db_path) as conn:
+            assert conn.execute(f"SELECT * FROM {table}").fetchall() == before_rows
+
+
+def test_prune_rolls_back_when_delete_count_differs_from_matches(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "prune-delete-count-mismatch.db"
+    key_hash, _ = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    table = rekey.PT1_EQUILIBRIUM_TABLE
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {table} SET payload_codec_version=NULL WHERE key_hash=?",
+            (key_hash,),
+        )
+        conn.execute(
+            f"CREATE TRIGGER ignore_stale_prune BEFORE DELETE ON {table} "
+            "WHEN OLD.payload_codec_version IS NULL BEGIN "
+            "SELECT RAISE(IGNORE); END"
+        )
+        before_rows = conn.execute(f"SELECT * FROM {table}").fetchall()
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="delete count mismatch.*matched=1, deleted=0",
+    ):
+        rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
+
+    with sqlite3.connect(db_path) as conn:
+        assert conn.execute(f"SELECT * FROM {table}").fetchall() == before_rows
 
 
 def test_prune_requires_key_hash_to_be_primary_or_unique(tmp_path: Path) -> None:

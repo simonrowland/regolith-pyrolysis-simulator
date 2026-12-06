@@ -401,6 +401,9 @@ def _prune_pt1_payload_codec_rows(
 
         columns = set(_pt1_table_columns(connection, PT1_EQUILIBRIUM_TABLE))
         layout = _pt1_require_table_layout(columns)
+        # The delete predicate below uses BINARY equality. Any UNIQUE or
+        # PRIMARY KEY constraint on this single key therefore admits at most
+        # one row for each value, regardless of its declared collation.
         primary_key_columns = [
             str(row[1])
             for row in connection.execute(
@@ -428,6 +431,14 @@ def _prune_pt1_payload_codec_rows(
         if not key_hash_is_unique:
             raise PT1PersistentStoreCorrupt(
                 "PT-1 persistent store key_hash is not a primary key or unique"
+            )
+        null_key_hash = connection.execute(
+            f"SELECT 1 FROM {PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash IS NULL LIMIT 1"
+        ).fetchone()
+        if null_key_hash is not None:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 persistent store contains NULL key_hash"
             )
         metadata_table_exists = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
@@ -509,12 +520,18 @@ def _prune_pt1_payload_codec_rows(
             if apply and stale_key_hashes:
                 changes_before = connection.total_changes
                 connection.executemany(
-                    f"DELETE FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                    f"DELETE FROM {PT1_EQUILIBRIUM_TABLE} "
+                    "WHERE key_hash = ? COLLATE BINARY",
                     [(key_hash,) for key_hash in stale_key_hashes],
                 )
-                deleted_by_artifact[artifact] = (
-                    connection.total_changes - changes_before
-                )
+                deleted = connection.total_changes - changes_before
+                if deleted != matched_by_artifact[artifact]:
+                    raise PT1PersistentStoreCorrupt(
+                        "PT-1 prune delete count mismatch for "
+                        f"{artifact!r}: matched={matched_by_artifact[artifact]}, "
+                        f"deleted={deleted}"
+                    )
+                deleted_by_artifact[artifact] = deleted
 
         if apply:
             connection.commit()
