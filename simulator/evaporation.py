@@ -4807,7 +4807,8 @@ class EvaporationMixin:
         if isinstance(step_down, Mapping):
             # Preserve attempted-provider details while recording the provider
             # selected by the final dispatch. An abandoned dispatch is a
-            # notice only; it must not affect classification of this result.
+            # notice only, unless the retry's MAGEMin domain identity needs
+            # this qualification attached to the realized curve.
             step_down_notice = {
                 **step_down,
                 'realized_provider': (
@@ -4821,6 +4822,14 @@ class EvaporationMixin:
             }
             if not step_down_from_abandoned_dispatch:
                 diagnostic['gate_provider_step_down'] = step_down_notice
+                notices['gate_provider_step_down'] = step_down_notice
+            elif (
+                magemin_domain_identity is not None
+                and magemin_domain_identity.silica_verdict == 'extrapolated'
+            ):
+                # Keep the abandoned timeout out of status classification for
+                # the successful retry, but retain its MAGEMin qualification
+                # on the realized curve.
                 notices['gate_provider_step_down'] = step_down_notice
         backend_diagnostic = diagnostic.get('backend_diagnostics') or {}
         if 'condensed_phase_reference_pressure_bar' not in backend_diagnostic:
