@@ -12910,6 +12910,55 @@ def _equilibrate_phase_assemblage(
             close_battery_engine_handle(handle)
 
 
+def _magemin_equilibrium_result_gate(
+    engine: Engine,
+    result: EquilibriumResult,
+    *,
+    quantity: Quantity | None,
+    origin: str,
+) -> tuple[dict[str, object] | None, Notice | None]:
+    """Keep MAGEMin status separate from phase absence in scored rows."""
+
+    if engine is not Engine.MAGEMIN:
+        return None, None
+    status = str(getattr(result, "status", "") or "")
+    diagnostics = getattr(result, "diagnostics", None)
+    diagnostics = diagnostics if isinstance(diagnostics, Mapping) else {}
+    control = diagnostics.get("fO2_control_notice")
+    domain_notice = None
+    if (
+        status == "out_of_domain"
+        and quantity is not None
+        and isinstance(control, Mapping)
+    ):
+        requested = control.get("requested_fO2_log")
+        solved = control.get("native_fO2_log")
+        detail = (
+            f"requested log10(fO2)={requested}; "
+            f"solved log10(fO2)={solved}"
+        )
+        domain_notice = Notice(
+            kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+            affected_quantities=(quantity,),
+            reason=f"MAGEMin solved outside requested fO2: {detail}",
+            origin=f"engine:{engine.value}:{origin}",
+            band=detail,
+            authority=Authority.EXTRAPOLATED,
+        )
+    if status in {"ok", "out_of_domain"}:
+        return None, domain_notice
+    refusal_detail: dict[str, object] = {
+        "reason": str(
+            diagnostics.get("backend_status_reason") or status or "engine_unavailable"
+        ),
+        "engine": engine.value,
+        "engine_status": status or "unavailable",
+    }
+    if isinstance(control, Mapping):
+        refusal_detail["fO2_control_notice"] = dict(control)
+    return refusal_detail, domain_notice
+
+
 _ENGINE_WORKER_LIFECYCLE_FAILURES = (
     "EngineWorkerDied",
     "EngineWorkerUnavailable",
@@ -13544,6 +13593,21 @@ def _predict_element_mass_fraction_phase(
             notices=notices,
         )
     diagnostics = getattr(result, "diagnostics", None)
+    status_refusal, domain_notice = _magemin_equilibrium_result_gate(
+        engine,
+        result,
+        quantity=quantity,
+        origin=observation.observation_id,
+    )
+    if domain_notice is not None:
+        notices = union_notices(notices, (domain_notice,))
+    if status_refusal is not None:
+        return refused(
+            RefusalReason.ATTEMPTED_UNAVAILABLE,
+            status_refusal,
+            execution=ExecutionState.ATTEMPTED_UNAVAILABLE,
+            notices=notices,
+        )
     if (
         isinstance(diagnostics, Mapping)
         and diagnostics.get("redox_mode") == "not_an_input"
@@ -13601,7 +13665,11 @@ def _predict_element_mass_fraction_phase(
         ),
         value=amount,
         unit=QUANTITY_UNITS[quantity],
-        authority=Authority.BRIDGE,
+        authority=(
+            Authority.EXTRAPOLATED
+            if domain_notice is not None
+            else Authority.BRIDGE
+        ),
         notices=notices,
         coefficient_sources=sources,
         lineage_complete=False,
@@ -13980,6 +14048,22 @@ def _predict_phase_row(
             notices=exclusion_notices,
         )
 
+    status_refusal, domain_notice = _magemin_equilibrium_result_gate(
+        engine,
+        result,
+        quantity=quantity,
+        origin=observation.observation_id,
+    )
+    if domain_notice is not None:
+        exclusion_notices = union_notices(exclusion_notices, (domain_notice,))
+    if status_refusal is not None:
+        return refused(
+            RefusalReason.ATTEMPTED_UNAVAILABLE,
+            status_refusal,
+            execution=ExecutionState.ATTEMPTED_UNAVAILABLE,
+            notices=exclusion_notices,
+        )
+
     liquid_fraction = _engine_liquid_fraction(result)
     provenance = _composition_provenance(identity)
     if (
@@ -14141,7 +14225,11 @@ def _predict_phase_row(
         ),
         value=predicted,
         unit=QUANTITY_UNITS[quantity] if quantity is not None else None,
-        authority=Authority.BRIDGE,
+        authority=(
+            Authority.EXTRAPOLATED
+            if domain_notice is not None
+            else Authority.BRIDGE
+        ),
         notices=notices,
         coefficient_sources=sources,
         lineage_complete=False,

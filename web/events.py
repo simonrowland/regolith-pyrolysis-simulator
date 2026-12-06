@@ -2491,6 +2491,16 @@ def _per_tick_backend_resolution(
         getattr(sim, '_last_backend_diagnostics', {}) or {}
     )
     reason = str(diagnostics.get('backend_status_reason', '') or '')
+    fo2_notice = diagnostics.get('fO2_control_notice')
+    if isinstance(fo2_notice, Mapping):
+        requested = fo2_notice.get('requested_fO2_log')
+        solved = fo2_notice.get('native_fO2_log')
+        if requested is not None or solved is not None:
+            detail = (
+                f'requested log10(fO2)={requested}; '
+                f'solved log10(fO2)={solved}'
+            )
+            reason = f'{reason}; {detail}' if reason else detail
     # SC-109: missing authority metadata is unknown/false, never inferred
     # from status=='ok' (absence of an explicit false is not affirmative).
     authoritative = bool(

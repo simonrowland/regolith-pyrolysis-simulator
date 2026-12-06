@@ -5441,23 +5441,41 @@ def test_tick_payload_preserves_pressure_values(pressure_mbar):
 
 def test_tick_payload_exposes_non_authoritative_backend_domain_gate():
     sim, snapshot = _sim_with_mass_balance_snapshot(0.0)
+    sim._last_backend_status = 'out_of_domain'
+    sim._last_backend_diagnostics = {
+        'backend_status_reason': 'clamped_operating_point',
+        'authoritative_for_requested_conditions': False,
+        'fO2_control_notice': {
+            'requested_fO2_log': -8.0,
+            'native_fO2_log': -9.3179,
+            'delta_log10': -1.3179,
+            'buffer_phase_present': False,
+            'reason': 'native fO2 differs from requested controls',
+        },
+    }
+    status, reason, authoritative = web_events._per_tick_backend_resolution(
+        sim,
+        fallback_status='ok',
+        fallback_authoritative=True,
+    )
 
     payload = _tick_payload(
         sim=sim,
         snapshot=snapshot,
-        backend_message="Using AlphaMELTSBackend",
-        backend_status="out_of_domain",
-        backend_status_reason="subprocess_temperature_below_minimum",
-        backend_authoritative=False,
+        backend_message="Using MAGEMinBackend",
+        backend_status=status,
+        backend_status_reason=reason,
+        backend_authoritative=authoritative,
     )
 
     assert payload["backend_status"] == "out_of_domain"
     assert payload["backend_status_reason"] == (
-        "subprocess_temperature_below_minimum"
+        "clamped_operating_point; requested log10(fO2)=-8.0; "
+        "solved log10(fO2)=-9.3179"
     )
     assert payload["backend_authoritative"] is False
     assert payload["backend_fallback_active"] is False
-    assert payload["backend_message"] == "Using AlphaMELTSBackend"
+    assert payload["backend_message"] == "Using MAGEMinBackend"
 
 
 @pytest.mark.parametrize(

@@ -21997,6 +21997,107 @@ def test_magemin_nonfinite_native_activity_is_one_typed_unavailable_prediction(
 
 
 @pytest.mark.parametrize(
+    ("status", "expected_value"),
+    [("out_of_domain", True), ("unavailable", False)],
+    ids=["out-of-domain-value-is-flagged", "missing-evidence-is-unavailable"],
+)
+def test_magemin_phase_score_preserves_domain_value_or_unavailable_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+    status: str,
+    expected_value: bool,
+) -> None:
+    from simulator.battery import score as score_module
+    from simulator.melt_backend.base import EquilibriumResult
+
+    experiment = F.tabulation_experiment(
+        experiment_id=f"magemin-phase-{status}",
+        work_id="magemin-phase-score",
+        T_K=Decimal("1723.15"),
+        total_P=Decimal("5000"),
+    )
+    identity = replace(
+        F.activity_identity(
+            formula="SiO2",
+            T_K=Decimal("1723.15"),
+            component_basis="SiO2",
+            fO2_Pa=Decimal("1e-8"),
+            total_P=Decimal("5000"),
+        ),
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        subtype=State.of("wt_percent"),
+        phase_role=State.of(PhaseRole.MELT),
+    )
+    reference = F.observation(
+        f"magemin-phase-score-{status}",
+        experiment.experiment_id,
+        identity,
+        Decimal("55"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="synthetic-magemin-phase-score",
+    )
+    control_notice = {
+        "requested_fO2_log": -8.0,
+        "native_fO2_log": -9.3179,
+        "delta_log10": -1.3179,
+        "buffer_phase_present": False,
+        "reason": "native fO2 differs from requested controls",
+    }
+    diagnostics = (
+        {
+            "backend_status_reason": "clamped_operating_point",
+            "fO2_control_notice": control_notice,
+        }
+        if status == "out_of_domain"
+        else {
+            "backend_status_reason": "missing_native_fo2_evidence",
+            "backend_failure_disposition": "missing_evidence",
+            "fO2_control_notice": {
+                **control_notice,
+                "native_fO2_log": None,
+            },
+        }
+    )
+    result = EquilibriumResult(
+        phases_present=["liq"],
+        phase_masses_kg={"liq": 1.0},
+        phase_compositions=(
+            {"liq": {"SiO2": 55.0}} if expected_value else {}
+        ),
+        liquid_fraction=1.0,
+        status=status,
+        diagnostics=diagnostics,
+    )
+    monkeypatch.setattr(
+        score_module,
+        "_equilibrate_phase_assemblage",
+        lambda _engine, **_kwargs: result,
+    )
+
+    prediction = score_module.predict_with_engine(
+        Engine.MAGEMIN,
+        reference,
+        experiment=experiment,
+        isolated=False,
+    )
+
+    if expected_value:
+        assert prediction.value == Decimal("55.0")
+        assert prediction.authority is Authority.EXTRAPOLATED
+        notice = next(
+            item for item in prediction.notices
+            if item.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+        )
+        assert "requested log10(fO2)=-8.0" in notice.reason
+        assert "solved log10(fO2)=-9.3179" in notice.reason
+    else:
+        assert prediction.value is None
+        assert prediction.execution.state is ExecutionState.ATTEMPTED_UNAVAILABLE
+        assert prediction.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
+        assert prediction.refusal_detail["reason"] == "missing_native_fo2_evidence"
+        assert prediction.refusal_detail["reason"] != "phase_not_in_assemblage"
+
+
+@pytest.mark.parametrize(
     ("cell_refusal", "engine_status", "reason", "refusal_reason"),
     [
         ("out_of_basis", "out_of_domain", "out_of_domain", RefusalReason.METRIC_DOMAIN),

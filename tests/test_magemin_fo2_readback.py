@@ -76,13 +76,15 @@ def test_live_absolute_target_uses_independent_native_readback(
 
 
 @pytest.mark.parametrize('requested', [-8.0, -12.0])
-def test_live_c5_buffer_loss_is_numerical_failure(live_backend, requested):
+def test_live_c5_missing_native_readback_is_unavailable(live_backend, requested):
     result = _solve(live_backend, _C5, requested)
-    assert result.status == 'not_converged'
+    assert result.status == 'unavailable'
     assert result.diagnostics['buffer_phase_present'] is False
     assert result.diagnostics['solved_fO2_log'] is None
     assert result.diagnostics['authoritative_for_requested_conditions'] is False
-    assert result.diagnostics['backend_failure_disposition'] == 'numerical'
+    assert result.diagnostics['backend_status_reason'] == 'missing_native_fo2_evidence'
+    assert result.diagnostics['backend_failure_disposition'] == 'missing_evidence'
+    assert result.phase_masses_kg == {}
 
 
 def test_fe_free_native_fo2_is_indeterminate_and_successful(monkeypatch):
@@ -142,7 +144,7 @@ def test_fe_free_native_fo2_is_indeterminate_and_successful(monkeypatch):
 
 
 
-def test_fe_bearing_native_fo2_control_failure_remains_not_converged(
+def test_fe_bearing_native_fo2_buffer_loss_is_out_of_domain_with_phases(
     monkeypatch,
 ):
     backend = MAGEMinBackend()
@@ -171,9 +173,14 @@ def test_fe_bearing_native_fo2_control_failure_remains_not_converged(
 
     monkeypatch.setattr(magemin_module.subprocess, 'run', run)
     result = _solve(backend, projection.composition_wt_pct, -9.0, 1426.85)
-    assert result.status == 'not_converged'
-    assert result.diagnostics['backend_failure_disposition'] == 'numerical'
+    assert result.status == 'out_of_domain'
+    assert result.diagnostics['backend_status_reason'] == 'clamped_operating_point'
+    assert 'backend_failure_disposition' not in result.diagnostics
     assert result.diagnostics['buffer_phase_present'] is False
+    assert result.phase_masses_kg == {'liq': 1.0}
+    notice = result.diagnostics['fO2_control_notice']
+    assert notice['requested_fO2_log'] == -9.0
+    assert notice['native_fO2_log'] == native_readback
 
 
 def test_live_liquid_control_keeps_finite_native_value(live_backend):
@@ -211,9 +218,55 @@ def test_subprocess_readback_cannot_self_confirm(monkeypatch, native):
         assert result.diagnostics['solved_fO2_log'] == -8.5
         assert result.status == 'out_of_domain'
         assert result.diagnostics['fO2_control_notice']['delta_log10'] == 0.5
+        assert result.phase_masses_kg == {'liq': 1.0}
     else:
-        assert result.status == 'not_converged'
+        assert result.status == 'unavailable'
         assert result.diagnostics['solved_fO2_log'] is None
+        assert result.diagnostics['backend_status_reason'] == 'missing_native_fo2_evidence'
+        assert result.phase_masses_kg == {}
+
+
+@pytest.mark.parametrize(
+    ('native', 'expected_status'),
+    [(None, 'unavailable'), (-8.5, 'out_of_domain')],
+    ids=['missing-native-evidence', 'finite-readback-buffer-loss'],
+)
+def test_stubbed_equilibrate_splits_missing_evidence_from_buffer_loss(
+    monkeypatch, native, expected_status,
+):
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = 'subprocess'
+    backend._binary_path = Path('/fake/MAGEMin')
+    backend._database = 'ig'
+    backend._config = {}
+
+    def run(_args, *, cwd, **kwargs):
+        output = Path(cwd) / 'output'
+        output.mkdir(exist_ok=True)
+        if native is not None:
+            (output / '_matlab_output.txt').write_text(
+                f'log10(fO2) {native}\n'
+            )
+        return SimpleNamespace(returncode=0, stderr='', stdout=(
+            'Status : 0 [success]\nPhase : liq\nMode : 1.0\n'
+        ))
+
+    monkeypatch.setattr(magemin_module.subprocess, 'run', run)
+    result = _solve(backend, _BASALT, -9.0)
+
+    assert result.status == expected_status
+    if native is None:
+        assert result.diagnostics['backend_status_reason'] == 'missing_native_fo2_evidence'
+        assert result.diagnostics['backend_failure_disposition'] == 'missing_evidence'
+        assert result.phase_masses_kg == {}
+    else:
+        assert result.diagnostics['backend_status_reason'] == 'clamped_operating_point'
+        assert 'backend_failure_disposition' not in result.diagnostics
+        assert result.phase_masses_kg == {'liq': 1.0}
+        notice = result.diagnostics['fO2_control_notice']
+        assert notice['requested_fO2_log'] == -9.0
+        assert notice['native_fO2_log'] == native
 
 
 @pytest.mark.parametrize('bridge', ['pymagemin', 'julia'])
@@ -232,15 +285,20 @@ def test_optional_bridge_uses_native_struct_fields(bridge, native):
     result = _solve(backend, _BASALT, -9.0)
     assert result.diagnostics['authoritative_for_requested_conditions'] is (native == -9.0)
     assert result.status == ('ok' if native == -9.0 else (
-        'out_of_domain' if native == -8.5 else 'not_converged'
+        'out_of_domain' if native == -8.5 else 'unavailable'
     ))
+    if native == -8.5:
+        assert result.phase_masses_kg == {'liq': 1.0}
+    elif native is None or native == float('-inf'):
+        assert result.diagnostics['backend_status_reason'] == 'missing_native_fo2_evidence'
+        assert result.phase_masses_kg == {}
 
 
 @pytest.mark.parametrize('bridge', ['pymagemin', 'julia'])
 @pytest.mark.parametrize(
     ('bulk', 'expected_status'),
     [
-        pytest.param(_BASALT, 'not_converged', id='fe-bearing'),
+        pytest.param(_BASALT, 'unavailable', id='fe-bearing'),
         pytest.param({'SiO2': 50.0, 'MgO': 50.0}, 'ok', id='fe-free'),
     ],
 )
@@ -276,10 +334,11 @@ def test_optional_bridge_without_native_fields_still_validates_redox_control(
             'buffer_phase_present': False,
         }
     else:
-        assert result.diagnostics['backend_status_reason'] == 'engine_not_converged'
-        assert result.diagnostics['backend_failure_disposition'] == 'numerical'
+        assert result.diagnostics['backend_status_reason'] == 'missing_native_fo2_evidence'
+        assert result.diagnostics['backend_failure_disposition'] == 'missing_evidence'
         assert result.diagnostics['solved_fO2_log'] is None
         assert result.diagnostics['authoritative_for_requested_conditions'] is False
+        assert result.phase_masses_kg == {}
 
 
 @pytest.mark.parametrize('second_readback', [-9.0, None])
@@ -330,7 +389,7 @@ def test_corrective_resolve_shares_budget_and_requires_fresh_output(
     (-9.0, '-inf', 'liq', '0.9'),
     (-9.0, '-8.5', 'liq qfm', '0.89 0.01'),
 ])
-def test_control_failure_reaches_existing_gate_hold_or_floor(
+def test_control_readback_status_reaches_gate_hold_or_domain_floor(
     live_backend, monkeypatch, prior_good, requested, native, phases, modes,
     vapor_pressure_data, feedstocks_data, setpoints_data,
 ):
@@ -375,13 +434,26 @@ def test_control_failure_reaches_existing_gate_hold_or_floor(
         sim.melt.p_total_mbar += 100.0
     curve = sim._melt_redox_liquidus_gate_curve()
     notice = curve['gate_provider_refusal']
-    assert notice['outcome'] == 'numerical_failure'
-    assert notice['qualification'] == (
-        'held_last_good_curve' if prior_good else 'first_call_kress91_floor_prediction'
-    )
+    if native == '-8.5':
+        assert notice['outcome'] == 'stable_refusal'
+        assert notice['qualification'] == 'out_of_domain_kress91_floor_prediction'
+    else:
+        assert notice['outcome'] == 'failed'
+        assert notice['qualification'] == (
+            'held_last_good_curve'
+            if prior_good
+            else 'first_call_kress91_floor_prediction'
+        )
     if native is not None:
         diagnostics = failed.diagnostics
-        assert diagnostics['backend_status_reason'] == 'engine_not_converged'
+        assert failed.status == (
+            'unavailable' if native == '-inf' else 'out_of_domain'
+        )
+        assert diagnostics['backend_status_reason'] == (
+            'missing_native_fo2_evidence'
+            if native == '-inf'
+            else 'clamped_operating_point'
+        )
         assert diagnostics['magemin_mode_vector_mass_deficit'] is True
         assert diagnostics['magemin_mode_vector_deficit'] == pytest.approx(0.1)
         assert diagnostics['authoritative_for_requested_conditions'] is False

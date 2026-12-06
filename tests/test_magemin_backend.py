@@ -4113,12 +4113,16 @@ def test_magemin_live_smoke_runs_real_binary(request):
         pressure_bar=2000.0,
     )
 
-    # This bulk loses its buffer at these controls despite native status=0.
-    assert result.status == 'not_converged'
+    # MAGEMin converged at a different fO2 and did not retain the requested
+    # buffer; this is an out-of-domain value with its solved assemblage.
+    assert result.status == 'out_of_domain'
     assert result.diagnostics['buffer_phase_present'] is False
     assert result.diagnostics['authoritative_for_requested_conditions'] is False
     assert result.diagnostics['solved_fO2_log'] == pytest.approx(-9.3179, abs=1e-5)
-    assert result.phase_masses_kg == {}
+    assert result.phase_masses_kg
+    notice = result.diagnostics['fO2_control_notice']
+    assert notice['requested_fO2_log'] == -8.0
+    assert notice['native_fO2_log'] == pytest.approx(-9.3179, abs=1e-5)
     assert result.ledger_transition is None
     assert backend.ledger_account_policies() == ()
 

@@ -2133,9 +2133,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             if isinstance(mode_deficit, Mapping):
                 mode_sum = float(mode_deficit['mode_sum'])
                 deficit = float(mode_deficit['deficit'])
-                # Native control failure takes precedence over incomplete Mode
-                # evidence: preserve its numerical reason for gate hold/floor.
-                # A deficit alone remains out_of_domain; record it in both cases.
+                # Native control evidence takes precedence over incomplete Mode
+                # evidence: preserve its status and reason. A Mode deficit
+                # alone remains out_of_domain; record it in both cases.
                 if result_status == 'ok':
                     result_status = 'out_of_domain'
                     result_diagnostics.update({
@@ -2236,7 +2236,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 if math.isfinite(value) and value > 0.0:
                     native_activities[formula] = value
         repair_notices: List[str] = []
-        if result_status == 'not_converged':
+        if result_status in {'not_converged', 'unavailable'}:
             return EquilibriumResult(
                 temperature_C=temperature_C, pressure_bar=pressure_bar,
                 fO2_log=result_fO2_log, status=result_status,
@@ -3982,21 +3982,33 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             'requested_fO2_log': requested, 'solved_fO2_log': solved,
             'buffer_phase_present': buffer_present, 'fO2_clamped': not honoured,
             'authoritative_for_requested_conditions': honoured,
-            'authoritative_for_solved_conditions': solved is not None and buffer_present,
+            'authoritative_for_solved_conditions': solved is not None,
         }
         if not honoured:
+            missing_native_readback = solved is None
             diagnostics.update({
                 'operating_point_clamped': True,
-                'backend_status': ('not_converged' if solved is None or not buffer_present
-                                   else 'out_of_domain'),
-                'backend_status_reason': 'engine_not_converged',
-                'backend_failure_disposition': 'numerical',
+                'backend_status': (
+                    'unavailable' if missing_native_readback else 'out_of_domain'
+                ),
+                'backend_status_reason': (
+                    'missing_native_fo2_evidence'
+                    if missing_native_readback
+                    else OutOfDomainReason.CLAMPED_OPERATING_POINT.value
+                ),
                 'fO2_control_notice': {
                     'requested_fO2_log': requested, 'native_fO2_log': solved,
                     'delta_log10': delta, 'buffer_phase_present': buffer_present,
-                    'reason': 'native fO2 or buffer does not honour requested controls',
+                    'reason': (
+                        'MAGEMin output omitted native log10(fO2); '
+                        'requested fO2 control cannot be verified'
+                        if missing_native_readback
+                        else 'native fO2 or buffer does not honour requested controls'
+                    ),
                 },
             })
+            if missing_native_readback:
+                diagnostics['backend_failure_disposition'] = 'missing_evidence'
         return diagnostics
 
     @staticmethod
