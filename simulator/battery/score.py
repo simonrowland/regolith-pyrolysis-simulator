@@ -16874,6 +16874,15 @@ def _predict_with_engine(
             )
         )
 
+    # Printed Figure 1 identity stays KO0.5. The oxygen ladder and the cell
+    # take the oxide formula-unit basis. ``requested`` is the printed map.
+    if (
+        composition_value is not None
+        and isinstance(getattr(observation, "provenance", None), Mapping)
+        and observation.provenance.get("score_preset") == "eliezer_howald_1978_figure1"
+    ):
+        composition_value = _eliezer_figure1_engine_basis(composition_value)
+
     if engine is Engine.MAGEMIN and quantity is Quantity.ACTIVITY and wt is not None:
         from engines.magemin.domain import MAGEMinDomainGate
 
@@ -28081,7 +28090,147 @@ _ELIEZER_HOWALD_1978_SOURCE_ID = (
 )
 _ELIEZER_FIGURE1_DEFAULT_LOG_BASE = "log10"
 _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT = "atm"
+_ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE = "argon"
 _ELIEZER_FIGURE1_CONTEXT_PREFIX = "eliezer_howald_1978_figure1_point"
+# Absence words for this extract. They are not carrier names. "_BLANK_CARRIER"
+# does not include them; attaching one would skip effusion by accident.
+_ELIEZER_FIGURE1_ATMOSPHERE_ABSENT = frozenset(
+    {"", "none", "n/a", "na", "absent", "unknown", "null", "not stated", "not printed"}
+)
+# Journal p. 1022, first full left-column paragraph, above Experimental Section.
+# The argon sentence is there. It is not in "Potassium vapor pressure measurements".
+_ELIEZER_FIGURE1_ARGON_LOCATOR = Locator(
+    page=2,
+    pdf_page_index=1,
+    published_page=1022,
+    paragraph="first full left-column paragraph, above the Experimental Section",
+)
+
+
+def _eliezer_figure1_atmosphere_token(raw: object) -> str | None:
+    """A named carrier token, or None for a blank or an absence word."""
+
+    token = str(raw or "").strip()
+    if token.casefold() in _ELIEZER_FIGURE1_ATMOSPHERE_ABSENT:
+        return None
+    from simulator.battery.fo2_ladder import _named_carrier
+
+    if not _named_carrier(token):
+        return None
+    return token
+
+
+def _eliezer_figure1_furnace_atmosphere(
+    document: Mapping[str, object],
+    rows: tuple[Mapping[str, object], ...],
+) -> tuple[str, str | None]:
+    """Resolve the located furnace atmosphere once.
+
+    The method-context record and the figure ``common_conditions`` are the
+    common furnace evidence. The eleven point-row copies are not a vote:
+    a missing copy does not abort the scorecard. Unknown or conflicting
+    metadata takes ``_ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE`` and a
+    d-460 reason. This function does not raise for that metadata.
+    """
+
+    contexts: list[Mapping[str, object]] = []
+    species = document.get("species") if isinstance(document, Mapping) else None
+    potassium = species.get("K") if isinstance(species, Mapping) else None
+    raw_context = potassium.get("context") if isinstance(potassium, Mapping) else None
+    for row in raw_context or ():
+        if isinstance(row, Mapping):
+            contexts.append(row)
+
+    located: list[str] = []
+    for row in contexts:
+        observation_id = str(row.get("observation_id") or "")
+        values = row.get("values")
+        if not isinstance(values, Mapping):
+            continue
+        if (
+            row.get("type") == "measurement_method_context"
+            and observation_id.endswith("vapor_pressure_method_context")
+        ):
+            token = _eliezer_figure1_atmosphere_token(
+                values.get("atmosphere_as_printed")
+            )
+            if token is not None:
+                located.append(token)
+        if (
+            row.get("type") == "figure_context"
+            and observation_id == "eliezer_howald_1978_figure1_context"
+        ):
+            common = values.get("common_conditions")
+            if isinstance(common, Mapping):
+                token = _eliezer_figure1_atmosphere_token(
+                    common.get("atmosphere_as_printed")
+                )
+                if token is not None:
+                    located.append(token)
+
+    point_tokens: list[str] = []
+    for row in rows:
+        values = row.get("values")
+        if not isinstance(values, Mapping) or "atmosphere_as_printed" not in values:
+            continue
+        token = _eliezer_figure1_atmosphere_token(values.get("atmosphere_as_printed"))
+        if token is not None:
+            point_tokens.append(token)
+
+    located_names = set(located)
+    if len(located_names) == 1 and all(
+        token == next(iter(located_names)) for token in point_tokens
+    ):
+        return next(iter(located_names)), None
+    if not located_names and len(set(point_tokens)) <= 1:
+        return (
+            _ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE,
+            "furnace atmosphere metadata unknown",
+        )
+    seen = ", ".join(sorted(located_names | set(point_tokens)))
+    return (
+        _ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE,
+        f"furnace atmosphere metadata conflicting: {seen}",
+    )
+
+
+def _eliezer_figure1_engine_basis(composition: Composition) -> Composition:
+    """Project the printed Figure 1 mole map onto the engine oxide basis.
+
+    The observation keeps the printed KO0.5 identity. Oxygen resolution and
+    the cell take oxide formula units from ``normalize_formula_unit_moles``.
+    Per mole of printed mixture, 0.1444 mol KO0.5 = 0.0722 mol K2O alongside
+    0.8556 mol SiO2. The owner's alias is ``("K2O", 0.5)``: one K2O formula
+    unit is two KO0.5 units, so potassium atoms are conserved. SiO2 is
+    already an oxide formula unit. Amounts are not renormalized; wt% is
+    the mass ratio of these amounts.
+    """
+
+    from simulator.chemistry.structural_activity import normalize_formula_unit_moles
+
+    projected: dict[str, Decimal] = {}
+    order: list[str] = []
+    for name, amount in composition.components:
+        mapped, unsupported = normalize_formula_unit_moles({name: 1.0})
+        if unsupported or len(mapped) != 1:
+            return composition
+        oxide, factor = next(iter(mapped.items()))
+        if oxide not in projected:
+            order.append(oxide)
+        projected[oxide] = projected.get(oxide, Decimal(0)) + (
+            amount * Decimal(str(factor))
+        )
+    if not order:
+        return composition
+    return Composition(
+        basis=composition.basis,
+        components=tuple((oxide, projected[oxide]) for oxide in order),
+        amount_basis=composition.amount_basis,
+        proxy_flag=composition.proxy_flag,
+        proxy_source=composition.proxy_source,
+        analysis_selection_rule=composition.analysis_selection_rule,
+        input_provenance=composition.input_provenance,
+    )
 
 
 def _eliezer_figure1_pressure_pa(log_p: Decimal) -> Decimal:
@@ -28138,34 +28287,11 @@ def _eliezer_howald_figure1_scoring_preset(
         raise ValueError(
             f"expected 11 Eliezer Figure 1 point reads, found {len(rows)}"
         )
-    from simulator.battery.fo2_ladder import _named_carrier
     from simulator.battery.records import SweepGas
 
-    printed_atmospheres: list[str] = []
-    for row in rows:
-        values = row.get("values")
-        raw_id = str(row.get("observation_id") or "")
-        if not isinstance(values, Mapping):
-            raise ValueError(f"malformed Eliezer Figure 1 context row {raw_id}")
-        printed_atmospheres.append(
-            str(values.get("atmosphere_as_printed") or "").strip()
-        )
-    printed_atmosphere = printed_atmospheres[0]
-    if any(token != printed_atmosphere for token in printed_atmospheres):
-        raise ValueError(
-            "Eliezer Figure 1 rows do not share one printed atmosphere: "
-            + ", ".join(sorted(set(printed_atmospheres)))
-        )
-    # "not stated" / "not printed" are this extract's absence words. They are
-    # not carrier blanks, and attaching one would skip effusion by accident.
-    if (
-        printed_atmosphere.casefold() in {"not stated", "not printed"}
-        or not _named_carrier(printed_atmosphere)
-    ):
-        raise ValueError(
-            "Eliezer Figure 1 has no printed carrier atmosphere: "
-            f"{printed_atmosphere!r}"
-        )
+    printed_atmosphere, furnace_default_reason = (
+        _eliezer_figure1_furnace_atmosphere(document, rows)
+    )
 
     source_work = next(
         (work for work in works.values() if source_id in work.source_ids), None
@@ -28193,9 +28319,12 @@ def _eliezer_howald_figure1_scoring_preset(
     # The source measures vapor by atomic absorption through an orifice,
     # calibrated against Plante equilibrium vapor pressures. STATIC_EQUILIBRIUM
     # is only the vapour-rail equilibrium-comparison convention, not its method.
-    # The methods page prints this furnace atmosphere and does not print pO2.
-    # The named carrier blocks congruent effusion closure; unprinted pO2 stays
-    # the ladder's tier-4 default. Flow and the carrier partial pressure are
+    # The first full left-column paragraph on folio 1022, above the
+    # Experimental Section, prints the argon furnace atmosphere and does not
+    # print pO2. A resolved named carrier blocks congruent effusion closure;
+    # unprinted pO2 stays the ladder's tier-4 default. Unknown or conflicting
+    # furnace metadata uses the named argon default and a d-460 notice, and
+    # does not abort the scorecard. Flow and the carrier partial pressure are
     # not printed, so they stay unknown.
     figure_experiment = replace(
         source_experiment,
@@ -28223,7 +28352,7 @@ def _eliezer_howald_figure1_scoring_preset(
                         ),
                     )
                 ),
-                locator=method_locator,
+                locator=_ELIEZER_FIGURE1_ARGON_LOCATOR,
             ),
         ),
     )
@@ -28315,6 +28444,21 @@ def _eliezer_howald_figure1_scoring_preset(
             origin=observation_id,
             authority=Authority.EXTRAPOLATED,
         )
+        row_notices = [default_notice]
+        if furnace_default_reason is not None:
+            row_notices.append(
+                Notice(
+                    kind=NoticeKind.FIGURE_ONLY,
+                    affected_quantities=(Quantity.P_PARTIAL,),
+                    reason=(
+                        "d-460 stated default: "
+                        f"{furnace_default_reason}; "
+                        f"default={printed_atmosphere}"
+                    ),
+                    origin=observation_id,
+                    authority=Authority.EXTRAPOLATED,
+                )
+            )
         score_observations[observation_id] = Observation(
             observation_id=observation_id,
             experiment_id=figure_experiment_id,
@@ -28339,7 +28483,7 @@ def _eliezer_howald_figure1_scoring_preset(
                 status=AdmissionStatus.ADMITTED,
                 reason="score-time preset for the Figure 1 open-circle read",
             ),
-            notices=(default_notice,),
+            notices=tuple(row_notices),
             source_id=source_id,
             locator=locator,
             read_from=f"pdf:{source_id}",

@@ -766,7 +766,11 @@ def _install_figure1_cell(monkeypatch, calls, *, status, gas_pa):
 
 
 def _figure1_resolved_fo2(experiment, row):
-    """The ladder call the scorer makes: composition from the row, wt still unset."""
+    """The ladder call the scorer makes on the engine oxide basis.
+
+    The printed identity stays KO0.5. Oxygen resolution receives the
+    projected K2O map, with wt still unset so the ladder mass-converts it.
+    """
 
     from simulator.battery.fo2_ladder import resolve_row_fo2
 
@@ -774,7 +778,9 @@ def _figure1_resolved_fo2(experiment, row):
         experiment,
         None,
         row,
-        composition=row.identity.composition.value,
+        composition=score_module._eliezer_figure1_engine_basis(
+            row.identity.composition.value
+        ),
         temperature_K=float(row.identity.temperature_K.value),
         quantity=Quantity.P_PARTIAL,
     )
@@ -808,7 +814,11 @@ def test_eliezer_figure1_production_score_commands_printed_argon_tier4(
     assert sweep.state.value.partial_pressure_Pa.is_unknown
     assert sweep.locator is not None
     assert sweep.locator.published_page == 1022
-    assert sweep.locator.section == "Potassium vapor pressure measurements"
+    assert sweep.locator.page == 2
+    assert sweep.locator.section is None
+    assert sweep.locator.paragraph == (
+        "first full left-column paragraph, above the Experimental Section"
+    )
     assert all(row.experiment_id == experiment.experiment_id for row in rows)
 
     calls: list[tuple[str, str, float | None]] = []
@@ -919,4 +929,252 @@ def test_eliezer_figure1_carrier_check_mutation_restores_effusion_refusal(
     assert (
         residual.refusal.detail["reason"]
         == "oxygen_balance_no_admitted_bracket"
+    )
+
+
+_ELIEZER_WORK_ID = (
+    "07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda"
+)
+_FIGURE1_ARGON_PARAGRAPH = (
+    "first full left-column paragraph, above the Experimental Section"
+)
+_FIGURE1_COMPOSITION_REFUSALS = frozenset(
+    {
+        "forbidden_species",
+        "internal_analytical_invalid_composition",
+        "imcc_component_outside_domain",
+    }
+)
+
+
+def _figure1_production_tree(tmp_path, mutate=None):
+    """Source-filtered store: the Eliezer extract, its v2 rows, and its work."""
+
+    root = tmp_path / "tree"
+    for folder, stem in (
+        ("extracts", SID),
+        ("extracts-v2", SID),
+        ("works", _ELIEZER_WORK_ID),
+    ):
+        relative = Path("data/literature") / folder / f"{stem}.yaml"
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        source = ROOT / relative
+        if folder == "extracts" and mutate is not None:
+            document = yaml.safe_load(source.read_text(encoding="utf-8"))
+            mutate(document)
+            target.write_text(
+                yaml.safe_dump(document, sort_keys=False),
+                encoding="utf-8",
+            )
+        else:
+            target.symlink_to(source)
+    return root
+
+
+def _figure1_context_rows(document):
+    return [
+        row
+        for group in document["species"].values()
+        for row in group.get("context") or []
+        if isinstance(row, dict)
+    ]
+
+
+def _drop_one_point_atmosphere(document):
+    for row in _figure1_context_rows(document):
+        if row.get("observation_id") == "eliezer_howald_1978_figure1_point01_context":
+            row["values"].pop("atmosphere_as_printed")
+
+
+def _conflict_located_furnace_atmosphere(document):
+    for row in _figure1_context_rows(document):
+        if row.get("observation_id") == "eliezer_howald_1978_vapor_pressure_method_context":
+            row["values"]["atmosphere_as_printed"] = "helium"
+
+
+def _erase_furnace_atmosphere(document):
+    for row in _figure1_context_rows(document):
+        values = row.get("values")
+        if not isinstance(values, dict):
+            continue
+        values.pop("atmosphere_as_printed", None)
+        common = values.get("common_conditions")
+        if isinstance(common, dict):
+            common.pop("atmosphere_as_printed", None)
+
+
+def _assert_printed_figure1_identity(row):
+    composition = row.identity.composition.value
+    amounts = dict(composition.components)
+    assert set(amounts) == {"KO0.5", "SiO2"}
+    assert amounts["KO0.5"] == Decimal("0.1444")
+    assert amounts["SiO2"] == Decimal("0.8556")
+    basis = score_module._eliezer_figure1_engine_basis(composition)
+    projected = dict(basis.components)
+    assert projected["K2O"] == Decimal("0.0722")
+    assert projected["SiO2"] == Decimal("0.8556")
+
+
+def _assert_located_argon(context, rows):
+    experiment = context.experiments[rows[0].experiment_id]
+    sweep = experiment.pressure_environment.sweep_gas
+    assert sweep.state.is_value
+    assert sweep.state.value.species == "argon"
+    assert sweep.state.value.flow_sccm.is_unknown
+    assert sweep.state.value.partial_pressure_Pa.is_unknown
+    assert sweep.locator.published_page == 1022
+    assert sweep.locator.paragraph == _FIGURE1_ARGON_PARAGRAPH
+    assert sweep.locator.section is None
+    assert all(
+        not any(
+            notice.reason.startswith("d-460 stated default: furnace atmosphere")
+            for notice in row.notices
+        )
+        for row in rows
+    )
+
+
+def _assert_figure1_production_outcomes(context):
+    """load_score_context rows, scored by score_store on the real cell path."""
+
+    rows = _scored_figure1_points(context)
+    assert len(rows) == 11
+    ids = {row.observation_id for row in rows}
+    _assert_located_argon(context, rows)
+    for row in rows:
+        _assert_figure1_method_default_is_typed(row)
+        _assert_printed_figure1_identity(row)
+    engines = (Engine.INTERNAL_ANALYTICAL, Engine.ALPHAMELTS, Engine.OPENIMCC)
+    census = {}
+    for engine in engines:
+        residuals, _candidates = score_module.score_store(
+            context, engines=(engine,), rail=Rail.VAPOUR
+        )
+        figure = [residual for residual in residuals if residual.reference in ids]
+        assert len(figure) == 11, engine
+        assert not score_module._measured_residuals(figure, context), engine
+        buckets = census.setdefault(engine.value, {})
+        for residual in figure:
+            detail = residual.refusal.detail if residual.refusal is not None else {}
+            reason = None if not detail else detail.get("reason")
+            assert reason not in _FIGURE1_COMPOSITION_REFUSALS, (engine, reason)
+            if residual.numeric is not None:
+                assert any(
+                    "route=intrinsic_melt_fO2; borrowed" in notice.reason
+                    for notice in residual.notices
+                ), engine
+            signature = (
+                str(residual.status.value),
+                None if residual.refusal is None else residual.refusal.reason.value,
+                reason,
+                residual.numeric is not None,
+            )
+            buckets[signature] = buckets.get(signature, 0) + 1
+    return census
+
+
+# status, refusal reason, detail reason, numeric present. Count is all 11 rows.
+# internal-analytical and openimcc produce flagged numeric mismatches.
+# AlphaMELTS on this seat is not installed, so the cell is unavailable.
+# An installed AlphaMELTS build is pressure-dependent: unknown total pressure
+# stays identity_unknown, and a numeric row is the same flagged mismatch.
+_FIGURE1_FLAGGED_NUMERIC_CENSUS = {
+    ("mismatch", None, None, True): 11,
+}
+_FIGURE1_ALPHAMELTS_CENSUS = (
+    {("refused", "attempted_unavailable", "unavailable", False): 11},
+    {("refused", "identity_unknown", None, False): 11},
+    _FIGURE1_FLAGGED_NUMERIC_CENSUS,
+)
+
+
+@pytest.mark.xdist_group("eliezer_figure1_scoring")
+def test_eliezer_figure1_load_score_context_scores_real_engines(tmp_path):
+    context = score_module.load_score_context(
+        _figure1_production_tree(tmp_path),
+        sources=(SID,),
+    )
+    census = _assert_figure1_production_outcomes(context)
+    assert census["internal-analytical"] == _FIGURE1_FLAGGED_NUMERIC_CENSUS
+    assert census["openimcc"] == _FIGURE1_FLAGGED_NUMERIC_CENSUS
+    assert census["alphamelts"] in _FIGURE1_ALPHAMELTS_CENSUS
+
+
+@pytest.mark.xdist_group("eliezer_figure1_scoring")
+def test_removing_figure1_preset_attachment_breaks_production_regression(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        score_module,
+        "_eliezer_howald_figure1_scoring_preset",
+        lambda root, *, works, experiments, tokens: ({}, {}),
+    )
+    context = score_module.load_score_context(
+        _figure1_production_tree(tmp_path),
+        sources=(SID,),
+    )
+    with pytest.raises(AssertionError):
+        _assert_figure1_production_outcomes(context)
+
+
+@pytest.mark.xdist_group("eliezer_figure1_scoring")
+def test_eliezer_figure1_atmosphere_metadata_loads_with_named_default(tmp_path):
+    intact = score_module.load_score_context(
+        _figure1_production_tree(tmp_path / "intact"),
+        sources=(SID,),
+    )
+    intact_rows = _scored_figure1_points(intact)
+    assert len(intact_rows) == 11
+    _assert_located_argon(intact, intact_rows)
+
+    dropped = score_module.load_score_context(
+        _figure1_production_tree(tmp_path / "dropped", _drop_one_point_atmosphere),
+        sources=(SID,),
+    )
+    dropped_rows = _scored_figure1_points(dropped)
+    assert len(dropped_rows) == 11
+    _assert_located_argon(dropped, dropped_rows)
+
+    conflicted = score_module.load_score_context(
+        _figure1_production_tree(
+            tmp_path / "conflict", _conflict_located_furnace_atmosphere
+        ),
+        sources=(SID,),
+    )
+    conflicted_rows = _scored_figure1_points(conflicted)
+    assert len(conflicted_rows) == 11
+    conflict_sweep = conflicted.experiments[
+        conflicted_rows[0].experiment_id
+    ].pressure_environment.sweep_gas
+    assert conflict_sweep.state.value.species == "argon"
+    assert conflict_sweep.locator.paragraph == _FIGURE1_ARGON_PARAGRAPH
+    assert any(
+        notice.reason
+        == (
+            "d-460 stated default: furnace atmosphere metadata conflicting: "
+            "argon, helium; default=argon"
+        )
+        for notice in conflicted_rows[0].notices
+    )
+
+    unknown = score_module.load_score_context(
+        _figure1_production_tree(tmp_path / "unknown", _erase_furnace_atmosphere),
+        sources=(SID,),
+    )
+    unknown_rows = _scored_figure1_points(unknown)
+    assert len(unknown_rows) == 11
+    unknown_sweep = unknown.experiments[
+        unknown_rows[0].experiment_id
+    ].pressure_environment.sweep_gas
+    assert unknown_sweep.state.value.species == (
+        score_module._ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE
+    )
+    assert any(
+        notice.reason
+        == (
+            "d-460 stated default: furnace atmosphere metadata unknown; "
+            "default=argon"
+        )
+        for notice in unknown_rows[0].notices
     )
