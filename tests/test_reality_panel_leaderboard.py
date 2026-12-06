@@ -6,11 +6,14 @@ import json
 import re
 import tarfile
 from collections import Counter
+from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from scripts import battery_score as scorer_cli
 from scripts import check_compilation_pin_sidecar as pin_sidecar_cli
@@ -73,6 +76,98 @@ from simulator.battery.score import (
 )
 from simulator.battery.score_run import _score_store_to_jsonl
 from tests.battery import factories as F
+
+
+@pytest.fixture
+def fresh_default_panel_identity_resolver():
+    from simulator.battery import reality_panel
+
+    resolver_cache = leaderboard_module._cached_default_panel_identity_resolver
+    registry_cache = reality_panel._independent_identity_registry
+    index_cache = reality_panel._load_reality_panel_observation_index
+
+    def clear() -> None:
+        resolver_cache.cache_clear()
+        registry_clear = getattr(registry_cache, "cache_clear", None)
+        if registry_clear is not None:
+            registry_clear()
+        index_cache.cache_clear()
+
+    clear()
+    yield
+    clear()
+
+
+def _use_synthetic_independent_source(
+    monkeypatch,
+    source_id: str,
+    *,
+    observation_id: str | None = None,
+    rows: Iterable[Mapping[str, object]] = (),
+) -> dict[str, object]:
+    from functools import lru_cache
+
+    from simulator.battery import compilation_tier, migrate, reality_panel
+
+    catalog: dict[str, object] = {}
+    panel_source_ids = {source_id}
+
+    def add_observation(reference: str, observation_source: str) -> None:
+        panel_source_ids.add(observation_source)
+        catalog[reference] = SimpleNamespace(
+            source_id=observation_source,
+            observation_id=reference,
+            experiment_id=f"{observation_source}::experiment::synthetic",
+            locator=None,
+            provenance=None,
+        )
+
+    if observation_id is not None:
+        add_observation(observation_id, source_id)
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        candidate = row.get("candidate_observation")
+        candidate = candidate if isinstance(candidate, Mapping) else {}
+        reference = row.get("reference") or candidate.get("observation_id")
+        observation_source = row.get("source_id") or candidate.get("source_id")
+        if isinstance(reference, str) and isinstance(observation_source, str):
+            add_observation(reference, observation_source)
+    identity_index = reality_panel._observation_source_index(catalog)
+
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: tuple(
+            reality_panel.RealityPanelSource(
+                panel_source,
+                "independent" if panel_source == source_id else "diagnosis-exposed",
+                "synthetic fixture",
+            )
+            for panel_source in sorted(panel_source_ids)
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "_independent_identity_registry",
+        lambda: frozenset({source_id}),
+    )
+
+    @lru_cache(maxsize=1)
+    def synthetic_observation_index(_root, _sources=None):
+        return catalog, identity_index
+
+    monkeypatch.setattr(
+        reality_panel,
+        "_load_reality_panel_observation_index",
+        synthetic_observation_index,
+    )
+    monkeypatch.setattr(
+        compilation_tier, "_load_battery_compilation_comparisons", lambda _root: ()
+    )
+    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    leaderboard_module._cached_default_panel_identity_resolver.cache_clear()
+    return catalog
 
 
 def _row(
@@ -1338,43 +1433,56 @@ def test_identity_resolver_keeps_heldout_source_for_shared_observation_ids() -> 
     assert held_out_rows == (row,)
 
 
-def test_store_point_id_parser_indexes_record_aliases_and_unresolved_counts() -> None:
+def test_store_point_id_parser_indexes_record_aliases_and_unresolved_counts(
+    fresh_default_panel_identity_resolver,
+) -> None:
     from simulator.battery.reality_panel import reality_panel_markdown_lines
     from simulator.battery.stable_ids import (
         AmbiguousSeriesPointId,
         parse_series_point_id,
     )
 
-    parsed = parse_series_point_id(_REAL_PANEL_OBSERVATION_ID)
+    source_id = "synthetic-independent-source"
+    record_id = "synthetic-independent-record"
+    stored_id = (
+        f"{source_id}::{record_id}::T=1400.0:row=10017:h=synthetic-hash"
+    )
+    parsed = parse_series_point_id(stored_id)
     assert isinstance(parsed, AmbiguousSeriesPointId)
     has_expected_catalog_parse = any(
         candidate
         == (
-        _REAL_PANEL_SOURCE,
-        _REAL_PANEL_RECORD_ID,
+        source_id,
+        record_id,
         "1400.0",
         "10017",
-        "60df169fee87",
+        "synthetic-hash",
         )
         for candidate in parsed.candidates
     )
     assert has_expected_catalog_parse
-    from simulator.battery import migrate
-
-    _, _, catalog = migrate.load_migrated_store(
-        leaderboard_module.ROOT, sources=(_REAL_PANEL_SOURCE,)
-    )
+    catalog = {
+        stored_id: SimpleNamespace(
+            source_id=source_id,
+            observation_id=stored_id,
+            experiment_id="synthetic-independent-work::experiment::one",
+            locator=None,
+            provenance=None,
+        )
+    }
     identity_index = _observation_source_index(catalog)
-    resolver = _build_identity_resolver(catalog, identity_index=identity_index)
-    assert resolver.source_ids({"reference": _REAL_PANEL_RECORD_ID}) == (
-        _REAL_PANEL_SOURCE,
+    resolver = _build_identity_resolver(
+        catalog, identity_index=identity_index, registry_check=False
     )
+    assert resolver.source_ids({"reference": record_id}) == (source_id,)
     unresolved = {
         "reference": "opaque-comparison-key-only",
         "key": "opaque-comparison-key-only",
         "numeric": {"value": _MATRIX_RESIDUAL},
     }
-    empty_resolver = _build_identity_resolver({}, identity_index={})
+    empty_resolver = _build_identity_resolver(
+        {}, identity_index={}, registry_check=False
+    )
     assert partition_panel_rows(
         (unresolved,), resolver=empty_resolver, catalog=empty_resolver.observations
     ) == (
@@ -1391,24 +1499,24 @@ def test_store_point_id_parser_indexes_record_aliases_and_unresolved_counts() ->
     assert "opaque-comparison-key-only" not in rendered
 
 
-def test_committed_independent_registry_covers_each_panel_source() -> None:
+def test_committed_independent_registry_covers_each_panel_source(
+    fresh_default_panel_identity_resolver,
+) -> None:
     from simulator.battery.reality_panel import (
         _independent_identity_registry,
+        _load_reality_panel_observation_index,
         load_reality_panel,
     )
-
-    from simulator.battery import migrate
 
     independent_sources = {
         source.source_id
         for source in load_reality_panel()
         if source.exposure_class == "independent"
     }
-    _, _, catalog = migrate.load_migrated_store(
-        leaderboard_module.ROOT, sources=tuple(sorted(independent_sources))
-    )
-    identity_index = _observation_source_index(catalog)
     registry = _independent_identity_registry()
+    _, identity_index = _load_reality_panel_observation_index(
+        leaderboard_module.ROOT, tuple(sorted(independent_sources))
+    )
     covered_sources = {
         source_id
         for identity, source_ids in identity_index.items()
@@ -1454,6 +1562,8 @@ def test_fresh_comparison_bundle_resolves_ambiguous_independent_link(
 
     def load_catalog(_root, *, sources=None):
         loaded_source_sets.append(sources)
+        if sources is not None:
+            return {stored_id: observation}
         return {
             stored_id: observation,
             diagnosis_observation.observation_id: diagnosis_observation,
@@ -1499,7 +1609,7 @@ def test_fresh_comparison_bundle_resolves_ambiguous_independent_link(
 
     assert stored_id in registry
     assert opaque_key in registry
-    assert loaded_source_sets == [(source_id, diagnosis_source)]
+    assert loaded_source_sets == [(source_id,)]
     identity_inputs = reality_panel._build_reality_panel_identity_inputs(
         {stored_id: observation},
         catalog={stored_id: observation},
@@ -1678,9 +1788,8 @@ def test_legacy_typed_refusal_stays_refused_in_count_only_fit_report(
         {
             "comparison_channel": "nasa9_fit:synthetic-engine",
             "quantity": "delta_fG",
-            "status": "refused",
+            "outcome": "refused",
             "refusal_reason": "unsupported",
-            "refusal_detail": {"reason": "fit-unavailable"},
         },
     )
     assert report.counts == (("synthetic-engine", "delta_fG", 1, 0, 1),)
@@ -1689,7 +1798,7 @@ def test_legacy_typed_refusal_stays_refused_in_count_only_fit_report(
             "synthetic-engine",
             "delta_fG",
             "unsupported",
-            '{"reason":"fit-unavailable"}',
+            "{}",
             1,
         ),
     )
@@ -1731,7 +1840,6 @@ def test_count_only_fit_outcome_requires_a_finite_value(monkeypatch) -> None:
             "comparison_channel": "nasa9_fit:synthetic-engine",
             "quantity": "delta_fG",
             "status": "match",
-            "value": None,
         },
         {
             "comparison_key": "opaque-match-with-value",
@@ -1754,18 +1862,18 @@ def test_count_only_fit_outcome_requires_a_finite_value(monkeypatch) -> None:
         {
             "comparison_channel": "nasa9_fit:synthetic-engine",
             "quantity": "delta_fG",
-            "status": "refused",
+            "outcome": "refused",
             "refusal_reason": "not_probed",
         },
         {
             "comparison_channel": "nasa9_fit:synthetic-engine",
             "quantity": "delta_fG",
-            "status": "match",
+            "outcome": "match",
         },
         {
             "comparison_channel": "nasa9_fit:synthetic-engine",
             "quantity": "delta_fG",
-            "status": "refused",
+            "outcome": "refused",
             "refusal_reason": "not_probed",
         },
     )
@@ -2132,19 +2240,18 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
         {
             "comparison_channel": "nasa9_fit:internal-analytical",
             "quantity": "delta_fG",
-            "status": "match",
+            "outcome": "match",
         },
         {
             "comparison_channel": "nasa9_fit:internal-analytical",
             "quantity": "delta_fG",
-            "status": "refused",
+            "outcome": "refused",
             "refusal_reason": RefusalReason.UNSUPPORTED.value,
-            "refusal_detail": {"reason": "fit-unavailable"},
         },
         {
             "comparison_channel": "nasa9_fit:internal-analytical",
             "quantity": "delta_fG",
-            "status": "refused",
+            "outcome": "refused",
             "refusal_reason": RefusalReason.UNSUPPORTED.value,
         },
     )
@@ -2161,17 +2268,18 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     report_only = (battery / "score-report.md").read_text(encoding="utf-8")
     totals_line = "| internal-analytical | delta_fG | 3 | 1 | 2 |"
     refusal_line = (
-        '| internal-analytical | delta_fG | `unsupported` | 1 | `{}` |'
+        '| internal-analytical | delta_fG | `unsupported` | 2 | `{}` |'
     )
     typed_detail_line = (
         '| internal-analytical | delta_fG | `unsupported` | 1 | '
         '`{"reason":"fit-unavailable"}` |'
     )
     assert refusal_line in normal_report
-    assert typed_detail_line in normal_report
+    assert typed_detail_line not in normal_report
     assert refusal_line in report_only
-    assert typed_detail_line in report_only
-    assert totals_line in normal_report and totals_line in report_only
+    assert typed_detail_line not in report_only
+    assert totals_line in normal_report, "normal report omitted aggregate counts"
+    assert totals_line in report_only, "report-only omitted aggregate counts"
     assert not any(
         sentinel in normal_report + report_only + normal_summary
         for sentinel in (refusal_sentinel_label, refusal_sentinel_number)
@@ -2657,12 +2765,133 @@ def test_ambiguous_series_point_id_checks_each_registry_candidate(monkeypatch) -
     empty_registry_resolver = _build_identity_resolver({}, identity_index={})
     assert empty_registry_resolver.source_class(row) == "unresolvable"
     assert partition_panel_rows((row,), resolver=empty_registry_resolver) == (
-        (row,),
         (),
+        (row,),
     )
     assert partition_panel_rows(
         (row,), resolver=empty_registry_resolver, catalog={}
     ) == ((), (row,))
+
+
+def test_full_catalog_keeps_public_rows_and_resolves_ambiguous_points_in_cli(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from simulator.battery import compilation_tier, migrate, reality_panel
+
+    root = tmp_path / "repository"
+    held_out_source = "synthetic-independent-source"
+    public_source = "synthetic-public-source"
+    non_panel_source = "synthetic-non-panel-source"
+    held_out_record = f"{held_out_source}::synthetic-record"
+    public_record = f"{public_source}::synthetic-record"
+    non_panel_id = "synthetic-non-panel-observation"
+
+    def observation(source: str, observation_id: str) -> SimpleNamespace:
+        return SimpleNamespace(
+            source_id=source,
+            observation_id=observation_id,
+            experiment_id=f"{source}::experiment::fixture",
+            locator=None,
+            provenance=None,
+        )
+
+    catalog = {
+        held_out_record: observation(held_out_source, held_out_record),
+        public_record: observation(public_source, public_record),
+        non_panel_id: observation(non_panel_source, non_panel_id),
+    }
+    load_calls = []
+
+    def load_observations(_root, tokens):
+        load_calls.append(tokens)
+        if tokens is None:
+            return catalog
+        assert tokens == (held_out_source,)
+        return {
+            observation_id: record
+            for observation_id, record in catalog.items()
+            if record.source_id == held_out_source
+        }
+
+    monkeypatch.setattr(leaderboard_module, "ROOT", root)
+    monkeypatch.setattr(
+        leaderboard_module,
+        "load_config_bundle",
+        lambda _root: SimpleNamespace(feedstocks={}),
+    )
+    monkeypatch.setattr(migrate, "REPO_ROOT", root)
+    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(migrate, "_load_migrated_observations", load_observations)
+    monkeypatch.setattr(
+        compilation_tier, "_load_battery_compilation_comparisons", lambda _root: ()
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                held_out_source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    cached_resolver = leaderboard_module._cached_default_panel_identity_resolver
+    cached_resolver.cache_clear()
+    reality_panel._independent_identity_registry.cache_clear()
+    reality_panel._load_reality_panel_observation_index.cache_clear()
+    try:
+        held_out_id = f"{held_out_record}::T=1900"
+        public_id = f"{public_record}::T=1900"
+        held_out_row = _row(held_out_source, held_out_id)
+        public_row = _row(public_source, public_id)
+        for row in (held_out_row, public_row):
+            row.pop("source_id")
+            candidate = row["candidate_observation"]
+            assert isinstance(candidate, dict)
+            candidate.pop("source_id")
+        non_panel_row = _row(non_panel_source, non_panel_id)
+        rows = (held_out_row, public_row, non_panel_row)
+
+        result = leaderboard(rows, feedstock="all", level="row", limit=10)
+        assert result["total"] == 2
+        assert {row["observation_id"] for row in result["rows"]} == {
+            public_id,
+            non_panel_id,
+        }
+
+        plain_ledger = tmp_path / "synthetic-residuals.jsonl"
+        plain_ledger.write_text(
+            json.dumps({"kind": "battery_store_stamp", "revision": "fixture"})
+            + "\n"
+            + "".join(json.dumps(row) + "\n" for row in rows),
+            encoding="utf-8",
+        )
+        archive = tmp_path / "synthetic-residuals.tgz"
+        _write_archive(archive, list(rows))
+        for source_path in (plain_ledger, archive):
+            output = tmp_path / f"{source_path.stem}-leaderboard.json"
+            assert main(
+                [
+                    "--archive",
+                    str(source_path),
+                    "--feedstock",
+                    "all",
+                    "--format",
+                    "json",
+                    "--out",
+                    str(output),
+                ]
+            ) == 0
+            payload = json.loads(output.read_text(encoding="utf-8"))
+            assert payload["total"] == 2
+            assert {row["observation_id"] for row in payload["rows"]} == {
+                public_id,
+                non_panel_id,
+            }
+        assert load_calls == [None, (held_out_source,)]
+    finally:
+        cached_resolver.cache_clear()
+        reality_panel._independent_identity_registry.cache_clear()
+        reality_panel._load_reality_panel_observation_index.cache_clear()
 
 
 def test_no_catalog_writer_resolves_legacy_wrapper_through_stable_ids(
@@ -2678,6 +2907,13 @@ def test_no_catalog_writer_resolves_legacy_wrapper_through_stable_ids(
     wrapper = "synthetic-prefix::synthetic-independent-observation::internal-analytical"
     assert wrapper not in {reference}
     assert _identity_interpretations(wrapper) == (reference,)
+    wrapped_point = (
+        "synthetic-prefix::synthetic-independent-source::"
+        "synthetic-independent-record::T=1800::internal-analytical"
+    )
+    assert "synthetic-independent-source::synthetic-independent-record::T=1800" in (
+        _identity_interpretations(wrapped_point)
+    )
     independent_parent = "synthetic-source::synthetic-record"
     independent_point = f"{independent_parent}::T=1800"
     public_parent = "synthetic-public-source::synthetic-record"
@@ -2691,6 +2927,14 @@ def test_no_catalog_writer_resolves_legacy_wrapper_through_stable_ids(
     engine_interpretations = _identity_interpretations(engine_point)
     assert independent_point in engine_interpretations
     assert independent_parent in engine_interpretations
+    residual_key = (
+        f"{independent_point}::p_sat::vapour::internal-analytical"
+    )
+    for key in (
+        residual_key,
+        f"{residual_key}::fo2_mode=shared_ladder",
+    ):
+        assert independent_parent in _identity_interpretations(key)
     monkeypatch.setattr(
         reality_panel,
         "_independent_identity_registry",
@@ -2896,7 +3140,24 @@ def test_fresh_score_entrypoint_classifies_reference_from_full_store_catalog(
 def test_direct_writer_requires_catalog_for_unresolved_rows_but_always_hides_heldout(
     tmp_path: Path, monkeypatch
 ) -> None:
-    work = F.work(_REAL_PANEL_SOURCE)
+    from simulator.battery import reality_panel
+
+    source = "synthetic-independent-source"
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "_independent_identity_registry",
+        lambda: frozenset({source}),
+    )
+    work = F.work(source)
     experiment = F.tabulation_experiment(work_id=work.work_id)
     candidate = F.observation(
         "fixture-heldout-candidate",
@@ -2904,7 +3165,7 @@ def test_direct_writer_requires_catalog_for_unresolved_rows_but_always_hides_hel
         F.o2_identity(),
         Decimal("1"),
         evidence=EvidenceClass.MODEL_DERIVED,
-        source_id=_REAL_PANEL_SOURCE,
+        source_id=source,
     )
     heldout = F.residual(
         key="opaque-heldout-candidate-key",
@@ -3134,6 +3395,11 @@ def test_committed_public_pin_keys_have_explicit_unresolved_reasons(
     tmp_path: Path, monkeypatch, capsys
 ) -> None:
     from scripts import check_compilation_pin_sidecar as checker
+    from simulator.battery import reality_panel
+
+    monkeypatch.setattr(
+        reality_panel, "_independent_identity_registry", lambda: frozenset()
+    )
 
     loaded = load_pins()
     records = loaded["pin_band_records"]
@@ -3275,9 +3541,25 @@ def test_checker_counts_unbanded_public_pin_comparison_by_reason(
     tmp_path: Path, monkeypatch, capsys
 ) -> None:
     from scripts import check_compilation_pin_sidecar as checker
+    from simulator.battery import reality_panel
 
+    monkeypatch.setattr(
+        reality_panel, "_independent_identity_registry", lambda: frozenset()
+    )
+
+    reference = "synthetic-public-observation"
+    source = "synthetic-public-source"
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                source, "diagnosis-exposed", "synthetic fixture"
+            ),
+        ),
+    )
     pin_key = (
-        "opaque-public-residual::delta_fG::thermochemistry::"
+        f"{reference}::delta_fG::thermochemistry::"
         f"{PinChannel.INTERNAL_ANALYTICAL.value}"
     )
     pin = PinBandRecord(
@@ -3289,14 +3571,22 @@ def test_checker_counts_unbanded_public_pin_comparison_by_reason(
     )
     residual = {
         "key": pin_key,
-        "reference": "Al-096",
+        "reference": reference,
         "status": ResidualStatus.MATCH.value,
         "numeric": {"value": "0.25"},
         "candidate_request": {
             "quantity": "delta_fG",
-            "engine": "internal-analytical",
+            "engine": Engine.INTERNAL_ANALYTICAL.value,
         },
     }
+    observation = SimpleNamespace(
+        source_id=source,
+        observation_id=reference,
+        experiment_id="synthetic-public-work::experiment::one",
+        locator=None,
+        provenance=None,
+    )
+    catalog = {reference: observation}
     residuals = tmp_path / "residuals.jsonl"
     residuals.write_text(json.dumps(residual) + "\n", encoding="utf-8")
     sidecar = tmp_path / "compilation-comparisons.jsonl"
@@ -3310,7 +3600,7 @@ def test_checker_counts_unbanded_public_pin_comparison_by_reason(
     monkeypatch.setattr(
         checker,
         "_load_reality_panel_observation_index",
-        lambda _root: ({}, {}),
+        lambda _root: (catalog, _observation_source_index(catalog)),
     )
 
     assert checker.main(
@@ -3327,7 +3617,6 @@ def test_checker_counts_unbanded_public_pin_comparison_by_reason(
     assert "pins_total=1" in output
     assert "unmatched=1 unbanded=1" in output
     assert '"unbanded_comparison": 1' in output
-
 
 def test_pin_comparison_details_require_public_resolution_without_catalog(
     monkeypatch,
@@ -3423,6 +3712,66 @@ def test_temperature_compilation_pin_alias_resolves_through_catalog_record(
     )
 
     assert resolver.source_class(pin) == "public"
+
+
+def test_held_out_temperature_pin_checks_residual_head_after_public_locator(
+    monkeypatch,
+) -> None:
+    from simulator.battery import reality_panel
+    from simulator.battery.pins import _pin_reference_identities
+    from simulator.battery.score_report import _pin_failure_report_lines
+
+    held_out_source = "synthetic-independent-source"
+    held_out_head = f"{held_out_source}::synthetic-record::T=1900"
+    public_source = "synthetic-public-source"
+    public_id = "synthetic-public-observation"
+    observations = {
+        public_id: SimpleNamespace(
+            source_id=public_source,
+            observation_id=public_id,
+            experiment_id="synthetic-public-work::experiment::one",
+            locator=SimpleNamespace(record="synthetic-record"),
+            provenance=None,
+        )
+    }
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                held_out_source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "_independent_identity_registry",
+        lambda: frozenset({held_out_head}),
+    )
+    pin = PinBandRecord(
+        key=f"{held_out_head}::p_sat::vapour::internal-analytical",
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="synthetic held-out residual head",
+        centre=Decimal("0.25"),
+        pin_band_value=Decimal("0.05"),
+    )
+    identities = _pin_reference_identities(pin)
+    assert held_out_head in identities
+    assert "synthetic-record" in identities
+    resolver = _build_identity_resolver(
+        observations, identity_index=_observation_source_index(observations)
+    )
+
+    assert resolver.source_class(pin) == "held-out"
+    failures = pin_failures(
+        (), (pin,), resolver=resolver, observations=observations, catalog=observations
+    )
+    report = "\n".join(_pin_failure_report_lines(failures))
+    assert "held_out_panel_pin" in report
+    assert all(
+        sentinel not in report
+        for sentinel in (pin.key, "0.25", "0.05", "synthetic-record")
+    )
 
 
 def test_pin_failure_details_require_public_pin_and_live_row(
@@ -3541,6 +3890,96 @@ def test_pin_failure_details_require_public_pin_and_live_row(
     )
 
 
+def test_pin_failure_paths_withhold_details_when_live_alias_is_unresolved() -> None:
+    from simulator.battery import reality_panel
+    from simulator.battery.score_report import _pin_failure_report_lines
+
+    public_reference = "synthetic-public-reference"
+    unknown_alias = "synthetic-unknown-live-alias"
+    residual_pin = PinBandRecord(
+        key=f"{public_reference}::delta_fG::vapour::internal-analytical",
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="synthetic live-row privacy case",
+        centre=Decimal("0.25"),
+        pin_band_value=Decimal("0.05"),
+    )
+    residual = {
+        "key": residual_pin.key,
+        "reference": public_reference,
+        "status": "match",
+        "numeric": {"value": "0.90"},
+        "unknown_alias": unknown_alias,
+    }
+    comparison_pin = PinBandRecord(
+        key=f"{public_reference}::delta_fG::thermochemistry::nasa_cea_9",
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="synthetic comparison privacy case",
+        centre=Decimal("0.25"),
+        pin_band_value=Decimal("0.05"),
+    )
+    comparison = {
+        "reference_id": public_reference,
+        "quantity": "delta_fG",
+        "comparison_channel": "nasa_cea_9",
+        "comparison_key": comparison_pin.key,
+        "status": "match",
+        "value": "0.90",
+        "band": "0.05",
+        "unknown_alias": unknown_alias,
+    }
+
+    class Resolver:
+        exposures = {}
+        comparison_sources = {}
+        observations = {}
+
+        def resolve(self, row):
+            if isinstance(row, dict) and row.get("unknown_alias") == unknown_alias:
+                return reality_panel._IdentityResolution("unresolvable", (), "")
+            return reality_panel._IdentityResolution(
+                "public", ("synthetic-public-source",), "synthetic-public-source"
+            )
+
+        def source_class(self, row):
+            return self.resolve(row).source_class
+
+    residual_failures = pin_failures(
+        (residual,), (residual_pin,), resolver=Resolver()
+    )
+    comparison_details: list[dict[str, str]] = []
+    comparison_failures = pin_failures(
+        (),
+        (comparison_pin,),
+        compilation_comparisons=(comparison,),
+        resolver=Resolver(),
+        comparisons=comparison_details,
+    )
+
+    assert {
+        row["reason"]: row.get("unattributed_unmatched_count")
+        for row in residual_failures
+    } == {"outside_pin_band": 1}
+    assert {
+        row["reason"]: row.get("unattributed_unmatched_count")
+        for row in comparison_failures
+    } == {"outside_pin_band": 1, "unresolved_pin_comparison": 1}
+    assert comparison_details == []
+    for failures in (residual_failures, comparison_failures):
+        report = "\n".join(_pin_failure_report_lines(failures))
+        assert all(
+            sentinel not in report
+            for sentinel in (
+                residual_pin.key,
+                comparison_pin.key,
+                public_reference,
+                unknown_alias,
+                "0.25",
+                "0.05",
+                "0.90",
+            )
+        )
+
+
 def test_no_catalog_unresolvable_pin_failure_is_counted_without_details(
     monkeypatch,
 ) -> None:
@@ -3614,9 +4053,22 @@ def test_no_catalog_unresolvable_pin_failure_is_counted_without_details(
 def test_row_json_mismatch_without_heldout_rows_emits_no_panel(
     tmp_path: Path,
 ) -> None:
-    source = "kems-023-demaria-1973"
-    public = _row("public-source", "public-slice")
-    held_out = _row(source, f"{source}::complete-ledger-heldout")
+    public_source = "synthetic-public-source"
+    public_id = "synthetic-public-observation"
+    public = _row(public_source, public_id)
+    held_out = _row(
+        "synthetic-independent-source",
+        "synthetic-independent-observation",
+    )
+    observations = {
+        public_id: SimpleNamespace(
+            source_id=public_source,
+            observation_id=public_id,
+            experiment_id="synthetic-public-work::experiment::one",
+            locator=None,
+            provenance=None,
+        )
+    }
     ledger = tmp_path / "residuals.jsonl"
     ledger.write_text(
         "".join(json.dumps(row, sort_keys=True) + "\n" for row in (public, held_out)),
@@ -3629,18 +4081,36 @@ def test_row_json_mismatch_without_heldout_rows_emits_no_panel(
     )
 
     assert decide_reality_panel(
-        (public,), observations={}, sidecar_path=sidecar
+        (public,), observations=observations, sidecar_path=sidecar
     ) is None
 
 
 def test_payload_markdown_and_summary_use_the_verified_panel_sidecar(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch
 ) -> None:
-    source = "kems-023-demaria-1973"
+    from simulator.battery import reality_panel
+
+    source = "synthetic-independent-source"
     rows = [
         _row(source, f"{source}::payload-writer-{index}", value=f"0.{index}")
         for index in range(1, 4)
     ]
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "_independent_identity_registry",
+        lambda: frozenset(
+            {source, *(row["reference"] for row in rows)}
+        ),
+    )
     battery = tmp_path / "data" / "battery"
     battery.mkdir(parents=True)
     ledger = battery / "residuals.jsonl"
@@ -3676,35 +4146,80 @@ def test_payload_markdown_and_summary_use_the_verified_panel_sidecar(
 
 
 def test_leaderboard_source_uses_candidate_attribution_not_panel_identity() -> None:
-    row = _row("candidate-source", "reference-source::stored-observation")
+    candidate_id = "synthetic-candidate-source::synthetic-candidate-observation"
+    reference_id = "synthetic-reference-source::synthetic-stored-observation"
+    row = _row("synthetic-candidate-source", reference_id)
     row.pop("source_id")
     row.pop("reference")
-    row["observation_id"] = "reference-source::stored-observation"
+    row["observation_id"] = reference_id
     candidate = row["candidate_observation"]
     candidate.pop("source_id")
-    candidate["observation_id"] = "candidate-source::candidate-observation"
-
-    result = leaderboard([row], feedstock="all", level="row", limit=10)
-
-    # Public rows keep the green leaderboard label derived from the candidate id.
-    assert result["rows"][0]["source"] == "candidate-source"
+    candidate["observation_id"] = candidate_id
+    observations = {
+        reference_id: SimpleNamespace(
+            source_id="synthetic-reference-source",
+            observation_id=reference_id,
+            experiment_id="synthetic-reference-experiment",
+            locator=None,
+            provenance=None,
+        ),
+        candidate_id: SimpleNamespace(
+            source_id="synthetic-candidate-source",
+            observation_id=candidate_id,
+            experiment_id="synthetic-candidate-experiment",
+            locator=None,
+            provenance=None,
+        ),
+    }
+    result = leaderboard(
+        [row],
+        feedstock="all",
+        level="row",
+        limit=10,
+        catalog=observations,
+    )
+    assert result["rows"][0]["source"] == "synthetic-candidate-source"
+    assert "synthetic-reference-source" not in json.dumps(result)
     assert "reality_panels" not in result
 
 
+
 def test_leaderboard_source_prefers_explicit_candidate_attribution() -> None:
-    row = _row("row-supplied-source", "reference-source::stored-observation")
-    row["candidate_observation"]["source_id"] = "candidate-explicit-source"
+    candidate_source = "synthetic-candidate-source"
+    reference_source = "synthetic-reference-source"
+    row = _row(reference_source, "synthetic-reference-observation")
+    row["candidate_observation"]["source_id"] = candidate_source
+    candidate_id = "synthetic-candidate-observation"
+    row["candidate_observation"]["observation_id"] = candidate_id
+    reference_id = row["reference"]
+    catalog = {
+        candidate_id: SimpleNamespace(
+            source_id=candidate_source,
+            observation_id=candidate_id,
+            experiment_id="synthetic-candidate-work::experiment::one",
+            locator=None,
+            provenance=None,
+        ),
+        reference_id: SimpleNamespace(
+            source_id=reference_source,
+            observation_id=reference_id,
+            experiment_id="synthetic-reference-work::experiment::one",
+            locator=None,
+            provenance=None,
+        ),
+    }
 
-    result = leaderboard([row], feedstock="all", level="row", limit=10)
+    result = leaderboard(
+        [row], feedstock="all", level="row", limit=10, catalog=catalog
+    )
 
-    assert result["rows"][0]["source"] == "candidate-explicit-source"
-
+    assert result["rows"][0]["source"] == candidate_source
 
 def test_manifest_source_label_alone_is_not_catalog_identity(monkeypatch) -> None:
     from simulator.battery import reality_panel
 
     diagnosis_source = "diagnosis-exposed-manifest-source"
-    independent_source = "kems-023-demaria-1973"
+    independent_source = "synthetic-independent-source"
     monkeypatch.setattr(
         reality_panel,
         "_independent_identity_registry",
@@ -3768,7 +4283,23 @@ def test_unresolved_carried_identity_restricts_a_public_sibling(monkeypatch) -> 
 def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
     tmp_path: Path, monkeypatch
 ) -> None:
-    source = "kems-023-demaria-1973"
+    from simulator.battery import reality_panel
+
+    source = "synthetic-independent-source"
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "_independent_identity_registry",
+        lambda: frozenset({source}),
+    )
     rows = []
     for index in range(1, 5):
         row = _row(source, f"{source}::scorer-filter-{index}", value=f"0.{index}")
@@ -3893,7 +4424,22 @@ def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
 def test_complete_engine_subset_publishes_panel_locally_and_with_studio_flag(
     tmp_path: Path, monkeypatch
 ) -> None:
-    source = "kems-023-demaria-1973"
+    from simulator.battery import reality_panel
+    source = "synthetic-independent-source"
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "_independent_identity_registry",
+        lambda: frozenset({source}),
+    )
     rows = [
         _row(source, f"{source}::engine-subset-{index}", value=f"0.{index}")
         for index in range(1, 4)
@@ -4015,7 +4561,22 @@ def test_complete_engine_subset_publishes_panel_locally_and_with_studio_flag(
 def test_typed_score_store_slices_cannot_reuse_full_ledger_panel(
     tmp_path: Path, monkeypatch
 ) -> None:
-    source = "kems-023-demaria-1973"
+    from simulator.battery import reality_panel
+    source = "synthetic-independent-source"
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "_independent_identity_registry",
+        lambda: frozenset({source}),
+    )
     work = F.work()
     experiment = F.tabulation_experiment(work_id=work.work_id)
     observations = tuple(
@@ -4114,7 +4675,8 @@ def test_typed_score_store_slices_cannot_reuse_full_ledger_panel(
 def test_legacy_leaderboard_and_report_only_slices_omit_panel_without_sidecar(
     tmp_path: Path, monkeypatch
 ) -> None:
-    source = "kems-023-demaria-1973"
+    source = "synthetic-independent-source"
+    _use_synthetic_independent_source(monkeypatch, source)
     sentinel_values = (
         "-0.123456789",
         "0.234567891",
@@ -4319,7 +4881,18 @@ def test_recovery_before_heldout_result_omits_three_contributor_panel(
 def test_panel_sidecar_is_rejected_when_its_ledger_digest_does_not_match(
     tmp_path: Path, monkeypatch
 ) -> None:
-    source = "kems-023-demaria-1973"
+    from simulator.battery import reality_panel
+    source = "synthetic-independent-source"
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (reality_panel.RealityPanelSource(source, "independent", "synthetic fixture"),),
+    )
+    monkeypatch.setattr(
+        reality_panel, "_independent_identity_registry", lambda: frozenset({source})
+    )
+    resolver = reality_panel._build_identity_resolver({}, identity_index={})
+    monkeypatch.setattr(leaderboard_module, "_default_panel_identity_resolver", lambda **_kwargs: resolver)
     stamp_a = {
         "kind": "battery_store_stamp",
         "revision": "engine-a",
@@ -4466,8 +5039,11 @@ def test_panel_sidecar_is_rejected_when_its_ledger_digest_does_not_match(
     }
 
 
-def test_single_independent_proxy_is_absent_from_every_leaderboard_output() -> None:
-    source = "kems-023-demaria-1973"
+def test_single_independent_proxy_is_absent_from_every_leaderboard_output(
+    monkeypatch, fresh_default_panel_identity_resolver
+) -> None:
+    source = "synthetic-independent-source"
+    _use_synthetic_independent_source(monkeypatch, source)
     proxy = _row(source, f"{source}::synthetic-independent-proxy", value="-0.54321")
     proxy["notices"] = [
         {
@@ -4500,9 +5076,14 @@ def test_single_independent_proxy_is_absent_from_every_leaderboard_output() -> N
     assert "reality_panels" not in ranked_csv
 
 
-def test_leaderboard_uses_candidate_request_for_held_out_source_attribution() -> None:
-    source = "kems-023-demaria-1973"
-    observation_id = next(iter(_matrix_observations()))
+def test_leaderboard_uses_candidate_request_for_held_out_source_attribution(
+    monkeypatch,
+) -> None:
+    source = "synthetic-independent-source"
+    observation_id = "synthetic-independent-observation"
+    _use_synthetic_independent_source(
+        monkeypatch, source, observation_id=observation_id
+    )
     row = _row(source, observation_id, value="-0.54321")
     row.pop("source_id")
     row.pop("candidate_observation")
@@ -4521,8 +5102,11 @@ def test_leaderboard_uses_candidate_request_for_held_out_source_attribution() ->
     }
 
 
-def test_archive_without_sidecar_has_no_panel_csv(tmp_path: Path) -> None:
-    source = "kems-023-demaria-1973"
+def test_archive_without_sidecar_has_no_panel_csv(
+    tmp_path: Path, monkeypatch
+) -> None:
+    source = "synthetic-independent-source"
+    _use_synthetic_independent_source(monkeypatch, source)
     row = _row(source, f"{source}::synthetic-independent-proxy", value="-0.54321")
     residuals = tmp_path / "residuals.jsonl"
     residuals.write_text(
@@ -4589,9 +5173,10 @@ def test_archive_without_sidecar_has_no_panel_csv(tmp_path: Path) -> None:
 
 
 def test_archive_ignores_sibling_panel_sidecar_without_embedded_member(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch
 ) -> None:
-    source = "kems-023-demaria-1973"
+    source = "synthetic-independent-source"
+    _use_synthetic_independent_source(monkeypatch, source)
     row = _row(source, f"{source}::synthetic-independent-proxy", value="-0.54321")
     residuals = tmp_path / "residuals.jsonl"
     residuals.write_text(
@@ -4638,12 +5223,25 @@ def test_archive_ignores_sibling_panel_sidecar_without_embedded_member(
 
 
 def test_leaderboard_validates_panel_against_the_ranked_ledger_read_once(
-    tmp_path: Path, monkeypatch, capsys
+    tmp_path: Path,
+    monkeypatch,
+    capsys,
 ) -> None:
+    from simulator.battery import reality_panel
+    source_id = "synthetic-independent-source"
+    monkeypatch.setattr(
+        reality_panel, "load_reality_panel",
+        lambda: (reality_panel.RealityPanelSource(source_id, "independent", "synthetic fixture"),),
+    )
+    monkeypatch.setattr(
+        reality_panel, "_independent_identity_registry", lambda: frozenset({source_id})
+    )
+    resolver = reality_panel._build_identity_resolver({}, identity_index={})
+    monkeypatch.setattr(leaderboard_module, "_default_panel_identity_resolver", lambda **_kwargs: resolver)
     battery = tmp_path / "data" / "battery"
     battery.mkdir(parents=True)
     ledger = battery / "residuals.jsonl"
-    row = _row("public-source", "single-ledger-read")
+    row = _row(source_id, "synthetic-observation")
     ledger.write_text(json.dumps(row, sort_keys=True) + "\n", encoding="utf-8")
     panel = {
         "panel_id": "reality-panel-v1",
@@ -4672,8 +5270,25 @@ def test_leaderboard_validates_panel_against_the_ranked_ledger_read_once(
     assert output["reality_panels"] == panel
 
 
-def test_two_independent_rows_suppress_singleton_unflagged_rms() -> None:
-    source = "kems-023-demaria-1973"
+def test_two_independent_rows_suppress_singleton_unflagged_rms(monkeypatch) -> None:
+    from simulator.battery import reality_panel
+
+    source = "synthetic-independent-source"
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "_independent_identity_registry",
+        lambda: frozenset({source}),
+    )
+    resolver = reality_panel._build_identity_resolver({}, identity_index={})
     flagged = _row(source, f"{source}::synthetic-flagged", value="-0.9")
     flagged["notices"] = [
         {
@@ -4683,10 +5298,14 @@ def test_two_independent_rows_suppress_singleton_unflagged_rms() -> None:
     ]
     unflagged = _row(source, f"{source}::synthetic-unflagged", value="0.2")
     result, _omitted = _leaderboard_with_panel_report(
-        [flagged, unflagged], feedstock="all", level="group", limit=10
+        [flagged, unflagged],
+        feedstock="all",
+        level="group",
+        limit=10,
+        resolver=resolver,
     )
     panel = reality_panel_report_payloads(
-        [flagged, unflagged], observations={}, engines=()
+        [flagged, unflagged], observations={}, resolver=resolver, engines=()
     )
 
     assert panel is not None
@@ -4761,7 +5380,9 @@ def test_leaderboard_reads_scorer_panel_from_verified_sidecar(
 ) -> None:
     from simulator.battery import reality_panel
 
-    source = "kems-023-demaria-1973"
+    source = "synthetic-independent-source"
+
+    _use_synthetic_independent_source(monkeypatch, source)
     monkeypatch.setattr(
         reality_panel, "_independent_identity_registry", lambda: frozenset({source})
     )
@@ -4877,14 +5498,14 @@ def test_headline_contributor_validation_runs_only_for_panel_aggregates(
 
 
 def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_values(
-    tmp_path: Path, monkeypatch, capsys
+    tmp_path: Path,
+    monkeypatch,
+    capsys,
+    fresh_default_panel_identity_resolver,
 ) -> None:
     from simulator.battery import reality_panel
 
-    source = "kems-023-demaria-1973"
-    monkeypatch.setattr(
-        reality_panel, "_independent_identity_registry", lambda: frozenset({source})
-    )
+    source = "synthetic-independent-source"
     residual_values = ("0.123456789", "-0.456789123", "0.987654321")
     predictions = ("1234567.89", "2345678.91", "3456789.12")
     rows = []
@@ -4908,6 +5529,7 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
         _row("public-source", "public-page-row-1", value="0.01"),
         _row("public-source", "public-page-row-2", value="0.02"),
     ]
+    _use_synthetic_independent_source(monkeypatch, source, rows=page_rows)
     page_n = leaderboard(page_rows, feedstock="all", level="row", limit=1)
     page_n_plus_one = leaderboard(
         page_rows, feedstock="all", level="row", limit=2
@@ -5300,20 +5922,24 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     assert load_reality_panel_report(sidecar_path) is None
 
 
-def test_real_pin_catalog_excludes_held_out_pin_from_both_scorer_paths(
-    tmp_path: Path, monkeypatch, capsys
+def test_synthetic_pin_catalog_excludes_independent_pin_from_both_scorer_paths(
+    tmp_path: Path, monkeypatch, capsys, fresh_default_panel_identity_resolver
 ) -> None:
-    source = "kems-023-demaria-1973"
-    hidden_key = "opaque-legacy-pin-key"
-    hidden_alias = (
-        f"{source}::HELDOUT_PIN_SENTINEL::p_sat::vapour::internal-analytical"
+    from simulator.battery import reality_panel
+    source = "synthetic-independent-source"
+    hidden_key = "synthetic-independent-pin-key"
+    hidden_alias = "synthetic-independent-pin-alias"
+    hidden_short_key = "synthetic-independent-short-pin-key"
+    public_key = "synthetic-public-observation"
+    monkeypatch.setattr(
+        reality_panel,
+        "_independent_identity_registry",
+        lambda: frozenset({source, hidden_key, hidden_alias, hidden_short_key}),
     )
-    hidden_short_key = f"{source}::internal-analytical"
-    public_key = "public-source::PUBLIC_PIN_SENTINEL::p_sat::vapour::internal-analytical"
-    hidden_centre = "876543.210987"
-    hidden_band = "0.271828"
-    hidden_short_centre = "765432.109876"
-    hidden_short_band = "0.314159"
+    hidden_centre = "901.25"
+    hidden_band = "0.007"
+    hidden_short_centre = "902.5"
+    hidden_short_band = "0.10"
     stamp = {
         "kind": "battery_store_stamp",
         "revision": "fixture",
@@ -5472,30 +6098,30 @@ def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
 ) -> None:
     from scripts import check_compilation_pin_sidecar as checker
 
-    source = "kems-023-demaria-1973"
-    observations, identity_index = _load_reality_panel_observation_index(
-        checker.ROOT, sources=(_REAL_PANEL_SOURCE,)
+    source = "synthetic-independent-source"
+    reference = f"{source}::synthetic-record"
+    observations = _use_synthetic_independent_source(
+        monkeypatch, source, observation_id=reference
     )
-    reference = next(iter(_matrix_observations(observations)))
-    assert observations[reference].source_id == source
+    identity_index = _observation_source_index(observations)
     monkeypatch.setattr(
         checker,
         "_load_reality_panel_observation_index",
         lambda _root: (observations, identity_index),
     )
-    pin_key = "LEGACY_OPAQUE_COMPILATION_PIN_SENTINEL::nasa_cea_9"
-    centre = "876543.210987"
-    band = "0.271828"
-    live = "765432.109876"
+    pin_key = reference
+    centre = "123.456"
+    band = "0.271"
+    live = "123.9"
     record = PinBandRecord(
         key=pin_key,
         expected_outcome="match",
         evidence="synthetic held-out pin test",
         centre=Decimal(centre),
         metric_operation=MetricOperation.ABSOLUTE.value,
-        metric_unit="kJ_per_declared_mol_basis",
+        metric_unit="synthetic-unit",
         pin_band_value=Decimal(band),
-        pin_band_unit="kJ_per_declared_mol_basis",
+        pin_band_unit="synthetic-unit",
     )
     comparison = {
         "reference_id": reference,
@@ -5516,33 +6142,22 @@ def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
     )
     direct_output = json.dumps({"failures": failures, "comparisons": comparisons})
     assert failures == [
-        {
-            "reason": "held_out_panel_pin",
-            "unattributed_unmatched_count": 1,
-        }
+        {"reason": "held_out_panel_pin", "unattributed_unmatched_count": 1}
     ]
     assert comparisons == []
     for sentinel in (pin_key, centre, band, live):
         assert sentinel not in direct_output
 
     residuals = tmp_path / "residuals.jsonl"
-    residuals.write_text("{}\n", encoding="utf-8")
+    residuals.write_text("", encoding="utf-8")
     sidecar = tmp_path / "compilation-comparisons.jsonl"
     sidecar.write_text(json.dumps(comparison) + "\n", encoding="utf-8")
-    pins_path = tmp_path / "pins.yaml"
+    pins_path = tmp_path / "pins.json"
     pins_path.write_text(
-        json.dumps({"pin_band_records": [pin_to_plain(record)]}),
-        encoding="utf-8",
+        json.dumps({"pin_band_records": [pin_to_plain(record)]}), encoding="utf-8"
     )
     assert checker.main(
-        [
-            "--residuals",
-            str(residuals),
-            "--sidecar",
-            str(sidecar),
-            "--pins",
-            str(pins_path),
-        ]
+        ["--residuals", str(residuals), "--sidecar", str(sidecar), "--pins", str(pins_path)]
     ) == 0
     script_output = capsys.readouterr().out
     assert "pins_total=1" in script_output
@@ -5551,6 +6166,7 @@ def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
     assert "unmatched=0" in script_output
     for sentinel in (pin_key, centre, band, live):
         assert sentinel not in script_output
+
 
 
 def test_most_restrictive_pin_identity_hides_heldout_key_everywhere(
@@ -5668,11 +6284,17 @@ def test_most_restrictive_pin_identity_hides_heldout_key_everywhere(
 
 
 def test_reality_panel_sentinel_is_absent_from_every_report_path(
-    tmp_path: Path, monkeypatch, capsys
+    tmp_path: Path,
+    monkeypatch,
+    capsys,
 ) -> None:
-    source = "kems-023-demaria-1973"
+    source = "synthetic-independent-source"
+    observation_id = f"{source}::synthetic-observation"
+    _use_synthetic_independent_source(
+        monkeypatch, source, observation_id=observation_id
+    )
     sentinel_key = (
-        f"{_REAL_PANEL_OBSERVATION_ID}::delta_fG::vapour::"
+        f"{observation_id}::delta_fG::vapour::"
         "internal-analytical"
     )
     live_sentinel = "987654.321"
@@ -5723,7 +6345,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     work = F.work(source)
     experiment = F.tabulation_experiment(work_id=work.work_id)
     observation = F.observation(
-        _REAL_PANEL_OBSERVATION_ID,
+        observation_id,
         experiment.experiment_id,
         F.psat_identity("Na", T_K=Decimal("1800")),
         Decimal(live_sentinel),
@@ -5732,7 +6354,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     context = ScoreContext(
         {work.work_id: work},
         {experiment.experiment_id: experiment},
-        {_REAL_PANEL_OBSERVATION_ID: observation},
+        {observation_id: observation},
         hostname="sentinel-test",
         root=tmp_path,
     )
@@ -5817,7 +6439,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     typed_holdout = replace(
         F.residual(
             key=sentinel_key,
-            reference=_REAL_PANEL_OBSERVATION_ID,
+            reference=observation_id,
             status=ResidualStatus.MATCH,
             rail=Rail.VAPOUR,
             score_eligible=True,
@@ -6148,8 +6770,8 @@ def test_default_panel_resolver_reuses_the_comparison_bundle(
     from simulator.battery import compilation_tier, migrate, pins, reality_panel
 
     source_id = "synthetic-independent-source"
-    observation_id = "synthetic-independent-observation"
-    comparison_key = "synthetic-sidecar-alias"
+    observation_id = f"{source_id}::synthetic-record::T=1900"
+    comparison_key = "synthetic-sidecar-alias-first"
     observation = SimpleNamespace(
         source_id=source_id,
         observation_id=observation_id,
@@ -6157,7 +6779,6 @@ def test_default_panel_resolver_reuses_the_comparison_bundle(
         locator=None,
         provenance=None,
     )
-    comparison = {"reference_id": observation_id, "comparison_key": comparison_key}
     calls = {
         "observation_loads": 0,
         "identity_index_builds": 0,
@@ -6167,6 +6788,15 @@ def test_default_panel_resolver_reuses_the_comparison_bundle(
         "pin_catalog_loads": 0,
     }
     requested_source_sets = []
+    sidecar = tmp_path / "data" / "battery" / "compilation-comparisons.jsonl"
+    sidecar.parent.mkdir(parents=True)
+    sidecar.write_text(
+        json.dumps(
+            {"reference_id": observation_id, "comparison_key": comparison_key}
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     cached_resolver = leaderboard_module._cached_default_panel_identity_resolver
     registry_builder = reality_panel._independent_identity_registry
     cached_index = reality_panel._load_reality_panel_observation_index
@@ -6212,12 +6842,14 @@ def test_default_panel_resolver_reuses_the_comparison_bundle(
         reality_panel, "_observation_source_index", counted_source_index
     )
 
-    def load_comparisons(_root):
+    parse_comparisons = compilation_tier._iter_compilation_comparisons_jsonl
+
+    def count_comparison_pass(lines):
         calls["comparison_passes"] += 1
-        return (comparison,)
+        yield from parse_comparisons(lines)
 
     monkeypatch.setattr(
-        compilation_tier, "_load_battery_compilation_comparisons", load_comparisons
+        compilation_tier, "_iter_compilation_comparisons_jsonl", count_comparison_pass
     )
     load_pin_catalog = pins.load_pins
 
@@ -6231,6 +6863,7 @@ def test_default_panel_resolver_reuses_the_comparison_bundle(
         calls["registry_builds"] += 1
         return registry_builder()
 
+    counted_registry.cache_clear = registry_builder.cache_clear
     monkeypatch.setattr(
         reality_panel, "_independent_identity_registry", counted_registry
     )
@@ -6252,13 +6885,39 @@ def test_default_panel_resolver_reuses_the_comparison_bundle(
         assert all("total" in result for result in results)
         resolver = leaderboard_module._default_panel_identity_resolver()
         assert comparison_key in resolver.independent_identities
-        assert requested_source_sets == [(source_id,)]
+        assert requested_source_sets == [None, (source_id,)]
         assert calls == {
-            "observation_loads": 1,
-            "identity_index_builds": 1,
+            "observation_loads": 2,
+            "identity_index_builds": 2,
             "registry_builds": 1,
-            "comparison_passes": 2,
+            "comparison_passes": 1,
             "resolvers": 1,
+            "pin_catalog_loads": 0,
+        }
+        comparison_key = "synthetic-sidecar-alias-replaced"
+        sidecar.write_text(
+            json.dumps(
+                {"reference_id": observation_id, "comparison_key": comparison_key}
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        replacement = leaderboard_module._default_panel_identity_resolver()
+        assert replacement is not resolver
+        assert comparison_key in replacement.independent_identities
+        assert "synthetic-sidecar-alias-first" not in replacement.independent_identities
+        assert requested_source_sets == [
+            None,
+            (source_id,),
+            None,
+            (source_id,),
+        ]
+        assert calls == {
+            "observation_loads": 4,
+            "identity_index_builds": 4,
+            "registry_builds": 2,
+            "comparison_passes": 2,
+            "resolvers": 2,
             "pin_catalog_loads": 0,
         }
     finally:

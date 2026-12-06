@@ -257,9 +257,17 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": True,
         "how": 'Scorer cache access path over the mapping owned by score_run. Hashimoto, Knudsen, and Sossi cache readers call accept_stored_memo before returning rows.',
     },
+    'lru:simulator/battery/compilation_tier.py:_cached_compilation_comparison_rows': {
+        "path": 'simulator/battery/compilation_tier.py',
+        "line": 4731,
+        "kind": 'lru',
+        "name": '_cached_compilation_comparison_rows',
+        "carries_disclosure": False,
+        "how": 'Caches decoded compilation comparison rows by file signature for report-only and panel identity consumers. It stores no evaluated vapour-law values.',
+    },
     'lru:simulator/battery/reality_panel.py:_load_reality_panel_observation_index': {
         "path": 'simulator/battery/reality_panel.py',
-        "line": 562,
+        "line": 571,
         "kind": 'lru',
         "name": '_load_reality_panel_observation_index',
         "carries_disclosure": False,
@@ -267,7 +275,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/reality_panel.py:_independent_identity_registry': {
         "path": 'simulator/battery/reality_panel.py',
-        "line": 500,
+        "line": 506,
         "kind": 'lru',
         "name": '_independent_identity_registry',
         "carries_disclosure": False,
@@ -275,7 +283,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/leaderboard.py:_cached_default_panel_identity_resolver': {
         "path": 'simulator/battery/leaderboard.py',
-        "line": 74,
+        "line": 104,
         "kind": 'lru',
         "name": '_cached_default_panel_identity_resolver',
         "carries_disclosure": False,
@@ -339,7 +347,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/compilation_tier.py:fit_evaluation_cache': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 4957,
+        "line": 4965,
         "kind": 'store',
         "name": 'fit_evaluation_cache',
         "carries_disclosure": False,

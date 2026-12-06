@@ -5,11 +5,10 @@ import json
 import tarfile
 from decimal import Decimal
 from pathlib import Path
-
 import pytest
 
 import simulator.battery.leaderboard as leaderboard_module
-from simulator.battery.enums import MetricOperation, NoticeKind
+from simulator.battery.enums import MetricOperation, NoticeKind, ResidualStatus
 from simulator.battery.score import _median_rms_from_float64, compute_metric
 
 
@@ -88,6 +87,13 @@ def _write_archive(path: Path, rows: list[dict[str, object]]) -> None:
         archive.add(residuals, arcname="data/battery/residuals.jsonl")
 
 
+def test_definitional_exclusion_is_not_a_leaderboard_refusal() -> None:
+    assert leaderboard_module._is_refused_row({"status": ResidualStatus.REFUSED.value})
+    assert not leaderboard_module._is_refused_row(
+        {"status": "excluded"}
+    )
+
+
 def _patch_archive_catalog(monkeypatch, rows: list[dict[str, object]]) -> None:
     from simulator.battery.reality_panel import (
         _build_identity_resolver,
@@ -109,6 +115,7 @@ def _patch_archive_catalog(monkeypatch, rows: list[dict[str, object]]) -> None:
         catalog,
         comparison_rows=(),
         identity_index=_observation_source_index(catalog),
+        registry_check=False,
     )
     monkeypatch.setattr(
         leaderboard_module,
@@ -141,7 +148,7 @@ def _hero_report() -> dict[str, object]:
     }
 
 
-def test_rows_rank_page_and_filter_by_engine_and_feedstock() -> None:
+def test_rows_rank_page_and_filter_by_engine_and_feedstock(monkeypatch) -> None:
     rows = [
         _residual("fe-two", predicted=100.0),
         _residual("fe-minus-one", predicted=0.1),
@@ -150,6 +157,7 @@ def test_rows_rank_page_and_filter_by_engine_and_feedstock() -> None:
         _residual("fe-hot", temperature_K=1300.0, predicted=1e6),
         _residual("au", species="Au", predicted=1e4),
     ]
+    _patch_archive_catalog(monkeypatch, rows)
 
     worst = leaderboard_module.leaderboard(rows, level="row", order="worst", limit=20)
     assert worst["total"] == 5
@@ -211,6 +219,49 @@ def test_rows_rank_page_and_filter_by_engine_and_feedstock() -> None:
     assert "au" in [row["observation_id"] for row in all_feedstocks["rows"]]
 
 
+def test_main_keeps_public_non_panel_row_in_plain_and_tgz_ledgers(
+    tmp_path: Path, monkeypatch
+) -> None:
+    rows = [_residual("synthetic-public-non-panel-row")]
+    _patch_archive_catalog(monkeypatch, rows)
+    plain = tmp_path / "residuals.jsonl"
+    plain.write_text(json.dumps(rows[0]) + "\n", encoding="utf-8")
+    archive = tmp_path / "residuals.tgz"
+    _write_archive(archive, rows)
+
+    plain_output = tmp_path / "plain-leaderboard.json"
+    archive_output = tmp_path / "archive-leaderboard.json"
+    assert leaderboard_module.main(
+        [
+            "--archive",
+            str(plain),
+            "--feedstock",
+            "all",
+            "--format",
+            "json",
+            "--out",
+            str(plain_output),
+        ]
+    ) == 0
+    assert leaderboard_module.main(
+        [
+            "--archive",
+            str(archive),
+            "--feedstock",
+            "all",
+            "--format",
+            "json",
+            "--out",
+            str(archive_output),
+        ]
+    ) == 0
+
+    plain_result = json.loads(plain_output.read_text(encoding="utf-8"))
+    archive_result = json.loads(archive_output.read_text(encoding="utf-8"))
+    assert plain_result["total"] == 1
+    assert archive_result["total"] == 1
+
+
 def test_explicit_temperature_bounds_and_flag_spelling(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -222,6 +273,7 @@ def test_explicit_temperature_bounds_and_flag_spelling(
         {"kind": "unverified-apparatus"},
     ]
     rows = [hot, duplicate_flags]
+    _patch_archive_catalog(monkeypatch, rows)
 
     bounded = leaderboard_module.leaderboard(
         rows, level="row", tmin_K=1200.0, tmax_K=1400.0
@@ -241,7 +293,6 @@ def test_explicit_temperature_bounds_and_flag_spelling(
 
     archive = tmp_path / "bounds.tgz"
     _write_archive(archive, rows)
-    _patch_archive_catalog(monkeypatch, rows)
     output = tmp_path / "bounded.json"
     assert leaderboard_module.main(
         [
@@ -262,7 +313,9 @@ def test_explicit_temperature_bounds_and_flag_spelling(
     assert json.loads(output.read_text(encoding="utf-8"))["total"] == 1
 
 
-def test_groups_keep_units_separate_include_flags_and_exclude_refusals() -> None:
+def test_groups_keep_units_separate_include_flags_and_exclude_refusals(
+    monkeypatch,
+) -> None:
     rows = [
         _residual("fe-a", observed=1.0, predicted=10.0 ** 0.3),
         _residual("fe-b", observed=1.0, predicted=10.0 ** -0.4),
@@ -292,6 +345,7 @@ def test_groups_keep_units_separate_include_flags_and_exclude_refusals() -> None
             predicted=12.0,
         ),
     ]
+    _patch_archive_catalog(monkeypatch, rows)
     result = leaderboard_module.leaderboard(rows, level="group", limit=20)
 
     iron = next(row for row in result["rows"] if row["species"] == "Fe")
@@ -327,7 +381,9 @@ def test_groups_keep_units_separate_include_flags_and_exclude_refusals() -> None
     assert measured == {"cao-ratio": pytest.approx(10.0), "cao-enthalpy": pytest.approx(10.0)}
 
 
-def test_candidate_flag_spelling_drives_display_and_group_statistics() -> None:
+def test_candidate_flag_spelling_drives_display_and_group_statistics(
+    monkeypatch,
+) -> None:
     candidate_flagged = _residual("fe-candidate-flag", predicted=10.0)
     candidate_flagged["candidate_observation"]["notices"] = [
         {"kind": "unverified-apparatus"}
@@ -336,6 +392,7 @@ def test_candidate_flag_spelling_drives_display_and_group_statistics() -> None:
         _residual("fe-unflagged", predicted=10.0 ** 0.3),
         candidate_flagged,
     ]
+    _patch_archive_catalog(monkeypatch, rows)
 
     groups = leaderboard_module.leaderboard(rows, feedstock="all", level="group")
     iron = next(row for row in groups["rows"] if row["species"] == "Fe")
@@ -384,6 +441,7 @@ def test_preserved_uapp_band_stays_out_of_unflagged_group_rms(
     ]
     ordinary = _residual("fe-unflagged", predicted=10.0**0.3)
     rows = [ordinary, preserved]
+    _patch_archive_catalog(monkeypatch, rows)
 
     def assert_only_ordinary_in_unflagged_rms(group_rows):
         iron = next(row for row in group_rows["rows"] if row["species"] == "Fe")
@@ -421,6 +479,7 @@ def test_speciesless_refusals_count_and_are_marked_unattributed(
             "refusal": {"reason": "unsupported_species", "detail": {}},
         },
     ]
+    _patch_archive_catalog(monkeypatch, rows)
     result = leaderboard_module.leaderboard(
         rows,
         feedstock="all",

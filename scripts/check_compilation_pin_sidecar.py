@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from collections.abc import Mapping
 import json
 import sys
 from decimal import Decimal
@@ -60,6 +61,12 @@ def main(argv: list[str] | None = None) -> int:
 
     loaded = load_pins(args.pins)
     comparison_rows = _load_compilation_comparison_rows(sidecar)
+    residual_rows = tuple(load_residuals_jsonl(args.residuals))
+    live_keys = {
+        str(row.get("key"))
+        for row in residual_rows
+        if isinstance(row, Mapping) and isinstance(row.get("key"), str)
+    }
     observations, identity_index = _load_reality_panel_observation_index(ROOT)
     resolver = _build_identity_resolver(
         observations,
@@ -80,11 +87,12 @@ def main(argv: list[str] | None = None) -> int:
         and (
             record.key.rsplit("::", 1)[-1] in compilation_channels
             or resolver.source_class(record) != "public"
+            or bool({record.key, *record.aliases, record.old_key} & live_keys)
         )
     )
     comparisons: list[dict[str, str]] = []
     failures = pin_failures(
-        load_residuals_jsonl(args.residuals),
+        residual_rows,
         pins,
         compilation_comparisons=comparison_rows,
         catalog=observations,

@@ -8262,7 +8262,7 @@ def test_e15_report_rows_cover_three_stolyarova_sources() -> None:
         for index, observation in enumerate(candidates[:3]):
             rows.append(
                 {
-                    "key": f"e15-test::{Engine.OPENIMCC.value}",
+                    "key": observation.observation_id,
                     "reference": observation.observation_id,
                     "candidate_request": {"engine": Engine.OPENIMCC.value},
                     "rail": Rail.VAPOUR.value,
@@ -10956,11 +10956,19 @@ def test_measured_headline_mode_serializes_typed_residuals_end_to_end(
         evidence=EvidenceClass.MEASURED_DIRECT,
         source_id=work.work_id,
     )
-    context = _context(work, experiment, reference)
+    candidate_observation = F.observation(
+        "synthetic-predicted-observation",
+        experiment.experiment_id,
+        F.psat_identity("Na"),
+        Decimal("2"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=work.work_id,
+    )
+    context = _context(work, experiment, reference, candidate_observation)
     residual = F.residual(
         f"headline::{reference.observation_id}::{Engine.INTERNAL_ANALYTICAL.value}",
         reference.observation_id,
-        candidate="predicted",
+        candidate=candidate_observation.observation_id,
         status=ResidualStatus.MATCH,
         rail=Rail.VAPOUR,
         numeric=ResidualNumeric(
@@ -14675,7 +14683,12 @@ def _pin_test_observations() -> dict[str, dict[str, str]]:
         "pin-ref": {
             "observation_id": "pin-ref",
             "source_id": "public-pin-fixture-source",
-        }
+        },
+        "pin-candidate": {
+            "observation_id": "pin-candidate",
+            "source_id": "public-pin-fixture-source",
+            "experiment_id": "exp-1",
+        },
     }
 
 
@@ -14789,6 +14802,19 @@ def test_pin_failures_deduplicate_identical_pin_keys() -> None:
 
 def test_compilation_pin_join_uses_sidecar_not_engine_residuals() -> None:
     comparisons: list[dict[str, str]] = []
+    observations = _pin_test_observations()
+    observations.update(
+        {
+            "pin-ref#t1100v1.03": {
+                "observation_id": "pin-ref#t1100v1.03",
+                "source_id": "public-pin-fixture-source",
+            },
+            "record": {
+                "observation_id": "record",
+                "source_id": "public-pin-fixture-source",
+            },
+        }
+    )
     failures = pin_failures(
         [
             {
@@ -14799,7 +14825,7 @@ def test_compilation_pin_join_uses_sidecar_not_engine_residuals() -> None:
             }
         ],
         [_pin_test_record("nasa_cea_9")],
-        observations=_pin_test_observations(),
+        observations=observations,
         compilation_comparisons=[
             {
                 "reference_id": "pin-ref#t1100v1.03",
@@ -16066,7 +16092,8 @@ def test_battery_report_only_streams_residual_jsonl(
     report = (battery / "score-report.md").read_text(encoding="utf-8")
     assert "## NASA-9 fit comparison stratum" in report
     assert "| internal-analytical | cp | 2 | 1 | 1 |" in report
-    assert "`unsupported`" in report and '"reason":"fit-unavailable"' in report
+    assert "`unsupported`" in report
+    assert '"reason":"fit-unavailable"' not in report
     summary = json.loads((battery / "score-summary.json").read_text(encoding="utf-8"))
     assert all("n_eligible_references" not in row for row in summary["records"])
     assert all(row["tier"] != "nasa9_fit" for row in summary["records"])

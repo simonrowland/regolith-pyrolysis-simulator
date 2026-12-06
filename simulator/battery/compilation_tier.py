@@ -4436,6 +4436,18 @@ def nasa9_fit_status(row: object) -> ResidualStatus | None:
     return residual_status_token(status)
 
 
+def _nasa9_fit_count_only_status(row: object) -> ResidualStatus | None:
+    """Read the outcome from the exact privacy-safe count-only row shape."""
+
+    if not isinstance(row, Mapping):
+        return None
+    required = {"comparison_channel", "quantity", "outcome"}
+    allowed = required | {"refusal_reason"}
+    if not required.issubset(row) or not set(row).issubset(allowed):
+        return None
+    return residual_status_token(row.get("outcome"))
+
+
 def nasa9_fit_engine(channel: object) -> str:
     if not isinstance(channel, str) or not channel.startswith(
         NASA9_FIT_CHANNEL_PREFIX
@@ -4455,23 +4467,6 @@ def nasa9_fit_outcome(row: object) -> tuple[str, str | None]:
     """Return the one status and refusal code used by comparison projections."""
 
     status = nasa9_fit_status(row)
-    if (
-        isinstance(row, Mapping)
-        and "value" not in row
-        and {"comparison_channel", "quantity", "status"}.issubset(row)
-        and set(row).issubset(
-            {
-                "comparison_channel",
-                "quantity",
-                "status",
-                "refusal_reason",
-                "refusal_detail",
-            }
-        )
-        and status is not None
-        and status is not ResidualStatus.REFUSED
-    ):
-        return status.value, None
     value = row.get("value") if isinstance(row, Mapping) else None
     try:
         finite_value = (
@@ -4732,10 +4727,23 @@ def iter_compilation_comparisons_jsonl(path: Path) -> Iterable[dict[str, object]
         yield from _iter_compilation_comparisons_jsonl(stream)
 
 
+@lru_cache(maxsize=2)
+def _cached_compilation_comparison_rows(
+    path: Path,
+    size: int,
+    mtime_ns: int,
+) -> tuple[dict[str, object], ...]:
+    return tuple(iter_compilation_comparisons_jsonl(path))
+
+
 def _load_compilation_comparison_rows(path: Path) -> tuple[dict[str, object], ...]:
     """Load one committed comparison sidecar for report-only consumers."""
 
-    return tuple(iter_compilation_comparisons_jsonl(path))
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return ()
+    return _cached_compilation_comparison_rows(path, stat.st_size, stat.st_mtime_ns)
 
 
 def _load_battery_compilation_comparisons(

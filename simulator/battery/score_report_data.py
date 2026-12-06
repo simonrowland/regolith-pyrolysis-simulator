@@ -9,12 +9,18 @@ from typing import Callable, Iterable, Mapping, NamedTuple
 
 from simulator.battery.compilation_tier import (
     is_nasa9_fit_row,
+    _nasa9_fit_count_only_status,
     nasa9_fit_engine,
     nasa9_fit_refusal_code,
     nasa9_fit_refusal_detail,
-    nasa9_fit_status,
+    nasa9_fit_outcome,
 )
-from simulator.battery.enums import Quantity, ResidualStatus, ValueKind
+from simulator.battery.enums import (
+    Quantity,
+    ResidualStatus,
+    ValueKind,
+    residual_status_token,
+)
 from simulator.battery.identity import Identity, quantity_token
 from simulator.battery.records import Observation, Residual, Uncertainty
 
@@ -276,14 +282,20 @@ def nasa9_fit_comparison_report_data(
             continue
         engine = nasa9_fit_engine(row.get("comparison_channel"))
         quantity = str(row.get("quantity") or "unknown")
-        status = nasa9_fit_status(row)
+        count_only_status = _nasa9_fit_count_only_status(row)
+        if count_only_status is None:
+            outcome, refusal_reason = nasa9_fit_outcome(row)
+            status = residual_status_token(outcome)
+        else:
+            status = count_only_status
+            refusal_reason = row.get("refusal_reason")
         numeric = status is not None and status is not ResidualStatus.REFUSED
         group = counts[(engine, quantity)]
         group[0] += 1
         group[1 if numeric else 2] += 1
         if numeric:
             continue
-        reason = nasa9_fit_refusal_code(row.get("refusal_reason"))
+        reason = nasa9_fit_refusal_code(refusal_reason)
         detail = json.dumps(
             nasa9_fit_refusal_detail(row.get("refusal_detail")),
             ensure_ascii=False,

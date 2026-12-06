@@ -128,9 +128,10 @@ def _load_reality_panel_observation_catalog(
     }
     missing_sources = set(requested_sources) - found_sources
     if missing_sources:
+        count = len(missing_sources)
+        noun = "source" if count == 1 else "sources"
         raise ValueError(
-            "reality-panel observation catalog is missing sources: "
-            + ", ".join(sorted(missing_sources))
+            f"reality-panel observation catalog is missing {count} panel {noun}"
         )
     return catalog
 
@@ -381,6 +382,11 @@ def _is_count_only_panel_row(row: Any) -> bool:
 def _normalized_identity_values(value: str) -> tuple[str, ...]:
     """Return catalog lookup forms for one row, pin, or alias identity."""
 
+    if "::" not in value and ":T=" not in value and not value.startswith(
+        "engine:"
+    ):
+        return (value,)
+
     from simulator.battery.compilation_tier import parent_observation_id
     from simulator.battery.pins import _pin_reference_identities
 
@@ -512,9 +518,11 @@ def _independent_identity_registry() -> frozenset[str]:
         for source in panel_sources
         if source.exposure_class == "independent"
     }
-    panel_source_ids = tuple(source.source_id for source in panel_sources)
-    observations, identity_index = _load_reality_panel_observation_index(
-        root, panel_source_ids
+    _observations, identity_index = _load_reality_panel_observation_index(
+        root, sources=tuple(sorted(independent_sources))
+    )
+    comparison_rows = _load_battery_compilation_comparisons(
+        root / "data" / "battery"
     )
     identities: set[str] = set()
 
@@ -523,6 +531,9 @@ def _independent_identity_registry() -> frozenset[str]:
             return
         identities.add(identity)
         identities.update(_normalized_identity_values(identity))
+
+    for source_id in independent_sources:
+        add(source_id)
 
     def is_independent_identity(identity: str) -> bool:
         if identity in identities:
@@ -540,9 +551,7 @@ def _independent_identity_registry() -> frozenset[str]:
         if independent_sources.intersection(source_ids):
             add(identity)
 
-    for comparison in _load_battery_compilation_comparisons(
-        root / "data" / "battery"
-    ):
+    for comparison in comparison_rows:
         reference = comparison.get("reference_id") or comparison.get("reference")
         if not isinstance(reference, str):
             continue
@@ -558,7 +567,7 @@ def _independent_identity_registry() -> frozenset[str]:
     return frozenset(identities)
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
 def _load_reality_panel_observation_index(
     root: Path,
     sources: tuple[str, ...] | None = None,
@@ -679,12 +688,6 @@ class _RealityPanelIdentityResolver:
     ) -> _IdentityResolution:
         if _is_count_only_panel_row(row):
             return _IdentityResolution("public", (), "")
-        from simulator.battery.stable_ids import (
-            AmbiguousSeriesPointId,
-            parse_series_point_id,
-        )
-        from simulator.battery.compilation_tier import parent_observation_id
-
         if _is_residual_identity_row(row):
             matched_row = None
         sources: list[str] = []
@@ -721,17 +724,6 @@ class _RealityPanelIdentityResolver:
                     exact_comparison is not None
                     and exact_comparison.source_class != "unresolvable"
                 )
-                parent = parent_observation_id(value)
-                parent_comparison = self.comparison_sources.get(parent)
-                exact_parent_match = parent != value and (
-                    self.exact_observation_sources.get(parent)
-                    or (registry_check and parent in self.independent_identities)
-                    or (
-                        comparison_links
-                        and parent_comparison is not None
-                        and parent_comparison.source_class != "unresolvable"
-                    )
-                )
                 matches = [
                     (value, exact_sources, exact_registry_hit, exact_comparison)
                 ]
@@ -740,40 +732,6 @@ class _RealityPanelIdentityResolver:
                     and not exact_registry_hit
                     and not exact_comparison_match
                 ):
-                    if not exact_parent_match and isinstance(
-                        parse_series_point_id(value), AmbiguousSeriesPointId
-                    ):
-                        interpretation_registry_hit = False
-                        for identity in _normalized_identity_values(value):
-                            if identity == value:
-                                continue
-                            (
-                                _identity_sources,
-                                registry_hit,
-                                comparison_resolution,
-                            ) = self._matching_sources(
-                                identity,
-                                comparison_links=comparison_links,
-                                registry_check=registry_check,
-                                normalized_lookup=True,
-                            )
-                            if registry_hit or (
-                                comparison_resolution is not None
-                                and comparison_resolution.source_class == "held-out"
-                            ):
-                                interpretation_registry_hit = True
-                                if comparison_resolution is not None:
-                                    comparison_source_id = (
-                                        comparison_source_id
-                                        or comparison_resolution.source_id
-                                    )
-                        if interpretation_registry_hit:
-                            registered_held_out = True
-                        else:
-                            unresolved = True
-                            if form == "candidate":
-                                unresolved_candidate = True
-                        continue
                     matches = []
                     for identity in _normalized_identity_values(value):
                         (
@@ -814,7 +772,14 @@ class _RealityPanelIdentityResolver:
                     }
                     if exact_catalog_ids:
                         matches = [
-                            match for match in matches if match[0] in exact_catalog_ids
+                            match
+                            for match in matches
+                            if match[0] in exact_catalog_ids
+                            or match[2]
+                            or (
+                                match[3] is not None
+                                and match[3].source_class == "held-out"
+                            )
                         ]
 
                 resolved_sources: list[str] = []
@@ -867,7 +832,7 @@ class _RealityPanelIdentityResolver:
                 for source_id in resolved_sources:
                     if source_id not in sources:
                         sources.append(source_id)
-        if unresolved_candidate and not sources:
+        if unresolved_candidate:
             unresolved = True
         independent_source = next(
             (
@@ -1016,10 +981,20 @@ def partition_panel_rows(
     )
     public_rows: list[Any] = []
     held_out_rows: list[Any] = []
+    from simulator.battery.stable_ids import (
+        AmbiguousSeriesPointId,
+        parse_series_point_id,
+    )
+
     for row in rows:
         source_class = identity_resolver.source_class(row)
+        ambiguous_unresolved_id = source_class == "unresolvable" and any(
+            isinstance(parse_series_point_id(value), AmbiguousSeriesPointId)
+            for _form, value in _row_identifier_values(row)
+        )
         if source_class == "held-out" or (
-            catalog is not None and source_class == "unresolvable"
+            source_class == "unresolvable"
+            and (catalog is not None or ambiguous_unresolved_id)
         ):
             held_out_rows.append(row)
         else:
@@ -1034,9 +1009,9 @@ def _nasa9_fit_aggregate_rows(
     """Keep public rows and reduce unresolved NASA-9 rows to count-only data."""
 
     from simulator.battery.compilation_tier import (
+        _nasa9_fit_count_only_status,
         is_nasa9_fit_row,
         nasa9_fit_outcome,
-        nasa9_fit_refusal_detail,
     )
 
     source_rows = tuple(rows)
@@ -1046,6 +1021,9 @@ def _nasa9_fit_aggregate_rows(
     withheld_ids = {id(row) for row in withheld_rows}
     aggregate_rows: list[Mapping[str, object]] = []
     for row in source_rows:
+        if _nasa9_fit_count_only_status(row) is not None:
+            aggregate_rows.append(dict(row))
+            continue
         if id(row) in withheld_ids:
             if resolver.source_class(row) != "unresolvable":
                 continue
@@ -1055,15 +1033,10 @@ def _nasa9_fit_aggregate_rows(
             count_row: dict[str, object] = {
                 "comparison_channel": row.get("comparison_channel"),
                 "quantity": row.get("quantity"),
-                "status": outcome,
+                "outcome": outcome,
             }
             if refusal_reason is not None:
                 count_row["refusal_reason"] = refusal_reason
-                refusal_detail = nasa9_fit_refusal_detail(
-                    row.get("refusal_detail")
-                )
-                if refusal_detail:
-                    count_row["refusal_detail"] = refusal_detail
             aggregate_rows.append(count_row)
             continue
         is_fit_row = is_nasa9_fit_row(row)

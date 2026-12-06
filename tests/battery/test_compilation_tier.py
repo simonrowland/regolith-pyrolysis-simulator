@@ -22,6 +22,7 @@ from simulator.battery.compilation_tier import (
     _parse_product,
     _iter_compilation_series_cells,
     compilation_family,
+    nasa9_fit_outcome,
     predict_thermo_attempt,
 )
 from simulator.battery.enums import (
@@ -88,6 +89,20 @@ from tests.engine_availability import (
 _PRINTED_DFG = Decimal("-3.886")
 _PRINTED_LOGK = Decimal("0.092")
 _T = Decimal("2200")
+
+
+def test_nasa9_fit_outcome_refuses_missing_value_key() -> None:
+    row = {
+        "comparison_channel": "nasa9_fit:internal-analytical",
+        "quantity": Quantity.CP.value,
+        "status": ResidualStatus.MATCH.value,
+    }
+
+    assert "value" not in row
+    assert nasa9_fit_outcome(row) == (
+        ResidualStatus.REFUSED.value,
+        RefusalReason.NOT_PROBED.value,
+    )
 
 
 def _na2o_liquid(quantity: Quantity = Quantity.DELTA_FG):
