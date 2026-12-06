@@ -1083,11 +1083,16 @@ def _committed_wall_oxygen_mol(
     melt: MeltState,
     committed_overhead_mol: Mapping[str, float] | None,
     cover_partials_Pa: Mapping[str, float],
+    *,
+    host: Any | None,
 ) -> tuple[float | None, float | None]:
     """``(committed mol or None, p_set Pa or None)``.
 
-    None mol means the cover is unavailable and the snapshot has no
-    O2 key. A known cover with no key is 0 mol. The mol is not a flow.
+    The stock is known only when the snapshot carries the O2 key
+    ``_mark_committed_overhead_oxygen_known`` inserts. Absence is not
+    0 mol. A positive control floor with no key is still that floor's
+    empty account: mol 0 so the lower bound applies. A zero setpoint
+    with no key stays None. The mol is not a flow.
     """
 
     from simulator.condensation import _finite_nonnegative_value
@@ -1098,8 +1103,9 @@ def _committed_wall_oxygen_mol(
         oxygen_mol: float | None = _finite_nonnegative_value(
             snapshot["O2"], label="committed overhead O2 mol",
         )
-    elif p_set is not None:
-        oxygen_mol = 0.0
+    elif p_set is not None and p_set > 0.0:
+        floor_bar = _headspace_floor_pO2_bar(melt, host)
+        oxygen_mol = 0.0 if floor_bar > 0.0 else None
     else:
         oxygen_mol = None
     return oxygen_mol, p_set
@@ -1191,12 +1197,14 @@ def _wall_oxygen_partial_Pa(
 
     An unavailable cover does not take the floor. An O2 key prices
     the ledger partial of the committed mol when that stock is
-    priceable. No key is ``None``: the sink is 0 and the species
-    is ``sink_wall_pO2_unavailable``. None is not coerced to 0.
-    Nothing here writes O2 onto the species-partial map or invents
-    a ledger key. Co-evolved oxygen at the wall is b-588 and is
-    not computed. The crown adds its own ``q_O2 / C_vent`` on top
-    of this base. This function does not.
+    priceable. No key and no positive control floor is ``None``:
+    the wall partial is unknown, the pO2-free route applies, and
+    0 Pa is not invented. A positive control floor with no key is
+    that floor. None is not coerced to 0. Nothing here writes O2
+    onto the species-partial map or invents a ledger key.
+    Co-evolved oxygen at the wall is b-588 and is not computed.
+    The crown adds its own ``q_O2 / C_vent`` on top of this base.
+    This function does not.
 
     Limiting cases.
     Trace O2 is a trace pressure, not the chamber total. 1e-9 mol
@@ -1205,8 +1213,10 @@ def _wall_oxygen_partial_Pa(
     An empty account under a controlled cover is the setpoint. The
     ledger term is 0, so the partial is the floor: 1.0 mbar is
     100 Pa and 0.2 mbar is 20 Pa.
-    An empty account under vacuum is an exact 0. The floor is 0 and
-    the ledger term is 0, so the exact-zero limit applies.
+    An empty account under vacuum is an exact 0 when the snapshot
+    carries the O2 key. The floor is 0 and the ledger term is 0, so
+    the exact-zero limit applies. The same cover with no key is
+    unknown, not that zero.
     A large holdup is nRT/V above the setpoint. 1 kg at 1.0 mbar
     stays that stock pressure. It is not clipped to 100 Pa or to
     the commanded total.
@@ -1222,7 +1232,7 @@ def _wall_oxygen_partial_Pa(
 
     cover = OverheadGasModel.surface_cover_partials_Pa(melt)
     oxygen_mol, p_set = _committed_wall_oxygen_mol(
-        melt, committed_overhead_mol, cover,
+        melt, committed_overhead_mol, cover, host=host,
     )
     if oxygen_mol is None:
         _note_unpriced_stock(melt, None)
