@@ -5960,8 +5960,12 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 # Exact unmounted census, not a ceiling. Without the corpus mounted, each pin
 # whose locator opens corpus text counts as source-blind; with it mounted, the
 # validator reports source_blind_pin=0. Derivation on this restacked tree:
-#   Existing 131 pins: Barin 124 + Kems-138 1 + Kems-057 1 + Kems-058 1
-#     + Kems-214 1 + Matousek 2 + Shornikov 1 + Borisov 0 = 131
+#   Existing 131 pins: barin-1995=124; kems-138-bischof-2023=1;
+#     kems-057-kambayashi-1985=1; kems-058-ohara-1987=1;
+#     kems-214-hastie-1980-nbsir-80-2178=1;
+#     matousek-1998-silicate-vaporization-reactions=2;
+#     shornikov-2025-perovskite-condensation=1;
+#     borisov-veksler-2021-k-fe-supplement=0; sum=131.
 #   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
 #   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
 #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
@@ -5973,7 +5977,8 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   +  820 mathieu-2009-sodium-solubility-thesis starting-charge pins
 #   +  558 lopatin-2023-na-barium-borate-kems starting-charge pins
 #   = 12819. The Jang and comp3 source sets are disjoint; 9773 + 3046.
-#   +  500 Lester starting-composition pins, bound to the corpus digest
+#   +  500 lester-2012-immiscible-thesis Table 2-1 composition pins, bound to
+#     the corpus digest
 #   = 13319. The Lester pins are disjoint from the prior census.
 _UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 13319
 _PILOT_PIN_EXTRACTS_CEILING = 57
