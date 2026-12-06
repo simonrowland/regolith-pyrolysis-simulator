@@ -377,6 +377,36 @@ experiments:
 - experiment_id: hastie-1981-pt-tms
   bench_id: hastie-1981-tms
   method: transpiration
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '20265'
+          interval_high: '101325'
+      locator: &hastie_tms_operating_conditions
+        page: 9
+        published_page: 9
+        pdf_page_index: 14
+        section: 6.1 The Transpiration Reactor
+        note: 'Physical PDF p. 15: “The reactor is usually operated at total pressures of 0.2 to 1.0 atm, using N₂ or Ar as a carrier gas and temperatures up to about 1700 K.” Unit conversion only.'
+    sweep_gas:
+      state:
+        tag: value
+        value:
+          flow_sccm: {tag: unknown, reason: not_reported}
+          partial_pressure_Pa: {tag: unknown, reason: not_reported}
+          alternatives:
+            - species: N2
+              flow_sccm: {tag: unknown, reason: not_reported}
+              partial_pressure_Pa: {tag: unknown, reason: not_reported}
+            - species: Ar
+              flow_sccm: {tag: unknown, reason: not_reported}
+              partial_pressure_Pa: {tag: unknown, reason: not_reported}
+      locator: *hastie_tms_operating_conditions
+    regime:
+      regime_class: {tag: unknown, reason: not_reported}
   locator:
     page: 9
     paragraph: usually operated at total pressures of 0.2 to 1.0 atm
