@@ -13,7 +13,6 @@ from simulator.chemistry.melt_activity import (
     melt_oxide_activity,
     melt_oxide_gamma_domain_authority,
     na_reductant_activity_shift_kj_per_mol_o2,
-    parent_oxide_mole_amounts,
     single_cation_mole_fractions,
     table_gamma_effective,
 )
@@ -149,10 +148,68 @@ def test_single_cation_finite_inventory_still_normalizes() -> None:
     assert fractions["Al2O3"] == pytest.approx(2.0 / 3.0)
 
 
-def test_parent_oxide_mole_amounts_convert_ko05_without_changing_inventory() -> None:
-    assert parent_oxide_mole_amounts(
-        {"KO0.5": 0.102, "SiO2": 0.898, "Al2O3": 0.2}
-    ) == pytest.approx({"K2O": 0.051, "SiO2": 0.898, "Al2O3": 0.2})
+def test_openimcc_request_uses_formula_owner_and_keeps_admitted_oxides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dataclasses import replace
+    from decimal import Decimal
+    from pathlib import Path
+
+    from simulator.battery.enums import Engine
+    from simulator.battery.generators import bench
+    from simulator.battery.records import State
+    from simulator.battery.score import (
+        _eliezer_howald_liquid_silica_reference_default,
+    )
+    from simulator.chemistry.structural_activity import normalize_formula_unit_moles
+    from tests.battery.factories import migrate_one_extract
+
+    root = Path(__file__).resolve().parents[2]
+    extract = (
+        root
+        / "data/literature/extracts/eliezer-howald-1978-potassium-silicate-vapor-pressure.yaml"
+    )
+    migrator = migrate_one_extract(root, extract, index=None, aliases={})
+    migrator.finalize()
+    observation = next(
+        row
+        for row in migrator.result.observations.values()
+        if row.observation_id.endswith("phase_diagram_x0102_sio2_activity")
+    )
+    experiment = migrator.result.experiments[observation.experiment_id]
+    printed = observation.identity.composition.value
+    moles = {name: float(amount) for name, amount in printed.as_map().items()}
+    # V2O5 is admitted by the composition caller but intentionally absent from
+    # the structural diagnostic's smaller normalizer inventory.
+    moles["SiO2"] -= 0.001
+    moles["V2O5"] = 0.001
+    composition = replace(
+        printed,
+        components=tuple(
+            (name, Decimal(str(amount))) for name, amount in moles.items()
+        ),
+    )
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity, composition=State.of(composition)
+        ),
+    )
+    observation, notice = _eliezer_howald_liquid_silica_reference_default(
+        observation
+    )
+    assert notice is not None
+
+    monkeypatch.setattr(bench, "multivalent_components", lambda *_a, **_kw: ())
+    request = bench.activity_request_for_engine(
+        experiment, observation, Engine.OPENIMCC.value
+    )
+    assert request is not None and request.payload is not None
+    expected, unsupported = normalize_formula_unit_moles(moles)
+    assert unsupported == ("V2O5",)
+    assert request.payload["composition_mol"] == pytest.approx(
+        {**expected, "V2O5": moles["V2O5"]}
+    )
 
 
 def test_signed_dust_floor_is_unchanged() -> None:

@@ -416,29 +416,6 @@ def single_cation_component_formula(parent_oxide: str) -> str:
     return f"{match.group(1)}O{oxygen_text}"
 
 
-def parent_oxide_mole_amounts(
-    component_moles: Mapping[str, float],
-) -> dict[str, float]:
-    """Express single-cation component amounts in the parent-oxide basis."""
-
-    result: dict[str, float] = {}
-    parents_by_component = {
-        single_cation_component_formula(parent): parent
-        for parent in MELT_OXIDE_CATIONS_PER_FORMULA
-    }
-    for formula, amount in component_moles.items():
-        component = str(formula)
-        parent = parents_by_component.get(component)
-        cation_count = (
-            float(MELT_OXIDE_CATIONS_PER_FORMULA[parent])
-            if parent is not None
-            else 1.0
-        )
-        parent = parent or component
-        result[parent] = result.get(parent, 0.0) + float(amount) / cation_count
-    return result
-
-
 def melt_oxide_activity_coefficient(
     component_id: str,
 ) -> MeltOxideActivityCoefficient | None:

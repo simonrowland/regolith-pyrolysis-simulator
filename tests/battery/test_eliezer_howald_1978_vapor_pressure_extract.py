@@ -798,12 +798,12 @@ def test_eliezer_liquid_silica_parent_oxide_basis_mutation_breaks_production_sco
     _eliezer_liquid_silica_activity_score_context,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from simulator.chemistry import melt_activity
+    from simulator.chemistry import structural_activity
 
     monkeypatch.setattr(
-        melt_activity,
-        "parent_oxide_mole_amounts",
-        lambda component_moles: dict(component_moles),
+        structural_activity,
+        "normalize_formula_unit_moles",
+        lambda component_moles: (dict(component_moles), ()),
     )
     with pytest.raises(AssertionError):
         _assert_eliezer_liquid_silica_activity_scores(
