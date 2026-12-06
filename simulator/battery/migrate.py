@@ -10017,7 +10017,12 @@ def _initial_charge_only_composition_proxy(
         # occupy identity while the point carries the refusal.
         reason = refusal_reasons[0] if refusal_reasons else None
         reason = reason or composition_unknown_reason()
-        invalid = Located(State.unknown(reason), locator=locator)
+        invalid = Located(
+            State.unknown(reason),
+            point_composition.locator
+            if isinstance(point_composition, Located) and point_composition.locator
+            else locator,
+        )
         conditions["composition"] = invalid
         return (
             replace(identity, composition=invalid.state),
@@ -10124,6 +10129,13 @@ def _initial_charge_only_composition_proxy(
                 conditions["composition"] = unknown
                 return replace(identity, composition=unknown.state), conditions, list(notices)
 
+    if composition is None:
+        located = conditions.get("composition")
+        if isinstance(located, Located) and located.state.is_value:
+            candidate = located.state.value
+            if isinstance(candidate, Composition):
+                composition = candidate
+                composition_locator = located.locator or locator
     printed = conditions.get("printed_composition")
     if (
         composition is None
@@ -10142,13 +10154,6 @@ def _initial_charge_only_composition_proxy(
                 composition_locator = initial.locator or locator
         if composition is None:
             refusal_reasons.append("printed initial charge is not a usable composition proxy")
-    if composition is None:
-        located = conditions.get("composition")
-        if isinstance(located, Located) and located.state.is_value:
-            candidate = located.state.value
-            if isinstance(candidate, Composition):
-                composition = candidate
-                composition_locator = located.locator or locator
     if composition is None and identity.composition is not None:
         if identity.composition.is_value and isinstance(
             identity.composition.value, Composition
