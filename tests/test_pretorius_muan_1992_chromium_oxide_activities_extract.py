@@ -310,12 +310,16 @@ def test_isolated_migration_has_no_hard_issues_and_reaches_temperature_and_fugac
     native = result.observations[
         f"{document['source_id']}::{gamma['observation_id']}"
     ]
-    notice = next(
+    disagreement_notices = [
         notice
         for notice in native.notices
         if notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+    ]
+    assert any(notice.reason == gamma["reason"] for notice in disagreement_notices)
+    assert any(
+        "composition_role=initial_charge_only" in notice.reason
+        for notice in disagreement_notices
     )
-    assert notice.reason == gamma["reason"]
     by_formula = {}
     for row in result.observations.values():
         by_formula.setdefault(row.identity.species.formula, 0)
@@ -355,6 +359,26 @@ def test_fidelity_pin_detects_a_mutated_gamma_cell():
     )
     gamma["values"]["gamma"] = "19.45"
     assert check_all_fidelity_samples_match(mutated)
+
+
+def test_fidelity_pin_detects_a_mutated_starting_composition_cell():
+    document = _document()
+    assert check_all_fidelity_samples_match(document) == []
+
+    mutated = deepcopy(document)
+    activity = _observation(
+        mutated,
+        "CrO",
+        "pretorius_muan_1992_chromium_oxide_activities_tii_r01_cro1_5_activity",
+    )
+    activity["point_conditions"]["composition"]["state"]["value"]["components"][
+        "SiO2"
+    ] = "32"
+    errors = check_all_fidelity_samples_match(mutated)
+    assert any(
+        "fidelity sample value mismatch: sample='31' extract='32'" in error
+        for error in errors
+    )
 
 
 def test_all_fourteen_figures_have_deferred_inventory_and_physical_locators():
