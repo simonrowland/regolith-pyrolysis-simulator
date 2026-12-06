@@ -139,11 +139,11 @@ _LEGACY_SEGMENTS: dict[str, tuple[EllinghamFitSegment, ...]] = {
 # schema to reproduce every source-grid row spanned by the segment to <0.5 kJ.
 # Singleton/no-row breakpoint intervals use the JANAF H/G row tangent from the
 # nearest 100 K row; those intervals have no source-grid row to residual-check.
-# Metal-boil no-row intervals are constrained to a shared endpoint value at
-# T_b so the condensed-metal and gas-metal standard states meet continuously;
-# only dG/dT kinks at the phase transition. Mg's JANAF coefficient join is
-# 1366 K, so its data includes a reconstructed Mg(g) bridge from the
-# NIST-backed 1363.15 K physical boundary to that join.
+# Metal-boil no-row intervals are constrained to shared endpoint values so
+# adjacent phases meet continuously. Mg's 1363.15-1366 K gas-labelled segment
+# retains the JANAF liquid-fit coefficients: phase ownership switches at the
+# NIST normal boiling point, dG is continuous at both joins, and the dG/dT kink
+# stays at the 1366 K coefficient join rather than moving to the boil.
 @lru_cache(maxsize=1)
 def _na2o_janaf_liquid_source_data() -> tuple[
     tuple[tuple[float, float], ...], float, float, float
@@ -524,23 +524,20 @@ ELLINGHAM_FIT_SEGMENTS: dict[str, tuple[EllinghamFitSegment, ...]] = {
         ),
     ),
     # Mg premise: Chase 1998 JANAF Mg-010 has no row between 1300 and 1400 K;
-    # its retained liquid/gas coefficient join is 1366 K, while the NIST
-    # Chemistry WebBook normal boiling point is 1363.15 K. Keep both JANAF fit
-    # pairs unchanged and bridge their 2.85 K gap on the gas basis. The bridge
-    # endpoints are the retained liquid fit at T_b and gas fit at T_j=1366 K:
-    # dG_l(T_b)=-901.381433859 and dG_g(T_j)=-900.695452662 kJ/mol O2.
-    # Algebra from dG=H-T*S:
-    #   dS_bridge = (dG_l(T_b)-dG_g(T_j)) / (T_j-T_b)
-    #   dH_bridge = dG_l(T_b) + T_b*dS_bridge
-    # yielding dH=-1229.485036734090 kJ/mol O2 and
-    # dS=-0.240695156715 kJ/(mol O2 K). Unit check: the numerator is
-    # kJ/mol O2 and the denominator is K, so dS is kJ/(mol O2 K); H and dG
-    # remain kJ/mol O2. Sanity: the bridge matches the liquid at 1363.15 K
-    # (-901.381434) and the gas fit at 1366 K (-900.695453), so both joins
-    # have zero dG jump. JANAF Mg-010 at 1300 K gives delta-f G(MgO)=-458.291
-    # kJ/mol MgO, or -916.582 kJ/mol O2 for 2 Mg + O2 -> 2 MgO; the retained
-    # 1300 K fit gives -916.581333. The 2000-2600 K gas fit's maximum residual
-    # is 0.457 kJ/mol O2; dG(2600 K)=-398.384 vs grid -398.744.
+    # its liquid/gas fit coefficients meet at 1366 K, while the NIST Chemistry
+    # WebBook normal boiling point is 1363.15 K. From T_b to 1366 K, retain the
+    # liquid line's exact dH/dS coefficients but label its basis Mg(g), so data
+    # switches standard-state ownership at T_b. dG is continuous at both T_b
+    # and 1366 K; dG/dT does not kink at T_b and still kinks at the 1366 K
+    # coefficient join. Algebra: both fits meet at dG(1366 K)=-900.695453
+    # kJ/mol O2. Their slope difference is |dS_g-dS_l|=0.171126986364
+    # kJ/(mol O2 K), so placing that kink 2.85 K later changes dG by at most
+    # 0.171126986364*2.85=0.487712, about 0.488 kJ/mol O2 at T_b. This is
+    # comparable to the fit's 0.457 kJ/mol O2 maximum residual. Unit check:
+    # K*kJ/(mol O2 K)=kJ/mol O2. Sanity: JANAF Mg-010 at 1300 K gives
+    # delta-f G(MgO)=-458.291 kJ/mol MgO, or -916.582 kJ/mol O2 for
+    # 2 Mg + O2 -> 2 MgO; the retained 1300 K fit gives -916.581333.
+    # The 2000-2600 K gas fit has dG(2600 K)=-398.384 vs grid -398.744.
     "Mg": (
         EllinghamFitSegment(
             -1216.985333,
@@ -561,8 +558,8 @@ ELLINGHAM_FIT_SEGMENTS: dict[str, tuple[EllinghamFitSegment, ...]] = {
             "Chase 1998 NIST-JANAF Mg-010; confidence: primary-refit",
         ),
         EllinghamFitSegment(
-            -1229.485036734090,
-            -0.240695156715,
+            -1229.485036627,
+            -0.240695156636,
             2,
             2,
             (MG_NORMAL_BOILING_POINT_K, 1366.0),
