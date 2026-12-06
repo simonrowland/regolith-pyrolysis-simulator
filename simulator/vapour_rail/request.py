@@ -1604,9 +1604,8 @@ def refusal_closure(
             )
             # Default OOD seam: out-of-domain pressure stays PressureValue +
             # FluxEligible (status/acquisition/certification strip authority).
-            # A diagnostic alpha upper bound remains non-debiting for point
-            # pressure channels. A separately flagged lower-pressure activity
-            # remains a prediction and uses the available alpha value.
+            # A diagnostic alpha upper bound remains non-debiting even when
+            # a separately flagged lower-pressure activity is predicted.
             # b-121: OOD gamma is status-bearing and flux-driving.
             # b-122: only an activity UPPER_BOUND stays non-debiting. A
             # computable LOWER_BOUND is a prediction too: for gamma>1,
@@ -1627,10 +1626,16 @@ def refusal_closure(
             )
             if activity_is_lower_bound:
                 pressure = PressureValue(pa=float(pressure_pa))
-                flux = FluxEligible(
-                    alpha_ref=alpha_ref,
-                    reaction_id=rule.source_reaction_id,
-                )
+                if alpha_is_diagnostic_bound:
+                    flux = FluxDiagnosticUpperBound(
+                        alpha_ref=alpha_ref,
+                        reaction_id=rule.source_reaction_id,
+                    )
+                else:
+                    flux = FluxEligible(
+                        alpha_ref=alpha_ref,
+                        reaction_id=rule.source_reaction_id,
+                    )
             elif activity_is_bound or alpha_is_diagnostic_bound:
                 if activity_is_bound:
                     bound_evidence = (
@@ -1702,10 +1707,9 @@ def refusal_closure(
             )
         elif alpha_authority_status == "diagnostic_upper_bound":
             extra_payload["alpha_authority_status"] = alpha_authority_status
-            if not activity_is_lower_bound:
-                extra_payload["alpha_inventory_policy"] = (
-                    "diagnostic_only_no_inventory_debit"
-                )
+            extra_payload["alpha_inventory_policy"] = (
+                "diagnostic_only_no_inventory_debit"
+            )
         if source_reaction_activity is not None:
             source_label = "catalog_activity_corrected"
             extra_payload.update(
