@@ -150,7 +150,10 @@ class _FakeGateProcess:
             _write_gate_tables(self.root, [
                 (1, 2200, 1.0), (2, 2200, 1.0), (3, 2190, 0.0),
             ])
-            if self.mode == 'completed_marker_over_budget' and self.cooling_steps == 2:
+            if self.mode in {
+                'completed_marker_over_budget',
+                'normal_exit_missing_sample',
+            } and self.cooling_steps == 2:
                 self.pending_marker = True
                 self.clock.advance(1.0)
             else:
@@ -201,18 +204,25 @@ def _fake_gate_subprocess(monkeypatch, *, mode, clock):
         lambda **_: {'SiO2': 50, 'MgO': 50},
     )
     monkeypatch.setattr(backend, '_apply_engine_commissioning', lambda *a, **k: {})
-    active = {'process': None}
+    active = {'process': None, 'cpu_sample_calls': [], 'run_calls': []}
 
     def process_cpu_seconds(_pid):
+        active['cpu_sample_calls'].append(_pid)
         process = active['process']
         if process is None:
             return 0.0
+        if process.mode == 'live_missing_sample':
+            return None
         if process.pending_marker:
             process.release_pending_marker()
+            if process.mode == 'normal_exit_missing_sample':
+                process.returncode = 0
+                return None
             return 0.006
         return 0.006 if process.cooling_steps >= 2 else 0.0
 
     def fake_run(args, *, cwd, timeout, interact, **kwargs):
+        active['run_calls'].append(args)
         process = _FakeGateProcess(Path(cwd), mode=mode, clock=clock)
         active['process'] = process
         try:
@@ -240,6 +250,8 @@ def _fake_gate_subprocess(monkeypatch, *, mode, clock):
         'simulator.melt_backend.alphamelts._run_alphamelts_subprocess',
         fake_run,
     )
+    backend._test_process_cpu_sample_calls = active['cpu_sample_calls']
+    backend._test_gate_run_calls = active['run_calls']
     return backend
 
 
@@ -343,6 +355,65 @@ def test_completed_prompt_wins_over_cpu_and_step_deadline(monkeypatch):
     assert result.status == 'ok'
     assert result.solidus_T_C == 2190
     assert result.liquid_fraction_path[0].liquid_fraction == 0
+
+
+@pytest.mark.engine_cache_off
+def test_normal_exit_with_missing_cpu_sample_keeps_completed_path(monkeypatch):
+    backend = _fake_gate_subprocess(
+        monkeypatch,
+        mode='normal_exit_missing_sample',
+        clock=_FakeGateClock(),
+    )
+    monkeypatch.setattr(
+        'simulator.melt_backend.alphamelts.reaped_child_cpu_seconds_since',
+        lambda _usage_before: 0.001,
+    )
+
+    result = backend.gate_cooling_path(
+        pressure_bar=1, fO2_log=-2, composition_mol_by_account={},
+        species_formula_registry={},
+    )
+
+    assert result.status == 'ok'
+    assert result.solidus_T_C == 2190
+    assert len(backend._test_gate_run_calls) == 1
+
+
+@pytest.mark.engine_cache_off
+def test_live_missing_cpu_sample_is_an_environment_stop(monkeypatch):
+    backend = _fake_gate_subprocess(
+        monkeypatch, mode='live_missing_sample', clock=_FakeGateClock(),
+    )
+
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        backend.gate_cooling_path(
+            pressure_bar=1, fO2_log=-2, composition_mol_by_account={},
+            species_formula_registry={},
+        )
+
+    assert caught.value.reason == 'gate_engine_cpu_measurement_unavailable'
+    assert caught.value.attempt_count == 1
+    assert len(backend._test_gate_run_calls) == 1
+
+
+@pytest.mark.engine_cache_off
+def test_sub_budget_step_does_not_resample_worker_cpu(monkeypatch):
+    import simulator.melt_backend.alphamelts as alphamelts_module
+
+    backend = _fake_gate_subprocess(
+        monkeypatch, mode='single_step', clock=_FakeGateClock(),
+    )
+    monkeypatch.setattr(
+        alphamelts_module, 'range', lambda *_args: (2200,), raising=False,
+    )
+
+    result = backend.gate_cooling_path(
+        pressure_bar=1, fO2_log=-2, composition_mol_by_account={},
+        species_formula_registry={},
+    )
+
+    assert result.status == 'not_converged'
+    assert len(backend._test_process_cpu_sample_calls) == 1
 
 
 @pytest.mark.engine_cache_off

@@ -9,6 +9,7 @@ from simulator.gate_engine import (
     _GateEngineCpuMeasurementUnavailable,
     _GateEngineEnvironmentRefusal,
     _GateEngineWatchdogTimeout,
+    process_cpu_seconds,
     run_gate_engine_with_watchdog_retries,
 )
 from simulator.melt_backend.alphamelts import ALPHAMELTS_DEFAULT_TIMEOUT_S
@@ -119,3 +120,22 @@ def test_missing_cpu_sample_is_typed_environment_stop_without_retry():
     assert caught.value.disposition == 'environment'
     assert caught.value.attempt_count == 1
     assert caught.value.cpu_seconds_consumed is None
+
+
+@pytest.mark.parametrize(
+    'exception_name', ('ZombieProcess', 'NoSuchProcess', 'AccessDenied'),
+)
+def test_exited_process_cpu_read_errors_are_missing_samples(
+    monkeypatch, exception_name,
+):
+    import psutil
+
+    error_type = getattr(psutil, exception_name)
+
+    class Process:
+        def cpu_times(self):
+            raise error_type(991337)
+
+    monkeypatch.setattr(psutil, 'Process', lambda _pid: Process())
+
+    assert process_cpu_seconds(991337) is None

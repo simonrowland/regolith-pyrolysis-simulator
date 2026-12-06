@@ -127,7 +127,7 @@ def process_cpu_seconds(pid: int) -> float | None:
 
     try:
         times = psutil.Process(int(pid)).cpu_times()
-    except (psutil.NoSuchProcess, psutil.AccessDenied):
+    except (psutil.ZombieProcess, psutil.NoSuchProcess, psutil.AccessDenied):
         return None
     return float(times.user) + float(times.system)
 

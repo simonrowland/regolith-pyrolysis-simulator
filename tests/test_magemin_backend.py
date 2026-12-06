@@ -2852,6 +2852,9 @@ def test_gate_payload_is_byte_identical_across_fake_cpu_and_wall_timings(
         def kill(self):
             self.returncode = -9
 
+        def poll(self):
+            return self.returncode
+
     monkeypatch.setattr(magemin_module, '_MAGEMIN_SUBPROCESS_LOCK_DIR', tmp_path)
     monkeypatch.setattr(
         magemin_module, '_MAGEMIN_SUBPROCESS_LOCK',
@@ -2959,14 +2962,12 @@ def test_gate_payload_is_byte_identical_across_fake_cpu_and_wall_timings(
 
     cpu.update(total=0.0, per_call=None, calls=0)
     clock.update(now=0.0, step=0.001)
-    with pytest.raises(_GateEngineEnvironmentRefusal) as missing_cpu_stop:
-        find_curve()
-    assert missing_cpu_stop.value.reason == (
-        'gate_engine_cpu_measurement_unavailable'
-    )
-    assert missing_cpu_stop.value.attempt_count == 1
-    assert missing_cpu_stop.value.cpu_seconds_consumed is None
-    assert cpu['calls'] == 1
+    # This subprocess completed normally and supplied parseable output. A
+    # missing after-reap CPU sample is not a live-worker measurement failure.
+    missing_cpu_result = find_curve()
+    assert missing_cpu_result.status == 'ok'
+    assert committed_payload(missing_cpu_result) == first
+    assert cpu['calls'] == first_call_count
 
 
 def test_magemin_liquidus_finder_rejects_none_budget(monkeypatch):
