@@ -1129,11 +1129,26 @@ def test_rekey_and_prune_accept_legacy_layout_missing_git_dirty_and_h40(
     assert "git_dirty" not in columns_after_rekey
     assert "physics_bucket_h40_distance" not in columns_after_rekey
 
+    prune_preview = rrd._prune_pt1_payload_codec_rows(db_path)
+    assert prune_preview["rows_by_artifact"]["freeze_gate_curve"] == 1
+    assert prune_preview["matched_by_artifact"]["freeze_gate_curve"] == 1
+    assert prune_preview["deleted_by_artifact"]["freeze_gate_curve"] == 0
+    with sqlite3.connect(db_path) as conn:
+        (rows_after_preview,) = conn.execute(
+            f"SELECT count(*) FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert rows_after_preview == 1
+
     prune_result = rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
     assert prune_result["rows_by_artifact"]["freeze_gate_curve"] == 1
     assert prune_result["matched_by_artifact"]["freeze_gate_curve"] == 1
     assert prune_result["deleted_by_artifact"]["freeze_gate_curve"] == 1
     assert prune_result["vacuumed"]
+    with sqlite3.connect(db_path) as conn:
+        (rows_after_apply,) = conn.execute(
+            f"SELECT count(*) FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert rows_after_apply == 0
 
 
 @pytest.mark.parametrize(
