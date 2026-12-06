@@ -19484,8 +19484,14 @@ def select_declared_source(
             unused_ancillary=unused,
             field_name=name,
         )
+    diagnostic_fields = [
+        str(name)
+        for name in payload
+        if not _is_as_printed_provenance_echo(name)
+    ]
     return _unavailable_selection(
-        f"no mapped {q_token.value} field selected; source fields: " + ", ".join(payload),
+        f"no mapped {q_token.value} field selected; source fields: "
+        + ", ".join(diagnostic_fields),
         condition_ranges=condition_ranges,
         unused_ancillary=unused,
     )
@@ -22211,7 +22217,7 @@ def _gate8_notice_from_calibration(
     )
     reason = (
         f"buffer_relative_fO2_converted: buffer={buffer}; "
-        f"offset_as_printed={offset_as_printed}; calibration={calibration_id}; "
+        f"printed offset={offset_as_printed}; calibration={calibration_id}; "
         f"T={temperature_K} K; authority={authority}; "
         f"calibration_range={lo:g}–{hi:g} K; band={band_text}; "
         f"band_basis={band_basis}; "
@@ -22988,7 +22994,7 @@ def _decision_for_buffer(
         parts.append("pressure_coefficient_spread=yes")
     if request.unmatched_calibration:
         parts.append(f"unmatched_calibration={request.unmatched_calibration}")
-    parts.append(f"buffer_as_printed={request.buffer_as_printed}")
+    parts.append(f"printed buffer={request.buffer_as_printed}")
     if evaluation.region is not None:
         parts.append(f"region={evaluation.region}")
     parts.extend(_edge_offset_text(item) for item in evaluation.edge_offsets)
