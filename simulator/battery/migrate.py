@@ -4927,10 +4927,6 @@ def convert_temperature_to_k(
     value: object, units: str | None = None
 ) -> tuple[Decimal | None, str | None]:
     amount = _as_dec_or_none(value)
-    if amount is None and isinstance(value, str) and re.fullmatch(
-        r"[0-9]{1,3}(?: [0-9]{3})+", value
-    ):
-        amount = Decimal(value.replace(" ", ""))
     if amount is None:
         return None, "temperature value is not numeric"
     if units is None or not str(units).strip():
@@ -10731,7 +10727,7 @@ def _stored_magnitudes(raw: object) -> tuple[str, list[Decimal], str | None] | N
         return None
     if isinstance(raw, (str, int, float, Decimal)):
         try:
-            return "point", [Decimal(str(raw))], None
+            return "point", [as_decimal(str(raw))], None
         except (ArithmeticError, ValueError):
             return None
     if not isinstance(raw, Mapping):
@@ -10739,14 +10735,14 @@ def _stored_magnitudes(raw: object) -> tuple[str, list[Decimal], str | None] | N
     kind = raw.get("kind")
     try:
         if kind == "point":
-            return "point", [Decimal(str(raw["point"]))], None
+            return "point", [as_decimal(str(raw["point"]))], None
         if kind == "interval":
             return "interval", [
-                Decimal(str(raw["interval_low"])),
-                Decimal(str(raw["interval_high"])),
+                as_decimal(str(raw["interval_low"])),
+                as_decimal(str(raw["interval_high"])),
             ], None
         if kind == "bound":
-            return "bound", [Decimal(str(raw["bound_value"]))], (
+            return "bound", [as_decimal(str(raw["bound_value"]))], (
                 str(raw.get("bound_operator")) if raw.get("bound_operator") else None
             )
     except (KeyError, ArithmeticError, ValueError):
@@ -10879,11 +10875,11 @@ def _published_operands(published: Mapping[str, Any]) -> list[tuple[Decimal, str
         if not low_unit or not high_unit:
             return None
         return [
-            (Decimal(str(published["low"])), str(low_unit)),
-            (Decimal(str(published["high"])), str(high_unit)),
+            (as_decimal(str(published["low"])), str(low_unit)),
+            (as_decimal(str(published["high"])), str(high_unit)),
         ]
     if published.get("value") is not None and units:
-        return [(Decimal(str(published["value"])), str(units))]
+        return [(as_decimal(str(published["value"])), str(units))]
     return None
 
 
@@ -13278,7 +13274,7 @@ def _printed_rounding_allowance(token: str | None) -> Decimal | None:
     if token is None:
         return None
     try:
-        printed = Decimal(token.strip())
+        printed = as_decimal(token.strip())
     except (InvalidOperation, ValueError):
         return None
     quantum = Decimal(1).scaleb(printed.as_tuple().exponent)
@@ -16021,7 +16017,7 @@ def _enthalpy_increment_subtype(
         if raw is None or isinstance(raw, bool):
             return None
         try:
-            value = Decimal(str(raw))
+            value = as_decimal(str(raw))
         except (ArithmeticError, TypeError, ValueError):
             return None
         return value if value.is_finite() else None
@@ -24655,7 +24651,7 @@ def _quoted_atmosphere_values(
         and isinstance(components, Mapping)
         and components
     ):
-        total = sum(Decimal(str(value)) for value in components.values())
+        total = sum(as_decimal(str(value)) for value in components.values())
         ratio = re.fullmatch(
             r"\s*(\d+(?:\.\d+)?)(CO2|CO|H2O|H2)\s*:\s*"
             r"(\d+(?:\.\d+)?)(CO2|CO|H2O|H2)\s*",
@@ -24665,14 +24661,14 @@ def _quoted_atmosphere_values(
         if (
             total == Decimal(100)
             and ratio is not None
-            and all(Decimal(str(value)) >= 0 for value in components.values())
+            and all(as_decimal(str(value)) >= 0 for value in components.values())
         ):
             first_amount, first_species, second_amount, second_species = ratio.groups()
             first_species, second_species = first_species.upper(), second_species.upper()
             if first_species == second_species:
                 return tuple(candidates)
             active_total = sum(
-                Decimal(str(value))
+                as_decimal(str(value))
                 for formula, value in components.items()
                 if str(formula).upper() in {first_species, second_species}
             )
@@ -24683,7 +24679,7 @@ def _quoted_atmosphere_values(
                 first_species: active_total * Decimal(first_amount) / ratio_total,
                 second_species: active_total * Decimal(second_amount) / ratio_total,
                 **{
-                    str(formula).upper(): Decimal(str(value))
+                    str(formula).upper(): as_decimal(str(value))
                     for formula, value in components.items()
                     if str(formula).upper() not in {first_species, second_species}
                 },
@@ -25278,7 +25274,7 @@ def _b677_note_transitions(
         for item in notes.get("transitions") or []:
             if isinstance(item, Mapping) and item.get("temperature_K") is not None:
                 printed.append(
-                    (str(item.get("kind") or "").lower(), Decimal(str(item["temperature_K"])))
+                    (str(item.get("kind") or "").lower(), as_decimal(str(item["temperature_K"])))
                 )
     return tuple(printed)
 
@@ -25294,7 +25290,7 @@ def _b677_duplicate_temperatures(record: Mapping[str, Any]) -> tuple[Decimal, ..
         value = cells[0].get("value")
         if value is None:
             continue
-        counts[Decimal(str(value))] += 1
+        counts[as_decimal(str(value))] += 1
     return tuple(sorted(temperature for temperature, count in counts.items() if count >= 2))
 
 
@@ -25363,7 +25359,7 @@ def _b677_row_bounds(record: Mapping[str, Any]) -> tuple[Decimal, Decimal] | Non
         value = cells[0].get("value")
         if value is None:
             continue
-        temperatures.append(Decimal(str(value)))
+        temperatures.append(as_decimal(str(value)))
     if not temperatures:
         return None
     return min(temperatures), max(temperatures)
@@ -27587,8 +27583,8 @@ class Migrator:
                     if not isinstance(row, Mapping) or not row.get("sample"):
                         continue
                     try:
-                        area_mm2 = Decimal(str(row["initial_area_mm2"]))
-                        mass_mg = Decimal(str(row["initial_weight_mg"]))
+                        area_mm2 = as_decimal(str(row["initial_area_mm2"]))
+                        mass_mg = as_decimal(str(row["initial_weight_mg"]))
                     except (KeyError, ArithmeticError, ValueError):
                         continue
                     if (

@@ -991,7 +991,9 @@ benches:
     value:
       state:
         tag: value
-        value: Reagent-grade CaO, SiO2, MgO, and Al2O3 powders, each stated as 99.99 wt pct pure.
+        value:
+          kind: categorical
+          categorical: Reagent-grade CaO, SiO2, MgO, and Al2O3 powders, each stated as 99.99 wt pct pure.
       locator:
         page: 2
         published_page: 1259
@@ -1101,7 +1103,9 @@ benches:
     value:
       state:
         tag: value
-        value: B-type thermocouple placed next to the samples.
+        value:
+          kind: categorical
+          categorical: B-type thermocouple placed next to the samples.
       locator:
         page: 2
         published_page: 1259
@@ -1132,7 +1136,9 @@ benches:
     value:
       state:
         tag: value
-        value: Argon gas was passed through the furnace during the whole experiment.
+        value:
+          kind: categorical
+          categorical: Argon gas was passed through the furnace during the whole experiment.
       locator:
         page: 3
         published_page: 1260
@@ -1146,7 +1152,9 @@ benches:
     value:
       state:
         tag: value
-        value: The sample was quenched within a second.
+        value:
+          kind: categorical
+          categorical: The sample was quenched within a second.
       locator:
         page: 3
         published_page: 1260
@@ -1160,8 +1168,10 @@ benches:
     value:
       state:
         tag: value
-        value: XRD and SEM-EDS; each phase was examined several times in different sample areas and the average
-          elemental concentration was determined.
+        value:
+          kind: categorical
+          categorical: XRD and SEM-EDS; each phase was examined several times in different sample areas and the average
+            elemental concentration was determined.
       locator:
         page: 3
         published_page: 1260
@@ -1325,8 +1335,9 @@ experiments:
     total_duration_s:
       state:
         tag: unknown
-        reason: Stage dwell times are given (2 hours pre-melt and 24 hours equilibration), but total schedule duration
-          including cooling is not stated.
+        reason: not_published
+      note: Stage dwell times are given (2 hours pre-melt and 24 hours equilibration), but total schedule duration
+        including cooling is not stated.
       locator:
         page: 3
         published_page: 1260
@@ -1501,8 +1512,9 @@ experiments:
     total_duration_s:
       state:
         tag: unknown
-        reason: Stage dwell times are given (2 hours pre-melt and 24 hours equilibration), but total schedule duration
-          including cooling is not stated.
+        reason: not_published
+      note: Stage dwell times are given (2 hours pre-melt and 24 hours equilibration), but total schedule duration
+        including cooling is not stated.
       locator:
         page: 3
         published_page: 1260
@@ -1677,8 +1689,9 @@ experiments:
     total_duration_s:
       state:
         tag: unknown
-        reason: Stage dwell times are given (2 hours pre-melt and 24 hours equilibration), but total schedule duration
-          including cooling is not stated.
+        reason: not_published
+      note: Stage dwell times are given (2 hours pre-melt and 24 hours equilibration), but total schedule duration
+        including cooling is not stated.
       locator:
         page: 3
         published_page: 1260

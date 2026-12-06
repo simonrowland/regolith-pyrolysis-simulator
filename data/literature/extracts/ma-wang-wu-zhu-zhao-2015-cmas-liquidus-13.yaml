@@ -19266,7 +19266,9 @@ benches:
     value:
       state:
         tag: value
-        value: Al2O3, SiO2, MgO, and CaCO3 powders; weighed, mixed in an agate mortar, and pelletized.
+        value:
+          kind: categorical
+          categorical: Al2O3, SiO2, MgO, and CaCO3 powders; weighed, mixed in an agate mortar, and pelletized.
       locator:
         page: 2
         published_page: 2311
@@ -19299,7 +19301,9 @@ benches:
     value:
       state:
         tag: value
-        value: 8 to 24 hours, depending on composition and temperature; no row-specific duration is reported.
+        value:
+          kind: categorical
+          categorical: 8 to 24 hours, depending on composition and temperature; no row-specific duration is reported.
       locator:
         page: 2
         published_page: 2311
@@ -19314,8 +19318,10 @@ benches:
     value:
       state:
         tag: value
-        value: Pt-30 pct Rh/Pt-6 pct Rh thermocouple in an alumina sheath; periodically calibrated against a reference
-          thermocouple.
+        value:
+          kind: categorical
+          categorical: Pt-30 pct Rh/Pt-6 pct Rh thermocouple in an alumina sheath; periodically calibrated against a
+            reference thermocouple.
       locator:
         page: 2
         published_page: 2311
@@ -19366,7 +19372,9 @@ benches:
     value:
       state:
         tag: value
-        value: Total impurities ≤ 5 ppm; oxygen ≤ 1 ppm.
+        value:
+          kind: categorical
+          categorical: Total impurities ≤ 5 ppm; oxygen ≤ 1 ppm.
       locator:
         page: 2
         published_page: 2311
@@ -19398,7 +19406,9 @@ benches:
     value:
       state:
         tag: value
-        value: JEOL JXA-8200 EPMA with wavelength-dispersive spectrometers (WDS).
+        value:
+          kind: categorical
+          categorical: JEOL JXA-8200 EPMA with wavelength-dispersive spectrometers (WDS).
       locator:
         page: 2
         published_page: 2311
@@ -19460,7 +19470,7 @@ benches:
         source_sha256: 3cc7d41f782f3a6fe4e40572c1207341d59df8db4d1d20d4d3373256abc82181
         note: Average accuracy of EPMA measurements within 1 wt%.
 experiments:
-- experiment_id: 10.2355/isijinternational.ISIJINT-2015-263::experiment::ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13::table-1-equilibrium
+- experiment_id: 10.2355/isijinternational.isijint-2015-263::experiment::ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13::table-1-equilibrium
   bench_id: ma-wang-2015-graphite-argon-equilibrium
   method: equilibrium_quench
   locator:
@@ -19615,7 +19625,8 @@ experiments:
     total_duration_s:
       state:
         tag: unknown
-        reason: A general equilibration range of 8–24 hours is stated; duration for each table row is not reported.
+        reason: not_published
+      note: A general equilibration range of 8–24 hours is stated; duration for each table row is not reported.
       locator:
         page: 2
         published_page: 2311

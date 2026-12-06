@@ -8537,10 +8537,10 @@ def test_g03_blank_pressure_unit_is_unknown() -> None:
     assert mass is None and why_m is not None
 
 
-def test_temperature_conversion_accepts_only_ascii_thousands_grouped_integers() -> None:
+def test_temperature_conversion_accepts_strict_thousands_grouping() -> None:
     _assert_ma_grouped_kelvin_pins(convert_temperature_to_k)
 
-    for token in ("1 100.5", "1 10", "12 3456", "1  723"):
+    for token in ("1 10", "12 3456", "1  723", "1,693"):
         temperature, reason = convert_temperature_to_k(token, "K")
         assert temperature is None
         assert reason == "temperature value is not numeric"
@@ -8562,20 +8562,68 @@ def _assert_ma_grouped_kelvin_pins(converter) -> None:
         assert trail == "identity:K"
 
 
-def test_ma_temperature_pins_fail_with_legacy_temperature_owner(monkeypatch) -> None:
-    from simulator.battery import migrate as battery_migrate
+def _assert_ma_grouped_bench_temperature() -> None:
+    from simulator.battery.migrate import bench_from_plain
 
-    def legacy_temperature_converter(value, units=None):
-        amount = battery_migrate._as_dec_or_none(value)
-        if amount is None:
-            return None, "temperature value is not numeric"
-        return amount, "identity:K"
-
-    monkeypatch.setattr(
-        battery_migrate, "convert_temperature_to_k", legacy_temperature_converter
+    extract = yaml.safe_load(
+        (REPO_ROOT / "data/literature/extracts/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.yaml").read_text()
     )
+    # Ma's grouped temperature is an observation/fidelity sample, not an
+    # existing bench fact. Feed its exact printed scalar through the registry
+    # state reader that previously crashed on grouped numbers.
+    sample = extract["fidelity_samples"][0]
+    assert sample["value"] == "1 693"
+    payload = extract["benches"][0]
+    bench = bench_from_plain(dict(
+        payload,
+        work_id=extract["source"]["doi"],
+        other_facts=[*payload["other_facts"], {
+            "name": "temperature", "unit": "K",
+            "value": {"state": {"tag": "value", "value": sample["value"]},
+                      "locator": sample["locator"]},
+        }],
+    ))
+    assert bench.other_facts[-1].value.state.value.point == Decimal("1693")
+
+
+def test_ma_grouped_bench_temperature() -> None:
+    _assert_ma_grouped_bench_temperature()
+
+
+def test_ma_grouped_temperature_pins_fail_without_shared_parser(monkeypatch) -> None:
+    from decimal import InvalidOperation
+    from simulator.battery import records
+
+    monkeypatch.setattr(records, "_decimal_from_scalar", Decimal)
+    with pytest.raises(InvalidOperation):
+        _assert_ma_grouped_bench_temperature()
     with pytest.raises(AssertionError):
-        _assert_ma_grouped_kelvin_pins(battery_migrate.convert_temperature_to_k)
+        _assert_ma_grouped_kelvin_pins(convert_temperature_to_k)
+
+
+@pytest.mark.parametrize(("token", "expected"), [
+    ("1 693", "1693"), ("+12 345.60", "12345.60"),
+    ("-123\u2009456", "-123456"), ("1\u202f234\u00a0567.8", "1234567.8"),
+    ("1\u00a0693", "1693"), ("1693.50", "1693.50"), ("1e3", "1000"),
+])
+def test_grouped_decimal_accepts(token, expected) -> None:
+    from simulator.battery.records import as_decimal
+
+    assert as_decimal(token) == Decimal(expected)
+    assert convert_temperature_to_k(token, "K") == (Decimal(expected), "identity:K")
+
+
+@pytest.mark.parametrize("token", [
+    "1 69", "16 93", "1  693", "1,693", "1234 567", "1 2345",
+    "1\t693", "1 693.", "1 693e2", "1 693.4 5", "1 693_000",
+])
+def test_grouped_decimal_rejects(token) -> None:
+    from decimal import InvalidOperation
+    from simulator.battery.records import as_decimal
+
+    with pytest.raises(InvalidOperation):
+        as_decimal(token)
+    assert convert_temperature_to_k(token, "K") == (None, "temperature value is not numeric")
 
 
 def test_density_unit_conversion_and_declared_field_fallback() -> None:
