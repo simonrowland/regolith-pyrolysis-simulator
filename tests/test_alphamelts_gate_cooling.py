@@ -611,10 +611,16 @@ def test_store_payload_omits_environment_retries(
     store._store('freeze_gate_curve', recovered_key, recovered_payload)
     assert len(store.entries) == 1
     stored_curve = next(iter(store.entries.values()))['payload']['curve']
-    replayed = _curve_from_payload(stored_curve)
+    # The replay output projection intentionally omits this codec marker.
+    # Supply the non-floor marker required by the full gate-curve decoder.
+    replay_payload = {
+        **stored_curve,
+        'is_liquidus_floor': clean_curve.get('is_liquidus_floor', False),
+    }
+    replayed = _curve_from_payload(replay_payload)
     assert 'environment_retries' not in replayed
     poisoned = {
-        **stored_curve,
+        **replay_payload,
         'environment_retries': recovered_curve['environment_retries'],
     }
     assert 'environment_retries' not in _curve_from_payload(poisoned)
@@ -653,6 +659,9 @@ def test_later_hour_memo_hit_omits_environment_retries(
     assert diagnostic['environment_retries']['disposition'] == 'environment'
     sim._melt_redox_gate_authority_this_tick = record
     sim._melt_redox_gate_authority_tick_hour = int(sim.melt.hour)
+    sim._melt_redox_gate_authority_tick_verdict_identity = (
+        sim._freeze_gate_current_magemin_domain_identity
+    )
     sim._freeze_gate_liquid_fraction_factor()
     assert sim._last_freeze_gate_diagnostic['environment_retries'][
         'disposition'

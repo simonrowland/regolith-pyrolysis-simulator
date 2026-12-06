@@ -4799,14 +4799,16 @@ class EvaporationMixin:
         if abandoned_environment is not None:
             notices[ENVIRONMENT_RETRIES_KEY] = abandoned_environment
         step_down = diagnostic.get('gate_provider_step_down')
-        if not isinstance(step_down, Mapping) and isinstance(
+        step_down_from_abandoned_dispatch = not isinstance(step_down, Mapping)
+        if step_down_from_abandoned_dispatch and isinstance(
             abandoned_environment, Mapping,
         ):
             step_down = abandoned_environment.get('gate_provider_step_down')
         if isinstance(step_down, Mapping):
             # Preserve attempted-provider details while recording the provider
-            # selected by the final dispatch.
-            diagnostic['gate_provider_step_down'] = {
+            # selected by the final dispatch. An abandoned dispatch is a
+            # notice only; it must not affect classification of this result.
+            step_down_notice = {
                 **step_down,
                 'realized_provider': (
                     (fallback_provider or self._liquid_fraction_provider)
@@ -4817,9 +4819,9 @@ class EvaporationMixin:
                     or self._liquid_fraction_provider == 'magemin'
                 ),
             }
-            notices['gate_provider_step_down'] = diagnostic[
-                'gate_provider_step_down'
-            ]
+            if not step_down_from_abandoned_dispatch:
+                diagnostic['gate_provider_step_down'] = step_down_notice
+                notices['gate_provider_step_down'] = step_down_notice
         backend_diagnostic = diagnostic.get('backend_diagnostics') or {}
         if 'condensed_phase_reference_pressure_bar' not in backend_diagnostic:
             for attempt in (step_down or {}).get('failed_providers', ()):
