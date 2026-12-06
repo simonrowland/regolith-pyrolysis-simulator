@@ -1029,6 +1029,98 @@ def test_prune_alone_accepts_current_layout_missing_optional_h40_distance(
     assert prune_result["vacuumed"]
 
 
+def test_prune_deletes_stale_row_by_key_hash_when_rowid_is_shadowed(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "prune-declared-rowid.db"
+    stale_key_hash, _ = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+            "prune_case": "stale",
+        },
+        engine_version="one",
+    )
+    current_key_hash, _ = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+            "prune_case": "current",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        shadowed_rowid_table = (
+            f"{rekey.PT1_EQUILIBRIUM_TABLE}_shadowed_rowid"
+        )
+        conn.execute(
+            f"CREATE TABLE {shadowed_rowid_table} AS "
+            f"SELECT *, 17 AS rowid FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        )
+        conn.execute(
+            f"CREATE UNIQUE INDEX {shadowed_rowid_table}_key_hash "
+            f"ON {shadowed_rowid_table}(key_hash)"
+        )
+        conn.execute(f"DROP TABLE {rekey.PT1_EQUILIBRIUM_TABLE}")
+        conn.execute(
+            f"ALTER TABLE {shadowed_rowid_table} "
+            f"RENAME TO {rekey.PT1_EQUILIBRIUM_TABLE}"
+        )
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = NULL WHERE key_hash = ?",
+            (stale_key_hash,),
+        )
+
+    result = rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
+
+    assert result["rows_by_artifact"]["freeze_gate_curve"] == 2
+    assert result["matched_by_artifact"]["freeze_gate_curve"] == 1
+    assert result["deleted_by_artifact"]["freeze_gate_curve"] == 1
+    assert result["vacuumed"]
+    with sqlite3.connect(db_path) as conn:
+        rows = conn.execute(
+            f"SELECT key_hash, rowid, payload_codec_version "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchall()
+    assert rows == [
+        (current_key_hash, 17, rrd._payload_codec_version("freeze_gate_curve"))
+    ]
+
+
+def test_prune_requires_key_hash_to_be_primary_or_unique(tmp_path: Path) -> None:
+    db_path = tmp_path / "prune-key-hash-not-unique.db"
+    put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"CREATE TABLE {rekey.PT1_EQUILIBRIUM_TABLE}_without_key "
+            f"AS SELECT * FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        )
+        conn.execute(f"DROP TABLE {rekey.PT1_EQUILIBRIUM_TABLE}")
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE}_without_key "
+            f"RENAME TO {rekey.PT1_EQUILIBRIUM_TABLE}"
+        )
+    digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="key_hash is not a primary key or unique",
+    ):
+        rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
+
+    assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+
+
 def test_rekey_and_prune_accept_legacy_layout_missing_git_dirty_and_h40(
     tmp_path: Path,
     target_corpus_version: str,

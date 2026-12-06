@@ -401,6 +401,34 @@ def _prune_pt1_payload_codec_rows(
 
         columns = set(_pt1_table_columns(connection, PT1_EQUILIBRIUM_TABLE))
         layout = _pt1_require_table_layout(columns)
+        primary_key_columns = [
+            str(row[1])
+            for row in connection.execute(
+                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
+            )
+            if int(row[5]) > 0
+        ]
+        key_hash_is_unique = primary_key_columns == ["key_hash"]
+        if not key_hash_is_unique:
+            for index in connection.execute(
+                f"PRAGMA index_list({PT1_EQUILIBRIUM_TABLE})"
+            ):
+                if not int(index[2]) or (len(index) > 4 and int(index[4])):
+                    continue
+                index_name = str(index[1]).replace('"', '""')
+                indexed_columns = [
+                    row[2]
+                    for row in connection.execute(
+                        f'PRAGMA index_info("{index_name}")'
+                    )
+                ]
+                if indexed_columns == ["key_hash"]:
+                    key_hash_is_unique = True
+                    break
+        if not key_hash_is_unique:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 persistent store key_hash is not a primary key or unique"
+            )
         metadata_table_exists = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
             (PT1_METADATA_TABLE,),
@@ -440,15 +468,15 @@ def _prune_pt1_payload_codec_rows(
                 else "NULL"
             )
             candidate_rows = connection.execute(
-                f"SELECT rowid, artifact, store_schema_version, "
+                f"SELECT key_hash, artifact, store_schema_version, "
                 f"{codec_version_column} "
                 f"FROM {PT1_EQUILIBRIUM_TABLE}"
             ).fetchall()
         else:
             candidate_rows = []
-        stale_rowids_by_artifact = {artifact: [] for artifact in artifacts}
+        stale_key_hashes_by_artifact = {artifact: [] for artifact in artifacts}
         for (
-            rowid,
+            key_hash,
             artifact_value,
             schema_version,
             payload_codec_version,
@@ -470,19 +498,19 @@ def _prune_pt1_payload_codec_rows(
                 payload_codec_version,
                 codec_status,
                 codec_error,
-                rowid,
+                key_hash,
             )
-            if codec_status == "stale" and artifact in stale_rowids_by_artifact:
-                stale_rowids_by_artifact[artifact].append(int(rowid))
+            if codec_status == "stale" and artifact in stale_key_hashes_by_artifact:
+                stale_key_hashes_by_artifact[artifact].append(key_hash)
 
         for artifact in artifacts:
-            stale_rowids = stale_rowids_by_artifact[artifact]
-            matched_by_artifact[artifact] = len(stale_rowids)
-            if apply and stale_rowids:
+            stale_key_hashes = stale_key_hashes_by_artifact[artifact]
+            matched_by_artifact[artifact] = len(stale_key_hashes)
+            if apply and stale_key_hashes:
                 changes_before = connection.total_changes
                 connection.executemany(
-                    f"DELETE FROM {PT1_EQUILIBRIUM_TABLE} WHERE rowid = ?",
-                    [(rowid,) for rowid in stale_rowids],
+                    f"DELETE FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                    [(key_hash,) for key_hash in stale_key_hashes],
                 )
                 deleted_by_artifact[artifact] = (
                     connection.total_changes - changes_before
