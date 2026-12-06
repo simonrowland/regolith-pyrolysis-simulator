@@ -5966,8 +5966,13 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
 #   + 7773 Jang et al. 2016 Tables 1 and 2 pins across 378 phase observations
 #     (Table 1: 201; Table 2: 177)
-#   = 9773, all mount-dependent.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 9773
+#   = 9773 Jang-restacked pins
+#   + 1092 pretorius-muan-1992-chromium-oxide-activities starting-charge pins
+#   +  576 gaillard-2003-hydrous-silicic-melt-activity starting-charge pins
+#   +  820 mathieu-2009-sodium-solubility-thesis starting-charge pins
+#   +  558 lopatin-2023-na-barium-borate-kems starting-charge pins
+#   = 12819. The Jang and comp3 source sets are disjoint; 9773 + 3046.
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 12819
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6188,7 +6193,12 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
     #   + 7773 Jang et al. 2016 Tables 1 and 2 pins across 378 phase observations
     #     (Table 1: 201; Table 2: 177)
-    #   = 9773, all mount-dependent.
+    #   = 9773 Jang-restacked pins
+    #   + 1092 pretorius-muan-1992-chromium-oxide-activities starting-charge pins
+    #   +  576 gaillard-2003-hydrous-silicic-melt-activity starting-charge pins
+    #   +  820 mathieu-2009-sodium-solubility-thesis starting-charge pins
+    #   +  558 lopatin-2023-na-barium-borate-kems starting-charge pins
+    #   = 12819. The Jang and comp3 source sets are disjoint; 9773 + 3046.
     assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_CEILING
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)

@@ -1111,7 +1111,7 @@ def test_jugo_sb5_uses_canonical_fmq_with_frost_pressure_correction() -> None:
     ]
     assert len(notices) == 1
     reason = notices[0]
-    assert "offset_as_printed=FMQ+2.7" in reason
+    assert "printed offset=FMQ+2.7" in reason
     assert "calibration=oneill_1987_ammin_72_reaction2_emf" in reason
     assert "band=±0.125419 dex" in reason
     assert "band_basis=absolute canonical-to-Frost 1991 spread" in reason

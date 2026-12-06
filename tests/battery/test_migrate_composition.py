@@ -3792,6 +3792,77 @@ def test_gaillard_water_echoes_do_not_change_initial_charge_proxy() -> None:
     )
 
 
+def _assert_gaillard_reasons_do_not_name_source_fields(result) -> None:
+    assert result is not None
+    assert result.observations
+
+    def reason_texts(value, *, under_reason=False):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                key_text = str(key).lower()
+                reason_field = (
+                    "reason" in key_text
+                    or key_text in {"why", "detail", "message"}
+                )
+                yield from reason_texts(
+                    child, under_reason=under_reason or reason_field
+                )
+        elif isinstance(value, (list, tuple)):
+            for child in value:
+                yield from reason_texts(child, under_reason=under_reason)
+        elif under_reason and isinstance(value, str):
+            yield value
+
+    reasons = list(reason_texts(migrate_module.to_plain(result)))
+    # An empty reason set is the expected current Gaillard state; any later
+    # refusal or diagnostic is still checked here.
+    offenders = [reason for reason in reasons if "_as_printed" in reason.lower()]
+    assert not offenders, offenders
+
+
+def test_gaillard_migration_reasons_do_not_name_as_printed_fields() -> None:
+    extract_path = (
+        REPO_ROOT
+        / "data/literature/extracts/gaillard-2003-hydrous-silicic-melt-activity.yaml"
+    )
+    migrator = migrate_one_extract(REPO_ROOT, extract_path)
+    migrator.finalize()
+    assert migrator.result is not None
+    _assert_gaillard_reasons_do_not_name_source_fields(migrator.result)
+
+
+def test_gaillard_reason_guard_rejects_as_printed_mutation(monkeypatch) -> None:
+    extract_path = (
+        REPO_ROOT
+        / "data/literature/extracts/gaillard-2003-hydrous-silicic-melt-activity.yaml"
+    )
+    original = migrate_module._initial_charge_only_composition_proxy
+    injected = False
+
+    def add_source_field_reason(*args, **kwargs):
+        nonlocal injected
+        identity, conditions, notices = original(*args, **kwargs)
+        if notices and not injected:
+            notices = [
+                *notices,
+                replace(notices[0], reason="composition_as_printed"),
+            ]
+            injected = True
+        return identity, conditions, notices
+
+    monkeypatch.setattr(
+        migrate_module,
+        "_initial_charge_only_composition_proxy",
+        add_source_field_reason,
+    )
+    migrator = migrate_one_extract(REPO_ROOT, extract_path)
+    migrator.finalize()
+    assert migrator.result is not None and migrator.result.observations
+    assert injected
+    with pytest.raises(AssertionError, match="composition_as_printed"):
+        _assert_gaillard_reasons_do_not_name_source_fields(migrator.result)
+
+
 def test_refused_high_kept_total_has_no_projection_notice() -> None:
     printed = {
         "SiO2": Decimal("40"),
