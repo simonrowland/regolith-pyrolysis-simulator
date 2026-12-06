@@ -3616,6 +3616,100 @@ def test_allibert_printed_binary_compositions_survive_migration(tmp_path: Path):
     )
 
 
+def test_pretorius_starting_mixtures_reach_each_activity_observation(
+    tmp_path: Path,
+) -> None:
+    from tests.battery.test_migrate import _migrate_real_extract
+    from simulator.battery.enums import NoticeKind
+
+    name = "pretorius-muan-1992-chromium-oxide-activities.yaml"
+    doc = yaml.safe_load((EXTRACTS / name).read_text(encoding="utf-8"))
+    rows = [
+        row
+        for block in doc["species"].values()
+        for row in block["observations"]
+        if row["type"] in {"activity", "activity_coefficient"}
+    ]
+    assert len(rows) == 317
+    mapped = [
+        row
+        for row in rows
+        if row["point_conditions"]["composition"]["state"]["tag"] == "value"
+    ]
+    unknown = [
+        row
+        for row in rows
+        if row["point_conditions"]["composition"]["state"]["tag"] == "unknown"
+    ]
+    assert len(mapped) == 304
+    assert len(unknown) == 13
+
+    result = _migrate_real_extract(tmp_path, name, extract_doc=doc)
+    assert result.validation is not None
+    assert not result.validation.hard_issues
+    activity_ids = {row["observation_id"] for row in rows}
+    migrated = {
+        observation.observation_id.rsplit("::", 1)[-1]: observation
+        for observation in result.observations.values()
+        if observation.source_id == doc["source_id"]
+        and observation.observation_id.rsplit("::", 1)[-1] in activity_ids
+    }
+    assert set(migrated) == {row["observation_id"] for row in rows}
+
+    for source_row in rows:
+        observation = migrated[source_row["observation_id"]]
+        temperature_c = Decimal(str(source_row["T_C"]))
+        assert observation.identity.temperature_K.is_value
+        assert observation.identity.temperature_K.value == (
+            battery_migrate.celsius_to_kelvin(temperature_c)
+        )
+        source_temperature = source_row["point_conditions"]["temperature_C"]
+        migrated_temperature = observation.point_conditions["temperature_C"]
+        assert migrated_temperature.state.value == temperature_c
+        assert migrated_temperature.locator is not None
+        for field in ("page", "published_page", "pdf_page_index", "table"):
+            if field in source_temperature["locator"]:
+                assert getattr(migrated_temperature.locator, field) == (
+                    source_temperature["locator"][field]
+                )
+
+        source_composition = source_row["point_conditions"]["composition"]
+        migrated_composition = observation.point_conditions["composition"]
+        assert migrated_composition.locator is not None
+        assert migrated_composition.locator.page == 2
+        assert migrated_composition.locator.published_page == 1365
+        assert migrated_composition.locator.table == "I"
+        if source_composition["state"]["tag"] == "value":
+            assert (
+                source_row["values"]["composition_role"]["value"]
+                == "initial_charge_only"
+            )
+            printed_weights = {
+                oxide: Decimal(amount)
+                for oxide, amount in source_composition["state"]["value"][
+                    "components"
+                ].items()
+            }
+            expected = battery_migrate.wt_pct_to_mole_fraction(printed_weights)
+            assert migrated_composition.state.is_value
+            assert dict(migrated_composition.state.value.components) == dict(
+                expected.components
+            )
+            assert observation.identity.composition is not None
+            assert observation.identity.composition.is_value
+            assert (
+                observation.identity.composition.value.proxy_flag
+                == "initial_charge_only"
+            )
+            assert any(
+                notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+                for notice in observation.notices
+            )
+        else:
+            assert migrated_composition.state.is_unknown
+            assert "Table I (p. 1365)" in (migrated_composition.state.reason or "")
+
+
 
 
 def test_allibert_printed_point_phases_are_typed_at_migration(tmp_path: Path):
@@ -4557,12 +4651,10 @@ def test_lh84_top_level_payloads_not_empty():
     # under nist-webbook or a dedicated extract.
     nist = load_cached_safe_yaml((EXTRACTS / "nist-webbook.yaml").read_text(encoding="utf-8"))
     # Se may be under Se_n_ladder
-    found_coeff = False
     for sid, block in nist.get("species", {}).items():
         for obs in block.get("observations") or []:
             vals = obs.get("values") or {}
             if isinstance(vals, dict) and "coefficients" in vals:
-                found_coeff = True
                 coeffs = vals["coefficients"]
                 assert coeffs  # non-empty
     br = EXTRACTS / "behrens-rosenblatt-1972.yaml"
