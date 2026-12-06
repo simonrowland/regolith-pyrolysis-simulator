@@ -518,13 +518,14 @@ def _prune_pt1_payload_codec_rows(
             stale_key_hashes = stale_key_hashes_by_artifact[artifact]
             matched_by_artifact[artifact] = len(stale_key_hashes)
             if apply and stale_key_hashes:
-                changes_before = connection.total_changes
-                connection.executemany(
+                delete_cursor = connection.executemany(
                     f"DELETE FROM {PT1_EQUILIBRIUM_TABLE} "
                     "WHERE key_hash = ? COLLATE BINARY",
                     [(key_hash,) for key_hash in stale_key_hashes],
                 )
-                deleted = connection.total_changes - changes_before
+                # Cursor rowcount uses sqlite3_changes(), excluding trigger
+                # writes; executemany accumulates only direct deletions.
+                deleted = delete_cursor.rowcount
                 if deleted != matched_by_artifact[artifact]:
                     raise PT1PersistentStoreCorrupt(
                         "PT-1 prune delete count mismatch for "

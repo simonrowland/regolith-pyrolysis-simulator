@@ -1205,9 +1205,11 @@ def test_prune_rolls_back_when_delete_count_differs_from_matches(
             f"UPDATE {table} SET payload_codec_version=NULL WHERE key_hash=?",
             (key_hash,),
         )
+        conn.execute("CREATE TABLE prune_audit (key_hash TEXT)")
         conn.execute(
             f"CREATE TRIGGER ignore_stale_prune BEFORE DELETE ON {table} "
             "WHEN OLD.payload_codec_version IS NULL BEGIN "
+            "INSERT INTO prune_audit VALUES (OLD.key_hash); "
             "SELECT RAISE(IGNORE); END"
         )
         before_rows = conn.execute(f"SELECT * FROM {table}").fetchall()
@@ -1220,6 +1222,7 @@ def test_prune_rolls_back_when_delete_count_differs_from_matches(
 
     with sqlite3.connect(db_path) as conn:
         assert conn.execute(f"SELECT * FROM {table}").fetchall() == before_rows
+        assert conn.execute("SELECT * FROM prune_audit").fetchall() == []
 
 
 def test_prune_requires_key_hash_to_be_primary_or_unique(tmp_path: Path) -> None:
