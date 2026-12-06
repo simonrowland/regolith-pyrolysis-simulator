@@ -225,10 +225,10 @@ def _h2_melt_envelope_diagnostics(temperature_C: float) -> dict[str, Any]:
 
 ALPHAMELTS_REASON_TIMEOUT = 'timeout'
 ALPHAMELTS_REASON_SUBPROCESS_DIED = 'subprocess_died'
-# External kill. Not the binary's own fault, and not a cacheable crash.
-# SIGKILL is the watchdog reaper. CPU budget guards raise a typed environment
-# refusal; the cell category stays engine_crash so the score cell's
-# refusal_reason does not change.
+# External signal exit. Not the binary's own fault, and not a cacheable crash.
+# A score-cell wall timeout remains reason `timeout` / category `not_converged`;
+# a gate CPU overrun returns flagged `not_converged` before this failure map.
+# External signal exits here remain `engine_crash`.
 ALPHAMELTS_REASON_EXIT_SIGNAL = 'exit_signal'
 ALPHAMELTS_REASON_NONZERO_EXIT = 'nonzero_exit'
 ALPHAMELTS_REASON_NO_CONVERGENCE = 'no_convergence'
