@@ -37,6 +37,7 @@ import math
 import multiprocessing
 import os
 import re
+import resource
 import selectors
 import signal
 import struct
@@ -126,6 +127,15 @@ from simulator.melt_backend.liquidus import (
     liquidus_sample_error_from_exception,
 )
 from simulator.melt_backend.melt_envelope import melt_extrapolation_diagnostic
+from simulator.gate_engine import (
+    _GateEngineCpuBudgetExceeded,
+    _GateEngineCpuMeasurementUnavailable,
+    _GateEngineEnvironmentRefusal,
+    _GateEngineWatchdogTimeout,
+    process_cpu_seconds,
+    reaped_child_cpu_seconds_since,
+    run_gate_engine_with_watchdog_retries,
+)
 from simulator.physical_constants import (
     CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT,
@@ -159,6 +169,21 @@ ALPHAMELTS_SUBPROCESS_MIN_PRESSURE_BAR = 1.0
 # 20s is the established per-solve subprocess budget; bracket searches apply
 # it independently to each native call rather than treating it as a run budget.
 ALPHAMELTS_DEFAULT_TIMEOUT_S = 20.0
+# tools/measure_gate_engine_cpu.py measured 3755 AlphaMELTS gate steps on
+# Mac-Studio-256-3 (2026-12-05): the legitimate maximum was 0.328 CPU-s; the
+# three full-lunar runaways were 321.3, 1640.0 and 1712.7 CPU-s. This 20 CPU-s
+# guard is 61x above legitimate work and 16x below the smallest runaway.
+# CPU time is user+system summed across threads; wall time is only the 10x
+# hang watchdog.
+ALPHAMELTS_GATE_STEP_CPU_BUDGET_S = ALPHAMELTS_DEFAULT_TIMEOUT_S
+ALPHAMELTS_GATE_STEP_WATCHDOG_S = 10 * ALPHAMELTS_GATE_STEP_CPU_BUDGET_S
+# tools/measure_gate_engine_cpu.py measured 81 AlphaMELTS gate paths on
+# Mac-Studio-256-3 (2026-12-05): the legitimate maximum was 2.482 CPU-s; the
+# three full-lunar runaways were 323.9, 1642.5 and 1715.3 CPU-s. The existing
+# 1800 CPU-s aggregate guard is about 726x above legitimate work. Wall time
+# is only the named 10x hang watchdog.
+ALPHAMELTS_GATE_PATH_CPU_BUDGET_S = DEFAULT_LIQUIDUS_FINDER_BUDGET_S
+ALPHAMELTS_GATE_PATH_WATCHDOG_S = 10 * ALPHAMELTS_GATE_PATH_CPU_BUDGET_S
 _UNSET = object()
 ALPHAMELTS_REAP_GRACE_S = 1.0
 # ``nm -u`` plus ``strings`` verify that the supported alphamelts2 2.3.1
@@ -200,10 +225,10 @@ def _h2_melt_envelope_diagnostics(temperature_C: float) -> dict[str, Any]:
 
 ALPHAMELTS_REASON_TIMEOUT = 'timeout'
 ALPHAMELTS_REASON_SUBPROCESS_DIED = 'subprocess_died'
-# External kill. Not the binary's own fault, and not a cacheable crash.
-# SIGKILL is the timeout reaper. SIGPROF is the CPU-budget timer. The
-# cell category stays engine_crash so the score cell's refusal_reason
-# does not change.
+# External signal exit. Not the binary's own fault, and not a cacheable crash.
+# A score-cell wall timeout remains reason `timeout` / category `not_converged`;
+# a gate CPU overrun returns flagged `not_converged` before this failure map.
+# External signal exits here remain `engine_crash`.
 ALPHAMELTS_REASON_EXIT_SIGNAL = 'exit_signal'
 ALPHAMELTS_REASON_NONZERO_EXIT = 'nonzero_exit'
 ALPHAMELTS_REASON_NO_CONVERGENCE = 'no_convergence'
@@ -705,6 +730,68 @@ def _signal_name(returncode: int) -> str:
         return signal.Signals(-int(returncode)).name
     except ValueError:
         return f'signal {-int(returncode)}'
+
+
+def _require_live_gate_worker(
+    process, *, started_at=None, cpu_usage_before=None,
+) -> int | None:
+    """Stop before parsing output from a worker that exited by signal."""
+    returncode = process.poll()
+    if returncode is None or returncode >= 0:
+        return returncode
+    signal_name = _signal_name(returncode)
+    if signal_is_binary_fault(signal_name):
+        raise ValueError(
+            f'AlphaMELTS worker exited after native {signal_name}'
+        )
+    call_cpu = (
+        reaped_child_cpu_seconds_since(cpu_usage_before)
+        if cpu_usage_before is not None
+        else None
+    )
+    call_wall = (
+        max(0.0, time.monotonic() - started_at)
+        if started_at is not None
+        else None
+    )
+    # A signal exit is a worker failure, not proof that the wall watchdog
+    # expired. Only an actual deadline expiry is retried on a fresh worker.
+    raise _GateEngineEnvironmentRefusal(
+        'alphamelts',
+        attempt_count=1,
+        cpu_seconds_consumed=None,
+        reason='gate_engine_worker_exited',
+        last_call_wall_seconds=call_wall,
+        last_call_cpu_seconds=call_cpu,
+    )
+
+
+def _gate_worker_cpu_sample(process, *, started_at, cpu_usage_before):
+    """Sample a live worker, or use its reaped CPU after a normal exit."""
+    sample = process_cpu_seconds(process.pid)
+    if sample is not None:
+        return sample, False
+    returncode = _require_live_gate_worker(
+        process,
+        started_at=started_at,
+        cpu_usage_before=cpu_usage_before,
+    )
+    if returncode is None:
+        raise _GateEngineCpuMeasurementUnavailable('alphamelts')
+    # poll() has reaped a normally exited worker. psutil can no longer read
+    # its PID, so use the child CPU delta after wait; a missing reaped sample
+    # is not a failure of a live process and must not become physics input.
+    return reaped_child_cpu_seconds_since(cpu_usage_before), True
+
+
+def _gate_phase_block_for_system_row(blocks, row_id: str) -> str:
+    """Resolve a completed phase block without indexing partial output."""
+    phase_block = blocks.get(str(row_id))
+    if phase_block is None:
+        raise ValueError(
+            f'cooling path phase block missing for system row {row_id}'
+        )
+    return phase_block
 
 
 def _crash_stderr_tail(stderr: str | None) -> str:
@@ -1555,6 +1642,8 @@ class _MELTSBackendSupport(MeltBackend):
             )
 
         try:
+            # Metadata-only availability probe; its timeout selects no
+            # equilibrium or freeze-gate curve.
             result = _run_alphamelts_subprocess(
                 ['alphamelts', '--version'],
                 capture_output=True,
@@ -1624,6 +1713,8 @@ class _MELTSBackendSupport(MeltBackend):
         )
         if not reported_version:
             try:
+                # Metadata-only version probe; this timeout cannot choose
+                # thermodynamic output.
                 result = _run_alphamelts_subprocess(
                     [str(binary), '--version'],
                     capture_output=True,
@@ -2396,128 +2487,483 @@ class _MELTSBackendSupport(MeltBackend):
             raise _alphamelts_backend_failure_error(
                 ALPHAMELTS_REASON_CALC_MODE_MISMATCH, 'ambient calculation mode mismatch',
             )
-        points = []
         path_warnings = []
         diagnostics = self._apply_engine_commissioning(
             comp, temperature_C=start_T_C, pressure_bar=pressure_bar,
             fO2_log=fO2_log, warnings=path_warnings,
         ) or {}
-        # The existing aggregate ceiling is retained; each menu step also
-        # uses the existing subprocess timeout, clamped to the residual.
-        timeout_s = _validated_timeout_s(self._timeout_s)
-        with tempfile.TemporaryDirectory() as tmpdir:
-            root = Path(tmpdir)
-            self._write_melts_file(root / 'input.melts', comp, start_T_C, pressure_bar,
-                                   fO2_path='Absolute', fO2_offset=fO2_log)
-            with (root / 'input.melts').open('a') as stream:
-                stream.write(f'Final Temperature: {stop_T_C}\nIncrement Temperature: {-step_C}\n'
-                             f'Final Pressure: {pressure_bar}\nIncrement Pressure: 0\n')
-            env = os.environ.copy()
-            env.update(ALPHAMELTS_CALC_MODE=calc_mode, ALPHAMELTS_RUN_MODE='isobaric',
-                       ALPHAMELTS_DELTAT=str(-step_C), ALPHAMELTS_MINT=str(stop_T_C),
-                       ALPHAMELTS_MAXT=str(start_T_C), ALPHAMELTS_CELSIUS_OUTPUT='true')
+        step_cpu_budget_s = _validated_timeout_s(self._timeout_s)
+        step_watchdog_s = max(
+            ALPHAMELTS_GATE_STEP_WATCHDOG_S, 10 * step_cpu_budget_s,
+        )
+        path_cpu_budget_s = ALPHAMELTS_GATE_PATH_CPU_BUDGET_S
+        path_watchdog_s = max(
+            ALPHAMELTS_GATE_PATH_WATCHDOG_S, 10 * path_cpu_budget_s,
+        )
+        last_attempt_state = {
+            'last_completed_temperature_C': None,
+            'completed_rows': 0,
+        }
 
-            def interact(process, deadline):
-                # One cooling path reads about 10k pipe chunks. Repeated str
-                # += copies the whole transcript each time, so the parent
-                # spends minutes in this loop. Append, and join once.
-                output_parts = {'stdout': [], 'stderr': []}
-                with selectors.DefaultSelector() as selector:
-                    selector.register(process.stdout, selectors.EVENT_READ, 'stdout')
-                    selector.register(process.stderr, selectors.EVENT_READ, 'stderr')
-
-                    def menu(command=None):
-                        if command is not None:
-                            process.stdin.write(command)
-                            process.stdin.flush()
-                        parts = []
-                        # The prompt can straddle two reads. Bytes already
-                        # scanned stay scanned; only the new read plus the
-                        # delimiter overlap is searched.
-                        marker = 'Your choice:'
-                        overlap = len(marker) - 1
-                        carry = ''
-                        step_deadline = min(deadline, time.monotonic() + timeout_s)
-                        while marker not in carry:
-                            remaining = step_deadline - time.monotonic()
-                            if remaining <= 0:
-                                raise subprocess.TimeoutExpired(process.args, timeout_s)
-                            for key, _ in selector.select(remaining):
-                                data = os.read(key.fileobj.fileno(), 65536).decode(errors='replace')
-                                if not data:
-                                    raise ValueError('cooling process ended before completed row')
-                                output_parts[key.data].append(data)
-                                if key.data == 'stdout':
-                                    parts.append(data)
-                                    window = carry + data
-                                    if marker in window:
-                                        carry = marker
-                                    else:
-                                        carry = window[-overlap:]
-                        return ''.join(parts)
-
-                    menu()
-                    menu('1\ninput.melts\n')
-                    completed_rows = 0
-                    for temperature in range(start_T_C, stop_T_C - 1, -step_C):
-                        # A continuation's first row repeats the current
-                        # equilibrium; two native rows advance exactly 10 C.
-                        output = menu('4\n1\n1\n' if not points else '4\n0\n2\n')
-                        if ('Successful return from alphamelts' not in output
-                                or self._subprocess_failure_reason(output)):
-                            raise ValueError('incomplete cooling path: native convergence failure')
-                        system_lines = (root / 'System_main_tbl.txt').read_text().splitlines()
-                        header = next((line for line in system_lines if line.startswith('index ')), None)
-                        if header is None:
-                            raise ValueError('cooling path lacks completed system output')
-                        rows = [line for line in system_lines if line.split() and line.split()[0].isdigit()]
-                        if len(rows) - completed_rows != (2 if points else 1):
-                            raise ValueError('cooling path missing completed rows')
-                        completed_rows = len(rows)
-                        # A resumed path writes the carried row again before
-                        # advancing. Check BOTH completed rows, including H/S.
-                        new_rows = rows[-(2 if points else 1):]
-                        phase_blocks = re.split(r'(?m)(?=^index )',
-                                                (root / 'Phase_main_tbl.txt').read_text())
-                        blocks = {block.split()[1]: block for block in phase_blocks
-                                  if block.startswith('index ')}
-                        for index, row in enumerate(new_rows):
-                            expected_T = points[-1].temperature_C if points and index == 0 else temperature
-                            point = self._parse_gate_cooling_row(
-                                header + '\n' + row, blocks[row.split()[0]],
-                                temperature_C=expected_T, pressure_bar=pressure_bar, fO2_log=fO2_log,
-                            )
-                        if not points and melt_regime(liquid_fraction=point.liquid_fraction, epsilon=0) is not MeltRegime.MOLTEN:
-                            raise ValueError('cooling start is not superliquidus')
-                        points.append(point)
-                        if melt_regime(liquid_fraction=point.liquid_fraction, epsilon=0) is MeltRegime.FROZEN:
-                            break
-                    process.stdin.write('x\n')
-                    process.stdin.flush()
-                    stdout, stderr = process.communicate(timeout=max(.001, deadline-time.monotonic()))
-                    return (
-                        ''.join(output_parts['stdout']) + stdout,
-                        ''.join(output_parts['stderr']) + stderr,
+        def run_attempt():
+            points = []
+            worker_process = {'process': None}
+            last_attempt_state.update({
+                'last_completed_temperature_C': None,
+                'completed_rows': 0,
+            })
+            with tempfile.TemporaryDirectory() as tmpdir:
+                root = Path(tmpdir)
+                self._write_melts_file(
+                    root / 'input.melts', comp, start_T_C, pressure_bar,
+                    fO2_path='Absolute', fO2_offset=fO2_log,
+                )
+                with (root / 'input.melts').open('a') as stream:
+                    stream.write(
+                        f'Final Temperature: {stop_T_C}\n'
+                        f'Increment Temperature: {-step_C}\n'
+                        f'Final Pressure: {pressure_bar}\nIncrement Pressure: 0\n'
                     )
+                env = os.environ.copy()
+                env.update(
+                    ALPHAMELTS_CALC_MODE=calc_mode,
+                    ALPHAMELTS_RUN_MODE='isobaric',
+                    ALPHAMELTS_DELTAT=str(-step_C),
+                    ALPHAMELTS_MINT=str(stop_T_C),
+                    ALPHAMELTS_MAXT=str(start_T_C),
+                    ALPHAMELTS_CELSIUS_OUTPUT='true',
+                )
 
-            try:
-                result = _run_alphamelts_subprocess(
-                    [str(self._binary_path or self._engine_path), '1'], cwd=tmpdir,
-                    input='', env=env, timeout=DEFAULT_LIQUIDUS_FINDER_BUDGET_S,
-                    interact=interact,
-                )
+                def interact(process, deadline):
+                    worker_process['process'] = process
+                    # Append chunks once: repeated str += made this 10k-read
+                    # loop quadratic and obscured watchdog progress.
+                    output_parts = {'stdout': [], 'stderr': []}
+                    path_started = time.monotonic()
+                    path_cpu_start, _path_exited = _gate_worker_cpu_sample(
+                        process,
+                        started_at=path_started,
+                        cpu_usage_before=cpu_usage_before,
+                    )
+                    path_deadline = min(
+                        deadline, path_started + path_watchdog_s,
+                    )
+                    with selectors.DefaultSelector() as selector:
+                        selector.register(process.stdout, selectors.EVENT_READ, 'stdout')
+                        selector.register(process.stderr, selectors.EVENT_READ, 'stderr')
+
+                        def check_budgets(step_started, step_cpu_start):
+                            now = time.monotonic()
+                            # On Mac-Studio-256-1 (2026-12-06), psutil reported
+                            # one thread at both ends of a c5 gate path and at
+                            # the start of an s-type path (that worker exited
+                            # before the end probe). For these supported paths
+                            # CPU <= wall: a 20 CPU-s step cannot overrun before
+                            # 20 s of step wall, and the 1800 CPU-s path cannot
+                            # overrun before 1800 s of path wall. Avoid psutil
+                            # reads before those bounds.
+                            step_budget_reachable = (
+                                step_cpu_start is not None
+                                and now - step_started >= step_cpu_budget_s
+                            )
+                            path_budget_reachable = (
+                                now - path_started >= path_cpu_budget_s
+                            )
+                            step_cpu = path_cpu = None
+                            process_exited = False
+                            if step_budget_reachable or path_budget_reachable:
+                                current_cpu, process_exited = (
+                                    _gate_worker_cpu_sample(
+                                        process,
+                                        started_at=step_started,
+                                        cpu_usage_before=cpu_usage_before,
+                                    )
+                                )
+                                if current_cpu is not None:
+                                    if step_budget_reachable:
+                                        step_cpu = max(
+                                            0.0,
+                                            current_cpu - step_cpu_start,
+                                        )
+                                    if path_cpu_start is None:
+                                        path_cpu = current_cpu if process_exited else None
+                                    else:
+                                        path_cpu = max(
+                                            0.0,
+                                            current_cpu - path_cpu_start,
+                                        )
+                            watchdog_expired = (
+                                now - step_started >= step_watchdog_s
+                                or now >= path_deadline
+                            )
+                            return (
+                                step_cpu, path_cpu, watchdog_expired, now,
+                                process_exited,
+                            )
+
+                        def menu(command=None, *, step_cpu_start=None):
+                            parts = []
+                            marker = 'Your choice:'
+                            overlap = len(marker) - 1
+                            carry = ''
+                            step_started = time.monotonic()
+                            guarded_step = (
+                                command is not None and command.startswith('4\n')
+                            )
+                            if guarded_step and step_cpu_start is None:
+                                step_cpu_start, process_exited = (
+                                    _gate_worker_cpu_sample(
+                                        process,
+                                        started_at=step_started,
+                                        cpu_usage_before=cpu_usage_before,
+                                    )
+                                )
+                                if process_exited:
+                                    raise ValueError(
+                                        'cooling process exited before next step'
+                                    )
+                            step_deadline = min(
+                                path_deadline, step_started + step_watchdog_s,
+                            )
+
+                            def consume_stdout(data):
+                                nonlocal carry
+                                output_parts['stdout'].append(data)
+                                parts.append(data)
+                                window = carry + data
+                                carry = marker if marker in window else window[-overlap:]
+
+                            def drain_ready_stdout():
+                                while True:
+                                    ready = selector.select(0)
+                                    stdout_ready = [
+                                        key for key, _ in ready
+                                        if key.data == 'stdout'
+                                    ]
+                                    if not stdout_ready:
+                                        return
+                                    for key in stdout_ready:
+                                        data = os.read(
+                                            key.fileobj.fileno(), 65536,
+                                        ).decode(errors='replace')
+                                        if not data:
+                                            _require_live_gate_worker(
+                                                process,
+                                                started_at=step_started,
+                                                cpu_usage_before=cpu_usage_before,
+                                            )
+                                            raise ValueError(
+                                                'cooling process ended before completed row'
+                                            )
+                                        consume_stdout(data)
+                                        if marker in carry:
+                                            return
+
+                            if command is not None:
+                                process.stdin.write(command)
+                                process.stdin.flush()
+                            while marker not in carry:
+                                drain_ready_stdout()
+                                if marker in carry:
+                                    break
+                                (
+                                    step_cpu, path_cpu, watchdog_expired, now,
+                                    process_exited,
+                                ) = check_budgets(
+                                    step_started,
+                                    step_cpu_start if guarded_step else None,
+                                )
+                                if process_exited:
+                                    drain_ready_stdout()
+                                    if marker in carry:
+                                        break
+                                    raise ValueError(
+                                        'cooling process ended before completed row'
+                                    )
+                                # A completed prompt wins over a resource or
+                                # watchdog sample. Drain immediately before
+                                # raising so an already-finished step is kept.
+                                if (
+                                    (step_cpu is not None
+                                     and step_cpu > step_cpu_budget_s)
+                                    or watchdog_expired
+                                ):
+                                    drain_ready_stdout()
+                                    if marker in carry:
+                                        break
+                                    if watchdog_expired:
+                                        raise _GateEngineWatchdogTimeout(
+                                            'alphamelts', path_cpu,
+                                            call_wall_seconds=(
+                                                max(0.0, now - path_started)
+                                                if now >= path_deadline
+                                                else max(0.0, now - step_started)
+                                            ),
+                                            call_cpu_seconds=(
+                                                path_cpu if now >= path_deadline
+                                                else step_cpu
+                                            ),
+                                        )
+                                    if (
+                                        step_cpu is not None
+                                        and step_cpu > step_cpu_budget_s
+                                    ):
+                                        raise _GateEngineCpuBudgetExceeded(
+                                            'alphamelts', step_cpu_budget_s,
+                                            step_cpu, call_kind='gate_step',
+                                        )
+                                if (
+                                    path_cpu is not None
+                                    and path_cpu > path_cpu_budget_s
+                                ):
+                                    raise _GateEngineCpuBudgetExceeded(
+                                        'alphamelts', path_cpu_budget_s,
+                                        path_cpu,
+                                        call_kind='gate_path_aggregate',
+                                    )
+                                remaining = step_deadline - time.monotonic()
+                                events = selector.select(max(0.0, min(remaining, 0.1)))
+                                for key, _ in events:
+                                    data = os.read(key.fileobj.fileno(), 65536).decode(errors='replace')
+                                    if not data:
+                                        if key.data != 'stdout':
+                                            drain_ready_stdout()
+                                            if marker in carry:
+                                                break
+                                        _require_live_gate_worker(
+                                            process,
+                                            started_at=step_started,
+                                            cpu_usage_before=cpu_usage_before,
+                                        )
+                                        raise ValueError('cooling process ended before completed row')
+                                    output_parts[key.data].append(data)
+                                    if key.data == 'stdout':
+                                        parts.append(data)
+                                        window = carry + data
+                                        carry = marker if marker in window else window[-overlap:]
+                            # A completion marker makes this step complete;
+                            # the aggregate cap is checked before the next one.
+                            return ''.join(parts)
+
+                        menu()
+                        menu('1\ninput.melts\n')
+                        completed_rows = 0
+                        for temperature in range(start_T_C, stop_T_C - 1, -step_C):
+                            # The measured c5 worker had one thread at path
+                            # start and end; the s-type worker had one thread
+                            # at path start. With CPU <= wall, the path cannot
+                            # exceed its CPU budget before that much wall time
+                            # has elapsed, so avoid per-step samples until the
+                            # aggregate budget can matter.
+                            if time.monotonic() - path_started >= path_cpu_budget_s:
+                                path_cpu_sample, process_exited = (
+                                    _gate_worker_cpu_sample(
+                                        process,
+                                        started_at=path_started,
+                                        cpu_usage_before=cpu_usage_before,
+                                    )
+                                )
+                                if path_cpu_sample is not None:
+                                    path_cpu = (
+                                        path_cpu_sample
+                                        if path_cpu_start is None
+                                        else max(
+                                            0.0,
+                                            path_cpu_sample - path_cpu_start,
+                                        )
+                                    )
+                                    if path_cpu > path_cpu_budget_s:
+                                        raise _GateEngineCpuBudgetExceeded(
+                                            'alphamelts', path_cpu_budget_s,
+                                            path_cpu,
+                                            call_kind='gate_path_aggregate',
+                                        )
+                                if process_exited:
+                                    raise ValueError(
+                                        'cooling process exited before next step'
+                                    )
+                            if points:
+                                step_cpu_start, process_exited = (
+                                    _gate_worker_cpu_sample(
+                                        process,
+                                        started_at=path_started,
+                                        cpu_usage_before=cpu_usage_before,
+                                    )
+                                )
+                                if process_exited:
+                                    raise ValueError(
+                                        'cooling process exited before next step'
+                                    )
+                            else:
+                                step_cpu_start = path_cpu_start
+                            output = menu(
+                                '4\n1\n1\n' if not points else '4\n0\n2\n',
+                                step_cpu_start=step_cpu_start,
+                            )
+                            _require_live_gate_worker(
+                                process,
+                                started_at=path_started,
+                                cpu_usage_before=cpu_usage_before,
+                            )
+                            if ('Successful return from alphamelts' not in output
+                                    or self._subprocess_failure_reason(output)):
+                                raise ValueError('incomplete cooling path: native convergence failure')
+                            # A killed process can leave a system row without
+                            # its phase block. Do not parse a signal-killed
+                            # worker's partial tables (the old path raised
+                            # KeyError for row id 24 here).
+                            _require_live_gate_worker(
+                                process,
+                                started_at=path_started,
+                                cpu_usage_before=cpu_usage_before,
+                            )
+                            system_lines = (root / 'System_main_tbl.txt').read_text().splitlines()
+                            header = next((line for line in system_lines if line.startswith('index ')), None)
+                            if header is None:
+                                raise ValueError('cooling path lacks completed system output')
+                            rows = [line for line in system_lines if line.split() and line.split()[0].isdigit()]
+                            if len(rows) - completed_rows != (2 if points else 1):
+                                raise ValueError('cooling path missing completed rows')
+                            completed_rows = len(rows)
+                            new_rows = rows[-(2 if points else 1):]
+                            phase_blocks = re.split(r'(?m)(?=^index )',
+                                                    (root / 'Phase_main_tbl.txt').read_text())
+                            blocks = {block.split()[1]: block for block in phase_blocks
+                                      if block.startswith('index ')}
+                            for index, row in enumerate(new_rows):
+                                row_id = row.split()[0]
+                                phase_block = _gate_phase_block_for_system_row(
+                                    blocks, row_id,
+                                )
+                                expected_T = points[-1].temperature_C if points and index == 0 else temperature
+                                point = self._parse_gate_cooling_row(
+                                    header + '\n' + row, phase_block,
+                                    temperature_C=expected_T, pressure_bar=pressure_bar, fO2_log=fO2_log,
+                                )
+                            if not points and melt_regime(
+                                liquid_fraction=point.liquid_fraction, epsilon=0,
+                            ) is not MeltRegime.MOLTEN:
+                                raise ValueError('cooling start is not superliquidus')
+                            points.append(point)
+                            last_attempt_state['last_completed_temperature_C'] = (
+                                point.temperature_C
+                            )
+                            last_attempt_state['completed_rows'] = len(points)
+                            if melt_regime(
+                                liquid_fraction=point.liquid_fraction, epsilon=0,
+                            ) is MeltRegime.FROZEN:
+                                break
+                        process.stdin.write('x\n')
+                        process.stdin.flush()
+                        stdout, stderr = process.communicate(
+                            timeout=max(.001, path_deadline-time.monotonic()),
+                        )
+                        return ''.join(output_parts['stdout']) + stdout, ''.join(output_parts['stderr']) + stderr
+
+                try:
+                    cpu_usage_before = resource.getrusage(
+                        resource.RUSAGE_CHILDREN,
+                    )
+                    call_started = time.monotonic()
+                    result = _run_alphamelts_subprocess(
+                        [str(self._binary_path or self._engine_path), '1'], cwd=tmpdir,
+                        input='', env=env, timeout=path_watchdog_s, interact=interact,
+                    )
+                except subprocess.TimeoutExpired as exc:
+                    call_cpu = reaped_child_cpu_seconds_since(cpu_usage_before)
+                    if call_cpu is None:
+                        process = worker_process['process']
+                        if process is not None:
+                            process.poll()
+                    raise _GateEngineWatchdogTimeout(
+                        'alphamelts', call_cpu,
+                        call_wall_seconds=max(
+                            0.0, time.monotonic() - call_started,
+                        ),
+                        call_cpu_seconds=call_cpu,
+                    ) from exc
+                if result.returncode < 0:
+                    # A process that exits by signal has not hit the wall
+                    # deadline. Do not retry it as if the engine hung.
+                    signal_name = _signal_name(result.returncode)
+                    if signal_is_binary_fault(signal_name):
+                        raise ValueError(
+                            f'AlphaMELTS worker exited after native {signal_name}'
+                        )
+                    call_cpu = reaped_child_cpu_seconds_since(cpu_usage_before)
+                    if call_cpu is None:
+                        process = worker_process['process']
+                        if process is not None:
+                            process.poll()
+                        call_cpu = reaped_child_cpu_seconds_since(
+                            cpu_usage_before,
+                        )
+                    raise _GateEngineEnvironmentRefusal(
+                        'alphamelts',
+                        attempt_count=1,
+                        cpu_seconds_consumed=None,
+                        reason='gate_engine_worker_exited',
+                        last_call_wall_seconds=max(
+                            0.0, time.monotonic() - call_started,
+                        ),
+                        last_call_cpu_seconds=call_cpu,
+                    )
+                # Studio psutil measurements found one thread at the c5 path's
+                # start and end, and at the s-type path's start. Thus CPU <=
+                # wall for the measured worker: the 1800 CPU-s aggregate can
+                # only cross its ceiling after 1800 s of wall. Sample after
+                # reaping only when that classification can affect the call.
+                if time.monotonic() - call_started >= path_cpu_budget_s:
+                    call_cpu = reaped_child_cpu_seconds_since(cpu_usage_before)
+                    if call_cpu is None:
+                        process = worker_process['process']
+                        returncode = _require_live_gate_worker(
+                            process,
+                            started_at=call_started,
+                            cpu_usage_before=cpu_usage_before,
+                        )
+                        if returncode is None:
+                            raise _GateEngineCpuMeasurementUnavailable(
+                                'alphamelts',
+                            )
+                        call_cpu = reaped_child_cpu_seconds_since(
+                            cpu_usage_before,
+                        )
+                    if call_cpu is not None and call_cpu > path_cpu_budget_s:
+                        raise _GateEngineCpuBudgetExceeded(
+                            'alphamelts', path_cpu_budget_s, call_cpu,
+                            call_kind='gate_path_aggregate',
+                        )
                 if (result.returncode != 0 or not points
-                        or melt_regime(liquid_fraction=points[-1].liquid_fraction, epsilon=0) is not MeltRegime.FROZEN):
+                        or melt_regime(
+                            liquid_fraction=points[-1].liquid_fraction, epsilon=0,
+                        ) is not MeltRegime.FROZEN):
                     raise ValueError('incomplete cooling path: no checked solidus')
-            except (ValueError, OSError, IndexError, KeyError, subprocess.TimeoutExpired) as exc:
-                return EquilibriumCrystallizationPathResult(
-                    status='not_converged', warnings=(*path_warnings, str(exc)),
-                    diagnostics={**diagnostics,
-                                 'reason': ('timeout' if isinstance(exc, subprocess.TimeoutExpired)
-                                            else 'incomplete_cooling_path'),
-                                 'last_completed_temperature_C': points[-1].temperature_C if points else None,
-                                 'completed_rows': len(points)},
-                )
+                return points, result
+
+        try:
+            points, result = run_gate_engine_with_watchdog_retries(
+                'alphamelts', run_attempt,
+            )
+        except _GateEngineCpuBudgetExceeded as exc:
+            return EquilibriumCrystallizationPathResult(
+                status='not_converged',
+                warnings=(*path_warnings, 'AlphaMELTS gate CPU budget exceeded'),
+                diagnostics={
+                    **diagnostics,
+                    'backend_status': 'not_converged',
+                    'backend_status_reason': 'gate_engine_cpu_budget_exceeded',
+                    'reason': 'gate_engine_cpu_budget_exceeded',
+                    'call_kind': exc.call_kind,
+                    'cpu_budget_s': exc.budget_s,
+                },
+            )
+        except (ValueError, OSError, IndexError) as exc:
+            return EquilibriumCrystallizationPathResult(
+                status='not_converged', warnings=(*path_warnings, str(exc)),
+                diagnostics={**diagnostics, 'reason': 'incomplete_cooling_path',
+                             **last_attempt_state},
+            )
         bounds = _equilibrium_path_from_cooling(tuple(points), step_C=step_C)
         if bounds.status != 'ok':
             return bounds
@@ -4200,7 +4646,8 @@ class _MELTSBackendSupport(MeltBackend):
 
             # Run alphaMELTS directly. The alphaMELTS 2 app runner only
             # emits *_tbl.txt for path-style runs; single-point equilibria
-            # report the stable phase assemblage on stdout.
+            # report the stable phase assemblage on stdout. This one-point
+            # API is not the freeze-gate cooling path.
             timeout_s = _validated_timeout_s(getattr(
                 self,
                 '_timeout_s',
@@ -4286,9 +4733,9 @@ class _MELTSBackendSupport(MeltBackend):
                     melts_path,
                     result.stderr,
                 ))
-                # SIGABRT, SIGSEGV, and SIGBUS are the binary failing on
-                # this input. SIGKILL, SIGPROF, and every other signal are
-                # an external kill and must not be stored as that crash.
+                # These five native fault signals are deterministic for the
+                # input. SIGKILL, SIGTERM, SIGHUP, SIGINT, SIGPROF, and every
+                # other signal are external exits, not engine convergence.
                 # The category of both reasons is engine_crash, so the
                 # score cell's refusal_reason stays engine_crash.
                 reason_code = (

@@ -690,7 +690,7 @@ def test_liquidus_finder_stops_on_wall_clock_hang_guard(monkeypatch):
     assert result.status == 'not_converged'
     assert len(result.samples) == 1
     assert any(
-        'liquidus finder exceeded aggregate budget 0.05s after 1 calls'
+        'liquidus finder aggregate watchdog stopped after 1 calls'
         in warning
         for warning in result.warnings
     )
@@ -698,8 +698,8 @@ def test_liquidus_finder_stops_on_wall_clock_hang_guard(monkeypatch):
     assert diagnostics['reason'] == 'aggregate_budget_exceeded'
     assert diagnostics['call_count'] == 1
     assert diagnostics['last_T_C'] == pytest.approx(800.0)
-    assert diagnostics['budget_s'] == pytest.approx(0.05)
-    assert diagnostics['elapsed_s'] == pytest.approx(0.1)
+    assert 'elapsed_s' not in diagnostics
+    assert 'budget_s' not in diagnostics
     # The hang guard does not reduce the next engine call's timeout.
     assert remaining_seen == [None]
 

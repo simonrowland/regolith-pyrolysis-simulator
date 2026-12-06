@@ -2868,6 +2868,26 @@ def gate_curve_provider_timed_out(diagnostic: Mapping[str, Any] | None) -> bool:
     return gate_curve_provider_timeout_reason(diagnostic) is not None
 
 
+def _gate_diagnostic_has_native_subprocess_fault(
+    diagnostic: Mapping[str, Any] | None,
+) -> bool:
+    if not isinstance(diagnostic, Mapping):
+        return False
+    failure = diagnostic.get("subprocess_failure")
+    if isinstance(failure, Mapping):
+        from simulator.melt_backend.base import _equilibrium_refusal_status
+
+        if (
+            _equilibrium_refusal_status("not_converged", diagnostic)
+            == "not_converged"
+        ):
+            return True
+    return any(
+        _gate_diagnostic_has_native_subprocess_fault(diagnostic.get(field))
+        for field in ("backend_diagnostics", "projected_liquidus_diagnostics")
+    )
+
+
 def gate_curve_provider_outcome_for_status(
     status: str,
     diagnostic: Mapping[str, Any] | None = None,
@@ -2898,9 +2918,21 @@ def gate_curve_provider_outcome_for_status(
         reason_value(reason).lower()
         for reason in TRANSIENT_OUT_OF_DOMAIN_REASONS
     } | _GATE_CURVE_EXTRA_TRANSIENT_PROVIDER_REASONS
-    if gate_curve_provider_timed_out(diagnostic) or any(
-        reason in transient_reasons - numerical_reasons for reason in reasons
-    ):
+    native_subprocess_fault = _gate_diagnostic_has_native_subprocess_fault(
+        diagnostic,
+    )
+    # A recognized native fault is deterministic ``not_converged`` evidence;
+    # keep its two process labels from turning the existing physics fallback
+    # into an environment stop. Other process failures remain transient.
+    transient_reasons_found = {
+        reason for reason in reasons
+        if reason in transient_reasons - numerical_reasons
+        and not (
+            native_subprocess_fault
+            and reason in {"subprocess_died", "mageminprocessexit"}
+        )
+    }
+    if gate_curve_provider_timed_out(diagnostic) or transient_reasons_found:
         return GateCurveProviderOutcome.FAILED
     nested_outcomes = []
     if isinstance(diagnostic, Mapping):
