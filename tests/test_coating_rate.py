@@ -682,8 +682,10 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # b-1174: wall-report species = positive vapour supply; +20 zero-valued species keys, 0 changed/numeric leaves (train leaf diff).
         # IA stateless: the 7 hour-16 certified-gamma certificates carry hour/window_K/composition_window_L1 = null (21 leaves);
         # the history-dependent cap-step seam notice is gone (1 notice); 2 keys reordered; 0 numeric leaves changed. Payload = runner C0 fixture bytes.
-        # Recomputed with produce_coating_golden on the merged production tree.
-        "40d9f252b545ebbaac0a695359406133e02368cd06b0180a0de5b3ee8ead7698"
+        # b-1342: shared live O2 lets CrO2/CrO3 use in-hour credits that
+        # green's hour-start O2 gate suppressed, changing downstream capture.
+        # Controller-provided Studio regeneration digest for the merged tree.
+        "6e4441770a4b1b58a0769eb46329ec4fa89a8461ee212af7abafa51468038b46"
     )
 
 

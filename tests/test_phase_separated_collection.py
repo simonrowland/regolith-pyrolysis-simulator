@@ -44,6 +44,79 @@ def _sim(setpoints=None):
     )
 
 
+def _commit_stage3_collection_tick(
+    order, sio_kg, retained_o2_mol, *, reverse_reservation_species_order=False,
+):
+    from simulator.accounting.formulas import resolve_species_formula
+
+    sim = _sim()
+    sim.load_batch("lunar_mare_low_ti", mass_kg=1.0)
+    sim.campaign_mgr.overrides["C0"] = {"stage3_route": "through"}
+    model = _model("through", hard_gate=False)
+    model.train = sim.train
+    model.train.collection_route["stage3_route"] = "through"
+    model.pipe_segments = []
+    model.retained_vapor_mol = {"O2": retained_o2_mol}
+    sim._condensation_model = model
+    sim.melt.pO2_mbar = 0.0
+    sim.melt.oxygen_reservoir.headspace_ledger_pO2_bar = (
+        1e-8 if retained_o2_mol else 1e-203
+    )
+
+    rates = {"SiO": sio_kg}
+    rates.update({sp: {"Na": 0.0007, "K": 0.0001}[sp] for sp in order})
+    flux = EvaporationFlux(rates)
+    result = model.route(flux, sim.melt)
+    transport_demand_by_species_before_reservation = {
+        species: float(reaction["oxygen_debit_mol"])
+        for species, reaction in result.stage3_reactive_alkali_by_species.items()
+    }
+    registry = sim.species_formula_registry
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas",
+        {
+            **{
+                species: rate_kg_hr / resolve_species_formula(
+                    species, registry,
+                ).molar_mass_kg_per_mol()
+                for species, rate_kg_hr in rates.items()
+            },
+            "O2": retained_o2_mol,
+        },
+        material_origin="reagent",
+    )
+    reservation_order = (
+        tuple(reversed(result.wall_route_species_order))
+        if reverse_reservation_species_order
+        else result.wall_route_species_order
+    )
+    result.reserve_overhead_oxygen(
+        retained_o2_mol,
+        species_order=reservation_order,
+    )
+    first_transition = len(sim.atom_ledger.transitions)
+    for species, rate_kg_hr in rates.items():
+        metadata = dict(
+            sim.vapor_pressures["metals"].get(species)
+            or sim.vapor_pressures["oxide_vapors"].get(species)
+            or {}
+        )
+        credited = sim._dispatch_condensation_route(
+            species,
+            rate_kg_hr - result.remaining_by_species[species],
+            metadata,
+            result,
+        )
+        sim._project_routed_condensate(result, species, credited, metadata)
+    return (
+        sim,
+        model,
+        result,
+        sim.atom_ledger.transitions[first_transition:],
+        transport_demand_by_species_before_reservation,
+    )
+
+
 def _assert_stage3_single_stream_oxygen_basis(model, result, committed_o2_mol):
     from simulator.physical_constants import PA_PER_BAR
 
@@ -68,6 +141,14 @@ def _assert_stage3_single_stream_oxygen_basis(model, result, committed_o2_mol):
             assert reaction["pO2_bar"] == pytest.approx(stream_po2_bar)
         if committed_o2_mol > 0.0:
             assert reaction["pO2_source"] == "stream_dalton_o2_partial"
+
+
+def _reserved_stage3_uptake_mol_by_species(reservation):
+    return {
+        str(consumer["species"]): 4.0 * float(consumer["reserved_mol"])
+        for consumer in reservation["consumers"]
+        if consumer["consumer"] == "stage3_reactive_alkali"
+    }
 
 
 @pytest.mark.parametrize("missing", [
@@ -197,23 +278,55 @@ def test_evaporation_overhead_source_numeric_pin():
     (5.806568174578, 3.23181618178e-9),
 ])
 def test_stage3_same_hour_forecast_oxygen_does_not_enter_committed_budget(sio_kg, retained):
-    model = _model("through", hard_gate=False)
-    model.retained_vapor_mol = {"O2": retained}
-    melt = MeltState(temperature_C=1750)
-    melt.oxygen_reservoir.headspace_ledger_pO2_bar = 1e-8
-    result = model.route(EvaporationFlux({"SiO": sio_kg, "Na": 0.0007, "K": 0.0001}), melt)
-    reactions = result.stage3_reactive_alkali_by_species
-    _assert_stage3_single_stream_oxygen_basis(model, result, retained)
+    sim, _, result, transitions, _ = _commit_stage3_collection_tick(
+        ("Na", "K"), sio_kg, retained,
+    )
+    reservation = result.overhead_o2_reservation
     # This real same-hour source projection is evidence only; it is not part
     # of the committed O2 available to this route.
-    forecast_o2_mol = _sim()._project_evaporation_overhead_source_mol_hr(
+    forecast_o2_mol = sim._project_evaporation_overhead_source_mol_hr(
         {"SiO": sio_kg}, {},
     ).get("O2", 0.0)
     assert forecast_o2_mol > retained
-    for reaction in reactions.values():
-        assert reaction["uptake_mol"] <= reaction["transport_uptake_mol"] + 1e-15
-        assert reaction["oxygen_debit_mol"] == pytest.approx(reaction["uptake_mol"] / 4.0)
-    assert sum(r["uptake_mol"] for r in reactions.values()) <= 4 * retained + 1e-15
+    assert reservation["available_mol"] == retained
+    committed_o2_debit_mol = sum(
+        sim._transition_species_mol(
+            transition,
+            side="debits",
+            account="process.overhead_gas",
+            species="O2",
+        )
+        for transition in transitions
+        if transition.name.startswith("condense_")
+    )
+    assert 0.0 < committed_o2_debit_mol <= retained
+
+    registry = sim.species_formula_registry
+    for species, oxide in (("Na", "Na2O"), ("K", "K2O")):
+        transition = next(
+            transition for transition in transitions
+            if transition.name == f"condense_{species}"
+        )
+        o2_debit_mol = sim._transition_species_mol(
+            transition,
+            side="debits",
+            account="process.overhead_gas",
+            species="O2",
+        )
+        oxide_credit_mol = sim._transition_species_mol(
+            transition,
+            side="credits",
+            account="process.condensation_train",
+            species=oxide,
+        )
+        assert o2_debit_mol > 0.0
+        assert oxide_credit_mol > 0.0
+        assert oxide_credit_mol * 0.5 == pytest.approx(
+            o2_debit_mol,
+            rel=1e-12,
+            abs=1e-30,
+        )
+        transition.validate_conservation(registry)
 
 
 def test_stage3_coproduct_pressure_uses_measured_vapor_carrier_dilution():
@@ -265,78 +378,78 @@ def test_stage3_committed_overhead_o2_drives_favourability_from_stream_once():
     assert reaction["log_Q_over_K"] is not None
 
 
-def test_stage3_shared_oxygen_split_is_order_independent(monkeypatch):
-    import simulator.evaporation as source_owner
-    # Isolate carried-in oxidant competition from the newly evolved stream.
-    monkeypatch.setattr(source_owner, "_project_evaporation_overhead_source_mol_hr",
-                        lambda *args, **kwargs: {}, raising=False)
+def test_stage3_shared_oxygen_split_is_order_independent():
     oxygen_mol = 9.3988
-    results = []
-    for order in (("Na", "K"), ("K", "Na")):
-        model = _model("through", hard_gate=False)
-        # Premise: 4 M(g) + O2 -> 2 M2O, so combined reactive demand is
-        # (Na uptake + K uptake) / 4 mol O2. This parcel leaves about 0.00810
-        # mol O2 after the upstream SiO wall booking, below the ~0.00825 mol
-        # transport demand; both species therefore receive material uptake
-        # from a binding shared budget. At or above demand, uptake equals the
-        # transport extent; here the common budget factor is below one.
-        model.retained_vapor_mol = {"O2": oxygen_mol}
-        model.pipe_segments = []
-        melt = MeltState(temperature_C=1650)
-        melt.oxygen_reservoir.headspace_ledger_pO2_bar = 1e-8
-        rates = {"SiO": 1.0, **{sp: {"Na": 0.0007, "K": 0.0001}[sp] for sp in order}}
-        result = model.route(EvaporationFlux(rates), melt)
-        _assert_stage3_single_stream_oxygen_basis(model, result, oxygen_mol)
-        results.append(result)
-    uptake_by_order = [{
-        sp: reaction["uptake_mol"]
-        for sp, reaction in result.stage3_reactive_alkali_by_species.items()
-    } for result in results]
-    assert set(uptake_by_order[0]) == {"Na", "K"}
-    assert set(uptake_by_order[1]) == {"Na", "K"}
-    for species, minimum_material_uptake_mol in (("Na", 1e-2), ("K", 1e-3)):
-        first = uptake_by_order[0][species]
-        second = uptake_by_order[1][species]
-        assert first > minimum_material_uptake_mol
-        assert second > minimum_material_uptake_mol
-        uptake_abs_tolerance = 1e-12 * max(abs(first), abs(second), 1e-30)
-        assert first == pytest.approx(
-            second, rel=1e-12, abs=uptake_abs_tolerance,
-        )
-    for result in results:
-        reactions = result.stage3_reactive_alkali_by_species
-        available_o2_mol = reactions["Na"]["available_oxygen_mol"]
-        available_abs_tolerance = 1e-12 * max(abs(available_o2_mol), 1e-30)
-        assert reactions["K"]["available_oxygen_mol"] == pytest.approx(
-            available_o2_mol, rel=1e-12, abs=available_abs_tolerance,
-        )
-        oxygen_debit_mol = sum(
-            reaction["oxygen_debit_mol"] for reaction in reactions.values()
-        )
-        debit_abs_tolerance = 1e-12 * max(abs(available_o2_mol), 1e-30)
-        assert oxygen_debit_mol == pytest.approx(
-            available_o2_mol, rel=1e-12, abs=debit_abs_tolerance,
-        )
-        transport_demand_o2_mol = sum(
-            reaction["transport_uptake_mol"] for reaction in reactions.values()
-        ) / 4.0
-        assert oxygen_debit_mol < transport_demand_o2_mol
-        for reaction in reactions.values():
-            assert reaction["oxidant_limited"]
-            transport_abs_tolerance = 1e-12 * max(
-                abs(reaction["transport_uptake_mol"]), 1e-30,
+    committed_lots_by_order = []
+    for reverse_reservation_order, order in (
+        (False, ("Na", "K")),
+        (True, ("K", "Na")),
+    ):
+        sim, _, result, transitions, _ = (
+            _commit_stage3_collection_tick(
+                order,
+                1.0,
+                oxygen_mol,
+                reverse_reservation_species_order=reverse_reservation_order,
             )
-            assert reaction["uptake_mol"] <= (
-                reaction["transport_uptake_mol"] + transport_abs_tolerance
+        )
+        assert result.overhead_o2_reservation["f"] < 1.0
+        committed_o2_debit_mol = sum(
+            sim._transition_species_mol(
+                transition,
+                side="debits",
+                account="process.overhead_gas",
+                species="O2",
             )
-            reaction_debit_abs_tolerance = 1e-12 * max(
-                abs(reaction["oxygen_debit_mol"]), 1e-30,
+            for transition in transitions
+            if transition.name.startswith("condense_")
+        )
+        assert committed_o2_debit_mol == pytest.approx(
+            oxygen_mol, rel=1e-12, abs=0.0,
+        )
+        stage3_lots = {}
+        for species in ("Na", "K"):
+            transition = next(
+                transition for transition in transitions
+                if transition.name == f"condense_{species}"
             )
-            assert reaction["oxygen_debit_mol"] == pytest.approx(
-                reaction["uptake_mol"] / 4.0,
-                rel=1e-12,
-                abs=reaction_debit_abs_tolerance,
-            )
+            stage3_lots[species] = {}
+            for side in ("debits", "credits"):
+                lots = getattr(transition, side)
+                stage3_lots[species][side] = {
+                    (lot.account, name): amount
+                    for lot in lots
+                    for name, amount in lot.species_moles_for(
+                        sim.species_formula_registry,
+                    ).items()
+                }
+            assert stage3_lots[species]["debits"][("process.overhead_gas", "O2")] > 0.0
+            assert stage3_lots[species]["credits"][(
+                "process.condensation_train", f"{species}2O",
+            )] > 0.0
+            transition.validate_conservation(sim.species_formula_registry)
+        # Each credited M2O formula unit contains two alkali atoms.
+        assert 2.0 * stage3_lots["Na"]["credits"][(
+            "process.condensation_train", "Na2O",
+        )] > 1e-2
+        assert 2.0 * stage3_lots["K"]["credits"][(
+            "process.condensation_train", "K2O",
+        )] > 1e-3
+        committed_lots_by_order.append(stage3_lots)
+
+    first, second = committed_lots_by_order
+    for species in ("Na", "K"):
+        for side in ("debits", "credits"):
+            first_lots = first[species][side]
+            second_lots = second[species][side]
+            assert first_lots.keys() == second_lots.keys()
+            for key, amount in first_lots.items():
+                amount_abs_tolerance = 1e-12 * max(
+                    abs(amount), abs(second_lots[key]), 1e-30,
+                )
+                assert amount == pytest.approx(
+                    second_lots[key], rel=1e-12, abs=amount_abs_tolerance,
+                )
 
 
 @pytest.mark.parametrize(
@@ -447,13 +560,13 @@ def test_admitted_alkali_parcel_requires_reactive_stage3_uptake(oxygen_mol, monk
         EvaporationFlux({"SiO": 1.0, "Na": 0.0007, "K": 0.0001}),
         melt,
     )
+    reservation = result.reserve_overhead_oxygen(
+        oxygen_mol, species_order=result.wall_route_species_order,
+    )
     _assert_stage3_single_stream_oxygen_basis(model, result, oxygen_mol)
     assert model.train.collection_route["stage3_route"] == "through"
     assert model.last_stage3_route_diagnostic["capture_purity"] >= 0.98
-    uptake_mol = {
-        sp: reaction["uptake_mol"]
-        for sp, reaction in result.stage3_reactive_alkali_by_species.items()
-    }
+    uptake_mol = _reserved_stage3_uptake_mol_by_species(reservation)
     if oxygen_mol == 0.0:
         assert sum(uptake_mol.values()) == 0.0
     elif oxygen_mol == 20.0:
@@ -461,8 +574,9 @@ def test_admitted_alkali_parcel_requires_reactive_stage3_uptake(oxygen_mol, monk
         # about 11.3 mol, so 20 mol also leaves a committed alkali budget.
         assert all(mol > 0.0 for mol in uptake_mol.values())
         assert sum(
-            reaction["oxygen_debit_mol"]
-            for reaction in result.stage3_reactive_alkali_by_species.values()
+            consumer["reserved_mol"]
+            for consumer in reservation["consumers"]
+            if consumer["consumer"] == "stage3_reactive_alkali"
         ) <= oxygen_mol
     else:
         # 4 M + O2 -> 2 M2O: one mol O2 can bind four mol alkali atoms.
@@ -491,45 +605,25 @@ def test_vanishing_stream_oxygen_disables_reaction_despite_stale_headspace_pO2(m
 
 
 @pytest.mark.parametrize('oxygen_mol', [20.0, 1e-7, 0.0])
-def test_reactive_stage3_kernel_commit_closes_atoms_and_projects_oxide(oxygen_mol, monkeypatch):
-    import simulator.evaporation as source_owner
-    monkeypatch.setattr(source_owner, "_project_evaporation_overhead_source_mol_hr",
-                        lambda *args, **kwargs: {})
+def test_reactive_stage3_kernel_commit_closes_atoms_and_projects_oxide(oxygen_mol):
     from simulator.accounting.formulas import resolve_species_formula
     from simulator.condensation import stage_purity_report
 
-    sim = _sim()
-    sim.load_batch('lunar_mare_low_ti', mass_kg=1.0)
-    sim.campaign_mgr.overrides['C0'] = {'stage3_route': 'through'}
-    sim.atom_ledger.load_external_mol('process.overhead_gas', {'O2': oxygen_mol},
-                                      material_origin='reagent')
-    model = _model('through', hard_gate=False)
-    model.train = sim.train
-    # Keep this atom-closure case focused on Stage 3's committed O2 debit.
-    model.pipe_segments = []
-    sim._condensation_model = model
-    sim.melt.pO2_mbar = 0.0
-    sim.melt.oxygen_reservoir.headspace_ledger_pO2_bar = (
-        1e-8 if oxygen_mol else 1e-203
-    )
-    model = sim.condensation_model
     flux = EvaporationFlux({'SiO': 1.0, 'Na': 0.0007, 'K': 0.0001})
-    result = model.route(flux, sim.melt)
+    (
+        sim,
+        model,
+        result,
+        transitions,
+        transport_demand_by_species,
+    ) = _commit_stage3_collection_tick(
+        ("Na", "K"), 1.0, oxygen_mol,
+    )
     _assert_stage3_single_stream_oxygen_basis(model, result, oxygen_mol)
     bypass = _model('divert', hard_gate=False).route(flux, sim.melt)
     assert sim.train.collection_route['stage3_route'] == 'through'
     registry = sim.species_formula_registry
-    sim.atom_ledger.load_external_mol('process.overhead_gas', {
-        sp: kg / resolve_species_formula(sp, registry).molar_mass_kg_per_mol()
-        for sp, kg in flux.species_kg_hr.items()}, material_origin='reagent')
-    first_transition = len(sim.atom_ledger.transitions)
-    for sp, rate in flux.species_kg_hr.items():
-        metadata = dict(sim.vapor_pressures['metals'].get(sp)
-                        or sim.vapor_pressures['oxide_vapors'].get(sp) or {})
-        credited = sim._dispatch_condensation_route(
-            sp, rate - result.remaining_by_species[sp], metadata, result)
-        sim._project_routed_condensate(result, sp, credited, metadata)
-    for transition in sim.atom_ledger.transitions[first_transition:]:
+    for transition in transitions:
         transition.validate_conservation(registry)
         debit_atoms = transition.debit_atom_moles(registry)
         credit_atoms = transition.credit_atom_moles(registry)
@@ -542,17 +636,80 @@ def test_reactive_stage3_kernel_commit_closes_atoms_and_projects_oxide(oxygen_mo
             assert debit_mol == pytest.approx(
                 credit_mol, rel=1e-12, abs=atom_abs_tolerance,
             )
+    if oxygen_mol == 1e-7:
+        reservation = result.overhead_o2_reservation
+        assert reservation is not None
+        # SiO commits before Na/K; its ledger transition leaves the O2 balance
+        # available to the Stage-3 consumers.
+        sio_transition = next(
+            (
+                transition for transition in transitions
+                if transition.name == "condense_SiO"
+            ),
+            None,
+        )
+        stage3_available_o2_mol = oxygen_mol
+        if sio_transition is not None:
+            stage3_available_o2_mol -= sim._transition_species_mol(
+                sio_transition,
+                side="debits",
+                account="process.overhead_gas",
+                species="O2",
+            )
+            stage3_available_o2_mol += sim._transition_species_mol(
+                sio_transition,
+                side="credits",
+                account="process.overhead_gas",
+                species="O2",
+            )
+        assert sum(transport_demand_by_species.values()) > (
+            stage3_available_o2_mol
+        )
+        committed_o2_by_species = {}
+        committed_oxide_by_species = {}
+        for species, oxide in (("Na", "Na2O"), ("K", "K2O")):
+            transition = next(
+                transition for transition in transitions
+                if transition.name == f"condense_{species}"
+            )
+            committed_o2_by_species[species] = sim._transition_species_mol(
+                transition,
+                side="debits",
+                account="process.overhead_gas",
+                species="O2",
+            )
+            committed_oxide_by_species[species] = sim._transition_species_mol(
+                transition,
+                side="credits",
+                account="process.condensation_train",
+                species=oxide,
+            )
+            assert committed_oxide_by_species[species] == pytest.approx(
+                2.0 * committed_o2_by_species[species],
+                rel=1e-12,
+                abs=0.0,
+            )
+            submitted = reservation["submitted_o2_debit_mol_by_species"][species]
+            assert committed_o2_by_species[species] == pytest.approx(
+                submitted, rel=1e-12, abs=0.0,
+            )
+        assert sum(committed_o2_by_species.values()) == pytest.approx(
+            stage3_available_o2_mol, rel=1e-12, abs=0.0,
+        )
+        assert (
+            committed_o2_by_species["Na"] / committed_o2_by_species["K"]
+        ) == pytest.approx(
+            transport_demand_by_species["Na"]
+            / transport_demand_by_species["K"],
+            rel=1e-12,
+            abs=0.0,
+        )
     stage3 = sim.train.stages[3].collected_kg
     oxide_mol = sum(stage3.get(oxide, 0.0) / resolve_species_formula(
         oxide, registry).molar_mass_kg_per_mol() for oxide in ('Na2O', 'K2O'))
     # For 4 M + O2 -> 2 M2O, the oxide projection spends one O2 per two
     # formula units. The Stage-3 debit stays within the post-wall committed
     # budget; upstream wall consumption is accounted in its own transitions.
-    stage3_oxygen_debit_mol = sum(
-        reaction["oxygen_debit_mol"]
-        for reaction in result.stage3_reactive_alkali_by_species.values()
-    )
-    assert stage3_oxygen_debit_mol <= oxygen_mol
     actual_stage3_o2_debit_mol = sum(
         sim._transition_species_mol(
             transition,
@@ -560,7 +717,7 @@ def test_reactive_stage3_kernel_commit_closes_atoms_and_projects_oxide(oxygen_mo
             account='process.overhead_gas',
             species='O2',
         )
-        for transition in sim.atom_ledger.transitions[first_transition:]
+        for transition in transitions
         if transition.name in {'condense_Na', 'condense_K'}
     )
     assert not stage3.get('Na', 0.0) and not stage3.get('K', 0.0)
@@ -575,14 +732,6 @@ def test_reactive_stage3_kernel_commit_closes_atoms_and_projects_oxide(oxygen_mo
             backed, rel=1e-12, abs=mass_abs_tolerance,
         )
     if oxygen_mol == 20.0:
-        stage3_debit_abs_tolerance = 1e-12 * max(
-            abs(actual_stage3_o2_debit_mol), abs(stage3_oxygen_debit_mol), 1e-30,
-        )
-        assert actual_stage3_o2_debit_mol == pytest.approx(
-            stage3_oxygen_debit_mol,
-            rel=1e-12,
-            abs=stage3_debit_abs_tolerance,
-        )
         oxide_debit_abs_tolerance = 1e-12 * max(
             abs(oxide_mol * 0.5), abs(actual_stage3_o2_debit_mol), 1e-30,
         )
@@ -620,12 +769,17 @@ def test_reactive_stage3_kernel_commit_closes_atoms_and_projects_oxide(oxygen_mo
         ) < bypass_stage4
     elif oxygen_mol == 0.0:
         assert oxide_mol == 0.0
-        assert stage3_oxygen_debit_mol == 0.0
         assert actual_stage3_o2_debit_mol == 0.0
     else:
-        assert oxide_mol == 0.0
-        assert actual_stage3_o2_debit_mol == 0.0
-        assert stage3_oxygen_debit_mol <= 1e-12 * oxygen_mol
+        assert 0.0 < actual_stage3_o2_debit_mol <= oxygen_mol
+        oxide_debit_abs_tolerance = 1e-12 * max(
+            abs(oxide_mol * 0.5), abs(actual_stage3_o2_debit_mol), 1e-30,
+        )
+        assert oxide_mol * 0.5 == pytest.approx(
+            actual_stage3_o2_debit_mol,
+            rel=1e-12,
+            abs=oxide_debit_abs_tolerance,
+        )
 
 
 @pytest.mark.parametrize("carrier", ["Na", "K", "Na2", "K2O", "NaCl", "Na2O"])

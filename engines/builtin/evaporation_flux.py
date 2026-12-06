@@ -1636,6 +1636,17 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     continue
                 if species in hkl_upper_bound_transport_species:
                     continue
+                P_bulk_Pa = species_drive_bulk_Pa(
+                    species,
+                    float(overhead_partials.get(species, 0.0)),
+                    gas_resistance_enabled=gas_resistance_enabled,
+                    hkl_upper_bound=(
+                        species in hkl_upper_bound_transport_species
+                    ),
+                    surface_oxygen_bound=surface_oxygen_bound,
+                )
+                if P_eq_Pa <= P_bulk_Pa:
+                    continue
                 decision = publisher_effective_alpha(
                     species,
                     T_K,
@@ -1649,17 +1660,6 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 )
                 alpha = decision.alpha
                 if alpha <= 0.0:
-                    continue
-                P_bulk_Pa = species_drive_bulk_Pa(
-                    species,
-                    float(overhead_partials.get(species, 0.0)),
-                    gas_resistance_enabled=gas_resistance_enabled,
-                    hkl_upper_bound=(
-                        species in hkl_upper_bound_transport_species
-                    ),
-                    surface_oxygen_bound=surface_oxygen_bound,
-                )
-                if P_eq_Pa <= P_bulk_Pa:
                     continue
                 delta_p_Pa = P_eq_Pa - P_bulk_Pa
                 stoich = stoich_by_species.get(species) or {}

@@ -7590,12 +7590,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         frozen_cleaned_melt_kg = self.atom_ledger.kg_by_account(
             'process.cleaned_melt'
         )
-        frozen_overhead_o2_kg = float(
-            self.atom_ledger.kg_by_account('process.overhead_gas').get(
-                OXYGEN_SPECIES, 0.0
-            )
-        )
-
         rates_cache = {}
 
         def flux_at_partials(partials_Pa):
@@ -7673,7 +7667,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 dt_hr=1.0,
                 phase_scalar=1.0,
                 cleaned_melt_kg=frozen_cleaned_melt_kg,
-                available_o2_kg=frozen_overhead_o2_kg,
             )
             rates_cache[cache_key] = dict(rates)
             return rates
@@ -16199,6 +16192,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # diagnostics and return a detached snapshot without clearing evidence.
         if self.paused_for_decision:
             return self._make_snapshot()
+        tick_transition_start = len(self.atom_ledger.transitions)
+        tick_opening_overhead_o2_mol = float(
+            self.atom_ledger.mol_by_account('process.overhead_gas').get(
+                'O2', 0.0,
+            ) or 0.0
+        )
         self._last_imcc_activity_shadow = {}
         o2_bubbler_refusal = self._o2_bubbler_control_refusal()
         if o2_bubbler_refusal is not None:
@@ -16450,7 +16449,29 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         ):
             self._configure_condensation_operating_conditions(evap_flux)
             self._apply_lab_surface_temperatures(sample_time_h=float(self.melt.hour) + 1.0)
-            overhead_flux = self._route_to_condensation(evap_flux)
+            prior_o2_delta = math.fsum(
+                self._transition_species_mol(
+                    transition,
+                    side='credits',
+                    account='process.overhead_gas',
+                    species='O2',
+                )
+                - self._transition_species_mol(
+                    transition,
+                    side='debits',
+                    account='process.overhead_gas',
+                    species='O2',
+                )
+                for transition in self.atom_ledger.transitions[
+                    tick_transition_start:
+                ]
+            )
+            overhead_flux = self._route_to_condensation(
+                evap_flux,
+                available_overhead_o2_mol=(
+                    tick_opening_overhead_o2_mol + prior_o2_delta
+                ),
+            )
             evap_flux = self._ledger_committed_evap_flux_this_tick
             inlet_flux = self._subsolidus_transport_inlet_flux(evap_flux)
             effective_transport_capacity = (
@@ -16503,6 +16524,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         configured_capacity, _cold_train = self._cold_train_capacity_policy()
         bleed_result = None
         if finite_headspace_enabled:
+            # Chemistry's reservation has already bounded this batch's O2
+            # draws. Bleed is residual headspace outflow after the batch; it
+            # is not a competing consumer and never scales chemistry lots.
             bleed_result = self._dispatch_overhead_bleed(
                 capacity_result=capacity_result,
                 effective_transport_capacity=effective_transport_capacity,

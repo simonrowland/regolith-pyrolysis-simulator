@@ -23,6 +23,7 @@ reference.  This is the invariant covered by
 
 from __future__ import annotations
 
+import math
 import weakref
 from collections.abc import Mapping
 from dataclasses import replace
@@ -73,6 +74,114 @@ def _normalized_intent_request(request: IntentRequest) -> IntentRequest:
     if fO2_log == request.fO2_log and redox_state is request.redox_state:
         return request
     return replace(request, fO2_log=fO2_log, redox_state=redox_state)
+
+
+def _exact_overhead_o2_remainder_proposal(
+    proposal: LedgerTransitionProposal,
+    flags: tuple[Any, ...],
+    available_mol: float,
+) -> LedgerTransitionProposal:
+    """Use the exact live remainder for a supply-limited final O2 consumer."""
+
+    if not math.isfinite(available_mol) or available_mol < 0.0:
+        return proposal
+    reason = str(proposal.reason or "")
+    if reason.startswith("evaporate_"):
+        species = reason.removeprefix("evaporate_")
+        consumer_is_evaporation = True
+    elif reason.startswith("condense_"):
+        species = reason.removeprefix("condense_")
+        consumer_is_evaporation = False
+    else:
+        return proposal
+
+    supply_flag = next(
+        (
+            flag
+            for flag in reversed(flags)
+            if (
+                isinstance(flag, Mapping)
+                and flag.get("code") == "overhead_o2_supply_limited"
+                and float(flag.get("f", 1.0)) < 1.0
+            )
+        ),
+        None,
+    )
+    if not isinstance(supply_flag, Mapping):
+        return proposal
+    try:
+        draw_available_mol = float(supply_flag["available_mol"])
+        rows = tuple(supply_flag.get("consumers") or ())
+        matching_reserved_mol = math.fsum(
+            float(row["reserved_mol"])
+            for row in rows
+            if (
+                isinstance(row, Mapping)
+                and str(row.get("species") or "") == species
+                and (
+                    (row.get("consumer") == "oxidative_evaporation")
+                    == consumer_is_evaporation
+                )
+            )
+        )
+        o2_debit_mol = float(
+            proposal.debits.get("process.overhead_gas", {}).get("O2", 0.0)
+        )
+        o2_credit_mol = float(
+            proposal.credits.get("process.overhead_gas", {}).get("O2", 0.0)
+        )
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return proposal
+
+    net_o2_debit_mol = o2_debit_mol - o2_credit_mol
+    if (
+        not math.isfinite(draw_available_mol)
+        or draw_available_mol <= 0.0
+        or not math.isfinite(matching_reserved_mol)
+        or matching_reserved_mol <= 0.0
+        or not math.isfinite(net_o2_debit_mol)
+        or net_o2_debit_mol <= 0.0
+    ):
+        return proposal
+
+    # Premise: the fsum reservation assigns the final consumer the live
+    # remainder, while earlier ledger commits subtract sequentially. The
+    # captured two-consumer cases differed by 0.3 ulp(A); four ulps of A
+    # covers that arithmetic residue. A 1e-12*A overdraw is thousands of
+    # ulps larger, and the adjustment is allowed only when this proposal also
+    # matches its named consumer's reserved debit.
+    remainder_bound_mol = 4.0 * math.ulp(draw_available_mol)
+    if (
+        abs(net_o2_debit_mol - matching_reserved_mol) > remainder_bound_mol
+        or abs(available_mol - matching_reserved_mol) > remainder_bound_mol
+        or net_o2_debit_mol == available_mol
+    ):
+        return proposal
+
+    def scaled_side(side: Mapping[str, Mapping[str, float]]):
+        return {
+            account: {
+                species_name: (
+                    float(amount) / net_o2_debit_mol
+                ) * available_mol
+                for species_name, amount in amounts.items()
+            }
+            for account, amounts in side.items()
+        }
+
+    # Divide each leg by the net O2 debit before multiplying by the live
+    # remainder. With no overhead O2 credit, the O2 leg is (net/net)*remainder
+    # and lands on that balance exactly; exact dyadic product/debit ratios also
+    # preserve atom closure. Multiplying by (remainder/net) can miss by 1 ulp.
+    return LedgerTransitionProposal(
+        debits=scaled_side(proposal.debits),
+        credits=scaled_side(proposal.credits),
+        reason=proposal.reason,
+        atom_balance_proof={
+            element: (float(amount) / net_o2_debit_mol) * available_mol
+            for element, amount in proposal.atom_balance_proof.items()
+        },
+    )
 
 
 class Planner:
@@ -959,11 +1068,30 @@ class ChemistryKernel:
 
         validate_atom_balance(proposal, self._species_formula_registry)
 
-        transition = _proposal_to_ledger_transition(
+        committed_meta = dict(transition_meta or {})
+        flags = committed_meta.get("flags", ())
+        if isinstance(flags, Mapping):
+            flags = (flags,)
+        else:
+            flags = tuple(flags or ())
+        available_mol = float(
+            self._ledger.mol_by_account("process.overhead_gas").get("O2", 0.0)
+        )
+        adjusted_proposal = _exact_overhead_o2_remainder_proposal(
             proposal,
+            flags,
+            available_mol,
+        )
+        if adjusted_proposal is not proposal:
+            validate_atom_balance(
+                adjusted_proposal,
+                self._species_formula_registry,
+            )
+        transition = _proposal_to_ledger_transition(
+            adjusted_proposal,
             self._species_formula_registry,
             lot_source=transition_source,
-            lot_meta=transition_meta,
+            lot_meta=committed_meta,
         )
         try:
             terminal_debit_capability = (
