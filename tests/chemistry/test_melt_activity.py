@@ -161,7 +161,6 @@ def test_openimcc_request_uses_formula_owner_and_keeps_admitted_oxides(
     from simulator.battery.score import (
         _eliezer_howald_liquid_silica_reference_default,
     )
-    from simulator.chemistry.structural_activity import normalize_formula_unit_moles
     from tests.battery.factories import migrate_one_extract
 
     root = Path(__file__).resolve().parents[2]
@@ -177,10 +176,12 @@ def test_openimcc_request_uses_formula_owner_and_keeps_admitted_oxides(
         if row.observation_id.endswith("phase_diagram_x0102_sio2_activity")
     )
     experiment = migrator.result.experiments[observation.experiment_id]
-    printed = observation.identity.composition.value
+    point_composition = observation.point_conditions["composition"]
+    printed = point_composition.state.value
     moles = {name: float(amount) for name, amount in printed.as_map().items()}
-    # V2O5 is admitted by the composition caller but intentionally absent from
-    # the structural diagnostic's smaller normalizer inventory.
+    # The request builder selects point_conditions.composition. Move 0.001
+    # mol from SiO2 to V2O5 on that route so this exercises the same input it
+    # would receive in production.
     moles["SiO2"] -= 0.001
     moles["V2O5"] = 0.001
     composition = replace(
@@ -191,9 +192,12 @@ def test_openimcc_request_uses_formula_owner_and_keeps_admitted_oxides(
     )
     observation = replace(
         observation,
-        identity=replace(
-            observation.identity, composition=State.of(composition)
-        ),
+        point_conditions={
+            **observation.point_conditions,
+            "composition": replace(
+                point_composition, state=State.of(composition)
+            ),
+        },
     )
     observation, notice = _eliezer_howald_liquid_silica_reference_default(
         observation
@@ -205,10 +209,10 @@ def test_openimcc_request_uses_formula_owner_and_keeps_admitted_oxides(
         experiment, observation, Engine.OPENIMCC.value
     )
     assert request is not None and request.payload is not None
-    expected, unsupported = normalize_formula_unit_moles(moles)
-    assert unsupported == ("V2O5",)
+    # KO0.5 is two formula units per K2O, so 0.102 / 2 = 0.051 K2O;
+    # the point silica is 0.898 before moving 0.001 mol into V2O5.
     assert request.payload["composition_mol"] == pytest.approx(
-        {**expected, "V2O5": moles["V2O5"]}
+        {"K2O": 0.051, "SiO2": 0.897, "V2O5": 0.001}
     )
 
 
