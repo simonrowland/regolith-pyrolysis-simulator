@@ -5867,14 +5867,12 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 )
 # b280 has 124 existing mount-dependent pins; adding the seven named reservoir
 # pins above gives 131 on the rebased tree.
-# 2026-12-05 t-2048 Jang Table 2: the per-leaf pins resolve only against the
-# mounted corpus text, so with no corpus root each one counts as source-blind.
-# Jang contributes 3,178 such pins (one per printed leaf, covering all 223
-# observations): 131 + 3,178 = 3,309. With the corpus mounted the count stays
-# at _SOURCE_BLIND_PINS_CEILING = 0, and every unmounted blind pin is
-# mount-dependent (asserted below). This is an exact census of mount-dependent
-# pins, not a quality ceiling.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 3309
+# 2026-12-06 t-2048 Jang Tables 1 and 2: 7,082 per-leaf pins cover 344
+# phase observations (Table 1: 167; Table 2: 177); 131 + 7,082 = 7,213.
+# Mounted count stays 0.
+# Every unmounted blind pin is mount-dependent (asserted below); this is an
+# exact census, not a quality ceiling.
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 7213
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -11681,6 +11679,19 @@ def test_formula_label_matches_markup_and_refuses_numbers(tmp_path: Path):
         ):
             failures.append(f"cell refuse {key} {pin!r} ~ {cell_text!r}: {errors}")
     assert failures == []
+
+
+def test_printed_phase_row_formula_fields_use_formula_label_matching():
+    for field in ("sample", "analyte", "species_as_printed"):
+        sample = {
+            "path": (
+                "species.CaO.observations[phase-row].values.rows[3]."
+                f"{field}"
+            )
+        }
+        assert vle._sample_root_is_formula_label(sample)
+        leaf = vle._pinned_leaves("Al2O3", formula_label=True)[0]
+        assert vle._pinned_leaf_certifies(leaf, r"$Al_2O_3$")
 
 
 # Cartesian product of the token-boundary invariant. Layout "apart" is
