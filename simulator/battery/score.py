@@ -1859,26 +1859,38 @@ def liquid_model_subsolidus_sample_notice(
     )
     if sample_phase_detail is None:
         if sample_phase is None:
-            recorded = _located_unknown_phase_reason(measured_condensed_form)
-            if recorded is None:
-                recorded = _located_unknown_phase_reason(measured_sample_phase)
-            bulk_reason = _bulk_liquid_caveat_reason(recorded)
-            if bulk_reason is not None:
-                return Notice(
-                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
-                    affected_quantities=(quantity,),
-                    reason=bulk_reason,
-                    origin=origin,
-                )
-            if recorded not in {
-                "phase_not_stated_in_source",
-                "phase_not_stated_for_high_temperature_residuals",
-            }:
+            # Both records stay visible. An unrecognised located reason
+            # must not hide a recognised reason on the other record.
+            # A Figure 1 marker names the assumption, so it wins over the
+            # generic not-stated notice when both are present.
+            recognized: list[str] = []
+            for record in (measured_condensed_form, measured_sample_phase):
+                recorded = _located_unknown_phase_reason(record)
+                bulk_reason = _bulk_liquid_caveat_reason(recorded)
+                if bulk_reason is not None:
+                    if bulk_reason not in recognized:
+                        recognized.append(bulk_reason)
+                    continue
+                if recorded in {
+                    "phase_not_stated_in_source",
+                    "phase_not_stated_for_high_temperature_residuals",
+                }:
+                    if SAMPLE_PHASE_NOT_STATED not in recognized:
+                        recognized.append(SAMPLE_PHASE_NOT_STATED)
+            if not recognized:
                 return None
+            chosen = next(
+                (
+                    reason
+                    for reason in recognized
+                    if _bulk_liquid_caveat_reason(reason) is not None
+                ),
+                recognized[0],
+            )
             return Notice(
                 kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                 affected_quantities=(quantity,),
-                reason=SAMPLE_PHASE_NOT_STATED,
+                reason=chosen,
                 origin=origin,
             )
         return None
@@ -28129,17 +28141,11 @@ _ELIEZER_FIGURE1_DEFAULT_LOG_BASE = "log10"
 _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT = "atm"
 _ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE = "argon"
 _ELIEZER_FIGURE1_CONTEXT_PREFIX = "eliezer_howald_1978_figure1_point"
-# Absence words for this extract. They are not carrier names. "_BLANK_CARRIER"
-# does not include them; attaching one would skip effusion by accident.
+# Prose absence phrases for this extract. The seven blank tokens live on
+# fo2_ladder._BLANK_CARRIER. These phrases stay here: attaching one to
+# that set would skip effusion by accident.
 _ELIEZER_FIGURE1_ATMOSPHERE_ABSENT = frozenset(
     {
-        "",
-        "none",
-        "n/a",
-        "na",
-        "absent",
-        "unknown",
-        "null",
         "not stated",
         "not printed",
         "not reported",
@@ -28148,6 +28154,9 @@ _ELIEZER_FIGURE1_ATMOSPHERE_ABSENT = frozenset(
         "unreported",
     }
 )
+# Printed furnace carriers. Casefold before lookup, so Argon and argon
+# are one gas. Any other single word is metadata, not a species.
+_ELIEZER_FIGURE1_CARRIER_NAMES = frozenset({"argon", "helium"})
 # Journal p. 1022, first full left-column paragraph, above Experimental Section.
 # The argon sentence is there. It is not in "Potassium vapor pressure measurements".
 _ELIEZER_FIGURE1_ARGON_LOCATOR = Locator(
@@ -28162,17 +28171,20 @@ def _eliezer_figure1_atmosphere_token(raw: object) -> str | None:
     """A typed carrier name, or None when the text is not one.
 
     Spellings compare after casefold, so Argon and argon are one gas.
-    A phrase such as ``not reported`` is unknown metadata, not a species.
+    A phrase such as ``not reported``, or a single word that is not a
+    supported carrier, is unknown metadata, not a species.
     """
 
     token = str(raw or "").strip().casefold()
-    if token in _ELIEZER_FIGURE1_ATMOSPHERE_ABSENT or any(
-        character.isspace() for character in token
+    from simulator.battery.fo2_ladder import _BLANK_CARRIER
+
+    if (
+        token in _BLANK_CARRIER
+        or token in _ELIEZER_FIGURE1_ATMOSPHERE_ABSENT
+        or any(character.isspace() for character in token)
     ):
         return None
-    from simulator.battery.fo2_ladder import _named_carrier
-
-    if not _named_carrier(token):
+    if token not in _ELIEZER_FIGURE1_CARRIER_NAMES:
         return None
     return token
 
@@ -28308,55 +28320,69 @@ def _eliezer_figure1_pressure_pa(log_p: Decimal) -> Decimal:
 
 
 _ELIEZER_FIGURE1_BRANCH_LOCATOR = {
-    "page": 2,
-    "pdf_page_index": 1,
-    "published_page": 1022,
-    "section": "Results and Discussion",
-    "paragraph": (
-        "It is hard to obtain accurate vapor pressure measurements "
-        "on KO0.5-SiO2 liquid of a particular composition"
-    ),
+    "page": 6,
+    "pdf_page_index": 5,
+    "published_page": 1026,
+    "figure": "4",
 }
-# Folio 1022, right column: omitting temperatures where a solid would be
-# present leaves a range of only 111 K. Figure-read tolerance is ±0.04
-# in 10^4/T.
-_ELIEZER_FIGURE1_HOMOGENEOUS_SPAN_K = Decimal(111)
-_ELIEZER_FIGURE1_AXIS_TOLERANCE = Decimal("0.04")
+# Figure 4, folio 1026. The silica liquidus at bulk X_KO0.5=0.1444 was
+# read from the diagram as near 1710-1720 K. 1715 K is the midpoint of
+# that read. It is an equilibrium inference, not a measured phase.
+# Folio 1022's 111 K is the span of retained observations, not this line.
+_ELIEZER_FIGURE1_LIQUIDUS_K = Decimal(1715)
 
 
-def _eliezer_figure1_phase_reason(ten4_over_t: Decimal, hot_ten4: Decimal) -> str | None:
-    """Bulk-as-liquid caveat for a Figure 1 point, or None on the liquid branch.
+def _eliezer_figure1_phase_reason(
+    ten4_over_t: Decimal,
+    ten4_over_t_tolerance: Decimal,
+) -> str | None:
+    """Bulk-as-liquid caveat, or None when the point is above the liquidus.
 
-    The hot edge is the smallest printed 10^4/T. The homogeneous liquid of
-    the overall composition is the next 111 K. Colder points are the higher
-    line, liquid plus solid tridymite. A point within the axis tolerance of
-    that edge is not settled. The printed bulk stays the engine input.
+    The boundary is the Figure 4 equilibrium liquidus. The point's own
+    digitisation tolerance, already read from the preset row, sets the
+    temperature band. A band entirely above the liquidus is homogeneous
+    liquid at equilibrium. A band entirely below it is liquid plus
+    tridymite at equilibrium. A band that crosses the liquidus is not
+    settled. Folio 1022 does not measure which of those states the sample
+    was in. The printed bulk stays the engine input.
     """
 
-    edge = Decimal(10000) / (
-        (Decimal(10000) / hot_ten4) - _ELIEZER_FIGURE1_HOMOGENEOUS_SPAN_K
+    hot_ten4 = ten4_over_t - ten4_over_t_tolerance
+    cold_ten4 = ten4_over_t + ten4_over_t_tolerance
+    if hot_ten4 <= 0:
+        raise ValueError("Figure 1 10^4/T tolerance crosses zero")
+    hottest_K = Decimal(10000) / hot_ten4
+    coldest_K = Decimal(10000) / cold_ten4
+    measured = (
+        "folio 1022 does not measure the phase "
+        "(homogeneous glass, tridymite-saturated liquid, or an "
+        "intermediate nonequilibrium state); "
+        f"digitisation tolerance ±{ten4_over_t_tolerance} in 10^4/T; "
+        "printed X_KO0.5=0.1444 is scored as a homogeneous liquid; "
+        "the equilibrium liquid composition is not printed"
     )
-    if ten4_over_t + _ELIEZER_FIGURE1_AXIS_TOLERANCE < edge:
+    if coldest_K > _ELIEZER_FIGURE1_LIQUIDUS_K:
         return None
-    if ten4_over_t - _ELIEZER_FIGURE1_AXIS_TOLERANCE > edge:
+    if hottest_K < _ELIEZER_FIGURE1_LIQUIDUS_K:
         return (
             SAMPLE_PHASE_BULK_AS_LIQUID
-            + ": folio 1022 right column; the higher Figure 1 line at lower "
-            "temperature is liquid in equilibrium with solid tridymite; "
-            "printed X_KO0.5=0.1444 is the overall sample; the liquid "
-            "composition is not printed"
+            + ": Figure 4 (folio 1026) equilibrium liquidus is near "
+            "1710-1720 K at bulk X_KO0.5=0.1444, so equilibrium at this "
+            "temperature is liquid plus tridymite; "
+            + measured
         )
     return (
         SAMPLE_PHASE_BRANCH_UNSETTLED
-        + ": folio 1022 says omitting temperatures where a solid would be "
-        "present leaves only 111 K; this 10^4/T lies within ±0.04 of that edge"
+        + ": Figure 4 (folio 1026) equilibrium liquidus is near "
+        "1710-1720 K at bulk X_KO0.5=0.1444; this 10^4/T band crosses "
+        "that liquidus; "
+        + measured
     )
 
 
 def _eliezer_figure1_point_provenance(
     raw_id: str,
     ten4_over_t: Decimal,
-    hot_ten4: Decimal,
     ten4_over_t_tolerance: Decimal,
 ) -> dict[str, object]:
     """Score-time provenance. A phase marker is present only when needed."""
@@ -28369,7 +28395,10 @@ def _eliezer_figure1_point_provenance(
         "defaulted_log_base": _ELIEZER_FIGURE1_DEFAULT_LOG_BASE,
         "ten4_over_T_digitisation_tolerance": str(ten4_over_t_tolerance),
     }
-    phase_reason = _eliezer_figure1_phase_reason(ten4_over_t, hot_ten4)
+    phase_reason = _eliezer_figure1_phase_reason(
+        ten4_over_t,
+        ten4_over_t_tolerance,
+    )
     if phase_reason is not None:
         # The caveat reads this record. It is not the two-phase refusal
         # marker, so the row stays on the numeric path.
@@ -28520,11 +28549,6 @@ def _eliezer_howald_figure1_scoring_preset(
         f"methods locator={corpus_locator}"
     )
 
-    hot_ten4 = min(
-        as_decimal(row["values"]["ten4_over_T_as_printed"])
-        for row in rows
-        if isinstance(row.get("values"), Mapping)
-    )
     score_observations: dict[str, Observation] = {}
     for raw in rows:
         raw_id = str(raw["observation_id"])
@@ -28642,7 +28666,6 @@ def _eliezer_howald_figure1_scoring_preset(
             provenance=_eliezer_figure1_point_provenance(
                 raw_id,
                 ten4_over_t,
-                hot_ten4,
                 ten4_over_t_tolerance,
             ),
         )

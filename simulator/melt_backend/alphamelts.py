@@ -228,13 +228,12 @@ ALPHAMELTS_REASON_FE_FREE_ABSOLUTE_FO2_CRASH = (
 ALPHAMELTS_REASON_ALKALI_SILICA_BINARY_UNSUPPORTED = (
     ALPHAMELTS_REASON_FE_FREE_ABSOLUTE_FO2_CRASH
 )
-# Studio Figure 1 (2026-12-06): installed alphamelts2 aborts on a
-# two-component K2O-SiO2 bulk after the gas-only path omits the fO2
-# path. The .melts file would contain only K2O and SiO2; the other
-# MELTS oxides are below the emit floor and are not written. Adding
-# Al2O3, FeO, MgO, or CaO would invent a liquid. Refuse before the
-# subprocess. This is not an engine_crash token: an in-domain abort
-# must stay red. Na2O-SiO2 still launches when the path is omitted.
+# Figure 1's emitted bulk is the K2O-SiO2 pair. The studio census
+# aborted on that file. The pair and the gas-only absolute-fO2 path
+# are not yet separated; the studio probe bypasses this guard.
+# Production leaves the bypass unset and does not start the
+# subprocess. Adding Al2O3 or FeO would invent a liquid. This is not
+# an engine_crash token. Na2O-SiO2 is not this set.
 ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED = (
     'k2o_sio2_binary_unsupported'
 )
@@ -421,8 +420,7 @@ ALPHAMELTS_BACKEND_FAILURE_MESSAGES = {
     ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED: (
         'AlphaMELTS composition domain excludes a two-component K2O-SiO2 '
         'bulk. The oxide vector is K2O and SiO2 only. The subprocess is '
-        'not started. The limit does not depend on an imposed oxygen '
-        'fugacity.'
+        'not started.'
     ),
     ALPHAMELTS_REASON_CAO_SIO2_BINARY_CRASH: (
         'AlphaMELTS subprocess crash family: two-component CaO-SiO2. '
@@ -4091,12 +4089,13 @@ class _MELTSBackendSupport(MeltBackend):
         )
         # Figure 1 sends K2O 0.0722 + SiO2 0.8556 formula-unit moles.
         # _write_melts_file drops every oxide at or below the emit floor,
-        # so the subprocess file is that pair alone. Absolute fO2 with no
-        # iron couple is gas_only and would omit the fO2 path, then launch.
-        # Installed alphamelts2 aborts on that file at every Figure 1
-        # temperature. Refuse the pair before launch, for gas-only, an
-        # imposed path, a named buffer, and not_an_input.
-        if active_components == _K2O_SIO2_BINARY:
+        # so the subprocess file is that pair alone. Refuse the pair
+        # before launch. REGOLITH_PROBE_BYPASS_K2O_SIO2_BINARY=1 is the
+        # studio probe's switch; production leaves it unset.
+        if (
+            active_components == _K2O_SIO2_BINARY
+            and os.environ.get("REGOLITH_PROBE_BYPASS_K2O_SIO2_BINARY") != "1"
+        ):
             return self._k2o_sio2_binary_unsupported_result(
                 requested_temperature_C,
                 requested_pressure_bar,
