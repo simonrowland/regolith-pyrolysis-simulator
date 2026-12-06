@@ -7990,7 +7990,7 @@ def _mass_percent_composition_located(
 
 
 def _total_iron_reported_as_feo_notice(
-    wt: Mapping[str, Decimal] | None,
+    wt: Mapping[str, object] | None,
     quantity: Quantity | None,
     origin: str,
 ) -> Notice | None:
@@ -10180,10 +10180,29 @@ def _initial_charge_only_composition_proxy(
         proxy_flag=INITIAL_CHARGE_ONLY_PROXY_FLAG,
         input_provenance=PRINTED_STARTING_BULK,
     )
+    starting_products = (
+        point_composition_context.get("starting_products_as_printed")
+        if isinstance(point_composition_context, Mapping)
+        else None
+    )
+    unreported_iron_addition = (
+        isinstance(starting_products, str)
+        and (
+            re.search(r"\+\s*Fe(?:2O3)?(?:\s|$)", starting_products)
+            is not None
+        )
+    )
     located_proxy = Located(State.of(composition), locator=composition_locator)
     conditions["composition"] = located_proxy
     updated_identity = replace(identity, composition=State.of(composition))
     if quantity is not None:
+        proxy_notice = INITIAL_CHARGE_ONLY_PROXY_NOTICE
+        if unreported_iron_addition:
+            proxy_notice += (
+                "; default: added Fe/Fe2O3 mass omitted from the input composition "
+                f"because Table 4 lists {starting_products!r} and the source does "
+                "not print its amount"
+            )
         updated_notices.append(
             Notice(
                 kind=NoticeKind.SOURCE_DISAGREEMENT,
@@ -10191,11 +10210,33 @@ def _initial_charge_only_composition_proxy(
                 reason=(
                     f"{SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX} "
                     f"composition_role={INITIAL_CHARGE_ONLY_PROXY_FLAG}: "
-                    f"{INITIAL_CHARGE_ONLY_PROXY_NOTICE}"
+                    f"{proxy_notice}"
                 ),
                 origin=origin,
             )
         )
+        if unreported_iron_addition:
+            iron_components = point_oxide_map or point_declared_component_map
+            if iron_components is None and isinstance(
+                point_composition_context, Mapping
+            ):
+                raw_point_conditions = point_composition_context.get(
+                    "point_conditions"
+                )
+                if isinstance(raw_point_conditions, Mapping):
+                    iron_components = _printed_composition_map(
+                        raw_point_conditions.get("composition")
+                    )
+            iron_notice = _total_iron_reported_as_feo_notice(
+                iron_components,
+                quantity,
+                origin,
+            )
+            if iron_notice is not None and not any(
+                notice.kind is NoticeKind.TOTAL_IRON_REPORTED_AS_FEO
+                for notice in updated_notices
+            ):
+                updated_notices.append(iron_notice)
     return updated_identity, conditions, updated_notices
 
 
