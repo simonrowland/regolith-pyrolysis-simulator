@@ -1397,10 +1397,19 @@ species:
           verbatim: >-
             The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
           note: >-
-            Per-row one-sigma log10-activity width derived from the Table 2 4.6 mV standard
-            deviation using Eq. 14, sigma_log10(A) = 2 F sigma_E / (R T ln 10), with T in K.
-            The activity's pure-beta divisor at each temperature shifts the log center but not
-            this row-reading width. Width rounded to three significant figures.
+            Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2
+            and sigma_E=4.6 mV. At 1600 C, pure beta-cristobalite activity 1.000 is the
+            reference standard and carries no second measurement, so the five slag rows use
+            sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio
+            a_printed/a_pure_beta(T): its numerator and denominator are independent EMF reads,
+            each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+            = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting
+            widths at 1575/1550/1525/1500 C are 0.0355/0.0360/0.0365/0.0370 dex. Unit check:
+            F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+            log10-activity uncertainty in dex. Worked example at 1575 C (1848 K):
+            sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987 J/mol/K)(1848 K)]
+            = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to
+            four decimal places.
           locator:
             page: 8
             pdf_page_index: 7
@@ -1465,7 +1474,7 @@ species:
     - observation_id: chang_derge_1947_t14_0050_1575
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0251'
+        sigma: '0.0355'
       type: activity_coefficient
       locator: &id003
         page: 25
@@ -1540,7 +1549,7 @@ species:
     - observation_id: chang_derge_1947_t14_0050_1550
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0254'
+        sigma: '0.0360'
       type: activity_coefficient
       locator: &id004
         page: 25
@@ -1675,7 +1684,7 @@ species:
     - observation_id: chang_derge_1947_t14_00475_1575
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0251'
+        sigma: '0.0355'
       type: activity_coefficient
       locator: &id006
         page: 25
@@ -1750,7 +1759,7 @@ species:
     - observation_id: chang_derge_1947_t14_00475_1550
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0254'
+        sigma: '0.0360'
       type: activity_coefficient
       locator: &id007
         page: 25
@@ -1885,7 +1894,7 @@ species:
     - observation_id: chang_derge_1947_t14_0045_1575
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0251'
+        sigma: '0.0355'
       type: activity_coefficient
       locator: *id009
       phase: l
@@ -1954,7 +1963,7 @@ species:
     - observation_id: chang_derge_1947_t14_0045_1550
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0254'
+        sigma: '0.0360'
       type: activity_coefficient
       locator: &id010
         page: 25
@@ -2029,7 +2038,7 @@ species:
     - observation_id: chang_derge_1947_t14_0045_1525
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0258'
+        sigma: '0.0365'
       type: activity_coefficient
       locator: &id011
         page: 25
@@ -2164,7 +2173,7 @@ species:
     - observation_id: chang_derge_1947_t14_00425_1575
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0251'
+        sigma: '0.0355'
       type: activity_coefficient
       locator: &id013
         page: 25
@@ -2239,7 +2248,7 @@ species:
     - observation_id: chang_derge_1947_t14_00425_1550
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0254'
+        sigma: '0.0360'
       type: activity_coefficient
       locator: &id014
         page: 25
@@ -2314,7 +2323,7 @@ species:
     - observation_id: chang_derge_1947_t14_00425_1525
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0258'
+        sigma: '0.0365'
       type: activity_coefficient
       locator: &id015
         page: 25
@@ -2389,7 +2398,7 @@ species:
     - observation_id: chang_derge_1947_t14_00425_1500
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0262'
+        sigma: '0.0370'
       type: activity_coefficient
       locator: &id016
         page: 25
@@ -2518,7 +2527,7 @@ species:
     - observation_id: chang_derge_1947_t14_0040_1575
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0251'
+        sigma: '0.0355'
       type: activity_coefficient
       locator: &id018
         page: 25
@@ -2593,7 +2602,7 @@ species:
     - observation_id: chang_derge_1947_t14_0040_1550
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0254'
+        sigma: '0.0360'
       type: activity_coefficient
       locator: &id019
         page: 25
@@ -2668,7 +2677,7 @@ species:
     - observation_id: chang_derge_1947_t14_0040_1525
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0258'
+        sigma: '0.0365'
       type: activity_coefficient
       locator: &id020
         page: 25
@@ -2743,7 +2752,7 @@ species:
     - observation_id: chang_derge_1947_t14_0040_1500
       uncertainty:
         <<: *chang_t14_emf_uncertainty
-        sigma: '0.0262'
+        sigma: '0.0370'
       type: activity_coefficient
       locator: &id021
         page: 25
