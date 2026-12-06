@@ -973,15 +973,19 @@ def test_cro2_condenses_to_terminal_chromium_oxide_account():
 
     The 1 kg load is the committed snapshot. A commanded cover of
     0.0 only marks that partial known. It must not enter the
-    species-partial map. This harness leaves finite headspace off,
-    so the ledger helper returns 0 Pa for any stock: it does not
-    invent a volume. route() publishes that stored 0. The release
-    at that partial has Psat 0. Captured vapour, baffle and liner,
-    closes as Cr2O3 by the reductive stoich. The liner's Cr2O3
-    stays on the wall account.
+    species-partial map. Finite headspace is on, with the
+    equipment-derived volume, so the stored partial is nRT/V of
+    that stock. Captured vapour, baffle and liner, closes as Cr2O3
+    by the reductive stoich. The liner's Cr2O3 stays on the wall
+    account.
     """
 
     sim = _cro2_train_sim()
+    headspace = dict(sim._overhead_headspace_config)
+    headspace["enabled"] = True
+    headspace["volume_m3"] = None
+    sim._configure_overhead_headspace(headspace_config=headspace)
+    sim._get_turbine_spec()
     sim.melt.pO2_mbar = 0.0
     sim.atom_ledger.load_external(
         "process.overhead_gas", {"O2": 1.0}, source="test pO2 buffer",
@@ -1006,8 +1010,7 @@ def test_cro2_condenses_to_terminal_chromium_oxide_account():
         cro2_kg = sim.atom_ledger.kg_by_account(account).get("CrO2", 0.0)
         if cro2_kg > 0.0:
             wall_cro2_by_account_kg[account] = cro2_kg
-    # The stored partial is 0, so the reductive release has Psat 0.
-    # A supersaturated liner books Cr2O3, not leftover CrO2 vapour.
+    # The liner books Cr2O3, not leftover CrO2 vapour.
     assert wall_cro2_by_account_kg == {}
     authority = sim.condensation_model.last_condensation_authority_by_species["CrO2"]
     assert authority["mass_closure_error_kg_hr"] == pytest.approx(0.0, abs=1e-12)
@@ -1048,13 +1051,15 @@ def test_cro2_condenses_to_terminal_chromium_oxide_account():
     history = sim.condensation_model.operating_history[-1]
     assert history["mixture_input_path"] == "committed_oxygen_with_transport_carrier"
     inlet_partials = history["inlet_species_partial_pressures_pa"]
-    # Headspace is off, so n R T / V is not available and the ledger
-    # helper returns 0 Pa. That 0 is not the chamber command.
-    assert sim._overhead_headspace_enabled() is False
-    assert sim._headspace_ledger_pO2_bar_from_o2_mol(committed_o2_mol) == 0.0
-    assert history["wall_pO2_Pa"] == 0.0
-    assert history["stream_po2_pa"] == 0.0
-    assert inlet_partials["O2"] == 0.0
+    # Equipment-derived volume. The stored partial is nRT/V of the
+    # committed stock. The cover is 0, so the floor does not move it.
+    assert sim._overhead_headspace_enabled() is True
+    assert sim._headspace_volume_m3() > 0.0
+    stock_pa = _headspace_stock_pa(sim, committed_o2_mol)
+    assert stock_pa > 0.0
+    assert history["wall_pO2_Pa"] == stock_pa
+    assert history["stream_po2_pa"] == stock_pa
+    assert inlet_partials["O2"] == stock_pa
     assert committed_o2_mol > 0.0
 
 
@@ -4204,6 +4209,97 @@ def test_hourly_small_stock_segment_law_is_the_stock_not_the_share():
     assert law_partials
     for partial in law_partials:
         assert partial == stock_pa
+
+
+def _disable_finite_headspace(sim):
+    """Turn the production headspace off without resetting the duct."""
+
+    headspace = dict(sim._overhead_headspace_config)
+    headspace["enabled"] = False
+    sim._configure_overhead_headspace(
+        headspace_config=headspace,
+        condenser_geometry_config=sim._overhead_condenser_geometry_config,
+    )
+
+
+def test_hourly_unpriced_vacuum_stock_is_unavailable_not_zero():
+    """Vacuum cover, finite headspace off, committed O2 above 0.
+
+    p = nRT/V needs a volume. With none, the stock is an unknown
+    positive pressure, not 0 Pa. Every reader is None. The sink is
+    0 and the species is sink_wall_pO2_unavailable with reason
+    no_headspace_volume. The exact-zero limit does not run.
+
+    Restoring the 0.0 return for this unpriceable stock publishes
+    that 0. The readers are not None, and the exact-zero limit
+    books the release. The equality below fails.
+    """
+
+    from simulator.overhead import SINK_WALL_PO2_UNAVAILABLE_DETAIL
+
+    sim = _c4_crown_simulator()
+    _hold_hour_wall_controls(sim)
+    _disable_finite_headspace(sim)
+    sim.melt.campaign = CampaignPhase.C2B
+    sim.melt.atmosphere = Atmosphere.HARD_VACUUM
+    sim.melt.p_total_mbar = 0.2
+    sim.melt.pO2_mbar = 0.0
+    sim.melt.temperature_C = 1500.0
+    _load_overhead_oxygen_kg(sim, 1.0)
+    assert sim._overhead_headspace_enabled() is False
+    assert sim._headspace_volume_m3() == 0.0
+    assert sim._headspace_control_floor_pO2_bar() == 0.0
+    diagnostic, history = _step_wall_hour(sim, {"CrO2": 1.0e-3})
+    assert sim.melt._hour_wall_oxygen_cache[0][1] > 0.0
+    assert sim.melt._hour_wall_oxygen_cache[0][3] is None
+    _assert_stored_readers(diagnostic, history, None)
+    assert diagnostic["duct_wall_pO2_Pa"] is None
+    assert diagnostic["sink_pressures_Pa"]["CrO2"] == 0.0
+    rows = diagnostic["sink_wall_pO2_unavailable"]
+    assert rows
+    assert "sink_wall_pO2_unavailable" in diagnostic["flags"]
+    for row in rows:
+        assert row["reason"] == "no_headspace_volume"
+        assert row["detail"] == SINK_WALL_PO2_UNAVAILABLE_DETAIL
+    assert history["sink_wall_pO2_unavailable_reason"] == "no_headspace_volume"
+    assert diagnostic.get("crown_wall_pO2_zero_limit", []) == []
+    assert "crown_wall_pO2_zero_limit" not in diagnostic["flags"]
+    assert "wall_pO2_stock_unpriced" not in diagnostic["flags"]
+
+
+def test_hourly_unpriced_controlled_stock_is_the_floor():
+    """CONTROLLED_O2 at 1.0 mbar, headspace disabled, committed O2 above 0.
+
+    The stock cannot be priced. The operator holds 1.0 mbar by
+    dosing, so every reader is that floor, 100 Pa. The hour flags
+    wall_pO2_stock_unpriced with reason no_headspace_volume. The
+    exact-zero limit does not run.
+    """
+
+    sim = _c4_crown_simulator()
+    _hold_hour_wall_controls(sim)
+    _disable_finite_headspace(sim)
+    sim.melt.campaign = CampaignPhase.C2B
+    sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
+    sim.melt.p_total_mbar = 1.0
+    sim.melt.pO2_mbar = 1.0
+    sim.melt.temperature_C = 1500.0
+    _load_overhead_oxygen_kg(sim, 1.0)
+    assert sim._overhead_headspace_enabled() is False
+    diagnostic, history = _step_wall_hour(sim, {"TiO2_gas": 1.0e-3})
+    assert sim.melt._hour_wall_oxygen_cache[0][1] > 0.0
+    assert sim.melt._hour_wall_oxygen_cache[0][3] is None
+    _assert_stored_readers(diagnostic, history, 100.0)
+    assert "wall_pO2_stock_unpriced" in diagnostic["flags"]
+    assert diagnostic["wall_pO2_stock_unpriced"] == {
+        "reason": "no_headspace_volume",
+    }
+    assert history["wall_pO2_stock_unpriced"] == {
+        "reason": "no_headspace_volume",
+    }
+    assert diagnostic.get("crown_wall_pO2_zero_limit", []) == []
+    assert "crown_wall_pO2_zero_limit" not in diagnostic["flags"]
+    assert "sink_wall_pO2_unavailable" not in diagnostic["flags"]
 
 
 def test_crown_facing_plate_flux_clips_and_duct_keeps_series():

@@ -3959,6 +3959,21 @@ class CondensationModel:
             history["wall_pO2_Pa"] = wall_oxygen_pa
             if wall_oxygen_pa is None:
                 history["sink_wall_pO2_unavailable"] = True
+            # A positive stock with no volume is not a measured 0.
+            # The notice names that absence. A priced hour has none.
+            notice = getattr(melt, "_hour_wall_oxygen_notice", None)
+            if (
+                isinstance(notice, Mapping)
+                and notice.get("reason") == "no_headspace_volume"
+            ):
+                if notice.get("flag") == "wall_pO2_stock_unpriced":
+                    history["wall_pO2_stock_unpriced"] = {
+                        "reason": "no_headspace_volume",
+                    }
+                elif wall_oxygen_pa is None:
+                    history["sink_wall_pO2_unavailable_reason"] = (
+                        "no_headspace_volume"
+                    )
         knudsen_diagnostic = self._enforce_knudsen_regime()
         # Hot-wall judgements run after the train walk below. Segment
         # pressures do not exist yet; judging here would broadcast the

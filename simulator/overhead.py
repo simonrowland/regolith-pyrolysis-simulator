@@ -1105,6 +1105,41 @@ def _committed_wall_oxygen_mol(
     return oxygen_mol, p_set
 
 
+def _committed_stock_unpriceable(host: Any | None, oxygen_mol: float) -> bool:
+    """True when n > 0 cannot be turned into a pressure.
+
+    p = nRT/V needs a positive volume and temperature. Finite
+    headspace disabled is that missing volume. The ledger helper
+    would return 0 Pa there, and 0 is not this pressure. n = 0 is
+    exact 0 for any volume and is not unpriceable. No host still
+    goes through the ledger shim, which raises rather than
+    inventing a volume.
+    """
+
+    if oxygen_mol <= 0.0 or host is None:
+        return False
+    if not host._overhead_headspace_enabled():
+        return True
+    volume_m3 = float(host._headspace_volume_m3())
+    if volume_m3 <= 0.0:
+        return True
+    temperature_K = float(host._headspace_temperature_K())
+    return temperature_K <= 0.0
+
+
+def _note_unpriced_stock(
+    melt: MeltState,
+    notice: dict[str, str] | None,
+) -> None:
+    """Remember why this hour's stock was not priced, or drop that note."""
+
+    if notice is None:
+        if hasattr(melt, "_hour_wall_oxygen_notice"):
+            del melt._hour_wall_oxygen_notice
+        return
+    melt._hour_wall_oxygen_notice = notice
+
+
 def _wall_oxygen_partial_Pa(
     melt: MeltState,
     committed_overhead_mol: Mapping[str, float] | None,
@@ -1140,13 +1175,28 @@ def _wall_oxygen_partial_Pa(
 
         p_O2,wall = 1e5 Pa/bar × max(floor, ledger)
 
+    That formula needs a volume. Finite headspace disabled, or
+    V <= 0, or T_head <= 0, with n > 0, does not make the ledger
+    term 0. p = nRT/V needs V. With no volume, n > 0 is an unknown
+    positive pressure, which is not 0. The ledger term is
+    unavailable. A control floor above 0 is a valid lower bound,
+    because the operator holds it by dosing, so the stored partial
+    is that floor and the hour flags ``wall_pO2_stock_unpriced``
+    with reason ``no_headspace_volume``. A zero floor stores None.
+    The sink is 0, ``sink_wall_pO2_unavailable`` carries the same
+    reason, and the exact-zero limit does not run. n = 0 stays
+    exact 0 for any volume. The ledger helper itself is unchanged:
+    its other callers are the backpressure-floor model, where
+    disabled means no headspace model.
+
     An unavailable cover does not take the floor. An O2 key prices
-    the ledger partial of the committed mol. No key is ``None``:
-    the sink is 0 and the species is ``sink_wall_pO2_unavailable``.
-    None is not coerced to 0. Nothing here writes O2 onto the
-    species-partial map or invents a ledger key. Co-evolved oxygen
-    at the wall is b-588 and is not computed. The crown adds its own
-    ``q_O2 / C_vent`` on top of this base. This function does not.
+    the ledger partial of the committed mol when that stock is
+    priceable. No key is ``None``: the sink is 0 and the species
+    is ``sink_wall_pO2_unavailable``. None is not coerced to 0.
+    Nothing here writes O2 onto the species-partial map or invents
+    a ledger key. Co-evolved oxygen at the wall is b-588 and is
+    not computed. The crown adds its own ``q_O2 / C_vent`` on top
+    of this base. This function does not.
 
     Limiting cases.
     Trace O2 is a trace pressure, not the chamber total. 1e-9 mol
@@ -1166,6 +1216,8 @@ def _wall_oxygen_partial_Pa(
     include the chamber total. An unlocked walk recomputes when any
     of those inputs change. n = 0 does not put a volume in the
     signature: the ledger helper returns 0 without asking for one.
+    An unpriceable positive stock stores None in the ledger slot,
+    not 0, so a later volume is a different signature.
     """
 
     cover = OverheadGasModel.surface_cover_partials_Pa(melt)
@@ -1173,7 +1225,34 @@ def _wall_oxygen_partial_Pa(
         melt, committed_overhead_mol, cover,
     )
     if oxygen_mol is None:
+        _note_unpriced_stock(melt, None)
         return (p_set, oxygen_mol, None, None), None
+    if _committed_stock_unpriceable(host, oxygen_mol):
+        # p = nRT/V needs V. No volume and n > 0 is an unknown
+        # positive pressure, not 0. Do not call the ledger helper:
+        # it returns 0 Pa for this case, and that 0 is not a pressure.
+        if p_set is None:
+            _note_unpriced_stock(melt, {
+                "flag": "sink_wall_pO2_unavailable",
+                "reason": "no_headspace_volume",
+            })
+            return (p_set, oxygen_mol, None, None), None
+        floor_bar = _headspace_floor_pO2_bar(melt, host)
+        if floor_bar > 0.0:
+            _note_unpriced_stock(melt, {
+                "flag": "wall_pO2_stock_unpriced",
+                "reason": "no_headspace_volume",
+            })
+            return (
+                (p_set, oxygen_mol, floor_bar, None),
+                floor_bar * PA_PER_BAR,
+            )
+        _note_unpriced_stock(melt, {
+            "flag": "sink_wall_pO2_unavailable",
+            "reason": "no_headspace_volume",
+        })
+        return (p_set, oxygen_mol, floor_bar, None), None
+    _note_unpriced_stock(melt, None)
     ledger_bar = _headspace_ledger_pO2_bar(melt, host, oxygen_mol)
     if p_set is None:
         # Unavailable cover, key present. No control floor.
@@ -1226,6 +1305,8 @@ def clear_hour_wall_oxygen(melt: MeltState) -> None:
     melt._hour_wall_oxygen_locked = False
     if hasattr(melt, "_hour_wall_oxygen_cache"):
         del melt._hour_wall_oxygen_cache
+    if hasattr(melt, "_hour_wall_oxygen_notice"):
+        del melt._hour_wall_oxygen_notice
 
 
 def read_hour_wall_oxygen_partial_Pa(
@@ -1256,7 +1337,9 @@ def store_hour_wall_oxygen_partial_Pa(
     """Store this hour's wall partial once. Later readers take it.
 
     The value is ``_wall_oxygen_partial_Pa``: the headspace stock
-    nRT/V, and, when the cover is known, the control floor. The
+    nRT/V, and, when the cover is known, the control floor. A
+    positive stock with no volume to price is not stored as 0. The
+    floor is kept when it is positive; a zero floor stores None. The
     snapshot is the committed overhead mol passed in. A locked hour
     does not recompute when a later reader sees a coproduct the
     sinks did not. An unlocked caller recomputes when the cover, the
@@ -1387,14 +1470,18 @@ def _duct_first_capturing_sink_pa(
     Limiting cases for this sink. Overhead holds 1 kg O2 and the
     cover is 0.0: the control floor is 0, so the sink uses the
     stored stock nRT/V of that mol, not the commanded 0 Pa, and a
-    release is not full-captured at stage_0_hot_duct. Empty overhead
-    and a known 0.0 cover: the sink uses that 0.0 and the exact-zero
-    limit applies. Empty overhead and a positive setpoint: the sink
-    uses ``p_set`` and
-    the exact-zero limit does not apply. The cover is unavailable
-    and the snapshot has no O2 key: the sink's pO2 stays ``None``
-    and the species is flagged ``sink_wall_pO2_unavailable``.
-    Co-evolved oxygen at the wall is b-588 and is not this partial.
+    release is not full-captured at stage_0_hot_duct. That pressure
+    needs a volume. With finite headspace disabled, or with V or
+    T_head unusable, n > 0 is not priced as 0. The stored partial
+    is the control floor when that floor is positive, or None when
+    the floor is 0, and the exact-zero limit does not run. Empty
+    overhead and a known 0.0 cover: the sink uses that 0.0 and the
+    exact-zero limit applies. Empty overhead and a positive
+    setpoint: the sink uses ``p_set`` and the exact-zero limit does
+    not apply. The cover is unavailable and the snapshot has no O2
+    key: the sink's pO2 stays ``None`` and the species is flagged
+    ``sink_wall_pO2_unavailable``. Co-evolved oxygen at the wall is
+    b-588 and is not this partial.
     """
 
     from simulator.condensation import _stage_cold_end_temperature_K
@@ -4763,6 +4850,33 @@ class OverheadGasModel:
 
         def _with_hour_wall(state: dict[str, Any]) -> dict[str, Any]:
             state["duct_wall_pO2_Pa"] = wall_pO2_Pa
+            notice = getattr(melt, "_hour_wall_oxygen_notice", None)
+            if not isinstance(notice, Mapping):
+                return state
+            reason = notice.get("reason")
+            flag = notice.get("flag")
+            if reason != "no_headspace_volume":
+                return state
+            if flag == "wall_pO2_stock_unpriced":
+                flags = [
+                    str(item) for item in list(state.get("flags") or [])
+                ]
+                if "wall_pO2_stock_unpriced" not in flags:
+                    flags.append("wall_pO2_stock_unpriced")
+                state["flags"] = flags
+                state["wall_pO2_stock_unpriced"] = {
+                    "reason": "no_headspace_volume",
+                }
+            elif flag == "sink_wall_pO2_unavailable":
+                stamped_rows = []
+                for row in list(state.get("sink_wall_pO2_unavailable") or []):
+                    if not isinstance(row, Mapping):
+                        continue
+                    stamped = dict(row)
+                    stamped["reason"] = "no_headspace_volume"
+                    stamped_rows.append(stamped)
+                if stamped_rows:
+                    state["sink_wall_pO2_unavailable"] = stamped_rows
             return state
 
         if carrier_flow > 0.0:
@@ -4797,7 +4911,7 @@ class OverheadGasModel:
             # p_i = P_cover * q_i / (B + sum q). That is the evaporating
             # flux, not the oxide-law O2. The law's base is the shared
             # helper. The sweep does not add q_O2 / C_vent; the crown does.
-            return {
+            return _with_hour_wall({
                 'partial_pressures_Pa': partials,
                 'carrier_partial_pressure_Pa': carrier_pressure_Pa,
                 'carrier_gas': resolved_carrier_gas,
@@ -4818,7 +4932,7 @@ class OverheadGasModel:
                 'residual_Pa': 0.0,
                 'carrier_molar_flow_mol_s': carrier_flow,
                 'duct_wall_pO2_Pa': wall_pO2_Pa,
-            }
+            })
 
         if getattr(melt, "campaign", None) == CampaignPhase.C4:
             return _with_hour_wall(self._crown_capture_partials(
@@ -5022,7 +5136,7 @@ class OverheadGasModel:
                 flags.append('crown_wall_pO2_zero_limit')
             if sink_wall_pO2_unavailable_rows:
                 flags.append('sink_wall_pO2_unavailable')
-            return {
+            return _with_hour_wall({
                 'partial_pressures_Pa': {},
                 'sink_pressures_Pa': sinks,
                 'sink_extrapolations_by_species': sink_extrapolations_by_species,
@@ -5040,7 +5154,7 @@ class OverheadGasModel:
                 'status': 'closed_line',
                 'iterations': 0,
                 'residual_Pa': math.inf,
-            }
+            })
 
         upstream_total_guess_Pa = cover_pressure_Pa + sum(guess.values())
         carrier_gas = str(
@@ -5173,7 +5287,7 @@ class OverheadGasModel:
                 conductance = speed_m3_s / (GAS_CONSTANT * temperature_K)
             conductances[species] = conductance
             if conductance <= 0.0 or not math.isfinite(conductance):
-                return {
+                return _with_hour_wall({
                     'partial_pressures_Pa': {},
                     'sink_pressures_Pa': sinks,
                     'sink_extrapolations_by_species': sink_extrapolations_by_species,
@@ -5191,10 +5305,10 @@ class OverheadGasModel:
                     'status': 'closed_line',
                     'iterations': 0,
                     'residual_Pa': math.inf,
-                }
+                })
             partials[species] = sinks[species] + molar_rate_mol_s / conductance
 
-        return {
+        return _with_hour_wall({
             'partial_pressures_Pa': partials,
             'sink_pressures_Pa': sinks,
             'sink_extrapolations_by_species': sink_extrapolations_by_species,
@@ -5215,7 +5329,7 @@ class OverheadGasModel:
             'carrier_molar_flow_mol_s': (
                 carrier_flow if carrier_molar_flow_mol_s is not None else None
             ),
-        }
+        })
 
     def _update_finite_headspace(self, gas: OverheadGas, melt: MeltState,
                                  overhead_holdup_mol: Mapping[str, float],
