@@ -6094,7 +6094,9 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     #   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
     #   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
     #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
-    #   = 2000, all mount-dependent.
+    #   + 7773 Jang et al. 2016 Tables 1 and 2 pins across 378 phase observations
+    #     (Table 1: 201; Table 2: 177)
+    #   = 9773, all mount-dependent.
     assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_CEILING
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)
