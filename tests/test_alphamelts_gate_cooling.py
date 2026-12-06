@@ -124,6 +124,9 @@ class _FakeGateProcess:
         self.pending_marker = False
 
     def handle_command(self, command):
+        if command == '1\ninput.melts\n' and self.mode == 'setup_cpu_runaway':
+            self.clock.advance(0.006)
+            return
         if command == '1\ninput.melts\n':
             self.write_stdout('Your choice:')
             return
@@ -150,12 +153,20 @@ class _FakeGateProcess:
             _write_gate_tables(self.root, [
                 (1, 2200, 1.0), (2, 2200, 1.0), (3, 2190, 0.0),
             ])
+            if (
+                self.mode == 'sub_budget_select_wait'
+                and self.cooling_steps == 2
+            ):
+                self.pending_marker = True
+                return
             if self.mode in {
                 'completed_marker_over_budget',
                 'normal_exit_missing_sample',
             } and self.cooling_steps == 2:
                 self.pending_marker = True
-                self.clock.advance(1.0)
+                self.clock.advance(
+                    0.01 if self.mode == 'normal_exit_missing_sample' else 1.0,
+                )
             else:
                 self.write_stdout('Successful return from alphamelts\nYour choice:')
             return
@@ -171,6 +182,8 @@ class _FakeGateProcess:
         return self.returncode
 
     def communicate(self, timeout=None):
+        if self.mode == 'normal_exit_missing_sample':
+            return 'Successful return from alphamelts\nYour choice:', ''
         return '', ''
 
     def close(self):
@@ -204,20 +217,27 @@ def _fake_gate_subprocess(monkeypatch, *, mode, clock):
         lambda **_: {'SiO2': 50, 'MgO': 50},
     )
     monkeypatch.setattr(backend, '_apply_engine_commissioning', lambda *a, **k: {})
-    active = {'process': None, 'cpu_sample_calls': [], 'run_calls': []}
+    active = {
+        'process': None,
+        'cpu_sample_calls': [],
+        'run_calls': [],
+        'select_sample_counts': [],
+    }
 
     def process_cpu_seconds(_pid):
         active['cpu_sample_calls'].append(_pid)
         process = active['process']
         if process is None:
             return 0.0
+        if process.mode == 'setup_cpu_runaway':
+            return 0.006 if len(active['cpu_sample_calls']) > 3 else 0.0
         if process.mode == 'live_missing_sample':
             return None
         if process.pending_marker:
-            process.release_pending_marker()
             if process.mode == 'normal_exit_missing_sample':
                 process.returncode = 0
                 return None
+            process.release_pending_marker()
             return 0.006
         return 0.006 if process.cooling_steps >= 2 else 0.0
 
@@ -252,6 +272,7 @@ def _fake_gate_subprocess(monkeypatch, *, mode, clock):
     )
     backend._test_process_cpu_sample_calls = active['cpu_sample_calls']
     backend._test_gate_run_calls = active['run_calls']
+    backend._test_gate_active = active
     return backend
 
 
@@ -397,14 +418,9 @@ def test_live_missing_cpu_sample_is_an_environment_stop(monkeypatch):
 
 
 @pytest.mark.engine_cache_off
-def test_sub_budget_step_does_not_resample_worker_cpu(monkeypatch):
-    import simulator.melt_backend.alphamelts as alphamelts_module
-
+def test_setup_menu_cpu_runaway_is_not_converged_without_retry(monkeypatch):
     backend = _fake_gate_subprocess(
-        monkeypatch, mode='single_step', clock=_FakeGateClock(),
-    )
-    monkeypatch.setattr(
-        alphamelts_module, 'range', lambda *_args: (2200,), raising=False,
+        monkeypatch, mode='setup_cpu_runaway', clock=_FakeGateClock(),
     )
 
     result = backend.gate_cooling_path(
@@ -413,7 +429,60 @@ def test_sub_budget_step_does_not_resample_worker_cpu(monkeypatch):
     )
 
     assert result.status == 'not_converged'
-    assert len(backend._test_process_cpu_sample_calls) == 1
+    assert result.diagnostics['reason'] == 'gate_engine_cpu_budget_exceeded'
+    assert result.diagnostics['call_kind'] == 'gate_step'
+    assert len(backend._test_gate_run_calls) == 1
+    assert not {
+        'cpu_seconds_consumed', 'call_cpu_seconds', 'call_wall_seconds',
+    } & set(result.diagnostics)
+
+
+@pytest.mark.engine_cache_off
+def test_sub_budget_steps_sample_cpu_only_at_step_start(monkeypatch):
+    import simulator.melt_backend.alphamelts as alphamelts_module
+
+    backend = _fake_gate_subprocess(
+        monkeypatch, mode='sub_budget_select_wait', clock=_FakeGateClock(),
+    )
+    clock = alphamelts_module.time
+    backend._timeout_s = 20.0
+    original_selector = alphamelts_module.selectors.DefaultSelector
+
+    class SelectorWithSubBudgetWait(original_selector):
+        def select(self, timeout=None):
+            process = backend._test_gate_active['process']
+            if process is not None and process.pending_marker:
+                active = backend._test_gate_active
+                active['select_sample_counts'].append(
+                    len(active['cpu_sample_calls']),
+                )
+                clock.advance(0.001)
+                if len(active['select_sample_counts']) == 3:
+                    process.release_pending_marker()
+                    return super().select(0)
+                return []
+            return super().select(timeout)
+
+    monkeypatch.setattr(
+        alphamelts_module.selectors, 'DefaultSelector',
+        SelectorWithSubBudgetWait,
+    )
+    monkeypatch.setattr(
+        alphamelts_module, 'range', lambda *_args: (2200, 2190), raising=False,
+    )
+
+    result = backend.gate_cooling_path(
+        pressure_bar=1, fO2_log=-2, composition_mol_by_account={},
+        species_formula_registry={},
+    )
+
+    assert result.status == 'ok'
+    # One path-start sample, two setup-menu baselines, and one baseline for
+    # each execute step. The second step repeatedly waits in select while
+    # both wall budgets remain unreachable, so no read-loop sample is needed.
+    assert backend._test_process_cpu_sample_calls == [991337] * 5
+    assert backend._test_gate_active['select_sample_counts'] == [5, 5, 5]
+    assert clock.now < 20.0
 
 
 @pytest.mark.engine_cache_off

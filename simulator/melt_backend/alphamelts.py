@@ -784,6 +784,14 @@ def _gate_worker_cpu_sample(process, *, started_at, cpu_usage_before):
     return reaped_child_cpu_seconds_since(cpu_usage_before), True
 
 
+def _gate_cpu_seconds_since(current_cpu, cpu_start):
+    if current_cpu is None:
+        return None
+    if cpu_start is None:
+        return current_cpu
+    return max(0.0, current_cpu - cpu_start)
+
+
 def _gate_phase_block_for_system_row(blocks, row_id: str) -> str:
     """Resolve a completed phase block without indexing partial output."""
     phase_block = blocks.get(str(row_id))
@@ -2540,11 +2548,12 @@ class _MELTSBackendSupport(MeltBackend):
                     # loop quadratic and obscured watchdog progress.
                     output_parts = {'stdout': [], 'stderr': []}
                     path_started = time.monotonic()
-                    path_cpu_start, _path_exited = _gate_worker_cpu_sample(
+                    path_cpu_start = _gate_worker_cpu_sample(
                         process,
                         started_at=path_started,
                         cpu_usage_before=cpu_usage_before,
-                    )
+                    )[0]
+                    worker_exited_normally = False
                     path_deadline = min(
                         deadline, path_started + path_watchdog_s,
                     )
@@ -2560,8 +2569,12 @@ class _MELTSBackendSupport(MeltBackend):
                             # before the end probe). For these supported paths
                             # CPU <= wall: a 20 CPU-s step cannot overrun before
                             # 20 s of step wall, and the 1800 CPU-s path cannot
-                            # overrun before 1800 s of path wall. Avoid psutil
-                            # reads before those bounds.
+                            # overrun before 1800 s of path wall. The next
+                            # selector wait is capped at 0.1 s, so a silent
+                            # one-thread worker can pass either threshold by at
+                            # most about 0.1 CPU-s before this check. Both wall
+                            # gates use time.monotonic. Avoid reads before the
+                            # matching wall bound.
                             step_budget_reachable = (
                                 step_cpu_start is not None
                                 and now - step_started >= step_cpu_budget_s
@@ -2581,16 +2594,12 @@ class _MELTSBackendSupport(MeltBackend):
                                 )
                                 if current_cpu is not None:
                                     if step_budget_reachable:
-                                        step_cpu = max(
-                                            0.0,
-                                            current_cpu - step_cpu_start,
+                                        step_cpu = _gate_cpu_seconds_since(
+                                            current_cpu, step_cpu_start,
                                         )
-                                    if path_cpu_start is None:
-                                        path_cpu = current_cpu if process_exited else None
-                                    else:
-                                        path_cpu = max(
-                                            0.0,
-                                            current_cpu - path_cpu_start,
+                                    if path_budget_reachable:
+                                        path_cpu = _gate_cpu_seconds_since(
+                                            current_cpu, path_cpu_start,
                                         )
                             watchdog_expired = (
                                 now - step_started >= step_watchdog_s
@@ -2601,16 +2610,16 @@ class _MELTSBackendSupport(MeltBackend):
                                 process_exited,
                             )
 
-                        def menu(command=None, *, step_cpu_start=None):
+                        def menu(
+                            command=None, *, step_cpu_start=None,
+                        ):
+                            nonlocal worker_exited_normally
                             parts = []
                             marker = 'Your choice:'
                             overlap = len(marker) - 1
                             carry = ''
                             step_started = time.monotonic()
-                            guarded_step = (
-                                command is not None and command.startswith('4\n')
-                            )
-                            if guarded_step and step_cpu_start is None:
+                            if step_cpu_start is None:
                                 step_cpu_start, process_exited = (
                                     _gate_worker_cpu_sample(
                                         process,
@@ -2671,10 +2680,15 @@ class _MELTSBackendSupport(MeltBackend):
                                     process_exited,
                                 ) = check_budgets(
                                     step_started,
-                                    step_cpu_start if guarded_step else None,
+                                    step_cpu_start,
                                 )
                                 if process_exited:
-                                    drain_ready_stdout()
+                                    worker_exited_normally = True
+                                    stdout, stderr = process.communicate()
+                                    if stdout:
+                                        consume_stdout(stdout)
+                                    if stderr:
+                                        output_parts['stderr'].append(stderr)
                                     if marker in carry:
                                         break
                                     raise ValueError(
@@ -2751,10 +2765,10 @@ class _MELTSBackendSupport(MeltBackend):
                         for temperature in range(start_T_C, stop_T_C - 1, -step_C):
                             # The measured c5 worker had one thread at path
                             # start and end; the s-type worker had one thread
-                            # at path start. With CPU <= wall, the path cannot
-                            # exceed its CPU budget before that much wall time
-                            # has elapsed, so avoid per-step samples until the
-                            # aggregate budget can matter.
+                            # at path start. With CPU <= wall, the aggregate
+                            # cannot exceed its budget before that much wall
+                            # time, so skip extra path samples until then. Each
+                            # step still takes its own start sample below.
                             if time.monotonic() - path_started >= path_cpu_budget_s:
                                 path_cpu_sample, process_exited = (
                                     _gate_worker_cpu_sample(
@@ -2764,13 +2778,8 @@ class _MELTSBackendSupport(MeltBackend):
                                     )
                                 )
                                 if path_cpu_sample is not None:
-                                    path_cpu = (
-                                        path_cpu_sample
-                                        if path_cpu_start is None
-                                        else max(
-                                            0.0,
-                                            path_cpu_sample - path_cpu_start,
-                                        )
+                                    path_cpu = _gate_cpu_seconds_since(
+                                        path_cpu_sample, path_cpu_start,
                                     )
                                     if path_cpu > path_cpu_budget_s:
                                         raise _GateEngineCpuBudgetExceeded(
@@ -2782,20 +2791,17 @@ class _MELTSBackendSupport(MeltBackend):
                                     raise ValueError(
                                         'cooling process exited before next step'
                                     )
-                            if points:
-                                step_cpu_start, process_exited = (
-                                    _gate_worker_cpu_sample(
-                                        process,
-                                        started_at=path_started,
-                                        cpu_usage_before=cpu_usage_before,
-                                    )
+                            step_cpu_start, process_exited = (
+                                _gate_worker_cpu_sample(
+                                    process,
+                                    started_at=path_started,
+                                    cpu_usage_before=cpu_usage_before,
                                 )
-                                if process_exited:
-                                    raise ValueError(
-                                        'cooling process exited before next step'
-                                    )
-                            else:
-                                step_cpu_start = path_cpu_start
+                            )
+                            if process_exited:
+                                raise ValueError(
+                                    'cooling process exited before next step'
+                                )
                             output = menu(
                                 '4\n1\n1\n' if not points else '4\n0\n2\n',
                                 step_cpu_start=step_cpu_start,
@@ -2853,11 +2859,14 @@ class _MELTSBackendSupport(MeltBackend):
                                 liquid_fraction=point.liquid_fraction, epsilon=0,
                             ) is MeltRegime.FROZEN:
                                 break
-                        process.stdin.write('x\n')
-                        process.stdin.flush()
-                        stdout, stderr = process.communicate(
-                            timeout=max(.001, path_deadline-time.monotonic()),
-                        )
+                        if worker_exited_normally:
+                            stdout = stderr = ''
+                        else:
+                            process.stdin.write('x\n')
+                            process.stdin.flush()
+                            stdout, stderr = process.communicate(
+                                timeout=max(.001, path_deadline-time.monotonic()),
+                            )
                         return ''.join(output_parts['stdout']) + stdout, ''.join(output_parts['stderr']) + stderr
 
                 try:
@@ -2870,11 +2879,10 @@ class _MELTSBackendSupport(MeltBackend):
                         input='', env=env, timeout=path_watchdog_s, interact=interact,
                     )
                 except subprocess.TimeoutExpired as exc:
+                    process = worker_process['process']
+                    if process is not None:
+                        process.poll()
                     call_cpu = reaped_child_cpu_seconds_since(cpu_usage_before)
-                    if call_cpu is None:
-                        process = worker_process['process']
-                        if process is not None:
-                            process.poll()
                     raise _GateEngineWatchdogTimeout(
                         'alphamelts', call_cpu,
                         call_wall_seconds=max(

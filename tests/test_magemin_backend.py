@@ -2710,6 +2710,122 @@ def test_magemin_liquidus_cpu_aggregate_overrun_is_flagged_not_converged(monkeyp
     } & set(result.diagnostics)
 
 
+def test_liquidus_finder_keeps_known_sum_after_unsampled_call(monkeypatch):
+    from simulator.melt_backend.base import EquilibriumResult
+
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = 'subprocess'
+    backend._config = {'liquidus_finder_budget_s': 1800.0}
+    expected_calls = 121
+    samples = iter([None, *([15.0] * (expected_calls - 1))])
+    calls = []
+
+    def fake_equilibrate(temperature_C, **kwargs):
+        calls.append(float(temperature_C))
+        backend._last_gate_engine_process_ran = True
+        backend._last_gate_engine_cpu_seconds = next(samples)
+        fraction = max(
+            0.0, min(1.0, (float(temperature_C) - 1000.0) / 300.0),
+        )
+        return EquilibriumResult(
+            temperature_C=float(temperature_C),
+            pressure_bar=kwargs['pressure_bar'],
+            fO2_log=kwargs['fO2_log'],
+            status='ok',
+            liquid_fraction=fraction,
+        )
+
+    def sample_many(sample_fraction, **_kwargs):
+        for temperature_C in range(800, 800 + expected_calls):
+            sample_fraction(float(temperature_C))
+        return liquidus_module.LiquidusSolidusResult(status='ok')
+
+    backend.equilibrate = fake_equilibrate
+    monkeypatch.setattr(
+        magemin_module, 'find_liquidus_solidus_by_fraction', sample_many,
+    )
+
+    result = backend.find_liquidus_solidus(
+        composition_mol={'SiO2': 1.0, 'MgO': 1.0},
+        fO2_log=-8.0,
+        pressure_bar=1e-6,
+        min_T_C=800.0,
+        max_T_C=1500.0,
+        scan_step_C=100.0,
+        tolerance_C=1.0,
+        projected_retry=True,
+        projected_oxide_wt_pct={'SiO2': 50.0, 'MgO': 50.0},
+    )
+
+    assert result.status == 'not_converged'
+    assert result.diagnostics['reason'] == 'gate_engine_cpu_budget_exceeded'
+    assert result.diagnostics['call_kind'] == 'liquidus_finder_aggregate'
+    assert len(calls) == expected_calls
+
+
+def test_magemin_qfm_retry_charges_unsampled_attempt_cumulatively(
+    monkeypatch,
+):
+    from simulator.gate_engine import _GateEngineCpuBudgetExceeded
+
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = 'subprocess'
+    backend._gate_cpu_time_budget = True
+    backend._binary_path = Path('/fake/MAGEMin')
+    backend._database = 'ig'
+    backend._config = {}
+    monkeypatch.setattr(
+        backend, '_build_magemin_subprocess_args',
+        lambda **_kwargs: (['/fake/MAGEMin'], 'qfm', 0.0, ()),
+    )
+    readbacks = iter([(-7.0, True), (-8.0, True)])
+    monkeypatch.setattr(
+        backend, '_read_subprocess_fo2',
+        lambda *_args: next(readbacks),
+    )
+    cpu_samples = iter([None, None, 0.01])
+    monkeypatch.setattr(
+        magemin_module,
+        'reaped_child_cpu_seconds_since',
+        lambda _usage_before: next(cpu_samples),
+    )
+    processes = []
+
+    class CompletedProcess:
+        def __init__(self, *_args, **_kwargs):
+            self.returncode = None
+            processes.append(self)
+
+        def communicate(self, timeout=None):
+            self.returncode = 0
+            return 'Phase : liq ol qfm\nMode : 0.5 0.5 0\n', ''
+
+        def poll(self):
+            return self.returncode
+
+    monkeypatch.setattr(
+        magemin_module.subprocess, 'Popen', CompletedProcess,
+    )
+    projection = backend._build_db_bulk_projection(
+        {'SiO2': 50.0, 'MgO': 50.0},
+    )
+
+    with pytest.raises(_GateEngineCpuBudgetExceeded) as caught:
+        backend._call_magemin_subprocess(
+            bulk_projection=projection,
+            temperature_C=1200.0,
+            pressure_kbar=10.0,
+            fO2_log=-8.0,
+            slot_reserved=True,
+        )
+
+    assert caught.value.call_kind == 'warm_call'
+    assert caught.value.cpu_seconds_consumed > MAGEMIN_WARM_CALL_CPU_BUDGET_S
+    assert len(processes) == 2
+
+
 def test_liquidus_finder_memo_hit_adds_no_stale_cpu():
     from simulator.melt_backend.base import EquilibriumResult
 
@@ -2960,6 +3076,9 @@ def test_gate_payload_is_byte_identical_across_fake_cpu_and_wall_timings(
     assert watchdog_stop.value.attempt_count == 3
     assert watchdog_stop.value.cpu_seconds_consumed is None
 
+    # The missing reaped sample is conservatively charged the 15 s per-call
+    # ceiling; keep this identity case below the aggregate budget.
+    backend._config['liquidus_finder_budget_s'] = 1800.0
     cpu.update(total=0.0, per_call=None, calls=0)
     clock.update(now=0.0, step=0.001)
     # This subprocess completed normally and supplied parseable output. A
@@ -3104,6 +3223,9 @@ def test_magemin_nonwarm_gate_watchdog_retries_then_refuses(monkeypatch, tmp_pat
 
         def kill(self):
             self.killed = True
+
+        def poll(self):
+            return self.returncode
 
     def launch(*_args, **_kwargs):
         attempts.append('same-input')

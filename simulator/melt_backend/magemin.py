@@ -2481,7 +2481,11 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         finder_watchdog_s = (
             MAGEMIN_LIQUIDUS_FINDER_WATCHDOG_MULTIPLIER * budget_s
         )
-        aggregate_cpu_seconds: float | None = 0.0
+        unsampled_call_cpu_bound_s = float(self._config.get(
+            'warm_call_timeout_s', MAGEMIN_WARM_CALL_CPU_BUDGET_S,
+        ))
+        aggregate_cpu_seconds = 0.0
+        aggregate_unsampled_call_count = 0
         finder_attempt_number = 0
 
         # An already-projected ig bulk (the composition_projected retry) is
@@ -2502,7 +2506,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         def sample_fraction(
             temperature_C: float,
         ) -> float:
-            nonlocal aggregate_cpu_seconds
+            nonlocal aggregate_cpu_seconds, aggregate_unsampled_call_count
             sample_fO2_log = (
                 fO2_log
                 if redox_state is None
@@ -2530,20 +2534,25 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 if self._last_gate_engine_cpu_seconds is None:
                     if self._bridge != 'subprocess':
                         raise _GateEngineCpuMeasurementUnavailable('magemin')
-                    # A subprocess result has already been waited/reaped. If
-                    # its final RUSAGE sample is unavailable, it is not a
-                    # missing sample from a live worker; leave the aggregate
-                    # unclassified rather than inventing zero CPU or refusing
-                    # the completed engine result.
-                    aggregate_cpu_seconds = None
-                elif aggregate_cpu_seconds is not None:
+                    aggregate_unsampled_call_count += 1
+                else:
                     aggregate_cpu_seconds += self._last_gate_engine_cpu_seconds
-                if (
-                    aggregate_cpu_seconds is not None
-                    and aggregate_cpu_seconds > budget_s
-                ):
+                # A Studio probe observed 1 and 2 MAGEMin threads over 45
+                # samples of one binary call; the runtime environment also
+                # leaves OpenMP/BLAS thread counts unset. Because MAGEMin is
+                # not single-threaded, an exited call without RUSAGE is
+                # charged its per-call CPU budget (15 CPU-s in production) as
+                # its conservative bound. This retains known work while
+                # bounding every missing sample instead of disabling the
+                # finder aggregate.
+                charged_cpu_seconds = (
+                    aggregate_cpu_seconds
+                    + aggregate_unsampled_call_count
+                    * unsampled_call_cpu_bound_s
+                )
+                if charged_cpu_seconds > budget_s:
                     raise _GateEngineCpuBudgetExceeded(
-                        'magemin', budget_s, aggregate_cpu_seconds,
+                        'magemin', budget_s, charged_cpu_seconds,
                         call_kind='liquidus_finder_aggregate',
                     )
             if result.status != 'ok':
@@ -2594,7 +2603,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             return fraction
 
         def run_finder_attempt() -> LiquidusSolidusResult:
-            nonlocal aggregate_cpu_seconds, finder_attempt_number
+            nonlocal aggregate_cpu_seconds, aggregate_unsampled_call_count
+            nonlocal finder_attempt_number
             finder_attempt_number += 1
             if finder_attempt_number > 1 and self._bridge == 'subprocess':
                 # A whole-search watchdog retry gets a new pool; direct
@@ -2603,6 +2613,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 if not self.initialize(config):
                     raise _GateEngineWatchdogTimeout('magemin', None)
             aggregate_cpu_seconds = 0.0
+            aggregate_unsampled_call_count = 0
             sample_warnings.clear()
             renormalised_notices.clear()
             attempt_result = find_liquidus_solidus_by_fraction(
@@ -3842,7 +3853,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 timeout_s = min(timeout_s, float(call_timeout_s))
             watchdog_s = timeout_s
         queued_at = time.monotonic()
-        engine_cpu_seconds: float | None = 0.0
+        engine_cpu_seconds = 0.0
+        unsampled_attempt_count = 0
         matlab_text = ''
         # Slot acquisition is outside the engine call. Keep its bounded wait
         # separate from the engine watchdog so contention cannot consume the
@@ -3908,23 +3920,27 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                             except subprocess.TimeoutExpired:
                                 process.kill()
                                 stdout, stderr = process.communicate()
-                                call_cpu = reaped_child_cpu_seconds_since(
-                                    usage_before,
-                                )
                                 call_wall = max(
                                     0.0, time.monotonic() - call_started,
                                 )
-                                if call_cpu is None:
-                                    process.poll()
-                                    raise _GateEngineWatchdogTimeout(
-                                        'magemin', None,
-                                        call_wall_seconds=call_wall,
-                                        call_cpu_seconds=None,
-                                    )
-                                if engine_cpu_seconds is not None:
+                                process.poll()
+                                call_cpu = reaped_child_cpu_seconds_since(
+                                    usage_before,
+                                )
+                                if call_cpu is not None:
                                     engine_cpu_seconds += call_cpu
+                                charged_cpu_seconds = (
+                                    engine_cpu_seconds
+                                    + unsampled_attempt_count * cpu_budget_s
+                                )
+                                if charged_cpu_seconds > cpu_budget_s:
+                                    raise _GateEngineCpuBudgetExceeded(
+                                        'magemin', cpu_budget_s,
+                                        charged_cpu_seconds,
+                                        call_kind='warm_call',
+                                    )
                                 raise _GateEngineWatchdogTimeout(
-                                    'magemin', engine_cpu_seconds,
+                                    'magemin', charged_cpu_seconds,
                                     call_wall_seconds=call_wall,
                                     call_cpu_seconds=call_cpu,
                                 )
@@ -3947,22 +3963,24 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                                     usage_before,
                                 )
                                 if call_cpu is None:
-                                    engine_cpu_seconds = None
+                                    unsampled_attempt_count += 1
                             if call_cpu is not None:
-                                if engine_cpu_seconds is None:
-                                    if call_cpu > cpu_budget_s:
-                                        raise _GateEngineCpuBudgetExceeded(
-                                            'magemin', cpu_budget_s, call_cpu,
-                                            call_kind='warm_call',
-                                        )
-                                else:
-                                    engine_cpu_seconds += call_cpu
-                                    if engine_cpu_seconds > cpu_budget_s:
-                                        raise _GateEngineCpuBudgetExceeded(
-                                            'magemin', cpu_budget_s,
-                                            engine_cpu_seconds,
-                                            call_kind='warm_call',
-                                        )
+                                engine_cpu_seconds += call_cpu
+                            # The same Studio thread probe saw 1 and 2
+                            # MAGEMin threads. A missing after-reap attempt is
+                            # therefore charged its per-call CPU budget; on a
+                            # two-attempt QFM correction, the second attempt is
+                            # checked against this cumulative charge.
+                            charged_cpu_seconds = (
+                                engine_cpu_seconds
+                                + unsampled_attempt_count * cpu_budget_s
+                            )
+                            if charged_cpu_seconds > cpu_budget_s:
+                                raise _GateEngineCpuBudgetExceeded(
+                                    'magemin', cpu_budget_s,
+                                    charged_cpu_seconds,
+                                    call_kind='warm_call',
+                                )
                     except (_GateEngineCpuBudgetExceeded, _GateEngineWatchdogTimeout):
                         raise
                     except (subprocess.SubprocessError, MemoryError) as exc:
@@ -4003,6 +4021,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     if matlab_path.exists():
                         matlab_path.unlink()
 
+        reported_engine_cpu_seconds = (
+            None if unsampled_attempt_count else engine_cpu_seconds
+        )
         operating_point_diagnostics = self._fo2_operating_point(
             fO2_log, native_log, buffer_present,
             database=bulk_projection.database,
@@ -4047,7 +4068,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 '_gate_engine_process_ran': True,
             }
             if cpu_budget_s is not None:
-                result['_gate_engine_cpu_seconds'] = engine_cpu_seconds
+                result['_gate_engine_cpu_seconds'] = (
+                    reported_engine_cpu_seconds
+                )
             return result
 
         if completed.returncode != 0:
@@ -4085,7 +4108,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 ),
                 'operating_point_diagnostics': operating_point_diagnostics,
                 '_gate_engine_process_ran': True,
-                '_gate_engine_cpu_seconds': engine_cpu_seconds,
+                '_gate_engine_cpu_seconds': reported_engine_cpu_seconds,
             }
         if not phases:
             _raise_magemin_output_invalid(
@@ -4102,7 +4125,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             ),
             'operating_point_diagnostics': operating_point_diagnostics,
             '_gate_engine_process_ran': True,
-            '_gate_engine_cpu_seconds': engine_cpu_seconds,
+            '_gate_engine_cpu_seconds': reported_engine_cpu_seconds,
         }
         if capture_native_activities:
             from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
