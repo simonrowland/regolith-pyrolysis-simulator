@@ -96,14 +96,16 @@ from __future__ import annotations
 import builtins
 import copy
 from concurrent.futures import TimeoutError as FutureTimeoutError
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from decimal import Decimal, InvalidOperation
 import fcntl
 import json
 import math
 import os
 import re
+import resource
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -116,6 +118,14 @@ from typing import Any, Dict, Iterator, List, Mapping, NoReturn, Optional, Seque
 
 from engines.domain_reason import OutOfDomainReason
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
+from simulator.gate_engine import (
+    _GateEngineCpuBudgetExceeded,
+    _GateEngineCpuMeasurementUnavailable,
+    _GateEngineEnvironmentRefusal,
+    _GateEngineWatchdogTimeout,
+    reaped_child_cpu_seconds_since,
+    run_gate_engine_with_watchdog_retries,
+)
 from simulator.fe_redox import RedoxState, normalize_redox_state
 from simulator.oxygen_buffers import (
     ONEILL_QFM_TEMPERATURE_RANGE_K,
@@ -134,6 +144,7 @@ from simulator.melt_backend.base import (
     RealBackendFamily,
     liquid_fraction_from_phase_masses,
     projection_diagnostics_for_melt_input,
+    signal_is_binary_fault,
     project_melt_to_oxide_projection,
     split_cleaned_melt_account,
 )
@@ -177,20 +188,18 @@ from simulator.feedstock_composition import (
 _MAGEMIN_FO2_TOL_DEX = 2.0e-5
 
 
-# 2026-07-23 B1 gate-2 warm-gateway residue: per-call hard wall raised
-# 2.0 -> 15.0 s. The 2.0 s wall was calibrated for an uncontended slot-free
-# machine; measured under 6-way concurrent MAGEMin load on top of a full
-# xdist gate (18 workers, M5 MacBook Pro): p50 = 0.16 s, p90 = 0.41 s,
-# p99 = 1.73 s, max = 1.98 s, with 10/767 calls crossing the 2.0 s wall.
-# Every crossing surfaced as EngineWorkerTimeout -> provider
-# 'not_converged'/'unavailable' -> the freeze-gate curve silently fell back
-# from the MAGEMin gate dispatch to the backend/kernel liquidus source,
-# shifting wall-deposit/redox values ~0.1-0.5 % on warm xdist gateways
-# (the coating-SHA / split_path[lunar] drift class). The timeout value does
-# NOT touch physics: warm and cold subprocess results are byte-identical
-# (tests/test_engine_worker_live_determinism.py A/B), so this only moves
-# when the hard wall fires. 15.0 s gives ~8x headroom over the measured p99.
-MAGEMIN_WARM_CALL_TIMEOUT_S = 15.0
+# tools/measure_gate_engine_cpu.py measured 3343 MAGEMin warm calls on
+# Mac-Studio-256-3 (2026-12-05): the maximum was 0.586 CPU-s. The existing
+# 15 CPU-s guard is 26x above that legitimate maximum; no runaways were
+# observed. CPU time is user+system summed across threads; wall time is only
+# the named 10x hang watchdog.
+MAGEMIN_WARM_CALL_CPU_BUDGET_S = 15.0
+MAGEMIN_WARM_CALL_WATCHDOG_S = 10 * MAGEMIN_WARM_CALL_CPU_BUDGET_S
+# Keep queue time separate from the engine watchdog. The extra margin lets a
+# current holder finish and release its lock; it also stops a gate call from
+# waiting forever if every slot remains held.
+_MAGEMIN_GATE_SLOT_WAIT_GRACE_S = 30.0
+MAGEMIN_LIQUIDUS_FINDER_WATCHDOG_MULTIPLIER = 10
 _MAGEMIN_TIMEOUT_DIAGNOSTIC_MAX_CHARS = 8192
 _MAGEMIN_TIMEOUT_DIAGNOSTIC_MAX_ENTRIES = 16
 _MAGEMIN_TIMEOUT_DIAGNOSTIC_MAX_NAME_CHARS = 48
@@ -243,9 +252,12 @@ def _magemin_subprocess_env() -> Dict[str, str]:
 
 
 @contextmanager
-def _magemin_subprocess_slot(timeout_s: float) -> Iterator[None]:
+def _magemin_subprocess_slot(timeout_s: float | None) -> Iterator[None]:
     """Acquire one of K machine-wide MAGEMin launch slots (see above)."""
-    deadline = time.monotonic() + max(0.001, float(timeout_s))
+    deadline = (
+        None if timeout_s is None
+        else time.monotonic() + max(0.001, float(timeout_s))
+    )
     lock_files = []
     acquired_index = -1
     try:
@@ -286,14 +298,17 @@ def _magemin_subprocess_slot(timeout_s: float) -> Iterator[None]:
                     ) from exc
             if acquired_index >= 0:
                 break
-            remaining = deadline - time.monotonic()
-            if remaining <= 0.0:
+            remaining = (
+                None if deadline is None
+                else deadline - time.monotonic()
+            )
+            if remaining is not None and remaining <= 0.0:
                 raise _MAGEMinEngineLifecycleError(
                     'MAGEMinSubprocessSlotTimeout',
                     f'MAGEMin subprocess slot timed out after '
                     f'{timeout_s:g}s',
                 )
-            time.sleep(min(0.01, remaining))
+            time.sleep(0.01 if remaining is None else min(0.01, remaining))
         yield
     finally:
         try:
@@ -332,19 +347,60 @@ def _bootstrap_magemin_subprocess_worker(
     backend._database = str(database)
     backend._config = dict(config)
     backend._bridge = 'subprocess'
+    backend._gate_cpu_time_budget = True
     backend._available = True
     return backend, str(binary_path)
 
 
 def _handle_magemin_subprocess_request(backend, request, _errlog):
-    return backend._call_magemin_subprocess(
-        bulk_projection=request['bulk_projection'],
-        temperature_C=request['temperature_C'],
-        pressure_kbar=request['pressure_kbar'],
-        fO2_log=request['fO2_log'],
-        call_timeout_s=request.get('call_timeout_s'),
-        capture_native_activities=bool(request.get('capture_native_activities')),
-    )
+    try:
+        return backend._call_magemin_subprocess(
+            bulk_projection=request['bulk_projection'],
+            temperature_C=request['temperature_C'],
+            pressure_kbar=request['pressure_kbar'],
+            fO2_log=request['fO2_log'],
+            call_timeout_s=request.get('call_timeout_s'),
+            capture_native_activities=bool(request.get('capture_native_activities')),
+            slot_reserved=bool(request.get('slot_reserved')),
+        )
+    except _GateEngineCpuBudgetExceeded as exc:
+        return {
+            '_gate_engine_stop': {
+                'kind': 'cpu_budget_exhausted',
+                'cpu_seconds_consumed': exc.cpu_seconds_consumed,
+            },
+        }
+    except _GateEngineCpuMeasurementUnavailable:
+        return {
+            '_gate_engine_stop': {
+                'kind': 'cpu_measurement_unavailable',
+            },
+        }
+    except _GateEngineWatchdogTimeout as exc:
+        return {
+            '_gate_engine_stop': {
+                'kind': 'watchdog_exhausted',
+                'cpu_seconds_consumed': exc.cpu_seconds_consumed,
+            },
+        }
+    except _GateEngineEnvironmentRefusal as exc:
+        if exc.reason != 'gate_engine_worker_exited':
+            raise
+        return {
+            '_gate_engine_stop': {
+                'kind': 'environment_refusal',
+                'reason': exc.reason,
+            },
+        }
+    except _MAGEMinEngineLifecycleError as exc:
+        if exc.exception_type != 'MAGEMinSubprocessSlotTimeout':
+            raise
+        return {
+            '_gate_engine_stop': {
+                'kind': 'watchdog_exhausted',
+                'cpu_seconds_consumed': None,
+            },
+        }
 
 
 def _dropped_account_species(
@@ -1629,6 +1685,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         self._warnings: List[str] = []
         self._last_error: Optional[str] = None
         self._subprocess_pool: Optional[EngineWorkerPool] = None
+        self._gate_cpu_time_budget = False
+        self._last_gate_engine_cpu_seconds: float | None = None
+        self._last_gate_engine_process_ran = False
 
     # ------------------------------------------------------------------
     # MeltBackend interface
@@ -1675,6 +1734,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             return False
         self._bridge = bridge
         self._magemin_module = module  # None for the subprocess bridge
+        self._gate_cpu_time_budget = bridge == 'subprocess'
 
         if bridge == 'subprocess' and self._config.get('warm_worker', True):
             diagnostic_path = Path(
@@ -1683,7 +1743,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 'magemin-diagnostics.log',
             )
             raw_warm_timeout_s = self._config.get(
-                'warm_call_timeout_s', MAGEMIN_WARM_CALL_TIMEOUT_S
+                'warm_call_timeout_s', MAGEMIN_WARM_CALL_CPU_BUDGET_S
             )
             raw_pool_size = self._config.get('warm_pool_size', 1)
             raw_startup_timeout_s = self._config.get(
@@ -1697,6 +1757,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 if not is_declared_real_scalar(value, allow_numeric_str=True):
                     raise ValueError(f'MAGEMin {field_name} must be numeric')
             warm_timeout_s = float(raw_warm_timeout_s)
+            watchdog_s = max(
+                MAGEMIN_WARM_CALL_WATCHDOG_S, 10 * warm_timeout_s,
+            )
             pool_size = int(raw_pool_size)
             startup_timeout_s = float(raw_startup_timeout_s)
             if not math.isfinite(warm_timeout_s) or warm_timeout_s <= 0.0:
@@ -1713,6 +1776,10 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             if pool_size <= 0:
                 raise ValueError('MAGEMin warm_pool_size must be positive')
             worker_config = copy.deepcopy(self._config)
+            worker_config['timeout_s'] = max(
+                float(worker_config.get('timeout_s', 60.0)),
+                watchdog_s + 1.0,
+            )
 
             def worker_factory(index: int) -> WarmEngineWorker:
                 return WarmEngineWorker(
@@ -1725,7 +1792,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                         worker_config,
                     ),
                     startup_timeout_s=startup_timeout_s,
-                    call_timeout_s=warm_timeout_s,
+                    call_timeout_s=watchdog_s,
                     diagnostic_log_path=diagnostic_path.with_name(
                         f'{diagnostic_path.stem}-{index}{diagnostic_path.suffix}'
                     ),
@@ -1845,6 +1912,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         On library error returns an empty result with a warning rather
         than raising.
         """
+        self._last_gate_engine_cpu_seconds = None
+        self._last_gate_engine_process_ran = False
         # The subprocess bridge has no Python module (the binary is the
         # bridge); the other bridges do.  Either way the backend must be
         # available with a resolved bridge.
@@ -2009,6 +2078,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 diagnostics=diagnostics,
             )
 
+        signal_failure = None
         try:
             raw = self._call_magemin(
                 bulk_projection=bulk_projection,
@@ -2018,6 +2088,46 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 call_timeout_s=call_timeout_s,
                 capture_native_activities=native_activity_formula is not None,
                 composition_mol=composition_mol,
+            )
+            if isinstance(raw, Mapping):
+                raw = dict(raw)
+                cpu_sample = raw.pop('_gate_engine_cpu_seconds', None)
+                self._last_gate_engine_process_ran = bool(
+                    raw.pop('_gate_engine_process_ran', False)
+                )
+                signal_failure = raw.pop('_gate_engine_signal_failure', None)
+                if cpu_sample is not None:
+                    try:
+                        cpu_sample = float(cpu_sample)
+                    except (TypeError, ValueError, OverflowError) as exc:
+                        raise _GateEngineCpuMeasurementUnavailable(
+                            'magemin',
+                        ) from exc
+                    if not math.isfinite(cpu_sample) or cpu_sample < 0.0:
+                        raise _GateEngineCpuMeasurementUnavailable('magemin')
+                    self._last_gate_engine_cpu_seconds = cpu_sample
+        except _GateEngineEnvironmentRefusal:
+            raise
+        except _GateEngineCpuBudgetExceeded as exc:
+            failure_diagnostics = dict(result_diagnostics)
+            failure_diagnostics.update({
+                'backend_status': 'not_converged',
+                'backend_status_reason': 'gate_engine_cpu_budget_exceeded',
+                'reason': 'gate_engine_cpu_budget_exceeded',
+                'call_kind': exc.call_kind,
+                'cpu_budget_s': exc.budget_s,
+            })
+            return EquilibriumResult(
+                temperature_C=temperature_C,
+                pressure_bar=pressure_bar,
+                fO2_log=fO2_log,
+                status='not_converged',
+                warnings=[
+                    *prior_warnings,
+                    *bulk_projection.warnings,
+                    'MAGEMin gate CPU budget exceeded',
+                ],
+                diagnostics=failure_diagnostics,
             )
         except EngineWorkerTimeout:
             # A hang is a control-plane event, not an equilibrium refusal.
@@ -2049,6 +2159,26 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     if isinstance(exc, _MAGEMinDeclaredInputError)
                     else 'not_converged'
                 ),
+                warnings=[*prior_warnings, *bulk_projection.warnings, message],
+                diagnostics=failure_diagnostics,
+            )
+
+        if isinstance(signal_failure, Mapping):
+            signal_name = str(signal_failure['signal'])
+            message = f'MAGEMin binary raised native {signal_name}'
+            failure_diagnostics = dict(result_diagnostics)
+            failure_diagnostics.update({
+                'backend_status': 'not_converged',
+                'backend_status_reason': 'subprocess_died',
+                'backend_failure_exception': 'MAGEMinProcessExit',
+                'backend_failure_message': message,
+                'subprocess_failure': dict(signal_failure),
+            })
+            return EquilibriumResult(
+                temperature_C=temperature_C,
+                pressure_bar=pressure_bar,
+                fO2_log=fO2_log,
+                status='not_converged',
                 warnings=[*prior_warnings, *bulk_projection.warnings, message],
                 diagnostics=failure_diagnostics,
             )
@@ -2295,12 +2425,20 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 status='unavailable',
                 warnings=('MAGEMin backend not initialized',),
             )
+        # MAGEMinShadowProvider pins the production gate bridge to subprocess;
+        # optional in-process bridges are not dispatched for gate physics.
+        if self._bridge == 'subprocess':
+            # Guard direct or manually assembled finder callers too; initialize
+            # already marks both warm and non-warm production paths.
+            self._gate_cpu_time_budget = True
 
         sample_warnings: list[str] = []
         renormalised_notices: list[dict] = []
 
-        # MAGEMin uses a finite hang guard; sample count, not wall time,
-        # bounds the search work. A per-call engine timeout remains separate.
+        # The aggregate is summed engine CPU work. Co-tenancy changes wall
+        # duration, not engine work; this 1800 CPU-second ceiling is a
+        # resource guard, not a physics criterion. Wall time is only the
+        # named 10x hang watchdog, which retries the same search.
         raw_budget = self._config.get(
             'liquidus_finder_budget_s',
             DEFAULT_LIQUIDUS_FINDER_BUDGET_S,
@@ -2310,7 +2448,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 status='refused',
                 warnings=(
                     'liquidus_finder_budget_s=None is rejected; '
-                    'MAGEMin requires a finite liquidus hang guard',
+                    'MAGEMin requires a finite aggregate CPU resource guard',
                 ),
                 diagnostics={
                     'reason': 'invalid_input',
@@ -2340,6 +2478,11 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 ),
                 diagnostics={'reason': 'invalid_input'},
             )
+        finder_watchdog_s = (
+            MAGEMIN_LIQUIDUS_FINDER_WATCHDOG_MULTIPLIER * budget_s
+        )
+        aggregate_cpu_seconds = 0.0
+        finder_attempt_number = 0
 
         # An already-projected ig bulk (the composition_projected retry) is
         # FeOt+O, not FeO/Fe2O3. Folding it again would treat buffer O as
@@ -2359,11 +2502,17 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         def sample_fraction(
             temperature_C: float,
         ) -> float:
+            nonlocal aggregate_cpu_seconds
             sample_fO2_log = (
                 fO2_log
                 if redox_state is None
                 else redox_state.log_fO2_at(float(temperature_C) + CELSIUS_TO_KELVIN_OFFSET)
             )
+            # The finder may receive a memoized or pre-launch refusal result.
+            # Only the subprocess/pool response marks that engine work ran;
+            # a result status alone cannot tell us whether CPU must be charged.
+            self._last_gate_engine_cpu_seconds = None
+            self._last_gate_engine_process_ran = False
             result = self.equilibrate(
                 float(temperature_C),
                 composition_kg=composition_kg,
@@ -2374,6 +2523,18 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 species_formula_registry=species_formula_registry,
                 projected_oxide_wt_pct=projected_oxide_wt_pct,
             )
+            # A CPU sample is required exactly when the call path says a
+            # MAGEMin subprocess ran. Input/domain refusals and cache hits
+            # before launch consume no engine CPU, whatever their status.
+            if self._last_gate_engine_process_ran:
+                if self._last_gate_engine_cpu_seconds is None:
+                    raise _GateEngineCpuMeasurementUnavailable('magemin')
+                aggregate_cpu_seconds += self._last_gate_engine_cpu_seconds
+                if aggregate_cpu_seconds > budget_s:
+                    raise _GateEngineCpuBudgetExceeded(
+                        'magemin', budget_s, aggregate_cpu_seconds,
+                        call_kind='liquidus_finder_aggregate',
+                    )
             if result.status != 'ok':
                 warning = '; '.join(result.warnings) or result.status
                 # Raise the TYPED sample error so the finder preserves which
@@ -2421,14 +2582,51 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     return fraction, notice
             return fraction
 
-        result = find_liquidus_solidus_by_fraction(
-            sample_fraction,
-            min_T_C=min_T_C,
-            max_T_C=max_T_C,
-            scan_step_C=scan_step_C,
-            tolerance_C=tolerance_C,
-            budget_s=budget_s,
-        )
+        def run_finder_attempt() -> LiquidusSolidusResult:
+            nonlocal aggregate_cpu_seconds, finder_attempt_number
+            finder_attempt_number += 1
+            if finder_attempt_number > 1 and self._bridge == 'subprocess':
+                # A whole-search watchdog retry gets a new pool; direct
+                # subprocess mode launches a fresh process for every sample.
+                config = dict(self._config)
+                if not self.initialize(config):
+                    raise _GateEngineWatchdogTimeout('magemin', None)
+            aggregate_cpu_seconds = 0.0
+            sample_warnings.clear()
+            renormalised_notices.clear()
+            attempt_result = find_liquidus_solidus_by_fraction(
+                sample_fraction,
+                min_T_C=min_T_C,
+                max_T_C=max_T_C,
+                scan_step_C=scan_step_C,
+                tolerance_C=tolerance_C,
+                budget_s=finder_watchdog_s,
+            )
+            if (
+                (attempt_result.diagnostics or {}).get('reason')
+                == 'aggregate_budget_exceeded'
+            ):
+                raise _GateEngineWatchdogTimeout(
+                    'magemin', None,
+                )
+            return attempt_result
+
+        try:
+            result = run_gate_engine_with_watchdog_retries(
+                'magemin', run_finder_attempt,
+            )
+        except _GateEngineCpuBudgetExceeded as exc:
+            result = LiquidusSolidusResult(
+                status='not_converged',
+                warnings=('MAGEMin liquidus finder CPU budget exceeded',),
+                diagnostics={
+                    'backend_status': 'not_converged',
+                    'backend_status_reason': 'gate_engine_cpu_budget_exceeded',
+                    'reason': 'gate_engine_cpu_budget_exceeded',
+                    'call_kind': exc.call_kind,
+                    'cpu_budget_s': exc.budget_s,
+                },
+            )
         warnings_out = [*result.warnings, *sample_warnings[:6]]
         diagnostics = dict(result.diagnostics or {})
         _record_mode_bracket_notices(
@@ -2623,6 +2821,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             )
             if legacy is None:
                 try:
+                    # This metadata probe only discovers a version string;
+                    # its timeout cannot select or substitute a gate curve.
                     with (
                         _magemin_subprocess_slot(5),
                         tempfile.TemporaryDirectory() as tmpdir,
@@ -3244,94 +3444,138 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
 
         if self._bridge == 'subprocess' or capture_native_activities:
             if self._subprocess_pool is not None:
-                timeout_s = (
-                    float(self._config.get(
-                        'warm_call_timeout_s',
-                        MAGEMIN_WARM_CALL_TIMEOUT_S,
-                    ))
-                    if call_timeout_s is None
-                    else min(
-                        float(self._config.get(
-                            'warm_call_timeout_s',
-                            MAGEMIN_WARM_CALL_TIMEOUT_S,
-                        )),
-                        float(call_timeout_s),
-                    )
+                cpu_budget_s = float(self._config.get(
+                    'warm_call_timeout_s', MAGEMIN_WARM_CALL_CPU_BUDGET_S,
+                ))
+                watchdog_s = max(
+                    MAGEMIN_WARM_CALL_WATCHDOG_S, 10 * cpu_budget_s,
                 )
+                slot_wait_s = watchdog_s + _MAGEMIN_GATE_SLOT_WAIT_GRACE_S
                 startup_timeout_s = float(self._config.get(
                     'worker_startup_timeout_s', 30.0
                 ))
                 future_timeout_s = WarmEngineWorker._caller_future_timeout_s(
-                    timeout_s,
+                    watchdog_s,
                     startup_timeout_s,
                 )
-                if call_timeout_s is not None:
-                    future_timeout_s = min(
-                        future_timeout_s,
-                        float(call_timeout_s),
-                    )
                 try:
-                    future = self._subprocess_pool.submit({
-                        'bulk_projection': bulk_projection,
-                        'temperature_C': temperature_C,
-                        'pressure_kbar': pressure_kbar,
-                        'fO2_log': fO2_log,
-                        # The pool's job wall starts after worker startup;
-                        # Future.result below also bounds queue/startup waits.
-                        # This subprocess wall is secondary containment for
-                        # platforms without process-group cleanup.
-                        'call_timeout_s': timeout_s + 0.5,
-                        'capture_native_activities': capture_native_activities,
-                    }, timeout_s=timeout_s)
-                    try:
-                        return future.result(timeout=future_timeout_s)
-                    except EngineWorkerTimeout as timeout:
-                        diagnostic_detail = (
-                            self._magemin_timeout_diagnostic_detail_safely(
-                                bulk_projection=bulk_projection,
-                                composition_mol=composition_mol,
-                                temperature_C=temperature_C,
-                                pressure_bar=pressure_bar,
-                                pressure_kbar=pressure_kbar,
-                                fO2_log=fO2_log,
+                    def run_worker_attempt():
+                        try:
+                            # Queue time has its own finite deadline; it is
+                            # separate from the engine call's watchdog.
+                            with _magemin_subprocess_slot(slot_wait_s):
+                                return call_reserved_worker()
+                        except _MAGEMinEngineLifecycleError as exc:
+                            if exc.exception_type != 'MAGEMinSubprocessSlotTimeout':
+                                raise
+                            raise _GateEngineEnvironmentRefusal(
+                                'magemin',
+                                attempt_count=1,
+                                cpu_seconds_consumed=None,
+                                reason='gate_engine_slot_wait_exhausted',
+                            ) from exc
+
+                    def call_reserved_worker():
+                        future = self._subprocess_pool.submit({
+                            'bulk_projection': bulk_projection,
+                            'temperature_C': temperature_C,
+                            'pressure_kbar': pressure_kbar,
+                            'fO2_log': fO2_log,
+                            'call_timeout_s': cpu_budget_s,
+                            'capture_native_activities': capture_native_activities,
+                            'slot_reserved': True,
+                        }, timeout_s=watchdog_s)
+                        try:
+                            active_requests = getattr(
+                                self._subprocess_pool, '_active_requests', None,
                             )
-                        )
-                        self._subprocess_pool._abort_request(
-                            future,
-                            diagnostic_detail=diagnostic_detail,
-                        )
-                        self._attach_magemin_timeout_diagnostic(
-                            timeout,
-                            diagnostic_detail,
-                        )
-                        raise
-                    except FutureTimeoutError as exc:
-                        future.cancel()
-                        diagnostic_detail = (
-                            self._magemin_timeout_diagnostic_detail_safely(
-                                bulk_projection=bulk_projection,
-                                composition_mol=composition_mol,
-                                temperature_C=temperature_C,
-                                pressure_bar=pressure_bar,
-                                pressure_kbar=pressure_kbar,
-                                fO2_log=fO2_log,
+                            active_lock = getattr(
+                                self._subprocess_pool,
+                                '_active_requests_lock',
+                                None,
                             )
+                            if active_requests is not None and active_lock is not None:
+                                # Queue time is not engine-call time. The
+                                # worker's own watchdog starts inside call();
+                                # start the caller's cleanup envelope only
+                                # after this request has been dispatched.
+                                while not future.done():
+                                    with active_lock:
+                                        dispatched = future in active_requests
+                                    if dispatched:
+                                        break
+                                    threads = getattr(
+                                        self._subprocess_pool, '_threads', None,
+                                    )
+                                    if threads is not None and not any(
+                                        thread.is_alive() for thread in threads
+                                    ):
+                                        raise EngineWorkerPoolLifecycleError(
+                                            'MAGEMin worker pool has no live consumer'
+                                        )
+                                    time.sleep(0.01)
+                            response = future.result(timeout=future_timeout_s)
+                        except (EngineWorkerTimeout, FutureTimeoutError) as timeout:
+                            if isinstance(timeout, FutureTimeoutError):
+                                future.cancel()
+                            diagnostic_detail = (
+                                self._magemin_timeout_diagnostic_detail_safely(
+                                    bulk_projection=bulk_projection,
+                                    composition_mol=composition_mol,
+                                    temperature_C=temperature_C,
+                                    pressure_bar=pressure_bar,
+                                    pressure_kbar=pressure_kbar,
+                                    fO2_log=fO2_log,
+                                )
+                            )
+                            self._subprocess_pool._abort_request(
+                                future,
+                                diagnostic_detail=diagnostic_detail,
+                            )
+                            if isinstance(timeout, EngineWorkerTimeout):
+                                self._attach_magemin_timeout_diagnostic(
+                                    timeout, diagnostic_detail,
+                                )
+                            raise _GateEngineWatchdogTimeout(
+                                'magemin', None,
+                            ) from timeout
+
+                        stop = (
+                            response.get('_gate_engine_stop')
+                            if isinstance(response, Mapping) else None
                         )
-                        self._subprocess_pool._abort_request(
-                            future,
-                            diagnostic_detail=diagnostic_detail,
-                        )
-                        timeout = EngineWorkerTimeout(
-                            'MAGEMin subprocess pool',
-                            future_timeout_s,
-                            phase='job',
-                        )
-                        self._attach_magemin_timeout_diagnostic(
-                            timeout,
-                            diagnostic_detail,
-                        )
-                        raise timeout from exc
-                    except (
+                        if isinstance(stop, Mapping):
+                            kind = stop.get('kind')
+                            raw_cpu_seconds = stop.get('cpu_seconds_consumed')
+                            cpu_seconds = (
+                                None if raw_cpu_seconds is None
+                                else float(raw_cpu_seconds)
+                            )
+                            if kind == 'cpu_budget_exhausted':
+                                assert cpu_seconds is not None
+                                raise _GateEngineCpuBudgetExceeded(
+                                    'magemin', cpu_budget_s, cpu_seconds,
+                                    call_kind='warm_call',
+                                )
+                            if kind == 'cpu_measurement_unavailable':
+                                raise _GateEngineCpuMeasurementUnavailable(
+                                    'magemin',
+                                )
+                            if kind == 'environment_refusal':
+                                raise _GateEngineEnvironmentRefusal(
+                                    'magemin',
+                                    attempt_count=1,
+                                    cpu_seconds_consumed=None,
+                                    reason=str(stop['reason']),
+                                )
+                            if kind == 'watchdog_exhausted':
+                                raise _GateEngineWatchdogTimeout('magemin', cpu_seconds)
+                        return response
+
+                    return run_gate_engine_with_watchdog_retries(
+                        'magemin', run_worker_attempt,
+                    )
+                except (
                         OSError,
                         subprocess.SubprocessError,
                         MemoryError,
@@ -3405,13 +3649,31 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                         remote_message,
                         exc.remote_traceback,
                     ) from exc
-            return self._call_magemin_subprocess(
-                bulk_projection=bulk_projection,
-                temperature_C=temperature_C,
-                pressure_kbar=pressure_kbar,
-                fO2_log=fO2_log,
-                call_timeout_s=call_timeout_s,
-                capture_native_activities=capture_native_activities,
+            def run_subprocess_attempt():
+                try:
+                    return self._call_magemin_subprocess(
+                        bulk_projection=bulk_projection,
+                        temperature_C=temperature_C,
+                        pressure_kbar=pressure_kbar,
+                        fO2_log=fO2_log,
+                        call_timeout_s=call_timeout_s,
+                        capture_native_activities=capture_native_activities,
+                    )
+                except _MAGEMinEngineLifecycleError as exc:
+                    if (
+                        exc.exception_type != 'MAGEMinSubprocessSlotTimeout'
+                        or not self._gate_cpu_time_budget
+                    ):
+                        raise
+                    raise _GateEngineEnvironmentRefusal(
+                        'magemin',
+                        attempt_count=1,
+                        cpu_seconds_consumed=None,
+                        reason='gate_engine_slot_wait_exhausted',
+                    ) from exc
+
+            return run_gate_engine_with_watchdog_retries(
+                'magemin', run_subprocess_attempt,
             )
 
         raise RuntimeError(
@@ -3513,6 +3775,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         fO2_log: float,
         call_timeout_s: Optional[float] = None,
         capture_native_activities: bool = False,
+        slot_reserved: bool = False,
     ) -> Dict[str, Any]:
         """
         Drive the compiled MAGEMin binary for one single-point call.
@@ -3542,51 +3805,128 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 capture_native_activities=capture_native_activities,
             )
         )
-        configured_timeout_s = float(self._config.get('timeout_s', 60.0))
-        if call_timeout_s is None:
-            timeout_s = configured_timeout_s
-        else:
-            # Clamp per-call wall to residual aggregate budget so a call
-            # started near the deadline cannot overrun by a full timeout_s.
-            remaining = float(call_timeout_s)
-            if not math.isfinite(remaining) or remaining <= 0.0:
+        if self._gate_cpu_time_budget:
+            # This subprocess is a freeze-gate engine call. Its CPU ceiling is
+            # a resource guard, never a physics criterion; wall time is only
+            # the 10x hang watchdog. Do not clamp to caller wall time.
+            cpu_budget_s = float(self._config.get(
+                'warm_call_timeout_s', MAGEMIN_WARM_CALL_CPU_BUDGET_S,
+            ))
+            if not math.isfinite(cpu_budget_s) or cpu_budget_s <= 0.0:
                 raise _MAGEMinEngineLifecycleError(
-                    'MAGEMinAggregateBudgetExceeded',
-                    'MAGEMin call cancelled: aggregate liquidus budget exhausted',
+                    'MAGEMinCpuBudgetInvalid',
+                    'MAGEMin CPU resource guard must be finite and positive',
                 )
-            timeout_s = min(configured_timeout_s, remaining)
-        call_started = time.monotonic()
+            watchdog_s = max(
+                MAGEMIN_WARM_CALL_WATCHDOG_S, 10 * cpu_budget_s,
+            )
+            timeout_s = watchdog_s
+        else:
+            # Only direct adapter callers that bypass initialize() can reach
+            # this legacy wall timeout; they are outside provider dispatch.
+            # initialize() and find_liquidus_solidus() mark every gate path.
+            cpu_budget_s = None
+            timeout_s = float(self._config.get('timeout_s', 60.0))
+            if call_timeout_s is not None:
+                timeout_s = min(timeout_s, float(call_timeout_s))
+            watchdog_s = timeout_s
+        queued_at = time.monotonic()
+        engine_cpu_seconds = 0.0
         matlab_text = ''
-        with _magemin_subprocess_slot(timeout_s):
-            remaining_timeout_s = timeout_s - max(
+        # Slot acquisition is outside the engine call. Keep its bounded wait
+        # separate from the engine watchdog so contention cannot consume the
+        # engine's call allowance.
+        slot_timeout_s = (
+            watchdog_s + _MAGEMIN_GATE_SLOT_WAIT_GRACE_S
+            if cpu_budget_s is not None
+            else watchdog_s
+        )
+        slot_context = (
+            nullcontext()
+            if slot_reserved
+            else _magemin_subprocess_slot(slot_timeout_s)
+        )
+        with slot_context:
+            call_started = (
+                time.monotonic()
+                if cpu_budget_s is not None
+                else queued_at
+            )
+            remaining_watchdog_s = watchdog_s - max(
                 0.0, time.monotonic() - call_started
             )
-            if remaining_timeout_s <= 0.0:
+            if remaining_watchdog_s <= 0.0:
                 raise _MAGEMinEngineLifecycleError(
                     'MAGEMinSubprocessSlotTimeout',
                     'MAGEMin call cancelled while waiting for subprocess slot',
                 )
             with tempfile.TemporaryDirectory() as tmpdir:
                 for attempt in range(2):
-                    remaining_timeout_s = self._residual_call_timeout_s(
-                        timeout_s, call_started,
-                    )
                     try:
-                        completed = subprocess.run(  # noqa: S603 - adapter-built
-                            args,
-                            cwd=tmpdir,
-                            capture_output=True,
-                            text=True,
-                            timeout=remaining_timeout_s,
-                            check=False,
-                            env=_magemin_subprocess_env(),
-                        )
-                    except subprocess.TimeoutExpired as exc:
-                        raise _MAGEMinEngineCallError(
-                            type(exc).__name__, f'MAGEMin binary timed out after '
-                            f'{timeout_s:g}s',
-                            failure_disposition='environment',
-                        ) from exc
+                        if cpu_budget_s is None:
+                            remaining_timeout_s = self._residual_call_timeout_s(
+                                timeout_s, call_started,
+                            )
+                            completed = subprocess.run(  # noqa: S603 - non-gate adapter call
+                                args, cwd=tmpdir, capture_output=True, text=True,
+                                timeout=remaining_timeout_s, check=False,
+                                env=_magemin_subprocess_env(),
+                            )
+                        else:
+                            usage_before = resource.getrusage(resource.RUSAGE_CHILDREN)
+                            process = subprocess.Popen(  # noqa: S603 - adapter-built
+                                args, cwd=tmpdir, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True,
+                                env=_magemin_subprocess_env(),
+                            )
+                            remaining_watchdog_s = max(
+                                0.0,
+                                watchdog_s - max(
+                                    0.0, time.monotonic() - call_started,
+                                ),
+                            )
+                            try:
+                                stdout, stderr = process.communicate(
+                                    timeout=remaining_watchdog_s,
+                                )
+                            except subprocess.TimeoutExpired:
+                                process.kill()
+                                stdout, stderr = process.communicate()
+                                call_cpu = reaped_child_cpu_seconds_since(
+                                    usage_before,
+                                )
+                                call_wall = max(
+                                    0.0, time.monotonic() - call_started,
+                                )
+                                if call_cpu is None:
+                                    raise _GateEngineWatchdogTimeout(
+                                        'magemin', None,
+                                        call_wall_seconds=call_wall,
+                                        call_cpu_seconds=None,
+                                    )
+                                engine_cpu_seconds += call_cpu
+                                raise _GateEngineWatchdogTimeout(
+                                    'magemin', engine_cpu_seconds,
+                                    call_wall_seconds=call_wall,
+                                    call_cpu_seconds=call_cpu,
+                                )
+                            completed = subprocess.CompletedProcess(
+                                args, process.returncode, stdout, stderr,
+                            )
+                            call_cpu = reaped_child_cpu_seconds_since(usage_before)
+                            if call_cpu is None:
+                                raise _GateEngineCpuMeasurementUnavailable(
+                                    'magemin',
+                                )
+                            engine_cpu_seconds += call_cpu
+                            if engine_cpu_seconds > cpu_budget_s:
+                                raise _GateEngineCpuBudgetExceeded(
+                                    'magemin', cpu_budget_s,
+                                    engine_cpu_seconds,
+                                    call_kind='warm_call',
+                                )
+                    except (_GateEngineCpuBudgetExceeded, _GateEngineWatchdogTimeout):
+                        raise
                     except (subprocess.SubprocessError, MemoryError) as exc:
                         raise _MAGEMinEngineCallError(
                             type(exc).__name__,
@@ -3646,6 +3986,32 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 f'at {temperature_C + CELSIUS_TO_KELVIN_OFFSET:g} K (extrapolated)'
             ))
 
+        if completed.returncode < 0:
+            try:
+                signal_name = signal.Signals(-completed.returncode).name
+            except ValueError:
+                signal_name = f'signal {-completed.returncode}'
+            signal_failure = {
+                'stage': 'magemin_subprocess_execute',
+                'returncode': completed.returncode,
+                'signal': signal_name,
+                'timeout_s': None,
+            }
+            if not signal_is_binary_fault(signal_name):
+                raise _GateEngineEnvironmentRefusal(
+                    'magemin',
+                    attempt_count=1,
+                    cpu_seconds_consumed=None,
+                    reason='gate_engine_worker_exited',
+                )
+            result = {
+                '_gate_engine_signal_failure': signal_failure,
+                '_gate_engine_process_ran': True,
+            }
+            if cpu_budget_s is not None:
+                result['_gate_engine_cpu_seconds'] = engine_cpu_seconds
+            return result
+
         if completed.returncode != 0:
             stderr = (completed.stderr or '').strip()
             raise _MAGEMinEngineCallError(
@@ -3680,6 +4046,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     *stdout_metadata.get('mode_token_diagnostics', ()),
                 ),
                 'operating_point_diagnostics': operating_point_diagnostics,
+                '_gate_engine_process_ran': True,
+                '_gate_engine_cpu_seconds': engine_cpu_seconds,
             }
         if not phases:
             _raise_magemin_output_invalid(
@@ -3695,6 +4063,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 *stdout_metadata.get('mode_token_diagnostics', ()),
             ),
             'operating_point_diagnostics': operating_point_diagnostics,
+            '_gate_engine_process_ran': True,
+            '_gate_engine_cpu_seconds': engine_cpu_seconds,
         }
         if capture_native_activities:
             from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
@@ -4312,6 +4682,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         )
         timeout_s = float(self._config.get('timeout_s', 60.0))
         try:
+            # Pure-phase endmember probes are not called by the liquid-fraction
+            # freeze gate; this timeout is outside gate curve selection.
             with _magemin_subprocess_slot(timeout_s):
                 with tempfile.TemporaryDirectory() as tmpdir:
                     completed = subprocess.run(  # noqa: S603 - adapter-built

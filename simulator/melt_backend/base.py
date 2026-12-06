@@ -532,11 +532,11 @@ def _intern_equilibrium_source_provenance(hot: list[Any]) -> list[Any]:
     return hot
 
 
-# The process faulted itself. SIGKILL is the timeout reaper. SIGPROF is
-# the CPU-budget timer. Any other signal is an external kill. One set:
-# alphamelts uses it to name the reason, and the status gate below uses
-# it so a mislabeled external kill cannot be stored as subprocess_died.
-_BINARY_FAULT_SIGNALS = frozenset({'SIGABRT', 'SIGSEGV', 'SIGBUS'})
+# These are faults the binary raises on itself. External stop signals stay
+# outside the set; CPU budgets use process CPU samples, not SIGPROF.
+_BINARY_FAULT_SIGNALS = frozenset({
+    'SIGABRT', 'SIGSEGV', 'SIGBUS', 'SIGFPE', 'SIGILL',
+})
 
 
 def signal_is_binary_fault(signal_name: object) -> bool:
