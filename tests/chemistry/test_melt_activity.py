@@ -13,6 +13,7 @@ from simulator.chemistry.melt_activity import (
     melt_oxide_activity,
     melt_oxide_gamma_domain_authority,
     na_reductant_activity_shift_kj_per_mol_o2,
+    parent_oxide_mole_amounts,
     single_cation_mole_fractions,
     table_gamma_effective,
 )
@@ -146,6 +147,12 @@ def test_single_cation_finite_inventory_still_normalizes() -> None:
     fractions = single_cation_mole_fractions({"SiO2": 1.0, "Al2O3": 1.0})
     assert fractions["SiO2"] == pytest.approx(1.0 / 3.0)
     assert fractions["Al2O3"] == pytest.approx(2.0 / 3.0)
+
+
+def test_parent_oxide_mole_amounts_convert_ko05_without_changing_inventory() -> None:
+    assert parent_oxide_mole_amounts(
+        {"KO0.5": 0.102, "SiO2": 0.898, "Al2O3": 0.2}
+    ) == pytest.approx({"K2O": 0.051, "SiO2": 0.898, "Al2O3": 0.2})
 
 
 def test_signed_dust_floor_is_unchanged() -> None:

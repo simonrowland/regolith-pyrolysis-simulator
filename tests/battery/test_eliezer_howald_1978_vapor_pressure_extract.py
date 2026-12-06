@@ -25,11 +25,18 @@ from simulator.battery.enums import (
     Quantity,
     ReferenceStateConvention,
     Rail,
+    ResidualStatus,
     ValueKind,
 )
 from simulator.battery.identity import quantity_token
 from simulator.battery.records import Execution, State
-from simulator.battery.score import EnginePrediction, ScoreContext, compile_residual
+from simulator.battery.score import (
+    EnginePrediction,
+    ScoreContext,
+    compile_residual,
+    load_score_context,
+    score_store,
+)
 from tests.battery.test_migrate import (
     _migrate_real_extract,
     assert_extract_source_mutation_fails,
@@ -721,3 +728,84 @@ def test_eliezer_figure1_point_pin_fails_when_log_default_mutates_to_ln(
             _assert_figure1_point01_numeric_pin(
                 mutated, mutated_residual, mutated_candidate
             )
+
+
+_ELIEZER_LIQUID_SILICA_ACTIVITY_IDS = frozenset(
+    {
+        "eliezer_howald_1978_phase_diagram_x0102_loggamma2",
+        "eliezer_howald_1978_phase_diagram_x0297_loggamma2",
+        "eliezer_howald_1978_phase_diagram_x0102_sio2_activity",
+        "eliezer_howald_1978_phase_diagram_x0297_sio2_activity",
+        "eliezer_howald_1978_gibbs_duhem_x0293_loggamma2",
+    }
+)
+_ELIEZER_LIQUID_SILICA_ACTIVITY_OUT_OF_BAND_IDS = frozenset(
+    {
+        "eliezer_howald_1978_phase_diagram_x0297_loggamma2",
+        "eliezer_howald_1978_phase_diagram_x0297_sio2_activity",
+    }
+)
+
+
+@pytest.fixture(scope="module")
+def _eliezer_liquid_silica_activity_score_context():
+    return load_score_context(sources=(SID,))
+
+
+def _assert_eliezer_liquid_silica_activity_scores(context: ScoreContext) -> None:
+    residuals, _candidates = score_store(
+        context,
+        engines=(Engine.OPENIMCC,),
+        rail=Rail.MELT_ACTIVITY,
+        include_diagnostics=False,
+    )
+    scored = {
+        residual.reference.rsplit("::", 1)[-1]: residual
+        for residual in residuals
+        if residual.reference.rsplit("::", 1)[-1]
+        in _ELIEZER_LIQUID_SILICA_ACTIVITY_IDS
+    }
+    assert set(scored) == _ELIEZER_LIQUID_SILICA_ACTIVITY_IDS
+    for observation_id, residual in scored.items():
+        assert residual.rail is Rail.MELT_ACTIVITY, observation_id
+        assert residual.execution.state is ExecutionState.PRODUCED, observation_id
+        assert residual.status is ResidualStatus.NO_BAND, observation_id
+        assert residual.numeric is not None, observation_id
+        assert residual.candidate is not None, observation_id
+        assert residual.refusal is None, observation_id
+        assert any(
+            notice.kind is NoticeKind.INPUT_OMITTED
+            and "Raoultian pure liquid SiO2 reference state" in notice.reason
+            and "original reason:" in notice.reason
+            for notice in residual.notices
+        ), observation_id
+        if observation_id in _ELIEZER_LIQUID_SILICA_ACTIVITY_OUT_OF_BAND_IDS:
+            assert any(
+                notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+                for notice in residual.notices
+            ), observation_id
+
+
+def test_eliezer_liquid_silica_activity_rows_score_on_production_path(
+    _eliezer_liquid_silica_activity_score_context,
+) -> None:
+    _assert_eliezer_liquid_silica_activity_scores(
+        _eliezer_liquid_silica_activity_score_context
+    )
+
+
+def test_eliezer_liquid_silica_parent_oxide_basis_mutation_breaks_production_score(
+    _eliezer_liquid_silica_activity_score_context,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.chemistry import melt_activity
+
+    monkeypatch.setattr(
+        melt_activity,
+        "parent_oxide_mole_amounts",
+        lambda component_moles: dict(component_moles),
+    )
+    with pytest.raises(AssertionError):
+        _assert_eliezer_liquid_silica_activity_scores(
+            _eliezer_liquid_silica_activity_score_context
+        )

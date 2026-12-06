@@ -9772,6 +9772,60 @@ def _activity_request_or_contract_refusal(
     )
 
 
+def _eliezer_howald_liquid_silica_reference_default(
+    observation: Observation,
+) -> tuple[Observation, Notice | None]:
+    """Default the five source liquid-SiO2 activity rows to pure liquid SiO2.
+
+    The paper uses the SiO2(l) thermodynamic endmember, while the migrated
+    activity rows do not carry that reference state. Keep the assumption in
+    the scorer, where it remains visible as an input-omitted notice.
+    """
+
+    identity = observation.identity
+    if not isinstance(identity, Identity):
+        return observation, None
+    quantity = quantity_token(identity)
+    species = identity.species
+    reference_state = identity.reference_state
+    if (
+        observation.source_id != _ELIEZER_HOWALD_1978_SOURCE_ID
+        or quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        or species is None
+        or species.formula != "SiO2"
+        or phase_token(species) is not Phase.L
+        or (reference_state is not None and not reference_state.is_unknown)
+    ):
+        return observation, None
+
+    original_reason = (
+        "reference_state was not mapped from source"
+        if reference_state is None
+        else reference_state.reason or "source does not state reference_state"
+    )
+    standard_state = StandardState(
+        convention=ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER,
+        endmember=species,
+        component_basis=species.formula,
+    )
+    notice = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(quantity,),
+        reason=(
+            "d-460 stated default: Raoultian pure liquid SiO2 reference state; "
+            f"original reason: {original_reason}"
+        ),
+        origin=observation.observation_id,
+    )
+    return (
+        replace(
+            observation,
+            identity=replace(identity, reference_state=State.of(standard_state)),
+        ),
+        notice,
+    )
+
+
 def _assumption_notice(quantity: Quantity, reason: str) -> Notice:
     return Notice(
         kind=NoticeKind.PRESSURE_PROVENANCE_UNKNOWN,
@@ -19636,6 +19690,14 @@ def _compile_residual_with_lineage(
     if sample_phase_detail is None:
         reference, applied_fusion_uncertainty = (
             _fusion_comparison_reference_with_verdict(reference, engine=engine)
+        )
+    reference, reference_state_notice = (
+        _eliezer_howald_liquid_silica_reference_default(reference)
+    )
+    if reference_state_notice is not None:
+        reference = replace(
+            reference,
+            notices=union_notices(reference.notices, (reference_state_notice,)),
         )
     identity = reference.identity
     quantity = quantity_token(identity) if isinstance(identity, Identity) else None
