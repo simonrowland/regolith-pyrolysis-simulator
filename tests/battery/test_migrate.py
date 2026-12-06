@@ -8537,6 +8537,47 @@ def test_g03_blank_pressure_unit_is_unknown() -> None:
     assert mass is None and why_m is not None
 
 
+def test_temperature_conversion_accepts_only_ascii_thousands_grouped_integers() -> None:
+    _assert_ma_grouped_kelvin_pins(convert_temperature_to_k)
+
+    for token in ("1 100.5", "1 10", "12 3456", "1  723"):
+        temperature, reason = convert_temperature_to_k(token, "K")
+        assert temperature is None
+        assert reason == "temperature value is not numeric"
+
+
+def _assert_ma_grouped_kelvin_pins(converter) -> None:
+    for token, expected_kelvin in (
+        ("1 673", "1673"),
+        ("1 693", "1693"),
+        ("1 703", "1703"),
+        ("1 723", "1723"),
+        ("1 733", "1733"),
+        ("1 743", "1743"),
+        ("1 753", "1753"),
+        ("1 773", "1773"),
+    ):
+        temperature, trail = converter(token, "K")
+        assert temperature == Decimal(expected_kelvin)
+        assert trail == "identity:K"
+
+
+def test_ma_temperature_pins_fail_with_legacy_temperature_owner(monkeypatch) -> None:
+    from simulator.battery import migrate as battery_migrate
+
+    def legacy_temperature_converter(value, units=None):
+        amount = battery_migrate._as_dec_or_none(value)
+        if amount is None:
+            return None, "temperature value is not numeric"
+        return amount, "identity:K"
+
+    monkeypatch.setattr(
+        battery_migrate, "convert_temperature_to_k", legacy_temperature_converter
+    )
+    with pytest.raises(AssertionError):
+        _assert_ma_grouped_kelvin_pins(battery_migrate.convert_temperature_to_k)
+
+
 def test_density_unit_conversion_and_declared_field_fallback() -> None:
     for units in ("g/cm3", "g/cm3 as printed", "g cm^-3", "g cm-3"):
         converted, trail = convert_density_to_kg_per_m3(Decimal("2"), units)
