@@ -4927,6 +4927,12 @@ def convert_temperature_to_k(
     value: object, units: str | None = None
 ) -> tuple[Decimal | None, str | None]:
     amount = _as_dec_or_none(value)
+    if amount is None and isinstance(value, str):
+        grouped = re.fullmatch(
+            r"[+-]?\d{1,3}(?: \d{3})+(?:\.\d+)?", value.strip()
+        )
+        if grouped is not None:
+            amount = _as_dec_or_none(grouped.group().replace(" ", ""))
     if amount is None:
         return None, "temperature value is not numeric"
     if units is None or not str(units).strip():
