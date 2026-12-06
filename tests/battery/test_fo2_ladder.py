@@ -692,10 +692,14 @@ def test_mutation_unscaled_air_pressure_fails_dalton_pin(
             total_pressure_Pa=State.of(total_pressure_pa),
         ),
     )
+
+    def unscaled_air_pressure(_total_pressure_pa=None, **kwargs):
+        return ambient_air_default(**kwargs)
+
     monkeypatch.setattr(
         ladder,
         "_ambient_air_default",
-        lambda _total_pressure_pa=None: ambient_air_default(),
+        unscaled_air_pressure,
     )
 
     resolved = resolve_row_fo2(
@@ -855,15 +859,14 @@ def test_non_vacuum_activity_uses_stated_ambient_air_fO2() -> None:
 def test_vacuum_pressure_rung_precedes_ambient_air() -> None:
     experiment, bench, observation = _feo_case()
     experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
-    vacuum = Waypoint(
-        name="oxygen_condition",
-        value=Value.point_of("-9"),
-        route="vacuum_total_pressure_upper_bound",
-        authority=WaypointAuthority.EXTRAPOLATED,
-        inputs=("printed run vacuum pressure", "Dalton: pO2 <= P_total"),
-        notice="upper bound from printed vacuum 1e-4 Pa; bound, not a measurement",
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            total_pressure_Pa=State.of(Decimal("1e-4")),
+        ),
     )
-    oxygen = WaypointResult("oxygen_condition", vacuum, (vacuum,))
+    oxygen = oxygen_condition(experiment, bench, observation)
 
     resolved = resolve_row_fo2(
         experiment,
@@ -885,15 +888,14 @@ def test_mutation_skipping_vacuum_rung_breaks_its_precedence_contract(
 
     experiment, bench, observation = _feo_case()
     experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
-    vacuum = Waypoint(
-        name="oxygen_condition",
-        value=Value.point_of("-9"),
-        route="vacuum_total_pressure_upper_bound",
-        authority=WaypointAuthority.EXTRAPOLATED,
-        inputs=("printed run vacuum pressure", "Dalton: pO2 <= P_total"),
-        notice="upper bound from printed vacuum 1e-4 Pa; bound, not a measurement",
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            total_pressure_Pa=State.of(Decimal("1e-4")),
+        ),
     )
-    oxygen = WaypointResult("oxygen_condition", vacuum, (vacuum,))
+    oxygen = oxygen_condition(experiment, bench, observation)
     monkeypatch.setattr(ladder, "vacuum_pressure_route", lambda *_args, **_kwargs: None)
 
     resolved = resolve_row_fo2(
