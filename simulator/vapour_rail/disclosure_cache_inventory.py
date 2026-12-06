@@ -243,7 +243,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score_run.py:residue_prediction_cache': {
         "path": 'simulator/battery/score_run.py',
-        "line": 435,
+        "line": 437,
         "kind": 'store',
         "name": 'residue_prediction_cache',
         "carries_disclosure": True,
@@ -512,6 +512,22 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "name": '_janaf_pure_solid_table_temperature_range',
         "carries_disclosure": False,
         "how": 'Pure loader or identity digest. It never evaluates a vapour law, so a cached value cannot carry a disclosure.',
+    },
+    'lru:simulator/battery/score.py:_literature_extract': {
+        "path": 'simulator/battery/score.py',
+        "line": 19465,
+        "kind": 'lru',
+        "name": '_literature_extract',
+        "carries_disclosure": False,
+        "how": 'Keys on source_id and returns the parsed v1 extract mapping. That mapping is source text, not a vapour-law disclosure, so a hit cannot carry a notice.',
+    },
+    'lru:simulator/battery/score.py:_printed_run_inputs': {
+        "path": 'simulator/battery/score.py',
+        "line": 19538,
+        "kind": 'lru',
+        "name": '_printed_run_inputs',
+        "carries_disclosure": False,
+        "how": 'Keys on source_id. Returns the sample token, kind, SI amount and locator fields read from that extract. Those are printed inputs, not a vapour-law result.',
     },
     'lru:simulator/campaigns.py:_derived_override_field_names': {
         "path": 'simulator/campaigns.py',
@@ -867,7 +883,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 4384,
+        "line": 4455,
         "kind": 'store',
         "name": 'pressure_cache',
         "carries_disclosure": True,
@@ -875,7 +891,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_state_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 1482,
+        "line": 1486,
         "kind": 'store',
         "name": 'pressure_state_cache',
         "carries_disclosure": True,
