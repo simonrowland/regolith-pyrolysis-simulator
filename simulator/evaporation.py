@@ -1586,6 +1586,13 @@ class EvaporationMixin:
         fresh_wall_rows: list[dict[str, Any]] = []
 
         duct_sinks: dict[str, float] = {}
+        # Same committed mol route() reads. One read: the solve below
+        # calls this walk again and must not re-read the ledger.
+        committed_overhead_mol = dict(
+            self.atom_ledger.physical_mol_by_account(
+                "process.overhead_gas"
+            )
+        )
 
         def _state_at_total(total_pressure_Pa: float):
             excess_Pa = max(0.0, float(total_pressure_Pa) - cover_sum_Pa)
@@ -1610,6 +1617,7 @@ class EvaporationMixin:
                 species_formula_registry=self.species_formula_registry,
                 species_ids=species_ids,
                 carrier_gas=carrier_gas,
+                committed_overhead_mol=committed_overhead_mol,
                 **kwargs,
             )
             if (
@@ -2091,6 +2099,13 @@ class EvaporationMixin:
                 continue
             if math.isfinite(equilibrium_value) and equilibrium_value >= 0.0:
                 equilibrium_for_sink[str(species)] = equilibrium_value
+        # Same committed mol route() reads. One read for this step:
+        # the conductance samples below reuse it.
+        committed_overhead_mol = dict(
+            self.atom_ledger.physical_mol_by_account(
+                "process.overhead_gas"
+            )
+        )
         try:
             initial_state = self.overhead_model.surface_backpressure_partials(
                 empty,
@@ -2102,6 +2117,7 @@ class EvaporationMixin:
                 species_formula_registry=self.species_formula_registry,
                 carrier_gas=self._resolve_condensation_carrier_gas(),
                 equilibrium_pressures_Pa=equilibrium_for_sink,
+                committed_overhead_mol=committed_overhead_mol,
             )
         except OverheadConfigurationError as exc:
             raise EvaporationFluxRefusal(
@@ -2377,6 +2393,7 @@ class EvaporationMixin:
                 species_ids=conductance_species,
                 carrier_gas=carrier_gas,
                 carrier_molar_flow_mol_s=0.0,
+                committed_overhead_mol=committed_overhead_mol,
             )
 
         try:

@@ -1019,10 +1019,10 @@ def test_cro2_condenses_to_terminal_chromium_oxide_account():
     assert chromium["Cr2O3"] == pytest.approx(
         expected_cr2o3_kg, rel=1e-12, abs=0.0
     )
-    # 0.9047611677 kg is the full conversion of 1 kg CrO2. The authority
-    # reports that when the wall pO2 is forced to 0. This case's wall
-    # partial is the committed 1 kg, so the existing pin is the stoich
-    # identity above, not that full-conversion mass.
+    # 0.9047611677 kg is 0.5*M_Cr2O3/M_CrO2 applied to 1 kg of CrO2.
+    # f30g expected that mass because remaining_mass_kg_hr collapsed
+    # under the fold29 bug; the ledger obtained 0.8940675235 kg.
+    # The pin above is the stoich identity, not that collapsed mass.
     assert "Cr2O3" not in train
     assert stage_totals["Cr2O3"] == pytest.approx(chromium["Cr2O3"])
     assert stage_totals.get("O2", 0.0) == pytest.approx(0.0)
@@ -2252,7 +2252,14 @@ def _prepare_c3_duct_hour(sim):
     return sim
 
 
-def _duct_backpressure(sim, species, *, equilibrium_Pa=None, rate_kg_hr=1.0e-3):
+def _duct_backpressure(
+    sim,
+    species,
+    *,
+    equilibrium_Pa=None,
+    rate_kg_hr=1.0e-3,
+    committed_overhead_mol=None,
+):
     cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
     flux = EvaporationFlux(
         species_kg_hr={species: rate_kg_hr},
@@ -2270,6 +2277,7 @@ def _duct_backpressure(sim, species, *, equilibrium_Pa=None, rate_kg_hr=1.0e-3):
         species_formula_registry=sim.species_formula_registry,
         species_ids=(species,),
         carrier_gas=sim._resolve_condensation_carrier_gas(),
+        committed_overhead_mol=committed_overhead_mol,
         **equilibrium,
     )
     return state, cover
@@ -2554,7 +2562,14 @@ def test_duct_sink_is_pumped_exhaust_when_no_stage_captures():
     assert flow == pytest.approx(expected, rel=1.0e-12)
 
 
-def _duct_species_state(sim, rates_kg_hr, equilibrium_Pa, *, cover=None):
+def _duct_species_state(
+    sim,
+    rates_kg_hr,
+    equilibrium_Pa,
+    *,
+    cover=None,
+    committed_overhead_mol=None,
+):
     if cover is None:
         cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
     total = sum(rates_kg_hr.values())
@@ -2568,6 +2583,7 @@ def _duct_species_state(sim, rates_kg_hr, equilibrium_Pa, *, cover=None):
         species_ids=tuple(rates_kg_hr),
         carrier_gas=sim._resolve_condensation_carrier_gas(),
         equilibrium_pressures_Pa=dict(equilibrium_Pa),
+        committed_overhead_mol=committed_overhead_mol,
     )
 
 
@@ -2687,6 +2703,122 @@ def test_duct_cro2_unavailable_wall_po2_flags_species_and_keeps_fe():
     assert "Fe" not in {
         row["species"] for row in state["sink_wall_pO2_unavailable"]
     }
+
+
+def _duct_condenser_inlet_oxygen_pa(sim, rate_kg_hr):
+    """Route the duct flux on the committed-oxygen path.
+
+    The species map has no O2 key. The CrO2 partial equals the chamber
+    total, so the transport carrier is zero and the inlet partial is
+    Dalton of the walk's flow plus committed mol / 3600 s.
+    """
+
+    model = sim.condensation_model
+    total_mbar = float(sim.melt.p_total_mbar)
+    diameters = {
+        str(stage): float(value)
+        for stage, value in sim.overhead_model.stage_hydraulic_diameter_m.items()
+        if float(value) > 0.0
+    }
+    model.configure_operating_conditions(
+        wall_temperature_C=1500.0,
+        overhead_pressure_mbar=total_mbar,
+        species_partial_pressures_mbar={"CrO2": total_mbar},
+        pipe_diameter_m=sim.overhead_model.pipe_diameter_m,
+        gas_temperature_C=1500.0,
+        stage_area_m2_by_stage=sim.overhead_model.stage_area_m2_by_stage(),
+        stage_hydraulic_diameter_m_by_stage=diameters or None,
+        carrier_gas=sim._resolve_condensation_carrier_gas(),
+        campaign_name="C3_NA",
+    )
+    assert "O2" not in model.species_partial_pressures_mbar
+    model.route(
+        EvaporationFlux(
+            species_kg_hr={"CrO2": rate_kg_hr},
+            total_kg_hr=rate_kg_hr,
+        ),
+        sim.melt,
+    )
+    assert "O2" not in model.species_partial_pressures_mbar
+    history = model.operating_history[-1]
+    assert history["mixture_input_path"] == "committed_oxygen_with_transport_carrier"
+    return history["inlet_species_partial_pressures_pa"]["O2"]
+
+
+def test_duct_cro2_committed_oxygen_matches_condenser_inlet_partial():
+    """Cover 0.0 and 1 kg committed O2 is one Dalton partial.
+
+    The walk must not full-capture CrO2 at stage_0_hot_duct. Its wall
+    pO2 is the condenser's inlet O2 partial.
+    """
+
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    sim.melt.pO2_mbar = 0.0
+    sim.atom_ledger.load_external(
+        "process.overhead_gas",
+        {"O2": 1.0},
+        source="test committed overhead oxygen",
+        material_origin="feedstock",
+    )
+    snapshot = sim.atom_ledger.physical_mol_by_account("process.overhead_gas")
+    assert snapshot["O2"] > 0.0
+    rate_kg_hr = 1.0
+    equilibrium_Pa = 1.0
+    state, cover = _duct_backpressure(
+        sim,
+        "CrO2",
+        equilibrium_Pa=equilibrium_Pa,
+        rate_kg_hr=rate_kg_hr,
+        committed_overhead_mol=snapshot,
+    )
+    assert "O2" not in cover
+    assert "O2" not in state["partial_pressures_Pa"]
+    assert state["status"] == "ok"
+    assert state["sink_pressures_Pa"]["CrO2"] != sys.float_info.min
+    assert state["crown_wall_pO2_zero_limit"] == []
+    assert "crown_wall_pO2_zero_limit" not in state["flags"]
+    assert state["sink_wall_pO2_unavailable"] == []
+    full_capture_at_hot_duct = (
+        state["sink_stage_differs_from_designated"] == [{
+            "species": "CrO2",
+            "designated_stage_key": "stage_2_cr_oxide_harvest",
+            "chosen_stage_key": "stage_0_hot_duct",
+        }]
+        and state["sink_pressures_Pa"]["CrO2"] == sys.float_info.min
+    )
+    assert not full_capture_at_hot_duct
+    walk_pa = state["duct_wall_pO2_Pa"]
+    inlet_pa = _duct_condenser_inlet_oxygen_pa(sim, rate_kg_hr)
+    assert walk_pa > 0.0
+    assert inlet_pa > 0.0
+    assert walk_pa == pytest.approx(inlet_pa, rel=0.0, abs=0.0)
+
+
+def test_duct_cro2_positive_cover_and_empty_overhead_are_exact_zero():
+    """A positive known cover over an empty overhead is 0 Pa on both readers.
+
+    The setpoint is not the gas. The condenser setdefault is 0.0 mol
+    and the walk's partial is 0 Pa, so CrO2 takes the exact-zero limit.
+    """
+
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    assert sim.melt.pO2_mbar == pytest.approx(0.2)
+    equilibrium_Pa = 1.0
+    state, cover = _duct_backpressure(
+        sim, "CrO2", equilibrium_Pa=equilibrium_Pa,
+    )
+    assert cover.get("O2") == pytest.approx(20.0)
+    assert state["duct_wall_pO2_Pa"] == 0.0
+    assert state["sink_pressures_Pa"]["CrO2"] == sys.float_info.min
+    assert state["sink_stage_differs_from_designated"] == [{
+        "species": "CrO2",
+        "designated_stage_key": "stage_2_cr_oxide_harvest",
+        "chosen_stage_key": "stage_0_hot_duct",
+    }]
+    assert state["crown_wall_pO2_zero_limit"][0]["outcome"] == "full_capture"
+    inlet_pa = _duct_condenser_inlet_oxygen_pa(sim, 1.0e-3)
+    assert inlet_pa == 0.0
+    assert state["duct_wall_pO2_Pa"] == pytest.approx(inlet_pa, rel=0.0, abs=0.0)
 
 
 def _route_mass_kg(result, species):
