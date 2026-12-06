@@ -3951,12 +3951,17 @@ def test_hourly_unavailable_cover_flags_every_reader():
     sim.melt.p_total_mbar = 0.2
     sim.melt.pO2_mbar = None
     sim.melt.temperature_C = 1500.0
+    def _no_oxygen_debit(*_args, **kwargs):
+        # CrO2's stoich consumes overhead O2. The account is empty
+        # because a committed mol would make the wall partial known.
+        # The walk and route() still run; this skips only that debit.
+        if kwargs.get("return_transition"):
+            return 0.0, None
+        return 0.0
+
+    sim._credit_evaporation_transition = _no_oxygen_debit
     diagnostic, history = _step_wall_hour(
-        sim,
-        # CrO2 is below the melt-debit floor, so the empty account is
-        # not asked for the O2 that vapour consumes. The walk still
-        # prices it. Na books, and it has no oxygen wall route.
-        {"CrO2": 1.0e-15, "Na": 1.0e-4},
+        sim, {"CrO2": 1.0e-3, "Na": 1.0e-4},
     )
     _assert_stored_readers(diagnostic, history, None)
     unavailable = {
