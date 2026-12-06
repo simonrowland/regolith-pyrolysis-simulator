@@ -591,6 +591,12 @@ def test_data_corpus_digests_change_evalspec_cache_key() -> None:
     assert cache_key(species_catalog_changed) == cache_key(spec)
 
 
+def test_corpus_version_names_b1338_surface_balance_change() -> None:
+    assert current_corpus_version() == (
+        "analytical-corpus-2026-12-03-b1338-fixed-total-surface-balance-v1"
+    )
+
+
 def test_evalspec_reduce_rebuild_preserves_sparse_digest_metadata() -> None:
     spec = _base_spec()
     rebuild, args = spec.__reduce__()
