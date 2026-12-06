@@ -57,14 +57,12 @@ def test_condensation_operating_conditions_keep_gas_and_wall_temperatures_distin
             "stage_area_m2_by_stage": {},
             "stage_hydraulic_diameter_m_by_stage": {},
         },
-        species_partial_pressures=lambda _flux, vapor_pressure_mbar: {
-            "SiO": vapor_pressure_mbar
-        },
         resolve_pipe_segment_temperatures_C=lambda names, _melt: {
             name: 850.0 + index * 25.0
             for index, name in enumerate(names)
         },
     )
+    surface_partials_Pa = {"SiO": 100.0}
     condensation = SimpleNamespace(
         pipe_segments=(SimpleNamespace(name="duct_a"), SimpleNamespace(name="duct_b")),
         configure_operating_conditions=lambda **kwargs: configured.update(kwargs),
@@ -72,6 +70,10 @@ def test_condensation_operating_conditions_keep_gas_and_wall_temperatures_distin
     sim = SimpleNamespace(
         overhead_model=overhead,
         condensation_model=condensation,
+        _surface_backpressure_partials_Pa=surface_partials_Pa,
+        _surface_backpressure_vector_for_committed_flux=(
+            lambda _flux: dict(surface_partials_Pa)
+        ),
         melt=SimpleNamespace(
             stir_state=SimpleNamespace(radial=1.0),
             campaign=None,
@@ -87,6 +89,12 @@ def test_condensation_operating_conditions_keep_gas_and_wall_temperatures_distin
 
     assert configured["gas_temperature_C"] == pytest.approx(1450.0)
     assert configured["wall_temperature_C"] == pytest.approx(900.0)
+    # Chamber total is the transport pressure, 2.0 mbar. The species
+    # inlet stays the surface partial, 100 Pa = 1.0 mbar. Green and
+    # 5bda published that partial as the condenser operating pressure.
+    # Dalton: P_total >= sum(p_i), so the operating pressure is 2.0.
+    assert configured["overhead_pressure_mbar"] == pytest.approx(2.0)
+    assert configured["species_partial_pressures_mbar"] == {"SiO": 1.0}
     assert configured["pipe_segment_temperatures_C"] == {
         "duct_a": 850.0,
         "duct_b": 875.0,
@@ -258,6 +266,144 @@ def test_zero_mass_entries_are_skipped():
 def _make_model() -> OverheadGasModel:
     model = OverheadGasModel({})
     return model
+
+
+def test_vacuum_species_partial_scales_with_molar_flux():
+    model = _make_model()
+    melt = MeltState()
+    melt.temperature_C = 1500.0
+    train = CondensationTrain.create_default()
+
+    def _partial(rate_kg_hr):
+        flux = EvaporationFlux(
+            species_kg_hr={"Na": rate_kg_hr} if rate_kg_hr else {},
+            total_kg_hr=rate_kg_hr,
+        )
+        return model.surface_backpressure_partials(
+            flux,
+            melt,
+            train,
+            cover_partials_Pa={},
+            partial_pressure_guess_Pa={},
+            declared_escape_conductance_mol_s_Pa={"Na": 1.0e-4},
+            sink_pressures_Pa={"Na": 0.0},
+            species_formula_registry={},
+            species_ids=("Na",),
+        )
+
+    low = _partial(0.009)
+    high = _partial(0.159)
+    zero = _partial(0.0)
+
+    assert low["regime"] == "free_molecular"
+    assert low["conductance_mol_s_Pa"]["Na"] == pytest.approx(1.0e-4)
+    assert high["conductance_mol_s_Pa"]["Na"] == pytest.approx(
+        low["conductance_mol_s_Pa"]["Na"]
+    )
+    assert high["partial_pressures_Pa"]["Na"] / low["partial_pressures_Pa"]["Na"] == (
+        pytest.approx(0.159 / 0.009)
+    )
+    assert zero["partial_pressures_Pa"]["Na"] == 0.0
+    assert low["geometry_defaulted"] is True
+
+
+def test_closed_surface_duct_reports_closed_line_without_filling_to_ceiling():
+    model = _make_model()
+    model.pipe_length_m = 0.0
+    melt = MeltState()
+    melt.temperature_C = 1500.0
+    state = model.surface_backpressure_partials(
+        EvaporationFlux(species_kg_hr={"Na": 0.009}),
+        melt,
+        CondensationTrain.create_default(),
+        cover_partials_Pa={"O2": 20.0},
+        sink_pressures_Pa={"Na": 0.0},
+        species_formula_registry={},
+        species_ids=("Na",),
+    )
+
+    assert state["status"] == "closed_line"
+    assert "closed_line" in state["flags"]
+    assert state["partial_pressures_Pa"] == {}
+
+
+@pytest.mark.parametrize(
+    ("surface_to_escape_ratio", "expected_iterations"),
+    [(1.0e3, 39), (1.0e-3, 29)],
+)
+def test_surface_backpressure_bounded_solve_is_monotone_and_matches_closed_form(
+    surface_to_escape_ratio,
+    expected_iterations,
+):
+    model = _make_model()
+    sink_Pa = 0.25
+    equilibrium_Pa = 100.0
+    dt_hr = 1.0
+    escape_C = 2.0e-5
+    surface_K = surface_to_escape_ratio * escape_C
+
+    def _residual(partial_Pa):
+        # Integrate both same-step rates over dt=1 h. The duration cancels
+        # after dividing the escaped amount by C*dt, so the pressure fixed
+        # point is independent of the chosen reporting interval.
+        dt_s = dt_hr * 3600.0
+        source_mol = (
+            surface_K * max(0.0, equilibrium_Pa - partial_Pa) * dt_s
+        )
+        target_Pa = sink_Pa + source_mol / (escape_C * dt_s)
+        return partial_Pa - target_Pa
+
+    root = model.solve_bounded_surface_partial_pressure(
+        sink_pressure_Pa=sink_Pa,
+        equilibrium_pressure_Pa=equilibrium_Pa,
+        residual_at_partial=_residual,
+    )
+    closed_form = model.surface_balance_closed_form_partial_Pa(
+        surface_conductance_mol_s_Pa=surface_K,
+        escape_conductance_mol_s_Pa=escape_C,
+        equilibrium_pressure_Pa=equilibrium_Pa,
+        sink_pressure_Pa=sink_Pa,
+    )
+
+    widths = root["bracket_width_history_Pa"]
+    root_molar_step = (
+        surface_K
+        * max(0.0, equilibrium_Pa - root["partial_pressure_Pa"])
+        * dt_hr
+        * 3600.0
+    )
+    escaped_molar_step = (
+        escape_C
+        * max(0.0, root["partial_pressure_Pa"] - sink_Pa)
+        * dt_hr
+        * 3600.0
+    )
+    assert dt_hr == 1.0
+    assert root["partial_pressure_Pa"] == pytest.approx(
+        closed_form, abs=1.0e-7
+    )
+    assert root["residual_Pa"] <= 1.0e-7
+    assert root["iterations"] == expected_iterations
+    assert root_molar_step == pytest.approx(escaped_molar_step, abs=1.0e-8)
+    # For this linear balance, f(p)=(1+K/C)p-p_sink-(K/C)P_eq, so
+    # |f| is proportional to distance from the root. A bisection midpoint can
+    # land farther from the root just after it crosses to the other side;
+    # the monotone guarantee is instead that the enclosing bracket halves,
+    # with each sampled residual bounded by slope × half-width.
+    residual_slope = 1.0 + surface_to_escape_ratio
+    assert all(
+        abs(residual) <= residual_slope * width / 2.0 + 1.0e-10
+        for residual, width in zip(root["residual_history_Pa"], widths)
+    )
+    assert all(right < left for left, right in zip(widths, widths[1:]))
+    if surface_to_escape_ratio >= 1.0e3:
+        assert closed_form < equilibrium_Pa
+        assert equilibrium_Pa - closed_form < 0.1
+        assert root["iterations"] <= 40
+    else:
+        assert closed_form > sink_Pa
+        assert closed_form - sink_Pa < 0.1
+        assert root["iterations"] <= 30
 
 
 def test_pipe_conductance_no_kwarg_uses_fallback_with_256_law():

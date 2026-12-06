@@ -20,7 +20,11 @@ from simulator.campaigns import (
     CampaignPressureSetpointRefusal,
     CampaignSetpointMissingRefusal,
 )
-from simulator.condensation import KnudsenRegimeRefusal, Stage3SilicaExposureRefusal
+from simulator.condensation import (
+    DepositionInputRefusal,
+    KnudsenRegimeRefusal,
+    Stage3SilicaExposureRefusal,
+)
 from simulator.cost_ledger import build_cost_rollup_diagnostic
 from simulator.core import (
     BACKEND_FALLBACK_EXCEPTIONS,
@@ -87,6 +91,30 @@ class BackendStatusAggregationFailure(RuntimeError):
         self.run_exception = run_exception
         self.aggregation_exception = aggregation_exception
         super().__init__(f"backend status aggregation failed during {stage}")
+
+
+def _invalid_antoine_deposition_cause(
+    exc: BaseException,
+) -> DepositionInputRefusal | None:
+    """Return a missing or non-numeric Antoine deposition refusal in the cause chain.
+
+    d-460: that coefficient is invalid input, so the run status is the typed
+    flux refusal. The flux reason token stays the category. The published
+    message still has to name this deposition parameter. ``error_message``
+    is what the honesty test reads, and ``str(exc)`` on the flux refusal
+    is only the reason token.
+    """
+
+    current: BaseException | None = exc
+    seen: set[int] = set()
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, DepositionInputRefusal):
+            parameter = current.parameter
+            if isinstance(parameter, str) and "antoine" in parameter:
+                return current
+        current = current.__cause__
+    return None
 
 
 def _typed_refusal_reason(exc: BaseException) -> str:
@@ -518,7 +546,14 @@ class RunExecutor:
             failure_exc = exc
             status = "refused"
             reason = exc.reason
-            error_message = exc.reason
+            # A missing or NaN Antoine coefficient is invalid input. The
+            # surface-backpressure wrap types it as a flux refusal and
+            # keeps the reason token. Publish the deposition refusal,
+            # which names the coefficient, as the message.
+            named = _invalid_antoine_deposition_cause(exc)
+            error_message = (
+                _safe_exception_text(named) if named is not None else exc.reason
+            )
             refusal_diagnostic = dict(exc.diagnostic)
         except Stage3SilicaExposureRefusal as exc:
             # Admission can follow committed source vapor. Keep this out of

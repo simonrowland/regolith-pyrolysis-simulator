@@ -486,14 +486,17 @@ def test_pn2_transport_projection_does_not_bleed_against_downstream_pressure(
 
     ledger_pO2 = sim._headspace_ledger_pO2_bar_from_o2_mol(1.0)
     downstream = sim._headspace_downstream_pressure_bar()
-    projected = sim._pn2_sweep_transport_pO2_bar(1.0)
+    surface_pO2_bar = 1.0e-8
+    projected = sim._pn2_sweep_transport_pO2_bar(surface_pO2_bar)
 
     if math.isfinite(downstream_pressure_bar):
         assert downstream == pytest.approx(downstream_pressure_bar)
     else:
         assert not math.isfinite(downstream)
     assert ledger_pO2 > 0.0
-    assert projected == pytest.approx(ledger_pO2)
+    # PN2 transport carries the same-step surface partial through unchanged;
+    # staged ledger nRT/V and downstream bleed pressure do not set this reader.
+    assert projected == pytest.approx(surface_pO2_bar)
 
 
 def test_overhead_model_refuses_nonfinite_downstream_pressure(
@@ -518,7 +521,7 @@ def test_overhead_model_refuses_nonfinite_downstream_pressure(
         )
 
 
-def test_pn2_transport_projection_tends_to_equal_pressure_value_as_dp_closes(
+def test_pn2_transport_projection_is_independent_of_downstream_pressure(
     vapor_pressure_data, feedstocks_data, setpoints_data
 ):
     sim = _build_sim(
@@ -541,27 +544,28 @@ def test_pn2_transport_projection_tends_to_equal_pressure_value_as_dp_closes(
         source="test overhead oxygen",
         material_origin="feedstock",
     )
-    sim._overhead_headspace_config["conductance_kg_s"] = 1.0e-6
     p_upstream_bar = sim._headspace_ledger_pO2_bar_from_o2_mol(1.0)
+    surface_pO2_bar = 1.0e-8
 
     sim._overhead_headspace_config["downstream_pressure_bar"] = 0.0
-    vacuum_projection = sim._pn2_sweep_transport_pO2_bar(1.0)
+    vacuum_projection = sim._pn2_sweep_transport_pO2_bar(surface_pO2_bar)
     sim._overhead_headspace_config[
         "downstream_pressure_bar"
     ] = p_upstream_bar
-    equal_pressure_projection = sim._pn2_sweep_transport_pO2_bar(1.0)
+    equal_pressure_projection = sim._pn2_sweep_transport_pO2_bar(surface_pO2_bar)
     near_equal_projections = []
     for pressure_delta_bar in (1.0e-6, 1.0e-9, 1.0e-12):
         sim._overhead_headspace_config[
             "downstream_pressure_bar"
         ] = p_upstream_bar - pressure_delta_bar
-        near_equal_projections.append(sim._pn2_sweep_transport_pO2_bar(1.0))
+        near_equal_projections.append(
+            sim._pn2_sweep_transport_pO2_bar(surface_pO2_bar)
+        )
 
-    assert vacuum_projection < near_equal_projections[0]
-    assert near_equal_projections == sorted(near_equal_projections)
-    assert near_equal_projections[-1] == pytest.approx(
-        equal_pressure_projection,
-        abs=1.0e-9,
+    assert vacuum_projection == pytest.approx(surface_pO2_bar)
+    assert equal_pressure_projection == pytest.approx(surface_pO2_bar)
+    assert near_equal_projections == pytest.approx(
+        [surface_pO2_bar] * len(near_equal_projections)
     )
 
 

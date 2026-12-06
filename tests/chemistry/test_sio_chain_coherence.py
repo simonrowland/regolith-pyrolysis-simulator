@@ -124,6 +124,9 @@ MAX_CHAIN_CLOSURE_ERR_PCT = 6.0e-5
 # (vapour merge 9c40012d5) flipped which hour of each pair SiO evolves on,
 # so the same P_eq is sampled on the cooler hour. b-1146 (same-hour
 # headspace closure) removes the latch and is expected to move this again.
+# b-1338 fold12: the fixture scalar is the cover-oxygen carrier-balance
+# total, 3.90706510278e-06 kg on the studio CLI at this tip (fold6 pin
+# was 3.80367335879e-06). This alias reads that fixture.
 PHASE3BIS_SIO_EVOLVED_KG = sio_evolved_baseline("lunar_mare_low_ti")
 
 
