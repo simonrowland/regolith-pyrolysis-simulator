@@ -5865,9 +5865,16 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
         "[CaTiO3]",
     ),
 )
-# Green has 131 existing mount-dependent pins. The three CMAS extracts add
-# 1,199 + 58 + 612 exact pins; the validator census below pins the total.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 2000
+# Exact unmounted census, not a ceiling. Without the corpus mounted, each pin
+# whose locator opens corpus text counts as source-blind; with it mounted, the
+# validator reports source_blind_pin=0. Derivation on this restacked tree:
+#   131 existing green mount-dependent pins
+#   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
+#   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
+#   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
+#   + 1744 Jang et al. 2016 Table 2 pins
+#   = 3744, all mount-dependent.
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 3744
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
