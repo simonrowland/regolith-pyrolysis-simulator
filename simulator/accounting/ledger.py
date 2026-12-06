@@ -399,6 +399,20 @@ class AtomLedger:
     def external_loads(self) -> tuple[MaterialLot, ...]:
         return tuple(self._external_loads)
 
+    def external_load_mass_kg_by_origin(self) -> dict[str, float]:
+        """Project cumulative external loads by their registered origin."""
+        # A registered origin with no loads is a true zero: _external_loads
+        # records every external load accepted by this ledger.
+        totals = {origin: 0.0 for origin in sorted(MATERIAL_ORIGINS)}
+        for lot in self._external_loads:
+            origin = lot.material_origin
+            if origin not in totals:
+                raise MaterialOriginError(
+                    f"external load has unregistered material origin {origin!r}"
+                )
+            totals[origin] += lot.total_mass_kg(self.registry)
+        return totals
+
     def origin_atom_moles_by_account(
         self,
     ) -> dict[str, dict[str, dict[str, float]]]:
