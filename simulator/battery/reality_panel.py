@@ -504,10 +504,12 @@ def _observation_source_index(
 
 def _reality_panel_identity_input_signature(
     root: Path,
+    *,
+    comparison_path: Path | None = None,
 ) -> tuple[tuple[str, int | None, int | None], ...]:
     """Identify the store and sidecars read by the identity loaders."""
 
-    from simulator.battery.migrate import iter_observation_store_paths
+    from simulator.battery.migrate import ALIASES_PATH, iter_observation_store_paths
 
     literature = root / "data" / "literature"
     paths = [
@@ -518,13 +520,9 @@ def _reality_panel_identity_input_signature(
         )
         for path in iter_observation_store_paths(directory)
     ]
-    paths.extend(
-        (
-            literature / "works" / "ALIASES.yaml",
-            root / "data" / "battery" / "compilation-comparisons.jsonl",
-            root / "data" / "battery" / "panels" / "reality-panel-v1.yaml",
-        )
-    )
+    paths.extend((ALIASES_PATH, _MANIFEST_PATH))
+    if comparison_path is not None:
+        paths.append(comparison_path)
     signature: list[tuple[str, int | None, int | None]] = []
     for path in sorted(set(paths), key=str):
         try:
@@ -536,11 +534,39 @@ def _reality_panel_identity_input_signature(
     return tuple(signature)
 
 
-def _independent_identity_registry() -> frozenset[str]:
+def _independent_identity_registry(
+    comparison_rows: Iterable[Mapping[str, object]] | None = None,
+) -> frozenset[str]:
     from simulator.battery.migrate import REPO_ROOT
+    from simulator.battery.compilation_tier import (
+        _load_battery_compilation_comparisons,
+    )
 
+    workspace_comparisons = comparison_rows is None
+    if workspace_comparisons:
+        rows = _load_battery_compilation_comparisons(
+            REPO_ROOT / "data" / "battery"
+        )
+    else:
+        rows = tuple(comparison_rows)
+    comparison_identities = tuple(
+        (reference, tuple(_row_identifier_values(row)))
+        for row in rows
+        if isinstance(
+            reference := row.get("reference_id") or row.get("reference"), str
+        )
+    )
     return _cached_independent_identity_registry(
-        REPO_ROOT, _reality_panel_identity_input_signature(REPO_ROOT)
+        REPO_ROOT,
+        _reality_panel_identity_input_signature(
+            REPO_ROOT,
+            comparison_path=(
+                REPO_ROOT / "data" / "battery" / "compilation-comparisons.jsonl"
+                if workspace_comparisons
+                else None
+            ),
+        ),
+        comparison_identities,
     )
 
 
@@ -548,13 +574,13 @@ def _independent_identity_registry() -> frozenset[str]:
 def _cached_independent_identity_registry(
     root: Path,
     _input_signature: tuple[tuple[str, int | None, int | None], ...],
+    comparison_identities: tuple[
+        tuple[str, tuple[tuple[str, str], ...]], ...
+    ],
 ) -> frozenset[str]:
     """Resolve and cache every committed identity that names an independent source."""
 
     from simulator.battery.migrate import load_aliases
-    from simulator.battery.compilation_tier import (
-        _load_battery_compilation_comparisons,
-    )
 
     panel_sources = load_reality_panel()
     independent_sources = {
@@ -564,9 +590,6 @@ def _cached_independent_identity_registry(
     }
     _observations, identity_index = _load_reality_panel_observation_index(
         root, sources=tuple(sorted(independent_sources))
-    )
-    comparison_rows = _load_battery_compilation_comparisons(
-        root / "data" / "battery"
     )
     identities: set[str] = set()
 
@@ -595,13 +618,10 @@ def _cached_independent_identity_registry(
         if independent_sources.intersection(source_ids):
             add(identity)
 
-    for comparison in comparison_rows:
-        reference = comparison.get("reference_id") or comparison.get("reference")
-        if not isinstance(reference, str):
-            continue
+    for reference, identifier_values in comparison_identities:
         if not is_independent_identity(reference):
             continue
-        for _form, value in _row_identifier_values(comparison):
+        for _form, value in identifier_values:
             add(value)
 
     for alias, work_id in load_aliases().items():
@@ -657,13 +677,22 @@ class _RealityPanelIdentityResolver:
     ) -> None:
         if observations is None:
             raise TypeError("reality-panel identity resolution requires observations")
+        resolved_comparison_rows = (
+            None if comparison_rows is None else tuple(comparison_rows)
+        )
         self.observations = observations
         self.manifest = load_reality_panel()
         self.exposures = {
             source.source_id: source.exposure_class for source in self.manifest
         }
         self.independent_identities = (
-            _independent_identity_registry() if registry_check else frozenset()
+            (
+                _independent_identity_registry()
+                if resolved_comparison_rows is None
+                else _independent_identity_registry(resolved_comparison_rows)
+            )
+            if registry_check
+            else frozenset()
         )
         self.observation_sources = identity_index
         exact_index = getattr(identity_index, "exact", None)
@@ -673,7 +702,7 @@ class _RealityPanelIdentityResolver:
             else _observation_source_index(observations).exact
         )
         self.comparison_sources: dict[str, _IdentityResolution] = {}
-        for comparison in comparison_rows or ():
+        for comparison in resolved_comparison_rows or ():
             resolution = self.resolve(
                 comparison,
                 comparison_links=False,
@@ -770,6 +799,7 @@ class _RealityPanelIdentityResolver:
                 )
             if not values:
                 unresolved = True
+            primary_reference_resolved = False
             for form, value in values:
                 (
                     exact_sources,
@@ -866,6 +896,12 @@ class _RealityPanelIdentityResolver:
                     resolved_sources or registry_hit
                 ):
                     comparison_key_resolved = True
+                if form in {
+                    "reference",
+                    "reference_id",
+                    "typed_residual.reference",
+                } and (resolved_sources or registry_hit):
+                    primary_reference_resolved = True
                 registered_held_out = registered_held_out or registry_hit
                 if (
                     form in {"source_id", "candidate_observation.source_id"}
@@ -885,7 +921,14 @@ class _RealityPanelIdentityResolver:
                         # The sidecar key identifies the row when its
                         # producer's reference label is not a catalog identity.
                         continue
-                    if form != "candidate":
+                    # A scorer candidate may be absent from the measured
+                    # catalog; its registry hits above still classify the
+                    # row, while an unresolved candidate alone cannot replace
+                    # an independently resolved primary reference.
+                    if form != "candidate" and not (
+                        primary_reference_resolved
+                        and form.startswith("candidate_observation.")
+                    ):
                         unresolved = True
                 for source_id in resolved_sources:
                     if source_id not in sources:
@@ -999,7 +1042,9 @@ def _build_reality_panel_identity_inputs(
     resolved_observations = catalog if catalog is not None else observations
     if resolved_observations is None:
         raise TypeError("reality-panel identity resolution requires observations")
-    resolved_comparisons = () if comparison_rows is None else tuple(comparison_rows)
+    resolved_comparisons = (
+        None if comparison_rows is None else tuple(comparison_rows)
+    )
     resolved_index = (
         _observation_source_index(resolved_observations)
         if identity_index is None
@@ -1013,7 +1058,7 @@ def _build_reality_panel_identity_inputs(
     return _RealityPanelIdentityInputs(
         observations=resolved_observations,
         catalog=catalog,
-        comparison_rows=resolved_comparisons,
+        comparison_rows=resolved_comparisons or (),
         identity_index=resolved_index,
         resolver=resolver,
     )

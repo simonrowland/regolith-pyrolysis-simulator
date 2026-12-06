@@ -14,10 +14,29 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping
 
-from simulator.battery.enums import Engine
+from simulator.battery.enums import Engine, Quantity, Rail
 
 
 _ENGINE_ID_VALUES = frozenset(item.value for item in Engine)
+_QUANTITY_ID_VALUES = frozenset(item.value for item in Quantity)
+_RAIL_ID_VALUES = frozenset(item.value for item in Rail)
+_COMPILATION_COMPARISON_CHANNELS = frozenset(
+    {
+        "nasa_cea_9",
+        "ellingham",
+        "nasa_cea_vs_ellingham",
+        "vapour_rail_psat",
+        "table_self_check",
+    }
+)
+_COMPILATION_COMPARISON_QUANTITIES = frozenset(
+    {
+        "delta_fG_kJ_mol",
+        "delta_fG_kJ_per_mol_O2",
+        "log10_Kf",
+        "log10_Psat_over_P0",
+    }
+)
 _SERIES_POINT_SUFFIX_PATTERN = re.compile(
     r"^(?P<temperature>[^:]+)(?::row=(?P<row>[^:]*))?"
     r"(?::h=(?P<digest>[^:]+))?$"
@@ -64,7 +83,7 @@ def parse_series_point_id(
 
 
 def _identity_interpretations(value: object) -> tuple[str, ...]:
-    """Return identities carried by supported scorer and legacy id wrappers."""
+    """Return identities carried by scorer, compilation, and legacy keys."""
 
     if not isinstance(value, str):
         return ()
@@ -86,31 +105,51 @@ def _identity_interpretations(value: object) -> tuple[str, ...]:
                     identities.append(reference)
                 pending.append(reference)
 
+        # Compilation comparison keys put the referenced observation in
+        # field two; residual keys put it in the head. Recognize the former
+        # before the generic four-field residual grammar so the compilation
+        # id cannot be mistaken for the observation identity.
+        comparison_fields = current.rsplit("::", 2)
+        if len(comparison_fields) == 3:
+            comparison_prefix, comparison_channel, comparison_quantity = (
+                comparison_fields
+            )
+            _compilation_id, separator, reference = comparison_prefix.partition(
+                "::"
+            )
+            if (
+                separator
+                and _compilation_id
+                and reference
+                and comparison_channel in _COMPILATION_COMPARISON_CHANNELS
+                and comparison_quantity
+                in _COMPILATION_COMPARISON_QUANTITIES
+                and _residual_temperature_parts(reference) is not None
+            ):
+                if reference not in identities:
+                    identities.append(reference)
+                pending.append(reference)
+                continue
+
         legacy_fields = current.split("::")
         if len(legacy_fields) in {4, 7}:
             source, record_temperature, engine, quantity = legacy_fields[:4]
-            record, marker, temperature = record_temperature.partition(":T=")
+            temperature_parts = _residual_temperature_parts(record_temperature)
             has_pin_suffix = len(legacy_fields) == 4 or (
                 all(legacy_fields[4:6])
                 and legacy_fields[6] in _ENGINE_ID_VALUES
             )
-            try:
-                valid_temperature = bool(temperature) and Decimal(
-                    temperature
-                ).is_finite()
-            except InvalidOperation:
-                valid_temperature = False
             if (
                 source
-                and record
                 and quantity
-                and marker
-                and valid_temperature
+                and (quantity in _QUANTITY_ID_VALUES or len(legacy_fields) == 7)
+                and temperature_parts is not None
                 and engine in _ENGINE_ID_VALUES
                 and has_pin_suffix
             ):
+                record, _temperature = temperature_parts
                 for identity in (
-                    f"{source}::{record}:T={temperature}",
+                    f"{source}::{record_temperature}",
                     f"{source}::{record}",
                     record,
                 ):
@@ -119,22 +158,27 @@ def _identity_interpretations(value: object) -> tuple[str, ...]:
                     pending.append(identity)
                 continue
 
-        wrapped = _LEGACY_WRAPPED_REFERENCE_PATTERN.fullmatch(current)
-        if wrapped is not None:
-            reference = wrapped.group("reference")
-            if reference not in identities:
-                identities.append(reference)
-            pending.append(reference)
-
         residual_parts = _residual_key_parts(current)
         point_id = current
-        if residual_parts is not None:
-            head, _quantity, *_ = residual_parts
+        is_residual_key = (
+            residual_parts is not None
+            and residual_parts[1] in _QUANTITY_ID_VALUES | {"quantity_unknown"}
+            and residual_parts[2] in _RAIL_ID_VALUES
+        )
+        if is_residual_key and residual_parts is not None:
+            head, _quantity, _rail, _engine = residual_parts
             if head and head not in identities:
                 identities.append(head)
             if head != current:
                 pending.append(head)
             point_id = head
+        else:
+            wrapped = _LEGACY_WRAPPED_REFERENCE_PATTERN.fullmatch(current)
+            if wrapped is not None:
+                reference = wrapped.group("reference")
+                if reference not in identities:
+                    identities.append(reference)
+                pending.append(reference)
         temperature_reference = temperature_identity_parts(point_id)
         if temperature_reference is not None:
             identity = temperature_reference[0]

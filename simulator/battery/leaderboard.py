@@ -58,7 +58,12 @@ def _default_panel_identity_resolver(
     if catalog is None and comparison_rows is None:
         return _cached_default_panel_identity_resolver(
             ROOT,
-            _reality_panel_identity_input_signature(ROOT),
+            _reality_panel_identity_input_signature(
+                ROOT,
+                comparison_path=(
+                    ROOT / "data" / "battery" / "compilation-comparisons.jsonl"
+                ),
+            ),
         )
     return _build_default_panel_identity_resolver(
         root=ROOT,

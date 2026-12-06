@@ -177,20 +177,15 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
 def _pin_exact_reference_identities(record: PinBandRecord) -> tuple[str, ...]:
     """Return only the references used by exact live-value pin matching."""
 
-    from simulator.battery.score import _residual_key_parts
+    from simulator.battery.stable_ids import _identity_interpretations
 
     keys = (record.key, *record.aliases, record.old_key)
     references: list[str] = []
     for key in keys:
         if not key:
             continue
-        parsed = _residual_key_parts(key)
-        if parsed is None:
-            reference = key
-        elif _pin_comparison_key(key) is not None:
-            reference = parsed[1]
-        else:
-            reference = parsed[0]
+        interpretations = _identity_interpretations(key)
+        reference = interpretations[0] if interpretations else key
         if reference and reference not in references:
             references.append(reference)
     return tuple(references)

@@ -265,25 +265,25 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": False,
         "how": 'Caches decoded compilation comparison rows by file signature for report-only and panel identity consumers. It stores no evaluated vapour-law values.',
     },
-    'lru:simulator/battery/reality_panel.py:_load_reality_panel_observation_index': {
+    'lru:simulator/battery/reality_panel.py:_cached_reality_panel_observation_index': {
         "path": 'simulator/battery/reality_panel.py',
-        "line": 571,
+        "line": 643,
         "kind": 'lru',
-        "name": '_load_reality_panel_observation_index',
+        "name": '_cached_reality_panel_observation_index',
         "carries_disclosure": False,
         "how": 'Process LRU for the immutable observation catalog and its source-identity index, reused by leaderboard and scoring entry points. It stores no evaluated vapour-law values.',
     },
-    'lru:simulator/battery/reality_panel.py:_independent_identity_registry': {
+    'lru:simulator/battery/reality_panel.py:_cached_independent_identity_registry': {
         "path": 'simulator/battery/reality_panel.py',
-        "line": 506,
+        "line": 574,
         "kind": 'lru',
-        "name": '_independent_identity_registry',
+        "name": '_cached_independent_identity_registry',
         "carries_disclosure": False,
-        "how": 'Memoizes committed identities used for held-out row exclusion. It stores identity strings, not evaluated vapour-law values.',
+        "how": 'Memoizes held-out identities for the catalog and comparison links supplied by the caller. It stores identity strings, not evaluated vapour-law values.',
     },
     'lru:simulator/battery/leaderboard.py:_cached_default_panel_identity_resolver': {
         "path": 'simulator/battery/leaderboard.py',
-        "line": 104,
+        "line": 76,
         "kind": 'lru',
         "name": '_cached_default_panel_identity_resolver',
         "carries_disclosure": False,

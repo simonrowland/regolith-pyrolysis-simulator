@@ -20155,7 +20155,7 @@ def write_residuals_jsonl(
     identity_inputs = _build_reality_panel_identity_inputs(
         observations,
         catalog=catalog,
-        comparison_rows=(),
+        comparison_rows=None,
     )
     from simulator.battery.reality_panel import partition_panel_rows
 

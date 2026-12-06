@@ -323,7 +323,7 @@ def test_archive_without_comparison_member_ignores_workspace_sidecar(
         ),
     )
     monkeypatch.setattr(
-        reality_panel, "_independent_identity_registry", lambda: frozenset()
+        reality_panel, "_independent_identity_registry", lambda *_args: frozenset()
     )
     monkeypatch.setattr(
         reality_panel,
