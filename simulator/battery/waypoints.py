@@ -347,6 +347,41 @@ def _printed_pressure_value(candidate: object) -> Value | None:
     return Value.point_of(pressure_pa)
 
 
+def _printed_total_pressure_evidence_pa(
+    identity: object | None,
+    experiment: Experiment | None,
+    observation: Observation | None,
+) -> tuple[tuple[str, object, Value], ...]:
+    """Return located printed total-pressure evidence, validated in Pa."""
+
+    if identity is None and observation is not None:
+        identity = observation.identity
+    candidates: list[tuple[str, object]] = []
+    identity_pressure = getattr(identity, "total_pressure_Pa", None)
+    if identity_pressure is not None:
+        candidates.append(("observation.identity.total_pressure_Pa", identity_pressure))
+    if observation is not None:
+        point_conditions = observation.point_conditions or {}
+        pressure = point_conditions.get("total_pressure_Pa")
+        if pressure is not None:
+            candidates.append((
+                f"observation[{observation.observation_id}].point_conditions.total_pressure_Pa",
+                pressure,
+            ))
+    if experiment is not None:
+        pressure = experiment.pressure_environment.total_pressure_Pa
+        if pressure is not None:
+            candidates.append((
+                "experiment.pressure_environment.total_pressure_Pa",
+                pressure,
+            ))
+    return tuple(
+        (source, candidate, value)
+        for source, candidate in candidates
+        if (value := _printed_pressure_value(candidate)) is not None
+    )
+
+
 def _printed_total_pressure_values_pa(
     identity: object | None,
     experiment: Experiment | None,
@@ -354,26 +389,30 @@ def _printed_total_pressure_values_pa(
 ) -> tuple[Value, ...]:
     """Return validated printed total-pressure points and bounds in Pa."""
 
-    if identity is None and observation is not None:
-        identity = observation.identity
-    candidates: list[object] = []
-    identity_pressure = getattr(identity, "total_pressure_Pa", None)
-    if identity_pressure is not None:
-        candidates.append(identity_pressure)
-    if observation is not None:
-        point_conditions = observation.point_conditions or {}
-        pressure = point_conditions.get("total_pressure_Pa")
-        if pressure is not None:
-            candidates.append(pressure)
-    if experiment is not None:
-        pressure = experiment.pressure_environment.total_pressure_Pa
-        if pressure is not None:
-            candidates.append(pressure)
     return tuple(
         value
-        for candidate in candidates
-        if (value := _printed_pressure_value(candidate)) is not None
+        for _source, _candidate, value in _printed_total_pressure_evidence_pa(
+            identity, experiment, observation
+        )
     )
+
+
+def _printed_prediction_total_pressure_evidence_pa(
+    identity: object | None,
+    observation: Observation | None,
+    experiment: Experiment | None,
+) -> tuple[tuple[str, object, Value], ...]:
+    """Return located pressure evidence eligible as a sample prediction input."""
+
+    values = _printed_total_pressure_evidence_pa(identity, None, observation)
+    if (
+        experiment is not None
+        and not _knudsen_effusion_chamber_background_not_for_identity(
+            experiment.method
+        )
+    ):
+        values += _printed_total_pressure_evidence_pa(None, experiment, None)
+    return values
 
 
 def _printed_prediction_total_pressure_values_pa(
@@ -383,15 +422,12 @@ def _printed_prediction_total_pressure_values_pa(
 ) -> tuple[Value, ...]:
     """Return printed total-pressure evidence admissible for a prediction."""
 
-    values = _printed_total_pressure_values_pa(identity, None, observation)
-    if (
-        experiment is not None
-        and not _knudsen_effusion_chamber_background_not_for_identity(
-            experiment.method
+    return tuple(
+        value
+        for _source, _candidate, value in _printed_prediction_total_pressure_evidence_pa(
+            identity, observation, experiment
         )
-    ):
-        values += _printed_total_pressure_values_pa(None, experiment, None)
-    return values
+    )
 
 
 def _preferred_printed_total_pressure_point_or_upper_bound_pa(
@@ -2323,64 +2359,49 @@ def oxygen_condition(
     # A qualifying total-pressure record can be run pressure, a row point
     # condition, or the identity pressure. Apparatus ultimate vacuum is
     # deliberately absent from pressure_boundary and cannot create this route.
-    boundary = _prediction_pressure_waypoint(
-        pressure_boundary(experiment, bench, observation), experiment.method
+    vacuum_evidence = _is_vacuum_study(experiment, bench, observation)
+    pressure_evidence = _printed_prediction_total_pressure_evidence_pa(
+        observation.identity if observation is not None else None,
+        observation,
+        experiment,
     )
-    pressure: Value | None = None
-    pressure_inputs: tuple[str, ...] = ()
-    locator_text: str | None = None
-    if boundary is not None and boundary.route in {
-        "printed_run_pressure",
-        "observation_total_pressure_Pa",
-    }:
-        located_pressure = experiment.pressure_environment.total_pressure_Pa
-        if boundary.route == "observation_total_pressure_Pa" and observation is not None:
-            located_pressure = (observation.point_conditions or {}).get("total_pressure_Pa")
-        pressure = _printed_pressure_value(located_pressure)
-        pressure_inputs = boundary.inputs
-        locator = getattr(located_pressure, "locator", None)
-        locator_text = repr(locator) if locator is not None else boundary.inputs[0]
-
-    upper_pa = _printed_total_pressure_upper_bound_pa(pressure)
-
-    # The identity is also printed row-level total-pressure evidence. It is
-    # not a pressure_boundary waypoint, so use the same validated value helper
-    # directly and let a qualifying tighter bound cap the commanded pO2.
-    identity_pressure = (
-        getattr(observation.identity, "total_pressure_Pa", None)
-        if observation is not None
+    qualifying_vacuum_pressures = []
+    for source, candidate, pressure in pressure_evidence:
+        upper_pa = _printed_total_pressure_upper_bound_pa(pressure)
+        if (
+            upper_pa is not None
+            and 0 <= upper_pa <= _VACUUM_PRESSURE_THRESHOLD_PA
+        ):
+            qualifying_vacuum_pressures.append(
+                (source, candidate, pressure, upper_pa)
+            )
+    non_identity_pressures = [
+        item
+        for item in qualifying_vacuum_pressures
+        if item[0] != "observation.identity.total_pressure_Pa"
+    ]
+    selected_pressure = (
+        min(non_identity_pressures, key=lambda item: item[3])
+        if non_identity_pressures
         else None
     )
-    identity_values = _printed_total_pressure_values_pa(
-        observation.identity if observation is not None else None,
-        None,
+    identity_pressure = next(
+        (
+            item
+            for item in qualifying_vacuum_pressures
+            if item[0] == "observation.identity.total_pressure_Pa"
+        ),
         None,
     )
-    identity_value = identity_values[0] if identity_values else None
-    identity_upper_pa = _printed_total_pressure_upper_bound_pa(identity_value)
-    if (
-        identity_value is not None
-        and identity_upper_pa is not None
-        and identity_upper_pa <= _VACUUM_PRESSURE_THRESHOLD_PA
-        and (upper_pa is None or identity_upper_pa < upper_pa)
+    if identity_pressure is not None and (
+        selected_pressure is None or identity_pressure[3] < selected_pressure[3]
     ):
-        pressure = identity_value
-        upper_pa = identity_upper_pa
-        pressure_inputs = ("observation.identity.total_pressure_Pa",)
-        locator = getattr(identity_pressure, "locator", None)
-        locator_text = (
-            repr(locator)
-            if locator is not None
-            else "observation.identity.total_pressure_Pa"
-        )
+        selected_pressure = identity_pressure
 
-    vacuum_evidence = _is_vacuum_study(experiment, bench, observation)
-    if (
-        vacuum_evidence
-        and pressure is not None
-        and upper_pa is not None
-        and 0 <= upper_pa <= _VACUUM_PRESSURE_THRESHOLD_PA
-    ):
+    if vacuum_evidence and selected_pressure is not None:
+        pressure_source, located_pressure, pressure, upper_pa = selected_pressure
+        locator = getattr(located_pressure, "locator", None)
+        locator_text = repr(locator) if locator is not None else pressure_source
         value = _log_pressure(
             Value(ValueKind.POINT, point=upper_pa, approximate=pressure.approximate)
         )
@@ -2391,7 +2412,7 @@ def oxygen_condition(
                 value,
                 "vacuum_total_pressure_upper_bound",
                 WaypointAuthority.EXTRAPOLATED,
-                (*pressure_inputs, "Dalton: pO2 <= P_total"),
+                (pressure_source, "Dalton: pO2 <= P_total"),
                 notice=(
                     f"{qualification}upper bound from printed vacuum {upper_pa} Pa, "
                     f"{locator_text or 'printed total-pressure value'}; bound, not a measurement"

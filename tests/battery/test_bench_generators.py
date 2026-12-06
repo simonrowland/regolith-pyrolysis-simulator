@@ -123,11 +123,20 @@ def test_fifty_observation_masses_never_collapse_and_are_derived():
 
 def test_uncontrolled_oxygen_refuses_every_engine():
     experiment, bench, observation = case(oxygen=False)
-    assert oxygen_condition(experiment, bench, observation).selected is None
+    # DP-010: this fixture is explicitly Knudsen at 1 Pa, so assert the
+    # flagged total-pressure upper bound reaches every engine consumer.
+    oxygen = oxygen_condition(experiment, bench, observation).selected
+    assert oxygen is not None
+    assert oxygen.route == "vacuum_total_pressure_upper_bound"
+    assert oxygen.value.point == Decimal("-5")
+    assert oxygen.notice is not None
+    assert "bound, not a measurement" in oxygen.notice
     results = engine_point_requests(collect_consumer_inputs(experiment, bench, observation))
     assert len(results) == len(ENGINE_POINT_CONSUMERS)
-    assert all(result.payload is None for result in results)
-    assert all(any(gap.waypoint == "oxygen_condition" for gap in result.readiness.gaps) for result in results)
+    assert all(
+        result.payload is not None and result.payload.get("fO2_log") == -5.0
+        for result in results
+    )
 
 
 def test_lpi_trace_sulfur_is_excluded_from_engine_point_composition():
@@ -224,18 +233,16 @@ def test_vacuum_total_pressure_supplies_flagged_oxygen_bound_to_engine():
 
 
 def test_converted_printed_run_vacuum_supplies_oxygen_bound():
+    from simulator.battery.migrate import conversion_derivation
+
     experiment, bench, observation = case(oxygen=False, pressure="1e-4")
     experiment = _as_langmuir(experiment)
     observation = _clear_sample_pressure(observation)
+    locator = f.loc(note="printed vacuum during run")
     pressure = Located(
         State.of(Value.point_of("0.01333223684210526315789473684")),
-        locator=f.loc(note="printed vacuum during run"),
-        inference=Derivation(
-            "Torr_to_Pa",
-            ("P_Pa = P_Torr × 101325 / 760", "original_unit=Torr"),
-            (),
-            "Pa",
-        ),
+        locator=locator,
+        inference=conversion_derivation("Torr_to_Pa", Decimal("0.0001"), locator),
     )
     experiment = replace(
         experiment,
@@ -247,6 +254,42 @@ def test_converted_printed_run_vacuum_supplies_oxygen_bound():
     assert selected is not None
     assert selected.route == "vacuum_total_pressure_upper_bound"
     assert selected.value.point == pytest.approx(Decimal("-6.8750969798670607"))
+
+
+def test_mutation_dropping_run_pressure_breaks_vacuum_bound(monkeypatch):
+    from simulator.battery import waypoints
+
+    experiment, bench, observation = case(oxygen=False, pressure="1e-4")
+    experiment = _as_langmuir(experiment)
+    observation = replace(
+        observation,
+        point_conditions={
+            **_clear_sample_pressure(observation).point_conditions,
+            "total_pressure_Pa": f.located(Decimal("100000")),
+        },
+    )
+    selected = oxygen_condition(experiment, bench, observation).selected
+    assert selected is not None
+    assert selected.route == "vacuum_total_pressure_upper_bound"
+    assert selected.inputs[0] == "experiment.pressure_environment.total_pressure_Pa"
+
+    def old_row_only_pressure_evidence(identity, row, _experiment):
+        return waypoints._printed_total_pressure_evidence_pa(identity, None, row)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            waypoints,
+            "_printed_prediction_total_pressure_evidence_pa",
+            old_row_only_pressure_evidence,
+        )
+        with pytest.raises(AssertionError):
+            selected = oxygen_condition(experiment, bench, observation).selected
+            assert (
+                selected is not None
+                and selected.route == "vacuum_total_pressure_upper_bound"
+                and selected.inputs[0]
+                == "experiment.pressure_environment.total_pressure_Pa"
+            )
 
 
 def test_approximate_printed_run_vacuum_stays_approximate():
