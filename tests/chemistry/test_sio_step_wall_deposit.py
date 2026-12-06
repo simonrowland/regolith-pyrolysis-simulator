@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+from dataclasses import replace
 from functools import lru_cache
 from typing import Any
 from unittest.mock import patch
@@ -14,8 +16,11 @@ from simulator import condensation as condensation_module
 from simulator.condensation import (
     CondensationModel,
     CondensationTrain,
+    DepositionInputRefusal,
     WallSaturationPressureRefusal,
     _antoine_psat_pa,
+    _apply_duct_axial_partial_profile,
+    _duct_inlet_fraction,
     _flowing_species_partial_pressures_pa,
     _hkl_impingement_flux_mol_m2_s,
     _hkl_surface_deposition_flux_mol_m2_s,
@@ -23,6 +28,7 @@ from simulator.condensation import (
     _series_resistance_deposition_flux_mol_m2_s,
     _sticking_reactivity_class,
     _wall_deposition_driving_pressure_pa,
+    duct_axial_profile_from_surface_diagnostic,
 )
 from tests.studio_pin_support import sio_pin_values, sio_wall_report_at_temperature
 from simulator.state import EvaporationFlux, MeltState, PipeSegment
@@ -582,6 +588,187 @@ def test_segment_partial_pressure_tracks_upstream_capture_and_carrier() -> None:
         by_segment["after_na_capture"]["Na"]
         < by_segment["inlet"]["Na"]
     )
+
+
+def _pipe(name: str, upstream: str, downstream: str) -> PipeSegment:
+    return PipeSegment(
+        name=name,
+        upstream_stage=upstream,
+        downstream_stage=downstream,
+        wall_temperature_C=1500.0,
+        length_m=1.0,
+        inner_diameter_m=0.12,
+    )
+
+
+def test_duct_inlet_fraction_and_regime_profile() -> None:
+    segments = [
+        _pipe("stage_0_to_stage_1", "stage_0", "stage_1"),
+        _pipe("stage_1_to_stage_2", "stage_1", "stage_2"),
+        _pipe("stage_2_to_stage_3", "stage_2", "stage_3"),
+        _pipe("stage_3_to_stage_4", "stage_3", "stage_4"),
+    ]
+    # Fe ends at stage 1: only the entrance segment is on the duct.
+    assert _duct_inlet_fraction("Fe", segments[0], segments) == pytest.approx(0.0)
+    assert _duct_inlet_fraction("Fe", segments[1], segments) == pytest.approx(1.0)
+    assert _duct_inlet_fraction("Fe", segments[3], segments) == pytest.approx(1.0)
+    # SiO ends at stage 3: three entrance faces, then the past-condenser wall.
+    assert _duct_inlet_fraction("SiO", segments[0], segments) == pytest.approx(0.0)
+    assert _duct_inlet_fraction("SiO", segments[1], segments) == pytest.approx(1.0 / 3.0)
+    assert _duct_inlet_fraction("SiO", segments[2], segments) == pytest.approx(2.0 / 3.0)
+    assert _duct_inlet_fraction("SiO", segments[3], segments) == pytest.approx(1.0)
+
+    inlet = {"SiO": 100.0, "Fe": 80.0}
+    rates = {"SiO": 2.0, "Fe": 1.0}
+    profile = {
+        "regime": "transitional",
+        "sink_pressures_Pa": {"SiO": 4.0, "Fe": 1.0},
+    }
+    # Half the SiO has already been taken. Transitional uses p^2.
+    middle = _apply_duct_axial_partial_profile(
+        {"SiO": 100.0, "Fe": 80.0},
+        profile=profile,
+        segment=segments[1],
+        active_segments=segments,
+        inlet_partials_pa=inlet,
+        inlet_rates_kg_hr=rates,
+        flowing_rates_kg_hr={"SiO": 1.0, "Fe": 1.0},
+    )
+    sio_xi = 1.0 / 3.0
+    sio_profile = math.sqrt(100.0 ** 2 + (4.0 ** 2 - 100.0 ** 2) * sio_xi)
+    assert middle["SiO"] == pytest.approx(sio_profile * 0.5)
+    # Fe is past its condenser, so the profile is the sink, undepleted.
+    assert middle["Fe"] == pytest.approx(1.0)
+    molecular = _apply_duct_axial_partial_profile(
+        {"SiO": 100.0},
+        profile={"regime": "free_molecular", "sink_pressures_Pa": {"SiO": 4.0}},
+        segment=segments[1],
+        active_segments=segments,
+        inlet_partials_pa=inlet,
+        inlet_rates_kg_hr=rates,
+        flowing_rates_kg_hr={"SiO": 2.0},
+    )
+    assert molecular["SiO"] == pytest.approx(100.0 + (4.0 - 100.0) * sio_xi)
+    assert duct_axial_profile_from_surface_diagnostic(
+        {"regime": "crown_capture", "sink_pressures_Pa": {"Na": 1.0}}
+    ) is None
+    assert duct_axial_profile_from_surface_diagnostic(
+        {"regime": "carrier_balance", "sink_pressures_Pa": {"SiO": 1.0}}
+    ) is None
+    assert duct_axial_profile_from_surface_diagnostic(
+        {"regime": "viscous", "sink_pressures_Pa": {"SiO": 1.0}}
+    )["regime"] == "viscous"
+
+
+def test_duct_profile_refuses_nonfinite_rate_and_keeps_depleted_zero() -> None:
+    segments = [
+        _pipe("stage_0_to_stage_1", "stage_0", "stage_1"),
+        _pipe("stage_1_to_stage_2", "stage_1", "stage_2"),
+        _pipe("stage_2_to_stage_3", "stage_2", "stage_3"),
+    ]
+    profile = {
+        "regime": "free_molecular",
+        "sink_pressures_Pa": {"SiO": 4.0},
+    }
+    inlet = {"SiO": 100.0}
+    with pytest.raises(DepositionInputRefusal):
+        _apply_duct_axial_partial_profile(
+            {"SiO": 100.0},
+            profile=profile,
+            segment=segments[1],
+            active_segments=segments,
+            inlet_partials_pa=inlet,
+            inlet_rates_kg_hr={"SiO": float("nan")},
+            flowing_rates_kg_hr={"SiO": 1.0},
+        )
+    with pytest.raises(DepositionInputRefusal):
+        _apply_duct_axial_partial_profile(
+            {"SiO": 100.0},
+            profile=profile,
+            segment=segments[1],
+            active_segments=segments,
+            inlet_partials_pa=inlet,
+            inlet_rates_kg_hr={"SiO": 2.0},
+            flowing_rates_kg_hr={"SiO": float("inf")},
+        )
+    # Finite arriving rate of 0 is computed depletion. The partial is 0
+    # and the function has no flag to raise.
+    depleted = _apply_duct_axial_partial_profile(
+        {"SiO": 100.0},
+        profile=profile,
+        segment=segments[1],
+        active_segments=segments,
+        inlet_partials_pa=inlet,
+        inlet_rates_kg_hr={"SiO": 2.0},
+        flowing_rates_kg_hr={"SiO": 0.0},
+    )
+    assert depleted["SiO"] == 0.0
+
+
+def test_wall_route_uses_local_duct_partial_downstream_of_the_inlet() -> None:
+    model = CondensationModel(CondensationTrain.create_default())
+    model.configure_operating_conditions(
+        wall_temperature_C=1500.0,
+        overhead_pressure_mbar=10.0,
+        species_partial_pressures_mbar={"Na": 1.0},
+        pipe_diameter_m=0.12,
+        gas_temperature_C=1500.0,
+        campaign_name="C2A",
+        carrier_gas="N2",
+        # Zero stage area keeps the condensers from taking Na before the
+        # duct profile is visible. That same zero is copied onto the pipe
+        # as declared_area_m2, which is not a wall. Restore a positive
+        # cylindrical area after configure; the stage areas stay zero.
+        stage_area_m2_by_stage={
+            str(stage.stage_number): 0.0 for stage in model.train.stages
+        },
+    )
+    model.pipe_segments = [
+        replace(
+            segment,
+            declared_area_m2=(
+                math.pi * segment.inner_diameter_m * segment.length_m
+            ),
+        )
+        for segment in model.pipe_segments
+    ]
+    sink_pa = 0.25
+    model.duct_axial_partial_profile = {
+        "regime": "viscous",
+        "sink_pressures_Pa": {"Na": sink_pa},
+    }
+    result = model.route(
+        EvaporationFlux(species_kg_hr={"Na": 1.0}, total_kg_hr=1.0),
+        MeltState(temperature_C=1650.0),
+    )
+    assert result.wall_deposit_by_species.get("Na", 0.0) == pytest.approx(0.0)
+    inlet_pa = model.wall_species_partial_pressures_pa["Na"]
+    segments = model.active_pipe_segments
+
+    def expected(segment: PipeSegment) -> float:
+        upstream = int(str(segment.upstream_stage).removeprefix("stage_"))
+        # Na's condenser is stage 4. This count is the ruling, not a call
+        # back into the helper under test.
+        on_duct = [
+            item for item in segments
+            if int(str(item.upstream_stage).removeprefix("stage_")) < 4
+        ]
+        xi = 1.0 if upstream >= 4 else on_duct.index(segment) / len(on_duct)
+        return math.sqrt(inlet_pa ** 2 + (sink_pa ** 2 - inlet_pa ** 2) * xi)
+
+    by_segment = model.wall_species_partial_pressures_pa_by_segment
+    entrance = by_segment["stage_0_to_stage_1"]["Na"]
+    assert entrance == pytest.approx(inlet_pa)
+    assert entrance == pytest.approx(expected(segments[0]))
+    downstream_name = "stage_1_to_stage_2"
+    downstream = by_segment[downstream_name]["Na"]
+    downstream_segment = next(
+        item for item in segments if item.name == downstream_name
+    )
+    assert downstream == pytest.approx(expected(downstream_segment))
+    assert downstream < inlet_pa
+    past = by_segment["stage_4_to_stage_5"]["Na"]
+    assert past == pytest.approx(sink_pa)
 
 
 def test_segment_partial_pressure_uses_pressure_residual_for_zero_carrier(

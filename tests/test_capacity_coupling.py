@@ -535,7 +535,12 @@ def test_real_finite_capacity_result_drives_live_short_session_once(monkeypatch)
         return result
 
     active._compute_capacity_coupling_shadow = observed_shadow
-    active.step()
+    snapshot = active.step()
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(active)
 
     assert len(shadow_results) == 1
     assert isinstance(shadow_results[0], CapacityShadowResult)
@@ -544,6 +549,26 @@ def test_real_finite_capacity_result_drives_live_short_session_once(monkeypatch)
         for transition in active.atom_ledger.transitions
     ) == 1
     assert shadow_results[0].mass_closure_error_pct <= 5.0e-12
+    surface_diagnostic = active._surface_backpressure_diagnostic
+    assert surface_diagnostic["committed_flux_balance"] is True
+    committed_balance_flux = active._surface_backpressure_source_flux(
+        snapshot.evap_flux
+    )
+    assert surface_diagnostic["balance_flux_kg_hr"] == (
+        committed_balance_flux.species_kg_hr
+    )
+    staged_partials = active.overhead_model.surface_cover_partials_Pa(
+        active.melt
+    )
+    for species, pressure in shadow_results[0].partial_pressures_Pa.items():
+        staged_partials[species] = (
+            staged_partials.get(species, 0.0) + max(0.0, float(pressure))
+        )
+    assert any(
+        active._surface_backpressure_partials_Pa.get(species, 0.0)
+        != pytest.approx(staged_pressure, rel=1.0e-9, abs=1.0e-12)
+        for species, staged_pressure in staged_partials.items()
+    )
 
 
 def test_all_zero_capacity_flux_preserves_and_routes_live_carrier_authority(
@@ -1048,6 +1073,11 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     )
 
     snapshot = sim.step()
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
     # d-252's 1 mbar Ar cover and 200 C/h ramp move this first step from
     # 1600 C to 1400 C. The old hard-vacuum step was 1.39e6% over transport
     # capacity; the new Ar-film diffusion-limited value is 2.47%.
@@ -1066,8 +1096,27 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     # with r_interface = 1/(alpha * k_HK) and r_gas independent of alpha
     # (engines/builtin/evaporation_flux.py), so the rates do not scale by
     # those alpha ratios. Saturation and melt mass move with the two rates.
+    # b-1338 fold12. Premise: the fold6 nested solve did not apply the
+    # catalog exponent, so this hour was 0.030500217486559934 kg/h
+    # (Na 0.027783, K 0.001845). Fold9 puts e=-1/4 into
+    # P_eq = P_eq_ref * (p_O2/p_ref)^e. Algebra: at this 1400 C root
+    # p_O2/p_ref = 2.1830539, so P_eq/P_eq_ref = 2.1830539**(-0.25)
+    # = 0.82268558 for Na and K. q/q0 = [C/(K+C)]*[P_eq/P_eq_ref]
+    # *[(P_eq-p_sink)/P_eq]. Na: C/(K+C)=0.71683102, drive=0.8785393,
+    # q/q0=0.51545485, q=0.031046486205978243 kg/h. K:
+    # C/(K+C)=0.79751441, q/q0=0.65509857, q=0.002033525864508467 kg/h.
+    # Fe is e=0. The hour ratio to the fold6 pin is 1.11239, not the
+    # oxygen factor: fold6 was not this closed form. Units are kg/h;
+    # the oxygen ratio is dimensionless. Limit: saturation stays near
+    # 1%, so the pipe cap does not bind. Remeasured on this tip.
+    # Na + K = 0.03308001207048671 kg/h. The 0.00084818547812052 kg/h
+    # gap to the asserted total is Fe at 0.000791693118746472 kg/h on
+    # that same fold12 snapshot, plus 5.6492359374048e-5 kg/h of the
+    # other committed non-phosphorus species (total minus Na, K, and Fe).
+    # C0 omits PO/PO2/P2, so the pin is the full hour total. AlO on that
+    # step is 5.7332281572087045e-12 kg/h and is not this gap.
     assert pins["non_phosphorus_kg_hr"] == pytest.approx(
-        0.06423669542196676, rel=1e-12, abs=1e-12
+        0.03392819754860723, rel=1e-12, abs=1e-12
     )
     assert ceiling_flux_species <= set(
         snapshot.evap_flux.alpha_authority_status_by_species
@@ -1095,14 +1144,15 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
             "melt_mass_kg",
         )
     ) == pytest.approx(
-        # Same proxy-alpha step as the non-phosphorus pin above. Hour and
-        # temperature stay on the d-252 1 mbar Ar, 200 C/h ramp.
+        # Same fold12 studio step as the non-phosphorus pin above.
+        # total_kg_hr is that root (C0 phosphorus flux is zero).
+        # Saturation and melt mass are the same measurement.
         (
             1,
             1400.0,
-            0.06423669542196676,
-            2.4701307118784706,
-            998.7072055627636,
+            0.03392819754860723,
+            1.2907677076140995,
+            998.7375288266982,
         ),
         rel=1.0e-12,
         abs=1.0e-12,
@@ -1164,12 +1214,33 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     )
     # d-402 adds accounted wall holdup for reactive vapours. The established
     # evaporation/condensation order remains intact around those transitions.
+    # AlO's evaporated rate is above 1e-12 kg/h, and its condensed parcel
+    # is not. The route then returns no transition: the vapour stays in
+    # overhead for the typed bleed, which lands it on terminal offgas.
+    # That is not the wall-holdup retain. Units kg/h. Limit: a condensed
+    # parcel above the floor would still take the retain path.
     actual_order = iter(transition_reasons)
     assert all(
         any(actual == expected for actual in actual_order)
         for expected in expected_transition_order
     )
-    assert "retain_condensation_holdup_AlO" in transition_reasons
+    assert "retain_condensation_holdup_AlO" not in transition_reasons
+    alo_offgas = sim.atom_ledger.project_account_kg("terminal.offgas").get(
+        "AlO", 0.0
+    )
+    assert alo_offgas > 1.0e-12
+    assert alo_offgas == pytest.approx(
+        snapshot.evap_flux.species_kg_hr["AlO"], rel=1.0e-9, abs=0.0
+    )
+    # The condensed parcel is at or below the floor, so the route does
+    # not book it. The flag is that unbooked kg. The vapour still leaves
+    # on the bleed, which the offgas assert above already checks.
+    alo_unbooked = (
+        getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
+    ).get("subfloor_condensation_unbooked", {}).get("AlO")
+    assert isinstance(alo_unbooked, dict)
+    assert alo_unbooked.get("reason_skipped") == "below numerical floor"
+    assert 0.0 <= float(alo_unbooked["condensed_kg"]) <= 1.0e-12
     assert sim.atom_ledger.project_account_kg("terminal.offgas").get(
         "Ca", 0.0
     ) > 0.0
@@ -1204,10 +1275,16 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     transport_calls = _record_transport_estimates(sim)
 
     snapshot = sim.step()
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
 
     # Default-off skips the optional shadow. This step still hits the
-    # mandatory C0 pipe cap: one estimate is over capacity, and the
-    # admitted release matches that estimate within the flux floor.
+    # mandatory C0 pipe cap: one estimate is over capacity. Admitted
+    # release plus withheld kg/h equals that capacity. Admitted release
+    # does not.
     binding = [
         call
         for call in transport_calls
@@ -1233,7 +1310,38 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
         for species, rate in snapshot.evap_flux.species_kg_hr.items()
         if float(rate) > 0.0
     }
-    assert abs(released_kg_hr - capacity_kg_hr) <= _NONTRIVIAL_FLUX_KG_HR
+    # Same operands as the binding call: its capacity, the committed
+    # flux, and the kg/h the cap flagged instead of relabelling.
+    # One ulp. The 1e-12 floor is not this equality's tolerance.
+    withheld_records = (
+        getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
+    ).get("coupled_stoichiometric_leg_floor") or {}
+    withheld_rates: list[float] = []
+    for species, record in withheld_records.items():
+        assert isinstance(record, dict), species
+        rate = float(record["rate_kg_hr"])
+        assert rate > 0.0, species
+        assert str(species) not in released_species, species
+        withheld_rates.append(rate)
+    withheld_flagged = math.fsum(withheld_rates)
+    # The operands are the committed species rates and the flagged rates,
+    # not a second conductance. fsum is their sum rounded once.
+    assert released_kg_hr <= capacity_kg_hr
+    assert abs(
+        math.fsum((*released_species.values(), *withheld_rates))
+        - capacity_kg_hr
+    ) <= math.ulp(capacity_kg_hr)
+    assert abs(
+        (released_kg_hr + withheld_flagged) - capacity_kg_hr
+    ) <= math.ulp(capacity_kg_hr)
+    # A fold onto the largest admitted species would put that species
+    # above its own scaled share of the measured inlet.
+    scale = capacity_kg_hr / demand_kg_hr
+    for species, released_i in released_species.items():
+        own_share = demand_species.get(species, 0.0) * scale
+        assert released_i <= own_share + 4.0 * math.ulp(
+            max(own_share, released_i)
+        ), species
     assert demand_kg_hr - capacity_kg_hr > _NONTRIVIAL_FLUX_KG_HR
 
     def _committed_vapor_kg(species: str) -> float:
@@ -1369,6 +1477,11 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     sim.melt.temperature_C = 1600.0
 
     snapshot = sim.step()
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
 
     ceiling_flux_species = {"Ca", "CaO_gas", "Ti", "TiO", "TiO2_gas"}
     status = snapshot.evap_flux.alpha_authority_status_by_species
@@ -1404,8 +1517,23 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert na_collector["Mg"] > 0.0
     assert k_trap["K"] > 0.0
     offgas = sim.atom_ledger.project_account_kg("terminal.offgas")
+    # Al2O's solved vapour is above 1e-12 kg/h. Its O2 coproduct is
+    # rate * 0.457 kg/kg and falls under that floor, so the transition
+    # provider withholds the whole coupled booking. The species stays
+    # on the flag, not in terminal offgas. d-460: below the coupled-leg
+    # floor, flagged, not forced onto the debit.
+    flux_diagnostic = getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
+    al2o_floor = (
+        flux_diagnostic.get("coupled_stoichiometric_leg_floor") or {}
+    ).get("Al2O")
+    assert isinstance(al2o_floor, dict)
+    assert float(al2o_floor["rate_kg_hr"]) > 1.0e-12
+    oxygen_leg = float(
+        (al2o_floor.get("subfloor_legs_kg") or {}).get("oxygen_coproduct", 0.0)
+    )
+    assert 0.0 < oxygen_leg <= 1.0e-12
+    assert offgas.get("Al2O", 0.0) == 0.0
     for species in (
-        "Al2O",
         "AlO",
         "CaO_gas",
         "CrO",
