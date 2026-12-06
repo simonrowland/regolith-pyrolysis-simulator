@@ -5867,12 +5867,12 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 )
 # b280 has 124 existing mount-dependent pins; adding the seven named reservoir
 # pins above gives 131 on the rebased tree.
-# 2026-12-06 t-2048 Jang Tables 1 and 2: 7,082 per-leaf pins cover 344
-# phase observations (Table 1: 167; Table 2: 177); 131 + 7,082 = 7,213.
+# 2026-12-06 t-2048 Jang Tables 1 and 2: 7,773 per-leaf pins cover 378
+# phase observations (Table 1: 201; Table 2: 177); 131 + 7,773 = 7,904.
 # Mounted count stays 0.
 # Every unmounted blind pin is mount-dependent (asserted below); this is an
 # exact census, not a quality ceiling.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 7213
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 7904
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.

@@ -27,17 +27,31 @@ REPEATED_EXPERIMENTS = (
     "375",
     "435",
 )
+PAGE_4_TABLE_1_EXPERIMENTS = {
+    "210",
+    "238",
+    "239",
+    "554",
+    "395",
+    "460",
+    "462",
+    "54",
+    "370",
+    "428",
+    "553",
+}
 
 
 def test_jang_table_printings_and_phase_rows_migrate_with_conditions():
     doc = load_yaml(EXTRACT)
     assert isinstance(doc, dict)
     source_rows = [row for _formula, row in iter_extract_observations(doc)]
-    assert len(source_rows) == 344
+    assert len(source_rows) == 378
     assert Counter(str(row["locator"]["table"]) for row in source_rows) == {
-        "1": 167,
+        "1": 201,
         "2": 177,
     }
+    assert Counter(row["phase"] for row in source_rows) == {"l": 213, "cr": 165}
 
     table_segments = {
         (
@@ -47,9 +61,14 @@ def test_jang_table_printings_and_phase_rows_migrate_with_conditions():
         )
         for row in source_rows
     }
+    assert PAGE_4_TABLE_1_EXPERIMENTS <= {
+        experiment
+        for page, table, experiment in table_segments
+        if page == 4 and table == "1"
+    }
     assert Counter((page, table) for page, table, _experiment in table_segments) == {
         (3, "1"): 73,
-        (4, "1"): 28,
+        (4, "1"): 39,
         (4, "2"): 15,
         (5, "2"): 67,
         (6, "2"): 20,
@@ -63,10 +82,10 @@ def test_jang_table_printings_and_phase_rows_migrate_with_conditions():
         for table in ("1", "2")
     }
     assert {table: len(numbers) for table, numbers in experiments_by_table.items()} == {
-        "1": 100,
+        "1": 111,
         "2": 102,
     }
-    assert len(experiments_by_table["1"] | experiments_by_table["2"]) == 192
+    assert len(experiments_by_table["1"] | experiments_by_table["2"]) == 203
     assert experiments_by_table["1"] & experiments_by_table["2"] == set(
         REPEATED_EXPERIMENTS
     )
@@ -105,6 +124,7 @@ def test_jang_table_printings_and_phase_rows_migrate_with_conditions():
 
     migrator = Migrator(root=REPO_ROOT, index={}, aliases={})
     migrator._migrate_extract(EXTRACT)
+    assert len(migrator.result.observations) == 1065
     migrated_by_parent = {}
     for observation in migrator.result.observations.values():
         parent = observation.observation_id.split("::rows:", 1)[0].rsplit("::", 1)[-1]
@@ -123,7 +143,7 @@ def test_jang_table_printings_and_phase_rows_migrate_with_conditions():
         for entry in migrator.result.queue
         if "phase_label is not a closed phase role" in entry.why
     ]
-    assert len(solid_refusals) == len(solids) == 142
+    assert len(solid_refusals) == len(solids) == 165
 
     for row in source_rows:
         values = row["values"]
