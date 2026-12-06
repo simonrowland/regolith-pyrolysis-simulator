@@ -9,13 +9,13 @@ scan:
   - hunt_ids column empty; --hunt-json not provided
   corpus_root: /Users/simonrowland/Repos/regolith-corpus
 counts:
-  sources: 868
-  extracts: 861
+  sources: 869
+  extracts: 862
   pdfs_present_in_worktree: 0
-  extracts_with_private_locators: 91
+  extracts_with_private_locators: 92
   pdfs_tracked_99_kems_langmuir: 0
   pdfs_without_extract: 0
-  extracts_without_pdf: 861
+  extracts_without_pdf: 862
   alias_groups_needing_resolution: 94
 gaps:
   pdfs_without_extract: []
@@ -255,6 +255,7 @@ gaps:
   - jaggi-2021-mercury-atmosphere
   - jakobsson-tangstad-2015-ca-mg-activities
   - janaf-4th
+  - jang-et-al-2016-cmas-feo-15-20-phase-equilibria
   - janz-1979-nsrds61-part2-molten-salt-properties
   - jayasuriya-2004-iron-mossbauer
   - jeon-2025-metal-slag-refractory-thesis
@@ -902,6 +903,7 @@ gaps:
   - fortin-2014-sulfur-saturation-natural-melts-thesis
   - georges-2000-potassium-evaporation-thesis
   - itoh-hino-banya-1998-spinel
+  - jang-et-al-2016-cmas-feo-15-20-phase-equilibria
   - jgr-p-2024-mars-sam-clay-sulfate-ega
   - jsc-a16-special-samples
   - kems-001-homma-1966
@@ -15607,6 +15609,65 @@ sources:
       error: null
       last_stage: extracted
       date: '2026-09-06'
+    commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+- source_id: jang-et-al-2016-cmas-feo-15-20-phase-equilibria
+  aliases: []
+  citation: Jang, K.; Ma, X.; Zhu, J.; Xu, H.; Wang, G.; Zhao, B. (2016). Phase Equilibria in the System
+    CaO-SiO2-Al2O3-MgO-15 and 20 wt% “FeO” with CaO/SiO2 Ratio of 1.3. ISIJ International 56(10), 1728–1737.
+  doi: 10.2355/isijinternational.ISIJINT-2016-342
+  report_number: null
+  identifier: 10.2355/isijinternational.ISIJINT-2016-342
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: unknown
+  extracts:
+  - path: data/literature/extracts/jang-et-al-2016-cmas-feo-15-20-phase-equilibria.yaml
+    review_status: draft
+    rows: 223
+    locator_status: private_path
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/jang-et-al-2016-cmas-feo-15-20-phase-equilibria/jang-et-al-2016-cmas-feo-15-20-phase-equilibria.pdf
+      present: true
+      sha256: ae28374022a690c8226a7b77a3966f08aebd9d84b963d526c2d8db934d3d7c72
+      matches_simulator: null
+    sidecar:
+      path: raw/jang-et-al-2016-cmas-feo-15-20-phase-equilibria/sidecar.yaml
+      present: true
+    text:
+      path: text/jang-et-al-2016-cmas-feo-15-20-phase-equilibria
+      exists: true
+      file_count: 36
+    tables:
+      path: tables/jang-et-al-2016-cmas-feo-15-20-phase-equilibria
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/jang-et-al-2016-cmas-feo-15-20-phase-equilibria.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/jang-et-al-2016-cmas-feo-15-20-phase-equilibria.yaml
+      present: false
+      error: null
+      last_stage: null
+      date: null
     commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
 - source_id: janz-1979-nsrds61-part2-molten-salt-properties
   aliases: []
