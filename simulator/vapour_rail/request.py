@@ -113,10 +113,9 @@ REFUSAL_CHEMICAL_POTENTIAL_CHANNEL = "refused_missing_channel_input"
 REFUSAL_HALIDE_RESERVOIR_OWNER_MISSING = "refused_halide_reservoir_owner_missing"
 REFUSAL_SULFUR_RESERVOIR_OWNER_MISSING = "refused_sulfur_reservoir_owner_missing"
 REFUSAL_CHANNEL_RUNTIME_OWNER_MISSING = "refused_channel_runtime_owner_missing"
-# b-122: a unity-gamma activity the coefficient table classifies as a lower
-# bound must not be published as PressureUpperBound. That label understates
-# volatilization. The pressure quantity is refused; the activity answer still
-# carries the lower-bound classification.
+# b-122 historical refusal code retained for older serialized diagnostics.
+# New lower-bound activity answers are pressure predictions with an explicit
+# direction flag.
 REFUSAL_ACTIVITY_LOWER_BOUND_NOT_UPPER = (
     "activity_lower_bound_not_pressure_upper_bound"
 )
@@ -1598,38 +1597,26 @@ def refusal_closure(
                 if isinstance(alpha, Mapping)
                 else ""
             )
-            # Default OOD seam: out-of-domain pressure stays PressureValue +
-            # FluxEligible (status/acquisition/certification strip authority).
-            # A diagnostic alpha upper bound remains visible but non-debiting
-            # both inside and outside the evaluator domain.
-            # b-121: OOD gamma is status-bearing and flux-driving.
-            # b-122: only an activity UPPER_BOUND stays non-debiting. A
-            # LOWER_BOUND (gamma>1 at a positive exponent, or a negative
-            # exponent reversing a gamma<=1 anchor) is refused here: P from
-            # that activity is a lower bound, and PressureUpperBound would
-            # understate volatilization.
-            if (
+            activity_is_lower_bound = (
                 source_reaction_activity is not None
                 and source_reaction_activity.verdict
                 is ActivityVerdictKind.LOWER_BOUND
-            ):
-                derivation = source_reaction_activity.derivation
-                gamma_property = ""
-                if isinstance(derivation, Mapping):
-                    raw_property = derivation.get("gamma_property")
-                    if raw_property is not None:
-                        gamma_property = str(raw_property)
-                detail = (
-                    "unity-gamma activity is a lower bound on pressure"
-                    + (f" ({gamma_property})" if gamma_property else "")
-                    + "; refusing to report it as an upper bound"
-                )
-                return _make_refusal(
-                    rule,
-                    REFUSAL_ACTIVITY_LOWER_BOUND_NOT_UPPER,
-                    detail,
-                    source_reaction_activity=source_reaction_activity,
-                )
+            )
+            # Default OOD seam: out-of-domain pressure stays PressureValue +
+            # FluxEligible (status/acquisition/certification strip authority).
+            # A diagnostic alpha upper bound remains non-debiting for point
+            # pressure channels. A separately flagged lower-pressure activity
+            # remains a prediction and uses the available alpha value.
+            # b-121: OOD gamma is status-bearing and flux-driving.
+            # b-122: only an activity UPPER_BOUND stays non-debiting. A
+            # computable LOWER_BOUND is a prediction too: for gamma>1,
+            # a_i = gamma_i*x_i means the Henrian a_i=x_i line understates
+            # activity, so with a positive pressure activity exponent
+            # p_i(x_i) <= p_i(true). x_i, a_i, and gamma_i are dimensionless;
+            # the evaluator pressure remains in Pa and the existing HKL path
+            # consumes it in SI units. At gamma_i=1 the bound is exact.
+            # A negative pressure exponent can also reverse a gamma<=1 bound;
+            # that typed lower bound is likewise usable as a prediction.
             activity_is_bound = (
                 source_reaction_activity is not None
                 and source_reaction_activity.verdict
@@ -1638,7 +1625,13 @@ def refusal_closure(
             alpha_is_diagnostic_bound = (
                 alpha_authority_status == "diagnostic_upper_bound"
             )
-            if activity_is_bound or alpha_is_diagnostic_bound:
+            if activity_is_lower_bound:
+                pressure = PressureValue(pa=float(pressure_pa))
+                flux = FluxEligible(
+                    alpha_ref=alpha_ref,
+                    reaction_id=rule.source_reaction_id,
+                )
+            elif activity_is_bound or alpha_is_diagnostic_bound:
                 if activity_is_bound:
                     bound_evidence = (
                         source_reaction_activity.evidence_ref
@@ -1709,9 +1702,10 @@ def refusal_closure(
             )
         elif alpha_authority_status == "diagnostic_upper_bound":
             extra_payload["alpha_authority_status"] = alpha_authority_status
-            extra_payload["alpha_inventory_policy"] = (
-                "diagnostic_only_no_inventory_debit"
-            )
+            if not activity_is_lower_bound:
+                extra_payload["alpha_inventory_policy"] = (
+                    "diagnostic_only_no_inventory_debit"
+                )
         if source_reaction_activity is not None:
             source_label = "catalog_activity_corrected"
             extra_payload.update(
@@ -1737,6 +1731,50 @@ def refusal_closure(
                     if source_reaction_activity.bound_direction is not None
                     else None
                 )
+                if (
+                    source_reaction_activity.verdict
+                    is ActivityVerdictKind.LOWER_BOUND
+                ):
+                    derivation = source_reaction_activity.derivation
+                    gamma_property = None
+                    gamma_value = None
+                    if isinstance(derivation, Mapping):
+                        gamma_property = derivation.get("gamma_property")
+                        gamma_value = derivation.get("gamma_anchor")
+                    gamma_text = (
+                        f", gamma={float(gamma_value):g}"
+                        if gamma_value is not None
+                        else ""
+                    )
+                    property_text = (
+                        f"{gamma_property}" if gamma_property else "Henrian"
+                    )
+                    extra_payload["pressure_bound_flag"] = {
+                        "direction": "lower",
+                        "relationship": "true_value_gte_reported",
+                        "reason": (
+                            "Henrian unity-gamma activity bound; "
+                            f"{property_text}{gamma_text}"
+                        ),
+                        "activity_component_id": (
+                            source_reaction_activity.component_id
+                        ),
+                        "authority": bool(source_reaction_activity.authority),
+                        "authority_level": (
+                            source_reaction_activity.evidence_tier
+                        ),
+                        "certified_band_K": (
+                            derivation.get("coefficient_domain_K")
+                            if isinstance(derivation, Mapping)
+                            else None
+                        ),
+                        "evidence_ref": source_reaction_activity.evidence_ref,
+                        "gamma_property": gamma_property,
+                        "gamma": gamma_value,
+                        "alpha_authority_status": (
+                            alpha_authority_status or None
+                        ),
+                    }
             elif (
                 source_reaction_activity.verdict
                 is ActivityVerdictKind.STATUS_BEARING_VALUE

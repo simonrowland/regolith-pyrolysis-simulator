@@ -57,7 +57,6 @@ from simulator.vapour_rail.catalog import (
 )
 from simulator.vapour_rail.request import (
     REFUSAL_ABSENT_SOURCE_ATOM,
-    REFUSAL_ACTIVITY_LOWER_BOUND_NOT_UPPER,
     REFUSAL_INAPPLICABLE_PREDICATE,
     REFUSAL_MISSING_OUTCOME_STATE,
     REFUSAL_NO_COMPLETE_BUNDLE_SOURCE,
@@ -1472,14 +1471,14 @@ def test_missing_activity_is_refusal_or_declared_henrian_upper_bound() -> None:
         ("Mn", "MnO", "MnO", 0.5, {"MnO": 0.60, "SiO2": 0.40}),
     ),
 )
-def test_gamma_above_unity_henrian_bound_is_not_a_pressure_upper_bound(
+def test_gamma_above_unity_henrian_bound_is_reported_as_flagged_lower_pressure(
     species_id: str,
     parent_oxide: str,
     component_id: str,
     o2_stoichiometry: float,
     inventory: dict[str, float],
 ) -> None:
-    """b-122: gamma>1 makes a=X a lower bound. Do not label P(a=X) UpperBound.
+    """b-1393: gamma>1 makes P(a=X) a flagged, flux-driving lower bound.
 
     Sossi & Fegley 2018 Table 2 anchors are gamma_CrO1.5=31.1, gamma_TiO2=1.60,
     gamma_MnO=1.90. With a positive activity exponent, P(a=X) understates the
@@ -1505,14 +1504,15 @@ def test_gamma_above_unity_henrian_bound_is_not_a_pressure_upper_bound(
     catalog = compile_vapour_rail_catalog(
         payload, u0_manifest=_u0_stub(species_id)
     )
-    answer = catalog.resolve_batch(
+    batch = catalog.resolve_batch(
         {"process.cleaned_melt": inventory},
         VapourResolveState(
             temperature_K=1800.0,
             source_reaction_fO2_bar=1.0e-8,
         ),
-        flux_activation_context=_pre_rg_activation_context(),
-    ).channel(species_id)
+        flux_activation_context=_pre_rg_activation_context(species_id),
+    )
+    answer = batch.channel(species_id)
 
     activity = answer.source_reaction_activity
     assert activity is not None
@@ -1521,19 +1521,35 @@ def test_gamma_above_unity_henrian_bound_is_not_a_pressure_upper_bound(
     assert activity.bound_direction.value == "lower"
     assert activity.derivation["gamma_property"] == "gamma>1"
     assert activity.derivation["gamma_anchor"] > 1.0
-    # The pressure channel must not publish that lower bound as an upper bound.
+    # Publish the computable bound as a pressure prediction and permit its
+    # implied HKL flux; preserve the pressure direction/reason on the answer.
     assert not isinstance(answer.pressure, PressureUpperBound)
     assert not isinstance(answer.flux, FluxDiagnosticUpperBound)
-    assert isinstance(answer.pressure, PressureRefusal)
-    assert isinstance(answer.flux, FluxRefusal)
-    assert answer.pressure.code == REFUSAL_ACTIVITY_LOWER_BOUND_NOT_UPPER
-    assert answer.refusal_code == answer.pressure.code
-    assert not answer.is_flux_active
+    assert isinstance(answer.pressure, PressureValue)
+    assert answer.pressure.pa > 0.0
+    assert isinstance(answer.flux, FluxEligible)
+    assert answer.is_flux_active
+    assert not answer.is_refused
     rendered = serialize_vapour_answer(answer)
-    assert rendered["pressure"]["kind"] == "refusal"
-    assert rendered["pressure"].get("pa") is None
+    assert rendered["pressure"]["kind"] == "value"
+    assert rendered["pressure"]["pa"] == pytest.approx(answer.pressure.pa)
     assert rendered["source_reaction_activity"]["verdict"] == "LowerBound"
     assert rendered["source_reaction_activity"]["bound_direction"] == "lower"
+    pressure_flag = rendered["extra"]["pressure_bound_flag"]
+    assert pressure_flag["direction"] == "lower"
+    assert pressure_flag["relationship"] == "true_value_gte_reported"
+    assert pressure_flag["activity_component_id"] == component_id
+    assert pressure_flag["authority"] is False
+    assert pressure_flag["authority_level"] == activity.evidence_tier
+    assert pressure_flag["certified_band_K"] == activity.derivation[
+        "coefficient_domain_K"
+    ]
+    assert pressure_flag["gamma_property"] == "gamma>1"
+    assert pressure_flag["gamma"] == pytest.approx(
+        activity.derivation["gamma_anchor"]
+    )
+    assert "Henrian" in pressure_flag["reason"]
+    assert "gamma>1" in pressure_flag["reason"]
 
 
 def test_out_of_domain_gamma_status_stays_numeric_and_flux_driving() -> None:
