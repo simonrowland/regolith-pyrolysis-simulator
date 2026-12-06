@@ -26731,6 +26731,66 @@ sources:
       last_stage: decoded
       date: '2026-09-06'
     commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+- source_id: ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13
+  aliases: []
+  citation: X. Ma, G. Wang, S. Wu, J. Zhu, and B. Zhao (2015), “Phase Equilibria in the CaO–SiO2–Al2O3–MgO
+    System with CaO/SiO2 Ratio of 1.3 Relevant to Iron Blast Furnace Slags,” ISIJ International 55(11),
+    2310–2317.
+  doi: 10.2355/isijinternational.ISIJINT-2015-263
+  report_number: null
+  identifier: 10.2355/isijinternational.ISIJINT-2015-263
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: unknown
+  extracts:
+  - path: data/literature/extracts/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.yaml
+    review_status: draft
+    rows: 216
+    locator_status: private_path
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.pdf
+      present: true
+      sha256: d311742f32682bf2cec73b9d9ee7acd35115a53718e615e962e7540702831ac2
+      matches_simulator: null
+    sidecar:
+      path: raw/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/sidecar.yaml
+      present: true
+    text:
+      path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13
+      exists: true
+      file_count: 34
+    tables:
+      path: tables/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.yaml
+      present: false
+      error: null
+      last_stage: null
+      date: null
+    commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
 - source_id: majzlan-2021-magnesium-silicate-glass-cp
   aliases: []
   citation: Majzlan, J., Tangeman, J. A. & Dachs, E. (2021). Heat capacity, entropy, configurational entropy,
@@ -33050,6 +33110,66 @@ sources:
       matches_simulator: null
     ledger:
       path: ledger/pretorius-muan-1992-chromium-oxide-activities.yaml
+      present: false
+      error: null
+      last_stage: null
+      date: null
+    commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+- source_id: prikusuma-et-al-2024-cmas-ferronickel-equilibria
+  aliases: []
+  citation: N. K. P. Prikusuma, M. G. Algifari, R. A. Harahap, Z. Zulhan, and T. Hidayat (2024), "Phase
+    Equilibria Study of the MgO–CaO–SiO2 Slag System with Ferronickel Alloy, Solid Carbon, and Al2O3 Additions,"
+    Processes 12(9), 1946.
+  doi: 10.3390/pr12091946
+  report_number: null
+  identifier: 10.3390/pr12091946
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: unknown
+  extracts:
+  - path: data/literature/extracts/prikusuma-et-al-2024-cmas-ferronickel-equilibria.yaml
+    review_status: draft
+    rows: 57
+    locator_status: private_path
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/prikusuma-et-al-2024-cmas-ferronickel-equilibria/prikusuma-et-al-2024-cmas-ferronickel-equilibria.pdf
+      present: true
+      sha256: a5376c75bd85c1e4f21ff19520d5407083b46161d10161d0e1739b144be3b594
+      matches_simulator: null
+    sidecar:
+      path: raw/prikusuma-et-al-2024-cmas-ferronickel-equilibria/sidecar.yaml
+      present: true
+    text:
+      path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria
+      exists: true
+      file_count: 35
+    tables:
+      path: tables/prikusuma-et-al-2024-cmas-ferronickel-equilibria
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/prikusuma-et-al-2024-cmas-ferronickel-equilibria.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/prikusuma-et-al-2024-cmas-ferronickel-equilibria.yaml
       present: false
       error: null
       last_stage: null
@@ -45723,6 +45843,65 @@ sources:
       matches_simulator: null
     ledger:
       path: ledger/sumita-1982-optical-basicity-fe-redox.yaml
+      present: false
+      error: null
+      last_stage: null
+      date: null
+    commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+- source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  aliases: []
+  citation: L. Sun, J. Shi, J. Qiu, B. Zhang, and M. Jiang (2017), “Phase Equilibrium in the 30% Al2O3
+    Plane of the Quaternary CaO–SiO2–MgO–Al2O3 System,” MS&T17, 1258–1265.
+  doi: 10.7449/2017/mst_2017_1258_1265
+  report_number: null
+  identifier: 10.7449/2017/mst_2017_1258_1265
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: unknown
+  extracts:
+  - path: data/literature/extracts/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium.yaml
+    review_status: draft
+    rows: 7
+    locator_status: private_path
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium.pdf
+      present: true
+      sha256: dea1103c06930e437db6df7b5bd8899b2a0b140ee0611cc0b14c9ed818b30be4
+      matches_simulator: null
+    sidecar:
+      path: raw/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/sidecar.yaml
+      present: true
+    text:
+      path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+      exists: true
+      file_count: 15
+    tables:
+      path: tables/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium.yaml
       present: false
       error: null
       last_stage: null
