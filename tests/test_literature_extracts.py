@@ -16593,3 +16593,136 @@ def test_kroger_fingas_1935_alkali_silicate_equilibria_method_and_temperatures()
             assert condition.state.is_value
             assert condition.locator is not None
             assert condition.locator.table is not None
+
+
+@pytest.mark.parametrize(
+    "source_id",
+    [
+        "gaillard-2003-hydrous-silicic-melt-activity",
+        "mathieu-2009-sodium-solubility-thesis",
+        "sato-1976-lunar-fo2-apollo-17",
+    ],
+)
+def test_t2054_composition_conditions_migrate_in_isolation(source_id: str) -> None:
+    """Carry each changed composition condition, locator, and temperature."""
+    from simulator.battery.records import INITIAL_CHARGE_ONLY_PROXY_FLAG
+
+    source_path = EXTRACTS / f"{source_id}.yaml"
+    document = yaml.safe_load(source_path.read_text(encoding="utf-8"))
+    migrator = battery_factories.migrate_one_extract(
+        REPO_ROOT, source_path, index=None, aliases={}
+    )
+    migrator.finalize()
+    assert migrator.result.validation is not None
+    assert migrator.result.validation.hard_issues == ()
+
+    migrated_rows = migrator.result.observations
+    checked_points = 0
+    for species in document["species"].values():
+        for source_row in species.get("observations", []):
+            values = source_row.get("values") or {}
+            points = values.get("series") or [{}]
+            base_conditions = dict(source_row.get("point_conditions") or {})
+            base_conditions.update(values.get("point_conditions") or {})
+            expected_compositions = []
+            for point in points:
+                conditions = dict(base_conditions)
+                conditions.update(point.get("point_conditions") or {})
+                expected_compositions.append(conditions.get("composition"))
+            if not any(condition is not None for condition in expected_compositions):
+                continue
+
+            base_id = f"{source_id}::{source_row['observation_id']}"
+            migrated_ids = [
+                key
+                for key in migrated_rows
+                if key == base_id or key.startswith(f"{base_id}::")
+            ]
+            assert len(migrated_ids) == len(points), source_row["observation_id"]
+            descendants = [migrated_rows[key] for key in migrated_ids]
+
+            def source_signature(condition: dict | None) -> tuple | None:
+                if condition is None:
+                    return None
+                locator = condition.get("locator") or {}
+                return (
+                    condition["state"]["tag"],
+                    locator.get("page", locator.get("pdf_page")),
+                    locator.get("table"),
+                    locator.get("note"),
+                )
+
+            def migrated_signature(condition) -> tuple | None:
+                if condition is None:
+                    return None
+                locator = condition.locator
+                return (
+                    condition.state.tag.value,
+                    locator.page if locator is not None else None,
+                    locator.table if locator is not None else None,
+                    locator.note if locator is not None else None,
+                )
+
+            actual_conditions = [
+                (row.point_conditions or {}).get("composition")
+                for row in descendants
+            ]
+            assert Counter(map(source_signature, expected_compositions)) == Counter(
+                map(migrated_signature, actual_conditions)
+            ), source_row["observation_id"]
+            for row, condition in zip(descendants, actual_conditions):
+                assert condition is not None and condition.locator is not None
+                assert row.identity.composition is not None
+                assert row.identity.composition.tag.value == condition.state.tag.value
+                if condition.state.is_value:
+                    assert condition.state.value == row.identity.composition.value
+                if values.get("composition_role") == INITIAL_CHARGE_ONLY_PROXY_FLAG:
+                    assert row.identity.composition.is_value
+                    assert (
+                        row.identity.composition.value.proxy_flag
+                        == INITIAL_CHARGE_ONLY_PROXY_FLAG
+                    )
+
+            temperatures = [point.get("T_C") for point in points]
+            has_temperature = values.get("T_C") is not None or (
+                bool(values.get("series"))
+                and all(temperature is not None for temperature in temperatures)
+            )
+            if has_temperature:
+                assert all(row.identity.temperature_K.is_value for row in descendants)
+            checked_points += len(descendants)
+
+    assert checked_points > 0
+
+
+def test_t2054_preferring_measured_composition_breaks_point_condition_census(
+    monkeypatch,
+) -> None:
+    """The real migration guard rejects the old measured-map precedence."""
+    from simulator.battery.records import INITIAL_CHARGE_ONLY_PROXY_FLAG
+
+    original = battery_migrate._initial_charge_only_composition_proxy
+
+    def prefer_printed_map(identity, point_conditions, notices, **kwargs):
+        if (
+            kwargs.get("role") == INITIAL_CHARGE_ONLY_PROXY_FLAG
+            and point_conditions is not None
+            and "composition" in point_conditions
+            and "printed_composition" in point_conditions
+        ):
+            point_conditions = {
+                key: value
+                for key, value in point_conditions.items()
+                if key != "composition"
+            }
+        return original(identity, point_conditions, notices, **kwargs)
+
+    monkeypatch.setattr(
+        battery_migrate, "_initial_charge_only_composition_proxy", prefer_printed_map
+    )
+    with pytest.raises(
+        AssertionError, match="gaillard_2003_table4_run3_a_feo"
+    ):
+        test_t2054_composition_conditions_migrate_in_isolation(
+            "gaillard-2003-hydrous-silicic-melt-activity"
+        )
