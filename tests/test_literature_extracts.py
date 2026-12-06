@@ -10951,6 +10951,67 @@ def test_html_cell_expands_rowspan_and_colspan(tmp_path: Path):
     assert failures == []
 
 
+def test_html_cell_cache_reparses_source_rewritten_during_fidelity_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """A later pin uses the rewritten artifact's grid, not the first grid."""
+    relative = "text/replaced-table.md"
+    artifact = tmp_path / relative
+    artifact.parent.mkdir(parents=True)
+    original_text = (
+        "<table><tr><td>0.24</td><td>0.99</td></tr></table>"
+    )
+    rewritten_text = (
+        "<table><tr><td>0.24</td><td>0.250</td></tr></table>"
+    )
+    artifact.write_text(original_text, encoding="utf-8")
+
+    doc = _minimal_extract()
+    _strip_scored_conditions(doc)
+    doc["review_status"] = "reviewed"
+    observations = doc["species"]["Fe"]["observations"]
+    later = copy.deepcopy(observations[0])
+    later["observation_id"] = "fe_alpha_2"
+    later["values"] = {"alpha": 0.25}
+    observations[0]["values"] = {"alpha": 0.24}
+    observations.append(later)
+
+    def pin(observation_id: str, value: float, column: int) -> dict:
+        return {
+            "path": (
+                f"species.Fe.observations[{observation_id}].values.alpha"
+            ),
+            "value": value,
+            "reviewed_by": "independent fixture reviewer",
+            "reviewed_on": "2026-12-06",
+            "locator": {
+                "source_path": relative,
+                "page": 1,
+                "table_row": 1,
+                "table_column": column,
+            },
+        }
+
+    doc["fidelity_samples"] = [
+        pin("fe_alpha_1", 0.24, 1),
+        pin("fe_alpha_2", 0.25, 2),
+    ]
+    parsed_tables: list[str] = []
+    original_parse = vle.parse_table_html
+
+    def parse_then_rewrite(table_html: str):
+        parsed_tables.append(table_html)
+        grid = original_parse(table_html)
+        if len(parsed_tables) == 1:
+            artifact.write_text(rewritten_text, encoding="utf-8")
+        return grid
+
+    monkeypatch.setattr(vle, "parse_table_html", parse_then_rewrite)
+
+    assert vle.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+    assert parsed_tables == [original_text, rewritten_text]
+
+
 def test_html_cell_address_is_a_typed_refusal(tmp_path: Path):
     """An address that does not select one cell refuses, including when the
     digits sit in the file.
