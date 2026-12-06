@@ -1843,7 +1843,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-001
@@ -2392,7 +2397,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-001
@@ -2941,7 +2951,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-001
@@ -3793,7 +3808,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-002
@@ -4089,7 +4109,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-002
@@ -4387,7 +4412,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-002
@@ -5362,7 +5392,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-003
@@ -5815,7 +5850,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-003
@@ -6270,7 +6310,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-003
@@ -7578,7 +7623,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-004
@@ -8043,7 +8093,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-004
@@ -8510,7 +8565,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-004
@@ -9863,7 +9923,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-005
@@ -10414,7 +10479,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-005
@@ -10963,7 +11033,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-005
@@ -12205,7 +12280,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-006
@@ -12750,7 +12830,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-006
@@ -13293,7 +13378,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-006
@@ -14535,7 +14625,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-007
@@ -15080,7 +15175,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-007
@@ -15623,7 +15723,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-007
@@ -16849,7 +16954,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-008
@@ -17394,7 +17504,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-008
@@ -17937,7 +18052,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Rb; transition_K=312.650; |T-Ttrans|=12.650 K; within 25 K
+    origin: Rb-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Rb-008

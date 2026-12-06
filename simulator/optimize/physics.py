@@ -159,6 +159,8 @@ class GateMargin:
 
     def __post_init__(self) -> None:
         status_payload = _plain_payload(self.status_payload)
+        if self.gate == "coating":
+            status_payload = _normalize_coating_status_payload(status_payload)
         object.__setattr__(
             self,
             "status_payload",
@@ -4412,6 +4414,140 @@ def _coating_authority_flags(authority: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+_COATING_AUTHORITY_KEY = "sticking_alpha_authority"
+_COATING_FLAGS_KEY = "coating_authority_flags"
+
+
+def _coating_values_equal(left: Any, right: Any) -> bool:
+    """Compare coating values recursively without Python's numeric type coercion.
+
+    Python's ``==`` considers values such as ``1``, ``1.0``, and ``True``
+    equal, including when they appear inside nested mappings or sequences.
+
+    Mapping keys are indexed once so value comparisons stay O(n). Python dicts
+    cannot contain keys that compare equal but have different types (such as
+    ``1`` and ``True``), so the indexed key type detects those collisions.
+    Recursively comparing the stored key also catches type differences inside
+    composite keys.
+    """
+
+    if left is right:
+        return True
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, Mapping):
+        if len(left) != len(right):
+            return False
+        right_key_type: dict[Any, type] = {}
+        right_keys: dict[Any, Any] = {}
+        for right_key, _ in right.items():
+            right_key_type[right_key] = type(right_key)
+            right_keys[right_key] = right_key
+        if len(right_key_type) != len(right):
+            return False
+        for left_key in left:
+            if (
+                left_key not in right_key_type
+                or right_key_type[left_key] is not type(left_key)
+            ):
+                return False
+            right_key = right_keys[left_key]
+            if not _coating_values_equal(left_key, right_key):
+                return False
+            if not _coating_values_equal(left[left_key], right[left_key]):
+                return False
+        return True
+    if isinstance(left, (list, tuple)):
+        return len(left) == len(right) and all(
+            _coating_values_equal(left_item, right_item)
+            for left_item, right_item in zip(left, right)
+        )
+    if isinstance(left, float) and math.isnan(left):
+        return math.isnan(right)
+    return left == right
+
+
+def _normalize_coating_status_payload(
+    status_payload: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Lift the run-constant authority maps out of repeated coating records."""
+
+    payload = dict(status_payload)
+    record_fields = ("coating_warning_flags", "coating_violation_reasons")
+    records = [
+        record
+        for field_name in record_fields
+        for record in (
+            payload.get(field_name)
+            if isinstance(payload.get(field_name), (tuple, list))
+            else ()
+        )
+        if isinstance(record, Mapping)
+    ]
+    authority = payload.get(_COATING_AUTHORITY_KEY)
+    if not isinstance(authority, Mapping):
+        authority = next(
+            (
+                record.get("authority")
+                for record in records
+                if isinstance(record.get("authority"), Mapping)
+            ),
+            None,
+        )
+    flags = payload.get(_COATING_FLAGS_KEY)
+    if not isinstance(flags, Mapping):
+        flags = next(
+            (
+                record.get("flags")
+                for record in records
+                if isinstance(record.get("flags"), Mapping)
+            ),
+            None,
+        )
+    if isinstance(authority, Mapping):
+        payload[_COATING_AUTHORITY_KEY] = authority
+        if not isinstance(flags, Mapping):
+            flags = _coating_authority_flags(authority)
+    if isinstance(flags, Mapping):
+        payload[_COATING_FLAGS_KEY] = flags
+
+    for field_name in record_fields:
+        raw_records = payload.get(field_name)
+        if not isinstance(raw_records, (tuple, list)):
+            continue
+        normalized: list[Any] = []
+        for raw_record in raw_records:
+            if not isinstance(raw_record, Mapping):
+                normalized.append(raw_record)
+                continue
+            record = dict(raw_record)
+            record_authority = record.get("authority")
+            if (
+                isinstance(authority, Mapping)
+                and isinstance(record_authority, Mapping)
+                and (
+                    record_authority is authority
+                    or _coating_values_equal(record_authority, authority)
+                )
+            ):
+                record.pop("authority")
+            record_flags = record.get("flags")
+            if (
+                isinstance(flags, Mapping)
+                and isinstance(record_flags, Mapping)
+                and (
+                    record_flags is flags
+                    or _coating_values_equal(record_flags, flags)
+                )
+            ):
+                record.pop("flags")
+            normalized.append(record)
+        payload[field_name] = (
+            tuple(normalized) if isinstance(raw_records, tuple) else normalized
+        )
+    return payload
+
+
 def _coating_reason_record(
     reason: str,
     *,
@@ -4427,6 +4563,58 @@ def _coating_reason_record(
         "authority": authority,
         "flags": authority_flags,
     }
+
+
+def _coating_explicit_reason_record(
+    record: Mapping[str, Any],
+    authority: Mapping[str, Any],
+    *,
+    shared_authority: Mapping[str, Any],
+    authority_flags: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Keep supplied maps while reusing the shared authority and flags."""
+
+    result = {
+        key: (
+            value
+            if key in {"authority", "flags"} and isinstance(value, MappingABC)
+            else _plain_value(value)
+        )
+        for key, value in record.items()
+    }
+    if result.get("authority") is authority:
+        result["authority"] = shared_authority
+    result.setdefault("authority", shared_authority)
+    result.setdefault("flags", authority_flags)
+    return result
+
+
+def _coating_record_identity(record: Mapping[str, Any]) -> str:
+    internal_keys = {
+        "authority",
+        "flags",
+    }
+    visible = {
+        key: value for key, value in record.items() if key not in internal_keys
+    }
+    return repr(_plain_value(visible))
+
+
+def _coating_record_maps_equal(
+    left: Mapping[str, Any],
+    right: Mapping[str, Any],
+) -> bool:
+    left_authority = left.get("authority")
+    right_authority = right.get("authority")
+    if left_authority is not right_authority and not _coating_values_equal(
+        left_authority,
+        right_authority,
+    ):
+        return False
+
+    left_flags = left.get("flags")
+    right_flags = right.get("flags")
+    return left_flags is right_flags or _coating_values_equal(left_flags, right_flags)
 
 
 def _priced_upstream_deposit_kg(
@@ -4606,19 +4794,14 @@ def _coating_from_upstream_deposit_fraction_report(
 
     for explicit in report.get("coating_violation_reasons", ()):
         if isinstance(explicit, Mapping):
-            reason = {
-                key: (
-                    value
-                    if key in {"authority", "flags"} and type(value) is dict
-                    else _plain_value(value)
+            violation_reasons.append(
+                _coating_explicit_reason_record(
+                    explicit,
+                    authority,
+                    shared_authority=shared_authority,
+                    authority_flags=shared_authority_flags,
                 )
-                for key, value in explicit.items()
-            }
-            if reason.get("authority") is authority:
-                reason["authority"] = shared_authority
-            reason.setdefault("authority", shared_authority)
-            reason.setdefault("flags", shared_authority_flags)
-            violation_reasons.append(reason)
+            )
 
     if priced_certain_kg > limit_kg:
         reason_payload = {
@@ -4884,7 +5067,11 @@ def _coating_fraction_payload(
     public_report = {
         key: value
         for key, value in report.items()
-        if key != _WALL_SUPPLY_WINDOW_REPORT_KEY
+        if key not in {
+            _WALL_SUPPLY_WINDOW_REPORT_KEY,
+            "coating_violation_reasons",
+            "coating_warning_flags",
+        }
     }
     payload = {
         # GateMargin.__post_init__ converts the complete payload to plain
@@ -5108,30 +5295,17 @@ def _coating_missing_refused_flux_bounds(
 def _unique_coating_records(
     records: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    from simulator.optimize.results_store import _jsonable
-
     unique: list[dict[str, Any]] = []
-    seen: set[tuple[Any, ...]] = set()
+    by_visible_identity: dict[str, list[dict[str, Any]]] = {}
     for record in records:
-        fields: list[tuple[str, Any]] = []
-        for raw_key, value in record.items():
-            key = str(raw_key)
-            if key in {"authority", "flags"}:
-                value_key = ("shared", id(value))
-            elif value is None or type(value) in (str, int, bool):
-                value_key = (type(value), value)
-            elif type(value) is float:
-                value_key = (float, value.hex())
-            else:
-                # Only the large shared trees above use identity. Other nested
-                # reason details are small values; use the store's conversion
-                # so the dedupe key matches what can be persisted.
-                value_key = ("payload", canonical_json_dumps(_jsonable(value)))
-            fields.append((key, value_key))
-        key = tuple(sorted(fields, key=lambda item: item[0]))
-        if key in seen:
+        key = _coating_record_identity(record)
+        candidates = by_visible_identity.setdefault(key, [])
+        if any(
+            _coating_record_maps_equal(record, candidate)
+            for candidate in candidates
+        ):
             continue
-        seen.add(key)
+        candidates.append(record)
         unique.append(record)
     return unique
 
@@ -5376,19 +5550,14 @@ def _coating_violation_reasons(
         )
     for explicit in explicit_reasons if isinstance(explicit_reasons, (tuple, list)) else ():
         if isinstance(explicit, Mapping):
-            record = {
-                key: (
-                    value
-                    if key in {"authority", "flags"} and type(value) is dict
-                    else _plain_value(value)
+            reasons.append(
+                _coating_explicit_reason_record(
+                    explicit,
+                    authority,
+                    shared_authority=shared_authority,
+                    authority_flags=shared_authority_flags,
                 )
-                for key, value in explicit.items()
-            }
-            if record.get("authority") is authority:
-                record["authority"] = shared_authority
-            record.setdefault("authority", shared_authority)
-            record.setdefault("flags", shared_authority_flags)
-            reasons.append(record)
+            )
     return _unique_coating_records(reasons)
 
 
@@ -5539,10 +5708,11 @@ def _plain_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     """Copy margin payloads while preserving shared coating record trees.
 
     Warning and violation authority/flags are plain dicts shared by alias for
-    size and worker serialization. Consumers must treat those trees as
-    read-only; the result and web readers only inspect them.
+    size and worker serialization. Other mappings use a memo so repeated
+    references stay shared after conversion to plain containers.
     """
     copied: dict[str, Any] = {}
+    memo: dict[int, Any] = {}
     for key, value in payload.items():
         if key in {"coating_warning_flags", "coating_violation_reasons"} and isinstance(
             value, (list, tuple)
@@ -5550,47 +5720,42 @@ def _plain_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
             copied_records: list[Any] = []
             for record in value:
                 if not isinstance(record, MappingABC):
-                    copied_records.append(_plain_value(record))
+                    copied_records.append(_plain_value(record, memo))
                     continue
                 copied_record: dict[str, Any] = {}
                 for record_key, record_value in record.items():
-                    # Keep these references plain for worker pickling and Flask
-                    # JSON; readers follow the read-only contract.
                     if record_key in {"authority", "flags"} and type(record_value) is dict:
-                        copied_record[record_key] = record_value
+                        memo.setdefault(id(record_value), record_value)
+                        copied_record[record_key] = memo[id(record_value)]
                     else:
-                        copied_record[record_key] = _plain_value(record_value)
+                        copied_record[record_key] = _plain_value(
+                            record_value, memo
+                        )
                 copied_records.append(copied_record)
             copied[key] = copied_records
         else:
-            copied[key] = _plain_value(value)
+            copied[key] = _plain_value(value, memo)
     return copied
 
 
-def _plain_value(value: Any) -> Any:
-    value_type = type(value)
-    if value_type is dict:
-        return {
-            key: _plain_value(item)
-            for key, item in value.items()
-        }
-    if value_type is tuple:
-        return tuple(_plain_value(item) for item in value)
-    if value_type is list:
-        return [_plain_value(item) for item in value]
-    if value_type in (str, int, float, bool, type(None), set, frozenset):
-        return value
-    # Preserve support for custom mappings and sequence subclasses without
-    # sending every built-in value through typing/ABC instance checks.
+def _plain_value(value: Any, memo: dict[int, Any] | None = None) -> Any:
+    if memo is None:
+        memo = {}
     if isinstance(value, MappingABC):
-        return {
-            key: _plain_value(item)
+        identity = id(value)
+        if identity in memo:
+            return memo[identity]
+        result: dict[Any, Any] = {}
+        memo[identity] = result
+        result.update(
+            (key, _plain_value(item, memo))
             for key, item in value.items()
-        }
+        )
+        return result
     if isinstance(value, tuple):
-        return tuple(_plain_value(item) for item in value)
+        return tuple(_plain_value(item, memo) for item in value)
     if isinstance(value, list):
-        return [_plain_value(item) for item in value]
+        return [_plain_value(item, memo) for item in value]
     return value
 
 

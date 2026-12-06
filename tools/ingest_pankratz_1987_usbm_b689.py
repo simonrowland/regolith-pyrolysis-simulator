@@ -10,6 +10,7 @@ from pathlib import Path
 
 import yaml
 
+from tools.compilation_harvest_io import _serialize_access_status
 from tools.harvest_atct_compilation import feedstock_coverage
 from tools.ingest_pankratz_1984_usbm_b677 import TableParser, parse_note_block, sha256
 from simulator.corpus_paths import regolith_corpus_root
@@ -181,10 +182,6 @@ def _manifest_entries(records, source, source_sha256):
 
 def _advance_access_status_date(access, date):
     access["updated"] = max(access.get("updated", ""), date)
-
-
-def _serialize_access_status(access):
-    return yaml.safe_dump(access, sort_keys=False, allow_unicode=True, width=120)
 
 
 def _b689_source_inputs(

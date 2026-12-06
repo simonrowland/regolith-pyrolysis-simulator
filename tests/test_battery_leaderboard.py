@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 import simulator.battery.leaderboard as leaderboard_module
-from simulator.battery.enums import MetricOperation, NoticeKind
+from simulator.battery.enums import MetricOperation, NoticeKind, ResidualStatus
 from simulator.battery.score import _median_rms_from_float64, compute_metric
 
 
@@ -86,6 +86,13 @@ def _write_archive(path: Path, rows: list[dict[str, object]]) -> None:
     )
     with tarfile.open(path, "w:gz") as archive:
         archive.add(residuals, arcname="data/battery/residuals.jsonl")
+
+
+def test_definitional_exclusion_is_not_a_leaderboard_refusal() -> None:
+    assert leaderboard_module._is_refused_row({"status": ResidualStatus.REFUSED.value})
+    assert not leaderboard_module._is_refused_row(
+        {"status": ResidualStatus.EXCLUDED.value}
+    )
 
 
 def _hero_report() -> dict[str, object]:

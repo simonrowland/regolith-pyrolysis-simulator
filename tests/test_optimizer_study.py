@@ -2035,6 +2035,78 @@ def _sso2_objective_profile(profile_id: str) -> dict[str, Any]:
     }
 
 
+def test_study_record_and_journal_bound_large_shared_coating_authority(
+    tmp_path: Path,
+) -> None:
+    from optimizer_fixtures import large_coating_margin
+    from simulator.optimize.sso2_evidence import _gate_margin_payload
+
+    metric = "sso2_pn2_fe_drain_silica"
+    margin = large_coating_margin(200)
+    authority = margin.status_payload["sticking_alpha_authority"]
+    candidate = Candidate("large-coating-candidate", RecipePatch({}))
+    objectives = ObjectiveVector(
+        (ObjectiveValue(metric, "maximize", 0.0, "score_0_1"),),
+        evidence={metric: _gate_margin_payload(margin)},
+    )
+    scored = ScoredResult(
+        candidate_id=candidate.id,
+        eval_spec=None,
+        cache_key="large-coating-cache-key",
+        feasible=False,
+        failure_category=FailureCategory.INFEASIBLE_RECIPE,
+        objectives=objectives,
+        feasibility_margins={"coating": margin},
+        failing_gates=("coating",),
+    )
+    record = study._to_record(candidate, scored, cache_hit=False)
+    record_payload = study._record_payload(record, RecipeSchema(), PROFILE)
+    record_bytes = len(study._json_dump_value(record_payload).encode("utf-8"))
+    authority_bytes = len(json.dumps(
+        authority, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8"))
+    record_count = 400
+    one_payload_bound = 2 * authority_bytes + record_count * 1024
+    assert record_bytes < one_payload_bound
+
+    store = ResultStore(tmp_path / "journal-cache.sqlite")
+    event_path = tmp_path / "study.events.jsonl"
+    events = study._LockedLineWriter(event_path, "w", store)
+    strategy_state = study._LockedLineWriter(
+        tmp_path / "strategy_state.jsonl", "w", store
+    )
+    events.initialize()
+    journal = study._StudyJournalWriter(
+        events,
+        strategy_state,
+        schema=RecipeSchema(),
+        strategy_name="random",
+    )
+    journal.write_tell(
+        batch_seq=0,
+        ask_seq=0,
+        candidate=candidate,
+        scored=scored,
+        source_scored=scored,
+        cache_hit=False,
+    )
+    event_text = event_path.read_text(encoding="utf-8")
+    event = json.loads(event_text)
+    serialized_payloads = (
+        event["objectives"],
+        event["feasibility_margins"],
+        event["scored_result"]["objectives"],
+        event["scored_result"]["feasibility_margins"],
+    )
+    assert all(
+        len(study._json_dump_value(payload).encode("utf-8")) < one_payload_bound
+        for payload in serialized_payloads
+    )
+    assert len(event_text.encode("utf-8")) < (
+        4 * authority_bytes + 4 * record_count * 1024
+    )
+
+
 def test_sso2_objective_evidence_projects_reader_failure_without_field_collision(tmp_path) -> None:
     metric = "sso2_pn2_fe_drain_silica"
     profile = _sso2_objective_profile("sso2-study-test")

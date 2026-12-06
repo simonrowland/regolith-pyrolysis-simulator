@@ -369,10 +369,50 @@ observations:
         equation: '20'
         note: Calculated sodium-vapor pressure; not total experimental pressure.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:inoue-suito-1982-na-silicate-sulfur-partitions
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '1.32'
+        locator:
+          page: 8
+          equation: '20'
+          note: Calculated sodium-vapor pressure; not total experimental pressure.; printed_cell=1.32
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '1.32'
+              locator:
+                page: 8
+                equation: '20'
+                note: Calculated sodium-vapor pressure; not total experimental pressure.; printed_cell=1.32
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 8
+                equation: '20'
+                note: Calculated sodium-vapor pressure; not total experimental pressure.; printed_cell=1.32
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 8
+          equation: '20'
+          note: Calculated sodium-vapor pressure; not total experimental pressure.; printed_cell=1.32
     output_unit: Pa
     references: []
   provenance:
@@ -516,10 +556,50 @@ observations:
         equation: '20'
         note: Calculated sodium-vapor pressure; not total experimental pressure.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:inoue-suito-1982-na-silicate-sulfur-partitions
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '2.65'
+        locator:
+          page: 8
+          equation: '20'
+          note: Calculated sodium-vapor pressure; not total experimental pressure.; printed_cell=2.65
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '2.65'
+              locator:
+                page: 8
+                equation: '20'
+                note: Calculated sodium-vapor pressure; not total experimental pressure.; printed_cell=2.65
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 8
+                equation: '20'
+                note: Calculated sodium-vapor pressure; not total experimental pressure.; printed_cell=2.65
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 8
+          equation: '20'
+          note: Calculated sodium-vapor pressure; not total experimental pressure.; printed_cell=2.65
     output_unit: Pa
     references: []
   provenance:

@@ -1044,6 +1044,197 @@ def test_objective_evidence_json_stringifies_none_and_nonfinite_values(tmp_path)
     assert loaded.objectives.evidence[metric]["score_components"] == score_components
 
 
+def test_store_rejects_json_column_over_limit_before_sqlite_insert(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    import simulator.optimize.results_store as results_store
+
+    spec = _base_spec(profile_id="oversized-objective-evidence")
+    metric = "oxygen_kg"
+    objectives = ObjectiveVector(
+        (ObjectiveValue(metric, "maximize", 1.0, "kg"),),
+        evidence={metric: {"detail": "x" * 20_000}},
+    )
+    scored = _scored(spec, objectives=objectives)
+    store = ResultStore(
+        tmp_path / "results.sqlite",
+        current_code_version=spec.code_version,
+        current_data_digests=spec.data_digests,
+    )
+    monkeypatch.setattr(
+        results_store,
+        "_result_column_limit_bytes",
+        lambda _conn: 10_000,
+    )
+
+    with pytest.raises(ResultStoreWriteRejected) as exc_info:
+        store.store(spec, scored, created_at="2026-07-06T00:00:00Z")
+
+    reasons = " ".join(exc_info.value.reasons)
+    assert "result_column_payload_too_large" in reasons
+    assert "column=objectives" in reasons
+    assert "size_bytes=" in reasons
+    assert store.lookup(spec) is None
+
+
+def test_coating_margin_with_shared_authority_round_trips_full_status_payload(
+    tmp_path,
+) -> None:
+    import json
+    import math
+
+    from optimizer_fixtures import large_coating_margin
+    from simulator.optimize.sso2_evidence import _gate_margin_payload
+
+    metric = "sso2_pn2_fe_drain_silica"
+    margin = large_coating_margin(200)
+    source_payload = dict(margin.status_payload)
+    warning_records = [
+        dict(record) for record in source_payload["coating_warning_flags"]
+    ]
+    warning_records[0].update(
+        {
+            "diagnostic_tuple": ("phase-a", "phase-b"),
+            "diagnostic_nan": math.nan,
+            "diagnostic_positive_inf": math.inf,
+            "diagnostic_negative_inf": -math.inf,
+        }
+    )
+    source_payload["coating_warning_flags"] = warning_records
+    margin = replace(margin, status_payload=source_payload)
+    status_payload = margin.status_payload
+    authority = status_payload["sticking_alpha_authority"]
+    assert len(authority) >= 10_000
+    assert len(status_payload["coating_warning_flags"]) == 200
+    assert len(status_payload["coating_violation_reasons"]) == 200
+    assert all(
+        "authority" not in record and "flags" not in record
+        for field in ("coating_warning_flags", "coating_violation_reasons")
+        for record in status_payload[field]
+    )
+
+    evidence = _gate_margin_payload(margin)
+    objectives = ObjectiveVector(
+        (ObjectiveValue(metric, "maximize", 0.5, "score_0_1"),),
+        evidence={metric: evidence},
+    )
+    stored_margins = _serialize_margins({"coating": margin})
+    stored_objectives = _serialize_objectives(objectives)
+    authority_bytes = len(json.dumps(
+        authority, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8"))
+    bound = 2 * authority_bytes + 400 * 1024
+    assert len(json.dumps(
+        stored_margins, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")) < bound
+    assert len(json.dumps(
+        stored_objectives, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")) < bound
+
+    spec = _base_spec(recipe_id="coating-shared-authority-round-trip")
+    scored = replace(
+        _scored(spec, objectives=objectives, margins={"coating": margin}),
+        feasible=False,
+        failure_category=FailureCategory.INFEASIBLE_RECIPE,
+        failing_gates=("coating",),
+    )
+    store = ResultStore(
+        tmp_path / "results.sqlite",
+        current_code_version=spec.code_version,
+        current_data_digests=spec.data_digests,
+    )
+
+    store.store(spec, scored, created_at="2026-12-04T00:00:00Z")
+    loaded = store.lookup(spec)
+
+    assert loaded is not None
+    restored_margin = loaded.feasibility_margins["coating"]
+    expected_status_payload = {
+        **status_payload,
+        "coating_warning_flags": [
+            {
+                **record,
+                **({
+                    "diagnostic_tuple": ["phase-a", "phase-b"],
+                    "diagnostic_nan": "nan",
+                    "diagnostic_positive_inf": "inf",
+                    "diagnostic_negative_inf": "-inf",
+                } if index == 0 else {}),
+            }
+            for index, record in enumerate(status_payload["coating_warning_flags"])
+        ],
+    }
+    assert restored_margin.status_payload == expected_status_payload
+    assert [
+        record["hour"] for record in restored_margin.status_payload["coating_warning_flags"]
+    ] == list(range(200))
+    assert [
+        record["hour"] for record in restored_margin.status_payload["coating_violation_reasons"]
+    ] == list(range(200))
+    restored_first_warning = restored_margin.status_payload[
+        "coating_warning_flags"
+    ][0]
+    assert restored_first_warning["diagnostic_tuple"] == ["phase-a", "phase-b"]
+    assert restored_first_warning["diagnostic_nan"] == "nan"
+    assert restored_first_warning["diagnostic_positive_inf"] == "inf"
+    assert restored_first_warning["diagnostic_negative_inf"] == "-inf"
+    assert loaded.objectives is not None
+    assert loaded.objectives.evidence[metric] == evidence
+    restored_objective = loaded.objectives.evidence[metric]
+    assert len(restored_objective["coating_violation_reasons"]) == 200
+    assert all(
+        "authority" not in record and "flags" not in record
+        for record in restored_objective["coating_violation_reasons"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("record_value", "record_value_type"),
+    ((1.0, float), (True, bool)),
+    ids=("float-authority", "bool-authority"),
+)
+def test_type_distinct_coating_record_authority_survives_result_store_round_trip(
+    tmp_path,
+    record_value: float | bool,
+    record_value_type: type,
+) -> None:
+    status_payload = {
+        "sticking_alpha_authority": {"k": 1},
+        "coating_verdict": "violated",
+        "coating_violation_reasons": [
+            {"reason": "typed authority", "authority": {"k": record_value}},
+        ],
+    }
+    margin = _coating_margin(feasible=False, status_payload=status_payload)
+    normalized_record = margin.status_payload["coating_violation_reasons"][0]
+
+    assert type(normalized_record["authority"]["k"]) is record_value_type
+
+    spec = _base_spec(recipe_id=f"coating-type-distinct-{record_value_type.__name__}")
+    scored = replace(
+        _scored(spec, margins={"coating": margin}),
+        feasible=False,
+        failure_category=FailureCategory.INFEASIBLE_RECIPE,
+        failing_gates=("coating",),
+    )
+    store = ResultStore(
+        tmp_path / "results.sqlite",
+        current_code_version=spec.code_version,
+        current_data_digests=spec.data_digests,
+    )
+
+    store.store(spec, scored, created_at="2026-12-04T00:00:00Z")
+    loaded = store.lookup(spec)
+
+    assert loaded is not None
+    restored_record = loaded.feasibility_margins["coating"].status_payload[
+        "coating_violation_reasons"
+    ][0]
+    assert restored_record["authority"] == {"k": record_value}
+    assert type(restored_record["authority"]["k"]) is record_value_type
+
+
 def test_nullable_objective_value_round_trips_with_status_and_does_not_win_ranking(
     tmp_path,
 ) -> None:

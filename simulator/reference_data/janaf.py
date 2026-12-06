@@ -30,6 +30,7 @@ from typing import (
     Sequence,
 )
 
+from simulator.physical_constants import NASA_CEA_R_J_MOL_K
 from simulator.yaml_cache import load_cached_safe_yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -162,7 +163,7 @@ def _janaf_rt_ln_10_j_per_mol_K(temperature_K: Decimal) -> Decimal:
 
 # Decimal subscripts are retained. Charge is optional.
 FORMULA_TOKEN_RE = re.compile(r"([A-Z][a-z]?)(\d+(?:\.\d+)?)?")
-CHARGE_RE = re.compile(r"[+-]$")
+CHARGE_RE = re.compile(r"[+\-\u2212]$")
 PHASE_SUFFIX_RE = re.compile(r"\((ref|cr|l|cr,l|g|l,g|fl)\)$")
 SUBSCRIPT_ONE_RE = re.compile(r"([A-Z][a-z]?)1(?=[A-Z]|[+-]|$)")
 
@@ -799,6 +800,9 @@ def _refuse_uncorroborated_temperatures(
 
 def flatten_subscripts(value: str) -> str:
     value = re.sub(r"_\{([^}]*)\}", r"\1", value)
+    value = re.sub(r"\\mathrm\{([^{}]*)\}", r"\1", value)
+    if value.startswith("$") and value.endswith("$"):
+        value = value[1:-1]
     return value.replace("{", "").replace("}", "").replace(" ", "")
 
 
@@ -822,16 +826,47 @@ def formula_composition(value: str) -> tuple[tuple[str, float], ...] | None:
     Returns None when the string is not a composition (after charge strip).
     """
 
+    raw = str(value or "").strip()
+    if (raw.startswith("$") and raw.endswith("$")) or r"\mathrm{" in raw:
+        wrapped_formula = raw.strip("$")
+        wrapped_formula = flatten_subscripts(wrapped_formula)
+        if PHASE_SUFFIX_RE.search(wrapped_formula):
+            return None
     formula = formula_normalised(value)
     if not formula:
         return None
-    tokens = FORMULA_TOKEN_RE.findall(formula)
-    rebuilt = "".join(element + (count or "") for element, count in tokens)
-    if not tokens or rebuilt != formula:
+
+    def parse_group(
+        text: str, index: int, *, nested: bool
+    ) -> tuple[dict[str, float], int] | None:
+        counts: dict[str, float] = defaultdict(float)
+        while index < len(text):
+            if text[index] == ")":
+                return (counts, index + 1) if nested and counts else None
+            if text[index] == "(":
+                parsed_group = parse_group(text, index + 1, nested=True)
+                if parsed_group is None:
+                    return None
+                group_counts, index = parsed_group
+                multiplier = re.match(r"\d+(?:\.\d+)?", text[index:])
+                factor = 1.0 if multiplier is None else float(multiplier.group())
+                if multiplier is not None:
+                    index += len(multiplier.group())
+                for element, count in group_counts.items():
+                    counts[element] += count * factor
+                continue
+            token = FORMULA_TOKEN_RE.match(text, index)
+            if token is None:
+                return None
+            element, raw_count = token.groups()
+            counts[element] += float(raw_count or "1")
+            index = token.end()
+        return (counts, index) if not nested and counts else None
+
+    parsed = parse_group(formula, 0, nested=False)
+    if parsed is None or parsed[1] != len(formula):
         return None
-    counts: dict[str, float] = defaultdict(float)
-    for element, count in tokens:
-        counts[element] += float(count or "1")
+    counts = parsed[0]
     return tuple(sorted(counts.items()))
 
 
@@ -1706,6 +1741,106 @@ def _janaf_fusion_gibbs_kJ_per_mol(
     )
 
 
+def _nasa7_enthalpy_over_r(
+    coefficients: tuple[Decimal, ...], temperature_K: Decimal
+) -> Decimal:
+    """NASA-7 H/R. H/R = a1 T + a2 T^2/2 + a3 T^3/3 + a4 T^4/4 + a5 T^5/5 + a6."""
+
+    a1, a2, a3, a4, a5, a6, _a7 = coefficients
+    temperature = temperature_K
+    return (
+        a1 * temperature
+        + a2 * temperature**2 / 2
+        + a3 * temperature**3 / 3
+        + a4 * temperature**4 / 4
+        + a5 * temperature**5 / 5
+        + a6
+    )
+
+
+def _cited_fusion_enthalpy_J_per_mol(
+    solid: tuple[Decimal, ...],
+    liquid: tuple[Decimal, ...],
+    melting_K: Decimal,
+) -> Decimal:
+    """dH_fus = R * (H_liquid/R - H_solid/R) at Tm, with the NASA CEA R."""
+
+    return (
+        _nasa7_enthalpy_over_r(liquid, melting_K)
+        - _nasa7_enthalpy_over_r(solid, melting_K)
+    ) * NASA_CEA_R_J_MOL_K
+
+
+# K2O(a) and K2O(L) in NASA Glenn thermo.inp share every Cp coefficient
+# (a3 = 12.02716696, the rest zero), so dCp_fus is 0 in that fit and
+# dH_fus/R is b1(L) - b1(a). The bridge still records dCp_fus as neglected.
+_K2O_FUSION_ENTHALPY_J_PER_MOL = (
+    Decimal("-4.389860860E+04") - Decimal("-4.714594370E+04")
+) * NASA_CEA_R_J_MOL_K
+# Burcat BU-2745 MnO(S) high interval (1000 K to 2115 K) and BU-2746 MnO(L)
+# high interval (2115 K to 2500 K). Barin 1989. Evaluated at the shared bound.
+_MNO_SOLID_NASA7 = (
+    Decimal("1.35627103E+01"),
+    Decimal("-2.23122322E-02"),
+    Decimal("2.45011706E-05"),
+    Decimal("-1.09793320E-08"),
+    Decimal("1.74986515E-12"),
+    Decimal("-5.02522690E+04"),
+    Decimal("-6.60188273E+01"),
+)
+_MNO_LIQUID_NASA7 = (
+    Decimal("-2.63748329E+01"),
+    Decimal("5.81346781E-02"),
+    Decimal("-3.75984688E-05"),
+    Decimal("1.07961809E-08"),
+    Decimal("-1.16134596E-12"),
+    Decimal("-2.88800210E+04"),
+    Decimal("1.56912584E+02"),
+)
+_MNO_MELTING_K = Decimal("2115")
+_MNO_FUSION_ENTHALPY_J_PER_MOL = _cited_fusion_enthalpy_J_per_mol(
+    _MNO_SOLID_NASA7, _MNO_LIQUID_NASA7, _MNO_MELTING_K
+)
+
+
+@dataclass(frozen=True)
+class _FusionEnthalpyEstimate:
+    """dH_fus(Tm) for an oxide JANAF 4th does not tabulate as both phases."""
+
+    melting_K: Decimal
+    delta_h_fus_J_per_mol: Decimal
+    solid_id: str
+    liquid_id: str
+    citation: str
+
+
+# Not a second fusion table. _FUSION_TABLES remains the only JANAF pair map.
+# These two oxides have no liquid JANAF table (K2O) or no JANAF table (MnO).
+_FUSION_ENTHALPY_ESTIMATES: Mapping[str, _FusionEnthalpyEstimate] = {
+    "K2O": _FusionEnthalpyEstimate(
+        melting_K=Decimal("1013"),
+        delta_h_fus_J_per_mol=_K2O_FUSION_ENTHALPY_J_PER_MOL,
+        solid_id="K2O(a)",
+        liquid_id="K2O(L)",
+        citation=(
+            "Gurvich 1982 pt1 p377 pt2 p406, carried by McBride, Zehe and "
+            "Gordon, NASA/TP-2002-211556 thermo.inp K2O(a)/K2O(L); "
+            "Tm=1013 K; dH_fus/R = b1(L)-b1(a)"
+        ),
+    ),
+    "MnO": _FusionEnthalpyEstimate(
+        melting_K=_MNO_MELTING_K,
+        delta_h_fus_J_per_mol=_MNO_FUSION_ENTHALPY_J_PER_MOL,
+        solid_id="BU-2745",
+        liquid_id="BU-2746",
+        citation=(
+            "Burcat BU-2745 MnO(S) and BU-2746 MnO(L), Barin 1989; "
+            "Tm=2115 K; NASA-7 H/R at Tm with R=8.314510 J/(mol K)"
+        ),
+    ),
+}
+
+
 @dataclass(frozen=True)
 class JANAFFusionEnergy:
     """One pair-specific JANAF fusion verdict and its source values.
@@ -2195,6 +2330,16 @@ _FUSION_TABLES = {
     # High cristobalite is the high-temperature solid branch immediately
     # below the accepted SiO2 melting point; the quartz table is metastable.
     "SiO2": ("O-035", "O-038"),
+    # Chase 1998 JANAF Na-012 (crystal) and Na-013 (liquid). Na-012 prints
+    # ALPHA <--> LIQUID at 1405.200 K. The Gibbs difference has one sign
+    # change, at 1405.192 K. Na-014 is the combined cr,l table and is not
+    # this pair.
+    "Na2O": ("Na-012", "Na-013"),
+    # Chase 1998 JANAF O-013 (crystal) and O-014 (liquid). O-013 prints
+    # CRYSTAL <--> LIQUID at 2938.000 K. O-014 also prints GLASS <--> LIQUID
+    # at 2000.010 K; G_liquid - G_crystal still changes sign once, at
+    # 2938.056 K.
+    "SrO": ("O-013", "O-014"),
 }
 
 # The source hashes identify the JANAF text; pin the extracted temperature-node
@@ -2218,6 +2363,10 @@ _FUSION_NODE_SET_SHA256 = {
     "Mg-009": "e7c4becbfe7033b2b739a3b12f1404808d4fa05c33c4ee04d15cc1e5c114d8d4",
     "O-035": "86986e6bc3d75c0fec4c3a034a1deab91e966c42d5e0f1cb4080a33d10aa6bed",
     "O-038": "4a9048a895bd8b3e499110d27edbbbe984c8c130881687ee8654a2f750afb765",
+    "Na-012": "26bd2778c67db2938646629673d132f619c12e1ee9e9f32a1e90923e1bf80522",
+    "Na-013": "86986e6bc3d75c0fec4c3a034a1deab91e966c42d5e0f1cb4080a33d10aa6bed",
+    "O-013": "d53e5993158eb4f22e3289299e21729953646127f0dd67579b9f758fb01064dc",
+    "O-014": "e7c4becbfe7033b2b739a3b12f1404808d4fa05c33c4ee04d15cc1e5c114d8d4",
 }
 
 _ACCEPTED_MELTING_K = {
@@ -2234,6 +2383,10 @@ _ACCEPTED_MELTING_K = {
     # Chase 1998, JANAF O-038 fusion data prints 1996 +/- 5 K for
     # high cristobalite -> liquid; this value is read from the page, not computed.
     "SiO2": Decimal("1996"),
+    # Chase 1998 JANAF Na-012 prints ALPHA <--> LIQUID at 1405.200 K.
+    "Na2O": Decimal("1405.200"),
+    # Chase 1998 JANAF O-013 prints CRYSTAL <--> LIQUID at 2938.000 K.
+    "SrO": Decimal("2938"),
 }
 _ACCEPTED_MELTING_K_BY_TABLE_PAIR = {
     _FUSION_TABLES[oxide]: temperature_K

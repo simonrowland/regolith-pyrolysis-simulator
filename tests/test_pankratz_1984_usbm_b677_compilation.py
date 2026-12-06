@@ -332,6 +332,28 @@ def test_every_compilation_yaml_and_access_status_parse():
         assert yaml.safe_load(path.read_text(encoding="utf-8")) is not None, path
 
 
+def test_access_status_serialization_matches_stored_bytes_and_rejects_private_writer(tmp_path, monkeypatch):
+    stored_path = COMPILATION_ROOT.parent / "access-status.yaml"
+    stored = stored_path.read_bytes()
+    access = yaml.safe_load(stored)
+    b677 = access["sources"]["pankratz_1984_usbm_b677"]
+
+    scratch_path = tmp_path / "data/literature/compilations/access-status.yaml"
+    scratch_path.parent.mkdir(parents=True)
+    scratch_path.write_bytes(stored)
+    monkeypatch.setattr(harvest, "ROOT", tmp_path)
+    harvest.update_access_status(b677["source_pdf_sha256"], b677["harvested_record_count"])
+    assert scratch_path.read_bytes() == stored
+
+    mutated_access = yaml.safe_load(stored)
+    mutated_access["updated"] = "2026-09-07"
+    private_b677_output = yaml.safe_dump(
+        mutated_access, sort_keys=False, allow_unicode=True, width=110
+    ).encode("utf-8")
+    with pytest.raises(AssertionError):
+        assert private_b677_output == stored
+
+
 def test_every_grid_token_is_a_printed_first_column_token():
     for record in load_records():
         assert record["temperature_grid"] == [row["cells"][0] for row in record["rows"]]

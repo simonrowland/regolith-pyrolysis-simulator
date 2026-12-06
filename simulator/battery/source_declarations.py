@@ -1,6 +1,8 @@
 """Source-owned declarations for narrowly scoped reader behaviour."""
 
 from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any, Callable
 
 from simulator.battery.enums import Phase
 from simulator.reference_data.robie_hemingway_fisher_1978_usgs_b1452_loader import (
@@ -18,11 +20,12 @@ from simulator.source_ids import (
     SOSSI_FEGLEY_SOURCE_ID,
     SOSSI_SOURCE_ID,
 )
+from simulator.physical_constants import ATM_PA_DECIMAL, BAR_PA_DECIMAL
 
 
 @dataclass(frozen=True)
 class SourceRule:
-    value: bool | Phase | str
+    value: bool | Decimal | Phase | str | Callable[..., Any]
     reason: str
 
 
@@ -34,6 +37,52 @@ KEMS_137_SOURCE_ID = "kems-137-bischof-2023"
 B677_SOURCE_ID = "pankratz-1984-usbm-b677"
 B592_SOURCE_ID = "kelley-king-1961-usbm-b592"
 B2131_SOURCE_ID = "robie-hemingway-1995-usgs-b2131"
+B689_SOURCE_ID = "pankratz-1987-usbm-b689"
+B696_SOURCE_ID = "pankratz-1994-usbm-b696"
+
+
+def _b1259_element_reference_resolver(
+    element: str, temperature_K: Decimal, product_formula: str | None
+) -> tuple[bool, Any | None]:
+    del product_formula
+    from simulator.battery.generators.usgs_b1259 import _element_reference_species
+
+    reference = _element_reference_species(element, temperature_K)
+    return True, None if reference is None else reference[0]
+
+
+def _b1452_element_reference_resolver(
+    element: str, temperature_K: Decimal, product_formula: str | None
+) -> tuple[bool, Any | None]:
+    del temperature_K, product_formula
+    from simulator.battery.generators.usgs_b1452 import _element_reference_species
+
+    return True, _element_reference_species(element)
+
+
+def _b677_formation_reactant_resolver(
+    element: str, product_formula: str, temperature_K: Decimal
+) -> Any | None:
+    from simulator.battery.migrate import _b677_formation_reactant
+
+    return _b677_formation_reactant(
+        element, product_formula or element, temperature_K
+    )
+
+
+def _b677_element_reference_resolver(
+    element: str, temperature_K: Decimal, product_formula: str | None
+) -> tuple[bool, Any | None]:
+    reactant = _b677_formation_reactant_resolver(
+        element, product_formula or element, temperature_K
+    )
+    if reactant is None:
+        return False, None
+    if reactant.unresolved or reactant.species is None:
+        return True, None
+    return True, reactant.species
+
+
 SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
     SF04_WORKBOOK_SOURCE_ID: {
         "sf04_workbook": SourceRule(
@@ -110,9 +159,30 @@ SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
         ),
     },
     B677_SOURCE_ID: {
+        "element_reference_resolver": SourceRule(
+            _b677_element_reference_resolver,
+            "Pankratz (1984), USBM Bulletin 677 element-reference tables",
+        ),
+        "formation_reactant_resolver": SourceRule(
+            _b677_formation_reactant_resolver,
+            "Pankratz (1984), USBM Bulletin 677 formation reactants",
+        ),
         "printed_basis_protocol": SourceRule(
             "b677",
             "Pankratz (1984), USBM Bulletin 677",
+        ),
+        "compilation_formation_pressure": SourceRule(ATM_PA_DECIMAL, "1 atm"),
+        "compilation_formation_basis": SourceRule(
+            True,
+            "pankratz-1984-usbm-b677-p001-p040.md:175-179 prints Δ as formation from "
+            "the elements in their standard stable states; the MgO(c) example is "
+            "Mg(c)+0.5 O2(g)=MgO(c), one mole of MgO, not per mole of O2. :677 the "
+            "standard state is the pure stable element or compound at 1 atm, and for "
+            "gases an ideally behaving gas at 1 atm. :130 1 atm = 101325 pascals; "
+            ":137 mol = gram formula weight. The element phase changes with temperature "
+            "and the extracted table prints only the product. Where this bulletin prints "
+            "an element table, that table supplies the reference phase at T; otherwise "
+            "the phase is the Chase 1998 schedule at 1 atm.",
         ),
         "ideal_gas_enthalpy_zero": SourceRule(
             True,
@@ -130,6 +200,21 @@ SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
             "b2131",
             "Robie & Hemingway (1995), USGS Bulletin 2131",
         ),
+        "compilation_formation_pressure": SourceRule(BAR_PA_DECIMAL, "1 bar"),
+        "compilation_formation_basis": SourceRule(
+            True,
+            "robie-hemingway-1995-usgs-b2131 pdftotext-layout.txt:167-169 prints mol "
+            "as identical with the gram formula weight. :170-171 prints "
+            "\"One bar = 1OS Pascals\" and the standard atmosphere equal to "
+            "101325 Pascals. :187-188 the Gibbs energy of formation from the elements "
+            "in their reference states is in J per mol, and Kr is the equilibrium "
+            "constant of formation. :313-315 the reference states for ΔfG and log Kr "
+            "are the elements in their standard states at 1 bar. "
+            "pdftotext-layout.txt:340-341 prints the reference pressure adopted for "
+            "these tables as 1 bar, that is 1OS Pascals. "
+            "The table prints no element reference-state schedule, so the reference "
+            "phase at T is the Chase 1998 schedule at the cited 1 bar.",
+        ),
     },
     "janaf": {
         "compilation_family": SourceRule("janaf", "JANAF compilation"),
@@ -138,6 +223,10 @@ SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
         "compilation_family": SourceRule("janaf", "JANAF compilation"),
     },
     B1259_SOURCE_ID: {
+        "element_reference_resolver": SourceRule(
+            _b1259_element_reference_resolver,
+            "Robie & Waldbaum (1968), USGS Bulletin 1259 element-reference schedule",
+        ),
         "element_reference_phase_protocol": SourceRule(
             "b1259", "USGS Bulletin 1259 element-reference phase records"
         ),
@@ -146,18 +235,67 @@ SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
         ),
     },
     B1452_SOURCE_ID: {
+        "element_reference_resolver": SourceRule(
+            _b1452_element_reference_resolver,
+            "Robie, Hemingway & Fisher (1978), USGS Bulletin 1452 element references",
+        ),
         "reference_enthalpy_zero_protocol": SourceRule(
             "b1452", "USGS Bulletin 1452 reference enthalpy zero records"
         ),
     },
     "nist-janaf-4th": {
         "compilation_family": SourceRule("janaf", "JANAF compilation"),
+        "nasa_cea_table_id": SourceRule(
+            True,
+            "NIST-JANAF observation locators name the NASA CEA comparison table",
+        ),
         "reaction_decimal_subscripts": SourceRule(
             True,
             "JANAF decimal subscripts are not dotted hydrate notation",
         ),
     },
+    B689_SOURCE_ID: {
+        "compilation_formation_pressure": SourceRule(ATM_PA_DECIMAL, "1 atm"),
+        "compilation_formation_basis": SourceRule(
+            True,
+            "pankratz-1987-usbm-b689 page-0003 source_heading_raw prints "
+            "[Formation: Ag(c) + S(c,1) = AgS(g)] with a combined element phase and "
+            "no transition temperature. The bulletin standard pressure is 1 atm = "
+            "101325 Pa. The element phase at T is the Chase 1998 schedule at that "
+            "pressure.",
+        ),
+    },
+    B696_SOURCE_ID: {
+        "compilation_formation_pressure": SourceRule(ATM_PA_DECIMAL, "1 atm"),
+        "compilation_formation_basis": SourceRule(
+            True,
+            "pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading "
+            "and print a combined element phase with no transition temperature. "
+            "The standard pressure is 1 atm = 101325 Pa. The element phase at T is "
+            "the Chase 1998 schedule at that pressure.",
+        ),
+    },
 }
+
+
+def compilation_formation_pressure(source_id: str) -> tuple[Decimal, str]:
+    rule = SOURCE_DECLARATIONS.get(source_id, {}).get(
+        "compilation_formation_pressure"
+    )
+    if rule is None:
+        return ATM_PA_DECIMAL, "1 atm"
+    if not isinstance(rule.value, Decimal):
+        raise TypeError(f"{source_id}: compilation formation pressure is not Decimal")
+    return rule.value, rule.reason
+
+
+def compilation_formation_basis_reason(source_id: str) -> str:
+    rule = SOURCE_DECLARATIONS.get(source_id, {}).get(
+        "compilation_formation_basis"
+    )
+    if rule is not None:
+        return rule.reason
+    return SOURCE_DECLARATIONS[B696_SOURCE_ID]["compilation_formation_basis"].reason
 
 
 def source_rule_enabled(source_id: str | None, key: str) -> bool:
