@@ -2258,7 +2258,6 @@ def _duct_backpressure(
     equilibrium_Pa=None,
     rate_kg_hr=1.0e-3,
     committed_overhead_mol=None,
-    inlet_partials_pa=None,
     carrier_gas=None,
 ):
     cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
@@ -2281,7 +2280,6 @@ def _duct_backpressure(
         species_ids=(species,),
         carrier_gas=carrier_gas,
         committed_overhead_mol=committed_overhead_mol,
-        inlet_partials_pa=inlet_partials_pa,
         **equilibrium,
     )
     return state, cover
@@ -2820,14 +2818,12 @@ def test_duct_cro2_committed_oxygen_matches_condenser_inlet_partial():
     equilibrium_Pa = 1.0
     # 0.05 mbar × 100 = 5 Pa. The chamber is 0.2 mbar × 100 = 20 Pa.
     cro2_partial_mbar = 0.05
-    inlet_partials_pa = {"CrO2": cro2_partial_mbar * 100.0}
     state, cover = _duct_backpressure(
         sim,
         "CrO2",
         equilibrium_Pa=equilibrium_Pa,
         rate_kg_hr=rate_kg_hr,
         committed_overhead_mol=snapshot,
-        inlet_partials_pa=inlet_partials_pa,
         carrier_gas="N2",
     )
     assert "O2" not in cover
@@ -4106,6 +4102,92 @@ def test_hourly_holdup_above_the_setpoint_stays_uncapped():
     assert stock_pa > 100.0
     assert stock_pa != pytest.approx(sim.melt.p_total_mbar * 100.0)
     _assert_stored_readers(diagnostic, history, stock_pa)
+
+
+def test_hourly_small_stock_segment_law_is_the_stock_not_the_share():
+    """A flowing O2 share above nRT/V still prices the segment law at the stock.
+
+    The inlet partial is almost the whole chamber, and the vapour rate
+    is small, so the segment's Dalton share of the committed mol is
+    larger than nRT/V. Restoring max(local share, stock) keeps that
+    share on the condenser oxide law, and the equality below fails.
+    """
+
+    import simulator.condensation as condensation
+
+    sim = _c4_crown_simulator()
+    _hold_hour_wall_controls(sim)
+    sim.melt.campaign = CampaignPhase.C2B
+    sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
+    sim.melt.p_total_mbar = 0.2
+    sim.melt.pO2_mbar = 0.0
+    sim.melt.temperature_C = 1500.0
+    _load_overhead_oxygen_kg(sim, 1.0e-6 * MOLAR_MASS["O2"] / 1000.0)
+    loaded_mol = sim.atom_ledger.physical_mol_by_account(
+        "process.overhead_gas"
+    )["O2"]
+    real_configure = sim._configure_condensation_operating_conditions
+
+    def _configure(flux):
+        real_configure(flux)
+        # 0.19 mbar of 0.2 mbar. The carrier remainder stays small,
+        # so the committed mol's flowing share can exceed nRT/V.
+        sim.condensation_model.species_partial_pressures_mbar = {
+            "TiO2_gas": 0.19,
+        }
+        sim.condensation_model.overhead_pressure_mbar = 0.2
+
+    sim._configure_condensation_operating_conditions = _configure
+    local_shares = []
+    law_partials = []
+    real_segments = condensation._segment_species_partial_pressures_pa
+    real_keep = condensation._keep_declared_wall_deposit
+    real_efficiency = condensation.CondensationModel._condensation_efficiency
+
+    def _segments(*args, **kwargs):
+        result = real_segments(*args, **kwargs)
+        for partials in result.values():
+            if "O2" in partials:
+                local_shares.append(partials["O2"])
+        return result
+
+    def _keep(*args, **kwargs):
+        if "pO2_Pa" in kwargs:
+            law_partials.append(kwargs["pO2_Pa"])
+        return real_keep(*args, **kwargs)
+
+    def _efficiency(self, *args, **kwargs):
+        if "wall_pO2_Pa" in kwargs:
+            law_partials.append(kwargs["wall_pO2_Pa"])
+        return real_efficiency(self, *args, **kwargs)
+
+    condensation._segment_species_partial_pressures_pa = _segments
+    condensation._keep_declared_wall_deposit = _keep
+    condensation.CondensationModel._condensation_efficiency = _efficiency
+    try:
+        diagnostic, history = _step_wall_hour(sim, {"TiO2_gas": 1.0e-7})
+    finally:
+        condensation._segment_species_partial_pressures_pa = real_segments
+        condensation._keep_declared_wall_deposit = real_keep
+        condensation.CondensationModel._condensation_efficiency = real_efficiency
+
+    stock_pa = _committed_hour_stock_pa(sim, loaded_mol)
+    assert local_shares
+    local_share = max(local_shares)
+    assert local_share > stock_pa
+    assert local_share != pytest.approx(stock_pa)
+    _assert_stored_readers(diagnostic, history, stock_pa)
+    segment_maps = sim.condensation_model.wall_species_partial_pressures_pa_by_segment
+    assert segment_maps
+    for partials in segment_maps.values():
+        assert partials["O2"] == stock_pa
+    stage_rows = sim.condensation_model.last_stage_bulk_gas
+    assert stage_rows
+    for row in stage_rows:
+        assert row["species_partial_pressures_pa"]["O2"] == stock_pa
+    assert law_partials
+    for partial in law_partials:
+        assert partial == stock_pa
 
 
 def test_crown_facing_plate_flux_clips_and_duct_keeps_series():

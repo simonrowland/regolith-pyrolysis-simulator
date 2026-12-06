@@ -1385,11 +1385,12 @@ def _duct_first_capturing_sink_pa(
     wall route, so its cold-end Psat is unchanged.
 
     Limiting cases for this sink. Overhead holds 1 kg O2 and the
-    cover is 0.0: the sink uses the Dalton share of that mol, not
-    the commanded 0 Pa, so a release is not full-captured at
-    stage_0_hot_duct. Empty overhead and a known 0.0 cover: the
-    sink uses that 0.0 and the exact-zero limit applies. Empty
-    overhead and a positive setpoint: the sink uses ``p_set`` and
+    cover is 0.0: the control floor is 0, so the sink uses the
+    stored stock nRT/V of that mol, not the commanded 0 Pa, and a
+    release is not full-captured at stage_0_hot_duct. Empty overhead
+    and a known 0.0 cover: the sink uses that 0.0 and the exact-zero
+    limit applies. Empty overhead and a positive setpoint: the sink
+    uses ``p_set`` and
     the exact-zero limit does not apply. The cover is unavailable
     and the snapshot has no O2 key: the sink's pO2 stays ``None``
     and the species is flagged ``sink_wall_pO2_unavailable``.
@@ -4684,8 +4685,6 @@ class OverheadGasModel:
         equilibrium_pressures_Pa: Mapping[str, float] | None = None,
         crown_vented_species: tuple[str, ...] | None = None,
         committed_overhead_mol: Mapping[str, float] | None = None,
-        inlet_partials_pa: Mapping[str, float] | None = None,
-        chamber_total_pa: float | None = None,
     ) -> dict[str, Any]:
         """Build upstream surface partials from the species balance.
 
@@ -4754,10 +4753,8 @@ class OverheadGasModel:
                 )
         else:
             carrier_flow = 0.0
-        # The hour's stored partial. The caller's flux, inlet map, and
-        # chamber total are transport. They are not this partial. See
-        # store_hour_wall_oxygen_partial_Pa.
-        del chamber_total_pa, inlet_partials_pa
+        # The hour's stored partial. The caller's flux is transport.
+        # It is not this partial. See store_hour_wall_oxygen_partial_Pa.
         wall_pO2_Pa = store_hour_wall_oxygen_partial_Pa(
             melt,
             committed_overhead_mol,

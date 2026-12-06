@@ -4065,12 +4065,10 @@ class CondensationModel:
                     inlet_molar_flows=inlet_molar_flows,
                 )[segment.name]
                 if wall_oxygen_pa is not None:
-                    # Floor a missing or lower share at the helper.
-                    # Do not pull a downstream Dalton share back down
-                    # to the inlet value after vapour has been captured.
-                    current_o2 = partials.get("O2")
-                    if current_o2 is None or wall_oxygen_pa > current_o2:
-                        partials["O2"] = wall_oxygen_pa
+                    # One partial for the hour: the stored stock. The
+                    # local Dalton share is transport and does not
+                    # replace it, even when the share is larger.
+                    partials["O2"] = wall_oxygen_pa
                 elif wall_pO2_known:
                     partials.setdefault('O2', 0.0)
                 partials = _apply_duct_axial_partial_profile(
@@ -4145,9 +4143,8 @@ class CondensationModel:
                 inlet_molar_flows=inlet_molar_flows,
             )[stage_key]
             if wall_oxygen_pa is not None:
-                current_o2 = partials.get("O2")
-                if current_o2 is None or wall_oxygen_pa > current_o2:
-                    partials["O2"] = wall_oxygen_pa
+                # Same stored stock as the segment wall above.
+                partials["O2"] = wall_oxygen_pa
             elif wall_pO2_known:
                 partials.setdefault('O2', 0.0)
             stage_inlet_K = bulk_gas_K
