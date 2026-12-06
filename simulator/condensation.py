@@ -3849,6 +3849,9 @@ class CondensationModel:
         oxygen_mol = _finite_nonnegative_value(
             self.retained_vapor_mol.get('O2', 0.0), label='committed overhead O2 mol',
         )
+        # Shared with the duct walk. None until the committed-oxygen
+        # branch prices it. A supplied O2 partial is left as supplied.
+        wall_oxygen_pa: float | None = None
         inlet_molar_flows: dict[str, float] = {}
         self.wall_species_partial_pressures_pa = (
             _flowing_species_partial_pressures_pa(
@@ -3893,6 +3896,22 @@ class CondensationModel:
                     mixture_mol_s, total_pa,
                 )
                 mixture_input_path = "committed_oxygen_with_transport_carrier"
+                # Same mixture: source rates, the full-flux carrier
+                # remainder, and this chamber total (overhead_pressure_mbar
+                # × 100 Pa). The duct walk passes melt.p_total_mbar × 100
+                # because configure has not run yet. See the helper.
+                from simulator.overhead import _wall_oxygen_partial_Pa
+                wall_oxygen_pa = _wall_oxygen_partial_Pa(
+                    melt,
+                    self.retained_vapor_mol,
+                    source_rates,
+                    carrier_gas=carrier,
+                    chamber_total_pa=total_pa,
+                    cover_partials_Pa={},
+                    vapor_pressure_data=self.vapor_pressure_data,
+                    inlet_partials_pa=inlet_partials,
+                    carrier_inlet_kg_hr=evap_flux.species_kg_hr,
+                )
             else:
                 # An explicitly supplied full mixture is already on the
                 # shared pressure basis. Name its implicit carrier remainder.
@@ -3907,6 +3926,29 @@ class CondensationModel:
                 # keep its explicit carrier component through depletion.
                 inlet_molar_flows = dict(partials)
                 mixture_input_path = "supplied_full_mixture"
+                # A supplied full mixture already states O2. Replacing
+                # that partial with p_set would ignore a value the
+                # balance stored. The helper prices the committed-oxygen
+                # branch, where O2 is not on this map.
+            if wall_oxygen_pa is not None:
+                # Publish the helper on the inlet map when the vapour
+                # partials still leave room. A setpoint above the
+                # committed Dalton share would make sum(p_i) exceed P,
+                # and the segment owner rejects that. The segment loop
+                # applies the helper after that owner returns, and the
+                # history records it either way.
+                others_pa = math.fsum(
+                    pressure
+                    for name, pressure in self.wall_species_partial_pressures_pa.items()
+                    if name != "O2"
+                )
+                if (
+                    others_pa + wall_oxygen_pa
+                    <= total_pa + _partial_pressure_roundoff_pa(
+                        self.wall_species_partial_pressures_pa, total_pa,
+                    )
+                ):
+                    self.wall_species_partial_pressures_pa["O2"] = wall_oxygen_pa
             if wall_pO2_known:
                 # The Dalton helper omits zero-flow species. Keep an explicit
                 # zero O2 entry distinct from absent O2, which means the wall
@@ -3914,8 +3956,11 @@ class CondensationModel:
                 self.wall_species_partial_pressures_pa.setdefault('O2', 0.0)
             if self.operating_history:
                 self.operating_history[-1]["mixture_input_path"] = mixture_input_path
-                self.operating_history[-1]["inlet_species_partial_pressures_pa"] = dict(
-                    self.wall_species_partial_pressures_pa
+                published_inlet = dict(self.wall_species_partial_pressures_pa)
+                if wall_oxygen_pa is not None:
+                    published_inlet["O2"] = wall_oxygen_pa
+                self.operating_history[-1]["inlet_species_partial_pressures_pa"] = (
+                    published_inlet
                 )
         knudsen_diagnostic = self._enforce_knudsen_regime()
         # Hot-wall judgements run after the train walk below. Segment
@@ -3926,7 +3971,9 @@ class CondensationModel:
         reactive_alkali: dict[str, dict[str, Any]] = {}
         wall_reaction_bookings: dict[str, dict[str, Any]] = {}
         stream_po2_pa = self.wall_species_partial_pressures_pa.get("O2")
-        if stream_po2_pa is None and self.wall_species_partial_pressures_pa:
+        if wall_oxygen_pa is not None:
+            stream_po2_pa = wall_oxygen_pa
+        elif stream_po2_pa is None and self.wall_species_partial_pressures_pa:
             # The populated map is a complete mixture; omitted O2 is a known
             # zero partial, while an unavailable mixture remains a refusal.
             stream_po2_pa = 0.0
@@ -4024,7 +4071,14 @@ class CondensationModel:
                     inlet_rates, {segment.name: flowing_rates},
                     inlet_molar_flows=inlet_molar_flows,
                 )[segment.name]
-                if wall_pO2_known:
+                if wall_oxygen_pa is not None:
+                    # Floor a missing or lower share at the helper.
+                    # Do not pull a downstream Dalton share back down
+                    # to the inlet value after vapour has been captured.
+                    current_o2 = partials.get("O2")
+                    if current_o2 is None or wall_oxygen_pa > current_o2:
+                        partials["O2"] = wall_oxygen_pa
+                elif wall_pO2_known:
                     partials.setdefault('O2', 0.0)
                 partials = _apply_duct_axial_partial_profile(
                     partials,
@@ -4097,7 +4151,11 @@ class CondensationModel:
                 inlet_rates, {stage_key: flowing_rates},
                 inlet_molar_flows=inlet_molar_flows,
             )[stage_key]
-            if wall_pO2_known:
+            if wall_oxygen_pa is not None:
+                current_o2 = partials.get("O2")
+                if current_o2 is None or wall_oxygen_pa > current_o2:
+                    partials["O2"] = wall_oxygen_pa
+            elif wall_pO2_known:
                 partials.setdefault('O2', 0.0)
             stage_inlet_K = bulk_gas_K
             stage_area_m2 = self._stage_area_m2_for_stage(stage)
