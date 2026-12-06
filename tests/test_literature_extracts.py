@@ -16604,3 +16604,36 @@ def test_t2054_composition_conditions_migrate_in_isolation(source_id: str) -> No
             checked_points += len(descendants)
 
     assert checked_points > 0
+
+
+def test_t2054_preferring_measured_composition_breaks_point_condition_census(
+    monkeypatch,
+) -> None:
+    """The real migration guard rejects the old measured-map precedence."""
+    from simulator.battery.records import INITIAL_CHARGE_ONLY_PROXY_FLAG
+
+    original = battery_migrate._initial_charge_only_composition_proxy
+
+    def prefer_printed_map(identity, point_conditions, notices, **kwargs):
+        if (
+            kwargs.get("role") == INITIAL_CHARGE_ONLY_PROXY_FLAG
+            and point_conditions is not None
+            and "composition" in point_conditions
+            and "printed_composition" in point_conditions
+        ):
+            point_conditions = {
+                key: value
+                for key, value in point_conditions.items()
+                if key != "composition"
+            }
+        return original(identity, point_conditions, notices, **kwargs)
+
+    monkeypatch.setattr(
+        battery_migrate, "_initial_charge_only_composition_proxy", prefer_printed_map
+    )
+    with pytest.raises(
+        AssertionError, match="gaillard_2003_table4_run3_a_feo"
+    ):
+        test_t2054_composition_conditions_migrate_in_isolation(
+            "gaillard-2003-hydrous-silicic-melt-activity"
+        )
