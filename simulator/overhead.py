@@ -1043,24 +1043,45 @@ def _duct_wall_oxygen_partial_Pa(
     Derivation. The crown, the liner, and this walk do not share one
     pO2. The crown face uses ``melt.pO2_mbar or 0.0``, times
     100 Pa/mbar, plus ``q_O2 / C_vent`` (at most about 1e-12 Pa).
-    ``None`` becomes 0.0 on the crown. The liner reads the condenser
-    stream map, and a missing ``O2`` key there is unavailable. This
-    walk uses the commanded setpoint. An explicit cover ``O2``
-    entry, including 0.0 Pa, is that partial. Otherwise a finite
-    nonnegative ``melt.pO2_mbar``, including 0.0, is the setpoint,
-    converted by the same mbar × 100 = Pa factor
-    ``surface_cover_partials_Pa`` uses. A missing or non-numeric
-    setpoint stays unavailable. It is not coerced to 0.0, and this
-    duct does not add the crown vent drop.
+    ``None`` becomes 0.0 on the crown. The liner reads the committed
+    overhead snapshot: mixture O2 is that mol / 3600 s, and a known
+    cover only marks the partial known. This walk uses the commanded
+    setpoint only. An explicit cover ``O2`` entry, including 0.0 Pa,
+    is that partial. Otherwise a finite nonnegative
+    ``melt.pO2_mbar``, including 0.0, is the setpoint, converted by
+    the same mbar × 100 = Pa factor ``surface_cover_partials_Pa``
+    uses. A missing or non-numeric setpoint stays unavailable. It
+    is not coerced to 0.0, and this duct does not add the crown
+    vent drop.
+
+    Why the setpoint, and not the committed overhead. This walk
+    prices the evaporation sink before this hour's vapor is
+    committed to ``process.overhead_gas``. The gas at that boundary
+    is the commanded cover. The committed snapshot is the condenser
+    inlet, read later by ``route()``. It is not this sink's gas:
+    the previous hour's retained parcel is a different tick, and
+    this hour's oxygen coproduct is not in the ledger yet. Putting
+    the snapshot here would price the sink from one of those.
+    Co-evolved oxygen at the duct wall is b-588 and is not computed.
 
     The cover builder keeps a partial only when it is strictly
     positive, so ``cover.get("O2")`` is None both for a commanded
     0.0 and when no oxygen partial was given. This walk does not
-    use that collapse. A known 0.0 is written onto the condenser
-    stream as an explicit ``O2: 0.0`` before ``route()``, so the
-    liner's release limit is the walk's zero. The exact-zero wall
-    limit inside this walk runs only at ``wall_pO2_Pa == 0.0``.
-    Co-evolved oxygen at the wall is b-588 and is not this number.
+    use that collapse. It does not write ``O2`` onto the condenser
+    species-partial map. The exact-zero wall limit inside this walk
+    runs only at ``wall_pO2_Pa == 0.0``.
+
+    Limiting cases, for this walk.
+    Overhead holds 1 kg O2 and the cover is 0.0: the walk's pO2
+    stays the commanded 0.0 Pa. The 1 kg is condenser-stream oxygen
+    and is not added to this sink. The liner, separately, uses the
+    committed mol.
+    Empty overhead and the cover is 0.0: the walk's pO2 is the
+    known 0.0 and the exact-zero limit applies.
+    The cover is unavailable: the walk's pO2 stays ``None``. A
+    species whose wall law needs oxygen gets sink 0 and
+    ``sink_wall_pO2_unavailable``. A committed O2 key does not fill
+    this value in.
 
     Unavailable. ``None`` is not coerced to 0.0. A missing setpoint
     or a non-numeric one is unavailable. A negative or non-finite
@@ -1111,28 +1132,44 @@ def _duct_wall_oxygen_partial_Pa(
     return commanded_mbar * 100.0
 
 
-def _retain_known_zero_condenser_oxygen_mbar(
-    partials_mbar: dict[str, float],
+def _mark_committed_overhead_oxygen_known(
+    retained_vapor_mol: dict[str, float],
     melt: MeltState,
     cover_partials_Pa: Mapping[str, float],
 ) -> None:
-    """Put a commanded wall pO2 of exactly 0.0 on the condenser map.
+    """A known cover marks committed overhead O2. It does not set it.
 
-    The surface-balance filter drops a non-positive partial, and
-    ``wall_pO2_known`` is true only when ``O2`` is a key of the
-    stream. Without the key the liner treats the wall pO2 as
-    unavailable and a release species stays in the gas. An explicit
-    ``O2: 0.0`` mbar is the zero ``_duct_wall_oxygen_partial_Pa``
-    returned. It adds nothing to the partial sum. A missing setpoint
-    stays absent. A key the balance already stored is left as
-    computed. The crown vent drop is not added.
+    Premise. The commanded cover is a setpoint, not the gas at the
+    condenser wall. ``route()`` takes the wall partial from the
+    committed ``process.overhead_gas`` snapshot: mixture O2 is that
+    mol / 3600 s on the committed-oxygen path. ``wall_pO2_known`` is
+    true when the snapshot has an ``O2`` key. An absent key is
+    unavailable. Writing ``O2: 0.0`` into the species-partial map
+    would select the supplied-full-mixture branch, which never
+    reads this snapshot, so a real overhead inventory would be
+    replaced by the setpoint.
+
+    Which O2 is in the stream. The committed overhead mol only.
+    ``setdefault`` leaves a real amount in place and inserts 0.0 mol
+    only when the key is absent and the cover is known. The cover
+    value, including a known 0.0, is not copied onto the partial map
+    and is not added to the mol. The crown vent drop is not added.
+    Co-evolved oxygen at the wall is b-588 and is not this number.
+
+    Limiting cases.
+    Overhead holds 1 kg O2 and the cover is 0.0: the key is already
+    the committed mol, ``setdefault`` does not replace it, and the
+    wall partial is that mol / 3600 s.
+    Empty overhead and the cover is 0.0: ``setdefault`` inserts
+    0.0 mol, the wall partial is an exact known 0.0, and the
+    exact-zero limit applies.
+    The cover is unavailable and the snapshot has no O2 key: this
+    function does not insert one. The wall pO2 stays unavailable.
     """
 
-    if "O2" in partials_mbar:
+    if _duct_wall_oxygen_partial_Pa(melt, cover_partials_Pa) is None:
         return
-    wall_pa = _duct_wall_oxygen_partial_Pa(melt, cover_partials_Pa)
-    if wall_pa == 0.0:
-        partials_mbar["O2"] = 0.0
+    retained_vapor_mol.setdefault("O2", 0.0)
 
 
 def _duct_first_capturing_sink_pa(
@@ -1182,11 +1219,14 @@ def _duct_first_capturing_sink_pa(
 
     Oxide wall laws. The crown, the liner, and this walk do not
     share one pO2. The crown uses ``melt.pO2_mbar or 0.0`` plus
-    ``q_O2 / C_vent``. The liner reads the condenser stream map,
-    and a missing key is unavailable. This walk uses the commanded
-    setpoint, and a missing setpoint stays unavailable. A known
-    0.0 stays 0.0, including a cover the builder dropped because
-    it was not positive. That value calls the crown's existing
+    ``q_O2 / C_vent``. The liner reads committed overhead O2
+    (mol / 3600 s); a known cover only marks that partial known.
+    This walk deliberately uses the commanded setpoint only. It
+    prices the evaporation sink before this hour's vapor is
+    committed, so the committed snapshot is not the gas at this
+    boundary. See ``_duct_wall_oxygen_partial_Pa``. A known 0.0
+    stays 0.0, including a cover the builder dropped because it
+    was not positive. That value calls the crown's existing
     exact-zero limit inside ``_crown_species_sink_pa``. A release
     (nu_O2 < 0) is full capture at ``sys.float_info.min`` and the
     short-circuit's rows are returned for the hour as
@@ -1199,8 +1239,15 @@ def _duct_first_capturing_sink_pa(
     evaporation, and the hour completes. Other saturation refusals
     still skip the stage. The designated stage's refusal is raised
     only when no stage captures. An elemental species has no oxygen
-    wall route, so its cold-end Psat is unchanged. Co-evolved
-    oxygen at the wall is b-588 and is not this partial.
+    wall route, so its cold-end Psat is unchanged.
+
+    Limiting cases for this sink. Overhead holds 1 kg O2 and the
+    cover is 0.0: the sink still uses the commanded 0.0 Pa. The
+    1 kg is the condenser stream. Empty overhead and the cover is
+    0.0: the sink uses the known 0.0 and the exact-zero limit
+    applies. The cover is unavailable: the sink's pO2 stays
+    ``None`` and the species is flagged ``sink_wall_pO2_unavailable``.
+    Co-evolved oxygen at the wall is b-588 and is not this partial.
     """
 
     from simulator.condensation import _stage_cold_end_temperature_K

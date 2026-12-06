@@ -969,11 +969,23 @@ def test_explicit_vapor_stoich_must_conserve_atoms_not_just_mass():
 
 
 def test_cro2_condenses_to_terminal_chromium_oxide_account():
+    """Committed overhead O2 sets the wall partial when the cover is 0.
+
+    The 1 kg load is the committed snapshot. A commanded cover of
+    0.0 only marks that partial known. It must not enter the
+    species-partial map, and the wall O2 partial is the Dalton share
+    of the committed mol, not 0.
+    """
+
     sim = _cro2_train_sim()
+    sim.melt.pO2_mbar = 0.0
     sim.atom_ledger.load_external(
         "process.overhead_gas", {"O2": 1.0}, source="test pO2 buffer",
         material_origin="feedstock",
     )
+    committed_o2_mol = sim.atom_ledger.physical_mol_by_account(
+        "process.overhead_gas"
+    )["O2"]
     flux = EvaporationFlux(species_kg_hr={"CrO2": 1.0}, total_kg_hr=1.0)
 
     sim._route_to_condensation(flux)
@@ -1007,9 +1019,21 @@ def test_cro2_condenses_to_terminal_chromium_oxide_account():
     assert chromium["Cr2O3"] == pytest.approx(
         expected_cr2o3_kg, rel=1e-12, abs=0.0
     )
+    # Pre-fold29 terminal mass. A commanded cover of 0 must not move it.
+    assert chromium["Cr2O3"] == pytest.approx(0.9047611677, rel=1e-8, abs=0.0)
     assert "Cr2O3" not in train
     assert stage_totals["Cr2O3"] == pytest.approx(chromium["Cr2O3"])
     assert stage_totals.get("O2", 0.0) == pytest.approx(0.0)
+    assert "O2" not in sim.condensation_model.species_partial_pressures_mbar
+    history = sim.condensation_model.operating_history[-1]
+    assert history["mixture_input_path"] == "committed_oxygen_with_transport_carrier"
+    inlet_partials = history["inlet_species_partial_pressures_pa"]
+    cro2_mol_s = 1.0 / (MOLAR_MASS["CrO2"] / 1000.0) / 3600.0
+    committed_o2_mol_s = committed_o2_mol / 3600.0
+    assert inlet_partials["O2"] > 0.0
+    assert inlet_partials["O2"] / inlet_partials["CrO2"] == pytest.approx(
+        committed_o2_mol_s / cro2_mol_s, rel=1e-9, abs=0.0,
+    )
 
 
 def test_explicit_ferric_to_wustite_vapor_stoich_is_atom_checked():
@@ -2616,9 +2640,10 @@ def test_duct_cro2_known_zero_wall_po2_publishes_crown_zero_limit():
 def test_duct_cro2_unavailable_wall_po2_flags_species_and_keeps_fe():
     """An unavailable wall pO2 refuses CrO2 only. The hour completes.
 
-    Sink 0 is the pumped-exhaust bound, so q is positive and the flag
-    says that bound overstates this species. Fe has no oxygen wall
-    route, so its cold-end Psat is the priced stage-1 value.
+    The cover is unavailable and this hour has no committed overhead
+    O2. Sink 0 is the pumped-exhaust bound, so q is positive and the
+    flag says that bound overstates this species. Fe has no oxygen
+    wall route, so its cold-end Psat is the priced stage-1 value.
     """
 
     from simulator.core import DEGRADED_PATH_ENGAGEMENT_KEYS
@@ -2725,9 +2750,11 @@ def test_na_partial_below_collector_psat_books_off_the_designated_stage():
 
 
 def test_c0_known_zero_wall_po2_books_cro2_off_the_gas():
-    """A commanded wall pO2 of 0.0 is on the condenser map before route.
+    """Empty overhead and a commanded cover of 0.0 is an exact known zero.
 
-    The cover builder drops that zero. The walk still captures CrO2
+    The cover builder drops that zero, and the species-partial map
+    does not gain an O2 key. The committed snapshot does, as 0.0 mol,
+    so the wall partial is a known 0.0. The walk still captures CrO2
     at stage_0_hot_duct. Stage 0 has no capture surface, so the
     router's saturation test books the release on the hot-duct liner.
     The overhead residual of that capture is zero and the route mass
@@ -2771,7 +2798,8 @@ def test_c0_known_zero_wall_po2_books_cro2_off_the_gas():
         )
     )
     condenser = sim.condensation_model.species_partial_pressures_mbar
-    assert condenser["O2"] == 0.0
+    assert "O2" not in condenser
+    assert sim.condensation_model.retained_vapor_mol["O2"] == 0.0
     assert condenser["CrO2"] == pytest.approx(partial_Pa / 100.0)
     assert sum(condenser.values()) == pytest.approx(condenser["CrO2"])
     assert sim._melt_headspace_composition_mbar == headspace_before
@@ -2852,7 +2880,13 @@ def test_c0_known_zero_wall_po2_books_cro2_off_the_gas():
             total_kg_hr=inlet_kg_hr,
         )
     )
+    ledger_overhead = dict(
+        sim.atom_ledger.physical_mol_by_account("process.overhead_gas")
+    )
     assert "O2" not in sim.condensation_model.species_partial_pressures_mbar
+    # An unavailable cover does not invent an O2 key. A mol the route
+    # already committed is left as committed.
+    assert sim.condensation_model.retained_vapor_mol == ledger_overhead
 
     sim.melt.pO2_mbar = 0.0
     stored_o2_Pa = 5.0

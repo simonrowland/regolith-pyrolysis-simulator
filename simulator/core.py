@@ -1732,6 +1732,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # Include all retained vapor, including parcels absent from fresh flux.
         self._condensation_model.retained_vapor_mol = dict(
             self.atom_ledger.physical_mol_by_account('process.overhead_gas'))
+        # A known cover marks this snapshot. It does not write the
+        # setpoint onto the species-partial map. The copy above is
+        # replaced on every access, so the mark has to follow it.
+        from simulator.overhead import (
+            OverheadGasModel,
+            _mark_committed_overhead_oxygen_known,
+        )
+        _mark_committed_overhead_oxygen_known(
+            self._condensation_model.retained_vapor_mol,
+            self.melt,
+            OverheadGasModel.surface_cover_partials_Pa(self.melt),
+        )
         self._condensation_model.retained_supply_projection = copy.deepcopy(
             self.atom_ledger.last_physical_mol_projection)
         return self._condensation_model
@@ -4023,22 +4035,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             for species, pressure in surface_partials_Pa.items()
             if float(pressure) > 0.0 or str(species) in condensable_flux_species
         }
-        # The filter drops a commanded wall pO2 of 0.0. The duct walk
-        # still treats that zero as known. Put it back on this map so
-        # the liner and the stage take the same release limit. 0.0
-        # adds nothing to the sum below. Unavailable stays absent. A
-        # key the balance already stored is not replaced. The headspace
-        # is copied later from the balance vector and still drops
-        # non-positive pressures. The crown vent drop is not added.
-        from simulator.overhead import (
-            OverheadGasModel,
-            _retain_known_zero_condenser_oxygen_mbar,
-        )
-        _retain_known_zero_condenser_oxygen_mbar(
-            surface_partials_mbar,
-            self.melt,
-            OverheadGasModel.surface_cover_partials_Pa(self.melt),
-        )
+        # The filter drops a non-positive partial. A commanded cover,
+        # including 0.0, is not written back onto this map. That O2
+        # key would select the condenser's supplied-full-mixture
+        # branch and ignore committed overhead O2. The known flag is
+        # applied to the committed mol snapshot when the condenser
+        # model is read. Unavailable stays absent. A key the balance
+        # already stored is not replaced. The headspace is copied
+        # later from the balance vector and still drops non-positive
+        # pressures. The crown vent drop is not added.
         # Two quantities. surface_partials_mbar is the condenser
         # species inlet for this step. The next tick's headspace is
         # built later from the balance vector, and that copy drops
