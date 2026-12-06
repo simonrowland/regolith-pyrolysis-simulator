@@ -9764,3 +9764,130 @@ def test_ambiguous_mass_percent_initial_preserves_print_and_withholds_canonical(
     assert sample.printed_composition.state.value == raw["initial_composition"]["state"]["value"]
     assert sample.initial_composition is not None
     assert sample.initial_composition.state.is_unknown
+
+
+def test_iwahashi_table1_compositions_use_the_printed_mass_percent_basis(
+    monkeypatch,
+) -> None:
+    extract_path = (
+        REPO_ROOT
+        / "data/literature/extracts/iwahashi-2021-cr-oxide-solid-activities.yaml"
+    )
+    document = yaml.safe_load(extract_path.read_text(encoding="utf-8"))
+    conditions = [
+        row["point_conditions"]["composition"]
+        for species in document["species"].values()
+        for row in species.get("context", [])
+        if str(row.get("observation_id", "")).startswith(
+            "iwahashi_2021_cr_oxide_solid_activities_table1_row_"
+        )
+    ]
+    assert len(conditions) == 3
+
+    def assert_mass_percent_converted() -> None:
+        for condition in conditions:
+            printed = condition["state"]["value"]
+            assert printed["amount_basis"] == AmountBasis.MASS_PERCENT.value
+            source_map = migrate_module._printed_composition_source_map(condition)
+            assert source_map is not None
+            expected = wt_pct_to_mole_fraction(source_map)
+            actual = migrate_module._composition_located_from_plain(condition)
+            assert actual.state.is_value
+            assert isinstance(actual.state.value, Composition)
+            assert actual.state.value.amount_basis is expected.amount_basis
+            assert dict(actual.state.value.components) == dict(expected.components)
+
+    assert_mass_percent_converted()
+
+    original = migrate_module._composition_from_plain
+
+    def legacy_unknown_basis(payload, **kwargs):
+        if (
+            isinstance(payload, dict)
+            and payload.get("amount_basis") == AmountBasis.MASS_PERCENT.value
+        ):
+            payload = {**payload, "amount_basis": "wt_percent"}
+        return original(payload, **kwargs)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migrate_module, "_composition_from_plain", legacy_unknown_basis
+        )
+        with pytest.raises(AssertionError):
+            assert_mass_percent_converted()
+
+
+def test_mol_inventory_component_mapping_matches_pairs_and_rejects_legacy_unpack(
+    monkeypatch,
+) -> None:
+    components = {"NaBO2": "28.6", "B2O3": "57.1", "BaB2O4": "14.3"}
+    payload = {
+        "basis": "printed mole-percent composition, retained as relative molar inventory",
+        "amount_basis": AmountBasis.MOL_INVENTORY.value,
+        "components": components,
+    }
+    pairs_payload = {
+        **payload,
+        "components": list(components.items()),
+    }
+
+    def assert_mapping_matches_pairs() -> None:
+        mapped = migrate_module._composition_from_plain(payload)
+        paired = migrate_module._composition_from_plain(pairs_payload)
+        assert mapped == paired
+        assert mapped.amount_basis is AmountBasis.MOL_INVENTORY
+
+    assert_mapping_matches_pairs()
+
+    original = migrate_module._composition_from_plain
+
+    def legacy_pair_only(raw_payload, **kwargs):
+        raw_components = raw_payload.get("components")
+        if isinstance(raw_components, dict):
+            raw_payload = {**raw_payload, "components": tuple(raw_components)}
+        return original(raw_payload, **kwargs)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(migrate_module, "_composition_from_plain", legacy_pair_only)
+        with pytest.raises(ValueError):
+            assert_mapping_matches_pairs()
+
+
+def test_lopatin_initial_compositions_are_flagged_for_all_186_points(
+    tmp_path, monkeypatch
+) -> None:
+    source = "lopatin-2023-na-barium-borate-kems.yaml"
+
+    def assert_proxy_points(result) -> None:
+        compositions = [
+            observation.point_conditions["composition"]
+            for observation in result.observations.values()
+            if observation.source_id == "lopatin-2023-na-barium-borate-kems"
+            and observation.point_conditions is not None
+            and "composition" in observation.point_conditions
+        ]
+        assert len(compositions) == 186
+        assert all(composition.state.is_value for composition in compositions)
+        assert all(
+            composition.state.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
+            for composition in compositions
+        )
+
+    result = _migrate_real_extract(tmp_path / "current", source)
+    assert_proxy_points(result)
+
+    original = migrate_module._initial_charge_only_composition_proxy
+
+    def legacy_ignored_role(*args, **kwargs):
+        kwargs["role"] = None
+        return original(*args, **kwargs)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migrate_module,
+            "_initial_charge_only_composition_proxy",
+            legacy_ignored_role,
+        )
+        result = _migrate_real_extract(tmp_path / "legacy-role", source)
+        with pytest.raises(AssertionError):
+            assert_proxy_points(result)
