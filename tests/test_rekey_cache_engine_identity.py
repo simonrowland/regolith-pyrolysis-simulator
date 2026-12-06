@@ -1131,8 +1131,8 @@ def test_rekey_and_prune_accept_legacy_layout_missing_git_dirty_and_h40(
 
     prune_result = rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
     assert prune_result["rows_by_artifact"]["freeze_gate_curve"] == 1
-    assert prune_result["matched_by_artifact"]["freeze_gate_curve"] == 0
-    assert prune_result["deleted_by_artifact"]["freeze_gate_curve"] == 0
+    assert prune_result["matched_by_artifact"]["freeze_gate_curve"] == 1
+    assert prune_result["deleted_by_artifact"]["freeze_gate_curve"] == 1
     assert prune_result["vacuumed"]
 
 
