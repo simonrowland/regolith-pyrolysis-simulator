@@ -14904,6 +14904,9 @@ def test_pin_failure_heading_counts_detailed_and_unattributed_failures() -> None
     unattributed = _pin_failure_report_lines(
         ({"reason": "unresolved_pin_failure", "unattributed_unmatched_count": 40},)
     )
+    many_unattributed = _pin_failure_report_lines(
+        ({"reason": "held_out_panel_pin", "unattributed_unmatched_count": 60},)
+    )
 
     assert mixed[0].startswith("41 pin failures")
     assert any(
@@ -14911,6 +14914,9 @@ def test_pin_failure_heading_counts_detailed_and_unattributed_failures() -> None
     )
     assert unattributed[0].startswith("40 pin failures")
     assert not any(line == "None." for line in unattributed)
+    assert many_unattributed[0].startswith("60 pin failures")
+    assert any("held_out_panel_pin: 60 unattributed" in line for line in many_unattributed)
+    assert not any("10 more" in line for line in many_unattributed)
 
 
 def _stamp(**overrides) -> dict:

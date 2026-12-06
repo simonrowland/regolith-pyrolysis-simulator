@@ -17,6 +17,7 @@ from typing import Any, Mapping
 from simulator.battery.enums import Engine
 
 
+_ENGINE_ID_VALUES = frozenset(item.value for item in Engine)
 _SERIES_POINT_SUFFIX_PATTERN = re.compile(
     r"^(?P<temperature>[^:]+)(?::row=(?P<row>[^:]*))?"
     r"(?::h=(?P<digest>[^:]+))?$"
@@ -82,6 +83,33 @@ def _identity_interpretations(value: object) -> tuple[str, ...]:
                 if reference not in identities:
                     identities.append(reference)
                 pending.append(reference)
+
+        legacy_fields = current.split("::")
+        if len(legacy_fields) in {4, 7}:
+            source, record_temperature, engine, quantity = legacy_fields[:4]
+            record, marker, temperature = record_temperature.partition(":T=")
+            has_pin_suffix = len(legacy_fields) == 4 or (
+                all(legacy_fields[4:6])
+                and legacy_fields[6] in _ENGINE_ID_VALUES
+            )
+            try:
+                valid_temperature = bool(temperature) and Decimal(temperature).is_finite()
+            except InvalidOperation:
+                valid_temperature = False
+            if (
+                source
+                and record
+                and quantity
+                and marker
+                and valid_temperature
+                and engine in _ENGINE_ID_VALUES
+                and has_pin_suffix
+            ):
+                for identity in (f"{source}::{record}", record):
+                    if identity not in identities:
+                        identities.append(identity)
+                    pending.append(identity)
+
         wrapped = _LEGACY_WRAPPED_REFERENCE_PATTERN.fullmatch(current)
         if wrapped is not None:
             reference = wrapped.group("reference")

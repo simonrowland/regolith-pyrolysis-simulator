@@ -259,7 +259,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/reality_panel.py:_load_reality_panel_observation_index': {
         "path": 'simulator/battery/reality_panel.py',
-        "line": 518,
+        "line": 562,
         "kind": 'lru',
         "name": '_load_reality_panel_observation_index',
         "carries_disclosure": False,
@@ -267,11 +267,19 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/reality_panel.py:_independent_identity_registry': {
         "path": 'simulator/battery/reality_panel.py',
-        "line": 459,
+        "line": 500,
         "kind": 'lru',
         "name": '_independent_identity_registry',
         "carries_disclosure": False,
         "how": 'Memoizes committed identities used for held-out row exclusion. It stores identity strings, not evaluated vapour-law values.',
+    },
+    'lru:simulator/battery/leaderboard.py:_cached_default_panel_identity_resolver': {
+        "path": 'simulator/battery/leaderboard.py',
+        "line": 74,
+        "kind": 'lru',
+        "name": '_cached_default_panel_identity_resolver',
+        "carries_disclosure": False,
+        "how": 'Reuses the committed catalog and comparison bundle across leaderboard calls. It stores identities and classification metadata, not evaluated vapour-law values.',
     },
     'store:simulator/engine_cache.py:_MEMORY_CACHE': {
         "path": 'simulator/engine_cache.py',
@@ -331,7 +339,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/compilation_tier.py:fit_evaluation_cache': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 4906,
+        "line": 4957,
         "kind": 'store',
         "name": 'fit_evaluation_cache',
         "carries_disclosure": False,
@@ -467,7 +475,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/migrate.py:_volatile_closure_component': {
         "path": 'simulator/battery/migrate.py',
-        "line": 5486,
+        "line": 5497,
         "kind": 'lru',
         "name": '_volatile_closure_component',
         "carries_disclosure": False,
@@ -491,7 +499,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_e15_binding_log10_k': {
         "path": 'simulator/battery/score.py',
-        "line": 20867,
+        "line": 20846,
         "kind": 'lru',
         "name": '_e15_binding_log10_k',
         "carries_disclosure": False,
@@ -827,7 +835,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:_DEST_CACHE': {
         "path": 'simulator/battery/migrate.py',
-        "line": 19106,
+        "line": 19117,
         "kind": 'store',
         "name": '_DEST_CACHE',
         "carries_disclosure": False,
@@ -835,7 +843,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:_VOCAB_CACHE': {
         "path": 'simulator/battery/migrate.py',
-        "line": 18949,
+        "line": 18960,
         "kind": 'store',
         "name": '_VOCAB_CACHE',
         "carries_disclosure": False,
@@ -843,7 +851,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:manifest_cache': {
         "path": 'simulator/battery/migrate.py',
-        "line": 35247,
+        "line": 35258,
         "kind": 'store',
         "name": 'manifest_cache',
         "carries_disclosure": False,
@@ -851,7 +859,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:equality_fallback_entries': {
         "path": 'simulator/battery/migrate.py',
-        "line": 34609,
+        "line": 34620,
         "kind": 'store',
         "name": 'equality_fallback_entries',
         "carries_disclosure": False,
@@ -859,7 +867,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:seen_entries': {
         "path": 'simulator/battery/migrate.py',
-        "line": 34608,
+        "line": 34619,
         "kind": 'store',
         "name": 'seen_entries',
         "carries_disclosure": False,
@@ -867,7 +875,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:unique_entries': {
         "path": 'simulator/battery/migrate.py',
-        "line": 34607,
+        "line": 34618,
         "kind": 'store',
         "name": 'unique_entries',
         "carries_disclosure": False,
@@ -891,7 +899,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:_row_metadata_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 25597,
+        "line": 25575,
         "kind": 'store',
         "name": '_row_metadata_cache',
         "carries_disclosure": False,

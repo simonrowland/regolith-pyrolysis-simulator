@@ -108,17 +108,25 @@ def load_reality_panel() -> tuple[RealityPanelSource, ...]:
 
 def _load_reality_panel_observation_catalog(
     root: Path,
+    *,
+    sources: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
-    """Load the full observation catalog used by every identity resolver."""
+    """Load observations for the requested reality-panel source set."""
 
-    from simulator.battery.migrate import load_migrated_store
+    from simulator.battery.migrate import (
+        _load_migrated_observations,
+        source_filter_tokens,
+    )
 
     panel_sources = tuple(source.source_id for source in load_reality_panel())
-    _, _, catalog = load_migrated_store(root)
+    requested_sources = panel_sources if sources is None else sources
+    catalog = _load_migrated_observations(
+        root, source_filter_tokens(sources)
+    )
     found_sources = {
         getattr(observation, "source_id", None) for observation in catalog.values()
     }
-    missing_sources = set(panel_sources) - found_sources
+    missing_sources = set(requested_sources) - found_sources
     if missing_sources:
         raise ValueError(
             "reality-panel observation catalog is missing sources: "
@@ -386,101 +394,128 @@ def _normalized_identity_values(value: str) -> tuple[str, ...]:
     return tuple(normalized)
 
 
+class _ObservationSourceIndex(dict[str, tuple[str, ...]]):
+    """Normalized source lookup with the raw catalog identities beside it."""
+
+    def __init__(
+        self,
+        normalized: Mapping[str, tuple[str, ...]],
+        exact: Mapping[str, tuple[str, ...]],
+    ) -> None:
+        super().__init__(normalized)
+        self.exact = exact
+
+
 def _observation_source_index(
     observations: Mapping[str, Any] | None,
-) -> dict[str, tuple[str, ...]]:
+) -> _ObservationSourceIndex:
+    """Index stored identities and their supported stable-id interpretations."""
+
+    exact_sources: dict[str, list[str]] = {}
     sources_by_identity: dict[str, list[str]] = {}
-    if observations is None:
-        return {}
-    for key, observation in observations.items():
-        field = (
-            observation.get
-            if isinstance(observation, Mapping)
-            else lambda name: getattr(observation, name, None)
-        )
-        source_id = field("source_id")
-        if not source_id:
-            continue
-        observation_id = field("observation_id")
-        experiment_id = field("experiment_id")
-        locator = field("locator")
-        locator_record = (
-            locator.get("record")
-            if isinstance(locator, Mapping)
-            else getattr(locator, "record", None)
-        )
-        identities: list[object] = [
-            key,
-            source_id,
-            observation_id,
-            experiment_id,
-            (
-                experiment_id.partition("::experiment::")[0]
-                if isinstance(experiment_id, str)
-                else None
-            ),
-            field("id"),
-            locator_record,
-        ]
-        # The catalog locator owns the bare legacy observation record id.
-        if isinstance(experiment_id, str) and "::experiment::" in experiment_id:
-            identities.append(experiment_id.rsplit("::experiment::", 1)[1])
-        provenance = field("provenance")
-        if isinstance(provenance, Mapping):
-            identities.append(provenance.get("duplicate_of_observation_id"))
-        for identity in identities:
-            if not identity:
+    if observations is not None:
+        for key, observation in observations.items():
+            field = (
+                observation.get
+                if isinstance(observation, Mapping)
+                else lambda name: getattr(observation, name, None)
+            )
+            source_id = field("source_id")
+            if not source_id:
                 continue
-            for normalized in _normalized_identity_values(str(identity)):
-                sources = sources_by_identity.setdefault(normalized, [])
-                if str(source_id) not in sources:
-                    sources.append(str(source_id))
+            observation_id = field("observation_id")
+            experiment_id = field("experiment_id")
+            locator = field("locator")
+            locator_record = (
+                locator.get("record")
+                if isinstance(locator, Mapping)
+                else getattr(locator, "record", None)
+            )
+            identities: list[object] = [
+                key,
+                source_id,
+                observation_id,
+                experiment_id,
+                (
+                    experiment_id.partition("::experiment::")[0]
+                    if isinstance(experiment_id, str)
+                    else None
+                ),
+                field("id"),
+                locator_record,
+            ]
+            if (
+                isinstance(experiment_id, str)
+                and "::experiment::" in experiment_id
+            ):
+                identities.append(experiment_id.rsplit("::experiment::", 1)[1])
+            provenance = field("provenance")
+            if isinstance(provenance, Mapping):
+                identities.append(provenance.get("duplicate_of_observation_id"))
+            for raw_identity in identities:
+                if not raw_identity:
+                    continue
+                identity = str(raw_identity)
+                exact = exact_sources.setdefault(identity, [])
+                if str(source_id) not in exact:
+                    exact.append(str(source_id))
+                for normalized in _normalized_identity_values(identity):
+                    sources = sources_by_identity.setdefault(normalized, [])
+                    if str(source_id) not in sources:
+                        sources.append(str(source_id))
+
     from simulator.battery.migrate import load_aliases
 
     for alias, work_id in load_aliases().items():
-        work_sources = sources_by_identity.get(work_id, ())
+        work_sources = exact_sources.get(work_id, ()) or sources_by_identity.get(
+            work_id, ()
+        )
         if not work_sources:
             for normalized in _normalized_identity_values(work_id):
-                work_sources = sources_by_identity.get(normalized, ())
+                work_sources = exact_sources.get(normalized, ()) or sources_by_identity.get(
+                    normalized, ()
+                )
                 if work_sources:
                     break
+        exact = exact_sources.setdefault(alias, [])
+        for source_id in work_sources:
+            if source_id not in exact:
+                exact.append(source_id)
         for normalized in _normalized_identity_values(alias):
             sources = sources_by_identity.setdefault(normalized, [])
             for source_id in work_sources:
                 if source_id not in sources:
                     sources.append(source_id)
-    return {
-        identity: tuple(sources)
-        for identity, sources in sources_by_identity.items()
+
+    exact_index = {
+        identity: tuple(sources) for identity, sources in exact_sources.items()
     }
+    normalized_index = {
+        identity: tuple(sources) for identity, sources in sources_by_identity.items()
+    }
+    return _ObservationSourceIndex(normalized_index, exact_index)
 
 
 @lru_cache(maxsize=1)
 def _independent_identity_registry() -> frozenset[str]:
     """Resolve and cache every committed identity that names an independent source."""
 
-    from simulator.battery.migrate import REPO_ROOT, load_migrated_store
-    from simulator.battery.pins import load_pins
+    from simulator.battery.migrate import REPO_ROOT, load_aliases
+    from simulator.battery.compilation_tier import (
+        _load_battery_compilation_comparisons,
+    )
 
     root = REPO_ROOT
     panel_sources = load_reality_panel()
-    source_ids = tuple(source.source_id for source in panel_sources)
     independent_sources = {
         source.source_id
         for source in panel_sources
         if source.exposure_class == "independent"
     }
-    _, _, observations = load_migrated_store(root, sources=source_ids)
-    found_sources = {
-        getattr(observation, "source_id", None) for observation in observations.values()
-    }
-    missing_sources = set(source_ids) - found_sources
-    if missing_sources:
-        raise ValueError(
-            "reality-panel observation catalog is missing sources: "
-            + ", ".join(sorted(missing_sources))
-        )
-    identity_index = _observation_source_index(observations)
+    panel_source_ids = tuple(source.source_id for source in panel_sources)
+    observations, identity_index = _load_reality_panel_observation_index(
+        root, panel_source_ids
+    )
     identities: set[str] = set()
 
     def add(identity: object) -> None:
@@ -489,23 +524,35 @@ def _independent_identity_registry() -> frozenset[str]:
         identities.add(identity)
         identities.update(_normalized_identity_values(identity))
 
+    def is_independent_identity(identity: str) -> bool:
+        if identity in identities:
+            return True
+        exact_sources = identity_index.get(identity, ())
+        if exact_sources:
+            return bool(independent_sources.intersection(exact_sources))
+        return any(
+            normalized in identities
+            or independent_sources.intersection(identity_index.get(normalized, ()))
+            for normalized in _normalized_identity_values(identity)
+        )
+
     for identity, source_ids in identity_index.items():
         if independent_sources.intersection(source_ids):
             add(identity)
-    pins = load_pins()
-    for pin in pins["pin_band_records"]:
-        pin_identities = _row_identifier_values(pin)
-        if any(
-            independent_sources.intersection(identity_index.get(identity, ()))
-            for _form, value in pin_identities
-            for identity in _normalized_identity_values(value)
-        ):
-            for _form, value in pin_identities:
-                add(value)
-    for alias, key in pins["key_map"].items():
-        if key in identities or set(_normalized_identity_values(key)).intersection(
-            identities
-        ):
+
+    for comparison in _load_battery_compilation_comparisons(
+        root / "data" / "battery"
+    ):
+        reference = comparison.get("reference_id") or comparison.get("reference")
+        if not isinstance(reference, str):
+            continue
+        if not is_independent_identity(reference):
+            continue
+        for _form, value in _row_identifier_values(comparison):
+            add(value)
+
+    for alias, work_id in load_aliases().items():
+        if is_independent_identity(work_id):
             add(alias)
 
     return frozenset(identities)
@@ -514,10 +561,11 @@ def _independent_identity_registry() -> frozenset[str]:
 @lru_cache(maxsize=1)
 def _load_reality_panel_observation_index(
     root: Path,
+    sources: tuple[str, ...] | None = None,
 ) -> tuple[dict[str, Any], dict[str, tuple[str, ...]]]:
-    """Load and index one immutable catalog snapshot per process and root."""
+    """Load and index one immutable catalog snapshot per process and selection."""
 
-    observations = _load_reality_panel_observation_catalog(root)
+    observations = _load_reality_panel_observation_catalog(root, sources=sources)
     return observations, _observation_source_index(observations)
 
 
@@ -548,6 +596,12 @@ class _RealityPanelIdentityResolver:
             _independent_identity_registry() if registry_check else frozenset()
         )
         self.observation_sources = identity_index
+        exact_index = getattr(identity_index, "exact", None)
+        self.exact_observation_sources = (
+            exact_index
+            if exact_index is not None
+            else _observation_source_index(observations).exact
+        )
         self.comparison_sources: dict[str, _IdentityResolution] = {}
         for comparison in comparison_rows or ():
             resolution = self.resolve(
@@ -598,8 +652,12 @@ class _RealityPanelIdentityResolver:
         *,
         comparison_links: bool,
         registry_check: bool,
+        normalized_lookup: bool = False,
     ) -> tuple[tuple[str, ...], bool, _IdentityResolution | None]:
-        sources = list(self.observation_sources.get(identity, ()))
+        sources = list(self.exact_observation_sources.get(identity, ()))
+        registry_hit = registry_check and identity in self.independent_identities
+        if not sources and (normalized_lookup or registry_hit):
+            sources = list(self.observation_sources.get(identity, ()))
         comparison_resolution = None
         if comparison_links:
             comparison_resolution = self.comparison_sources.get(identity)
@@ -607,7 +665,7 @@ class _RealityPanelIdentityResolver:
                 sources.extend(comparison_resolution.source_ids)
         return (
             tuple(dict.fromkeys(sources)),
-            registry_check and identity in self.independent_identities,
+            registry_hit,
             comparison_resolution,
         )
 
@@ -621,6 +679,12 @@ class _RealityPanelIdentityResolver:
     ) -> _IdentityResolution:
         if _is_count_only_panel_row(row):
             return _IdentityResolution("public", (), "")
+        from simulator.battery.stable_ids import (
+            AmbiguousSeriesPointId,
+            parse_series_point_id,
+        )
+        from simulator.battery.compilation_tier import parent_observation_id
+
         if _is_residual_identity_row(row):
             matched_row = None
         sources: list[str] = []
@@ -653,18 +717,63 @@ class _RealityPanelIdentityResolver:
                     comparison_links=comparison_links,
                     registry_check=registry_check,
                 )
+                exact_comparison_match = (
+                    exact_comparison is not None
+                    and exact_comparison.source_class != "unresolvable"
+                )
+                parent = parent_observation_id(value)
+                parent_comparison = self.comparison_sources.get(parent)
+                exact_parent_match = parent != value and (
+                    self.exact_observation_sources.get(parent)
+                    or (registry_check and parent in self.independent_identities)
+                    or (
+                        comparison_links
+                        and parent_comparison is not None
+                        and parent_comparison.source_class != "unresolvable"
+                    )
+                )
                 matches = [
                     (value, exact_sources, exact_registry_hit, exact_comparison)
                 ]
-                exact_comparison_held_out = (
-                    exact_comparison is not None
-                    and exact_comparison.source_class == "held-out"
-                )
                 if (
                     not exact_sources
                     and not exact_registry_hit
-                    and not exact_comparison_held_out
+                    and not exact_comparison_match
                 ):
+                    if not exact_parent_match and isinstance(
+                        parse_series_point_id(value), AmbiguousSeriesPointId
+                    ):
+                        interpretation_registry_hit = False
+                        for identity in _normalized_identity_values(value):
+                            if identity == value:
+                                continue
+                            (
+                                _identity_sources,
+                                registry_hit,
+                                comparison_resolution,
+                            ) = self._matching_sources(
+                                identity,
+                                comparison_links=comparison_links,
+                                registry_check=registry_check,
+                                normalized_lookup=True,
+                            )
+                            if registry_hit or (
+                                comparison_resolution is not None
+                                and comparison_resolution.source_class == "held-out"
+                            ):
+                                interpretation_registry_hit = True
+                                if comparison_resolution is not None:
+                                    comparison_source_id = (
+                                        comparison_source_id
+                                        or comparison_resolution.source_id
+                                    )
+                        if interpretation_registry_hit:
+                            registered_held_out = True
+                        else:
+                            unresolved = True
+                            if form == "candidate":
+                                unresolved_candidate = True
+                        continue
                     matches = []
                     for identity in _normalized_identity_values(value):
                         (
@@ -675,6 +784,7 @@ class _RealityPanelIdentityResolver:
                             identity,
                             comparison_links=comparison_links,
                             registry_check=registry_check,
+                            normalized_lookup=True,
                         )
                         if (
                             identity_sources
@@ -692,6 +802,20 @@ class _RealityPanelIdentityResolver:
                                     comparison_resolution,
                                 )
                             )
+
+                    exact_catalog_ids = {
+                        identity
+                        for identity, _, _, comparison in matches
+                        if self.exact_observation_sources.get(identity)
+                        or (
+                            comparison is not None
+                            and comparison.source_class != "unresolvable"
+                        )
+                    }
+                    if exact_catalog_ids:
+                        matches = [
+                            match for match in matches if match[0] in exact_catalog_ids
+                        ]
 
                 resolved_sources: list[str] = []
                 registry_hit = False
@@ -718,12 +842,13 @@ class _RealityPanelIdentityResolver:
                 ):
                     comparison_key_resolved = True
                 registered_held_out = registered_held_out or registry_hit
-                if form in {"source_id", "candidate_observation.source_id"}:
-                    if (
-                        self.exposures.get(value) == "independent"
-                        and value not in resolved_sources
-                    ):
-                        resolved_sources.append(value)
+                if (
+                    form in {"source_id", "candidate_observation.source_id"}
+                    and registry_hit
+                    and self.exposures.get(value) == "independent"
+                    and value not in resolved_sources
+                ):
+                    resolved_sources.append(value)
                 if not resolved_sources and not registry_hit:
                     if comparison_row and form == "comparison_key":
                         continue
@@ -905,33 +1030,28 @@ def partition_panel_rows(
 def _nasa9_fit_aggregate_rows(
     rows: Iterable[Mapping[str, object]],
     resolver: _RealityPanelIdentityResolver,
-    *,
-    report_rows: list[Mapping[str, object]] | None = None,
 ) -> tuple[Mapping[str, object], ...]:
     """Keep public rows and reduce unresolved NASA-9 rows to count-only data."""
 
     from simulator.battery.compilation_tier import (
         is_nasa9_fit_row,
         nasa9_fit_outcome,
+        nasa9_fit_refusal_detail,
     )
 
+    source_rows = tuple(rows)
+    _public_rows, withheld_rows = partition_panel_rows(
+        source_rows, resolver=resolver, catalog=resolver.observations
+    )
+    withheld_ids = {id(row) for row in withheld_rows}
     aggregate_rows: list[Mapping[str, object]] = []
-    for row in rows:
-        comparison_key = row.get("comparison_key")
-        resolution = (
-            resolver.comparison_sources.get(comparison_key)
-            if isinstance(comparison_key, str)
-            else None
-        ) or resolver.resolve(row)
-        if resolution.source_class == "held-out":
-            continue
-        is_fit_row = is_nasa9_fit_row(row)
-        outcome, refusal_reason = (
-            nasa9_fit_outcome(row) if is_fit_row else (None, None)
-        )
-        if resolution.source_class == "unresolvable":
-            if not is_fit_row:
+    for row in source_rows:
+        if id(row) in withheld_ids:
+            if resolver.source_class(row) != "unresolvable":
                 continue
+            if not is_nasa9_fit_row(row):
+                continue
+            outcome, refusal_reason = nasa9_fit_outcome(row)
             count_row: dict[str, object] = {
                 "comparison_channel": row.get("comparison_channel"),
                 "quantity": row.get("quantity"),
@@ -939,10 +1059,15 @@ def _nasa9_fit_aggregate_rows(
             }
             if refusal_reason is not None:
                 count_row["refusal_reason"] = refusal_reason
+                refusal_detail = nasa9_fit_refusal_detail(
+                    row.get("refusal_detail")
+                )
+                if refusal_detail:
+                    count_row["refusal_detail"] = refusal_detail
             aggregate_rows.append(count_row)
-            if report_rows is not None:
-                report_rows.append(count_row)
             continue
+        is_fit_row = is_nasa9_fit_row(row)
+        outcome, refusal_reason = nasa9_fit_outcome(row) if is_fit_row else (None, None)
         if is_fit_row and (
             row.get("status") != outcome
             or (
@@ -959,8 +1084,6 @@ def _nasa9_fit_aggregate_rows(
             aggregate_rows.append(normalized_row)
         else:
             aggregate_rows.append(row)
-        if report_rows is not None:
-            report_rows.append(aggregate_rows[-1])
     return tuple(aggregate_rows)
 
 

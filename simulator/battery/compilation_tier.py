@@ -4455,6 +4455,23 @@ def nasa9_fit_outcome(row: object) -> tuple[str, str | None]:
     """Return the one status and refusal code used by comparison projections."""
 
     status = nasa9_fit_status(row)
+    if (
+        isinstance(row, Mapping)
+        and "value" not in row
+        and {"comparison_channel", "quantity", "status"}.issubset(row)
+        and set(row).issubset(
+            {
+                "comparison_channel",
+                "quantity",
+                "status",
+                "refusal_reason",
+                "refusal_detail",
+            }
+        )
+        and status is not None
+        and status is not ResidualStatus.REFUSED
+    ):
+        return status.value, None
     value = row.get("value") if isinstance(row, Mapping) else None
     try:
         finite_value = (

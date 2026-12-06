@@ -843,13 +843,10 @@ def main(argv: list[str] | None = None) -> int:
             origins=context.origins,
             reality_panel=reality_panel,
         )
-        report_comparisons: list[Mapping[str, object]] = []
-        _nasa9_fit_aggregate_rows(
-            comparison_rows, resolver, report_rows=report_comparisons
-        )
+        safe_comparisons = _nasa9_fit_aggregate_rows(comparison_rows, resolver)
         report = format_nasa9_fit_comparison_stratum(
             report,
-            nasa9_fit_comparison_report_data(report_comparisons),
+            nasa9_fit_comparison_report_data(safe_comparisons),
         )
         summary_path = output_directory / "score-summary.json"
         summary_partial_path = summary_path.with_name(summary_path.name + ".partial")
@@ -1049,10 +1046,7 @@ def main(argv: list[str] | None = None) -> int:
                 resolver=resolver,
                 catalog=context.observations,
             )
-        report_comparisons: list[Mapping[str, object]] = []
-        safe_comparisons = _nasa9_fit_aggregate_rows(
-            full_comparison_rows, resolver, report_rows=report_comparisons
-        )
+        safe_comparisons = _nasa9_fit_aggregate_rows(full_comparison_rows, resolver)
         compilation_comparisons_partial_path.write_text(
             "".join(
                 json.dumps(
@@ -1093,7 +1087,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         report = format_nasa9_fit_comparison_stratum(
             report,
-            nasa9_fit_comparison_report_data(report_comparisons),
+            nasa9_fit_comparison_report_data(safe_comparisons),
         )
         summary_options = (
             {

@@ -16,6 +16,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, BinaryIO, Iterator
 
@@ -36,7 +37,6 @@ from simulator.battery.reality_panel import (
     EXPOSURE_CLASS_ORDER,
     _RealityPanelIdentityResolver,
     _build_identity_resolver,
-    _load_reality_panel_observation_index,
     _observation_source_index,
     _reality_panel_sidecar_path,
     decide_reality_panel,
@@ -53,16 +53,55 @@ def _default_panel_identity_resolver(
     catalog: Mapping[str, Any] | None = None,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
 ) -> _RealityPanelIdentityResolver:
-    from simulator.battery.compilation_tier import _load_battery_compilation_comparisons
+    if catalog is None and comparison_rows is None:
+        from simulator.battery import compilation_tier, reality_panel
+
+        return _cached_default_panel_identity_resolver(
+            ROOT,
+            reality_panel._load_reality_panel_observation_index,
+            reality_panel._independent_identity_registry,
+            reality_panel.load_reality_panel,
+            compilation_tier._load_battery_compilation_comparisons,
+        )
+    return _build_default_panel_identity_resolver(
+        root=ROOT,
+        catalog=catalog,
+        comparison_rows=comparison_rows,
+    )
+
+
+@lru_cache(maxsize=1)
+def _cached_default_panel_identity_resolver(
+    root: Path,
+    observation_index_loader: object,
+    identity_registry_loader: object,
+    panel_sources_loader: object,
+    comparison_loader: object,
+) -> _RealityPanelIdentityResolver:
+    return _build_default_panel_identity_resolver(root=root)
+
+
+def _build_default_panel_identity_resolver(
+    *,
+    root: Path,
+    catalog: Mapping[str, Any] | None = None,
+    comparison_rows: Iterable[Mapping[str, object]] | None = None,
+) -> _RealityPanelIdentityResolver:
+    from simulator.battery import compilation_tier, reality_panel
 
     if catalog is None:
-        observations, identity_index = _load_reality_panel_observation_index(ROOT)
+        panel_sources = tuple(
+            source.source_id for source in reality_panel.load_reality_panel()
+        )
+        observations, identity_index = (
+            reality_panel._load_reality_panel_observation_index(root, panel_sources)
+        )
     else:
         observations = catalog
         identity_index = _observation_source_index(catalog)
     if comparison_rows is None:
-        comparison_rows = _load_battery_compilation_comparisons(
-            ROOT / "data" / "battery"
+        comparison_rows = compilation_tier._load_battery_compilation_comparisons(
+            root / "data" / "battery"
         )
     return _build_identity_resolver(
         observations,

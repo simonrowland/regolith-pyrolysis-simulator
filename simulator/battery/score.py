@@ -24821,8 +24821,10 @@ class _ResidualJsonlStream:
         self.root = root or REPO_ROOT
         from simulator.battery.reality_panel import (
             _build_reality_panel_identity_inputs,
+            partition_panel_rows,
         )
 
+        self._partition_panel_rows = partition_panel_rows
         if sort_on_finalize:
             if identity_inputs is None:
                 if identity_index is None:
@@ -24974,14 +24976,13 @@ class _ResidualJsonlStream:
         if self.sort_on_finalize:
             resolver = self.panel_identity_resolver
             assert resolver is not None
-            resolution = resolver.resolve(payload)
-            withheld = resolution.source_class == "held-out" or (
-                self.catalog is not None
-                and resolution.source_class == "unresolvable"
+            _public_rows, held_out_rows = self._partition_panel_rows(
+                (payload,), resolver=resolver, catalog=self.catalog
             )
-            if withheld:
+            if held_out_rows:
                 self.panel_rows.append(payload)
                 return
+            resolution = resolver.resolve(payload)
             if any(
                 source_id in self.panel_exposures
                 for source_id in resolution.source_ids
