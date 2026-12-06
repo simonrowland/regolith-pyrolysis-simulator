@@ -28200,6 +28200,34 @@ def _eliezer_howald_figure1_scoring_preset(
         raise ValueError(
             f"expected 11 Eliezer Figure 1 point reads, found {len(rows)}"
         )
+    from simulator.battery.fo2_ladder import _named_carrier
+    from simulator.battery.records import SweepGas
+
+    printed_atmospheres: list[str] = []
+    for row in rows:
+        values = row.get("values")
+        raw_id = str(row.get("observation_id") or "")
+        if not isinstance(values, Mapping):
+            raise ValueError(f"malformed Eliezer Figure 1 context row {raw_id}")
+        printed_atmospheres.append(
+            str(values.get("atmosphere_as_printed") or "").strip()
+        )
+    printed_atmosphere = printed_atmospheres[0]
+    if any(token != printed_atmosphere for token in printed_atmospheres):
+        raise ValueError(
+            "Eliezer Figure 1 rows do not share one printed atmosphere: "
+            + ", ".join(sorted(set(printed_atmospheres)))
+        )
+    # "not stated" / "not printed" are this extract's absence words. They are
+    # not carrier blanks, and attaching one would skip effusion by accident.
+    if (
+        printed_atmosphere.casefold() in {"not stated", "not printed"}
+        or not _named_carrier(printed_atmosphere)
+    ):
+        raise ValueError(
+            "Eliezer Figure 1 has no printed carrier atmosphere: "
+            f"{printed_atmosphere!r}"
+        )
 
     source_work = next(
         (work for work in works.values() if source_id in work.source_ids), None
@@ -28227,6 +28255,10 @@ def _eliezer_howald_figure1_scoring_preset(
     # The source measures vapor by atomic absorption through an orifice,
     # calibrated against Plante equilibrium vapor pressures. STATIC_EQUILIBRIUM
     # is only the vapour-rail equilibrium-comparison convention, not its method.
+    # The methods page prints this furnace atmosphere and does not print pO2.
+    # The named carrier blocks congruent effusion closure; unprinted pO2 stays
+    # the ladder's tier-4 default. Flow and the carrier partial pressure are
+    # not printed, so they stay unknown.
     figure_experiment = replace(
         source_experiment,
         experiment_id=figure_experiment_id,
@@ -28238,6 +28270,24 @@ def _eliezer_howald_figure1_scoring_preset(
             )
         },
         locator=method_locator,
+        pressure_environment=replace(
+            source_experiment.pressure_environment,
+            sweep_gas=Located(
+                State.of(
+                    SweepGas(
+                        species=printed_atmosphere,
+                        flow_sccm=State.unknown(
+                            f"{printed_atmosphere} flow rate is not printed/stated"
+                        ),
+                        partial_pressure_Pa=State.unknown(
+                            f"{printed_atmosphere} partial pressure is not "
+                            "printed/stated"
+                        ),
+                    )
+                ),
+                locator=method_locator,
+            ),
+        ),
     )
 
     corpus_locator = (

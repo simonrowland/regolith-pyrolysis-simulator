@@ -25,6 +25,7 @@ from simulator.battery.enums import (
     Quantity,
     ReferenceStateConvention,
     Rail,
+    RefusalReason,
     ResidualStatus,
     ValueKind,
 )
@@ -809,3 +810,201 @@ def test_eliezer_liquid_silica_parent_oxide_basis_mutation_breaks_production_sco
         _assert_eliezer_liquid_silica_activity_scores(
             _eliezer_liquid_silica_activity_score_context
         )
+
+
+def _install_figure1_cell(monkeypatch, calls, *, status, gas_pa):
+    """Stand in for the battery cell. The oxygen decision still runs for real."""
+
+    def _open(name):
+        return type(
+            "Handle",
+            (),
+            {"name": name, "available": True, "unavailable_reason": None},
+        )()
+
+    def _cell(handle, _pot, *, po2, **_kwargs):
+        calls.append((str(handle.name), po2.mode, po2.po2_bar))
+        pressures = {} if gas_pa is None else {"K": gas_pa}
+        return type(
+            "Cell",
+            (),
+            {
+                "status": status,
+                "refusal_reason": None if status == "ok" else "census_stop",
+                "melt_activities": {},
+                "melt_activity_coefficients": {},
+                "gas_partial_pressures_Pa": pressures,
+                "hostname": "test",
+                "exit_code": 0,
+                "exit_signal": None,
+                "notices": [],
+                "engine_reason": None,
+                "authority": None,
+            },
+        )()
+
+    monkeypatch.setattr(
+        "simulator.diagnostic_helpers.binary_pot_battery.open_battery_engine",
+        _open,
+    )
+    monkeypatch.setattr(
+        "simulator.diagnostic_helpers.binary_pot_battery.equilibrate_cell",
+        _cell,
+    )
+
+
+def _figure1_resolved_fo2(experiment, row):
+    """The ladder call the scorer makes: composition from the row, wt still unset."""
+
+    from simulator.battery.fo2_ladder import resolve_row_fo2
+
+    return resolve_row_fo2(
+        experiment,
+        None,
+        row,
+        composition=row.identity.composition.value,
+        temperature_K=float(row.identity.temperature_K.value),
+        quantity=Quantity.P_PARTIAL,
+    )
+
+
+@pytest.mark.xdist_group("eliezer_figure1_scoring")
+def test_eliezer_figure1_production_score_commands_printed_argon_tier4(
+    _eliezer_figure1_score_context, monkeypatch, request
+):
+    """score_store compiles these rows with no stub prediction.
+
+    The source-local tests pass a prediction that already has a number and an
+    fO2, so they never enter the oxygen decision. The preset experiment must
+    carry the printed argon atmosphere. That named carrier blocks congruent
+    effusion closure, and the unprinted pO2 is the ladder's tier-4 default.
+    """
+
+    from simulator.diagnostic_helpers.binary_pot_battery import PO2_COMMANDED
+
+    context, fixture_build_cpu = _eliezer_figure1_score_context
+    request.node.user_properties.append(
+        ("fixture_build_cpu_seconds", f"{fixture_build_cpu:.6f}")
+    )
+    rows = _scored_figure1_points(context)
+    assert len(rows) == 11
+    experiment = context.experiments[rows[0].experiment_id]
+    sweep = experiment.pressure_environment.sweep_gas
+    assert sweep.state.is_value
+    assert sweep.state.value.species == "argon"
+    assert sweep.state.value.flow_sccm.is_unknown
+    assert sweep.state.value.partial_pressure_Pa.is_unknown
+    assert sweep.locator is not None
+    assert sweep.locator.published_page == 1022
+    assert sweep.locator.section == "Potassium vapor pressure measurements"
+    assert all(row.experiment_id == experiment.experiment_id for row in rows)
+
+    calls: list[tuple[str, str, float | None]] = []
+    _install_figure1_cell(monkeypatch, calls, status="ok", gas_pa=1.0)
+
+    for row in rows:
+        _assert_figure1_method_default_is_typed(row)
+        resolved = _figure1_resolved_fo2(experiment, row)
+        assert resolved is not None
+        assert resolved.closure is False
+        assert resolved.tier == 4
+        assert resolved.route == "intrinsic_melt_fO2"
+        assert resolved.borrowed is True
+        before = len(calls)
+        residual, candidate = compile_residual(
+            row,
+            Engine.INTERNAL_ANALYTICAL,
+            context=context,
+        )
+        assert len(calls) == before + 1
+        name, mode, bar = calls[-1]
+        assert name == "internal-analytical"
+        assert mode == PO2_COMMANDED
+        expected_bar = (
+            resolved.po2_bar
+            if resolved.po2_bar is not None
+            else 10.0 ** resolved.log10_fO2_bar
+        )
+        assert bar == pytest.approx(expected_bar)
+        assert residual.refusal is None
+        assert residual.numeric is not None
+        assert candidate is not None
+        assert candidate.value.point == Decimal("1.0")
+        assert any(
+            notice.kind is NoticeKind.FIGURE_ONLY
+            and "defaulted fields=method, unit, log base" in notice.reason
+            for notice in residual.notices
+        )
+        assert any(
+            notice.reason.startswith("fo2_tier=4;")
+            and "route=intrinsic_melt_fO2" in notice.reason
+            and notice.reason.endswith("borrowed")
+            for notice in residual.notices
+        )
+
+    openimcc_before = len(calls)
+    openimcc_residual, openimcc_candidate = compile_residual(
+        rows[0],
+        Engine.OPENIMCC,
+        context=context,
+    )
+    assert len(calls) == openimcc_before + 1
+    assert calls[-1][0] == "openimcc"
+    assert calls[-1][1] == PO2_COMMANDED
+    assert calls[-1][2] == pytest.approx(calls[0][2])
+    assert openimcc_residual.refusal is None
+    assert openimcc_residual.numeric is not None
+    assert openimcc_candidate is not None
+
+    before = len(calls)
+    magemin_residual, _magemin_candidate = compile_residual(
+        rows[0],
+        Engine.MAGEMIN,
+        context=context,
+    )
+    assert len(calls) == before
+    assert magemin_residual.refusal is not None
+    assert magemin_residual.refusal.reason is RefusalReason.UNSUPPORTED
+    assert magemin_residual.refusal.detail["reason"] == "engine_missing_observable"
+    assert magemin_residual.refusal.detail["observable"] == "vapour species"
+
+
+@pytest.mark.xdist_group("eliezer_figure1_scoring")
+def test_eliezer_figure1_carrier_check_mutation_restores_effusion_refusal(
+    _eliezer_figure1_score_context, monkeypatch, request
+):
+    """Turning the carrier check off restores the scorecard refusal.
+
+    AlphaMELTS runs the vapour oxygen-balance solver in the scorer. With the
+    printed argon atmosphere attached, that solver does not run. Forcing
+    ``_has_carrier_gas`` false is the pre-fix rule, and the residual reason is
+    again ``oxygen_balance_no_admitted_bracket``.
+    """
+
+    context, fixture_build_cpu = _eliezer_figure1_score_context
+    request.node.user_properties.append(
+        ("fixture_build_cpu_seconds", f"{fixture_build_cpu:.6f}")
+    )
+    row = _scored_figure1_points(context)[0]
+    experiment = context.experiments[row.experiment_id]
+    assert experiment.pressure_environment.sweep_gas.state.value.species == "argon"
+    monkeypatch.setattr(
+        "simulator.battery.fo2_ladder._has_carrier_gas",
+        lambda _experiment: False,
+    )
+    calls: list[tuple[str, str, float | None]] = []
+    _install_figure1_cell(monkeypatch, calls, status="refusal", gas_pa=None)
+    residual, candidate = compile_residual(
+        row,
+        Engine.ALPHAMELTS,
+        context=context,
+    )
+    assert len(calls) > 1
+    assert candidate is None
+    assert residual.numeric is None
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.UNSUPPORTED
+    assert (
+        residual.refusal.detail["reason"]
+        == "oxygen_balance_no_admitted_bracket"
+    )
