@@ -7241,6 +7241,17 @@ class EvaporationMixin:
             # is applied to the committed mol snapshot when the
             # condenser model is read. This fallback is the configure
             # that runs when the hour has not already stored one.
+            from simulator.overhead import drop_cover_only_condenser_oxygen_mbar
+
+            drop_cover_only_condenser_oxygen_mbar(
+                surface_partials_mbar,
+                self.melt,
+                {
+                    str(species)
+                    for species, rate in evap_flux.species_kg_hr.items()
+                    if float(rate or 0.0) > 0.0
+                },
+            )
             # Same split as the hourly condenser setup. The surface
             # partials are the species inlet only. The chamber total,
             # max(transport pressure, sum of partials), is what Knudsen

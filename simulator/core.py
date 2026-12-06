@@ -4044,6 +4044,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # already stored is not replaced. The headspace is copied
         # later from the balance vector and still drops non-positive
         # pressures. The crown vent drop is not added.
+        from simulator.overhead import drop_cover_only_condenser_oxygen_mbar
+
+        drop_cover_only_condenser_oxygen_mbar(
+            surface_partials_mbar,
+            self.melt,
+            condensable_flux_species,
+        )
         # Two quantities. surface_partials_mbar is the condenser
         # species inlet for this step. The next tick's headspace is
         # built later from the balance vector, and that copy drops
@@ -16527,6 +16534,24 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._surface_backpressure_partials_Pa = {}
         self._surface_backpressure_diagnostic = {}
         self._surface_equilibrium_species_records = []
+        # One wall partial for every reader this hour. The sinks are
+        # priced before this hour's vapour flows exist, so the store
+        # uses the flow-free mixture and locks it. A coproduct credited
+        # later in the hour does not move route() onto a second basis.
+        from simulator.overhead import (
+            clear_hour_wall_oxygen,
+            store_hour_wall_oxygen_partial_Pa,
+        )
+
+        clear_hour_wall_oxygen(self.melt)
+        store_hour_wall_oxygen_partial_Pa(
+            self.melt,
+            self.atom_ledger.physical_mol_by_account(
+                "process.overhead_gas"
+            ),
+            vapor_pressure_data=self.vapor_pressures,
+            lock=True,
+        )
         evap_flux = evaporation_flux_for_campaign_hour(
             evaporation_campaign=evaporation_campaign,
             host=self,

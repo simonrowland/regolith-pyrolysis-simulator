@@ -723,76 +723,6 @@ def _crown_required_nonnegative(parameter: str, raw: Any) -> float:
     return value
 
 
-def _crown_face_oxygen_partial_Pa(
-    melt: MeltState,
-    molar_flow_mol_s: Mapping[str, float],
-) -> float:
-    """Commanded cover pO2 plus the O2 vent drop, in pascals.
-
-    Derivation
-    ----------
-    Premise. The crown face shares the headspace oxygen partial. The
-    commanded cover is ``melt.pO2_mbar`` converted the same way as
-    ``surface_cover_partials_Pa`` (mbar × 100 = Pa). The C4 setpoint
-    0.2 mbar is 20 Pa. The vent removes coproduct O2, so the face
-    partial is that cover plus the vent drop ``q_O2 / C_vent``.
-
-    Vent-drop bound. ``C_vent`` is
-    ``CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA`` = 1e15 mol/(s·Pa). One
-    mol/s of O2 therefore drops ``1 / 1e15 = 1e-15 Pa``. A 1e3 mol/s
-    source, far above any melt this model sizes, drops 1e-12 Pa.
-    Both are negligible beside a 20 Pa cover, so the drop is added
-    once and not iterated.
-
-    Zero-pO2 limit. The wall mass action, with the law's sign
-    (``oxygen_stoichiometry`` ν_O2 positive when condensation consumes
-    O2 and negative when it releases O2), is::
-
-        K = (p_i / P°) ^ ν_v · (pO2 / P°) ^ ν_O2
-        p_i = P° · K ^ (−1/ν_v) · (pO2 / P°) ^ (−ν_O2 / ν_v)
-
-    The brief's grouping at ν_v = 1 writes that as
-    ``K' = pO2 ^ ν / p_i`` with ``ν = −ν_O2``, so
-    ``p_i = pO2 ^ ν / K'``. Units: p_i, pO2, and P° are pascals; ν_O2
-    and ν_v are dimensionless; q_O2 is mol/s and C_vent is mol/(s·Pa),
-    so q/C is Pa.
-
-    Exactly zero face pO2 (no cover O2 and no O2 flux) is not passed
-    into the law. The coefficient is read from the declared
-    ``wall_reactions`` block; species are not hard-coded. A release
-    (ν_O2 < 0) has Psat ∝ pO2 ^ (+ν) → 0+, and the crown uses
-    ``sys.float_info.min`` (full capture). The law itself would return
-    0.0, which this sink rejects, so the limit is applied here. The
-    first declared release wins the tie, the same stable order the
-    law uses. A free route (ν_O2 = 0) and no release is evaluated by
-    the law at pO2 = 0; consume routes go to +∞ and lose the minimum.
-    When every reaction consumes O2, Psat → +∞, the crown does not
-    capture, and the sink equals that species' surface P_eq so
-    q_i = 0. The function returns None for that case. It does not
-    substitute 0.0. A non-finite or negative cover pO2 or O2 flow is
-    invalid input and raises ``OverheadConfigurationError``. It is
-    not clamped to 0.
-
-    Sanity. AlO2 at 550 K and 20 Pa, reaction ``reductive``,
-    ν_O2 = −0.25: the law returns 1.739226128206135e-62 Pa and records
-    no extrapolation. That is a finite positive sink.
-    """
-
-    commanded_mbar = _crown_required_nonnegative(
-        "cover pO2",
-        getattr(melt, "pO2_mbar", 0.0) or 0.0,
-    )
-    oxygen_flow_mol_s = _crown_required_nonnegative(
-        "O2 molar flow",
-        molar_flow_mol_s.get("O2", 0.0) or 0.0,
-    )
-    # 1 mol/s / 1e15 mol/(s·Pa) = 1e-15 Pa. Not iterated.
-    return (
-        commanded_mbar * 100.0
-        + oxygen_flow_mol_s / CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
-    )
-
-
 def _crown_declared_oxygen_coefficients(
     species: str,
     vapor_pressure_data: Mapping[str, Any] | None,
@@ -1144,20 +1074,11 @@ def _wall_oxygen_partial_Pa(
     ``_molar_flow_partials_pa`` then assigns
     ``p_i = P * n_dot_i / sum_j(n_dot_j)``. mol/s cancels, leaving Pa.
 
-    Wall-side total. ``P`` is ``chamber_total_pa``, not a second
-    reading taken inside this function. ``route()`` passes
-    ``overhead_pressure_mbar × 100`` Pa. That is the condenser
-    chamber total: the hourly configure sets it to
-    ``max(transport pressure, sum of surface species partials)``,
-    and Dalton normalizes the inlet mixture to it. ``melt.p_total_mbar``
-    is the commanded setpoint. The duct walk runs before that
-    configure, so it passes ``melt.p_total_mbar × 100`` Pa, the
-    command the cover was built from. The two are the same pascals
-    when the hour's condenser pressure equals the command, which is
-    what the equality test arranges. They differ when the transport
-    pressure or the vapour sum exceeds the command; ``route()`` then
-    uses the configured chamber total because that is the gas it
-    prices. The formula is still this one function.
+    Wall-side total. ``P`` is ``chamber_total_pa``. Production does
+    not call this function per reader. ``store_hour_wall_oxygen_partial_Pa``
+    calls it once with the commanded ``melt.p_total_mbar × 100`` Pa.
+    Transport pressure and the condenser ``overhead_pressure_mbar``
+    both depend on this hour's flux, so they are not the stored total.
 
     The crown adds its own ``q_O2 / C_vent`` on top of this base.
     This function does not. The carrier-sweep species partials stay
@@ -1303,6 +1224,202 @@ def _mark_committed_overhead_oxygen_known(
     if setpoint_pa is None or setpoint_pa > 0.0:
         return
     retained_vapor_mol.setdefault("O2", 0.0)
+
+
+def _hour_wall_commanded_total_Pa(melt: MeltState) -> float:
+    """Commanded wall-side total, in pascals.
+
+    ``melt.p_total_mbar × 100``. A missing total is 0 Pa. A negative
+    or non-finite total raises. Transport pressure and the condenser
+    chamber total are not this number: both are known only after the
+    flux the sinks are priced before.
+    """
+
+    raw_total_mbar = getattr(melt, "p_total_mbar", 0.0)
+    if raw_total_mbar is None:
+        raw_total_mbar = 0.0
+    try:
+        commanded_total_mbar = float(raw_total_mbar)
+    except (TypeError, ValueError) as exc:
+        raise OverheadConfigurationError(
+            "melt p_total_mbar must be finite and nonnegative"
+        ) from exc
+    if not math.isfinite(commanded_total_mbar) or commanded_total_mbar < 0.0:
+        raise OverheadConfigurationError(
+            "melt p_total_mbar must be finite and nonnegative; "
+            f"got {raw_total_mbar!r}"
+        )
+    return commanded_total_mbar * 100.0
+
+
+def _hour_wall_carrier(melt: MeltState) -> str:
+    """Carrier name inside the flow-free mixture.
+
+    With no vapour flow and no inlet partial the remainder is 0, so
+    the name does not change ``p_committed``. It is still the carrier
+    the helper's mixture records. Controlled-oxygen atmospheres are
+    O2. A stamped background species wins for the other atmospheres.
+    """
+
+    atmosphere = getattr(getattr(melt, "atmosphere", None), "name", "")
+    if atmosphere in {
+        "CONTROLLED_O2",
+        "CONTROLLED_O2_FLOW",
+        "O2_BACKPRESSURE",
+    }:
+        return "O2"
+    if atmosphere == "ARGON_FLOW":
+        return str(getattr(melt, "background_gas_species", "") or "Ar")
+    if atmosphere == "PN2_SWEEP":
+        return str(getattr(melt, "background_gas_species", "") or "N2")
+    background = str(getattr(melt, "background_gas_species", "") or "").strip()
+    return background or "N2"
+
+
+def _hour_wall_oxygen_signature(
+    melt: MeltState,
+    committed_overhead_mol: Mapping[str, float] | None,
+) -> tuple[float | None, float | None, float]:
+    """``(p_set Pa, committed O2 mol or None, commanded total Pa)``.
+
+    None committed mol means the cover is unavailable and the snapshot
+    has no O2 key. A known cover with no key is 0 mol, the same value
+    the helper prices. The signature does not include this hour's
+    vapour flow: the stored basis is flow-free.
+    """
+
+    from simulator.condensation import _finite_nonnegative_value
+
+    cover = OverheadGasModel.surface_cover_partials_Pa(melt)
+    p_set = _known_cover_oxygen_setpoint_Pa(melt, cover)
+    snapshot = committed_overhead_mol or {}
+    if "O2" in snapshot:
+        oxygen_mol: float | None = _finite_nonnegative_value(
+            snapshot["O2"], label="committed overhead O2 mol",
+        )
+    elif p_set is not None:
+        oxygen_mol = 0.0
+    else:
+        oxygen_mol = None
+    return (p_set, oxygen_mol, _hour_wall_commanded_total_Pa(melt))
+
+
+def clear_hour_wall_oxygen(melt: MeltState) -> None:
+    """Drop the previous hour's stored wall partial."""
+
+    melt._hour_wall_oxygen_locked = False
+    if hasattr(melt, "_hour_wall_oxygen_cache"):
+        del melt._hour_wall_oxygen_cache
+
+
+def read_hour_wall_oxygen_partial_Pa(
+    melt: MeltState,
+) -> tuple[float | None, bool] | None:
+    """The stored partial and the lagged flag, or None if unset."""
+
+    cached = getattr(melt, "_hour_wall_oxygen_cache", None)
+    if not isinstance(cached, tuple) or len(cached) != 3:
+        return None
+    return cached[1], bool(cached[2])
+
+
+def store_hour_wall_oxygen_partial_Pa(
+    melt: MeltState,
+    committed_overhead_mol: Mapping[str, float] | None,
+    *,
+    vapor_pressure_data: Mapping[str, Any] | None,
+    lock: bool = False,
+) -> tuple[float | None, bool]:
+    """Store this hour's wall partial once. Later readers take it.
+
+    The oxide sinks are priced before this hour's vapour flows exist.
+    ``_calculate_surface_closed_evaporation`` freezes those sinks.
+    The nested balance then changes only K(P), P_eq(pO2) and C(P).
+    It does not iterate the flows that would dilute this partial.
+    There is no converged mixture to store. The basis for the whole
+    hour, sinks and ``route()`` alike, is the flow-free mixture.
+
+    Mixture. Species flows are empty. Committed O2 is mol / 3600 s.
+    The carrier remainder is 0 because the inlet partials are empty.
+    The wall-side total is ``melt.p_total_mbar × 100`` Pa. That
+    command is fixed before the flux. The transport pressure and
+    ``overhead_pressure_mbar`` are
+    ``max(transport pressure, sum of species partials)`` and both
+    move with the flux, so neither is this total.
+
+    Error, the vapour-dilution factor on ``x_O2``. With committed
+    mol > 0 the flow-free mole fraction is 1, so
+    ``p_committed = P_command``. On this hour's real mixture
+    ``x_O2 = n_O2 / (n_O2 + n_vapour + n_carrier)`` and the Dalton
+    share is ``P * x_O2``. The stored share overstates that share
+    by ``1 / x_O2 = 1 + (n_vapour + n_carrier) / n_O2``. With
+    committed mol == 0, ``p_committed`` is 0 on both bases and the
+    wall partial is ``p_set``. The lag does not move an empty
+    account. ``wall_pO2_mixture_lagged`` names this basis. It is
+    not a degraded-path key.
+
+    A locked hour does not recompute when a later reader sees a
+    coproduct the sinks did not. An unlocked caller, the direct
+    unit walk, recomputes when ``p_set``, the committed mol, or the
+    commanded total changes.
+    """
+
+    if getattr(melt, "_hour_wall_oxygen_locked", False):
+        stored = read_hour_wall_oxygen_partial_Pa(melt)
+        if stored is not None:
+            return stored
+    signature = _hour_wall_oxygen_signature(melt, committed_overhead_mol)
+    cached = getattr(melt, "_hour_wall_oxygen_cache", None)
+    if isinstance(cached, tuple) and len(cached) == 3 and cached[0] == signature:
+        if lock:
+            melt._hour_wall_oxygen_locked = True
+        return cached[1], bool(cached[2])
+    cover = OverheadGasModel.surface_cover_partials_Pa(melt)
+    value = _wall_oxygen_partial_Pa(
+        melt,
+        committed_overhead_mol,
+        {},
+        carrier_gas=_hour_wall_carrier(melt),
+        chamber_total_pa=signature[2],
+        cover_partials_Pa=cover,
+        vapor_pressure_data=vapor_pressure_data,
+        inlet_partials_pa=None,
+        carrier_inlet_kg_hr=None,
+    )
+    melt._hour_wall_oxygen_cache = (signature, value, True)
+    if lock:
+        melt._hour_wall_oxygen_locked = True
+    return value, True
+
+
+def drop_cover_only_condenser_oxygen_mbar(
+    species_partials_mbar: dict[str, float],
+    melt: MeltState,
+    condensable_flux_species: set[str],
+) -> None:
+    """Take a commanded cover O2 key off the condenser species inlet.
+
+    The cover gas is unchanged. A key the balance stored that is not
+    that cover stays, and so does O2 when O2 itself is a condensable
+    flux. Leaving the cover key on this map selects ``route()``'s
+    supplied-full-mixture branch. That branch adds the chamber gap
+    onto the O2 carrier and publishes the sum as the wall partial.
+    The gap is a carrier remainder inside the stored mixture. It is
+    not the wall partial.
+    """
+
+    if "O2" not in species_partials_mbar or "O2" in condensable_flux_species:
+        return
+    cover = OverheadGasModel.surface_cover_partials_Pa(melt)
+    if "O2" not in cover:
+        return
+    try:
+        inlet_pa = float(species_partials_mbar["O2"]) * 100.0
+        cover_pa = float(cover["O2"])
+    except (TypeError, ValueError):
+        return
+    if abs(inlet_pa - cover_pa) <= 1.0e-9:
+        species_partials_mbar.pop("O2", None)
 
 
 def _duct_first_capturing_sink_pa(
@@ -2053,6 +2170,31 @@ class OverheadGasModel:
         fraction = max(0.0, min(1.0, (hour - start_hour) / (end_hour - start_hour)))  # dimensionless — interpolation fraction
         return start_C + (end_C - start_C) * fraction
 
+    def _stored_wall_oxygen_report_mbar(
+        self,
+        melt: MeltState,
+        overhead_holdup_mol: Mapping[str, float] | None,
+    ) -> float | None:
+        """Stored wall partial in mbar, or None when the cover is unavailable.
+
+        A locked hour keeps the value the sinks used. An unlocked
+        direct ``update`` prices the same flow-free basis from the
+        holdup argument.
+        """
+
+        if getattr(melt, "_hour_wall_oxygen_locked", False):
+            stored = read_hour_wall_oxygen_partial_Pa(melt)
+            partial = None if stored is None else stored[0]
+        else:
+            partial, _lagged = store_hour_wall_oxygen_partial_Pa(
+                melt,
+                overhead_holdup_mol,
+                vapor_pressure_data=None,
+            )
+        if partial is None:
+            return None
+        return float(partial) / 100.0
+
     def update(self, evap_flux: EvaporationFlux,
                melt: MeltState,
                train: CondensationTrain,
@@ -2221,9 +2363,17 @@ class OverheadGasModel:
             'CONTROLLED_O2',
             'CONTROLLED_O2_FLOW',
             'O2_BACKPRESSURE',
-        } and melt.pO2_mbar > 0.0:
-            gas.composition['O2'] = max(  # mbar — controlled O2 partial pressure floor
-                gas.composition.get('O2', 0.0), melt.pO2_mbar)  # mbar — controlled O2 partial pressure floor
+        }:
+            # The stored max, not a floor at pO2_mbar alone. A committed
+            # share above the setpoint raises this report. None does not
+            # invent a partial.
+            reported_o2_mbar = self._stored_wall_oxygen_report_mbar(
+                melt, overhead_holdup_mol,
+            )
+            if reported_o2_mbar is not None:
+                gas.composition['O2'] = max(
+                    gas.composition.get('O2', 0.0), reported_o2_mbar,
+                )
 
         if atmosphere_name == 'CO2_BACKPRESSURE' and melt.p_total_mbar > 0:
             for species, partial_mbar in cover_gas_partial_pressures(
@@ -2250,17 +2400,21 @@ class OverheadGasModel:
             'O2_BACKPRESSURE',
         } and melt.p_total_mbar > 0:
             gas.pressure_mbar = max(gas.pressure_mbar, melt.p_total_mbar)  # mbar — controlled total pressure floor
-            background_species = str(
-                getattr(melt, 'background_gas_species', '') or '').strip()
-            if background_species and background_species.upper() != 'O2':
-                background_fraction = float(  # dimensionless — background gas mole fraction
-                    getattr(melt, 'background_gas_mole_fraction', 1.0) or 0.0)
-                gas.composition[background_species] = max(  # mbar — background gas partial pressure
-                    gas.composition.get(background_species, 0.0),
-                    controlled_background_partial_pressure(
-                        melt.p_total_mbar, melt.pO2_mbar, background_fraction,
-                    ),  # mbar — background gas partial pressure share
-                )
+            # None pO2 is an unavailable cover. Do not float it into the
+            # background share. The stored composition floor above already
+            # refused to invent an O2 partial.
+            if melt.pO2_mbar is not None:
+                background_species = str(
+                    getattr(melt, 'background_gas_species', '') or '').strip()
+                if background_species and background_species.upper() != 'O2':
+                    background_fraction = float(  # dimensionless — background gas mole fraction
+                        getattr(melt, 'background_gas_mole_fraction', 1.0) or 0.0)
+                    gas.composition[background_species] = max(  # mbar — background gas partial pressure
+                        gas.composition.get(background_species, 0.0),
+                        controlled_background_partial_pressure(
+                            melt.p_total_mbar, melt.pO2_mbar, background_fraction,
+                        ),  # mbar — background gas partial pressure share
+                    )
 
         partial_pressure_sum_mbar = sum(  # mbar — sum of nonnegative reported partial pressures
             max(0.0, float(partial_pressure))
@@ -4451,29 +4605,42 @@ class OverheadGasModel:
         extrapolation_warnings: list[str] = []
         zero_limits: list[dict[str, Any]] = []
         unavailable: list[dict[str, str]] = []
-        # Base from _wall_oxygen_partial_Pa, then q_O2 / C_vent.
-        # The helper does not include the vent drop. C_vent is
-        # 1e15 mol/(s·Pa), so 1 mol/s drops 1e-15 Pa. An unavailable
-        # base (no known cover and no committed O2 key) has no
-        # setpoint to add. The face is then only the vent drop, which
-        # is the same number _crown_face_oxygen_partial_Pa produced
-        # when a missing pO2 was coerced to 0 before the same drop.
-        # The duct still publishes None and flags the species. The
-        # crown oxide law has always received a number.
-        oxygen_flow_mol_s = _crown_required_nonnegative(
-            "O2 molar flow",
-            molar_flow_mol_s.get("O2", 0.0) or 0.0,
-        )
-        base_pa = 0.0 if wall_oxygen_pa is None else float(wall_oxygen_pa)
-        face_pO2_Pa = (
-            base_pa
-            + oxygen_flow_mol_s / CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
-        )
+        wall_unavailable: list[dict[str, str]] = []
+        # Base is the stored hour partial. The vent drop q_O2 / C_vent
+        # is added only when that base is a number. C_vent is
+        # 1e15 mol/(s·Pa), so 1 mol/s drops 1e-15 Pa. None is not 0.
+        # An oxide species then gets sink 0 and
+        # sink_wall_pO2_unavailable, the same row as the duct. It does
+        # not take the exact-zero full-capture limit. An elemental
+        # species has no oxygen wall route and still uses the handbook
+        # Psat.
+        if wall_oxygen_pa is None:
+            face_pO2_Pa = None
+        else:
+            oxygen_flow_mol_s = _crown_required_nonnegative(
+                "O2 molar flow",
+                molar_flow_mol_s.get("O2", 0.0) or 0.0,
+            )
+            face_pO2_Pa = (
+                float(wall_oxygen_pa)
+                + oxygen_flow_mol_s / CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
+            )
 
         def _species_sink(species_name: str) -> float | None:
             # Bound, not a computed Psat. Evaluable oxide sinks at 550 K
             # are <= 3e-13 Pa, decades below a C4 melt P_eq, so a refusal
             # uses full capture (p_sink -> 0+). q = 0 would claim no flux.
+            if wall_oxygen_pa is None:
+                coefficients = _crown_declared_oxygen_coefficients(
+                    species_name, vapor_pressure_data,
+                )
+                if coefficients:
+                    wall_unavailable.append({
+                        "species": species_name,
+                        "chosen_stage_key": PUMPED_EXHAUST_STAGE_KEY,
+                        "detail": SINK_WALL_PO2_UNAVAILABLE_DETAIL,
+                    })
+                    return 0.0
             try:
                 return _crown_species_sink_pa(
                     species_name,
@@ -4554,6 +4721,8 @@ class OverheadGasModel:
             flags.append("crown_wall_pO2_zero_limit")
         if unavailable:
             flags.append("crown_saturation_unavailable")
+        if wall_unavailable:
+            flags.append("sink_wall_pO2_unavailable")
         if extrapolations:
             flags.append("sink_pressure_extrapolation")
         promoted: set[str] = set()
@@ -4575,6 +4744,7 @@ class OverheadGasModel:
             "sink_extrapolation_warnings": extrapolation_warnings,
             "crown_wall_pO2_zero_limit": zero_limits,
             "crown_saturation_unavailable": unavailable,
+            "sink_wall_pO2_unavailable": wall_unavailable,
             "crown_face_pO2_Pa": face_pO2_Pa,
             "duct_wall_pO2_Pa": wall_oxygen_pa,
             "conductance_mol_s_Pa": conductances,
@@ -4687,38 +4857,21 @@ class OverheadGasModel:
                 )
         else:
             carrier_flow = 0.0
-        # One wall partial for the sweep, the crown, and the duct.
-        # The walk has not configured the condenser yet, so the chamber
-        # total is the commanded melt.p_total_mbar × 100 Pa unless the
-        # caller passes the condenser's overhead pressure. route() passes
-        # that overhead pressure into the same helper. See
-        # _wall_oxygen_partial_Pa.
-        if chamber_total_pa is None:
-            raw_total_mbar = getattr(melt, "p_total_mbar", 0.0)
-            if raw_total_mbar is None:
-                raw_total_mbar = 0.0
-            try:
-                commanded_total_mbar = float(raw_total_mbar)
-            except (TypeError, ValueError) as exc:
-                raise OverheadConfigurationError(
-                    "melt p_total_mbar must be finite and nonnegative"
-                ) from exc
-            chamber_total_pa = commanded_total_mbar * 100.0
-        wall_carrier = str(
-            carrier_gas
-            or getattr(melt, "background_gas_species", "")
-            or "N2"
-        )
-        wall_pO2_Pa = _wall_oxygen_partial_Pa(
+        # The hour's stored partial. The caller's flux, inlet map, and
+        # chamber total are not a second basis. See
+        # store_hour_wall_oxygen_partial_Pa.
+        del chamber_total_pa, inlet_partials_pa
+        wall_pO2_Pa, _wall_lagged = store_hour_wall_oxygen_partial_Pa(
             melt,
             committed_overhead_mol,
-            evap_flux.species_kg_hr,
-            carrier_gas=wall_carrier,
-            chamber_total_pa=chamber_total_pa,
-            cover_partials_Pa=cover_partials_Pa,
             vapor_pressure_data=vapor_pressure_data,
-            inlet_partials_pa=inlet_partials_pa,
         )
+
+        def _with_hour_wall(state: dict[str, Any]) -> dict[str, Any]:
+            state["duct_wall_pO2_Pa"] = wall_pO2_Pa
+            state["wall_pO2_mixture_lagged"] = True
+            return state
+
         if carrier_flow > 0.0:
             total_species_flow = sum(molar_flow_mol_s.values())
             denominator = carrier_flow + total_species_flow
@@ -4772,10 +4925,11 @@ class OverheadGasModel:
                 'residual_Pa': 0.0,
                 'carrier_molar_flow_mol_s': carrier_flow,
                 'duct_wall_pO2_Pa': wall_pO2_Pa,
+                'wall_pO2_mixture_lagged': True,
             }
 
         if getattr(melt, "campaign", None) == CampaignPhase.C4:
-            return self._crown_capture_partials(
+            return _with_hour_wall(self._crown_capture_partials(
                 melt,
                 molar_flow_mol_s=molar_flow_mol_s,
                 species_ids=species_ids,
@@ -4787,7 +4941,7 @@ class OverheadGasModel:
                 ),
                 crown_vented_species=crown_vented_species,
                 wall_oxygen_pa=wall_pO2_Pa,
-            )
+            ))
 
         sinks: dict[str, float] = {}
         sink_extrapolations_by_species: dict[str, Any] = {}
@@ -4986,6 +5140,7 @@ class OverheadGasModel:
                 'crown_wall_pO2_zero_limit': duct_zero_limits,
                 'sink_wall_pO2_unavailable': sink_wall_pO2_unavailable_rows,
                 'duct_wall_pO2_Pa': wall_pO2_Pa,
+                'wall_pO2_mixture_lagged': True,
                 'conductance_mol_s_Pa': {},
                 'regime': 'unavailable',
                 'knudsen_number': None,
@@ -5137,6 +5292,7 @@ class OverheadGasModel:
                     'crown_wall_pO2_zero_limit': duct_zero_limits,
                     'sink_wall_pO2_unavailable': sink_wall_pO2_unavailable_rows,
                     'duct_wall_pO2_Pa': wall_pO2_Pa,
+                    'wall_pO2_mixture_lagged': True,
                     'conductance_mol_s_Pa': conductances,
                     'regime': regime.value,
                     'knudsen_number': knudsen_number,
@@ -5158,6 +5314,7 @@ class OverheadGasModel:
             'crown_wall_pO2_zero_limit': duct_zero_limits,
             'sink_wall_pO2_unavailable': sink_wall_pO2_unavailable_rows,
             'duct_wall_pO2_Pa': wall_pO2_Pa,
+            'wall_pO2_mixture_lagged': True,
             'conductance_mol_s_Pa': conductances,
             'regime': regime.value,
             'knudsen_number': knudsen_number,
@@ -5230,22 +5387,27 @@ class OverheadGasModel:
             'CONTROLLED_O2_FLOW',
             'O2_BACKPRESSURE',
         }:
-            if melt.pO2_mbar > 0.0:
-                gas.composition['O2'] = max(  # mbar — controlled O2 partial pressure floor
-                    gas.composition.get('O2', 0.0), melt.pO2_mbar)  # mbar — controlled O2 partial pressure floor
-            gas.pressure_mbar = max(  # mbar — controlled total pressure floor
-                gas.pressure_mbar, melt.pO2_mbar, melt.p_total_mbar)  # mbar — controlled total pressure floor
-            background_species = str(
-                getattr(melt, 'background_gas_species', '') or '').strip()
-            if background_species and background_species.upper() != 'O2':
-                background_fraction = float(  # dimensionless — background gas mole fraction
-                    getattr(melt, 'background_gas_mole_fraction', 1.0) or 0.0)
-                gas.composition[background_species] = max(  # mbar — background gas partial pressure
-                    gas.composition.get(background_species, 0.0),
-                    controlled_background_partial_pressure(
-                        melt.p_total_mbar, melt.pO2_mbar, background_fraction,
-                    ),  # mbar — background gas partial pressure share
+            reported_o2_mbar = self._stored_wall_oxygen_report_mbar(
+                melt, overhead_holdup_mol,
+            )
+            if reported_o2_mbar is not None:
+                gas.composition['O2'] = max(
+                    gas.composition.get('O2', 0.0), reported_o2_mbar,
                 )
+            if melt.pO2_mbar is not None and melt.p_total_mbar is not None:
+                gas.pressure_mbar = max(  # mbar — controlled total pressure floor
+                    gas.pressure_mbar, melt.pO2_mbar, melt.p_total_mbar)  # mbar — controlled total pressure floor
+                background_species = str(
+                    getattr(melt, 'background_gas_species', '') or '').strip()
+                if background_species and background_species.upper() != 'O2':
+                    background_fraction = float(  # dimensionless — background gas mole fraction
+                        getattr(melt, 'background_gas_mole_fraction', 1.0) or 0.0)
+                    gas.composition[background_species] = max(  # mbar — background gas partial pressure
+                        gas.composition.get(background_species, 0.0),
+                        controlled_background_partial_pressure(
+                            melt.p_total_mbar, melt.pO2_mbar, background_fraction,
+                        ),  # mbar — background gas partial pressure share
+                    )
 
     @staticmethod
     def _reset_gas(gas: OverheadGas) -> None:

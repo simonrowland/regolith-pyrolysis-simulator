@@ -969,12 +969,13 @@ def test_explicit_vapor_stoich_must_conserve_atoms_not_just_mass():
 
 
 def test_cro2_condenses_to_terminal_chromium_oxide_account():
-    """Committed overhead O2 sets the wall partial when the cover is 0.
+    """Committed overhead O2 is the stored flow-free partial.
 
     The 1 kg load is the committed snapshot. A commanded cover of
     0.0 only marks that partial known. It must not enter the
-    species-partial map, and the wall O2 partial is the Dalton share
-    of the committed mol, not 0.
+    species-partial map. This feedstock's command is 0 mbar, so the
+    flow-free share of that load is 0 Pa. route() publishes that
+    stored value. The stage capture below still closes by stoich.
     """
 
     sim = _cro2_train_sim()
@@ -1030,17 +1031,13 @@ def test_cro2_condenses_to_terminal_chromium_oxide_account():
     history = sim.condensation_model.operating_history[-1]
     assert history["mixture_input_path"] == "committed_oxygen_with_transport_carrier"
     inlet_partials = history["inlet_species_partial_pressures_pa"]
-    # Same mass the mixture uses. The train row stores g/mol; the
-    # committed O2 mol is the ledger snapshot, not this row.
-    cro2_g_mol = float(
-        sim.vapor_pressures["oxide_vapors"]["CrO2"]["molar_mass_g_mol"]
-    )
-    cro2_mol_s = 1.0 / (cro2_g_mol / 1000.0) / 3600.0
-    committed_o2_mol_s = committed_o2_mol / 3600.0
-    assert inlet_partials["O2"] > 0.0
-    assert inlet_partials["O2"] / inlet_partials["CrO2"] == pytest.approx(
-        committed_o2_mol_s / cro2_mol_s, rel=1e-9, abs=0.0,
-    )
+    # The command is 0 mbar. Flow-free, the committed load's share is
+    # that whole total, which is 0 Pa. Every reader publishes it.
+    assert history["wall_pO2_mixture_lagged"] is True
+    assert history["wall_pO2_Pa"] == 0.0
+    assert history["stream_po2_pa"] == 0.0
+    assert inlet_partials["O2"] == 0.0
+    assert committed_o2_mol > 0.0
 
 
 def test_explicit_ferric_to_wustite_vapor_stoich_is_atom_checked():
@@ -2761,11 +2758,11 @@ def _duct_condenser_inlet_oxygen_pa(
 
 
 def test_duct_cro2_committed_oxygen_matches_condenser_inlet_partial():
-    """Cover 0.0 and 1 kg committed O2, with a non-zero N2 remainder.
+    """Cover 0.0 and 1 kg committed O2 share one stored partial.
 
-    CrO2 is 5 Pa in a 20 Pa chamber, so the carrier remainder is three
-    times the CrO2 flow. The walk's wall pO2 is the condenser's inlet
-    O2 partial. CrO2 is not full-captured at stage_0_hot_duct.
+    The basis is flow-free. The commanded total is 0.2 mbar, so the
+    committed mol is the whole 20 Pa. The walk and route() both read
+    that stored value. CrO2 is not full-captured at stage_0_hot_duct.
     """
 
     sim = _prepare_c3_duct_hour(_c4_crown_simulator())
@@ -2816,11 +2813,14 @@ def test_duct_cro2_committed_oxygen_matches_condenser_inlet_partial():
         species_partial_mbar={"CrO2": cro2_partial_mbar},
         carrier_gas="N2",
     )
-    assert walk_pa > 0.0
-    assert inlet_pa > 0.0
-    # The N2 remainder dilutes O2 below the no-carrier share of this load.
-    assert walk_pa < 14.0
-    assert walk_pa == pytest.approx(inlet_pa, rel=0.0, abs=0.0)
+    assert walk_pa == 20.0
+    assert inlet_pa == 20.0
+    assert walk_pa == inlet_pa
+    assert state["wall_pO2_mixture_lagged"] is True
+    history = sim.condensation_model.operating_history[-1]
+    assert history["wall_pO2_Pa"] == 20.0
+    assert history["stream_po2_pa"] == 20.0
+    assert history["wall_pO2_mixture_lagged"] is True
 
 
 def test_duct_cro2_positive_cover_and_empty_overhead_is_the_setpoint():
@@ -2854,16 +2854,18 @@ def test_duct_cro2_positive_cover_and_empty_overhead_is_the_setpoint():
     inlet_pa = _duct_condenser_inlet_oxygen_pa(sim, 1.0e-3)
     assert inlet_pa == pytest.approx(20.0)
     assert state["duct_wall_pO2_Pa"] == pytest.approx(inlet_pa, rel=0.0, abs=0.0)
+    assert state["wall_pO2_mixture_lagged"] is True
     assert "O2" not in sim.condensation_model.species_partial_pressures_mbar
     assert "O2" not in sim.condensation_model.retained_vapor_mol
 
 
 def test_duct_wall_po2_is_the_larger_of_setpoint_and_committed_share():
-    """A 20 Pa cover floors the committed Dalton share and does not cap it.
+    """A 20 Pa cover floors an empty account and does not cap a load.
 
-    The chamber is 10 mbar, 1000 Pa. Pure committed O2 is that whole
-    total, so the wall partial is 1000 Pa. A committed share below
-    20 Pa leaves the wall at the 20 Pa cover.
+    The chamber is 10 mbar, 1000 Pa. The basis is flow-free, so any
+    committed O2 mol is that whole total. The wall partial is 1000 Pa
+    whether or not the vapour flow would have diluted it, and whether
+    or not the cover is 0.
     """
 
     sim = _prepare_c3_duct_hour(_c4_crown_simulator())
@@ -2887,6 +2889,7 @@ def test_duct_wall_po2_is_the_larger_of_setpoint_and_committed_share():
     )
     assert above["duct_wall_pO2_Pa"] == pytest.approx(1000.0)
     assert above["duct_wall_pO2_Pa"] > 20.0
+    assert above["wall_pO2_mixture_lagged"] is True
 
     below_sim = _prepare_c3_duct_hour(_c4_crown_simulator())
     below_sim.melt.p_total_mbar = 10.0
@@ -2908,7 +2911,8 @@ def test_duct_wall_po2_is_the_larger_of_setpoint_and_committed_share():
         rate_kg_hr=1.0,
         committed_overhead_mol=below_snapshot,
     )
-    assert below["duct_wall_pO2_Pa"] == pytest.approx(20.0)
+    assert below["duct_wall_pO2_Pa"] == pytest.approx(1000.0)
+    assert below["wall_pO2_mixture_lagged"] is True
     uncovered = _prepare_c3_duct_hour(_c4_crown_simulator())
     uncovered.melt.p_total_mbar = 10.0
     uncovered.melt.pO2_mbar = 0.0
@@ -2919,8 +2923,8 @@ def test_duct_wall_po2_is_the_larger_of_setpoint_and_committed_share():
         rate_kg_hr=1.0,
         committed_overhead_mol=below_snapshot,
     )
-    assert dalton["duct_wall_pO2_Pa"] < 20.0
-    assert dalton["duct_wall_pO2_Pa"] > 0.0
+    assert dalton["duct_wall_pO2_Pa"] == pytest.approx(1000.0)
+    assert dalton["wall_pO2_mixture_lagged"] is True
 
 
 def _route_mass_kg(result, species):
@@ -3711,27 +3715,242 @@ def test_crown_infinite_saturation_is_no_capture(monkeypatch):
 
 
 def test_crown_face_oxygen_refuses_nonfinite_cover():
-    from simulator.overhead import (
-        OverheadConfigurationError,
-        _crown_face_oxygen_partial_Pa,
-    )
+    """The live face is the stored base plus q_O2 / C_vent.
+
+    A non-finite cover raises from the store. A non-finite O2 flow
+    raises from the face. The molar-flow builder clamps a negative
+    kg/hr before the face sees it, so the bad flow is passed in mol/s.
+    """
+
+    from simulator.overhead import OverheadConfigurationError
 
     sim = _c4_crown_simulator()
     sim.melt.pO2_mbar = 0.2
-    assert _crown_face_oxygen_partial_Pa(sim.melt, {"O2": 0.0}) == pytest.approx(
-        20.0
-    )
+    covered = _c4_crown_state(sim, {"AlO2": 1.0e-9})
+    assert covered["duct_wall_pO2_Pa"] == pytest.approx(20.0)
+    assert covered["crown_face_pO2_Pa"] == pytest.approx(20.0)
     sim.melt.pO2_mbar = float("nan")
     with pytest.raises(OverheadConfigurationError):
-        _crown_face_oxygen_partial_Pa(sim.melt, {})
+        _c4_crown_state(sim, {"AlO2": 1.0e-9})
     sim.melt.pO2_mbar = -1.0
     with pytest.raises(OverheadConfigurationError):
-        _crown_face_oxygen_partial_Pa(sim.melt, {})
+        _c4_crown_state(sim, {"AlO2": 1.0e-9})
     sim.melt.pO2_mbar = 0.2
+
+    def _bad_oxygen_flow(o2_mol_s):
+        sim.overhead_model._crown_capture_partials(
+            sim.melt,
+            molar_flow_mol_s={"AlO2": 1.0e-9, "O2": o2_mol_s},
+            species_ids=("AlO2", "O2"),
+            species_formula_registry=sim.species_formula_registry,
+            vapor_pressure_data=sim.vapor_pressures,
+            declared_escape_conductance_mol_s_Pa=None,
+            carrier_molar_flow_mol_s=None,
+            wall_oxygen_pa=20.0,
+        )
+
     with pytest.raises(OverheadConfigurationError):
-        _crown_face_oxygen_partial_Pa(sim.melt, {"O2": float("nan")})
+        _bad_oxygen_flow(float("nan"))
     with pytest.raises(OverheadConfigurationError):
-        _crown_face_oxygen_partial_Pa(sim.melt, {"O2": -1.0})
+        _bad_oxygen_flow(-1.0)
+
+
+def _hold_hour_wall_controls(sim):
+    """Price the hour at the pressures and account the test set.
+
+    The lab schedule overwrites both pressures. The reservoir exchange
+    can credit real O2. The teststand driver can replace the command.
+    None of those is the mixture this hour stores.
+    """
+
+    sim.campaign_mgr.apply_lab_schedule_controls = lambda *args, **kwargs: None
+    sim._apply_oxygen_reservoir_exchange = (
+        lambda **kwargs: sim.melt.oxygen_reservoir
+    )
+    sim._apply_teststand_chamber_pressure = lambda: None
+    sim._update_temperature = lambda: None
+    sim._get_equilibrium = lambda: object()
+    sim.campaign_mgr.check_endpoint = lambda *args, **kwargs: False
+    _bypass_analytic_depletion(sim)
+
+
+def _load_overhead_oxygen_kg(sim, kg):
+    sim.atom_ledger.load_external(
+        "process.overhead_gas",
+        {"O2": kg},
+        source="test committed overhead oxygen",
+        material_origin="feedstock",
+    )
+
+
+def _step_wall_hour(sim, species_kg_hr, *, transport_pressure_mbar=None):
+    """One real step. The evaporation provider is fixed; the walk is not."""
+
+    flux = EvaporationFlux(
+        species_kg_hr=dict(species_kg_hr),
+        total_kg_hr=sum(species_kg_hr.values()),
+    )
+    if transport_pressure_mbar is not None:
+        real_estimate = sim.overhead_model.estimate_transport_state
+
+        def _estimate(*args, **kwargs):
+            state = real_estimate(*args, **kwargs)
+            state["pressure_mbar"] = transport_pressure_mbar
+            return state
+
+        sim.overhead_model.estimate_transport_state = _estimate
+
+    def _flux(_equilibrium):
+        # The step clears the diagnostic before this provider runs.
+        # The duct law reads P_eq from the terms this write leaves.
+        sim._surface_backpressure_diagnostic = {
+            "closed_form_terms": {
+                species: {"P_eq_Pa": 1.0}
+                for species in species_kg_hr
+                if species != "O2"
+            },
+        }
+        return flux
+
+    sim._calculate_evaporation = _flux
+    sim.train.collection_route["stage3_route"] = "through"
+    sim.step()
+    return (
+        sim._surface_backpressure_diagnostic,
+        sim.condensation_model.operating_history[-1],
+    )
+
+
+def _assert_stored_readers(diagnostic, history, expected):
+    """Duct walk, route()'s wall partial, and stage-3 stream_po2_pa."""
+
+    assert diagnostic["wall_pO2_mixture_lagged"] is True
+    assert history["wall_pO2_mixture_lagged"] is True
+    assert diagnostic["duct_wall_pO2_Pa"] == expected
+    assert history["wall_pO2_Pa"] == expected
+    assert history["stream_po2_pa"] == expected
+    if expected is None:
+        assert history["sink_wall_pO2_unavailable"] is True
+        return
+    assert history["inlet_species_partial_pressures_pa"]["O2"] == expected
+
+
+def test_hourly_controlled_o2_readers_are_the_cover_not_the_gap():
+    """C3-like CONTROLLED_O2, 1.0 mbar cover, empty account.
+
+    Every reader is 100 Pa. A transport pressure above the command
+    leaves a carrier gap. That gap is not the wall partial, and the
+    cover key stays off the condenser species inlet.
+    """
+
+    def _hour(*, transport_pressure_mbar=None):
+        sim = _c4_crown_simulator()
+        _hold_hour_wall_controls(sim)
+        sim.melt.campaign = CampaignPhase.C2B
+        sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
+        sim.melt.p_total_mbar = 1.0
+        sim.melt.pO2_mbar = 1.0
+        sim.melt.temperature_C = 1500.0
+        diagnostic, history = _step_wall_hour(
+            sim,
+            {"CrO2": 1.0e-3},
+            transport_pressure_mbar=transport_pressure_mbar,
+        )
+        _assert_stored_readers(diagnostic, history, 100.0)
+        assert "O2" not in sim.condensation_model.species_partial_pressures_mbar
+        return sim
+
+    _hour()
+    gapped = _hour(transport_pressure_mbar=5.0)
+    assert gapped.condensation_model.overhead_pressure_mbar >= 5.0
+
+
+def test_hourly_committed_oxygen_above_the_cover_is_the_command():
+    """The same cover, with committed O2 and a higher command.
+
+    Flow-free, any committed mol is the whole 10 mbar, 1000 Pa.
+    That is above the 100 Pa cover. Every reader is 1000 Pa.
+    """
+
+    sim = _c4_crown_simulator()
+    _hold_hour_wall_controls(sim)
+    sim.melt.campaign = CampaignPhase.C2B
+    sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
+    sim.melt.p_total_mbar = 10.0
+    sim.melt.pO2_mbar = 1.0
+    sim.melt.temperature_C = 1500.0
+    _load_overhead_oxygen_kg(sim, 1.0)
+    diagnostic, history = _step_wall_hour(sim, {"CrO2": 1.0e-3})
+    _assert_stored_readers(diagnostic, history, 1000.0)
+
+
+def test_hourly_zero_cover_is_the_committed_share_or_exact_zero():
+    """A known 0 mbar cover. Committed O2 is the command. Empty is 0."""
+
+    def _hour(load_kg):
+        sim = _c4_crown_simulator()
+        _hold_hour_wall_controls(sim)
+        sim.melt.campaign = CampaignPhase.C2B
+        sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
+        sim.melt.p_total_mbar = 0.2
+        sim.melt.pO2_mbar = 0.0
+        sim.melt.temperature_C = 1500.0
+        if load_kg > 0.0:
+            _load_overhead_oxygen_kg(sim, load_kg)
+        return _step_wall_hour(sim, {"CrO2": 1.0e-3})
+
+    committed, committed_history = _hour(1.0)
+    _assert_stored_readers(committed, committed_history, 20.0)
+    empty, empty_history = _hour(0.0)
+    _assert_stored_readers(empty, empty_history, 0.0)
+
+
+def test_hourly_crown_base_is_the_stored_partial():
+    """C4 crown. The base is the stored partial, before q_O2 / C_vent."""
+
+    sim = _c4_crown_simulator()
+    _hold_hour_wall_controls(sim)
+    sim.melt.campaign = CampaignPhase.C4
+    sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
+    sim.melt.p_total_mbar = 0.2
+    sim.melt.pO2_mbar = 0.2
+    sim.melt.temperature_C = 1500.0
+    diagnostic, history = _step_wall_hour(sim, {"AlO2": 1.0e-6, "CrO2": 1.0e-6})
+    assert diagnostic["regime"] == "crown_capture"
+    _assert_stored_readers(diagnostic, history, 20.0)
+    assert diagnostic["crown_face_pO2_Pa"] == diagnostic["duct_wall_pO2_Pa"]
+
+
+def test_hourly_unavailable_cover_flags_every_reader():
+    """No commanded cover. Oxide readers are unavailable, not 0 Pa.
+
+    HARD_VACUUM does not float pO2. Na has no oxygen wall route.
+    """
+
+    from simulator.overhead import SINK_WALL_PO2_UNAVAILABLE_DETAIL
+
+    sim = _c4_crown_simulator()
+    _hold_hour_wall_controls(sim)
+    sim.melt.validate_melt_pressures = lambda: None
+    sim.melt.campaign = CampaignPhase.C2B
+    sim.melt.atmosphere = Atmosphere.HARD_VACUUM
+    sim.melt.p_total_mbar = 0.2
+    sim.melt.pO2_mbar = None
+    sim.melt.temperature_C = 1500.0
+    diagnostic, history = _step_wall_hour(
+        sim, {"CrO2": 1.0e-3, "Na": 1.0e-4},
+    )
+    _assert_stored_readers(diagnostic, history, None)
+    unavailable = {
+        row["species"] for row in diagnostic["sink_wall_pO2_unavailable"]
+    }
+    assert "CrO2" in unavailable
+    assert "Na" not in unavailable
+    assert "Fe" not in unavailable
+    assert diagnostic["sink_wall_pO2_unavailable"][0]["detail"] == (
+        SINK_WALL_PO2_UNAVAILABLE_DETAIL
+    )
+    assert "sink_wall_pO2_unavailable" in diagnostic["flags"]
 
 
 def test_crown_facing_plate_flux_clips_and_duct_keeps_series():
