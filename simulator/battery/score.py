@@ -51,6 +51,7 @@ from simulator.supervised_process_pool import (
     supervised_process_map,
 )
 from simulator.battery.source_declarations import (
+    ELIEZER_HOWALD_1978_SOURCE_ID as _ELIEZER_HOWALD_1978_SOURCE_ID,
     HASHIMOTO_RESIDUE_PREDICTOR,
     SOSSI_RESIDUE_PREDICTOR,
     declared_residue_predictor as _declared_residue_predictor,
@@ -9793,6 +9794,62 @@ def _activity_request_or_contract_refusal(
         identity=identity,
         requested=requested,
         generated=generated,
+    )
+
+
+def _eliezer_howald_liquid_silica_reference_default(
+    observation: Observation,
+) -> tuple[Observation, Notice | None]:
+    """Apply the source-declared liquid-SiO2 reference-state default.
+
+    The located source context identifies SiO2(l), while the activity rows do
+    not carry its standard state. Keep the assumption in the scorer, where it
+    remains visible as an input-omitted notice.
+    """
+
+    identity = observation.identity
+    if not isinstance(identity, Identity):
+        return observation, None
+    quantity = quantity_token(identity)
+    species = identity.species
+    reference_state = identity.reference_state
+    if (
+        not _source_rule_enabled(
+            observation.source_id, "liquid_silica_activity_reference_default"
+        )
+        or quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        or species is None
+        or species.formula != "SiO2"
+        or phase_token(species) is not Phase.L
+        or (reference_state is not None and not reference_state.is_unknown)
+    ):
+        return observation, None
+
+    original_reason = (
+        "reference_state was not mapped from source"
+        if reference_state is None
+        else reference_state.reason or "source does not state reference_state"
+    )
+    standard_state = StandardState(
+        convention=ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER,
+        endmember=species,
+        component_basis=species.formula,
+    )
+    notice = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(quantity,),
+        reason=(
+            "d-460 stated default: Raoultian pure liquid SiO2 reference state; "
+            f"original reason: {original_reason}"
+        ),
+        origin=observation.observation_id,
+    )
+    return (
+        replace(
+            observation,
+            identity=replace(identity, reference_state=State.of(standard_state)),
+        ),
+        notice,
     )
 
 
@@ -20991,6 +21048,14 @@ def _compile_residual_with_lineage(
         reference, applied_fusion_uncertainty = (
             _fusion_comparison_reference_with_verdict(reference, engine=engine)
         )
+    reference, reference_state_notice = (
+        _eliezer_howald_liquid_silica_reference_default(reference)
+    )
+    if reference_state_notice is not None:
+        reference = replace(
+            reference,
+            notices=union_notices(reference.notices, (reference_state_notice,)),
+        )
     identity = reference.identity
     quantity = quantity_token(identity) if isinstance(identity, Identity) else None
     formula = (
@@ -29431,9 +29496,6 @@ def status_diff_rows(
     return diffs, unmapped
 
 
-_ELIEZER_HOWALD_1978_SOURCE_ID = (
-    "eliezer-howald-1978-potassium-silicate-vapor-pressure"
-)
 _ELIEZER_FIGURE1_DEFAULT_LOG_BASE = "log10"
 _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT = "atm"
 _ELIEZER_FIGURE1_CONTEXT_PREFIX = "eliezer_howald_1978_figure1_point"
@@ -29534,9 +29596,8 @@ def _eliezer_howald_figure1_scoring_preset(
     )
 
     corpus_locator = (
-        "text/eliezer-howald-1978-potassium-silicate-vapor-pressure/"
-        "pdftotext-layout.txt:93-97 (PDF p. 2, published p. 1022, "
-        "Potassium vapor pressure measurements)"
+        f"text/{source_id}/pdftotext-layout.txt:93-97 "
+        "(PDF p. 2, published p. 1022, Potassium vapor pressure measurements)"
     )
     # Corpus methods locator: the paper says Plante equilibrium vapor
     # pressures calibrate the cells (text lines 93-97, above). Figure 1 only
