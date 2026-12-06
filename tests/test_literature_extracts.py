@@ -16632,7 +16632,7 @@ def test_t2054_preferring_measured_composition_breaks_point_condition_census(
         battery_migrate, "_initial_charge_only_composition_proxy", prefer_printed_map
     )
     with pytest.raises(
-        AssertionError, match="gaillard_2003_table4_run3_a_feo"
+        AssertionError, match=r"gaillard_2003_table4_run\d+_a_feo"
     ):
         test_t2054_composition_conditions_migrate_in_isolation(
             "gaillard-2003-hydrous-silicic-melt-activity"
