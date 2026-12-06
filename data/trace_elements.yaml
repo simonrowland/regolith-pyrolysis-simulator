@@ -2103,7 +2103,7 @@ elements:
     routes:
     - plant_bin: ferroalloy-tap
       fraction: null
-      condition: Native/alloy Co is already in the metal phase and follows it to ferroalloy-tap.
+      condition: Native/alloy Co is already metal. Bare-element Co feedstock (including the six lunar feeds) is classified into the stage-0 metal-alloy bucket and booked at inventory build to terminal.drain_tap_material (elemental, product_tapped); it does not enter process.metal_phase.
       status: conditional
     - plant_bin: rump
       fraction: null

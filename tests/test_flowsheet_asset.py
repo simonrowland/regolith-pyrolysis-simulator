@@ -923,7 +923,8 @@ def test_trace_routes_sources_and_abundance_triples_resolve(trace_doc):
                 )
                 assert triple == sorted(triple)
 
-    assert route_count == 150
+    # Co's conditional rump route adds one alternative.
+    assert route_count == 151
     assert unresolved_count > 0
     assert (
         trace_doc["elements"]["Hg"]["abundance_by_feedstock_class"]["mars"][
