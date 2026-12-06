@@ -1280,7 +1280,11 @@ def _cited_prose_outside_html_tables(text: str, locator: Mapping[str, Any]) -> s
 
 
 def _cited_html_cell(
-    text: str, locator: Mapping[str, Any]
+    text: str,
+    locator: Mapping[str, Any],
+    *,
+    table_cache: dict[tuple[Path, str], list[dict[str, Any]]] | None = None,
+    artifact_key: tuple[Path, str] | None = None,
 ) -> tuple[str | None, tuple[tuple[int, int], ...], str | None, bool, str]:
     """The one cited cell, after the complete table is parsed.
 
@@ -1312,11 +1316,29 @@ def _cited_html_cell(
                 f"line_range {start}-{end} is outside the artifact "
                 f"({line_count} lines)"
             ), False, ""
-    chosen: list[str] = []
-    for match in _HTML_TABLE_RE.finditer(text):
-        start_line, end_line = _html_table_line_bounds(text, match)
+    tables = None
+    if table_cache is not None and artifact_key is not None:
+        tables = table_cache.get(artifact_key)
+    if tables is None:
+        tables = [
+            {
+                "start": start_line,
+                "end": end_line,
+                "html": match.group(0),
+                "parsed": False,
+                "grid": None,
+                "grid_error": None,
+            }
+            for match in _HTML_TABLE_RE.finditer(text)
+            for start_line, end_line in [_html_table_line_bounds(text, match)]
+        ]
+        if table_cache is not None and artifact_key is not None:
+            table_cache[artifact_key] = tables
+    chosen: list[dict[str, Any]] = []
+    for table in tables:
+        start_line, end_line = table["start"], table["end"]
         if span is None:
-            chosen.append(match.group(0))
+            chosen.append(table)
             continue
         range_start, range_end = span
         overlaps = not (range_end < start_line or range_start > end_line)
@@ -1327,14 +1349,18 @@ def _cited_html_cell(
                 f"table on lines {start_line}-{end_line}"
             ), False, ""
         if covers:
-            chosen.append(match.group(0))
+            chosen.append(table)
     if not chosen:
         return None, (), "html_table_absent: cited span has no HTML table", False, ""
     if len(chosen) > 1:
         return None, (), (
             f"html_table_ambiguous: cited span has {len(chosen)} HTML tables"
         ), False, ""
-    grid, grid_error = _html_table_grid(chosen[0])
+    table = chosen[0]
+    if not table["parsed"]:
+        table["grid"], table["grid_error"] = _html_table_grid(table["html"])
+        table["parsed"] = True
+    grid, grid_error = table["grid"], table["grid_error"]
     if grid_error or not grid:
         return None, (), (
             grid_error or "html_table_unparsed: HTML table has no rows"
@@ -3174,6 +3200,9 @@ def _open_source_artifact(
     repository_root: Path,
     corpus_root: Path | None,
     expected_sha256: Any,
+    source_cache: dict[
+        Path, tuple[tuple[int, int, int, int, int], bytes, str, str | None]
+    ] | None = None,
 ) -> tuple[Path | None, bytes | None, str | None, str | None]:
     """Resolve and open one source artifact, returning path, bytes, hash, refusal.
 
@@ -3224,16 +3253,49 @@ def _open_source_artifact(
             None,
             "corpus_artifact_missing" if is_corpus else "artifact_missing",
         )
-    try:
-        blob = resolved.read_bytes()
-    except OSError:
-        return (
-            None,
-            None,
-            None,
-            "corpus_artifact_unreadable" if is_corpus else "artifact_unreadable",
+    if source_cache is None:
+        try:
+            blob = resolved.read_bytes()
+        except OSError:
+            return (
+                None,
+                None,
+                None,
+                "corpus_artifact_unreadable" if is_corpus else "artifact_unreadable",
+            )
+        digest = hashlib.sha256(blob).hexdigest()
+    else:
+        try:
+            stat = resolved.stat()
+        except OSError:
+            return (
+                None,
+                None,
+                None,
+                "corpus_artifact_unreadable" if is_corpus else "artifact_unreadable",
+            )
+        fingerprint = (
+            stat.st_dev,
+            stat.st_ino,
+            stat.st_size,
+            stat.st_mtime_ns,
+            stat.st_ctime_ns,
         )
-    digest = hashlib.sha256(blob).hexdigest()
+        cached = source_cache.get(resolved)
+        if cached is not None and cached[0] == fingerprint:
+            _, blob, digest, _ = cached
+        else:
+            try:
+                blob = resolved.read_bytes()
+            except OSError:
+                return (
+                    None,
+                    None,
+                    None,
+                    "corpus_artifact_unreadable" if is_corpus else "artifact_unreadable",
+                )
+            digest = hashlib.sha256(blob).hexdigest()
+            source_cache[resolved] = (fingerprint, blob, digest, None)
     if is_corpus:
         if expected_sha256 is None:
             return resolved, blob, digest, "artifact_digest_missing"
@@ -4095,6 +4157,12 @@ def _locator_source_blind_reason(
     corpus_root: Path | None,
     doc: Mapping[str, Any] | None = None,
     corpus_mount: CorpusMountTally | None = None,
+    source_cache: dict[
+        Path, tuple[tuple[int, int, int, int, int], bytes, str, str | None]
+    ] | None = None,
+    html_table_cache: dict[
+        tuple[Path, str], list[dict[str, Any]]
+    ] | None = None,
 ) -> _LocatorSourceBlindReason | None:
     """Return a source-blind reason when the locator evidence is inadequate.
 
@@ -4169,6 +4237,7 @@ def _locator_source_blind_reason(
                 repository_root=artifact_root,
                 corpus_root=corpus_root,
                 expected_sha256=locator.get("source_sha256"),
+                source_cache=source_cache,
             )
             if path is not None and blob is not None:
                 # The first opened record candidate decides this key. Discard
@@ -4206,12 +4275,19 @@ def _locator_source_blind_reason(
                 )
                 candidate_reason_codes.add("artifact_is_pdf")
                 break
-            try:
-                text = blob.decode("utf-8")
-            except UnicodeError:
-                candidate_reasons.append(f"{path.name} is not UTF-8 text")
-                candidate_reason_codes.add("artifact_not_utf8")
-                break
+            cached_artifact = (
+                source_cache.get(path) if source_cache is not None else None
+            )
+            text = cached_artifact[3] if cached_artifact is not None else None
+            if text is None:
+                try:
+                    text = blob.decode("utf-8")
+                except UnicodeError:
+                    candidate_reasons.append(f"{path.name} is not UTF-8 text")
+                    candidate_reason_codes.add("artifact_not_utf8")
+                    break
+                if cached_artifact is not None:
+                    source_cache[path] = (*cached_artifact[:3], text)
             if _text_is_extract_document(text):
                 candidate_reasons.append(
                     "locator was not opened: "
@@ -4234,7 +4310,12 @@ def _locator_source_blind_reason(
                     span_error,
                     has_superscript,
                     raw_text,
-                ) = _cited_html_cell(text, locator)
+                ) = _cited_html_cell(
+                    text,
+                    locator,
+                    table_cache=html_table_cache,
+                    artifact_key=(path, _digest or ""),
+                )
                 if cell is None:
                     candidate_reasons.append(
                         span_error or "cited span was not opened"
@@ -4636,6 +4717,12 @@ def fidelity_source_warnings(
     corpus_root = (
         Path(configured_corpus_root).expanduser() if configured_corpus_root else None
     )
+    source_cache: dict[
+        Path, tuple[tuple[int, int, int, int, int], bytes, str, str | None]
+    ] = {}
+    html_table_cache: dict[
+        tuple[Path, str], list[dict[str, Any]]
+    ] = {}
     for index, sample in enumerate(samples):
         sample_label = f"{label}:fidelity_samples[{index}]"
         if not isinstance(sample, Mapping):
@@ -4672,6 +4759,8 @@ def fidelity_source_warnings(
                 corpus_root=corpus_root,
                 doc=doc,
                 corpus_mount=corpus_mount,
+                source_cache=source_cache,
+                html_table_cache=html_table_cache,
             )
             if blind:
                 source_blind += 1
