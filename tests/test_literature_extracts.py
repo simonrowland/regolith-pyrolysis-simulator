@@ -5865,8 +5865,13 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
         "[CaTiO3]",
     ),
 )
-# b280 has 124 existing mount-dependent pins; adding the seven named reservoir
-# pins above gives 131 on the rebased tree.
+# Unmounted validator census: barin-1995=124; kems-138-bischof-2023=1;
+# kems-057-kambayashi-1985=1; kems-058-ohara-1987=1;
+# kems-214-hastie-1980-nbsir-80-2178=1;
+# matousek-1998-silicate-vaporization-reactions=2;
+# shornikov-2025-perovskite-condensation=1;
+# borisov-veksler-2021-k-fe-supplement=0.
+# Sum: 124 + 1 + 1 + 1 + 1 + 2 + 1 + 0 = 131.
 _UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 131
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
