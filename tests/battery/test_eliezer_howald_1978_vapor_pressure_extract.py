@@ -39,7 +39,7 @@ from simulator.battery.score import (
     score_store,
 )
 from simulator.melt_backend.alphamelts import (
-    ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED,
+    ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
 )
 from tests.battery.test_migrate import (
     _migrate_real_extract,
@@ -1249,9 +1249,10 @@ def _assert_figure1_production_outcomes(context):
 # every install. The total-pressure assumption is already on the prediction,
 # so an installed AlphaMELTS row is that same flagged mismatch. A missing
 # build is attempted_unavailable; the typed token is refusal_reason on a
-# cell failure and reason when the handle never opens. A K2O-SiO2 bulk is
-# outside the AlphaMELTS composition domain: the pre-launch token is a
-# third accepted outcome. engine_crash and subprocess_died are not.
+# cell failure and reason when the handle never opens. A written
+# K2O-SiO2 melt at or above 99.0 wt% is the pre-launch token, a third
+# accepted outcome. engine_crash, subprocess_died, and identity_unknown
+# are not.
 _FIGURE1_FLAGGED_NUMERIC_CENSUS = {
     ("mismatch", None, None, True): 11,
 }
@@ -1272,7 +1273,7 @@ def _alphamelts_capability_token(detail):
 
 
 def _assert_alphamelts_figure1_census(residuals):
-    """Numeric, unavailable, or the K2O-SiO2 domain token. A crash stays red."""
+    """Numeric, unavailable, or the K2O-SiO2 abort token. A crash stays red."""
 
     assert len(residuals) == 11
     if all(
@@ -1290,8 +1291,12 @@ def _assert_alphamelts_figure1_census(residuals):
         for residual in residuals
     ):
         return
-    domain = ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED
-    assert domain not in {"engine_crash", "subprocess_died"}
+    domain = ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS
+    assert domain not in {
+        "engine_crash",
+        "subprocess_died",
+        "identity_unknown",
+    }
     assert all(
         residual.numeric is None
         and residual.refusal is not None

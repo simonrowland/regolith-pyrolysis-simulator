@@ -4252,7 +4252,7 @@ def qualification_notice(gate: Mapping[str, Any]) -> dict[str, Any]:
             "certified SiO2/T band is notice+run in _apply_engine_commissioning, not a skipped refusal",
             "ALPHAMELTS_SUBPROCESS_MIN_PRESSURE_BAR (1 bar inline in _equilibrate_subprocess)",
             "subprocess_fe_free_absolute_fo2_crash (two-component Na2O-SiO2, imposed absolute fO2)",
-            "k2o_sio2_binary_unsupported (two-component K2O-SiO2, before the subprocess, with or without an imposed oxygen fugacity)",
+            "alphamelts_aborts_k2o_sio2_melt (written K2O+SiO2 at or above 99.0 wt%, before the subprocess)",
             "subprocess_cao_sio2_binary_crash (two-component CaO-SiO2, with or without imposed fO2)",
             "subprocess_fe_free_silicate_imposed_fo2_crash (measured Al2O3-CaO-SiO2, Al2O3-SiO2, CaO-Na2O-SiO2, imposed absolute or buffered fO2)",
         ],
@@ -4267,7 +4267,7 @@ def _decorate_qualification_outcome(
     """Apply the MELTS qualification notice to an undecorated engine result."""
 
     from simulator.melt_backend.alphamelts import (
-        ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED,
+        ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
     )
 
     gate = assess_qualification_gate(pot.composition_wt_pct, temperature_K)
@@ -4281,7 +4281,7 @@ def _decorate_qualification_outcome(
     if cell.status == "refusal" and refusal_reason not in {
         REFUSAL_TIMEOUT,
         REFUSAL_ENGINE_CRASH,
-        ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED,
+        ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
     }:
         engine_reason = cell.engine_reason or refusal_reason
         refusal_reason = REFUSAL_GATE_REFUSED_IN_ADAPTER
