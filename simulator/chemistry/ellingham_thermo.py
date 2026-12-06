@@ -45,12 +45,12 @@ ELLINGHAM_RECONSTRUCTED_AUTHORITY_STATUS = "reconstructed_limited"
 ELLINGHAM_METAL_PHASE_GAS = "gas"
 ELLINGHAM_METAL_PHASE_CONDENSED = "condensed"
 
-# Mg rail boundary, distinct from the 1366 K JANAF coefficient splice below.
+# Mg rail boundary carried by the segmented fit data below.
 # NIST Chemistry WebBook SRD 69 (Mg, CAS 7439-95-4; Honig and Kramer 1969)
 # reports T_boiling=1363 K with TRC uncertainty 1.5 K; 1090 C converts to
-# 1363.15 K. At and above that boundary Mg(g) is the physical standard state,
-# so use the gas-basis fit without retuning its coefficients or consulting the
-# condensed-phase Antoine rail.
+# 1363.15 K. At and above that boundary Mg(g) is the physical standard state;
+# the data carries this boundary through a reconstructed bridge to the 1366 K
+# JANAF coefficient join.
 MG_NORMAL_BOILING_POINT_K = 1363.15
 
 
@@ -139,11 +139,11 @@ _LEGACY_SEGMENTS: dict[str, tuple[EllinghamFitSegment, ...]] = {
 # schema to reproduce every source-grid row spanned by the segment to <0.5 kJ.
 # Singleton/no-row breakpoint intervals use the JANAF H/G row tangent from the
 # nearest 100 K row; those intervals have no source-grid row to residual-check.
-# Metal-boil no-row intervals are constrained to the shared endpoint value at
+# Metal-boil no-row intervals are constrained to a shared endpoint value at
 # T_b so the condensed-metal and gas-metal standard states meet continuously;
-# only dG/dT kinks at the phase transition. Mg is the documented exception:
-# its source-fit join remains at 1366 K while runtime phase ownership switches
-# at the NIST-backed 1363.15 K physical boundary above.
+# only dG/dT kinks at the phase transition. Mg's JANAF coefficient join is
+# 1366 K, so its data includes a reconstructed Mg(g) bridge from the
+# NIST-backed 1363.15 K physical boundary to that join.
 @lru_cache(maxsize=1)
 def _na2o_janaf_liquid_source_data() -> tuple[
     tuple[tuple[float, float], ...], float, float, float
@@ -523,33 +523,24 @@ ELLINGHAM_FIT_SEGMENTS: dict[str, tuple[EllinghamFitSegment, ...]] = {
             "Chase 1998 NIST-JANAF Cr-016; confidence: primary-refit",
         ),
     ),
-    # Mg premise: Chase 1998 JANAF Mg-010 rows 1100-2600 K, with the retained
-    # condensed/gas coefficient join at 1366 K; MgO melt is outside the grid
-    # at 3105 K. Runtime selects the gas segment from physical T_boiling
-    # 1363.15 K, back-extrapolating it 2.85 K without retuning coefficients;
-    # the two fits therefore do not join exactly at the runtime boundary.
-    # Fit max residual
-    # 0.457 kJ/mol O2; dS unit is kJ/mol/K/mol O2. Sanity: dG(2600 K)
-    # = -398.384 vs grid -398.744.
-    # Boil-kink sign on these two coefficient pairs, not a general Mg claim:
-    # liquid (1300, 1366) dH_l=-1229.485036627, dS_l=-0.240695156636;
-    # gas (1366, 2000) dH_g=-1463.2445, dS_g=-0.411822143.
-    # Premise: both fits are constrained to the same 1366 K endpoint
-    # dG(1366 K) = -900.695453 kJ/mol O2. Algebra of the signed difference:
-    #   dG_g - dG_l = (dH_g - dH_l) - T (dS_g - dS_l)
-    #     = -233.759463373 + T * 0.171126986364
-    # Zero at T = 233.759463373 / 0.171126986364 = 1366 K (the join).
-    # Sign on this pair: dG_g - dG_l < 0 for T < 1366 K (gas more negative)
-    # and > 0 for T > 1366 K (gas less negative). The usual "post-boil dG
-    # is less negative because Mg(g) is the higher-energy reactant" statement
-    # therefore holds only above the 1366 K coefficient join, not on the
-    # 2.85 K back-extrapolated runtime slice 1363.15 <= T < 1366, where the
-    # selector already uses the gas rail. Unit check: kJ/mol O2 minus
-    # K * kJ/(mol K mol O2) = kJ/mol O2. Sanity: at T_b=1363.15 K,
-    # gas-liquid = -0.4877 kJ/mol O2; at 1370 K, +0.6845 kJ/mol O2.
-    # The 1300-1366 K
-    # rowless connector is constrained to the post-boil shared endpoint
-    # dG(1366 K) = -900.695453 kJ/mol O2.
+    # Mg premise: Chase 1998 JANAF Mg-010 has no row between 1300 and 1400 K;
+    # its retained liquid/gas coefficient join is 1366 K, while the NIST
+    # Chemistry WebBook normal boiling point is 1363.15 K. Keep both JANAF fit
+    # pairs unchanged and bridge their 2.85 K gap on the gas basis. The bridge
+    # endpoints are the retained liquid fit at T_b and gas fit at T_j=1366 K:
+    # dG_l(T_b)=-901.381433859 and dG_g(T_j)=-900.695452662 kJ/mol O2.
+    # Algebra from dG=H-T*S:
+    #   dS_bridge = (dG_l(T_b)-dG_g(T_j)) / (T_j-T_b)
+    #   dH_bridge = dG_l(T_b) + T_b*dS_bridge
+    # yielding dH=-1229.485036734090 kJ/mol O2 and
+    # dS=-0.240695156715 kJ/(mol O2 K). Unit check: the numerator is
+    # kJ/mol O2 and the denominator is K, so dS is kJ/(mol O2 K); H and dG
+    # remain kJ/mol O2. Sanity: the bridge matches the liquid at 1363.15 K
+    # (-901.381434) and the gas fit at 1366 K (-900.695453), so both joins
+    # have zero dG jump. JANAF Mg-010 at 1300 K gives delta-f G(MgO)=-458.291
+    # kJ/mol MgO, or -916.582 kJ/mol O2 for 2 Mg + O2 -> 2 MgO; the retained
+    # 1300 K fit gives -916.581333. The 2000-2600 K gas fit's maximum residual
+    # is 0.457 kJ/mol O2; dG(2600 K)=-398.384 vs grid -398.744.
     "Mg": (
         EllinghamFitSegment(
             -1216.985333,
@@ -565,9 +556,19 @@ ELLINGHAM_FIT_SEGMENTS: dict[str, tuple[EllinghamFitSegment, ...]] = {
             -0.240695156636,
             2,
             2,
-            (1300.0, 1366.0),
-            "2 Mg(l) + O2 -> 2 MgO(s); 1300 K row constrained to Mg boil endpoint",
+            (1300.0, MG_NORMAL_BOILING_POINT_K),
+            "2 Mg(l) + O2 -> 2 MgO(s); 1300 K row to normal-boiling endpoint",
             "Chase 1998 NIST-JANAF Mg-010; confidence: primary-refit",
+        ),
+        EllinghamFitSegment(
+            -1229.485036734090,
+            -0.240695156715,
+            2,
+            2,
+            (MG_NORMAL_BOILING_POINT_K, 1366.0),
+            "2 Mg(g) + O2 -> 2 MgO(s); reconstructed bridge to JANAF join",
+            "Chase 1998 NIST-JANAF Mg-010; confidence: reconstructed",
+            authority_status=ELLINGHAM_RECONSTRUCTED_AUTHORITY_STATUS,
         ),
         EllinghamFitSegment(
             -1463.2445,
@@ -987,11 +988,6 @@ _ELLINGHAM_STOICHIOMETRY = {
     species: (segments[0].n_M, segments[0].n_ox)
     for species, segments in ELLINGHAM_FIT_SEGMENTS.items()
 }
-_MG_GAS_FIT_SEGMENTS = tuple(
-    segment
-    for segment in ELLINGHAM_FIT_SEGMENTS["Mg"]
-    if "Mg(g)" in segment.phase_basis
-)
 
 
 def _na_activity_reference_standard_delta_g_kj_per_mol_o2(
@@ -1113,18 +1109,15 @@ def ellingham_segment_for_temperature(
     key = str(species)
     segments = ELLINGHAM_FIT_SEGMENTS[key]
     T_K = _finite_temperature_K(temperature_K)
-    selectable_segments = segments
-    if key == "Mg" and T_K >= MG_NORMAL_BOILING_POINT_K:
-        selectable_segments = _MG_GAS_FIT_SEGMENTS
-    for index, segment in enumerate(selectable_segments):
+    for index, segment in enumerate(segments):
         low, high = segment.range_K
         if low <= T_K and (
-            T_K < high or index == len(selectable_segments) - 1
+            T_K < high or index == len(segments) - 1
         ):
             return segment
-    if T_K < selectable_segments[0].range_K[0]:
-        return selectable_segments[0]
-    return selectable_segments[-1]
+    if T_K < segments[0].range_K[0]:
+        return segments[0]
+    return segments[-1]
 
 
 @dataclass(frozen=True)
