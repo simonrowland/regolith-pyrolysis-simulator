@@ -2481,6 +2481,27 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         finder_watchdog_s = (
             MAGEMIN_LIQUIDUS_FINDER_WATCHDOG_MULTIPLIER * budget_s
         )
+        # Unsampled exited-call accounting assumes a 15 CPU-s per-call
+        # charge, then compares known_sum + unsampled_count * 15 against the
+        # aggregate. For example, 1780 known + 2 unsampled * 15 = 1810 CPU-s,
+        # so the 1800 CPU-s finder refuses; a QFM correction's two attempts
+        # compare the same charge against that call's 15 CPU-s budget. With
+        # every call sampled the charge is the exact known sum; with N calls
+        # all unsampled it is N * 15 CPU-s.
+        #
+        # The premise for the existing per-call charge was that an exited
+        # MAGEMin process used no more CPU than its 15 CPU-s budget. Studio
+        # probes of MAGEMin 40ed109d07 observed num_threads in {1, 2} across
+        # 45 samples on s3 and 41 on s1; _magemin_subprocess_env sets no OMP
+        # or BLAS thread count. Those observations do not enforce a maximum.
+        # In this subprocess path there is no in-call process-tree CPU sample
+        # or kill: communicate() uses a 150 s wall watchdog and child CPU is
+        # sampled only after reaping. Thus nothing guarantees an unsampled
+        # call stayed under 15 CPU-s; this is the current accounting charge,
+        # not a proven upper bound. A safe bound would need an enforced CPU
+        # ceiling or max_threads_for_that_call * call_wall_seconds, with the
+        # call wall interval measured by time.monotonic(). The controller
+        # must rule on changing that bound; keep the existing charge here.
         unsampled_call_cpu_bound_s = float(self._config.get(
             'warm_call_timeout_s', MAGEMIN_WARM_CALL_CPU_BUDGET_S,
         ))
@@ -2537,14 +2558,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     aggregate_unsampled_call_count += 1
                 else:
                     aggregate_cpu_seconds += self._last_gate_engine_cpu_seconds
-                # A Studio probe observed 1 and 2 MAGEMin threads over 45
-                # samples of one binary call; the runtime environment also
-                # leaves OpenMP/BLAS thread counts unset. Because MAGEMin is
-                # not single-threaded, an exited call without RUSAGE is
-                # charged its per-call CPU budget (15 CPU-s in production) as
-                # its conservative bound. This retains known work while
-                # bounding every missing sample instead of disabling the
-                # finder aggregate.
+                # See unsampled_call_cpu_bound_s above for this charge and its unproven bound.
                 charged_cpu_seconds = (
                     aggregate_cpu_seconds
                     + aggregate_unsampled_call_count
@@ -3966,11 +3980,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                                     unsampled_attempt_count += 1
                             if call_cpu is not None:
                                 engine_cpu_seconds += call_cpu
-                            # The same Studio thread probe saw 1 and 2
-                            # MAGEMin threads. A missing after-reap attempt is
-                            # therefore charged its per-call CPU budget; on a
-                            # two-attempt QFM correction, the second attempt is
-                            # checked against this cumulative charge.
+                            # See find_liquidus_solidus for the accounting rule and its unproven bound.
                             charged_cpu_seconds = (
                                 engine_cpu_seconds
                                 + unsampled_attempt_count * cpu_budget_s
