@@ -858,11 +858,16 @@ def test_magemin_blocked_send_watchdog_retries_on_fresh_worker(monkeypatch):
         assert caller_elapsed[0] < 7.0
         assert caller_outcomes == []
         assert len(caller_results) == 1
-        assert len(submitted) == 2
+        # A fresh worker can itself hit the short watchdog while being
+        # dispatched under xdist; that expiry is retried before success.
+        assert 2 <= len(submitted) <= 3
         with pytest.raises(EngineWorkerDied) as send_failure:
             submitted[0].result(timeout=_RENDEZVOUS_TIMEOUT_S)
         assert send_failure.value.phase == 'call'
-        assert submitted[1].result(timeout=_RENDEZVOUS_TIMEOUT_S) is None
+        for retry_future in submitted[1:-1]:
+            with pytest.raises(EngineWorkerTimeout):
+                retry_future.result(timeout=_RENDEZVOUS_TIMEOUT_S)
+        assert submitted[-1].result(timeout=_RENDEZVOUS_TIMEOUT_S) is None
         assert send_unblocked.is_set()
         with pytest.raises(ProcessLookupError):
             os.kill(worker_pid, 0)

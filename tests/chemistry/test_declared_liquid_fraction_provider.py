@@ -894,7 +894,7 @@ def test_magemin_aggregate_cpu_overrun_is_flagged_and_uses_floor_fallback(
     magemin._backend = backend
     magemin._backend_initialised = True
 
-    def aggregate_overrun(**_kwargs):
+    def aggregate_overrun(_temperature_C, **_kwargs):
         backend._last_gate_engine_process_ran = True
         backend._last_gate_engine_cpu_seconds = 0.06
         return EquilibriumResult(status='ok', liquid_fraction=0.5)
