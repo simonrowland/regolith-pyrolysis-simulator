@@ -13,7 +13,7 @@ from simulator.account_ids import (
     OXYGEN_STORED_ACCOUNTS,
     OXYGEN_VENTED_ACCOUNTS,
 )
-from simulator.accounting import MATERIAL_ORIGINS
+from simulator.accounting import AtomLedger, MATERIAL_ORIGINS
 from simulator.core import (
     FLOW_MASS_ACCOUNTS,
     FLOW_MASS_EXCLUDED_ACCOUNTS,
@@ -209,6 +209,13 @@ def test_snapshot_mass_in_uses_all_registered_external_load_origins():
     )
     sim.load_batch("sample", mass_kg=1.0, additives_kg={"Na": 0.1})
     sim._init_c7_al_credit()
+    extra_reagent_kg = 0.4
+    sim.atom_ledger.load_external(
+        "reservoir.reagent.Na",
+        {"Na": extra_reagent_kg},
+        source="test unmodeled external reagent load",
+        material_origin="reagent",
+    )
 
     external_load_kg_by_origin = (
         sim.atom_ledger.external_load_mass_kg_by_origin()
@@ -220,21 +227,26 @@ def test_snapshot_mass_in_uses_all_registered_external_load_origins():
         + sim._c7_al_credit_input_kg
         + sim._o2_bubbler_injected_cumulative_kg
     )
+    expected_mass_in = hand_derived_mass_in + extra_reagent_kg
     snapshot = sim._make_snapshot()
 
     assert MATERIAL_ORIGINS == frozenset({"feedstock", "reagent"})
     assert set(external_load_kg_by_origin) == set(MATERIAL_ORIGINS)
-    assert sim._c7_al_credit_input_kg == pytest.approx(0.25)
+    assert sim._c7_al_credit_input_kg == pytest.approx(0.25, rel=1e-12, abs=0.0)
     assert external_load_kg_by_origin["feedstock"] == pytest.approx(
-        sim.record.batch_mass_kg
+        sim.record.batch_mass_kg, rel=1e-12, abs=0.0
     )
     assert external_load_kg_by_origin["reagent"] == pytest.approx(
-        hand_derived_mass_in - sim.record.batch_mass_kg
+        hand_derived_mass_in - sim.record.batch_mass_kg + extra_reagent_kg,
+        rel=1e-12,
+        abs=0.0,
     )
     assert sum(external_load_kg_by_origin.values()) == pytest.approx(
-        hand_derived_mass_in
+        expected_mass_in, rel=1e-12, abs=0.0
     )
-    assert snapshot.mass_in_kg == pytest.approx(hand_derived_mass_in)
+    assert snapshot.mass_in_kg == pytest.approx(
+        expected_mass_in, rel=1e-12, abs=0.0
+    )
 
 
 def _continuum_extrapolation_notices(diagnostic: dict) -> list[dict]:
@@ -531,12 +543,15 @@ def test_snapshot_zero_input_nonzero_output_marks_named_breach():
         feedstocks,
         setpoints,
     )
-    sim.record.batch_mass_kg = 0.0
-    sim.record.additives_kg = {}
+    sim.atom_ledger = AtomLedger(
+        registry=sim.species_formula_registry,
+        initial_balances={"terminal.offgas": {"SiO2": 1.0}},
+    )
 
     snapshot = sim._make_snapshot()
 
-    assert snapshot.mass_in_kg == pytest.approx(0.0)
+    assert sim.atom_ledger.external_loads == ()
+    assert snapshot.mass_in_kg == pytest.approx(0.0, rel=1e-12, abs=0.0)
     assert snapshot.mass_out_kg > 0.0
     assert snapshot.mass_balance_error_pct is None
     assert getattr(snapshot, "mass_balance_error_category") == ZERO_INPUT_BASIS_BREACH

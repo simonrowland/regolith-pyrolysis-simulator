@@ -404,13 +404,9 @@ class AtomLedger:
         # A registered origin with no loads is a true zero: _external_loads
         # records every external load accepted by this ledger.
         totals = {origin: 0.0 for origin in sorted(MATERIAL_ORIGINS)}
+        # Both external-load APIs validate origins before appending each lot.
         for lot in self._external_loads:
-            origin = lot.material_origin
-            if origin not in totals:
-                raise MaterialOriginError(
-                    f"external load has unregistered material origin {origin!r}"
-                )
-            totals[origin] += lot.total_mass_kg(self.registry)
+            totals[lot.material_origin] += lot.total_mass_kg(self.registry)
         return totals
 
     def origin_atom_moles_by_account(
