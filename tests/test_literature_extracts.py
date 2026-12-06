@@ -5872,9 +5872,10 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
 #   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
 #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
-#   + 3178 Jang et al. 2016 Table 2 per-leaf pins across all 223 observations
-#   = 5178, all mount-dependent.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 5178
+#   + 7082 Jang et al. 2016 Tables 1 and 2 pins across 344 phase observations
+#     (Table 1: 167; Table 2: 177)
+#   = 9082, all mount-dependent.
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 9082
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -11689,6 +11690,19 @@ def test_formula_label_matches_markup_and_refuses_numbers(tmp_path: Path):
         ):
             failures.append(f"cell refuse {key} {pin!r} ~ {cell_text!r}: {errors}")
     assert failures == []
+
+
+def test_printed_phase_row_formula_fields_use_formula_label_matching():
+    for field in ("sample", "analyte", "species_as_printed"):
+        sample = {
+            "path": (
+                "species.CaO.observations[phase-row].values.rows[3]."
+                f"{field}"
+            )
+        }
+        assert vle._sample_root_is_formula_label(sample)
+        leaf = vle._pinned_leaves("Al2O3", formula_label=True)[0]
+        assert vle._pinned_leaf_certifies(leaf, r"$Al_2O_3$")
 
 
 # Cartesian product of the token-boundary invariant. Layout "apart" is
