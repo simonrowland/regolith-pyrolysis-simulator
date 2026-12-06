@@ -455,8 +455,6 @@ def test_magemin_runtime_pool_planetary_and_liquidus_byte_identity():
         if not warm.initialize({
             **common,
             'warm_worker': True,
-            'warm_call_timeout_s': 2.0,
-            'liquidus_finder_budget_s': 15.0,
         }):
             pytest.skip('MAGEMin warm pool unavailable')
 
