@@ -189,10 +189,13 @@ def test_every_workbook_component_migrates_as_its_printed_point_or_refusal(migra
                 formula: Decimal(amount)
                 for formula, amount in _LESTER_BASE_COMPOSITIONS[run_sample].items()
             }
-            assert dict(initial.state.value.components) == expected_composition
+            expected_engine_composition = wt_pct_to_mole_fraction(expected_composition)
+            assert dict(initial.state.value.components) == dict(
+                expected_engine_composition.components
+            )
             assert observation.identity.composition.is_value
             assert dict(observation.identity.composition.value.components) == dict(
-                wt_pct_to_mole_fraction(expected_composition).components
+                expected_engine_composition.components
             )
             experiment_index = source_experiment_indices[raw["experiment"]]
             for component_index, (formula, amount) in enumerate(
