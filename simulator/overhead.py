@@ -974,8 +974,8 @@ def _duct_cover_oxygen_is_known(
     Otherwise a finite nonnegative ``melt.pO2_mbar``, including 0.0,
     is known. A missing or non-numeric setpoint is unknown. A
     negative or non-finite setpoint raises. This does not return the
-    setpoint. A known cover is ``p_set`` in ``_wall_oxygen_partial_Pa``.
-    It is not a fake 0 mol key.
+    setpoint. A known cover is what lets the control floor apply in
+    ``_wall_oxygen_partial_Pa``. It is not a fake 0 mol key.
     """
 
     if "O2" in cover_partials_Pa:
@@ -1016,7 +1016,10 @@ def _known_cover_oxygen_setpoint_Pa(
     Units. 1 mbar = 100 Pa, the cover builder's factor. An explicit
     cover ``O2`` entry is already that pascal value, including 0.0.
     Otherwise ``p_set = melt.pO2_mbar × 100``. A positive setpoint is
-    this number. It is not a 0 mol key on the overhead snapshot.
+    this number. It is not a 0 mol key on the overhead snapshot. The
+    wall partial does not use ``p_set`` as a Dalton floor. On a known
+    cover the control-floor helper supplies that floor, and it is 0
+    unless the atmosphere is controlled oxygen.
     """
 
     if not _duct_cover_oxygen_is_known(melt, cover_partials_Pa):
@@ -1026,169 +1029,160 @@ def _known_cover_oxygen_setpoint_Pa(
     return float(melt.pO2_mbar) * 100.0
 
 
-def _wall_oxygen_partial_Pa(
-    melt: MeltState,
-    committed_overhead_mol: Mapping[str, float] | None,
-    species_kg_hr: Mapping[str, float],
-    *,
-    carrier_gas: str,
-    chamber_total_pa: float,
-    cover_partials_Pa: Mapping[str, float],
-    vapor_pressure_data: Mapping[str, Any] | None,
-    inlet_partials_pa: Mapping[str, float] | None = None,
-    carrier_inlet_kg_hr: Mapping[str, float] | None = None,
-) -> float | None:
-    """Wall O2 partial in pascals: max(p_set, p_committed).
+class _HeadspaceLedgerShim:
+    """Melt view for the headspace helpers when no simulator is bound.
 
-    Premise. A CONTROLLED_O2 or CONTROLLED_O2_FLOW cover means the
-    operator holds the headspace O2 at the setpoint by dosing and
-    pumping. That makeup is virtual headspace capacity, not ledger
-    atoms (``core.py`` around the oxygen-reservoir exchange, and
-    ``_headspace_o2_mol_for_pO2_bar``). Co-evolved and earlier-hour
-    O2 sits in ``process.overhead_gas`` as real atoms. The bleed
-    removes a holdup above the setpoint only later in the hour, so
-    the committed mol can exceed the setpoint. The reported
-    composition already floors controlled-atmosphere O2 at the
-    setpoint. This partial is the same floor against the committed
-    Dalton share.
-
-        p_O2,wall = max(p_set, p_committed)
-
-    ``p_set`` is the known cover only. ``p_committed`` is the Dalton
-    share of the committed O2 mol / 3600 s on the mixture ``route()``
-    builds. Flux O2 is this hour's coproduct and is not in the
-    snapshot, so it is left out of the mixture. Nothing here writes
-    O2 onto the species-partial map or invents a ledger key. A
-    positive setpoint is known through ``p_set``, not through a fake
-    0 mol key. Co-evolved oxygen at the wall is b-588 and is not
-    computed.
-
-    Mixture, the same one ``route()`` uses on the committed-oxygen
-    path. Species flows are ``_species_molar_flow_mol_s`` of
-    ``species_kg_hr`` (``route()``'s source rates). Committed O2 is
-    mol / 3600 s. When the carrier is not O2,
-    ``_inlet_carrier_molar_flow_mol_s`` adds the remainder
-    ``n_vapour * (P - sum p) / sum p`` from the inlet partials.
-    ``route()`` evaluates that remainder on the full flux, which is
-    ``carrier_inlet_kg_hr`` when it differs from the source rates.
-    ``_molar_flow_partials_pa`` then assigns
-    ``p_i = P * n_dot_i / sum_j(n_dot_j)``. mol/s cancels, leaving Pa.
-
-    Wall-side total. ``P`` is ``chamber_total_pa``. Production does
-    not call this function per reader. ``store_hour_wall_oxygen_partial_Pa``
-    calls it once with the commanded ``melt.p_total_mbar × 100`` Pa.
-    Transport pressure and the condenser ``overhead_pressure_mbar``
-    both depend on this hour's flux, so they are not the stored total.
-
-    The crown adds its own ``q_O2 / C_vent`` on top of this base.
-    This function does not. The carrier-sweep species partials stay
-    on the cover mole-fraction balance; that balance is the
-    evaporating flux, and this return is the oxide-law partial.
-
-    Cases. Each line is the units step and one limit.
-    Cover known 0.0, committed 0. ``p_set = 0`` and ``p_committed = 0``,
-    so the partial is exactly 0.0 Pa. The exact-zero limit applies
-    (``crown_wall_pO2_zero_limit``). Limit: an empty account under a
-    commanded 0 mbar cover.
-    Cover known 0.0, committed > 0. ``p_set`` is 0, so the partial
-    is ``p_committed``. Limit: 1 kg O2 at a 0 mbar cover. The
-    exact-zero short-circuit does not run.
-    Cover known > 0, overhead empty (no O2 key, or 0 mol).
-    ``p_committed`` is 0, so the partial is ``p_set``. It is not
-    zero. Limit: C0b at 9.0 mbar is 900 Pa, C2B at 1.5 mbar is
-    150 Pa, C3 at 1.0 mbar is 100 Pa, and the 0.2 mbar harness is
-    20 Pa. Those duct hours see the cover.
-    Cover known > 0, committed > 0. The partial is the larger of
-    ``p_set`` and ``p_committed``. Limit: a 20 Pa cover whose
-    committed Dalton share is above 20 Pa returns that share; a
-    share below 20 Pa returns 20 Pa.
-    Cover unavailable, O2 key present. There is no ``p_set``. The
-    partial is ``p_committed``. Limit: 1 kg O2 and ``pO2_mbar``
-    left unset.
-    Cover unavailable, no O2 key. The partial is ``None``. The sink
-    is 0 and the species is ``sink_wall_pO2_unavailable``. A missing
-    setpoint is not coerced to 0.0.
-
-    Unavailable. ``None`` is not 0.0. A negative or non-finite
-    setpoint raises, the same rule as the crown face. With ``None``,
-    an oxide wall law that needs oxygen is refused for that species
-    only. ``p_sink = 0`` is the pumped-exhaust bound and overstates
-    that species' evaporation. The hour completes. An elemental
-    species has no oxygen wall route, so its cold-end Psat is
-    unchanged.
-
-    Zero-limit split. The short-circuit inside
-    ``_crown_species_sink_pa`` runs only when this partial is exactly
-    0.0 and ν_O2 < 0. A release is then full capture at
-    ``sys.float_info.min``. A positive ``p_set`` does not take that
-    limit. A consume-only route at 0 Pa is no capture at that stage.
+    ``_headspace_ledger_pO2_bar_from_o2_mol`` returns 0 at n = 0
+    without asking for a volume. A positive stock has no volume here,
+    so those methods raise instead of inventing a pressure.
     """
 
-    from simulator.condensation import (
-        _finite_nonnegative_value,
-        _inlet_carrier_molar_flow_mol_s,
-        _molar_flow_partials_pa,
-        _species_molar_flow_mol_s,
+    def __init__(self, melt: MeltState) -> None:
+        self.melt = melt
+
+    def _headspace_volume_m3(self) -> float:
+        raise OverheadConfigurationError(
+            "committed overhead O2 partial needs the headspace ledger"
+        )
+
+    def _headspace_temperature_K(self) -> float:
+        raise OverheadConfigurationError(
+            "committed overhead O2 partial needs the headspace ledger"
+        )
+
+
+def _headspace_ledger_pO2_bar(
+    melt: MeltState,
+    host: Any | None,
+    o2_mol: float,
+) -> float:
+    """``_headspace_ledger_pO2_bar_from_o2_mol`` on the simulator, or a shim."""
+
+    if host is not None:
+        return host._headspace_ledger_pO2_bar_from_o2_mol(o2_mol)
+    from simulator.core import PyrolysisSimulator
+
+    return PyrolysisSimulator._headspace_ledger_pO2_bar_from_o2_mol(
+        _HeadspaceLedgerShim(melt), o2_mol,
     )
+
+
+def _headspace_floor_pO2_bar(melt: MeltState, host: Any | None) -> float:
+    """``_headspace_control_floor_pO2_bar`` on the simulator, or a shim."""
+
+    if host is not None:
+        return host._headspace_control_floor_pO2_bar()
+    from simulator.core import PyrolysisSimulator
+
+    return PyrolysisSimulator._headspace_control_floor_pO2_bar(
+        _HeadspaceLedgerShim(melt),
+    )
+
+
+def _committed_wall_oxygen_mol(
+    melt: MeltState,
+    committed_overhead_mol: Mapping[str, float] | None,
+    cover_partials_Pa: Mapping[str, float],
+) -> tuple[float | None, float | None]:
+    """``(committed mol or None, p_set Pa or None)``.
+
+    None mol means the cover is unavailable and the snapshot has no
+    O2 key. A known cover with no key is 0 mol. The mol is not a flow.
+    """
+
+    from simulator.condensation import _finite_nonnegative_value
 
     p_set = _known_cover_oxygen_setpoint_Pa(melt, cover_partials_Pa)
     snapshot = committed_overhead_mol or {}
     if "O2" in snapshot:
-        oxygen_mol = _finite_nonnegative_value(
+        oxygen_mol: float | None = _finite_nonnegative_value(
             snapshot["O2"], label="committed overhead O2 mol",
         )
     elif p_set is not None:
         oxygen_mol = 0.0
     else:
-        return None
-    try:
-        total_pa = float(chamber_total_pa)
-    except (TypeError, ValueError) as exc:
-        raise OverheadConfigurationError(
-            "chamber total must be finite and nonnegative"
-        ) from exc
-    if not math.isfinite(total_pa) or total_pa < 0.0:
-        raise OverheadConfigurationError(
-            "chamber total must be finite and nonnegative; "
-            f"got {chamber_total_pa!r}"
-        )
-    if oxygen_mol == 0.0:
-        # No committed mol. Dalton has nothing to share. A known
-        # positive cover is still p_set; a known 0 is exactly 0 Pa.
-        p_committed = 0.0
-    else:
-        mixture_mol_s: dict[str, float] = {}
-        for species, rate in species_kg_hr.items():
-            name = str(species)
-            if name == "O2":
-                continue
-            flow_mol_s = _species_molar_flow_mol_s(
-                name, rate, vapor_pressure_data=vapor_pressure_data,
-            )
-            if flow_mol_s > 0.0:
-                mixture_mol_s[name] = flow_mol_s
-        # mol / 3600 s. The hour is the parcel interval route() uses.
-        mixture_mol_s["O2"] = oxygen_mol / 3600.0
-        carrier = str(carrier_gas)
-        mixture_mol_s.setdefault(carrier, 0.0)
-        if carrier != "O2":
-            carrier_basis = (
-                species_kg_hr
-                if carrier_inlet_kg_hr is None
-                else carrier_inlet_kg_hr
-            )
-            carrier_mol_s, _species_names = _inlet_carrier_molar_flow_mol_s(
-                carrier_basis,
-                inlet_partials_pa or {},
-                total_pa,
-                vapor_pressure_data=vapor_pressure_data,
-            )
-            mixture_mol_s[carrier] += carrier_mol_s
-        partials = _molar_flow_partials_pa(mixture_mol_s, total_pa)
-        p_committed = float(partials.get("O2", 0.0))
+        oxygen_mol = None
+    return oxygen_mol, p_set
+
+
+def _wall_oxygen_partial_Pa(
+    melt: MeltState,
+    committed_overhead_mol: Mapping[str, float] | None,
+    *,
+    host: Any | None,
+) -> tuple[tuple[Any, ...], float | None]:
+    """Wall O2 partial in pascals, and the inputs that fix it.
+
+    Premise. The committed overhead O2 is a stock held in the
+    headspace volume, not a flow. Its partial pressure is the
+    ideal-gas pressure of that stock. No vapour flow, carrier flow,
+    lag, or chamber total enters it. ``route()`` may still build a
+    transport mixture for the condenser inlet. That mixture is
+    transport. It is not this partial.
+
+        p = n R T_head / V_head
+
+    Units. mol × J/(mol·K) × K / m³ = Pa. The ledger helper returns
+    that quotient divided by 1e5 Pa/bar. This function multiplies
+    back by ``PA_PER_BAR``. It does not re-derive the conversion.
+    n = 0 returns 0 inside the helper without querying the volume.
+
+    Control floor. The operator holds a controlled-oxygen cover at
+    the setpoint by dosing. That makeup is virtual headspace
+    capacity, not ledger atoms. The excess holdup is real: the bleed
+    removes it only later in the hour, so a stock whose nRT/V is
+    above the setpoint is kept. The commanded chamber total does not
+    cap it. The floor applies only when the cover is known, and only
+    through ``_headspace_control_floor_pO2_bar`` (the setpoint for
+    CONTROLLED_O2, CONTROLLED_O2_FLOW, and O2_BACKPRESSURE, otherwise
+    0). A known vacuum, ``pO2_mbar`` 0.0 on any other atmosphere, has
+    floor 0.
+
+        p_O2,wall = 1e5 Pa/bar × max(floor, ledger)
+
+    An unavailable cover does not take the floor. An O2 key prices
+    the ledger partial of the committed mol. No key is ``None``:
+    the sink is 0 and the species is ``sink_wall_pO2_unavailable``.
+    None is not coerced to 0. Nothing here writes O2 onto the
+    species-partial map or invents a ledger key. Co-evolved oxygen
+    at the wall is b-588 and is not computed. The crown adds its own
+    ``q_O2 / C_vent`` on top of this base. This function does not.
+
+    Limiting cases.
+    Trace O2 is a trace pressure, not the chamber total. 1e-9 mol
+    under vacuum is nRT/V, far below ``p_total``, and the exact-zero
+    limit does not run.
+    An empty account under a controlled cover is the setpoint. The
+    ledger term is 0, so the partial is the floor: 1.0 mbar is
+    100 Pa and 0.2 mbar is 20 Pa.
+    An empty account under vacuum is an exact 0. The floor is 0 and
+    the ledger term is 0, so the exact-zero limit applies.
+    A large holdup is nRT/V above the setpoint. 1 kg at 1.0 mbar
+    stays that stock pressure. It is not clipped to 100 Pa or to
+    the commanded total.
+
+    The returned signature is ``(p_set Pa or None, committed mol or
+    None, floor bar or None, ledger bar or None)``. It does not
+    include the chamber total. An unlocked walk recomputes when any
+    of those inputs change. n = 0 does not put a volume in the
+    signature: the ledger helper returns 0 without asking for one.
+    """
+
+    cover = OverheadGasModel.surface_cover_partials_Pa(melt)
+    oxygen_mol, p_set = _committed_wall_oxygen_mol(
+        melt, committed_overhead_mol, cover,
+    )
+    if oxygen_mol is None:
+        return (p_set, oxygen_mol, None, None), None
+    ledger_bar = _headspace_ledger_pO2_bar(melt, host, oxygen_mol)
     if p_set is None:
-        return p_committed
-    return max(p_set, p_committed)
+        # Unavailable cover, key present. No control floor.
+        return (p_set, oxygen_mol, None, ledger_bar), ledger_bar * PA_PER_BAR
+    floor_bar = _headspace_floor_pO2_bar(melt, host)
+    # Uncapped. A ledger pressure above the commanded total is real
+    # holdup before the bleed.
+    partial_pa = PA_PER_BAR * max(floor_bar, ledger_bar)
+    return (p_set, oxygen_mol, floor_bar, ledger_bar), partial_pa
 
 
 def _mark_committed_overhead_oxygen_known(
@@ -1201,9 +1195,9 @@ def _mark_committed_overhead_oxygen_known(
     Premise. ``route()`` treats the wall partial as known when the
     snapshot has an ``O2`` key. A known cover of exactly 0.0 with an
     empty account has to insert that 0.0 mol, or the exact-zero limit
-    never books. A positive setpoint is already ``p_set`` in
-    ``_wall_oxygen_partial_Pa``. Inserting ``O2: 0.0`` for that cover
-    would price the wall at an exact zero and hide the setpoint.
+    never books. A positive setpoint is already the control floor.
+    Inserting ``O2: 0.0`` for that cover would price the wall at an
+    exact zero and hide the setpoint.
     ``setdefault`` leaves a real amount in place. The cover value is
     not copied onto the species-partial map and is not added to the
     mol. The crown vent drop is not added. Co-evolved oxygen at the
@@ -1215,7 +1209,7 @@ def _mark_committed_overhead_oxygen_known(
     Empty overhead and the cover is 0.0: ``setdefault`` inserts
     0.0 mol, and the wall partial is an exact known 0.0.
     Empty overhead and the cover is a positive setpoint: this
-    function does not insert a key. The wall partial is ``p_set``.
+    function does not insert a key. The wall partial is the floor.
     The cover is unavailable and the snapshot has no O2 key: this
     function does not insert one. The wall pO2 stays unavailable.
     """
@@ -1224,84 +1218,6 @@ def _mark_committed_overhead_oxygen_known(
     if setpoint_pa is None or setpoint_pa > 0.0:
         return
     retained_vapor_mol.setdefault("O2", 0.0)
-
-
-def _hour_wall_commanded_total_Pa(melt: MeltState) -> float:
-    """Commanded wall-side total, in pascals.
-
-    ``melt.p_total_mbar × 100``. A missing total is 0 Pa. A negative
-    or non-finite total raises. Transport pressure and the condenser
-    chamber total are not this number: both are known only after the
-    flux the sinks are priced before.
-    """
-
-    raw_total_mbar = getattr(melt, "p_total_mbar", 0.0)
-    if raw_total_mbar is None:
-        raw_total_mbar = 0.0
-    try:
-        commanded_total_mbar = float(raw_total_mbar)
-    except (TypeError, ValueError) as exc:
-        raise OverheadConfigurationError(
-            "melt p_total_mbar must be finite and nonnegative"
-        ) from exc
-    if not math.isfinite(commanded_total_mbar) or commanded_total_mbar < 0.0:
-        raise OverheadConfigurationError(
-            "melt p_total_mbar must be finite and nonnegative; "
-            f"got {raw_total_mbar!r}"
-        )
-    return commanded_total_mbar * 100.0
-
-
-def _hour_wall_carrier(melt: MeltState) -> str:
-    """Carrier name inside the flow-free mixture.
-
-    With no vapour flow and no inlet partial the remainder is 0, so
-    the name does not change ``p_committed``. It is still the carrier
-    the helper's mixture records. Controlled-oxygen atmospheres are
-    O2. A stamped background species wins for the other atmospheres.
-    """
-
-    atmosphere = getattr(getattr(melt, "atmosphere", None), "name", "")
-    if atmosphere in {
-        "CONTROLLED_O2",
-        "CONTROLLED_O2_FLOW",
-        "O2_BACKPRESSURE",
-    }:
-        return "O2"
-    if atmosphere == "ARGON_FLOW":
-        return str(getattr(melt, "background_gas_species", "") or "Ar")
-    if atmosphere == "PN2_SWEEP":
-        return str(getattr(melt, "background_gas_species", "") or "N2")
-    background = str(getattr(melt, "background_gas_species", "") or "").strip()
-    return background or "N2"
-
-
-def _hour_wall_oxygen_signature(
-    melt: MeltState,
-    committed_overhead_mol: Mapping[str, float] | None,
-) -> tuple[float | None, float | None, float]:
-    """``(p_set Pa, committed O2 mol or None, commanded total Pa)``.
-
-    None committed mol means the cover is unavailable and the snapshot
-    has no O2 key. A known cover with no key is 0 mol, the same value
-    the helper prices. The signature does not include this hour's
-    vapour flow: the stored basis is flow-free.
-    """
-
-    from simulator.condensation import _finite_nonnegative_value
-
-    cover = OverheadGasModel.surface_cover_partials_Pa(melt)
-    p_set = _known_cover_oxygen_setpoint_Pa(melt, cover)
-    snapshot = committed_overhead_mol or {}
-    if "O2" in snapshot:
-        oxygen_mol: float | None = _finite_nonnegative_value(
-            snapshot["O2"], label="committed overhead O2 mol",
-        )
-    elif p_set is not None:
-        oxygen_mol = 0.0
-    else:
-        oxygen_mol = None
-    return (p_set, oxygen_mol, _hour_wall_commanded_total_Pa(melt))
 
 
 def clear_hour_wall_oxygen(melt: MeltState) -> None:
@@ -1314,82 +1230,64 @@ def clear_hour_wall_oxygen(melt: MeltState) -> None:
 
 def read_hour_wall_oxygen_partial_Pa(
     melt: MeltState,
-) -> tuple[float | None, bool] | None:
-    """The stored partial and the lagged flag, or None if unset."""
+) -> float | None:
+    """The stored partial, or None when unset or unavailable.
+
+    A missing cache and a stored ``None`` both return None. Callers
+    that must tell those apart read ``_hour_wall_oxygen_cache``.
+    """
 
     cached = getattr(melt, "_hour_wall_oxygen_cache", None)
-    if not isinstance(cached, tuple) or len(cached) != 3:
+    if not isinstance(cached, tuple) or len(cached) != 2:
         return None
-    return cached[1], bool(cached[2])
+    partial = cached[1]
+    if partial is None:
+        return None
+    return float(partial)
 
 
 def store_hour_wall_oxygen_partial_Pa(
     melt: MeltState,
     committed_overhead_mol: Mapping[str, float] | None,
     *,
-    vapor_pressure_data: Mapping[str, Any] | None,
+    host: Any | None = None,
     lock: bool = False,
-) -> tuple[float | None, bool]:
+) -> float | None:
     """Store this hour's wall partial once. Later readers take it.
 
-    The oxide sinks are priced before this hour's vapour flows exist.
-    ``_calculate_surface_closed_evaporation`` freezes those sinks.
-    The nested balance then changes only K(P), P_eq(pO2) and C(P).
-    It does not iterate the flows that would dilute this partial.
-    There is no converged mixture to store. The basis for the whole
-    hour, sinks and ``route()`` alike, is the flow-free mixture.
-
-    Mixture. Species flows are empty. Committed O2 is mol / 3600 s.
-    The carrier remainder is 0 because the inlet partials are empty.
-    The wall-side total is ``melt.p_total_mbar × 100`` Pa. That
-    command is fixed before the flux. The transport pressure and
-    ``overhead_pressure_mbar`` are
-    ``max(transport pressure, sum of species partials)`` and both
-    move with the flux, so neither is this total.
-
-    Error, the vapour-dilution factor on ``x_O2``. With committed
-    mol > 0 the flow-free mole fraction is 1, so
-    ``p_committed = P_command``. On this hour's real mixture
-    ``x_O2 = n_O2 / (n_O2 + n_vapour + n_carrier)`` and the Dalton
-    share is ``P * x_O2``. The stored share overstates that share
-    by ``1 / x_O2 = 1 + (n_vapour + n_carrier) / n_O2``. With
-    committed mol == 0, ``p_committed`` is 0 on both bases and the
-    wall partial is ``p_set``. The lag does not move an empty
-    account. ``wall_pO2_mixture_lagged`` names this basis. It is
-    not a degraded-path key.
-
-    A locked hour does not recompute when a later reader sees a
-    coproduct the sinks did not. An unlocked caller, the direct
-    unit walk, recomputes when ``p_set``, the committed mol, or the
-    commanded total changes.
+    The value is ``_wall_oxygen_partial_Pa``: the headspace stock
+    nRT/V, and, when the cover is known, the control floor. The
+    snapshot is the committed overhead mol passed in. A locked hour
+    does not recompute when a later reader sees a coproduct the
+    sinks did not. An unlocked caller recomputes when the cover, the
+    committed mol, the floor, or the ledger pressure changes.
+    ``host`` is the simulator that owns the headspace helpers. A
+    direct walk with no host can still price an empty account. A
+    positive stock without a host raises.
     """
 
     if getattr(melt, "_hour_wall_oxygen_locked", False):
-        stored = read_hour_wall_oxygen_partial_Pa(melt)
-        if stored is not None:
-            return stored
-    signature = _hour_wall_oxygen_signature(melt, committed_overhead_mol)
-    cached = getattr(melt, "_hour_wall_oxygen_cache", None)
-    if isinstance(cached, tuple) and len(cached) == 3 and cached[0] == signature:
-        if lock:
-            melt._hour_wall_oxygen_locked = True
-        return cached[1], bool(cached[2])
-    cover = OverheadGasModel.surface_cover_partials_Pa(melt)
-    value = _wall_oxygen_partial_Pa(
+        cached = getattr(melt, "_hour_wall_oxygen_cache", None)
+        if isinstance(cached, tuple) and len(cached) == 2:
+            return cached[1]
+    signature, value = _wall_oxygen_partial_Pa(
         melt,
         committed_overhead_mol,
-        {},
-        carrier_gas=_hour_wall_carrier(melt),
-        chamber_total_pa=signature[2],
-        cover_partials_Pa=cover,
-        vapor_pressure_data=vapor_pressure_data,
-        inlet_partials_pa=None,
-        carrier_inlet_kg_hr=None,
+        host=host,
     )
-    melt._hour_wall_oxygen_cache = (signature, value, True)
+    cached = getattr(melt, "_hour_wall_oxygen_cache", None)
+    if (
+        isinstance(cached, tuple)
+        and len(cached) == 2
+        and cached[0] == signature
+    ):
+        if lock:
+            melt._hour_wall_oxygen_locked = True
+        return cached[1]
+    melt._hour_wall_oxygen_cache = (signature, value)
     if lock:
         melt._hour_wall_oxygen_locked = True
-    return value, True
+    return value
 
 
 def drop_cover_only_condenser_oxygen_mbar(
@@ -1468,8 +1366,8 @@ def _duct_first_capturing_sink_pa(
     that Psat. 1500 C is the melt hour, not a stage temperature.
 
     Oxide wall laws. The partial is ``_wall_oxygen_partial_Pa``:
-    the larger of the known cover and the committed holdup's Dalton
-    share on ``route()``'s mixture. A known 0.0 with no committed
+    the headspace stock nRT/V, floored by the control setpoint when
+    the cover is known. A known 0.0 with no committed
     O2 stays exactly 0.0 and calls the crown's exact-zero limit
     inside ``_crown_species_sink_pa``. A positive setpoint over an
     empty overhead is that setpoint, not zero. A release
@@ -2178,18 +2076,17 @@ class OverheadGasModel:
         """Stored wall partial in mbar, or None when the cover is unavailable.
 
         A locked hour keeps the value the sinks used. An unlocked
-        direct ``update`` prices the same flow-free basis from the
+        direct ``update`` prices the same headspace stock from the
         holdup argument.
         """
 
         if getattr(melt, "_hour_wall_oxygen_locked", False):
-            stored = read_hour_wall_oxygen_partial_Pa(melt)
-            partial = None if stored is None else stored[0]
+            partial = read_hour_wall_oxygen_partial_Pa(melt)
         else:
-            partial, _lagged = store_hour_wall_oxygen_partial_Pa(
+            partial = store_hour_wall_oxygen_partial_Pa(
                 melt,
                 overhead_holdup_mol,
-                vapor_pressure_data=None,
+                host=getattr(self, "_wall_oxygen_host", None),
             )
         if partial is None:
             return None
@@ -4858,18 +4755,17 @@ class OverheadGasModel:
         else:
             carrier_flow = 0.0
         # The hour's stored partial. The caller's flux, inlet map, and
-        # chamber total are not a second basis. See
+        # chamber total are transport. They are not this partial. See
         # store_hour_wall_oxygen_partial_Pa.
         del chamber_total_pa, inlet_partials_pa
-        wall_pO2_Pa, _wall_lagged = store_hour_wall_oxygen_partial_Pa(
+        wall_pO2_Pa = store_hour_wall_oxygen_partial_Pa(
             melt,
             committed_overhead_mol,
-            vapor_pressure_data=vapor_pressure_data,
+            host=getattr(self, "_wall_oxygen_host", None),
         )
 
         def _with_hour_wall(state: dict[str, Any]) -> dict[str, Any]:
             state["duct_wall_pO2_Pa"] = wall_pO2_Pa
-            state["wall_pO2_mixture_lagged"] = True
             return state
 
         if carrier_flow > 0.0:
@@ -4925,7 +4821,6 @@ class OverheadGasModel:
                 'residual_Pa': 0.0,
                 'carrier_molar_flow_mol_s': carrier_flow,
                 'duct_wall_pO2_Pa': wall_pO2_Pa,
-                'wall_pO2_mixture_lagged': True,
             }
 
         if getattr(melt, "campaign", None) == CampaignPhase.C4:
@@ -5140,7 +5035,6 @@ class OverheadGasModel:
                 'crown_wall_pO2_zero_limit': duct_zero_limits,
                 'sink_wall_pO2_unavailable': sink_wall_pO2_unavailable_rows,
                 'duct_wall_pO2_Pa': wall_pO2_Pa,
-                'wall_pO2_mixture_lagged': True,
                 'conductance_mol_s_Pa': {},
                 'regime': 'unavailable',
                 'knudsen_number': None,
@@ -5292,7 +5186,6 @@ class OverheadGasModel:
                     'crown_wall_pO2_zero_limit': duct_zero_limits,
                     'sink_wall_pO2_unavailable': sink_wall_pO2_unavailable_rows,
                     'duct_wall_pO2_Pa': wall_pO2_Pa,
-                    'wall_pO2_mixture_lagged': True,
                     'conductance_mol_s_Pa': conductances,
                     'regime': regime.value,
                     'knudsen_number': knudsen_number,
@@ -5314,7 +5207,6 @@ class OverheadGasModel:
             'crown_wall_pO2_zero_limit': duct_zero_limits,
             'sink_wall_pO2_unavailable': sink_wall_pO2_unavailable_rows,
             'duct_wall_pO2_Pa': wall_pO2_Pa,
-            'wall_pO2_mixture_lagged': True,
             'conductance_mol_s_Pa': conductances,
             'regime': regime.value,
             'knudsen_number': knudsen_number,

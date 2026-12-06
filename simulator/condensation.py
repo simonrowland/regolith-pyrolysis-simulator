@@ -3857,10 +3857,10 @@ class CondensationModel:
         # exact 0.0. None is not coerced to 0.0.
         from simulator.overhead import store_hour_wall_oxygen_partial_Pa
 
-        wall_oxygen_pa, wall_pO2_mixture_lagged = store_hour_wall_oxygen_partial_Pa(
+        wall_oxygen_pa = store_hour_wall_oxygen_partial_Pa(
             melt,
             self.retained_vapor_mol,
-            vapor_pressure_data=self.vapor_pressure_data,
+            host=getattr(self, "_wall_oxygen_host", None),
         )
         inlet_molar_flows: dict[str, float] = {}
         mixture_input_path = None
@@ -3957,7 +3957,6 @@ class CondensationModel:
             history = self.operating_history[-1]
             history["stream_po2_pa"] = wall_oxygen_pa
             history["wall_pO2_Pa"] = wall_oxygen_pa
-            history["wall_pO2_mixture_lagged"] = wall_pO2_mixture_lagged
             if wall_oxygen_pa is None:
                 history["sink_wall_pO2_unavailable"] = True
         knudsen_diagnostic = self._enforce_knudsen_regime()

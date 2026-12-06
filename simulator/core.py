@@ -1722,6 +1722,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 materials=self.materials,
                 species_formula_registry=self.species_formula_registry,
             )
+            self._condensation_model._wall_oxygen_host = self
             self._condensation_model.apply_setpoints_overrides(
                 self.setpoints
             )
@@ -1762,6 +1763,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     self, "species_formula_registry", {}
                 ),
             )
+            self._overhead_model._wall_oxygen_host = self
         return self._overhead_model
 
     @property
@@ -16534,10 +16536,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._surface_backpressure_partials_Pa = {}
         self._surface_backpressure_diagnostic = {}
         self._surface_equilibrium_species_records = []
-        # One wall partial for every reader this hour. The sinks are
-        # priced before this hour's vapour flows exist, so the store
-        # uses the flow-free mixture and locks it. A coproduct credited
-        # later in the hour does not move route() onto a second basis.
+        # One wall partial for every reader this hour. It is the
+        # headspace stock of the committed mol, floored by the control
+        # setpoint when the cover is known, and locked before this
+        # hour's vapour credit. A coproduct credited later does not
+        # move route() onto a second value.
         from simulator.overhead import (
             clear_hour_wall_oxygen,
             store_hour_wall_oxygen_partial_Pa,
@@ -16549,7 +16552,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self.atom_ledger.physical_mol_by_account(
                 "process.overhead_gas"
             ),
-            vapor_pressure_data=self.vapor_pressures,
+            host=self,
             lock=True,
         )
         evap_flux = evaporation_flux_for_campaign_hour(
