@@ -3698,7 +3698,7 @@ def test_m1_as_printed_fields_are_not_composition_or_closure_components(
     assert closure_only_diagnostics == []
 
 
-def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
+def test_gaillard_water_echoes_do_not_change_initial_charge_proxy() -> None:
     extract_path = (
         REPO_ROOT
         / "data/literature/extracts/gaillard-2003-hydrous-silicic-melt-activity.yaml"
@@ -3729,21 +3729,24 @@ def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
             row, diagnostics=diagnostics
         ) == {"H2O": water}
         assert diagnostics == []
-        source_map = migrate_module._printed_composition_source_map(row)
+        composition_condition = row["point_conditions"]["composition"]
+        source_map = migrate_module._printed_composition_source_map(
+            composition_condition
+        )
         assert source_map is not None
         oxide_total = sum(
             migrate_module._oxide_mass_percent_components(source_map).values(),
             Decimal("0"),
         )
         assert migrate_module._mass_percent_kept_total(
-            {}, closure_context=row
-        ) == oxide_total + water
+            {}, closure_context=composition_condition
+        ) == oxide_total
         converted, refusal = migrate_module._wt_percent_conversion_or_refusal(
             {
                 name: Decimal(str(amount))
                 for name, amount in source_map.items()
             },
-            closure_context=row,
+            closure_context=composition_condition,
             declared_component_map=source_map,
         )
         assert converted is not None
@@ -3761,23 +3764,22 @@ def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
     value_compositions = [
         composition for composition in compositions if composition.state.is_value
     ]
-    nonvalue_compositions = [
-        observation.identity.composition
-        for observation in migrator.result.observations.values()
-        if observation.source_id == extract_path.stem
-        and observation.identity.composition is not None
-        and not observation.identity.composition.is_value
-    ]
-    assert len(value_compositions) == 24
-    assert nonvalue_compositions
-    source_map = migrate_module._printed_composition_source_map(ditto_row)
+    assert len(value_compositions) == 96
+    assert all(
+        composition.state.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
+        for composition in value_compositions
+    )
+    composition_condition = ditto_row["point_conditions"]["composition"]
+    source_map = migrate_module._printed_composition_source_map(
+        composition_condition
+    )
     assert source_map is not None
     expected_composition, refusal = migrate_module._wt_percent_conversion_or_refusal(
         {
             name: Decimal(str(amount))
             for name, amount in source_map.items()
         },
-        closure_context=ditto_row,
+        closure_context=composition_condition,
         declared_component_map=source_map,
     )
     assert expected_composition is not None
@@ -3785,11 +3787,8 @@ def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
     assert any(
         composition.state.is_value
         and composition.state.value.as_map() == expected_composition.as_map()
+        and composition.state.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
         for composition in value_compositions
-    )
-    assert not any(
-        "_as_printed" in (composition.reason or "")
-        for composition in nonvalue_compositions
     )
 
 
