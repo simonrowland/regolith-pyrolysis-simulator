@@ -3758,8 +3758,18 @@ def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
         and observation.point_conditions is not None
         and "composition" in observation.point_conditions
     ]
-    assert len(compositions) == 24
-    assert all(composition.state.is_value for composition in compositions)
+    value_compositions = [
+        composition for composition in compositions if composition.state.is_value
+    ]
+    nonvalue_compositions = [
+        observation.identity.composition
+        for observation in migrator.result.observations.values()
+        if observation.source_id == extract_path.stem
+        and observation.identity.composition is not None
+        and not observation.identity.composition.is_value
+    ]
+    assert len(value_compositions) == 24
+    assert nonvalue_compositions
     source_map = migrate_module._printed_composition_source_map(ditto_row)
     assert source_map is not None
     expected_composition, refusal = migrate_module._wt_percent_conversion_or_refusal(
@@ -3775,12 +3785,11 @@ def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
     assert any(
         composition.state.is_value
         and composition.state.value.as_map() == expected_composition.as_map()
-        for composition in compositions
+        for composition in value_compositions
     )
     assert not any(
-        "_as_printed" in (composition.state.reason or "")
-        for composition in compositions
-        if not composition.state.is_value
+        "_as_printed" in (composition.reason or "")
+        for composition in nonvalue_compositions
     )
 
 

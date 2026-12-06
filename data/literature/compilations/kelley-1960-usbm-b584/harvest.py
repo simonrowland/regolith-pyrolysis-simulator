@@ -16,6 +16,7 @@ from typing import Any
 
 import yaml
 
+from tools.compilation_harvest_io import _serialize_access_status
 from tools.harvest_atct_compilation import feedstock_coverage
 from simulator.corpus_paths import regolith_corpus_root
 
@@ -551,7 +552,7 @@ def write_access_status(sidecar: dict[str, Any]) -> None:
         "harvested_record_count": EXPECTED_TABLES,
         "note": "Assessed heat-content and entropy tables; reference input only, never measured or battery-scored.",
     }
-    write_yaml(path, status)
+    path.write_text(_serialize_access_status(status), encoding="utf-8")
 
 
 def build(workers: int) -> None:

@@ -60,6 +60,7 @@ from simulator.battery.score import (
 from simulator.battery.migrate import (
     REPO_ROOT,
     _notice_from_plain,
+    _pressure_observation_temperature_K,
     DuplicateContextIdError,
     QUEUE_SCHEMA_VERSION,
     DuplicateObservationIdError,
@@ -103,6 +104,7 @@ from simulator.battery.migrate import (
     is_compilation_record_path,
     compilation_record_asset_id,
     compilation_column_series_from_record,
+    compilation_source_basis,
     _provenance_from_extract,
     _source_method_uncertainty_from_plain,
     _initial_charge_only_composition_proxy,
@@ -1280,6 +1282,111 @@ def test_flemetakis_approximate_sample_mass_reaches_value_without_row_growth(
     ]
     assert len(sample_masses) == 1
     assert sample_masses[0].approximate is True
+
+
+def test_chang_off_1600_activity_flag_reaches_migration_notice(
+    tmp_path: Path,
+) -> None:
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
+        flagged_strata,
+    )
+
+    result = _migrate_real_extract(
+        tmp_path, "chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml"
+    )
+    flagged = [
+        row
+        for row in result.observations.values()
+        if any(
+            notice.reason
+            == "source_flagged_less_reliable: flag=activity_reference_temperature_assumed"
+            for notice in row.notices
+        )
+    ]
+    assert len(flagged) == 15
+    assert all(row.value.point is not None for row in flagged)
+    assert FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE in flagged_strata(
+        flagged[0].notices
+    )
+
+
+def test_source_value_flags_reuse_existing_notice_stratum() -> None:
+    from simulator.battery.migrate import _source_value_flag_notices
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
+        flagged_strata,
+    )
+
+    direct_notices = _source_value_flag_notices(
+        {
+            "flag": "synthetic_activity_flag",
+            "post_quench_flag": True,
+            "measurement_stage": "post-quench glass",
+            "quench_provenance": "preservation is not explicitly asserted",
+            "marker_reading_notes": {
+                "overlap_unresolved": [{"flag": "overlap_unresolved"}]
+            },
+        },
+        quantity=Quantity.ACTIVITY,
+        origin="synthetic-flagged-activity",
+    )
+    chromium_notices = tuple(
+        notice
+        for marker in (
+            "** samples containing Cr6+",
+            "†† samples containing Cr-spinel",
+        )
+        for notice in _source_value_flag_notices(
+            {
+                "table3_flag": marker,
+                "fit_status_as_printed": (
+                    "excluded from authors’ fit because spectra indicate this marker"
+                ),
+            },
+            quantity=Quantity.VALENCE_RATIO,
+            origin=f"synthetic-{marker}",
+        )
+    )
+    composition_gap_notices = _source_value_flag_notices(
+        {
+            "table3_flag": "‡‡ intermediate composition between AD and AD + 15% Mg2SiO4",
+            "fit_status_as_printed": (
+                "composition differs from the named series; kept as an "
+                "unknown-composition measurement"
+            ),
+        },
+        quantity=Quantity.VALENCE_RATIO,
+        origin="synthetic-unknown-composition",
+    )
+    parent_series_notices = _source_value_flag_notices(
+        {
+            "post_quench_flag": True,
+            "points": [
+                {
+                    "table3_flag": "** samples containing Cr6+",
+                    "fit_status_as_printed": "excluded from authors’ fit because spectra indicate Cr6+",
+                }
+            ],
+        },
+        quantity=Quantity.VALENCE_RATIO,
+        origin="synthetic-parent-series",
+    )
+    notices = direct_notices + chromium_notices
+    assert len(direct_notices) == 1
+    assert len(chromium_notices) == 2
+    assert composition_gap_notices == ()
+    assert parent_series_notices == ()
+    reasons = {notice.reason for notice in notices}
+    assert "source_flagged_less_reliable: flag=synthetic_activity_flag" in reasons
+    assert {
+        "source_flagged_less_reliable: table3_flag=** samples containing Cr6+",
+        "source_flagged_less_reliable: table3_flag=†† samples containing Cr-spinel",
+    } <= reasons
+    assert all(
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE in flagged_strata((notice,))
+        for notice in notices
+    )
 
 
 def test_ueshima_quoted_fe_activity_migrates_with_attribution_and_coordinates(
@@ -5622,6 +5729,14 @@ def test_g01_sidecar_without_phase_is_unknown(tmp_path: Path) -> None:
     result = migrate(root, write=False)
     kems = result.observations["kems_no_phase"]
     assert kems.identity.species.phase.is_unknown
+
+
+def test_pressure_observation_celsius_conversion_keeps_exact_kelvin_value() -> None:
+    temperature = _pressure_observation_temperature_K(
+        {}, {"points": [{"T_C": Decimal("0")}]}
+    )
+
+    assert temperature == Decimal("273.15")
 
 
 def test_effusion_pressure_reservoir_requires_stated_phase_and_pressure() -> None:
@@ -16553,6 +16668,9 @@ def test_calorie_conventions_remain_distinct_and_unknown_variants_refuse() -> No
         Decimal("1"), Quantity.CP, "cal/mol/K"
     ) == (Decimal("4.184"), "thermochemical_calorie_to_J_exact")
     assert _convert_compilation_amount(
+        Decimal("1"), Quantity.ENTROPY_OF_FUSION, "J/(mol K)"
+    ) == (Decimal("1"), "identity:J_per_mol_K")
+    assert _convert_compilation_amount(
         Decimal("1"), Quantity.H_MINUS_H298, "cal_IT/mol"
     ) == (Decimal("0.0041868"), "international_table_calorie_to_kJ_exact")
     assert _convert_compilation_amount(
@@ -17190,6 +17308,157 @@ def test_h298_compilation_migration_emits_printed_anchor_and_basis(
         obs.identity.per.is_value
         and obs.identity.per.value is PerBasis.MOL_SPECIES
         for obs in h_rows
+    )
+
+
+def test_gas_entropy_migration_carries_the_published_standard_pressure() -> None:
+    from simulator.battery.migrate import _printed_gas_entropy_pressure
+
+    phase = State.of(Phase.G)
+    value = Value(
+        ValueKind.SERIES,
+        series=((Decimal("298.15"), Decimal("1")),),
+    )
+    pressure_by_source = {
+        "kelley-king-1961-usbm-b592": Decimal("101325"),
+        "pankratz-1984-usbm-b677": Decimal("101325"),
+        "robie-hemingway-1995-usgs-b2131": Decimal("100000"),
+    }
+    for source_id, expected_pressure in pressure_by_source.items():
+        basis = compilation_source_basis(
+            source_id=source_id,
+            formula="O2",
+            phase=phase,
+            quantity=Quantity.S,
+            value=value,
+            temperature_K=State.of(Decimal("298.15")),
+        )
+        pressure = basis["standard_pressure_Pa"]
+        assert pressure.is_value
+        assert pressure.value == expected_pressure
+
+    # Mutation pin: reintroducing 101325 Pa for these "unit fugacity" gas
+    # standards changes the absent-pressure outcome and fails both assertions.
+    for source_id in (
+        "pankratz-1987-usbm-b689",
+        "pankratz-1994-usbm-b696",
+    ):
+        assert _printed_gas_entropy_pressure(
+            source_id, phase, Quantity.S
+        ) is None
+        basis = compilation_source_basis(
+            source_id=source_id,
+            formula="O2",
+            phase=phase,
+            quantity=Quantity.S,
+            value=value,
+            temperature_K=State.of(Decimal("298.15")),
+        )
+        assert basis.get("standard_pressure_Pa") is None
+
+    extract_pressure_by_source = {
+        "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry": Decimal(
+            "101325"
+        ),
+        "nbs-1981-tn270-8-alkali-thermochemistry": Decimal("101325"),
+    }
+    extract_pressure_reason_by_source = {
+        "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry": (
+            "pdftotext-layout.txt:10137-10139"
+        ),
+        "nbs-1981-tn270-8-alkali-thermochemistry": (
+            "pdftotext-layout.txt:335-336,387"
+        ),
+    }
+    for source_id, expected_pressure in extract_pressure_by_source.items():
+        pressure = _printed_gas_entropy_pressure(
+            source_id, phase, Quantity.S
+        )
+        assert pressure is not None and pressure.is_value
+        assert pressure.value == expected_pressure
+        assert pressure.reason is not None
+        assert extract_pressure_reason_by_source[source_id] in pressure.reason
+
+
+def test_gas_entropy_extract_migration_uses_cited_pressure_values(
+    tmp_path: Path,
+) -> None:
+    cases = (
+        (
+            "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry",
+            "hastie_bonnell_synthetic_Na2O_g_S",
+            "Hastie and Bonnell, NBSIR 80-2169",
+            "pdftotext-layout.txt:10137-10139",
+        ),
+        (
+            "nbs-1981-tn270-8-alkali-thermochemistry",
+            "nbs81_table99_Na2O_g_S",
+            "NBS Technical Note 270-8, alkali thermochemistry",
+            "pdftotext-layout.txt:335-336,387",
+        ),
+    )
+    for source_id, observation_id, citation, expected_reason in cases:
+        extract = deepcopy(FIXTURE_EXTRACT)
+        extract["source_id"] = source_id
+        extract["source"] = {"citation": citation}
+        extract["species"] = {
+            "Na2O": {
+                "observations": [
+                    {
+                        "observation_id": observation_id,
+                        "type": "heat_capacity_and_heat_content_series",
+                        "locator": {"page": 41, "table": "99", "row": "Na2O g"},
+                        "phase": "gas",
+                        "units": "cal/deg-mole",
+                        "values": {
+                            "quantity": "S",
+                            "method_class": "compilation_assessed",
+                            "admission_status": "admitted",
+                            "formula": "Na2O",
+                            "phase": "g",
+                            "T_K": 298.15,
+                            "value": "62.4",
+                        },
+                    }
+                ]
+            }
+        }
+        root = _write_min_tree(tmp_path / source_id, extract)
+        migrated = migrate(root, write=False)
+        observation = migrated.observations[f"{source_id}::{observation_id}"]
+
+        pressure = observation.identity.standard_pressure_Pa
+        assert pressure is not None and pressure.is_value
+        assert pressure.value == Decimal("101325")
+        assert pressure.reason is not None
+        assert expected_reason in pressure.reason
+
+
+def test_b2131_gas_entropy_generator_migration_carries_one_bar(tmp_path: Path) -> None:
+    source_id = "robie-hemingway-1995-usgs-b2131"
+    root = _write_min_tree(tmp_path)
+    _copy_compilation_record(root, source_id, "high-temperature-p100.json")
+
+    migrated = migrate(root, write=False)
+    observations = [
+        observation
+        for observation in migrated.observations.values()
+        if observation.source_id == source_id
+        and quantity_token(observation.identity) is Quantity.S
+        and observation.identity.species.formula == "O2"
+        and observation.identity.species.phase.is_value
+        and observation.identity.species.phase.value is Phase.G
+    ]
+
+    assert observations
+    assert all(
+        observation.identity.standard_pressure_Pa is not None
+        and observation.identity.standard_pressure_Pa.is_value
+        and observation.identity.standard_pressure_Pa.value == Decimal("100000")
+        and observation.identity.standard_pressure_Pa.reason is not None
+        and "robie-hemingway-1995-usgs-b2131 pdftotext-layout.txt:340-341"
+        in observation.identity.standard_pressure_Pa.reason
+        for observation in observations
     )
 
 

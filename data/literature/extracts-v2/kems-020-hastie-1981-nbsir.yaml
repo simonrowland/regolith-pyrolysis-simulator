@@ -5389,6 +5389,57 @@ observations:
         published_page: 59
         pdf_page_index: 64
         figure: '5'
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:kems-020-hastie-1981-nbsir
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000172'
+        locator:
+          page: 65
+          published_page: 59
+          pdf_page_index: 64
+          figure: '5'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000172'
+              locator:
+                page: 65
+                published_page: 59
+                pdf_page_index: 64
+                figure: '5'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 65
+                published_page: 59
+                pdf_page_index: 64
+                figure: '5'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 65
+          published_page: 59
+          pdf_page_index: 64
+          figure: '5'
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: soda_lime_silica_glass
 - observation_id: kems-020-hastie-1981-nbsir::hastie_1981_fig5_glass_Na_this_work_digitized::T=1333.3:h=2db4bdbaa4a6
@@ -5531,6 +5582,57 @@ observations:
         published_page: 59
         pdf_page_index: 64
         figure: '5'
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:kems-020-hastie-1981-nbsir
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000141'
+        locator:
+          page: 65
+          published_page: 59
+          pdf_page_index: 64
+          figure: '5'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000141'
+              locator:
+                page: 65
+                published_page: 59
+                pdf_page_index: 64
+                figure: '5'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 65
+                published_page: 59
+                pdf_page_index: 64
+                figure: '5'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 65
+          published_page: 59
+          pdf_page_index: 64
+          figure: '5'
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: soda_lime_silica_glass
 - observation_id: kems-020-hastie-1981-nbsir::hastie_1981_fig5_glass_Na_this_work_digitized::T=1333.3:h=5121ebf96a04
@@ -6171,6 +6273,57 @@ observations:
         published_page: 59
         pdf_page_index: 64
         figure: '5'
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:kems-020-hastie-1981-nbsir
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000949'
+        locator:
+          page: 65
+          published_page: 59
+          pdf_page_index: 64
+          figure: '5'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000949'
+              locator:
+                page: 65
+                published_page: 59
+                pdf_page_index: 64
+                figure: '5'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 65
+                published_page: 59
+                pdf_page_index: 64
+                figure: '5'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 65
+          published_page: 59
+          pdf_page_index: 64
+          figure: '5'
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: soda_lime_silica_glass
 - observation_id: kems-020-hastie-1981-nbsir::hastie_1981_fig5_glass_Na_this_work_digitized_quoted_20260906

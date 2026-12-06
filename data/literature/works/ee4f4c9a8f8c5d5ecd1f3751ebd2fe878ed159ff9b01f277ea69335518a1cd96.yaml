@@ -31,6 +31,246 @@ work:
         tag: unknown
         reason: INDEX does not give an unmatched-layer asset
 experiments:
+- experiment_id: ee4f4c9a8f8c5d5ecd1f3751ebd2fe878ed159ff9b01f277ea69335518a1cd96::experiment::zhang_si_vacuum_free_evaporation
+  kind: literature
+  method:
+    tag: value
+    value: langmuir_free_evaporation
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.02376295692011644397393066023'
+          - - MgO
+            - '0.1141337377032675754490912716'
+          - - CaO
+            - '0.1296990502225264349969819782'
+          - - TiO2
+            - '0.01454160990158651625536872131'
+          - - SiO2
+            - '0.4960841329630148976092099902'
+          - - Al2O3
+            - '0.1018135974216813105666661449'
+          - - FeO
+            - '0.09635846436686307280176800383'
+          - - K2O
+            - '0.0171508119537805199089362338'
+          - - Rb2O
+            - '0.006455638547163228438046996249'
+          amount_basis: mole_fraction
+      locator:
+        page: 9
+        table: S1
+        note: row=Bas1400C0m1
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '2.27'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '7.09'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '11.21'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '1.79'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '45.94'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '16'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '10.67'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - original_K2O_wt_pct
+          - state:
+              tag: value
+              value: '2.49'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - M_K2O_g_mol
+          - state:
+              tag: value
+              value: '94.1956'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - original_Rb2O_wt_pct
+          - state:
+              tag: value
+              value: '1.86'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        - - M_Rb2O_g_mol
+          - state:
+              tag: value
+              value: '186.9346'
+            locator:
+              page: 9
+              table: S1
+              note: row=Bas1400C0m1
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Al2O3: '16'
+          CaO: '11.21'
+          FeO: '10.67'
+          K2O: '2.49'
+          MgO: '7.09'
+          Na2O: '2.27'
+          Rb2O: '1.86'
+          SiO2: '45.94'
+          TiO2: '1.79'
+      locator:
+        page: 9
+        table: S1
+        note: row=Bas1400C0m1
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: true
+      locator:
+        page: 8
+        line_range: 207-209
+        note: After loading the sample into the furnace, the furnace was pumped down to about 10^-6 mbar.
+        source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+    sweep_gas:
+      state:
+        tag: not_applicable
+        reason: not_applicable
+      locator:
+        page: 13
+        line_range: 333-334
+        note: We carried out evaporation experiments in vacuum conditions (free evaporation)
+        source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+    regime:
+      regime_class:
+        tag: unknown
+        reason: regime_class_not_stated_in_source
+  work_id: ee4f4c9a8f8c5d5ecd1f3751ebd2fe878ed159ff9b01f277ea69335518a1cd96
+  locator:
+    page: 13
+    line_range: 333-334
+    source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
 - experiment_id: ee4f4c9a8f8c5d5ecd1f3751ebd2fe878ed159ff9b01f277ea69335518a1cd96::zhang-2021-acsesc-si
   kind: literature
   method:
@@ -261,3 +501,142 @@ experiments:
     page: 9
     table: S1
     note: Printed before/after weights for 12 experimental aliquots.
+context:
+- observation_id: zhang_2021_table4_bas1200c_k_alpha
+  type: best_fit_model_context
+  quote: 0.05 ± 0.02
+  locator:
+    source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+    page: 74
+    table: '4'
+    row: Bas1200C
+    column: γK
+  applies_to_experiments:
+  - zhang_si_vacuum_free_evaporation
+  units: dimensionless
+  values:
+    gas_species: K(g)
+    alpha_form:
+      type: point
+      temperature_K: '1473.15'
+      alpha: '0.05'
+      uncertainty_as_printed: '0.02'
+  context_id: zhang-2021-acsesc-si::context::zhang_2021_table4_bas1200c_k_alpha
+  work_id: ee4f4c9a8f8c5d5ecd1f3751ebd2fe878ed159ff9b01f277ea69335518a1cd96
+  source_id: zhang-2021-acsesc-si
+  species: K
+- observation_id: zhang_2021_table4_bas1200c_na_alpha
+  type: best_fit_model_context
+  quote: 0.08 ± 0.02
+  locator:
+    source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+    page: 74
+    table: '4'
+    row: Bas1200C
+    column: γNa
+  applies_to_experiments:
+  - zhang_si_vacuum_free_evaporation
+  units: dimensionless
+  values:
+    gas_species: Na(g)
+    alpha_form:
+      type: point
+      temperature_K: '1473.15'
+      alpha: '0.08'
+      uncertainty_as_printed: '0.02'
+  context_id: zhang-2021-acsesc-si::context::zhang_2021_table4_bas1200c_na_alpha
+  work_id: ee4f4c9a8f8c5d5ecd1f3751ebd2fe878ed159ff9b01f277ea69335518a1cd96
+  source_id: zhang-2021-acsesc-si
+  species: Na
+- observation_id: zhang_2021_table4_bas1200c_rb_alpha
+  type: best_fit_model_context
+  quote: 0.07 ± 0.02
+  locator:
+    source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+    page: 74
+    table: '4'
+    row: Bas1200C
+    column: γRb
+  applies_to_experiments:
+  - zhang_si_vacuum_free_evaporation
+  units: dimensionless
+  values:
+    gas_species: Rb(g)
+    alpha_form:
+      type: point
+      temperature_K: '1473.15'
+      alpha: '0.07'
+      uncertainty_as_printed: '0.02'
+  context_id: zhang-2021-acsesc-si::context::zhang_2021_table4_bas1200c_rb_alpha
+  work_id: ee4f4c9a8f8c5d5ecd1f3751ebd2fe878ed159ff9b01f277ea69335518a1cd96
+  source_id: zhang-2021-acsesc-si
+  species: Rb
+- observation_id: zhang_2021_table4_bas1400c_k_alpha
+  type: best_fit_model_context
+  quote: 0.13 ± 0.1
+  locator:
+    source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+    page: 74
+    table: '4'
+    row: Bas1400C
+    column: γK
+  applies_to_experiments:
+  - zhang_si_vacuum_free_evaporation
+  units: dimensionless
+  values:
+    gas_species: K(g)
+    alpha_form:
+      type: point
+      temperature_K: '1673.15'
+      alpha: '0.13'
+      uncertainty_as_printed: '0.1'
+  context_id: zhang-2021-acsesc-si::context::zhang_2021_table4_bas1400c_k_alpha
+  work_id: ee4f4c9a8f8c5d5ecd1f3751ebd2fe878ed159ff9b01f277ea69335518a1cd96
+  source_id: zhang-2021-acsesc-si
+  species: K
+- observation_id: zhang_2021_table4_bas1400c_na_alpha
+  type: best_fit_model_context
+  quote: 0.14 ± 0.03
+  locator:
+    source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+    page: 74
+    table: '4'
+    row: Bas1400C
+    column: γNa
+  applies_to_experiments:
+  - zhang_si_vacuum_free_evaporation
+  units: dimensionless
+  values:
+    gas_species: Na(g)
+    alpha_form:
+      type: point
+      temperature_K: '1673.15'
+      alpha: '0.14'
+      uncertainty_as_printed: '0.03'
+  context_id: zhang-2021-acsesc-si::context::zhang_2021_table4_bas1400c_na_alpha
+  work_id: ee4f4c9a8f8c5d5ecd1f3751ebd2fe878ed159ff9b01f277ea69335518a1cd96
+  source_id: zhang-2021-acsesc-si
+  species: Na
+- observation_id: zhang_2021_table4_bas1400c_rb_alpha
+  type: best_fit_model_context
+  quote: 0.17 ± 0.05
+  locator:
+    source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+    page: 74
+    table: '4'
+    row: Bas1400C
+    column: γRb
+  applies_to_experiments:
+  - zhang_si_vacuum_free_evaporation
+  units: dimensionless
+  values:
+    gas_species: Rb(g)
+    alpha_form:
+      type: point
+      temperature_K: '1673.15'
+      alpha: '0.17'
+      uncertainty_as_printed: '0.05'
+  context_id: zhang-2021-acsesc-si::context::zhang_2021_table4_bas1400c_rb_alpha
+  work_id: ee4f4c9a8f8c5d5ecd1f3751ebd2fe878ed159ff9b01f277ea69335518a1cd96
+  source_id: zhang-2021-acsesc-si
+  species: Rb

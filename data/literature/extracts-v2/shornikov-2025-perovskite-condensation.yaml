@@ -41,8 +41,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=1800 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -80,6 +95,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=1800 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r03_c02
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -114,10 +138,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000000625'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000625'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=O; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -161,8 +234,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2241 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -200,6 +287,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2241 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r03_c03
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -234,10 +330,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000838'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000838'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=O; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -281,8 +426,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2400 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -320,6 +479,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2400 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r03_c04
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -354,10 +522,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000598'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000598'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=O; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -773,8 +990,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=1800 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -812,6 +1044,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=1800 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r04_c02
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -846,10 +1087,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000000264'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000000264'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -893,8 +1183,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2241 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -932,6 +1236,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2241 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r04_c03
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -966,10 +1279,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000584'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000584'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -1013,8 +1375,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2400 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -1052,6 +1428,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2400 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r04_c04
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -1086,10 +1471,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000487'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000487'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -1505,8 +1939,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=1800 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -1544,6 +1993,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=1800 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r05_c02
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -1578,10 +2036,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000061'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000061'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -1625,8 +2132,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2241 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -1664,6 +2185,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2241 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r05_c03
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -1698,10 +2228,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000557'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000557'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -1745,8 +2324,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2400 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -1784,6 +2377,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2400 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r05_c04
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -1818,10 +2420,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000305'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000305'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -2237,8 +2888,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=1800 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -2276,6 +2942,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=1800 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r06_c02
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -2310,10 +2985,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000000000247'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000000247'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -2357,8 +3081,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2241 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -2396,6 +3134,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2241 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r06_c03
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -2430,10 +3177,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000183'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000183'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -2477,8 +3273,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2400 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -2516,6 +3326,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2400 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r06_c04
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -2550,10 +3369,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000018'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000018'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -2969,8 +3837,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=1800 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -3008,6 +3891,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=1800 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r07_c02
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -3042,10 +3934,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000000000225'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000000000225'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -3089,8 +4030,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2241 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -3128,6 +4083,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2241 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r07_c03
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -3162,10 +4126,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000000167'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000167'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -3209,8 +4222,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2400 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -3248,6 +4275,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2400 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r07_c04
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -3282,10 +4318,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000212'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000212'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -3701,8 +4786,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=1800 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -3740,6 +4840,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=1800 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r08_c02
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -3774,10 +4883,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000000373'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000000373'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -3821,8 +4979,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2241 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -3860,6 +5032,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2241 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r08_c03
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -3894,10 +5075,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000475'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000475'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -3941,8 +5171,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2400 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -3980,6 +5224,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2400 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r08_c04
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -4014,10 +5267,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000038'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000038'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -4433,8 +5735,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=1800 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -4472,6 +5789,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=1800 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r09_c02
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -4506,10 +5832,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000000805'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000805'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -4553,8 +5928,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2241 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -4592,6 +5981,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2241 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r09_c03
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -4626,10 +6024,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000358'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000358'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -4673,8 +6120,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2400 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -4712,6 +6173,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2400 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r09_c04
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -4746,10 +6216,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000022'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000022'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -5165,8 +6684,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=1800 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -5204,6 +6738,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=1800 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r10_c02
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -5238,10 +6781,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000000000487'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000000000487'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -5285,8 +6877,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2241 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -5324,6 +6930,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2241 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K; reference_phase_near_melting'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r10_c03
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -5358,10 +6973,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000358'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000358'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -5405,8 +7069,22 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: l
+          reason: 'd-460 stated default: phase not printed; chose l as stable condensed phase at T; T=2400 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: not_applicable
+          reason: not crystal
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -5444,6 +7122,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose l as stable condensed phase
+      at T; T=2400 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_perovskite_condensation_p003_t01_r10_c04
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -5478,10 +7165,59 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=l defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000774'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000774'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -6001,8 +7737,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=2200 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -6040,6 +7791,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=2200 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_prose_ca_pressure_2200k
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -6078,10 +7838,63 @@ observations:
         section: Conclusions
         note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000318'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000318'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
     output_unit: Pa
     references: []
   provenance:
@@ -6125,8 +7938,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=2200 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -6164,6 +7992,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=2200 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_prose_catio3_pressure_2200k
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -6202,10 +8039,63 @@ observations:
         section: Conclusions
         note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000128'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000128'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
     output_unit: Pa
     references: []
   provenance:
@@ -6249,8 +8139,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=2200 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -6288,6 +8193,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=2200 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_prose_o_pressure_2200k
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -6326,10 +8240,63 @@ observations:
         section: Conclusions
         note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000505'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000505'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
     output_unit: Pa
     references: []
   provenance:
@@ -6373,8 +8340,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=2200 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -6412,6 +8394,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=2200 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_prose_tio2_pressure_2200k
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -6450,10 +8441,63 @@ observations:
         section: Conclusions
         note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000217'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000217'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
     output_unit: Pa
     references: []
   provenance:
@@ -6497,8 +8541,23 @@ observations:
       tag: unknown
       reason: source gas standard state not grounded
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: CaTiO3
+        phase:
+          tag: value
+          value: cr
+          reason: 'd-460 stated default: phase not printed; chose cr as stable condensed phase at T; T=2200 K; melting_point_K=2241
+            K from this source observation shornikov_2025_perovskite_melting_point at {''page'': 4, ''pdf_page_index'': 3,
+            ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200 K is slightly below
+            the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+        polymorph:
+          tag: unknown
+          reason: source does not state polymorph
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -6536,6 +8595,15 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default_condensed_phase
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; chose cr as stable condensed phase
+      at T; T=2200 K; melting_point_K=2241 K from this source observation shornikov_2025_perovskite_melting_point at {''page'':
+      4, ''pdf_page_index'': 3, ''published_page'': 34, ''section'': ''Conclusions'', ''note'': ''The text states that 2200
+      K is slightly below the perovskite melting point.''}: melting point of perovskite, equal to 2241 K'
+    origin: shornikov-2025-perovskite-condensation::shornikov_2025_prose_tio_pressure_2200k
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -6574,10 +8642,63 @@ observations:
         section: Conclusions
         note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reservoir=source-stated parent formula CaTiO3; phase=cr defaulted under d-460
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000255'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000255'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
     output_unit: Pa
     references: []
   provenance:
