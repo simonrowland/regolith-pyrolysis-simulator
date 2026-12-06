@@ -454,6 +454,49 @@ def test_ambient_air_uses_dalton_scaled_printed_total_pressure() -> None:
     assert po2_pa <= total_pressure_pa
 
 
+def test_phase_total_pressure_prefers_printed_point_to_row_upper_bound() -> None:
+    from simulator.battery.score import _phase_total_pressure_input
+
+    experiment, bench, observation = _feo_case()
+    total_pressure_pa = Decimal("200000")
+    observation = replace(
+        observation,
+        point_conditions={
+            **(observation.point_conditions or {}),
+            "total_pressure_Pa": F.located(
+                Value(
+                    ValueKind.BOUND,
+                    bound_operator="<=",
+                    bound_value=Decimal("100000"),
+                )
+            ),
+        },
+    )
+    experiment = replace(
+        experiment,
+        method=State.of(MethodToken.TABULATION),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=F.located(Value.point_of(total_pressure_pa)),
+        ),
+    )
+
+    resolved = _phase_total_pressure_input(
+        observation.identity,
+        observation,
+        experiment,
+        bench,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+
+    assert resolved is not None
+    pressure_bar, pressure_identity, notice = resolved
+    assert pressure_bar * Decimal("100000") == total_pressure_pa
+    assert pressure_identity.total_pressure_Pa is not None
+    assert pressure_identity.total_pressure_Pa.value == total_pressure_pa
+    assert notice is None
+
+
 def test_mutation_old_detector_fails_langmuir_low_pressure_and_alias_pins(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
