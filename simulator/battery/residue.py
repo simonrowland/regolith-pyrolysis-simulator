@@ -493,6 +493,10 @@ class ResidueMassLossPrediction:
     mass_loss_fraction: float
     engine_flags: tuple[str, ...]
     engine_metadata: Mapping[str, str]
+    # Present only when the caller asked for the residue assay. Mass-loss
+    # callers leave both empty so their numeric result is unchanged.
+    composition_wt_pct: Mapping[str, float] | None = None
+    final_inventory_mol: Mapping[str, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -2532,6 +2536,7 @@ def predict_mass_loss_fraction(
     temperature_K: float | None,
     source_document: Mapping[str, Any] | None = None,
     observation: object | None = None,
+    project_composition: bool = False,
 ) -> ResidueMassLossPrediction:
     """Predict one bulk mass-loss point through the existing residue integrator."""
     if engine not in {"openimcc", "internal-analytical"}:
@@ -2582,6 +2587,7 @@ def predict_mass_loss_fraction(
             duration_s=duration_s,
             duration_source=duration_source,
             provenance=duration_provenance,
+            project_composition=project_composition,
         )
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
         try:
@@ -2611,6 +2617,7 @@ def _predict_mass_loss_fraction_after_duration(
     duration_s: float,
     duration_source: str,
     provenance: dict[str, Any],
+    project_composition: bool = False,
 ) -> ResidueMassLossPrediction:
     """Run the mass-loss path after the duration owner has admitted its clock."""
     sample_mass_kg = _located_point(getattr(sample, "mass_kg", None))
@@ -2707,9 +2714,15 @@ def _predict_mass_loss_fraction_after_duration(
     )
     if total_pressure_Pa is None or not math.isfinite(total_pressure_Pa) or total_pressure_Pa < 0:
         raise ResidueInventoryRefusal("total_pressure_not_stated")
-    area_m2, final_area_m2, area_uncertainty = _mass_loss_area_inputs(
-        experiment, observation, source_document or {}
-    )
+    if project_composition:
+        # The observation value is a residue assay, not a mass-loss fraction.
+        # The caller already put the initial area on the scoring experiment.
+        final_area_m2 = area_m2
+        area_uncertainty = None
+    else:
+        area_m2, final_area_m2, area_uncertainty = _mass_loss_area_inputs(
+            experiment, observation, source_document or {}
+        )
     preheat_maximum_K, preheat_duration_s, segments = _mass_loss_thermal_segments(
         experiment, float(temperature_K), duration_s
     )
@@ -2971,7 +2984,10 @@ def _predict_mass_loss_fraction_after_duration(
         }
         uncertainty = getattr(observation, "uncertainty", None)
         uncertainty_kg = None
-        if getattr(getattr(uncertainty, "kind", None), "value", "none") != "none":
+        if (
+            not project_composition
+            and getattr(getattr(uncertainty, "kind", None), "value", "none") != "none"
+        ):
             value = getattr(uncertainty, "value", None)
             basis = getattr(uncertainty, "basis", None)
             if value is None or isinstance(value, tuple):
@@ -3025,9 +3041,19 @@ def _predict_mass_loss_fraction_after_duration(
         payload = omission_payload()
         if payload is not None:
             metadata["below_threshold_omissions"] = payload
+        composition_wt_pct = None
+        final_inventory_mol = None
+        if project_composition:
+            composition_wt_pct = _hashimoto_project_oxide_wt_pct(inventory)
+            final_inventory_mol = {
+                str(oxide): float(amount) for oxide, amount in inventory.items()
+            }
         return ResidueMassLossPrediction(
             mass_loss_fraction=point_loss_kg / sample_mass_kg,
-            engine_flags=tuple(sorted(flags)), engine_metadata=metadata,
+            engine_flags=tuple(sorted(flags)),
+            engine_metadata=metadata,
+            composition_wt_pct=composition_wt_pct,
+            final_inventory_mol=final_inventory_mol,
         )
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
         attach_omissions(exc)
