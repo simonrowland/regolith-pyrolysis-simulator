@@ -5867,10 +5867,10 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 )
 # b280 has 124 existing mount-dependent pins; adding the seven named reservoir
 # pins above gives 131 on the rebased tree.
-# 2026-12-06 t-2054b: 131 green pins + 576 Gaillard Table 2 leaves + 820
-# Mathieu Annexe 3 leaves = 1,527. Exact census of mount-dependent pins, not
-# a quality ceiling.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 1527
+# 2026-12-06 t-2054c: 131 green pins + 576 Gaillard Table 2 leaves + 820
+# Mathieu Annexe 3 leaves + 558 Lopatin Table 1 leaves = 2,085. Exact census
+# of mount-dependent pins, not a quality ceiling.
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 2085
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.

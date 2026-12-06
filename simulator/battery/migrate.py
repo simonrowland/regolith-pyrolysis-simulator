@@ -3082,7 +3082,7 @@ def _composition_from_plain(
         )
     pairs = tuple(
         (str(key), as_decimal(value))
-        for key, value in components
+        for key, value in (components.items() if _is_mapping(components) else components)
         if not _is_as_printed_provenance_echo(key)
     )
     if amount_basis is AmountBasis.MASS_PERCENT:
