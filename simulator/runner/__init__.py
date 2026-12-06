@@ -2852,7 +2852,14 @@ def build_per_hour_summary(
       refused because the wall pO2 was unavailable. Each row names
       the species, the published stage key (``pumped_exhaust``), and
       the detail that sink 0 is the pumped-exhaust bound and
-      overstates that species' evaporation. Not a degraded-path key.
+      overstates that species' evaporation. A row carries ``reason``
+      ``no_headspace_volume`` when the stored partial could not be
+      priced. A row with no ``reason`` is a missing O2 key. Not a
+      degraded-path key.
+    * ``wall_pO2_stock_unpriced``: emitted beside
+      ``surface_backpressure_flags`` only when that flag's reason is
+      present, as ``{"reason": "no_headspace_volume"}``. Absent when
+      the flag is absent. Not a degraded-path key.
     """
 
     # 0.5.3 Phase C milestone review P1 (codex 2026-05-28): the per-hour
@@ -3040,6 +3047,15 @@ def build_per_hour_summary(
         **_mre_ellingham_ladder_diagnostic_observables(snapshot),
         **fe_redox_split_observables,
     }
+    # Beside surface_backpressure_flags. Absent when that flag is absent,
+    # so a missing O2 key does not grow a reason object.
+    unpriced_stock = getattr(snapshot, "wall_pO2_stock_unpriced", None)
+    if isinstance(unpriced_stock, Mapping):
+        unpriced_reason = unpriced_stock.get("reason")
+        if isinstance(unpriced_reason, str) and unpriced_reason:
+            summary["wall_pO2_stock_unpriced"] = {
+                "reason": unpriced_reason,
+            }
     voltage_status = snapshot.mre_decomposition_voltage_status_by_oxide
     if voltage_status:
         summary["mre_decomposition_voltage_status_by_oxide"] = dict(voltage_status)

@@ -4868,6 +4868,15 @@ class OverheadGasModel:
                     "reason": "no_headspace_volume",
                 }
             elif flag == "sink_wall_pO2_unavailable":
+                # A carrier-balance return has no oxide rows. The
+                # flag and the reason still have to be on the hour:
+                # a missing volume is not a missing O2 key.
+                flags = [
+                    str(item) for item in list(state.get("flags") or [])
+                ]
+                if "sink_wall_pO2_unavailable" not in flags:
+                    flags.append("sink_wall_pO2_unavailable")
+                state["flags"] = flags
                 stamped_rows = []
                 for row in list(state.get("sink_wall_pO2_unavailable") or []):
                     if not isinstance(row, Mapping):
@@ -4877,6 +4886,9 @@ class OverheadGasModel:
                     stamped_rows.append(stamped)
                 if stamped_rows:
                     state["sink_wall_pO2_unavailable"] = stamped_rows
+                state["sink_wall_pO2_unavailable_reason"] = (
+                    "no_headspace_volume"
+                )
             return state
 
         if carrier_flow > 0.0:

@@ -1415,6 +1415,11 @@ class HourSnapshot:
     sink_wall_pO2_unavailable: List[Dict[str, Any]] = field(
         default_factory=list
     )
+    # Present only when the hour flagged wall_pO2_stock_unpriced.
+    # The value is {"reason": "no_headspace_volume"}. Empty when the
+    # flag is absent, including a missing O2 key. Not a degraded-path
+    # key. The version string is unchanged.
+    wall_pO2_stock_unpriced: Dict[str, str] = field(default_factory=dict)
 
 
 @dataclass

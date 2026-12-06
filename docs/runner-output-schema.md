@@ -41,9 +41,15 @@ same quantity credited to the bleed), and the bleed account
 key that was published. An unavailable wall-pO2 row names the species,
 the published stage key (`pumped_exhaust`), and the detail that sink 0
 is the pumped-exhaust bound and overstates that species' evaporation.
-A known wall pO2 of 0.0 is the existing `crown_wall_pO2_zero_limit`
-rows, not this list. None of these lists is a degraded-path key. The
-version string is unchanged.
+When the stored partial could not be priced, that row also carries
+`reason` `no_headspace_volume`. A row with no `reason` is a missing O2
+key. A known wall pO2 of 0.0 is the existing `crown_wall_pO2_zero_limit`
+rows, not this list. `wall_pO2_stock_unpriced` is emitted on the hour
+only when that flag's reason is present, as
+`{"reason": "no_headspace_volume"}`, beside `surface_backpressure_flags`.
+It is absent when the flag is absent. None of these lists, and not
+`wall_pO2_stock_unpriced`, is a degraded-path key. The version string
+is unchanged.
 
 Schema 1.9.0 adds the unconditional top-level
 `vapour_rail_instrumentation` and `condensation_refusals_by_species` fields,
@@ -977,6 +983,12 @@ incident, stuck, re-evaporated, and net continuous flux and has
   * `condensation_refusals_by_species` -- the per-hour projection of the
     same typed terminal refusal view carried at top level. Present on plain
     `internal-analytical` runs.
+  * `wall_pO2_stock_unpriced` -- emitted beside `surface_backpressure_flags`
+    only when the hour stored the control floor because the committed O2
+    stock had no usable volume. The value is
+    `{"reason": "no_headspace_volume"}`. Absent when the flag is absent,
+    including a missing O2 key. Not a degraded-path key. The version
+    string stays `1.10.0`.
   * `c2a_staged_gas` -- emitted for staged C2A gas rows when
     `HourSnapshot.c2a_staged_gas` is populated. The value is a JSON-safe copy
     of the staged gas composition map.

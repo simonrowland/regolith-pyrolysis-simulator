@@ -4084,8 +4084,11 @@ class CondensationModel:
                     # local Dalton share is transport and does not
                     # replace it, even when the share is larger.
                     partials["O2"] = wall_oxygen_pa
-                elif wall_pO2_known:
-                    partials.setdefault('O2', 0.0)
+                else:
+                    # The stored partial is the only wall O2 this law
+                    # may read. None is not the transport share and
+                    # not an exact 0. An absent key is unavailable.
+                    partials.pop("O2", None)
                 partials = _apply_duct_axial_partial_profile(
                     partials,
                     profile=self.duct_axial_partial_profile,
@@ -4095,6 +4098,10 @@ class CondensationModel:
                     inlet_rates_kg_hr=inlet_rates,
                     flowing_rates_kg_hr=flowing_rates,
                 )
+                if wall_oxygen_pa is None:
+                    # The axial profile copies inlet O2 from the
+                    # transport mixture. That share is not the law.
+                    partials.pop("O2", None)
                 self.wall_species_partial_pressures_pa_by_segment[segment.name] = partials
                 if self.operating_history:
                     closure = _partial_pressure_closure_diagnostic(partials, overhead_pressure_pa)
@@ -4160,8 +4167,10 @@ class CondensationModel:
             if wall_oxygen_pa is not None:
                 # Same stored stock as the segment wall above.
                 partials["O2"] = wall_oxygen_pa
-            elif wall_pO2_known:
-                partials.setdefault('O2', 0.0)
+            else:
+                # Same rule as the segment wall: None drops the
+                # transport share and does not write 0 Pa.
+                partials.pop("O2", None)
             stage_inlet_K = bulk_gas_K
             stage_area_m2 = self._stage_area_m2_for_stage(stage)
             stage_molar_flow_mol_s = carrier_mol_s + _tracked_molar_flow_mol_s(

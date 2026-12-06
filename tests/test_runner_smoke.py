@@ -1380,6 +1380,7 @@ PER_HOUR_OPTIONAL_KEYS = frozenset({
     "metal_phase_stratification",
     "condensation_refusals_by_species",
     "high_t_melt_activity",
+    "wall_pO2_stock_unpriced",
 })
 
 VAPOR_PRESSURE_SOURCE_REPORT_KEYS = frozenset({

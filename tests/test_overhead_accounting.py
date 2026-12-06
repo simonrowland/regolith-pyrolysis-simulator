@@ -4062,7 +4062,16 @@ def test_hourly_unavailable_cover_flags_every_reader():
     assert diagnostic["sink_wall_pO2_unavailable"][0]["detail"] == (
         SINK_WALL_PO2_UNAVAILABLE_DETAIL
     )
+    assert "reason" not in diagnostic["sink_wall_pO2_unavailable"][0]
+    assert "sink_wall_pO2_unavailable_reason" not in diagnostic
     assert "sink_wall_pO2_unavailable" in diagnostic["flags"]
+    from simulator.runner import build_per_hour_summary
+
+    hour = build_per_hour_summary(sim, sim._make_snapshot())
+    assert hour["sink_wall_pO2_unavailable"]
+    for row in hour["sink_wall_pO2_unavailable"]:
+        assert "reason" not in row
+    assert "wall_pO2_stock_unpriced" not in hour
 
 
 def test_hourly_vacuum_trace_is_the_stock_not_the_command():
@@ -4230,12 +4239,17 @@ def test_hourly_unpriced_vacuum_stock_is_unavailable_not_zero():
     0 and the species is sink_wall_pO2_unavailable with reason
     no_headspace_volume. The exact-zero limit does not run.
 
-    Restoring the 0.0 return for this unpriceable stock publishes
-    that 0. The readers are not None, and the exact-zero limit
-    books the release. The equality below fails.
+    The segment and stage oxide laws read that stored None. They
+    do not read the transport Dalton share of the committed O2,
+    and they do not read 0 Pa. The oxide-law wall deposit is 0.
+    The molar-flow inlet still carries the transport share.
+
+    Restoring setdefault('O2', 0.0) leaves that share on the law
+    maps. The law partial is not None, so the assertion below fails.
     """
 
     from simulator.overhead import SINK_WALL_PO2_UNAVAILABLE_DETAIL
+    from simulator.runner import build_per_hour_summary
 
     sim = _c4_crown_simulator()
     _hold_hour_wall_controls(sim)
@@ -4253,11 +4267,29 @@ def test_hourly_unpriced_vacuum_stock_is_unavailable_not_zero():
     assert sim.melt._hour_wall_oxygen_cache[0][1] > 0.0
     assert sim.melt._hour_wall_oxygen_cache[0][3] is None
     _assert_stored_readers(diagnostic, history, None)
+    assert history["inlet_species_partial_pressures_pa"]["O2"] > 0.0
+    segment_maps = sim.condensation_model.wall_species_partial_pressures_pa_by_segment
+    assert segment_maps
+    for partials in segment_maps.values():
+        assert partials.get("O2") is None
+    stage_rows = sim.condensation_model.last_stage_bulk_gas
+    assert stage_rows
+    for row in stage_rows:
+        assert row["species_partial_pressures_pa"].get("O2") is None
+    authority = sim.condensation_model.last_condensation_authority_by_species["CrO2"]
+    assert authority["wall_deposit_mass_kg_hr"] == 0.0
+    assert authority["stage_condensed_mass_kg_hr"] == 0.0
+    wall_cr2o3_kg = sum(
+        sim.atom_ledger.kg_by_account(account).get("Cr2O3", 0.0)
+        for account in PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNTS
+    )
+    assert wall_cr2o3_kg == 0.0
     assert diagnostic["duct_wall_pO2_Pa"] is None
     assert diagnostic["sink_pressures_Pa"]["CrO2"] == 0.0
     rows = diagnostic["sink_wall_pO2_unavailable"]
     assert rows
     assert "sink_wall_pO2_unavailable" in diagnostic["flags"]
+    assert diagnostic["sink_wall_pO2_unavailable_reason"] == "no_headspace_volume"
     for row in rows:
         assert row["reason"] == "no_headspace_volume"
         assert row["detail"] == SINK_WALL_PO2_UNAVAILABLE_DETAIL
@@ -4265,6 +4297,12 @@ def test_hourly_unpriced_vacuum_stock_is_unavailable_not_zero():
     assert diagnostic.get("crown_wall_pO2_zero_limit", []) == []
     assert "crown_wall_pO2_zero_limit" not in diagnostic["flags"]
     assert "wall_pO2_stock_unpriced" not in diagnostic["flags"]
+    hour = build_per_hour_summary(sim, sim._make_snapshot())
+    assert "sink_wall_pO2_unavailable" in hour["surface_backpressure_flags"]
+    assert hour["sink_wall_pO2_unavailable"]
+    for row in hour["sink_wall_pO2_unavailable"]:
+        assert row["reason"] == "no_headspace_volume"
+    assert "wall_pO2_stock_unpriced" not in hour
 
 
 def test_hourly_unpriced_controlled_stock_is_the_floor():
@@ -4300,6 +4338,43 @@ def test_hourly_unpriced_controlled_stock_is_the_floor():
     assert diagnostic.get("crown_wall_pO2_zero_limit", []) == []
     assert "crown_wall_pO2_zero_limit" not in diagnostic["flags"]
     assert "sink_wall_pO2_unavailable" not in diagnostic["flags"]
+    from simulator.runner import build_per_hour_summary
+
+    hour = build_per_hour_summary(sim, sim._make_snapshot())
+    assert "wall_pO2_stock_unpriced" in hour["surface_backpressure_flags"]
+    assert hour["wall_pO2_stock_unpriced"] == {
+        "reason": "no_headspace_volume",
+    }
+    for row in hour["sink_wall_pO2_unavailable"]:
+        assert "reason" not in row
+
+
+def test_sweep_unpriced_stock_flags_unavailable_without_oxide_rows():
+    """Sweep, finite headspace off, committed O2 above 0.
+
+    The carrier-balance return grows no oxide rows. The diagnostic
+    still carries sink_wall_pO2_unavailable and the reason
+    no_headspace_volume. The stored partial is None.
+    """
+
+    sim = _c4_crown_simulator()
+    _hold_hour_wall_controls(sim)
+    _disable_finite_headspace(sim)
+    sim.melt.campaign = CampaignPhase.C2B
+    sim.melt.atmosphere = Atmosphere.PN2_SWEEP
+    sim.melt.p_total_mbar = 10.0
+    sim.melt.pO2_mbar = 0.0
+    sim.melt.temperature_C = 1500.0
+    _load_overhead_oxygen_kg(sim, 1.0)
+    assert sim._overhead_headspace_enabled() is False
+    diagnostic, history = _step_wall_hour(sim, {"Na": 1.0e-3})
+    assert diagnostic["regime"] == "carrier_balance"
+    assert diagnostic["duct_wall_pO2_Pa"] is None
+    assert diagnostic.get("sink_wall_pO2_unavailable", []) == []
+    assert "sink_wall_pO2_unavailable" in diagnostic["flags"]
+    assert diagnostic["sink_wall_pO2_unavailable_reason"] == "no_headspace_volume"
+    assert history["sink_wall_pO2_unavailable_reason"] == "no_headspace_volume"
+    assert "wall_pO2_stock_unpriced" not in diagnostic["flags"]
 
 
 def test_crown_facing_plate_flux_clips_and_duct_keeps_series():

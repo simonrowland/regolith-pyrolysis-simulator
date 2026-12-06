@@ -17878,12 +17878,25 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 for item in (species_name, chosen_key, detail)
             ):
                 continue
-            wall_rows.append({
+            published = {
                 'species': species_name,
                 'chosen_stage_key': chosen_key,
                 'detail': detail,
-            })
+            }
+            # Absent on a missing O2 key. Present only when the
+            # diagnostic named why the partial could not be priced.
+            reason = row.get('reason')
+            if isinstance(reason, str) and reason:
+                published['reason'] = reason
+            wall_rows.append(published)
         snapshot.sink_wall_pO2_unavailable = wall_rows
+        unpriced = diagnostic.get('wall_pO2_stock_unpriced')
+        if isinstance(unpriced, Mapping):
+            unpriced_reason = unpriced.get('reason')
+            if isinstance(unpriced_reason, str) and unpriced_reason:
+                snapshot.wall_pO2_stock_unpriced = {
+                    'reason': unpriced_reason,
+                }
         vent_rows: list[dict[str, Any]] = []
         for row in list(diagnostic.get('crown_uncaptured_vented') or []):
             if not isinstance(row, Mapping):

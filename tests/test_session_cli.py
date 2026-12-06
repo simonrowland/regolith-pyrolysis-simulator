@@ -85,6 +85,7 @@ PER_HOUR_DIAGNOSTIC_KEYS = {
     # typed refused status instead of letting the debit reader evaporate them
     # silently -- so the key showing up is the fix working, not a leak.
     "condensation_refusals_by_species",
+    "wall_pO2_stock_unpriced",
 }
 
 
