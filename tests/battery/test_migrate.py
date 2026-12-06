@@ -3037,6 +3037,8 @@ def test_model_derived_raw_input_method_rejects_non_string_values(
 def test_hastie_initial_charges_use_flagged_proxies_for_figure_points(
     tmp_path: Path,
 ) -> None:
+    import simulator.battery.fo2_ladder as ladder
+
     from simulator.battery.fo2_ladder import resolve_row_fo2
 
     result = _migrate_real_extract(tmp_path, "kems-020-hastie-1981-nbsir.yaml")
@@ -3157,6 +3159,12 @@ def test_hastie_initial_charges_use_flagged_proxies_for_figure_points(
     assert len(moved_notices) == 1
     assert moved_notices[0].kind is NoticeKind.SOURCE_DISAGREEMENT
     moved_experiment = result.experiments[moved_observation.experiment_id]
+    assert moved_experiment.method.is_value
+    assert moved_experiment.method.value is MethodToken.TRANSPIRATION
+    assert not ladder._is_knudsen(moved_experiment)
+    assert not ladder._waypoints._is_vacuum_study(
+        moved_experiment, None, moved_observation
+    )
     moved_fo2 = resolve_row_fo2(
         moved_experiment,
         None,
@@ -3164,9 +3172,14 @@ def test_hastie_initial_charges_use_flagged_proxies_for_figure_points(
         quantity=Quantity.ACTIVITY_COEFFICIENT,
     )
     assert moved_fo2 is not None
-    assert moved_fo2.route == "intrinsic_melt_fO2"
+    # DP-010 (owner 2026-11-27): absent a mentioned vacuum, use ambient air.
+    # An owner question is pending on whether the printed O-free carrier (N2
+    # or Ar at 0.2–1.0 atm; physical p. 15 / printed p. 9) should instead use
+    # intrinsic fO2.
+    assert moved_fo2.route == "ambient_air_default"
     assert moved_fo2.tier == 4
-    assert moved_fo2.borrowed
+    assert not moved_fo2.borrowed
+    assert not moved_fo2.closure
     moved_prediction = predict_with_engine(
         Engine.OPENIMCC,
         moved_observation,
@@ -3216,6 +3229,59 @@ def test_hastie_initial_charges_use_flagged_proxies_for_figure_points(
         and observation.identity.species.phase.value is Phase.G
         for observation in na_kms_migrated
     )
+
+
+def test_unknown_printed_kems_method_blocks_ambient_fo2_and_mutation_probe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import simulator.battery.waypoints as waypoints
+    from simulator.battery.fo2_ladder import resolve_row_fo2
+
+    result = _migrate_real_extract(
+        tmp_path, "shornikov-2000-na-zno-phosphate-vaporization.yaml"
+    )
+    observation = next(
+        row
+        for row in result.observations.values()
+        if row.source_id == "shornikov-2000-na-zno-phosphate-vaporization"
+        and row.experiment_id.endswith("::experiment::shornikov-2000-fig1c")
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.ACTIVITY
+    )
+    experiment = result.experiments[observation.experiment_id]
+    assert experiment.method.is_unknown
+    assert "Knudsen effusion mass spectrometry" in experiment.method.reason
+    assert experiment.method.reason.startswith("regime ")
+    assert " is not a closed method token " in experiment.method.reason
+
+    resolved = resolve_row_fo2(
+        experiment,
+        None,
+        observation,
+        quantity=Quantity.ACTIVITY,
+    )
+    assert resolved is not None
+    assert resolved.route != "ambient_air_default"
+
+    # Muting only method-evidence classification reproduces the regression;
+    # generic vacuum, pump, and evacuation text remains detectable.
+    with monkeypatch.context() as mutation:
+        has_vacuum_text = waypoints._has_unnegated_vacuum_text
+        mutation.setattr(
+            waypoints,
+            "_has_unnegated_vacuum_text",
+            lambda text, *, method_evidence=False: has_vacuum_text(
+                text, method_evidence=False
+            ),
+        )
+        mutated = resolve_row_fo2(
+            experiment,
+            None,
+            observation,
+            quantity=Quantity.ACTIVITY,
+        )
+        assert mutated is not None
+        assert mutated.route == "ambient_air_default"
 
 
 @pytest.mark.parametrize(

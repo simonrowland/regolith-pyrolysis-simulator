@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 from dataclasses import dataclass, replace
 from decimal import Decimal
@@ -307,7 +308,8 @@ def _point_condition(
 _VACUUM_PRESSURE_THRESHOLD_PA = Decimal("1")
 # Free-text evidence is limited to explicit method/apparatus terms.
 _VACUUM_TEXT = re.compile(
-    r"(?<!\w)(?:vacuum|evacuat\w*|pump(?:s|ed|ing)?|knudsen)(?!\w)",
+    r"(?<!\w)(?:vacuum|evacuat\w*|pump(?:s|ed|ing)?|knudsen|"
+    r"kems|kms|effusion)(?!\w)",
     re.IGNORECASE,
 )
 _VACUUM_NEGATION = re.compile(
@@ -430,10 +432,18 @@ def _printed_total_pressure_upper_bound_pa(pressure: Value | None) -> Decimal | 
     return None
 
 
-def _has_unnegated_vacuum_text(text: str) -> bool:
+def _has_unnegated_vacuum_text(
+    text: str, *, method_evidence: bool = False
+) -> bool:
     normalized = text.replace("_", " ")
     for clause in re.split(r"[.!?;,:]+|\b(?:but|however|although)\b", normalized):
         for match in _VACUUM_TEXT.finditer(clause):
+            if (
+                match.group(0).casefold()
+                in {"knudsen", "kems", "kms", "effusion"}
+                and not method_evidence
+            ):
+                continue
             if not _VACUUM_NEGATION.search(clause[: match.start()]):
                 return True
     return False
@@ -467,24 +477,24 @@ def _is_vacuum_study(
         if pressure_pa is not None and pressure_pa <= _VACUUM_PRESSURE_THRESHOLD_PA:
             return True
 
-    texts: list[str] = []
+    texts: list[tuple[str, bool]] = []
 
-    def collect_text(evidence: object) -> None:
+    def collect_text(evidence: object, *, method_evidence: bool = False) -> None:
         state = getattr(evidence, "state", None)
         value = getattr(state, "value", None) if getattr(state, "is_value", False) else evidence
         if isinstance(value, str):
-            texts.append(value)
+            texts.append((value, method_evidence))
         elif (
             isinstance(value, Value)
             and value.kind is ValueKind.CATEGORICAL
             and value.categorical is not None
         ):
-            texts.append(value.categorical)
+            texts.append((value.categorical, method_evidence))
         note = getattr(evidence, "note", None)
         if not isinstance(note, str):
             note = getattr(getattr(evidence, "locator", None), "note", None)
         if isinstance(note, str):
-            texts.append(note)
+            texts.append((note, method_evidence))
 
     def collect_mapping(mapping: object) -> None:
         if isinstance(mapping, Mapping):
@@ -493,6 +503,19 @@ def _is_vacuum_study(
 
     if experiment is not None:
         collect_text(experiment.method)
+        if experiment.method.is_unknown:
+            method_reason = experiment.method.reason or ""
+            marker = " is not a closed method token"
+            if method_reason.startswith("regime ") and marker in method_reason:
+                encoded_regime = method_reason[
+                    len("regime ") : method_reason.index(marker)
+                ]
+                try:
+                    printed_regime = ast.literal_eval(encoded_regime)
+                except (SyntaxError, ValueError):
+                    printed_regime = None
+                if isinstance(printed_regime, str):
+                    collect_text(printed_regime, method_evidence=True)
         collect_text(experiment.locator)
         collect_text(experiment.sample.form)
         collect_text(experiment.sample.container)
@@ -549,7 +572,10 @@ def _is_vacuum_study(
         collect_text(observation.locator)
         collect_text(observation.evidence.original_method_class)
         collect_mapping(observation.point_conditions)
-    return any(_has_unnegated_vacuum_text(text) for text in texts)
+    return any(
+        _has_unnegated_vacuum_text(text, method_evidence=method_evidence)
+        for text, method_evidence in texts
+    )
 
 
 def _positive_range(value: Value) -> tuple[Decimal | None, Decimal | None]:

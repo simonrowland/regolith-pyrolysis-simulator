@@ -660,7 +660,7 @@ def test_mutation_substring_vacuum_detector_fails_negation_pin(
     monkeypatch.setattr(
         waypoints,
         "_has_unnegated_vacuum_text",
-        lambda text: any(
+        lambda text, *, method_evidence=False: any(
             marker in text.casefold()
             for marker in ("vacuum", "evacuat", "pump", "knudsen")
         ),
