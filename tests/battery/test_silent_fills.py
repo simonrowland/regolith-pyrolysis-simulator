@@ -225,21 +225,41 @@ def test_multivalent_melt_without_printed_fo2_commands_borrowed_ladder_fo2(
     assert seen["po2_bar"] is not None
     assert seen["mode"] != PO2_ENGINE_DEFAULT
     assert prediction.refusal_detail.get("reason") != "missing_fO2"
+    # Keep the historical test id. DP-010 now asserts this non-vacuum row's
+    # flagged ambient-air default instead of borrowed ladder redox.
     assert any(
-        notice.reason.startswith("fo2_tier=4;") and "borrowed" in notice.reason
+        notice.kind is NoticeKind.FALLBACK
+        and "route=ambient_air_default" in notice.reason
+        and "default=ambient air at printed total pressure=100000 Pa" in notice.reason
         for notice in prediction.notices
     )
 
 
 @pytest.mark.parametrize("alias", ["FeOT", "FeO*", "FeO_tot", "FeO_total"])
 def test_iron_alias_without_oxygen_is_a_typed_refusal(alias, monkeypatch) -> None:
-    opened = _no_engine(monkeypatch)
+    seen = _capture_cell(monkeypatch)
     ident = _melt(((alias, "0.2"), ("SiO2", "0.8")), "SiO2", fO2_Pa=None, total_P=Decimal("1e5"))
+    from simulator.battery.composition import composition_wt_pct
+
+    weights = composition_wt_pct(ident.composition.value)
+    assert weights is not None
+    assert set(weights) == {alias, "SiO2"}
+    assert sum(weights.values()) == pytest.approx(100.0)
     obs = F.observation(alias, "exp", ident, Decimal("0.4"))
     prediction = predict_with_engine(Engine.ALPHAMELTS, obs, isolated=False)
-    assert opened == []
-    assert prediction.refusal_detail["reason"] == "missing_fO2"
-    assert alias in prediction.refusal_detail["multivalent"]
+    assert seen["mode"] == PO2_COMMANDED
+    assert seen["po2_bar"] is not None
+    assert alias in seen["wt"]
+    # Keep the historical red's test id; the alias now parses and DP-010
+    # selects a flagged ambient default instead of refusing.
+    # DP-010: these rows have no vacuum/Knudsen evidence, so the prediction
+    # asserts the stated, flagged ambient-air default after parsing total iron.
+    assert any(
+        notice.kind is NoticeKind.FALLBACK
+        and "route=ambient_air_default" in notice.reason
+        and "default=ambient air at printed total pressure=100000 Pa" in notice.reason
+        for notice in prediction.notices
+    )
 
 
 def test_iron_alias_does_not_hide_an_unparseable_sibling(monkeypatch) -> None:
@@ -271,8 +291,11 @@ def test_zero_iron_does_not_hide_another_multivalent_oxide(monkeypatch) -> None:
     prediction = predict_with_engine(Engine.OPENIMCC, obs, isolated=False)
     assert seen["mode"] == PO2_COMMANDED
     assert prediction.refusal_detail.get("reason") != "missing_fO2"
+    # DP-010: this 1-bar non-vacuum melt uses the flagged ambient-air rung.
     assert any(
-        notice.reason.startswith("fo2_tier=4;") and "borrowed" in notice.reason
+        notice.kind is NoticeKind.FALLBACK
+        and "route=ambient_air_default" in notice.reason
+        and "default=ambient air at printed total pressure=100000 Pa" in notice.reason
         for notice in prediction.notices
     )
 
@@ -289,8 +312,11 @@ def test_measured_gallium_requires_oxygen_when_the_bulk_is_cmas(monkeypatch) -> 
     prediction = predict_with_engine(Engine.THERMOENGINE, obs, isolated=False)
     assert seen["mode"] == PO2_COMMANDED
     assert prediction.refusal_detail.get("reason") != "missing_fO2"
+    # DP-010: this 1-bar non-vacuum bulk uses the flagged ambient-air rung.
     assert any(
-        notice.reason.startswith("fo2_tier=4;") and "borrowed" in notice.reason
+        notice.kind is NoticeKind.FALLBACK
+        and "route=ambient_air_default" in notice.reason
+        and "default=ambient air at printed total pressure=100000 Pa" in notice.reason
         for notice in prediction.notices
     )
 

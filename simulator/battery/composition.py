@@ -22,6 +22,7 @@ from simulator.battery.enums import (
 )
 from simulator.battery.input_provenance import PRINTED_STARTING_BULK
 from simulator.battery.records import Composition
+from simulator.feedstock_composition import _TOTAL_IRON_AS_FEO_KEYS
 from simulator.reference_data.janaf import formula_composition
 
 # Spaces, underscores, hyphens, and dashes are not part of the scale token.
@@ -104,7 +105,8 @@ def composition_wt_pct(composition: Composition) -> dict[str, float] | None:
         # Raises UnparseableCompositionComponent when parse_formula and
         # JANAF both fail. A decimal subscript parses in parse_formula,
         # so its mass is those atoms.
-        mass = n * oxide_molar_mass_g_mol(oxide)
+        formula = "FeO" if oxide in _TOTAL_IRON_AS_FEO_KEYS else oxide
+        mass = n * oxide_molar_mass_g_mol(formula)
         if not math.isfinite(mass) or mass < 0.0:
             return None
         masses[oxide] = mass
