@@ -5867,7 +5867,13 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 )
 # b280 has 124 existing mount-dependent pins; adding the seven named reservoir
 # pins above gives 131 on the rebased tree.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 131
+# 2026-12-05 t-2048 Jang Table 2: the per-leaf composition pins resolve only
+# against the mounted corpus text, so with no corpus root each one counts as
+# source-blind. Jang contributes 1,744 such pins: 131 + 1,744 = 1,875. With the
+# corpus mounted the count stays at _SOURCE_BLIND_PINS_CEILING = 0, and every
+# unmounted blind pin is mount-dependent (asserted below). This is an exact
+# census of mount-dependent pins, not a quality ceiling.
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 1875
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
