@@ -5960,7 +5960,8 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 # Exact unmounted census, not a ceiling. Without the corpus mounted, each pin
 # whose locator opens corpus text counts as source-blind; with it mounted, the
 # validator reports source_blind_pin=0. Derivation on this restacked tree:
-#   131 existing green mount-dependent pins
+#   Existing 131 pins: Barin 124 + Kems-138 1 + Kems-057 1 + Kems-058 1
+#     + Kems-214 1 + Matousek 2 + Shornikov 1 + Borisov 0 = 131
 #   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
 #   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
 #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
@@ -5972,7 +5973,9 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   +  820 mathieu-2009-sodium-solubility-thesis starting-charge pins
 #   +  558 lopatin-2023-na-barium-borate-kems starting-charge pins
 #   = 12819. The Jang and comp3 source sets are disjoint; 9773 + 3046.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 12819
+#   +  500 Lester starting-composition pins, bound to the corpus digest
+#   = 13319. The Lester pins are disjoint from the prior census.
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 13319
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
