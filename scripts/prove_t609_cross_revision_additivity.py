@@ -275,20 +275,17 @@ def _build_snapshot(
     payload_path = catalog_path or import_root / "data" / "vapor_pressures.yaml"
     payload = yaml.safe_load(payload_path.read_text(encoding="utf-8"))
     compile_kwargs: dict[str, Any] = {"emit_u0_request_rules": False}
-    # A historic blob has no fit provenance. Resolve this compiler tree's
-    # evidenced laws once and pass them. Compile does not open that file.
+    # A catalog blob is the pinned historical data input. Derive fit evidence
+    # from that same payload so no live catalog data leaks into the compile.
     # An archived compiler has no such parameter and is left unchanged.
     accepts_bound_fits = "bound_effective_fits" in inspect.signature(
         catalog_module.compile_vapour_rail_catalog
     ).parameters
     if catalog_path is not None and accepts_bound_fits:
-        live_catalog = yaml.safe_load(
-            (import_root / "data" / "vapor_pressures.yaml").read_text(
-                encoding="utf-8"
-            )
-        )
+        # The blob passed as catalog_path is the pinned candidate data. Use
+        # it for every compiler input, including evidence derived from it.
         compile_kwargs["bound_effective_fits"] = (
-            catalog_module.bound_effective_fit_evidence(live_catalog)
+            catalog_module.bound_effective_fit_evidence(payload)
         )
     catalog = catalog_module.compile_vapour_rail_catalog(payload, **compile_kwargs)
 
