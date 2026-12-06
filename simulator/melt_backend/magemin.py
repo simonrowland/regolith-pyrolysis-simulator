@@ -114,7 +114,10 @@ import time
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Mapping, NoReturn, Optional, Sequence, Tuple
+from typing import (
+    Any, Callable, Dict, Iterator, List, Mapping, NoReturn, Optional, Sequence,
+    Tuple,
+)
 
 from engines.domain_reason import OutOfDomainReason
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
@@ -213,6 +216,37 @@ _MAGEMIN_SUBPROCESS_LOCK_DIR = Path(
 _MAGEMIN_SUBPROCESS_LOCK = _MAGEMIN_SUBPROCESS_LOCK_DIR / (
     f'magemin-subprocess-{os.getuid()}.lock'
 )
+
+
+def _magemin_cpu_limit_preexec(cpu_budget_s: float) -> Callable[[], None]:
+    """Return the child setup that enforces one MAGEMin call's CPU budget."""
+    soft_limit_s = math.ceil(float(cpu_budget_s))
+    hard_limit_s = soft_limit_s + 1
+
+    def set_limit() -> None:
+        resource.setrlimit(
+            resource.RLIMIT_CPU,
+            (soft_limit_s, hard_limit_s),
+        )
+
+    return set_limit
+
+
+def _magemin_cpu_limit_signal_exceeded(
+    returncode: Optional[int],
+    call_cpu_seconds: Optional[float],
+    soft_limit_s: int,
+) -> bool:
+    """Recognize kernel CPU-limit exits, separating external SIGKILLs."""
+    if returncode == -signal.SIGXCPU:
+        return True
+    return (
+        returncode == -signal.SIGKILL
+        and call_cpu_seconds is not None
+        and call_cpu_seconds >= soft_limit_s
+    )
+
+
 _MAGEMIN_ENGINE_VERSION_CACHE: Dict[Tuple[str, int, int, int], str] = {}
 _MAGEMIN_ENGINE_VERSION_CACHE_LOCK = threading.Lock()
 
@@ -2481,27 +2515,24 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         finder_watchdog_s = (
             MAGEMIN_LIQUIDUS_FINDER_WATCHDOG_MULTIPLIER * budget_s
         )
-        # Unsampled exited-call accounting assumes a 15 CPU-s per-call
-        # charge, then compares known_sum + unsampled_count * 15 against the
-        # aggregate. For example, 1780 known + 2 unsampled * 15 = 1810 CPU-s,
-        # so the 1800 CPU-s finder refuses; a QFM correction's two attempts
-        # compare the same charge against that call's 15 CPU-s budget. With
-        # every call sampled the charge is the exact known sum; with N calls
-        # all unsampled it is N * 15 CPU-s.
+        # An exited call with no RUSAGE sample has unknown CPU. The MAGEMin
+        # child gets RLIMIT_CPU with soft=ceil(per-call budget) and hard=soft+1;
+        # the kernel counts all child threads, sends SIGXCPU at soft, then
+        # SIGKILL at hard. Either budget signal is classified as
+        # not_converged, so a normal exit used less than soft plus one
+        # scheduler tick; this makes the existing 15 CPU-s unsampled charge
+        # a conservative production bound. Studio probes of MAGEMin 40ed109d07
+        # observed num_threads in {1, 2} across 45 samples on s3 and 41 on s1;
+        # _magemin_subprocess_env sets no OMP or BLAS thread count. Those
+        # observations are context, not the proof, and thread counts stay
+        # unpinned.
         #
-        # The premise for the existing per-call charge was that an exited
-        # MAGEMin process used no more CPU than its 15 CPU-s budget. Studio
-        # probes of MAGEMin 40ed109d07 observed num_threads in {1, 2} across
-        # 45 samples on s3 and 41 on s1; _magemin_subprocess_env sets no OMP
-        # or BLAS thread count. Those observations do not enforce a maximum.
-        # In this subprocess path there is no in-call process-tree CPU sample
-        # or kill: communicate() uses a 150 s wall watchdog and child CPU is
-        # sampled only after reaping. Thus nothing guarantees an unsampled
-        # call stayed under 15 CPU-s; this is the current accounting charge,
-        # not a proven upper bound. A safe bound would need an enforced CPU
-        # ceiling or max_threads_for_that_call * call_wall_seconds, with the
-        # call wall interval measured by time.monotonic(). The controller
-        # must rule on changing that bound; keep the existing charge here.
+        # The finder compares known_sum + unsampled_count * 15 against its
+        # 1800 CPU-s aggregate: e.g. 1780 + 2 * 15 = 1810, so it refuses. A
+        # QFM correction's two attempts compare that same charge against 15.
+        # If every call is sampled, the charge is the exact sum; if N calls
+        # are all unsampled, it is N * 15. An overrun is killed and
+        # classified, not charged as an unknown successful call.
         unsampled_call_cpu_bound_s = float(self._config.get(
             'warm_call_timeout_s', MAGEMIN_WARM_CALL_CPU_BUDGET_S,
         ))
@@ -2558,7 +2589,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     aggregate_unsampled_call_count += 1
                 else:
                     aggregate_cpu_seconds += self._last_gate_engine_cpu_seconds
-                # See unsampled_call_cpu_bound_s above for this charge and its unproven bound.
+                # See unsampled_call_cpu_bound_s above for the enforced bound and accounting.
                 charged_cpu_seconds = (
                     aggregate_cpu_seconds
                     + aggregate_unsampled_call_count
@@ -3856,6 +3887,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             watchdog_s = max(
                 MAGEMIN_WARM_CALL_WATCHDOG_S, 10 * cpu_budget_s,
             )
+            cpu_soft_limit_s = math.ceil(cpu_budget_s)
+            cpu_limit_preexec = _magemin_cpu_limit_preexec(cpu_budget_s)
             timeout_s = watchdog_s
         else:
             # Only direct adapter callers that bypass initialize() can reach
@@ -3866,6 +3899,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             if call_timeout_s is not None:
                 timeout_s = min(timeout_s, float(call_timeout_s))
             watchdog_s = timeout_s
+            cpu_soft_limit_s = None
+            cpu_limit_preexec = None
         queued_at = time.monotonic()
         engine_cpu_seconds = 0.0
         unsampled_attempt_count = 0
@@ -3920,6 +3955,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                                 args, cwd=tmpdir, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, text=True,
                                 env=_magemin_subprocess_env(),
+                                preexec_fn=cpu_limit_preexec,
                             )
                             remaining_watchdog_s = max(
                                 0.0,
@@ -3943,6 +3979,22 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                                 )
                                 if call_cpu is not None:
                                     engine_cpu_seconds += call_cpu
+                                if _magemin_cpu_limit_signal_exceeded(
+                                    process.returncode,
+                                    call_cpu,
+                                    cpu_soft_limit_s,
+                                ):
+                                    charged_cpu_seconds = (
+                                        engine_cpu_seconds
+                                        + unsampled_attempt_count * cpu_budget_s
+                                    )
+                                    if call_cpu is None:
+                                        charged_cpu_seconds += cpu_soft_limit_s
+                                    raise _GateEngineCpuBudgetExceeded(
+                                        'magemin', cpu_budget_s,
+                                        charged_cpu_seconds,
+                                        call_kind='warm_call',
+                                    )
                                 charged_cpu_seconds = (
                                     engine_cpu_seconds
                                     + unsampled_attempt_count * cpu_budget_s
@@ -3980,12 +4032,31 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                                     unsampled_attempt_count += 1
                             if call_cpu is not None:
                                 engine_cpu_seconds += call_cpu
-                            # See find_liquidus_solidus for the accounting rule and its unproven bound.
+                            if _magemin_cpu_limit_signal_exceeded(
+                                completed.returncode,
+                                call_cpu,
+                                cpu_soft_limit_s,
+                            ):
+                                charged_cpu_seconds = (
+                                    engine_cpu_seconds
+                                    + unsampled_attempt_count * cpu_budget_s
+                                )
+                                if call_cpu is None:
+                                    charged_cpu_seconds += cpu_soft_limit_s
+                                raise _GateEngineCpuBudgetExceeded(
+                                    'magemin', cpu_budget_s,
+                                    charged_cpu_seconds,
+                                    call_kind='warm_call',
+                                )
+                            # See find_liquidus_solidus for the enforced bound and accounting.
                             charged_cpu_seconds = (
                                 engine_cpu_seconds
                                 + unsampled_attempt_count * cpu_budget_s
                             )
-                            if charged_cpu_seconds > cpu_budget_s:
+                            if (
+                                completed.returncode >= 0
+                                and charged_cpu_seconds > cpu_budget_s
+                            ):
                                 raise _GateEngineCpuBudgetExceeded(
                                     'magemin', cpu_budget_s,
                                     charged_cpu_seconds,

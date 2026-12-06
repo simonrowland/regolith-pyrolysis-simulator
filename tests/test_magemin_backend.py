@@ -16,6 +16,7 @@ import io
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tokenize
@@ -2824,6 +2825,178 @@ def test_magemin_qfm_retry_charges_unsampled_attempt_cumulatively(
     assert caught.value.call_kind == 'warm_call'
     assert caught.value.cpu_seconds_consumed > MAGEMIN_WARM_CALL_CPU_BUDGET_S
     assert len(processes) == 2
+
+
+@pytest.mark.parametrize('launch_path', ('direct', 'worker-handler'))
+def test_gate_magemin_launch_installs_cpu_limit_on_both_paths(
+    monkeypatch, launch_path,
+):
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = 'subprocess'
+    backend._gate_cpu_time_budget = True
+    backend._binary_path = Path('/fake/MAGEMin')
+    backend._database = 'ig'
+    backend._config = {'database': 'ig', 'warm_call_timeout_s': 0.25}
+    monkeypatch.setattr(
+        backend, '_build_magemin_subprocess_args',
+        lambda **_kwargs: (['/fake/MAGEMin'], 'qfm', 0.0, ()),
+    )
+    monkeypatch.setattr(
+        backend, '_read_subprocess_fo2',
+        lambda *_args: (-8.0, True),
+    )
+    limits = []
+
+    class SuccessfulProcess:
+        pid = 991338
+        returncode = 0
+
+        def communicate(self, timeout=None):
+            return 'Phase : liq qfm\nMode : 1.0 0.0\n', ''
+
+        def poll(self):
+            return self.returncode
+
+    def fake_popen(*_args, **kwargs):
+        kwargs['preexec_fn']()
+        return SuccessfulProcess()
+
+    monkeypatch.setattr(
+        magemin_module.resource,
+        'setrlimit',
+        lambda which, value: limits.append((which, value)),
+    )
+    monkeypatch.setattr(magemin_module.subprocess, 'Popen', fake_popen)
+    monkeypatch.setattr(
+        magemin_module,
+        'reaped_child_cpu_seconds_since',
+        lambda _usage_before: 0.01,
+    )
+    projection = backend._build_db_bulk_projection(
+        {'SiO2': 50.0, 'MgO': 50.0},
+    )
+
+    request = {
+        'bulk_projection': projection,
+        'temperature_C': 1200.0,
+        'pressure_kbar': 10.0,
+        'fO2_log': -8.0,
+        'slot_reserved': True,
+    }
+    if launch_path == 'direct':
+        backend._call_magemin_subprocess(**request)
+    else:
+        magemin_module._handle_magemin_subprocess_request(
+            backend, request, None,
+        )
+
+    assert limits == [(magemin_module.resource.RLIMIT_CPU, (1, 2))]
+
+
+@pytest.mark.parametrize(
+    ('returncode', 'call_cpu', 'expected'),
+    (
+        (-signal.SIGXCPU, None, 'cpu_budget'),
+        (-signal.SIGKILL, 1.0, 'cpu_budget'),
+        (-signal.SIGKILL, 0.5, 'environment'),
+        (-signal.SIGTERM, 1.5, 'environment'),
+        (-signal.SIGSEGV, 1.5, 'binary_fault'),
+    ),
+    ids=(
+        'sigxcpu', 'sigkill-at-soft-limit', 'external-sigkill',
+        'sigterm-remains-environment', 'sigsegv-remains-binary-fault',
+    ),
+)
+def test_magemin_gate_signal_classification_preserves_cpu_and_signal_rules(
+    monkeypatch, returncode, call_cpu, expected,
+):
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = 'subprocess'
+    backend._gate_cpu_time_budget = True
+    backend._binary_path = Path('/fake/MAGEMin')
+    backend._database = 'ig'
+    backend._config = {'database': 'ig', 'warm_call_timeout_s': 0.25}
+    monkeypatch.setattr(
+        backend, '_build_magemin_subprocess_args',
+        lambda **_kwargs: (['/fake/MAGEMin'], 'qfm', 0.0, ()),
+    )
+    monkeypatch.setattr(
+        backend, '_read_subprocess_fo2',
+        lambda *_args: (-8.0, True),
+    )
+    launches = []
+
+    class SignaledProcess:
+        pid = 991338
+
+        def __init__(self):
+            self.returncode = returncode
+
+        def communicate(self, timeout=None):
+            return 'Phase : liq qfm\nMode : 1.0 0.0\n', ''
+
+        def poll(self):
+            return self.returncode
+
+    def fake_popen(*_args, **_kwargs):
+        launches.append(True)
+        return SignaledProcess()
+
+    monkeypatch.setattr(magemin_module.subprocess, 'Popen', fake_popen)
+    monkeypatch.setattr(
+        magemin_module,
+        'reaped_child_cpu_seconds_since',
+        lambda _usage_before: call_cpu,
+    )
+
+    if expected == 'environment':
+        with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+            backend.equilibrate(
+                1200.0,
+                composition_kg={'SiO2': 50.0, 'MgO': 50.0},
+                fO2_log=-8.0,
+                pressure_bar=1.0,
+            )
+        assert caught.value.reason == 'gate_engine_worker_exited'
+    else:
+        result = backend.equilibrate(
+            1200.0,
+            composition_kg={'SiO2': 50.0, 'MgO': 50.0},
+            fO2_log=-8.0,
+            pressure_bar=1.0,
+        )
+        assert result.status == 'not_converged'
+        if expected == 'cpu_budget':
+            assert result.diagnostics['reason'] == 'gate_engine_cpu_budget_exceeded'
+            assert result.diagnostics['backend_status'] == 'not_converged'
+            assert not {
+                'cpu_seconds_consumed', 'call_cpu_seconds', 'call_wall_seconds',
+            } & set(result.diagnostics)
+        else:
+            assert result.diagnostics['backend_status_reason'] == 'subprocess_died'
+            assert result.diagnostics['subprocess_failure']['signal'] == 'SIGSEGV'
+
+    assert len(launches) == 1
+
+
+def test_magemin_cpu_limit_stops_real_cpu_spinner_quickly():
+    completed = subprocess.run(
+        [sys.executable, '-c', 'while True: pass'],
+        capture_output=True,
+        text=True,
+        timeout=5.0,
+        preexec_fn=magemin_module._magemin_cpu_limit_preexec(1.0),
+        check=False,
+    )
+
+    assert completed.returncode in (
+        -signal.SIGXCPU,
+        -signal.SIGKILL,
+    )
 
 
 def test_liquidus_finder_memo_hit_adds_no_stale_cpu():
