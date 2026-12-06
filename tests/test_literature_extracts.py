@@ -5872,7 +5872,7 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
 #   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
 #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
-#   + 3178 Jang et al. 2016 Table 2 per-leaf pins
+#   + 3178 Jang et al. 2016 Table 2 per-leaf pins across all 223 observations
 #   = 5178, all mount-dependent.
 _UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 5178
 _PILOT_PIN_EXTRACTS_CEILING = 57
