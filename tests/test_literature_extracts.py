@@ -14800,6 +14800,55 @@ def test_bencze_supplement_fidelity_sample_rejects_mutated_value():
     assert any("fidelity_samples[0]" in error and "mismatch" in error for error in errors)
 
 
+def test_initial_composition_leaf_fidelity_pin_rejects_mutated_value():
+    doc = {
+        "experiments": [
+            {
+                "sample": {
+                    "initial_composition": {
+                        "state": {
+                            "tag": "value",
+                            "value": {
+                                "components": [["SiO2", "66.05"]],
+                            },
+                        },
+                    },
+                },
+            },
+        ],
+    }
+    sample = {
+        "path": (
+            "experiments[0].sample.initial_composition.state.value."
+            "components[0][1]"
+        ),
+        "value": "66.05",
+        "locator": {"page": 23, "table": "2-1"},
+    }
+    shape_errors: list[str] = []
+    vle._check_fidelity_sample_shape(
+        sample,
+        "initial-composition-mutation",
+        shape_errors,
+        doc=doc,
+        enforce_observation_paths=True,
+    )
+    assert shape_errors == []
+    assert vle.check_fidelity_sample_matches(doc, sample) == []
+    with pytest.raises(KeyError):
+        vle.resolve_field_path(
+            {"values": {"components": [["SiO2", "66.05"]]}},
+            "values.components[0][1]",
+        )
+
+    mutated = copy.deepcopy(doc)
+    mutated["experiments"][0]["sample"]["initial_composition"]["state"][
+        "value"
+    ]["components"][0][1] = "66.06"
+    errors = vle.check_fidelity_sample_matches(mutated, sample)
+    assert errors and any("mismatch" in error for error in errors), errors
+
+
 def test_fidelity_sample_mutation_reds():
     """Prove the gate: mutate one extract value in memory → match test REDS.
 
