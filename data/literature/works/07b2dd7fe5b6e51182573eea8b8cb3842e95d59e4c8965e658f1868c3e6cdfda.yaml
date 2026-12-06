@@ -168,15 +168,418 @@ context:
   units: pressure units not stated on the figure axis
   values:
     quantity_as_printed: potassium vapor pressure
-    method_class: figure_only
-    digitisation: none; plotted points were not digitized
+    method_class: measured_direct; values read from a figure
+    digitisation: 11 open-circle points read from a 240 dpi render and independently reread with a 600 dpi pixel grid
     caption_as_printed: Potassium vapor pressures over a K2O-SiO2 sample with X_KO0.5 = 0.1444.
     potassium_mole_fraction_as_printed: '0.1444'
     axes_as_printed: 'y: log p; x: 10^4/T'
     pressure_unit_as_printed: not stated
-    numeric_pressure_points: unavailable; figure-only
-    temperature_points: unavailable; the figure labels inverse temperature, not a tabulation of point temperatures
+    logarithm_base_as_printed: not stated
+    temperature_points_as_printed: 10^4/T coordinates; no point temperatures are tabulated
+    point_uncertainty_as_printed: not stated; the uncertainty below is digitisation uncertainty, not author-reported measurement
+      uncertainty
+    series_classification: open circles are measured points; solid lines are calculated by the authors
+    reused_data: none for the plotted Figure 1 points; Plante et al. pressures were used separately to calibrate the cells
+    axis_calibration:
+      method: linear pixel-to-axis calibration from printed tick centers on a 600 dpi crop of PDF page 3
+      crop_pixels: 1525 x 1800
+      x_tick_pixels: 155=5, 467=6, 780=7, 1093=8
+      y_tick_pixels: 155=-4, 415=-5, 675=-6, 934=-7, 1194=-8, 1438=-9
+      estimated_digitisation_uncertainty: ±0.04 in 10^4/T; ±0.04 in log p as plotted
+    independent_second_read:
+      method: first read from the 240 dpi page render; second read from a separate 600 dpi render with pixel-grid overlay
+      maximum_absolute_difference: 0.03 in 10^4/T and 0.02 in log p as plotted
+      agreement: all 11 open-circle centers agree within the estimated digitisation uncertainty
+    point_read_count: 11
+    typed_reasons:
+    - figure_axis_unstated
+    - pressure_unit_not_printed
+    - logarithm_base_not_printed
+    - temperature_K_not_printed
+    - oxygen_partial_pressure_not_stated
+    interpretation_limits:
+    - Pressure unit and logarithm base are not printed; no pressure values were reconstructed from log p.
+    - Temperature is represented only by 10^4/T; no Kelvin temperatures were reconstructed.
+    - No point-specific pO2, container material, flow rate, or uncertainty is printed.
+    common_conditions:
+      composition_as_printed: X_KO0.5 = 0.1444 mole fraction KO0.5 in the KO0.5-SiO2 system
+      atmosphere_as_printed: argon
+      oxygen_partial_pressure: not stated
+      method_as_printed: atomic absorption of potassium atoms in a graphite-tube furnace; sample vapor diffuses through an
+        orifice
+      container_as_printed: platinum or molybdenum cells; material assignment by point not stated
+      reaction_as_printed: KO0.5(l) -> K(g) + 1/4 O2(g)
   context_id: eliezer-howald-1978-potassium-silicate-vapor-pressure::context::eliezer_howald_1978_figure1_context
+  work_id: 07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda
+  source_id: eliezer-howald-1978-potassium-silicate-vapor-pressure
+  species: K
+- observation_id: eliezer_howald_1978_figure1_point01_context
+  type: figure_read_point
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 1023
+    figure: '1'
+    note: open-circle read 01
+  units: log p as plotted (pressure unit unstated); 10^4/T; raster pixels
+  values:
+    quantity: log_p_partial_as_plotted
+    method_class: figure_read
+    evidence_class: measured_point_read_from_figure
+    composition_as_printed: X_KO0.5 = 0.1444 mole fraction
+    log_p_as_printed: '-3.98'
+    log_p_first_read_240dpi: '-4.00'
+    ten4_over_T_as_printed: '5.33'
+    ten4_over_T_first_read_240dpi: '5.33'
+    pressure_unit_as_printed: not stated
+    logarithm_base_as_printed: not stated
+    temperature_K: not printed; only 10^4/T is plotted
+    atmosphere_as_printed: argon
+    pO2_as_printed: not stated
+    container: platinum or molybdenum; assignment to this point not stated
+    apparatus_method: atomic absorption in a graphite-tube furnace; vapor diffuses through a cell orifice
+    author_measurement_uncertainty: not stated
+    digitisation_uncertainty: ±0.04 log p; ±0.04 in 10^4/T
+    second_read_method: 600 dpi rendered crop with pixel-grid overlay
+    pixel_center_600dpi_crop:
+      x: 258
+      y: 151
+    plotted_line_status: solid curves are calculated by the authors, not measured points
+    reused_from: none; Plante et al. measurements were used separately for cell calibration
+    scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure
+  context_id: eliezer-howald-1978-potassium-silicate-vapor-pressure::context::eliezer_howald_1978_figure1_point01_context
+  work_id: 07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda
+  source_id: eliezer-howald-1978-potassium-silicate-vapor-pressure
+  species: K
+- observation_id: eliezer_howald_1978_figure1_point02_context
+  type: figure_read_point
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 1023
+    figure: '1'
+    note: open-circle read 02
+  units: log p as plotted (pressure unit unstated); 10^4/T; raster pixels
+  values:
+    quantity: log_p_partial_as_plotted
+    method_class: figure_read
+    evidence_class: measured_point_read_from_figure
+    composition_as_printed: X_KO0.5 = 0.1444 mole fraction
+    log_p_as_printed: '-4.50'
+    log_p_first_read_240dpi: '-4.51'
+    ten4_over_T_as_printed: '5.41'
+    ten4_over_T_first_read_240dpi: '5.42'
+    pressure_unit_as_printed: not stated
+    logarithm_base_as_printed: not stated
+    temperature_K: not printed; only 10^4/T is plotted
+    atmosphere_as_printed: argon
+    pO2_as_printed: not stated
+    container: platinum or molybdenum; assignment to this point not stated
+    digitisation_uncertainty: ±0.04 log p; ±0.04 in 10^4/T
+    second_read_method: 600 dpi rendered crop with pixel-grid overlay
+    pixel_center_600dpi_crop:
+      x: 284
+      y: 283
+    reused_from: none; Plante et al. measurements were used separately for cell calibration
+    scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure
+  context_id: eliezer-howald-1978-potassium-silicate-vapor-pressure::context::eliezer_howald_1978_figure1_point02_context
+  work_id: 07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda
+  source_id: eliezer-howald-1978-potassium-silicate-vapor-pressure
+  species: K
+- observation_id: eliezer_howald_1978_figure1_point03_context
+  type: figure_read_point
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 1023
+    figure: '1'
+    note: open-circle read 03
+  units: log p as plotted (pressure unit unstated); 10^4/T; raster pixels
+  values:
+    quantity: log_p_partial_as_plotted
+    method_class: figure_read
+    evidence_class: measured_point_read_from_figure
+    composition_as_printed: X_KO0.5 = 0.1444 mole fraction
+    log_p_as_printed: '-4.75'
+    log_p_first_read_240dpi: '-4.75'
+    ten4_over_T_as_printed: '5.60'
+    ten4_over_T_first_read_240dpi: '5.60'
+    pressure_unit_as_printed: not stated
+    logarithm_base_as_printed: not stated
+    temperature_K: not printed; only 10^4/T is plotted
+    atmosphere_as_printed: argon
+    pO2_as_printed: not stated
+    digitisation_uncertainty: ±0.04 log p; ±0.04 in 10^4/T
+    second_read_method: 600 dpi rendered crop with pixel-grid overlay
+    pixel_center_600dpi_crop:
+      x: 344
+      y: 350
+    scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure
+  context_id: eliezer-howald-1978-potassium-silicate-vapor-pressure::context::eliezer_howald_1978_figure1_point03_context
+  work_id: 07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda
+  source_id: eliezer-howald-1978-potassium-silicate-vapor-pressure
+  species: K
+- observation_id: eliezer_howald_1978_figure1_point06_context
+  type: figure_read_point
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 1023
+    figure: '1'
+    note: open-circle read 06
+  units: log p as plotted (pressure unit unstated); 10^4/T; raster pixels
+  values:
+    quantity: log_p_partial_as_plotted
+    method_class: figure_read
+    evidence_class: measured_point_read_from_figure
+    composition_as_printed: X_KO0.5 = 0.1444 mole fraction
+    log_p_as_printed: '-5.11'
+    log_p_first_read_240dpi: '-5.11'
+    ten4_over_T_as_printed: '5.64'
+    ten4_over_T_first_read_240dpi: '5.65'
+    pressure_unit_as_printed: not stated
+    logarithm_base_as_printed: not stated
+    temperature_K: not printed; only 10^4/T is plotted
+    atmosphere_as_printed: argon
+    pO2_as_printed: not stated
+    digitisation_uncertainty: ±0.04 log p; ±0.04 in 10^4/T
+    second_read_method: 600 dpi rendered crop with pixel-grid overlay
+    pixel_center_600dpi_crop:
+      x: 354
+      y: 441
+    scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure
+  context_id: eliezer-howald-1978-potassium-silicate-vapor-pressure::context::eliezer_howald_1978_figure1_point06_context
+  work_id: 07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda
+  source_id: eliezer-howald-1978-potassium-silicate-vapor-pressure
+  species: K
+- observation_id: eliezer_howald_1978_figure1_point07_context
+  type: figure_read_point
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 1023
+    figure: '1'
+    note: open-circle read 07
+  units: log p as plotted (pressure unit unstated); 10^4/T; raster pixels
+  values:
+    quantity: log_p_partial_as_plotted
+    method_class: figure_read
+    evidence_class: measured_point_read_from_figure
+    composition_as_printed: X_KO0.5 = 0.1444 mole fraction
+    log_p_as_printed: '-5.56'
+    log_p_first_read_240dpi: '-5.56'
+    ten4_over_T_as_printed: '5.99'
+    ten4_over_T_first_read_240dpi: '5.99'
+    pressure_unit_as_printed: not stated
+    logarithm_base_as_printed: not stated
+    temperature_K: not printed; only 10^4/T is plotted
+    atmosphere_as_printed: argon
+    pO2_as_printed: not stated
+    digitisation_uncertainty: ±0.04 log p; ±0.04 in 10^4/T
+    second_read_method: 600 dpi rendered crop with pixel-grid overlay
+    pixel_center_600dpi_crop:
+      x: 466
+      y: 554
+    scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure
+  context_id: eliezer-howald-1978-potassium-silicate-vapor-pressure::context::eliezer_howald_1978_figure1_point07_context
+  work_id: 07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda
+  source_id: eliezer-howald-1978-potassium-silicate-vapor-pressure
+  species: K
+- observation_id: eliezer_howald_1978_figure1_point08_context
+  type: figure_read_point
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 1023
+    figure: '1'
+    note: open-circle read 08
+  units: log p as plotted (pressure unit unstated); 10^4/T; raster pixels
+  values:
+    quantity: log_p_partial_as_plotted
+    method_class: figure_read
+    evidence_class: measured_point_read_from_figure
+    composition_as_printed: X_KO0.5 = 0.1444 mole fraction
+    log_p_as_printed: '-6.04'
+    log_p_first_read_240dpi: '-6.05'
+    ten4_over_T_as_printed: '6.38'
+    ten4_over_T_first_read_240dpi: '6.39'
+    pressure_unit_as_printed: not stated
+    logarithm_base_as_printed: not stated
+    temperature_K: not printed; only 10^4/T is plotted
+    atmosphere_as_printed: argon
+    pO2_as_printed: not stated
+    digitisation_uncertainty: ±0.04 log p; ±0.04 in 10^4/T
+    second_read_method: 600 dpi rendered crop with pixel-grid overlay
+    pixel_center_600dpi_crop:
+      x: 587
+      y: 686
+    scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure
+  context_id: eliezer-howald-1978-potassium-silicate-vapor-pressure::context::eliezer_howald_1978_figure1_point08_context
+  work_id: 07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda
+  source_id: eliezer-howald-1978-potassium-silicate-vapor-pressure
+  species: K
+- observation_id: eliezer_howald_1978_figure1_point09_context
+  type: figure_read_point
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 1023
+    figure: '1'
+    note: open-circle read 09
+  units: log p as plotted (pressure unit unstated); 10^4/T; raster pixels
+  values:
+    quantity: log_p_partial_as_plotted
+    method_class: figure_read
+    evidence_class: measured_point_read_from_figure
+    composition_as_printed: X_KO0.5 = 0.1444 mole fraction
+    log_p_as_printed: '-6.27'
+    log_p_first_read_240dpi: '-6.27'
+    ten4_over_T_as_printed: '6.31'
+    ten4_over_T_first_read_240dpi: '6.33'
+    pressure_unit_as_printed: not stated
+    logarithm_base_as_printed: not stated
+    temperature_K: not printed; only 10^4/T is plotted
+    atmosphere_as_printed: argon
+    pO2_as_printed: not stated
+    digitisation_uncertainty: ±0.04 log p; ±0.04 in 10^4/T
+    second_read_method: 600 dpi rendered crop with pixel-grid overlay
+    pixel_center_600dpi_crop:
+      x: 565
+      y: 744
+    scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure
+  context_id: eliezer-howald-1978-potassium-silicate-vapor-pressure::context::eliezer_howald_1978_figure1_point09_context
+  work_id: 07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda
+  source_id: eliezer-howald-1978-potassium-silicate-vapor-pressure
+  species: K
+- observation_id: eliezer_howald_1978_figure1_point10_context
+  type: figure_read_point
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 1023
+    figure: '1'
+    note: open-circle read 10
+  units: log p as plotted (pressure unit unstated); 10^4/T; raster pixels
+  values:
+    quantity: log_p_partial_as_plotted
+    method_class: figure_read
+    evidence_class: measured_point_read_from_figure
+    composition_as_printed: X_KO0.5 = 0.1444 mole fraction
+    log_p_as_printed: '-6.47'
+    log_p_first_read_240dpi: '-6.49'
+    ten4_over_T_as_printed: '6.46'
+    ten4_over_T_first_read_240dpi: '6.49'
+    pressure_unit_as_printed: not stated
+    logarithm_base_as_printed: not stated
+    temperature_K: not printed; only 10^4/T is plotted
+    atmosphere_as_printed: argon
+    pO2_as_printed: not stated
+    digitisation_uncertainty: ±0.04 log p; ±0.04 in 10^4/T
+    second_read_method: 600 dpi rendered crop with pixel-grid overlay
+    pixel_center_600dpi_crop:
+      x: 613
+      y: 795
+    scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure
+  context_id: eliezer-howald-1978-potassium-silicate-vapor-pressure::context::eliezer_howald_1978_figure1_point10_context
+  work_id: 07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda
+  source_id: eliezer-howald-1978-potassium-silicate-vapor-pressure
+  species: K
+- observation_id: eliezer_howald_1978_figure1_point11_context
+  type: figure_read_point
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 1023
+    figure: '1'
+    note: open-circle read 11
+  units: log p as plotted (pressure unit unstated); 10^4/T; raster pixels
+  values:
+    quantity: log_p_partial_as_plotted
+    method_class: figure_read
+    evidence_class: measured_point_read_from_figure
+    composition_as_printed: X_KO0.5 = 0.1444 mole fraction
+    log_p_as_printed: '-6.56'
+    log_p_first_read_240dpi: '-6.55'
+    ten4_over_T_as_printed: '6.62'
+    ten4_over_T_first_read_240dpi: '6.63'
+    pressure_unit_as_printed: not stated
+    logarithm_base_as_printed: not stated
+    temperature_K: not printed; only 10^4/T is plotted
+    atmosphere_as_printed: argon
+    pO2_as_printed: not stated
+    digitisation_uncertainty: ±0.04 log p; ±0.04 in 10^4/T
+    second_read_method: 600 dpi rendered crop with pixel-grid overlay
+    pixel_center_600dpi_crop:
+      x: 663
+      y: 819
+    scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure
+  context_id: eliezer-howald-1978-potassium-silicate-vapor-pressure::context::eliezer_howald_1978_figure1_point11_context
+  work_id: 07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda
+  source_id: eliezer-howald-1978-potassium-silicate-vapor-pressure
+  species: K
+- observation_id: eliezer_howald_1978_figure1_point12_context
+  type: figure_read_point
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 1023
+    figure: '1'
+    note: open-circle read 12
+  units: log p as plotted (pressure unit unstated); 10^4/T; raster pixels
+  values:
+    quantity: log_p_partial_as_plotted
+    method_class: figure_read
+    evidence_class: measured_point_read_from_figure
+    composition_as_printed: X_KO0.5 = 0.1444 mole fraction
+    log_p_as_printed: '-7.25'
+    log_p_first_read_240dpi: '-7.24'
+    ten4_over_T_as_printed: '6.91'
+    ten4_over_T_first_read_240dpi: '6.92'
+    pressure_unit_as_printed: not stated
+    logarithm_base_as_printed: not stated
+    temperature_K: not printed; only 10^4/T is plotted
+    atmosphere_as_printed: argon
+    pO2_as_printed: not stated
+    digitisation_uncertainty: ±0.04 log p; ±0.04 in 10^4/T
+    second_read_method: 600 dpi rendered crop with pixel-grid overlay
+    pixel_center_600dpi_crop:
+      x: 752
+      y: 991
+    scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure
+  context_id: eliezer-howald-1978-potassium-silicate-vapor-pressure::context::eliezer_howald_1978_figure1_point12_context
+  work_id: 07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda
+  source_id: eliezer-howald-1978-potassium-silicate-vapor-pressure
+  species: K
+- observation_id: eliezer_howald_1978_figure1_point13_context
+  type: figure_read_point
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 1023
+    figure: '1'
+    note: open-circle read 13
+  units: log p as plotted (pressure unit unstated); 10^4/T; raster pixels
+  values:
+    quantity: log_p_partial_as_plotted
+    method_class: figure_read
+    evidence_class: measured_point_read_from_figure
+    composition_as_printed: X_KO0.5 = 0.1444 mole fraction
+    log_p_as_printed: '-8.24'
+    log_p_first_read_240dpi: '-8.23'
+    ten4_over_T_as_printed: '7.25'
+    ten4_over_T_first_read_240dpi: '7.27'
+    pressure_unit_as_printed: not stated
+    logarithm_base_as_printed: not stated
+    temperature_K: not printed; only 10^4/T is plotted
+    atmosphere_as_printed: argon
+    pO2_as_printed: not stated
+    digitisation_uncertainty: ±0.04 log p; ±0.04 in 10^4/T
+    second_read_method: 600 dpi rendered crop with pixel-grid overlay
+    pixel_center_600dpi_crop:
+      x: 860
+      y: 1253
+    scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure
+  context_id: eliezer-howald-1978-potassium-silicate-vapor-pressure::context::eliezer_howald_1978_figure1_point13_context
   work_id: 07b2dd7fe5b6e51182573eea8b8cb3842e95d59e4c8965e658f1868c3e6cdfda
   source_id: eliezer-howald-1978-potassium-silicate-vapor-pressure
   species: K
