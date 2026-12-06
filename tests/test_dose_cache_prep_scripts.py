@@ -1060,6 +1060,10 @@ def test_reduced_real_prune_refuses_null_artifact_without_changes(
             f"RENAME TO {PT1_EQUILIBRIUM_TABLE}"
         )
         conn.execute(
+            f"CREATE UNIQUE INDEX {PT1_EQUILIBRIUM_TABLE}_key_hash_unique "
+            f"ON {PT1_EQUILIBRIUM_TABLE}(key_hash)"
+        )
+        conn.execute(
             f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
             "SET artifact = NULL, payload_codec_version = ? "
             "WHERE key_hash = ?",

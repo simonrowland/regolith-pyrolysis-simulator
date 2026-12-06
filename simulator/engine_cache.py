@@ -2348,9 +2348,11 @@ def cached_engine_call(
     if isinstance(solved, EngineCacheValue) and not solved.cacheable:
         with _LOCK:
             counts = _counter_bucket(engine_id)
-            counts["not_stored:cacheable_false"] = counts.get(
-                "not_stored:cacheable_false", 0
-            ) + 1
+            if solved.refusal_reason is not None:
+                counter = f"not_stored:refusal:{solved.refusal_reason}"
+            else:
+                counter = "not_stored:cacheable_false"
+            counts[counter] = counts.get(counter, 0) + 1
         return hot
     wrapped_refusal = (
         isinstance(solved, EngineCacheValue)

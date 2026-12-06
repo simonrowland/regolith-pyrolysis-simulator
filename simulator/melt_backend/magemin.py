@@ -2347,9 +2347,12 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         if not comp_wt:
             # No oxide species in MAGEMin's basis after the account split.
             _valid, domain_warnings, domain_reason = domain_verdict
-            if composition_mol_by_account is None and domain_reason == 'major_sum':
+            if (
+                composition_mol_by_account is None
+                and domain_reason == 'major_sum'
+            ):
                 domain_warnings = []
-                refusal_reason = 'missing_input'
+                refusal_reason = OutOfDomainReason.INVALID_INPUT.value
             else:
                 refusal_reason = (
                     domain_reason or OutOfDomainReason.INVALID_INPUT.value
@@ -2378,14 +2381,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 else 'MAGEMin bulk projection produced no submitted bulk'
             )
             self._last_error = message
-            # The domain helper owns bulk construction. Its construction
-            # failures are invalid input; projected or domain refusals retain
-            # their typed reason.
-            failure_reason = (
-                OutOfDomainReason.INVALID_INPUT.value
-                if message.startswith('MAGEMin bulk projection failed:')
-                else domain_reason or 'out_of_domain'
-            )
+            # The domain helper classifies both projection and input failures.
+            # Keep its typed refusal reason at this boundary.
+            failure_reason = domain_reason or OutOfDomainReason.OUT_OF_DOMAIN.value
             diagnostics = dict(projection_diagnostics)
             diagnostics.update({
                 'backend_status': 'out_of_domain',

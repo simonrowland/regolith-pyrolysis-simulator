@@ -4470,46 +4470,16 @@ def _coating_values_equal(left: Any, right: Any) -> bool:
 def _normalize_coating_status_payload(
     status_payload: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Lift the run-constant authority maps out of repeated coating records."""
+    """Drop duplicate record maps when the payload owns shared authority maps."""
 
     payload = dict(status_payload)
     record_fields = ("coating_warning_flags", "coating_violation_reasons")
-    records = [
-        record
-        for field_name in record_fields
-        for record in (
-            payload.get(field_name)
-            if isinstance(payload.get(field_name), (tuple, list))
-            else ()
-        )
-        if isinstance(record, Mapping)
-    ]
     authority = payload.get(_COATING_AUTHORITY_KEY)
-    if not isinstance(authority, Mapping):
-        authority = next(
-            (
-                record.get("authority")
-                for record in records
-                if isinstance(record.get("authority"), Mapping)
-            ),
-            None,
-        )
     flags = payload.get(_COATING_FLAGS_KEY)
-    if not isinstance(flags, Mapping):
-        flags = next(
-            (
-                record.get("flags")
-                for record in records
-                if isinstance(record.get("flags"), Mapping)
-            ),
-            None,
-        )
     if isinstance(authority, Mapping):
-        payload[_COATING_AUTHORITY_KEY] = authority
         if not isinstance(flags, Mapping):
             flags = _coating_authority_flags(authority)
-    if isinstance(flags, Mapping):
-        payload[_COATING_FLAGS_KEY] = flags
+            payload[_COATING_FLAGS_KEY] = flags
 
     for field_name in record_fields:
         raw_records = payload.get(field_name)
@@ -4597,7 +4567,35 @@ def _coating_record_identity(record: Mapping[str, Any]) -> str:
     visible = {
         key: value for key, value in record.items() if key not in internal_keys
     }
-    return repr(_plain_value(visible))
+    return repr(_coating_identity_value(visible))
+
+
+def _coating_identity_value(value: Any) -> Any:
+    """Build an order-independent bucket key for content-based record checks."""
+
+    if isinstance(value, Mapping):
+        pairs = (
+            (_coating_identity_value(key), _coating_identity_value(item))
+            for key, item in value.items()
+        )
+        return ("mapping", tuple(sorted(pairs, key=repr)))
+    if isinstance(value, list):
+        return ("list", tuple(_coating_identity_value(item) for item in value))
+    if isinstance(value, tuple):
+        return ("tuple", tuple(_coating_identity_value(item) for item in value))
+    if isinstance(value, set):
+        return (
+            "set",
+            tuple(
+                sorted((_coating_identity_value(item) for item in value), key=repr)
+            ),
+        )
+    if isinstance(value, frozenset):
+        return (
+            "frozenset",
+            tuple(sorted((_coating_identity_value(item) for item in value), key=repr)),
+        )
+    return (type(value), repr(value))
 
 
 def _coating_record_maps_equal(

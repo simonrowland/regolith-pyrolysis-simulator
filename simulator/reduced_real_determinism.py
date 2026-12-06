@@ -2411,7 +2411,6 @@ class PT0DeterminismStore:
                 persisted = None
             if persisted is None:
                 self.last_cache_state = None
-                return True
             else:
                 effective_notices_json = persisted["repair_notices_json"]
                 incoming_disclosures = _prefer_law_disclosures(
@@ -7043,18 +7042,42 @@ def gate_curve_provider_diagnostic_reasons(
 def gate_curve_provider_timeout_reason(
     diagnostic: Mapping[str, Any] | None,
 ) -> str | None:
-    return next(
+    timeout_reasons = {
+        "aggregate_budget_exceeded",
+        "mageminaggregatebudgetexceeded",
+    }
+
+    def is_timeout(reason: str) -> bool:
+        return "timeout" in reason or reason in timeout_reasons
+
+    direct = next(
         (
             reason
             for reason in gate_curve_provider_diagnostic_reasons(diagnostic)
-            if "timeout" in reason
-            or reason in {
-                "aggregate_budget_exceeded",
-                "mageminaggregatebudgetexceeded",
-            }
+            if is_timeout(reason)
         ),
         None,
     )
+    if direct is not None or not isinstance(diagnostic, Mapping):
+        return direct
+    step_down = diagnostic.get("gate_provider_step_down")
+    failed = step_down.get("failed_providers", ()) if isinstance(
+        step_down, Mapping
+    ) else ()
+    for attempt in failed:
+        if not isinstance(attempt, Mapping):
+            continue
+        attempt_reasons = [
+            *gate_curve_provider_diagnostic_reasons(attempt),
+            *gate_curve_provider_diagnostic_reasons(attempt.get("diagnostic")),
+        ]
+        match = next(
+            (reason for reason in attempt_reasons if is_timeout(reason)),
+            None,
+        )
+        if match is not None:
+            return match
+    return None
 
 
 def failed_provider_attempt_is_environment(attempt: Mapping[str, Any] | None) -> bool:

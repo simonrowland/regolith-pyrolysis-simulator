@@ -225,6 +225,7 @@ def test_every_data_yaml_has_no_untyped_dotless_exponent_in_numeric_fields(yaml_
             continue
         relative = path.relative_to(REPO_ROOT).as_posix()
         if _source_extract(relative):
+            green_signatures: set[tuple[tuple[str, ...], object]] = set()
             try:
                 green_source = subprocess.check_output(
                     ["git", "show", f"{GREEN_SCALAR_BASE}:{relative}"],

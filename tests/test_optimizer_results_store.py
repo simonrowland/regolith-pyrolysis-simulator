@@ -611,13 +611,13 @@ def test_shared_coating_record_codec_work_scales_with_distinct_trees(monkeypatch
     shared_authority_ref = []
     original_plain_value = physics_module._plain_value
 
-    def count_plain_source(value):
+    def count_plain_source(value, memo=None):
         nonlocal plain_source_calls, plain_shared_calls
         if value is authority_source:
             plain_source_calls += 1
         if shared_authority_ref and value is shared_authority_ref[0]:
             plain_shared_calls += 1
-        return original_plain_value(value)
+        return original_plain_value(value, memo)
 
     monkeypatch.setattr(physics_module, "_plain_value", count_plain_source)
     source_cache = {}

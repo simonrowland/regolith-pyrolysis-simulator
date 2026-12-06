@@ -601,7 +601,21 @@ def equilibrium_to_hot(
         # Solver nonconvergence and backend absence stay uncached. The
         # disposition is an explicit do-not-cache signal (MAGEMin ctypes,
         # internal-analytical imcc_nonconvergence). Do not relabel it.
-        return EngineCacheValue(values if live_value is None else live_value, cacheable=False)
+        status = values.get('status')
+        refusal_reason = (
+            OutOfDomainReason.BACKEND_UNAVAILABLE.value
+            if status == 'unavailable'
+            else diagnostics.get('backend_status_reason')
+            or diagnostics.get('backend_failure_reason_code')
+        )
+        return EngineCacheValue(
+            values if live_value is None else live_value,
+            cacheable=False,
+            refusal_reason=(
+                None if refusal_reason is None else str(refusal_reason)
+            ),
+            refusal_status=_equilibrium_refusal_status(status, diagnostics),
+        )
     hot = _intern_equilibrium_source_provenance(
         equilibrium_cache_value(values, engine_id=engine_id)
     )

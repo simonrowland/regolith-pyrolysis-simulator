@@ -4043,6 +4043,10 @@ class EvaporationMixin:
                         repair_notices, 'live',
                         provider_outcome=self._freeze_gate_provider_outcome,
                     )
+                    # The per-hour hold record preserves this hour's retry
+                    # diagnostic. Cross-hour curve memos still keep only the
+                    # identity curve without environment retries.
+                    record['curve'] = copy.deepcopy(curve)
                     record["law_disclosures"] = [
                         dict(item) for item in gate_computation.snapshot()
                     ]
@@ -4795,16 +4799,22 @@ class EvaporationMixin:
         if abandoned_environment is not None:
             notices[ENVIRONMENT_RETRIES_KEY] = abandoned_environment
         step_down = diagnostic.get('gate_provider_step_down')
+        if not isinstance(step_down, Mapping) and isinstance(
+            abandoned_environment, Mapping,
+        ):
+            step_down = abandoned_environment.get('gate_provider_step_down')
         if isinstance(step_down, Mapping):
             # Preserve attempted-provider details while recording the provider
             # selected by the final dispatch.
             diagnostic['gate_provider_step_down'] = {
                 **step_down,
                 'realized_provider': (
-                    fallback_provider if status == 'ok' else None
+                    (fallback_provider or self._liquid_fraction_provider)
+                    if status == 'ok' else None
                 ),
                 'magemin_sourced': (
                     diagnostic.get('magemin_sourced') is True
+                    or self._liquid_fraction_provider == 'magemin'
                 ),
             }
             notices['gate_provider_step_down'] = diagnostic[
@@ -4865,11 +4875,13 @@ class EvaporationMixin:
         ):
             failure = {
                 'provider': self._liquid_fraction_provider,
-                'reason': timeout_reason or 'liquid_fraction_provider_failed',
+                'reason': 'liquid_fraction_provider_failed',
                 'outcome': gate_curve_provider_outcome_token(status_outcome),
                 'provider_diagnostic': diagnostic,
                 'status': status,
                 'warnings': warnings,
+                **({'timeout_reason': timeout_reason}
+                   if timeout_reason is not None else {}),
                 **({
                     'backend_failure_disposition': 'environment',
                     'disposition': 'environment',

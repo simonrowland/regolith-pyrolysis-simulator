@@ -203,7 +203,9 @@ def test_hot_cell_version_record_is_interned_once(tmp_path, monkeypatch) -> None
             disclosure_runtime=run_disclosure,
         )
     with sqlite3.connect(path) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
+        # ee54a5e190 migrated this store to schema 4 when input species moved
+        # into the dedicated engine_output_species table.
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
         assert connection.execute("SELECT count(*) FROM provenance").fetchone()[0] == 1
         rows = connection.execute("SELECT value,provenance_id FROM engine_outputs").fetchall()
         restored = engine_cache.unpack_hot(

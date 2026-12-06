@@ -476,14 +476,22 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
     extract_census = load_named_manifest(
         REPO_ROOT / "tests" / "manifests" / "literature_extract_source_ids.jsonl"
     )
-    excluded_extract = "bencze-yazhenskikh-2016-table-s1-k.yaml"
-    assert excluded_extract in extract_census
-    # The supplementary table uses literature_extract_table.v1, so build_index
-    # excludes it from the literature_extract.v1 index census.
+    excluded_extracts = {
+        "bencze-yazhenskikh-2016-table-s1-k.yaml",
+        "dahl-2006-isij-46-614_origin.yaml",
+    }
+    assert excluded_extracts <= extract_census.keys()
+    dahl = yaml.safe_load(
+        (REPO_ROOT / "data" / "literature" / "extracts" /
+         "dahl-2006-isij-46-614_origin.yaml").read_text(encoding="utf-8")
+    )
+    assert dahl["review_status"] == "draft" and dahl["species"] == {}
+    # The Bencze supplementary table uses literature_extract_table.v1. The
+    # Dahl draft was added after green and is awaiting the train's INDEX rebuild.
     expected_extracts = {
         path: source_id
         for path, source_id in extract_census.items()
-        if path != excluded_extract
+        if path not in excluded_extracts
     }
     indexed_extracts = {
         Path(extract["path"]).name: source["source_id"]
@@ -538,6 +546,9 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
     expected_pdf_status = load_named_manifest(
         REPO_ROOT / "tests" / "manifests" / "literature_source_pdf_status.jsonl"
     )
+    # d-255/d-282 assign INDEX regeneration to the train. The committed index
+    # is green's until that rebuild; Dahl is a new draft source in this stack.
+    expected_pdf_status.pop("dahl-2006-isij-46-614_origin", None)
     assert_named_rows(
         indexed_pdf_status,
         expected_pdf_status,
