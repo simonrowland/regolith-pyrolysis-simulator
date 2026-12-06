@@ -101,6 +101,9 @@ PRE_RG_EFFECTIVE_PRESSURE_SOURCE_ID = (
 _VAPOUR_BATCH_NO_DEBITING_PRESSURE_OUTCOME = (
     'vapour_batch_no_debiting_pressure_outcome'
 )
+_CAPACITY_SOLVE_EXCLUDES_UNAVAILABLE_SPECIES = (
+    'capacity_solve_excludes_unavailable_species'
+)
 
 
 @dataclass(frozen=True)
@@ -2005,7 +2008,7 @@ def _append_capacity_solve_exclusion_notice(
             if not (
                 isinstance(notice, Mapping)
                 and notice.get('kind')
-                == 'capacity_solve_excludes_unavailable_species'
+                == _CAPACITY_SOLVE_EXCLUDES_UNAVAILABLE_SPECIES
             )
         ]
     if not resolved_species:
@@ -2023,7 +2026,7 @@ def _append_capacity_solve_exclusion_notice(
     except (TypeError, ValueError, OverflowError):
         hour = None
     flag = {
-        'kind': 'capacity_solve_excludes_unavailable_species',
+        'kind': _CAPACITY_SOLVE_EXCLUDES_UNAVAILABLE_SPECIES,
         'hour': hour,
         'excluded_species': [
             {'species': species, 'reason': reason}
@@ -4370,6 +4373,19 @@ class EvaporationMixin:
         _cleaned, pressure = EvaporationMixin._langmuir_film(self, partials)
         return partials, pressure
 
+    def _calculate_step_evaporation(self, equilibrium, **kwargs) -> EvaporationFlux:
+        """Carry step-only cap-zero values without changing the flux-call API."""
+        missing = object()
+        previous = getattr(self, '_step_cap_proven_zero_values', missing)
+        self._step_cap_proven_zero_values = True
+        try:
+            return self._calculate_evaporation(equilibrium, **kwargs)
+        finally:
+            if previous is missing:
+                del self._step_cap_proven_zero_values
+            else:
+                self._step_cap_proven_zero_values = previous
+
     def _calculate_evaporation(
         self,
         equilibrium,
@@ -4377,7 +4393,6 @@ class EvaporationMixin:
         gate_authority: Any = _RESOLVE_EVAPORATION_GATE_AUTHORITY,
         overhead_partials_override_Pa: Mapping[str, float] | None = None,
         capacity_bound_notice: Mapping[str, Any] | None = None,
-        include_cap_proven_zero_pressure_values: bool = False,
     ) -> EvaporationFlux:
         """
         Calculate evaporation flux using a series-resistance source.
@@ -4618,7 +4633,7 @@ class EvaporationMixin:
             if isinstance(availability, Mapping)
             else None
         )
-        if include_cap_proven_zero_pressure_values:
+        if getattr(self, '_step_cap_proven_zero_values', False):
             EvaporationMixin._include_cap_proven_zero_pressure_values(
                 vapor_pressures,
                 flux_overlay_report,
@@ -4628,7 +4643,7 @@ class EvaporationMixin:
         if (
             isinstance(capacity_bound_notice, Mapping)
             and capacity_bound_notice.get('kind')
-            == 'capacity_solve_excludes_unavailable_species'
+            == _CAPACITY_SOLVE_EXCLUDES_UNAVAILABLE_SPECIES
         ):
             capacity_bound = dict(capacity_bound_notice)
             notices = flux_overlay_report.setdefault('notices', [])
@@ -4651,7 +4666,7 @@ class EvaporationMixin:
         )
         if capacity_bound is not None:
             for authority in flux.carrier_authority_by_species.values():
-                authority['capacity_solve_excludes_unavailable_species'] = (
+                authority[_CAPACITY_SOLVE_EXCLUDES_UNAVAILABLE_SPECIES] = (
                     dict(capacity_bound)
                 )
         self._last_vapour_batch = vapour_batch

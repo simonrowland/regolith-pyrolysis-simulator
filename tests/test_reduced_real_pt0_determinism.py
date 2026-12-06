@@ -9847,6 +9847,21 @@ class _MemoryInterpolationCandidates:
     def _get_by_physics_ladder_bucket(self, **_kwargs: Any) -> None:
         return None
 
+    def list_interpolation_candidates(
+        self,
+        *,
+        artifact: str,
+        replay_scope_sha256: str,
+        exclude_key_hash: str | None = None,
+        **kwargs: Any,
+    ) -> list[dict[str, Any]]:
+        return self._list_interpolation_candidates(
+            artifact=artifact,
+            replay_scope_sha256=replay_scope_sha256,
+            exclude_key_hash=exclude_key_hash,
+            **kwargs,
+        )
+
     def _list_interpolation_candidates(
         self,
         *,
