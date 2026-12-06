@@ -374,6 +374,47 @@ def _printed_total_pressure_values_pa(
     )
 
 
+def _printed_prediction_total_pressure_values_pa(
+    identity: object | None,
+    observation: Observation | None,
+    experiment: Experiment | None,
+) -> tuple[Value, ...]:
+    """Return printed total-pressure evidence admissible for a prediction."""
+
+    values = _printed_total_pressure_values_pa(identity, None, observation)
+    if (
+        experiment is not None
+        and not _knudsen_effusion_chamber_background_not_for_identity(
+            experiment.method
+        )
+    ):
+        values += _printed_total_pressure_values_pa(None, experiment, None)
+    return values
+
+
+def _preferred_printed_total_pressure_point_or_upper_bound_pa(
+    values: tuple[Value, ...],
+) -> Value | None:
+    """Choose any printed point before using an admitted upper bound."""
+
+    point = next(
+        (value for value in values if value.kind is ValueKind.POINT),
+        None,
+    )
+    if point is not None:
+        return point
+    return next(
+        (
+            value
+            for value in values
+            if value.kind is ValueKind.BOUND
+            and value.bound_operator in {"<", "<=", "≤"}
+            and value.bound_value is not None
+        ),
+        None,
+    )
+
+
 def _printed_total_pressure_upper_bound_pa(pressure: Value | None) -> Decimal | None:
     """Return the admitted total-pressure ceiling for a point or upper bound."""
 

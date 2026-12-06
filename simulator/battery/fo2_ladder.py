@@ -403,29 +403,95 @@ def resolve_row_fo2(
     )
     if vacuum_route is not None:
         log = _log_point(vacuum_route.value)
+        vacuum_pressure_sources = (
+            (
+                "observation.identity.total_pressure_Pa",
+                None if identity is None else identity.total_pressure_Pa,
+            ),
+            (
+                (
+                    f"observation[{observation.observation_id}]"
+                    ".point_conditions.total_pressure_Pa"
+                ),
+                None
+                if observation is None
+                else (observation.point_conditions or {}).get(
+                    "total_pressure_Pa"
+                ),
+            ),
+            (
+                "experiment.pressure_environment.total_pressure_Pa",
+                None
+                if experiment is None
+                else experiment.pressure_environment.total_pressure_Pa,
+            ),
+        )
+        vacuum_ceiling_pa = next(
+            (
+                ceiling
+                for source, candidate in vacuum_pressure_sources
+                if source in vacuum_route.inputs
+                and (
+                    pressure_value := _waypoints._printed_pressure_value(candidate)
+                ) is not None
+                and (
+                    ceiling := _waypoints._printed_total_pressure_upper_bound_pa(
+                        pressure_value
+                    )
+                ) is not None
+            ),
+            None,
+        )
+        if log is not None and vacuum_ceiling_pa is not None:
+            po2_bar = vacuum_ceiling_pa / BAR_PA_DECIMAL
+            return ResolvedFo2(
+                log,
+                3,
+                vacuum_route.route,
+                False,
+                po2_bar=float(po2_bar),
+                notice=(
+                    "stated_default_fo2: defaulted_fields=fO2_Pa; "
+                    "original_reason=printed total-pressure ceiling used as "
+                    "the fO2 call point; the ceiling is a bound, not a "
+                    "measurement of pO2; authority=extrapolated; "
+                    f"default=printed total-pressure ceiling="
+                    f"{vacuum_ceiling_pa} Pa; pO2={vacuum_ceiling_pa} Pa"
+                ),
+                defaulted=True,
+            )
         if log is not None:
-            return ResolvedFo2(log, 3, vacuum_route.route, False)
+            return None
     if quantity in _AMBIENT_DEFAULT_QUANTITIES:
         if not _waypoints._is_vacuum_study(
             experiment, bench, observation, oxygen=oxygen
         ):
-            total_pressure_pa = next(
-                (
-                    pressure.point
-                    if pressure.kind is ValueKind.POINT
-                    else pressure.bound_value
-                    for pressure in _waypoints._printed_total_pressure_values_pa(
-                        identity, experiment, observation
-                    )
-                    if pressure.kind is ValueKind.POINT
-                    or (
-                        pressure.kind is ValueKind.BOUND
-                        and pressure.bound_operator in {"<", "<=", "≤"}
-                    )
-                ),
-                None,
+            pressure_values = (
+                _waypoints._printed_prediction_total_pressure_values_pa(
+                    identity, observation, experiment
+                )
             )
-            return _ambient_air_default(total_pressure_pa)
+            selected_pressure = (
+                _waypoints._preferred_printed_total_pressure_point_or_upper_bound_pa(
+                    pressure_values
+                )
+            )
+            total_pressure_pa = (
+                None
+                if selected_pressure is None
+                else (
+                    selected_pressure.point
+                    if selected_pressure.kind is ValueKind.POINT
+                    else selected_pressure.bound_value
+                )
+            )
+            return _ambient_air_default(
+                total_pressure_pa,
+                total_pressure_is_upper_bound=(
+                    selected_pressure is not None
+                    and selected_pressure.kind is ValueKind.BOUND
+                ),
+            )
     if _knudsen_blocks_intrinsic(experiment, observation, quantity):
         return None
     return _tier4(weights, temperature)
@@ -585,6 +651,8 @@ def vacuum_pressure_route(
 
 def _ambient_air_default(
     total_pressure_pa: Decimal | None = None,
+    *,
+    total_pressure_is_upper_bound: bool = False,
 ) -> ResolvedFo2 | None:
     atmosphere = _atmosphere_kind("air at 1 atm")
     if atmosphere is None:
@@ -605,11 +673,15 @@ def _ambient_air_default(
     po2_bar = po2_pa / BAR_PA_DECIMAL
     if not po2_bar.is_finite() or po2_bar <= 0:
         return None
-    default_text = (
-        "ambient air at 1 atm"
-        if total_pressure_pa == atmospheric_pressure_bar * BAR_PA_DECIMAL
-        else f"ambient air at printed total pressure={total_pressure_pa} Pa"
-    )
+    if total_pressure_is_upper_bound:
+        default_text = (
+            "ambient air at printed total-pressure upper bound="
+            f"{total_pressure_pa} Pa; bound, not a measurement"
+        )
+    elif total_pressure_pa == atmospheric_pressure_bar * BAR_PA_DECIMAL:
+        default_text = "ambient air at 1 atm"
+    else:
+        default_text = f"ambient air at printed total pressure={total_pressure_pa} Pa"
     return ResolvedFo2(
         float(po2_bar.log10()),
         4,

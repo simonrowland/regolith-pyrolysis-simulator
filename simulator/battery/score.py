@@ -12023,30 +12023,21 @@ def _phase_total_pressure_input(
 
     from simulator.battery.waypoints import (
         _is_vacuum_study,
-        _printed_total_pressure_values_pa,
+        _preferred_printed_total_pressure_point_or_upper_bound_pa,
+        _printed_prediction_total_pressure_values_pa,
     )
 
-    pressure_values = _printed_total_pressure_values_pa(
-        identity, None, observation
+    pressure_values = _printed_prediction_total_pressure_values_pa(
+        identity, observation, experiment
     )
-    if experiment is not None:
-        from simulator.battery.migrate import (
-            _knudsen_effusion_chamber_background_not_for_identity,
-        )
-
-        if not _knudsen_effusion_chamber_background_not_for_identity(
-            experiment.method
-        ):
-            pressure_values += _printed_total_pressure_values_pa(
-                None, experiment, None
-            )
-    printed_point_pa = next(
-        (
-            value.point
-            for value in pressure_values
-            if value.kind is ValueKind.POINT and value.point is not None
-        ),
-        None,
+    preferred_pressure = (
+        _preferred_printed_total_pressure_point_or_upper_bound_pa(pressure_values)
+    )
+    printed_point_pa = (
+        preferred_pressure.point
+        if preferred_pressure is not None
+        and preferred_pressure.kind is ValueKind.POINT
+        else None
     )
     if printed_point_pa is not None:
         identity_pressure_pa = (
@@ -12064,15 +12055,11 @@ def _phase_total_pressure_input(
         )
         return printed_point_pa / PA_PER_BAR_DEC, pressure_identity, None
 
-    printed_upper_bound_pa = next(
-        (
-            value.bound_value
-            for value in pressure_values
-            if value.kind is ValueKind.BOUND
-            and value.bound_operator in {"<", "<=", "≤"}
-            and value.bound_value is not None
-        ),
-        None,
+    printed_upper_bound_pa = (
+        preferred_pressure.bound_value
+        if preferred_pressure is not None
+        and preferred_pressure.kind is ValueKind.BOUND
+        else None
     )
     printed_bound_pa = next(
         (

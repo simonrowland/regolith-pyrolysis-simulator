@@ -496,6 +496,108 @@ def test_phase_total_pressure_prefers_printed_point_to_row_upper_bound() -> None
     assert pressure_identity.total_pressure_Pa.value == total_pressure_pa
     assert notice is None
 
+    resolved_fo2 = resolve_row_fo2(
+        experiment,
+        bench,
+        observation,
+        quantity=Quantity.ACTIVITY,
+    )
+    assert resolved_fo2 is not None
+    assert resolved_fo2.po2_bar is not None
+    from simulator.battery.oxygen_identity import _atmosphere_kind
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    atmosphere = _atmosphere_kind("air at 1 atm")
+    assert atmosphere is not None
+    commanded_po2_pa = Decimal(str(resolved_fo2.po2_bar)) * BAR_PA_DECIMAL
+    assert commanded_po2_pa == atmosphere[1] * total_pressure_pa
+    assert commanded_po2_pa <= pressure_bar * BAR_PA_DECIMAL
+
+
+def test_ambient_air_names_an_upper_bound_as_a_bound() -> None:
+    experiment, bench, observation = _feo_case()
+    total_pressure_bound_pa = Decimal("100000")
+    experiment = replace(
+        experiment,
+        method=State.of(MethodToken.TABULATION),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=F.located(
+                Value(
+                    ValueKind.BOUND,
+                    bound_operator="<=",
+                    bound_value=total_pressure_bound_pa,
+                )
+            ),
+        ),
+    )
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            total_pressure_Pa=State.unknown("not printed"),
+        ),
+    )
+
+    resolved = resolve_row_fo2(
+        experiment,
+        bench,
+        observation,
+        quantity=Quantity.ACTIVITY,
+    )
+
+    assert resolved is not None
+    assert resolved.notice is not None
+    assert "upper bound=100000 Pa" in resolved.notice
+    assert "bound, not a measurement" in resolved.notice
+
+
+@pytest.mark.parametrize(
+    "quantity",
+    (Quantity.ACTIVITY, Quantity.EQUILIBRIUM_PHASE_COMPOSITION),
+)
+def test_vacuum_ceiling_is_flagged_as_a_stated_default(quantity: Quantity) -> None:
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    experiment, bench, observation = _feo_case(quantity=quantity)
+    ceiling_pa = Decimal("1e-6")
+    experiment = replace(
+        experiment,
+        method=State.of(MethodToken.TABULATION),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(State.unknown("not printed")),
+        ),
+    )
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            fO2_Pa=State.unknown("not printed"),
+            total_pressure_Pa=State.of(ceiling_pa),
+        ),
+    )
+
+    resolved = resolve_row_fo2(
+        experiment,
+        bench,
+        observation,
+        quantity=quantity,
+    )
+
+    assert resolved is not None
+    assert resolved.route == "vacuum_total_pressure_upper_bound"
+    assert resolved.defaulted
+    assert resolved.notice is not None
+    assert "stated_default_fo2:" in resolved.notice
+    assert "defaulted_fields=fO2_Pa" in resolved.notice
+    assert "ceiling is a bound, not a measurement" in resolved.notice
+    assert f"ceiling={ceiling_pa} Pa" in resolved.notice
+    assert f"pO2={ceiling_pa} Pa" in resolved.notice
+    assert resolved.po2_bar == float(ceiling_pa / BAR_PA_DECIMAL)
+    notice = fo2_tier_notice(quantity, resolved)
+    assert FLAGGED_STRATUM_STATED_DEFAULT_FO2 in flagged_strata((notice,))
+
 
 def test_mutation_old_detector_fails_langmuir_low_pressure_and_alias_pins(
     monkeypatch: pytest.MonkeyPatch,
