@@ -5873,7 +5873,8 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 # corpus mounted the count stays at _SOURCE_BLIND_PINS_CEILING = 0, and every
 # unmounted blind pin is mount-dependent (asserted below). This is an exact
 # census of mount-dependent pins, not a quality ceiling.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 1875
+# 2026-12-05 t-2048 Jang Table 2: 3,178 per-leaf pins depend on the corpus mount; 131 + 3,178 = 3,309; mounted count stays 0.
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 3309
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
