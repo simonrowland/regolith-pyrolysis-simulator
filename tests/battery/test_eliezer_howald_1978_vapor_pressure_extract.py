@@ -1094,6 +1094,18 @@ def _agree_unknown_furnace_atmosphere(document):
             row["values"]["common_conditions"]["atmosphere_as_printed"] = "not reported"
 
 
+def _agree_unrecognized_single_word_furnace_atmosphere(document):
+    for row in _figure1_context_rows(document):
+        values = row.get("values")
+        if not isinstance(values, dict):
+            continue
+        if "atmosphere_as_printed" in values:
+            values["atmosphere_as_printed"] = "unavailable"
+        common = values.get("common_conditions")
+        if isinstance(common, dict) and "atmosphere_as_printed" in common:
+            common["atmosphere_as_printed"] = "unavailable"
+
+
 def _casefold_variant_furnace_atmosphere(document):
     for row in _figure1_context_rows(document):
         if row.get("observation_id") == "eliezer_howald_1978_vapor_pressure_method_context":
@@ -1410,6 +1422,30 @@ def test_eliezer_figure1_atmosphere_metadata_loads_with_named_default(tmp_path):
         for notice in agreed_rows[0].notices
     )
 
+    single_word = score_module.load_score_context(
+        _figure1_production_tree(
+            tmp_path / "unavailable",
+            _agree_unrecognized_single_word_furnace_atmosphere,
+        ),
+        sources=(SID,),
+    )
+    single_rows = _scored_figure1_points(single_word)
+    assert len(single_rows) == 11
+    single_sweep = single_word.experiments[
+        single_rows[0].experiment_id
+    ].pressure_environment.sweep_gas
+    assert single_sweep.state.value.species == "argon"
+    assert single_sweep.state.value.species != "unavailable"
+    assert single_sweep.locator is None
+    assert any(
+        notice.reason
+        == (
+            "d-460 stated default: furnace atmosphere metadata unknown; "
+            "default=argon"
+        )
+        for notice in single_rows[0].notices
+    )
+
     cased = score_module.load_score_context(
         _figure1_production_tree(
             tmp_path / "cased", _casefold_variant_furnace_atmosphere
@@ -1421,19 +1457,20 @@ def test_eliezer_figure1_atmosphere_metadata_loads_with_named_default(tmp_path):
     _assert_located_argon(cased, cased_rows)
 
 
-# Folio 1022: the homogeneous liquid is the hottest 111 K. Point 06 sits
-# inside the ±0.04 axis tolerance of that edge. Colder open circles are
-# the tridymite-saturated branch. The printed bulk stays the input.
+# Figure 4 (folio 1026) reads the equilibrium liquidus near 1710-1720 K
+# at bulk X_KO0.5=0.1444. Point 06 (10^4/T = 5.64 ± 0.04, about
+# 1761-1786 K) is above that line. Colder open circles are below it.
+# No digitized point's band crosses the liquidus. The printed bulk stays
+# the input. Equilibrium phase is inferred; folio 1022 does not measure it.
 _FIGURE1_HOMOGENEOUS_POINTS = frozenset(
     {
         "eliezer_howald_1978_figure1_point01_context",
         "eliezer_howald_1978_figure1_point02_context",
         "eliezer_howald_1978_figure1_point03_context",
+        "eliezer_howald_1978_figure1_point06_context",
     }
 )
-_FIGURE1_UNSETTLED_POINTS = frozenset(
-    {"eliezer_howald_1978_figure1_point06_context"}
-)
+_FIGURE1_UNSETTLED_POINTS = frozenset()
 
 
 @pytest.mark.xdist_group("eliezer_figure1_scoring")
@@ -1461,9 +1498,12 @@ def test_eliezer_figure1_phase_branch_notice(tmp_path):
             assert notice is None, raw_id
             continue
         assert isinstance(record, dict), raw_id
-        assert record["locator"]["published_page"] == 1022
-        assert record["locator"]["section"] == "Results and Discussion"
+        assert record["locator"]["published_page"] == 1026
+        assert record["locator"]["figure"] == "4"
         assert notice is not None, raw_id
+        assert "Figure 4" in notice.reason
+        assert "folio 1026" in notice.reason
+        assert "folio 1022 does not measure the phase" in notice.reason
         assert notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
         assert notice.origin == row.observation_id
         if raw_id in _FIGURE1_UNSETTLED_POINTS:
@@ -1484,3 +1524,27 @@ def test_eliezer_figure1_phase_branch_notice(tmp_path):
         "eliezer_howald_1978_figure1_point12_context",
         "eliezer_howald_1978_figure1_point13_context",
     }
+
+
+@pytest.mark.xdist_group("eliezer_figure1_scoring")
+def test_unrecognized_located_phase_does_not_hide_the_other_record(tmp_path):
+    context = score_module.load_score_context(
+        _figure1_production_tree(tmp_path),
+        sources=(SID,),
+    )
+    row = _scored_figure1_points(context)[0]
+    locator = {"published_page": 1022}
+
+    def record(reason):
+        return {"state": {"tag": "unknown", "reason": reason}, "locator": locator}
+
+    notice = score_module.liquid_model_subsolidus_sample_notice(
+        row.identity,
+        engine=Engine.INTERNAL_ANALYTICAL,
+        experiment=context.experiments[row.experiment_id],
+        measured_condensed_form=record("phase_not_printed_in_source"),
+        measured_sample_phase=record("phase_not_stated_in_source"),
+        origin=row.observation_id,
+    )
+    assert notice is not None
+    assert notice.reason == score_module.SAMPLE_PHASE_NOT_STATED

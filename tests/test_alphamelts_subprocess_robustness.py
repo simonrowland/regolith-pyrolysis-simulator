@@ -194,8 +194,10 @@ def test_k2o_sio2_figure1_moles_refuse_before_subprocess(tmp_path):
     """Figure 1 moles are K2O 0.0722 + SiO2 0.8556. The stub must not start.
 
     Absolute fO2 on this pair is gas-only, which omits the fO2 path and
-    used to launch. Installed alphamelts2 aborts on that file. The
-    refusal is the composition-domain token, and classify must keep it.
+    used to launch. The refusal is the composition-domain token, and
+    classify must keep it. The studio probe separates the pair from
+    the gas-only path; this stub only checks that the subprocess is
+    not started.
     """
     from simulator.melt_backend.alphamelts import (
         ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED,
