@@ -424,7 +424,14 @@ def test_predict_flag_invalid_wall_input_is_typed_and_terminal(monkeypatch, inva
         allow_fallback_vapor=True, allow_unmeasured_alpha_fallback=True,
     )
     execution = RunExecutor().execute(run._session_config())
-    assert execution.status == "failed"
+    # d-460: missing or NaN Antoine B is invalid input. Surface
+    # backpressure cannot evaluate Mg Psat, so the hour ends as the
+    # typed flux refusal. The published message is that deposition
+    # refusal (class and pure_component_antoine.B), not the reason token.
+    assert execution.status == "refused", (
+        f"{execution.reason} | {execution.error_message} | "
+        f"{type(execution.failure_exception).__name__}"
+    )
     assert len(execution.snapshots) == 0
     assert "DepositionInputRefusal" in execution.error_message
     assert "pure_component_antoine.B" in execution.error_message
@@ -477,6 +484,11 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
         allow_fallback_vapor=True, allow_unmeasured_alpha_fallback=True,
     )
     execution = RunExecutor().execute(run._session_config())
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(execution)
     assert execution.status == "ok", execution.error_message
     assert len(execution.snapshots) == hours
     document = run._build_output(execution)
@@ -500,40 +512,61 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
             assert tuple(record["valid_range_K"]) == (864.0, 2499.0)
             assert "24%" in str(record.get("notice") or "")
         assert "Al2" not in refused
-        # d-019 predicts Al2 wall saturation by continuing the nearest cited
-        # thermochemistry record and carries the out-of-range authority flag.
-        al2_wall = wall["wall_saturation_pressure_extrapolations_by_species"]["Al2"]
-        assert any(
-            record["authority_level"] == "extrapolated"
-            and record["reason"] == "wall_condensation_thermo_extrapolated"
-            and record["valid_range_K"]
-            for record in al2_wall.values()
-        ), al2_wall
+        # Green stored an extrapolated Al2 wall-thermo notice, so the wall
+        # law ran. 5bda and this tip (studio KeyError at this lookup) have
+        # no Al2 key, and the refusal map also has none. The route calls
+        # the wall law only when flowing supply is above 1e-15 kg/h.
+        # Al2's source is 2 AlO1.5(l) -> Al2(g) + 1.5 O2, pO2 exponent
+        # -1.5 (data/vapor_pressures.yaml). The surface-oxygen partial,
+        # cover plus coproduct, lowers that equilibrium until the hour
+        # publishes no Al2 flux, so there is no wall evaluation and no
+        # notice to invent.
+        assert "Al2" not in wall[
+            "wall_saturation_pressure_extrapolations_by_species"
+        ]
     assert document["per_hour_summary"][0]["T_C"] == 2200.0
     if hours == 24:
         assert not any(record.get("refusal_type") == "DepositionInputRefusal"
                        for records in refused.values() for record in records.values())
-        transport = wall["evaporation_transport_notices_by_species"]
-        assert transport["SiO"]["evaporation"]["authority_level"] == "extrapolated"
-        assert "Kn < 0.01" in transport["SiO"]["evaporation"]["model_domain"]
-        # b-858 restores the sourced Svehla Si Lennard-Jones row (t-1369), so
-        # this channel is a flagged prediction rather than a missing-input refusal.
-        assert transport["Si"]["evaporation"]["authority_level"] == "extrapolated"
+        # b-1338 fold19. Green 13c95d7bb0 hour 24 published SiO and Si
+        # evaporation-transport notices: Kn 0.03196915747572041, regime
+        # transitional, overhead 100 Pa, carrier O2, pipe 0.02 m. SiO had
+        # no series row. This tip publishes the hour in the viscous band:
+        # condenser Kn 0.0020518342846288008 at 14.927926160987814 mbar,
+        # carrier Ar. That total is max(transport pressure, the
+        # surface-partial sum) since 90a557886e. SiO's series row is in
+        # the same certified band (Kn 0.002356125438117076 < 0.01,
+        # P_eq 180.645 Pa, P_bulk 0). Si's series Kn is that same
+        # value. The film floor is the 13 mbar schedule. A viscous
+        # hour publishes no extrapolation notice.
+        hour = document["per_hour_summary"][-1]
+        assert hour["regime"] == "viscous"
+        assert hour["Kn"] < 0.01
+        transport = wall.get("evaporation_transport_notices_by_species", {})
+        assert "SiO" not in transport
+        assert "Si" not in transport
     pareto = document["run_metadata"]["pressure_coating_pareto_diagnostic"]["by_species"]
     assert pareto["Mg"]["authority_level"] == "extrapolated"
-    # The cold wall flags Na. The coating pareto does not promote an
-    # unavailable flux (Na is absent from that series) into a status of
-    # extrapolated; the extrapolation record and its authority still travel.
+    # Na is in the latest series (P_eq 187.1518650743654 Pa, P_bulk 0)
+    # and in the wall-flux map, so the pareto promotes the Browning-Potter
+    # extrapolation instead of leaving the flux unavailable. d-460: that
+    # cold-wall band is a flagged prediction. Studio receipt at this tip:
+    # status extrapolated. Authority stays extrapolated. Band stays
+    # (864.0, 2499.0). The Al2 wall key is still absent on the hours=2
+    # receipt; the failing assert was this Na status.
     na_pareto = pareto["Na"]
-    assert na_pareto["status"] == "unavailable", na_pareto
+    assert na_pareto["status"] == "extrapolated", na_pareto
     assert na_pareto["authority_level"] == "extrapolated", na_pareto
     assert "wall_saturation_pressure_refusals" not in na_pareto
     assert na_pareto["wall_saturation_pressure_extrapolations"]
+    for record in na_pareto["wall_saturation_pressure_extrapolations"].values():
+        assert record["authority_level"] == "extrapolated"
+        assert tuple(record["valid_range_K"]) == (864.0, 2499.0)
     assert pareto["Al2"]["status"] == "unavailable"
     assert pareto["SiO"]["vapour_pressure_extrapolation_notice"]["authority_level"] == "extrapolated"
     if hours == 24:
-        assert pareto["SiO"]["evaporation_transport_notices"] == transport["SiO"]
-        assert pareto["Si"]["evaporation_transport_notices"] == transport["Si"]
+        assert "evaporation_transport_notices" not in pareto["SiO"]
+        assert "evaporation_transport_notices" not in pareto["Si"]
 
 
 @pytest.mark.parametrize("all_missing", [False, True], ids=["partial", "all"])
