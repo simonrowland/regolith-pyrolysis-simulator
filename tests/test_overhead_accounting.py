@@ -1019,8 +1019,10 @@ def test_cro2_condenses_to_terminal_chromium_oxide_account():
     assert chromium["Cr2O3"] == pytest.approx(
         expected_cr2o3_kg, rel=1e-12, abs=0.0
     )
-    # Pre-fold29 terminal mass. A commanded cover of 0 must not move it.
-    assert chromium["Cr2O3"] == pytest.approx(0.9047611677, rel=1e-8, abs=0.0)
+    # 0.9047611677 kg is the full conversion of 1 kg CrO2. The authority
+    # reports that when the wall pO2 is forced to 0. This case's wall
+    # partial is the committed 1 kg, so the existing pin is the stoich
+    # identity above, not that full-conversion mass.
     assert "Cr2O3" not in train
     assert stage_totals["Cr2O3"] == pytest.approx(chromium["Cr2O3"])
     assert stage_totals.get("O2", 0.0) == pytest.approx(0.0)
@@ -1028,7 +1030,12 @@ def test_cro2_condenses_to_terminal_chromium_oxide_account():
     history = sim.condensation_model.operating_history[-1]
     assert history["mixture_input_path"] == "committed_oxygen_with_transport_carrier"
     inlet_partials = history["inlet_species_partial_pressures_pa"]
-    cro2_mol_s = 1.0 / (MOLAR_MASS["CrO2"] / 1000.0) / 3600.0
+    # Same mass the mixture uses. The train row stores g/mol; the
+    # committed O2 mol is the ledger snapshot, not this row.
+    cro2_g_mol = float(
+        sim.vapor_pressures["oxide_vapors"]["CrO2"]["molar_mass_g_mol"]
+    )
+    cro2_mol_s = 1.0 / (cro2_g_mol / 1000.0) / 3600.0
     committed_o2_mol_s = committed_o2_mol / 3600.0
     assert inlet_partials["O2"] > 0.0
     assert inlet_partials["O2"] / inlet_partials["CrO2"] == pytest.approx(
