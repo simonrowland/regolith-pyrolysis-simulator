@@ -16726,3 +16726,143 @@ def test_t2054_preferring_measured_composition_breaks_point_condition_census(
         test_t2054_composition_conditions_migrate_in_isolation(
             "gaillard-2003-hydrous-silicic-melt-activity"
         )
+
+
+def test_gaillard_iron_addition_notice_names_the_omitted_default_and_feot_basis(
+    tmp_path: Path,
+) -> None:
+    from simulator.battery.enums import NoticeKind
+    from simulator.battery.records import (
+        INITIAL_CHARGE_ONLY_PROXY_NOTICE,
+        INITIAL_CHARGE_ONLY_PROXY_FLAG,
+    )
+    from tests.battery.test_migrate import _migrate_real_extract
+
+    name = "gaillard-2003-hydrous-silicic-melt-activity.yaml"
+    doc = yaml.safe_load((EXTRACTS / name).read_text(encoding="utf-8"))
+    source_id = doc["source_id"]
+    added_points = []
+    glass_only_points = []
+    for species, block in doc["species"].items():
+        for source_row in block.get("observations", []):
+            for point in source_row.get("values", {}).get("series", []):
+                products = point.get("starting_products_as_printed", "")
+                if re.search(r"\+\s*Fe(?:2O3)?(?:\s|$)", str(products)):
+                    added_points.append((species, source_row, point))
+                elif str(products).startswith("#"):
+                    glass_only_points.append((species, source_row, point))
+    assert len(added_points) == 60
+    assert len(glass_only_points) == 36
+
+    result = _migrate_real_extract(tmp_path / "current", name, extract_doc=doc)
+    assert result.validation is not None
+    assert result.validation.hard_issues == ()
+
+    def migrated_row(result, source_row, point):
+        prefix = f"{source_id}::{source_row['observation_id']}::"
+        sample_marker = f":row={point['sample']}:"
+        matches = [
+            row
+            for row in result.observations.values()
+            if row.observation_id.startswith(prefix)
+            and sample_marker in row.observation_id
+        ]
+        assert len(matches) == 1, (source_row["observation_id"], point["sample"])
+        return matches[0]
+
+    target_species, target_source, target_point = next(
+        (species, source_row, point)
+        for species, source_row, point in added_points
+        if species == "FeO"
+        and source_row["observation_id"] == "gaillard_2003_table4_run1_a_feo"
+        and point["sample"] == "1/1"
+    )
+    assert target_point["starting_products_as_printed"] == "#3 + Fe2O3"
+    target_components = target_point["point_conditions"]["composition"]["state"][
+        "value"
+    ]["components"]
+    assert "FeOT" in target_components and "FeO" not in target_components
+    target = migrated_row(result, target_source, target_point)
+    proxy_notice, = (
+        notice
+        for notice in target.notices
+        if notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+        and INITIAL_CHARGE_ONLY_PROXY_NOTICE in notice.reason
+    )
+    assert INITIAL_CHARGE_ONLY_PROXY_FLAG in proxy_notice.reason
+    assert (
+        "default: added Fe/Fe2O3 mass omitted from the input composition"
+        in proxy_notice.reason
+    )
+    assert "the source does not print its amount" in proxy_notice.reason
+    assert "Table 4 lists '#3 + Fe2O3'" in proxy_notice.reason
+    iron_notice, = (
+        notice
+        for notice in target.notices
+        if notice.kind is NoticeKind.TOTAL_IRON_REPORTED_AS_FEO
+    )
+    assert iron_notice.reason == (
+        "FeOT (total iron) treated as FeO for conversion; printed key FeOT"
+    )
+
+    for _species, source_row, point in added_points:
+        observation = migrated_row(result, source_row, point)
+        role_notice, = (
+            notice
+            for notice in observation.notices
+            if notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+            and INITIAL_CHARGE_ONLY_PROXY_NOTICE in notice.reason
+        )
+        assert (
+            "default: added Fe/Fe2O3 mass omitted from the input composition"
+            in role_notice.reason
+        )
+        assert any(
+            notice.kind is NoticeKind.TOTAL_IRON_REPORTED_AS_FEO
+            for notice in observation.notices
+        )
+
+    for _species, source_row, point in glass_only_points:
+        note = point["point_conditions"]["composition"]["locator"]["note"]
+        assert "added Fe/Fe2O3 amounts are not reported" not in note
+        observation = migrated_row(result, source_row, point)
+        role_notice, = (
+            notice
+            for notice in observation.notices
+            if notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+            and INITIAL_CHARGE_ONLY_PROXY_NOTICE in notice.reason
+        )
+        assert (
+            "default: added Fe/Fe2O3 mass omitted from the input composition"
+            not in role_notice.reason
+        )
+
+    mutated = copy.deepcopy(doc)
+    mutated_source = next(
+        row
+        for row in mutated["species"][target_species]["observations"]
+        if row["observation_id"] == target_source["observation_id"]
+    )
+    mutated_point = mutated_source["values"]["series"][0]
+    components = mutated_point["point_conditions"]["composition"]["state"][
+        "value"
+    ]["components"]
+    components["FeO"] = components.pop("FeOT")
+    pin_path = (
+        f"species.{target_species}.observations[{target_source['observation_id']}]"
+        ".values.series[0].point_conditions.composition.state.value.components.FeOT"
+    )
+    pin, = (
+        sample
+        for sample in mutated["fidelity_samples"]
+        if sample["path"] == pin_path
+    )
+    pin["path"] = pin_path.removesuffix("FeOT") + "FeO"
+    mutated_result = _migrate_real_extract(
+        tmp_path / "renamed-iron-key", name, extract_doc=mutated
+    )
+    mutated_target = migrated_row(mutated_result, mutated_source, mutated_point)
+    assert not any(
+        notice.kind is NoticeKind.TOTAL_IRON_REPORTED_AS_FEO
+        for notice in mutated_target.notices
+    )
