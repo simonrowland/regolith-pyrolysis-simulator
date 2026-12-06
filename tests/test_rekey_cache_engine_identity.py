@@ -1044,6 +1044,17 @@ def test_rekey_and_prune_accept_legacy_layout_missing_git_dirty_and_h40(
     )
     with sqlite3.connect(db_path) as conn:
         conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = ?, payload_codec_version = NULL "
+            "WHERE key_hash = ?",
+            (rrd.PT1_LEGACY_STORE_SCHEMA_VERSION, key_hash),
+        )
+        conn.execute(
+            f"UPDATE {rrd.PT1_METADATA_TABLE} "
+            "SET value = ? WHERE key = 'store_schema_version'",
+            (rrd.PT1_LEGACY_STORE_SCHEMA_VERSION,),
+        )
+        conn.execute(
             f"DROP INDEX IF EXISTS idx_{rekey.PT1_EQUILIBRIUM_TABLE}_h40"
         )
         conn.execute(
@@ -1064,15 +1075,32 @@ def test_rekey_and_prune_accept_legacy_layout_missing_git_dirty_and_h40(
     assert rrd._pt1_classify_table_layout(columns) == (
         "legacy_rekey_precodec_without_git_dirty"
     )
-    expected_projection = rrd._pt1_sql_projection(
-        column
-        for column in rrd._PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
-        if column in columns
-    )
-    assert rekey._rekey_row_projection(
+    rekey_projection = rekey._rekey_row_projection(
         columns,
-        current_codec=True,
-    ) == expected_projection
+        current_codec=False,
+    )
+    with sqlite3.connect(db_path) as conn:
+        projection_columns = {
+            str(description[0])
+            for description in conn.execute(
+                f"SELECT {rekey_projection} "
+                f"FROM {rekey.PT1_EQUILIBRIUM_TABLE} LIMIT 0"
+            ).description
+        }
+    assert projection_columns == {
+        "key_hash",
+        "artifact",
+        "store_schema_version",
+        "key_sha256",
+        "key_bytes",
+        "payload_codec_version",
+        "engine_version",
+        "payload_bytes",
+        "payload_sha256",
+        "repair_notices_json",
+        "law_disclosures_json",
+        "_law_disclosures_json_sqlite_type",
+    }
 
     rekey_result = rekey.rekey_cache(
         db_path,
