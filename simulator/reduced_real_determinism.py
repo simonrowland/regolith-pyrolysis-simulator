@@ -3737,31 +3737,18 @@ _PT1_LEGACY_REKEY_COLUMNS = frozenset(
         "git_dirty",
     }
 )
+_PT1_FULL_ROW_REQUIRED_COLUMNS = frozenset(
+    _pt1_full_row_admission_columns()[0]
+)
 _PT1_NAMED_TABLE_LAYOUTS = {
     "legacy_key_only_pre_rekey": _PT1_LEGACY_PRE_REKEY_COLUMNS,
     "legacy_key_only": _PT1_LEGACY_KEY_ONLY_COLUMNS,
-    "legacy_key_only_replay_scope": (
-        _PT1_LEGACY_KEY_ONLY_COLUMNS
-        | {_PT1_PHYSICS_BUCKET_INDEX_COLUMNS[2]}
-    ),
-    "legacy_key_only_h40_distance": (
-        _PT1_LEGACY_KEY_ONLY_COLUMNS | {"physics_bucket_h40_distance"}
-    ),
-    "legacy_key_only_bucket_indexes": (
-        _PT1_LEGACY_KEY_ONLY_COLUMNS
-        | frozenset(_PT1_PHYSICS_BUCKET_INDEX_COLUMNS)
-    ),
-    "legacy_key_only_bucket_hash": (
-        _PT1_LEGACY_KEY_ONLY_COLUMNS
-        | frozenset(_PT1_PHYSICS_BUCKET_INDEX_COLUMNS[:2])
-    ),
     "legacy_key_only_h40_rekey": (
         _PT1_LEGACY_KEY_ONLY_COLUMNS
         | {
             "store_schema_version",
             "artifact",
             "payload_bytes",
-            "physics_bucket_h40_distance",
         }
     ),
     "legacy_payload_without_codec_and_indexes": frozenset(
@@ -3784,18 +3771,15 @@ _PT1_NAMED_TABLE_LAYOUTS = {
     ),
     "legacy_rekey_pt1": _PT1_LEGACY_REKEY_COLUMNS,
     "legacy_rekey_precodec_without_git_dirty": (
-        frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
-        - {"git_dirty"}
+        _PT1_FULL_ROW_REQUIRED_COLUMNS - {"git_dirty"}
     ),
     "legacy_pre_stamp": (
-        frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
-        - {"payload_codec_version"}
+        _PT1_FULL_ROW_REQUIRED_COLUMNS - {"payload_codec_version"}
     ),
     "codec_stamped_without_repair_notices": (
-        frozenset(_pt1_full_row_admission_columns()[0])
-        - {"repair_notices_json"}
+        _PT1_FULL_ROW_REQUIRED_COLUMNS - {"repair_notices_json"}
     ),
-    "current": frozenset(_pt1_full_row_admission_columns()[0]),
+    "current": _PT1_FULL_ROW_REQUIRED_COLUMNS,
 }
 _PT1_NAMED_TABLE_LAYOUT_FORBIDDEN_COLUMNS = {
     "legacy_rekey_precodec_without_git_dirty": frozenset(

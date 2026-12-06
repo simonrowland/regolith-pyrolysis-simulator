@@ -903,8 +903,50 @@ def test_pt1_named_layout_fixtures_keep_exact_classifier_names(
     assert payload_only_layout == "legacy_rekey_precodec_without_git_dirty"
     assert codec_stamped_layout == "legacy_rekey_precodec_without_git_dirty"
 
+    optional_index_columns = frozenset(rrd._pt1_physics_index_column_names())
+    layout_entries = tuple(rrd._PT1_NAMED_TABLE_LAYOUTS.items())
     for layout_name, columns in rrd._PT1_NAMED_TABLE_LAYOUTS.items():
+        assert not (optional_index_columns & columns)
         assert rrd._pt1_classify_table_layout(columns) == layout_name
+        if layout_name != "current":
+            without_h40 = columns - {"physics_bucket_h40_distance"}
+            assert rrd._pt1_classify_table_layout(without_h40) == layout_name
+
+    for index, (left_name, left_columns) in enumerate(layout_entries):
+        for right_name, right_columns in layout_entries[index + 1 :]:
+            if len(left_columns) != len(right_columns):
+                continue
+            combined_columns = left_columns | right_columns
+            matches = [
+                (name, required_columns)
+                for name, required_columns in layout_entries
+                if required_columns <= combined_columns
+                and not (
+                    rrd._PT1_NAMED_TABLE_LAYOUT_FORBIDDEN_COLUMNS.get(
+                        name,
+                        frozenset(),
+                    )
+                    & combined_columns
+                )
+            ]
+            assert matches
+            same_size_matches = [
+                name
+                for name, required in matches
+                if len(required) == len(left_columns)
+            ]
+            assert len(same_size_matches) <= 1, (
+                f"equal-size layout match for {left_name} and {right_name}: "
+                f"{same_size_matches}"
+            )
+            best_size = max(len(required) for _, required in matches)
+            best_matches = [
+                name for name, required in matches if len(required) == best_size
+            ]
+            assert len(best_matches) == 1, (
+                f"ambiguous equal-size layouts for {left_name} and "
+                f"{right_name}: {best_matches}"
+            )
 
 
 def test_rekey_and_prune_accept_current_layout_missing_optional_h40_distance(
@@ -979,6 +1021,85 @@ def test_prune_alone_accepts_current_layout_missing_optional_h40_distance(
             f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
             "DROP COLUMN physics_bucket_h40_distance"
         )
+
+    prune_result = rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
+    assert prune_result["rows_by_artifact"]["freeze_gate_curve"] == 1
+    assert prune_result["matched_by_artifact"]["freeze_gate_curve"] == 0
+    assert prune_result["deleted_by_artifact"]["freeze_gate_curve"] == 0
+    assert prune_result["vacuumed"]
+
+
+def test_rekey_and_prune_accept_legacy_layout_missing_git_dirty_and_h40(
+    tmp_path: Path,
+    target_corpus_version: str,
+) -> None:
+    db_path = tmp_path / "legacy-layout-without-git-dirty-and-h40.db"
+    key_hash, payload_bytes = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"DROP INDEX IF EXISTS idx_{rekey.PT1_EQUILIBRIUM_TABLE}_h40"
+        )
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN physics_bucket_h40_distance"
+        )
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN git_dirty"
+        )
+        columns = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({rekey.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+
+    assert rrd._pt1_classify_table_layout(columns) == (
+        "legacy_rekey_precodec_without_git_dirty"
+    )
+    expected_projection = rrd._pt1_sql_projection(
+        column
+        for column in rrd._PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
+        if column in columns
+    )
+    assert rekey._rekey_row_projection(
+        columns,
+        current_codec=True,
+    ) == expected_projection
+
+    rekey_result = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+    )
+    assert rekey_result.rows_before == 1
+    assert rekey_result.rows_updated == 1
+    with sqlite3.connect(db_path) as conn:
+        stored_hash, stored_sha, stored_key_bytes, stored_corpus, stored_payload = (
+            conn.execute(
+                f"SELECT key_hash, key_sha256, key_bytes, corpus_version, "
+                f"payload_bytes FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+            ).fetchone()
+        )
+        columns_after_rekey = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({rekey.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+    assert stored_hash != key_hash
+    assert stored_sha == stored_hash
+    assert hashlib.sha256(bytes(stored_key_bytes)).hexdigest() == stored_hash
+    assert stored_corpus == target_corpus_version
+    assert stored_payload == payload_bytes
+    assert "git_dirty" not in columns_after_rekey
+    assert "physics_bucket_h40_distance" not in columns_after_rekey
 
     prune_result = rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
     assert prune_result["rows_by_artifact"]["freeze_gate_curve"] == 1
