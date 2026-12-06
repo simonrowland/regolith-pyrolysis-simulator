@@ -10,6 +10,7 @@ import yaml
 from openpyxl import load_workbook
 
 from simulator.battery.enums import NoticeKind
+from simulator.battery.migrate import wt_pct_to_mole_fraction
 from tests.battery.factories import migrate_one_extract
 from tests.helpers.corpus_paths import regolith_corpus_root
 
@@ -190,7 +191,9 @@ def test_every_workbook_component_migrates_as_its_printed_point_or_refusal(migra
             }
             assert dict(initial.state.value.components) == expected_composition
             assert observation.identity.composition.is_value
-            assert dict(observation.identity.composition.value.components) == expected_composition
+            assert dict(observation.identity.composition.value.components) == dict(
+                wt_pct_to_mole_fraction(expected_composition).components
+            )
             experiment_index = source_experiment_indices[raw["experiment"]]
             for component_index, (formula, amount) in enumerate(
                 initial.state.value.components
