@@ -463,8 +463,8 @@ ENGINE_CHEMISTRY_VERSION = {
     "internal-analytical": 4,
     "vaporock": 1,
     "magemin": 4,
-    "alphamelts": 4,
-    "thermoengine": 4,
+    "alphamelts": 5,
+    "thermoengine": 5,
 }
 
 # Bump only when an engine change can alter predictions. Runtime identity is
@@ -487,6 +487,8 @@ ENGINE_CHEMISTRY_VERSION = {
 # alphamelts v4: 2026-11-18 alphaMELTS binary pin unchanged, b265 e7fbd4c052 onto b-1244 71806e046 - subfloor oxygen extrapolation notice and freeze-gate cooling path
 # thermoengine v4: 2026-11-18 ThermoEngine pin unchanged, b265 e7fbd4c052 onto b-1244 71806e046 - same subfloor oxygen extrapolation notice
 # internal-analytical v4: 2026-12-06 t-539 Mg boiling seam (19158e829e, 0b7973c3b5) - Mg Ellingham dG/K_decomp/activity move in 1363.15-1366 K only
+# alphamelts v5: 2026-12-06 alphaMELTS binary pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
+# thermoengine v5: 2026-12-06 ThermoEngine pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]
