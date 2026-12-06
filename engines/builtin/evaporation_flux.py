@@ -399,6 +399,36 @@ def resolve_gas_resistance_enabled(
     )
 
 
+def _publisher_hkl_upper_bound_transport_species(
+    transport_sidecar: Mapping[str, Any] | None,
+    controls: Mapping[str, Any] | None,
+) -> frozenset[str]:
+    """Resolve HKL carriers with the publisher's sidecar precedence."""
+    sidecar = transport_sidecar if isinstance(transport_sidecar, Mapping) else {}
+    parent = controls if isinstance(controls, Mapping) else {}
+    species = {
+        str(item)
+        for item in (
+            sidecar.get(
+                "hkl_upper_bound_transport_species",
+                parent.get("hkl_upper_bound_transport_species", ()),
+            )
+            or ()
+        )
+    }
+    eligibility = sidecar.get(
+        "transport_eligibility_by_species",
+        parent.get("transport_eligibility_by_species", {}),
+    )
+    if isinstance(eligibility, Mapping):
+        species.update(
+            str(item)
+            for item, decision in eligibility.items()
+            if decision == "hkl_upper_bound"
+        )
+    return frozenset(species)
+
+
 def species_drive_bulk_Pa(
     species: str,
     physical_partial_Pa: float,
@@ -1581,13 +1611,10 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
         # True only when this evaluation closed a surface root. Absent
         # is green: a direct provider call did not run the closure.
         surface_oxygen_bound = controls.get("surface_oxygen_bound") is True
-        hkl_upper_bound_transport_species = frozenset(
-            str(species)
-            for species in (
-                transport_sidecar.get(
-                    "hkl_upper_bound_transport_species",
-                    controls.get("hkl_upper_bound_transport_species", ()),
-                ) or ()
+        hkl_upper_bound_transport_species = (
+            _publisher_hkl_upper_bound_transport_species(
+                transport_sidecar,
+                controls,
             )
         )
         transport_parameters_by_species = transport_sidecar.get(
@@ -1596,20 +1623,6 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
         )
         if not isinstance(transport_parameters_by_species, Mapping):
             transport_parameters_by_species = {}
-        transport_eligibility_by_species = transport_sidecar.get(
-            "transport_eligibility_by_species",
-            controls.get("transport_eligibility_by_species", {}),
-        )
-        if not isinstance(transport_eligibility_by_species, Mapping):
-            transport_eligibility_by_species = {}
-        hkl_upper_bound_transport_species = frozenset(
-            set(hkl_upper_bound_transport_species)
-            | {
-                str(species)
-                for species, decision in transport_eligibility_by_species.items()
-                if decision == "hkl_upper_bound"
-            }
-        )
         from simulator.chemistry.langmuir_knudsen import (
             hertz_knudsen_k_kg_s_m2_pa,
         )

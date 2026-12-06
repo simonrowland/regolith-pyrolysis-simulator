@@ -8413,6 +8413,16 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     )
                 )
                 if trial_outcome.refusal is not None:
+                    if (
+                        trial_outcome.refusal.reason
+                        == _VAPOUR_BATCH_NO_DEBITING_PRESSURE_OUTCOME
+                    ):
+                        self._last_vapour_batch_flux_overlay = copy.deepcopy(
+                            iteration_overlay
+                        )
+                        self._last_capacity_solve_exclusion_notice = copy.deepcopy(
+                            accepted_bound_notice
+                        )
                     raise trial_outcome.refusal
                 capacity_flux_overlay = copy.deepcopy(iteration_overlay)
                 rates_cache[cache_key] = (
@@ -17310,6 +17320,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             host=self,
         )
         capacity_result = None
+        capacity_bound_notice = None
+        capacity_overlay = {}
+        cap_proofs = {}
         if evaporation_campaign:
             try:
                 inspect.getattr_static(equilibrium, 'vapor_pressures_Pa')
@@ -17331,9 +17344,36 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 capacity, cold_train = self._cold_train_capacity_policy()
                 if isinstance(capacity, FiniteCapacity):
                     assert cold_train is not None
+                    had_capacity_availability = hasattr(
+                        self, '_vapour_batch_hour_availability'
+                    )
+                    capacity_availability_before = copy.deepcopy(
+                        getattr(
+                            self, '_vapour_batch_hour_availability', None
+                        )
+                    )
                     capacity_result = (
                         self._compute_capacity_coupling_shadow(equilibrium)
                     )
+                    capacity_bound_notice = getattr(
+                        self, '_last_capacity_solve_exclusion_notice', None
+                    )
+                    capacity_overlay = getattr(
+                        self, '_last_vapour_batch_flux_overlay', {}
+                    ) or {}
+                    cap_states = capacity_overlay.get(
+                        'batch_channel_states', {}
+                    )
+                    cap_forces = capacity_overlay.get(
+                        'net_driving_force_by_species', {}
+                    )
+                    cap_proofs = {
+                        str(species): dict(force)
+                        for species, force in cap_forces.items()
+                        if isinstance(cap_states, Mapping)
+                        and cap_states.get(str(species)) == 'zero_by_physics'
+                        and isinstance(force, Mapping)
+                    } if isinstance(cap_forces, Mapping) else {}
                     if isinstance(capacity_result, CapacityShadowRefusal):
                         if (
                             capacity_result.reason
@@ -17342,17 +17382,23 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                             raise CapacityCouplingRefusalError(capacity_result)
                         # Capacity needs a debiting pressure result, while
                         # the live calculation has its own continuation rules.
+                        if had_capacity_availability:
+                            self._vapour_batch_hour_availability = (
+                                capacity_availability_before
+                            )
+                        elif hasattr(
+                            self, '_vapour_batch_hour_availability'
+                        ):
+                            del self._vapour_batch_hour_availability
                         capacity_result = None
             if capacity_result is not None:
-                capacity_bound_notice = getattr(
-                    self, '_last_capacity_solve_exclusion_notice', None
-                )
                 live_raw_flux = self._calculate_evaporation(
                     equilibrium,
                     overhead_partials_override_Pa=(
                         capacity_result.partial_pressures_Pa
                     ),
                     capacity_bound_notice=capacity_bound_notice,
+                    cap_proven_zero_proofs=cap_proofs,
                 )
                 live_effective_flux = (
                     self._apply_analytic_evaporation_depletion(live_raw_flux)
@@ -17398,7 +17444,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 evap_flux.update_totals()
             else:
-                evap_flux = self._calculate_evaporation(equilibrium)
+                evap_flux = self._calculate_evaporation(
+                    equilibrium,
+                    cap_proven_zero_proofs=cap_proofs,
+                )
                 evap_flux = self._apply_analytic_evaporation_depletion(
                     evap_flux
                 )
