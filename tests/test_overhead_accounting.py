@@ -3310,8 +3310,15 @@ def test_c4_na_backpressure_closes_in_same_step():
         low_rate["partial_pressures_Pa"]["Na"], rel=1.0e-6
     )
     assert condenser_na_Pa != pytest.approx(19.77)
+    # The cover O2 key is off the condenser inlet. The chamber total
+    # is max(transport pressure, the sum of the keys that remain).
+    assert "O2" not in sim.condensation_model.species_partial_pressures_mbar
+    transport = sim.overhead_model.estimate_transport_state(na_flux, sim.melt)
+    species_sum_mbar = sum(
+        sim.condensation_model.species_partial_pressures_mbar.values()
+    )
     assert sim.condensation_model.overhead_pressure_mbar == pytest.approx(
-        sum(sim._surface_backpressure_partials_Pa.values()) / 100.0
+        max(float(transport["pressure_mbar"]), species_sum_mbar)
     )
 
     sim._apply_analytic_evaporation_depletion = lambda flux: flux
@@ -3853,7 +3860,10 @@ def test_hourly_controlled_o2_readers_are_the_cover_not_the_gap():
         sim.melt.temperature_C = 1500.0
         diagnostic, history = _step_wall_hour(
             sim,
-            {"CrO2": 1.0e-3},
+            # TiO2(g) is the parent oxide with no O2 leg, so an empty
+            # overhead account can book the hour. CrO2 would debit O2
+            # the account does not hold.
+            {"TiO2_gas": 1.0e-3},
             transport_pressure_mbar=transport_pressure_mbar,
         )
         _assert_stored_readers(diagnostic, history, 100.0)
@@ -3897,7 +3907,7 @@ def test_hourly_zero_cover_is_the_committed_share_or_exact_zero():
         sim.melt.temperature_C = 1500.0
         if load_kg > 0.0:
             _load_overhead_oxygen_kg(sim, load_kg)
-        return _step_wall_hour(sim, {"CrO2": 1.0e-3})
+        return _step_wall_hour(sim, {"TiO2_gas": 1.0e-3})
 
     committed, committed_history = _hour(1.0)
     _assert_stored_readers(committed, committed_history, 20.0)
@@ -3915,7 +3925,11 @@ def test_hourly_crown_base_is_the_stored_partial():
     sim.melt.p_total_mbar = 0.2
     sim.melt.pO2_mbar = 0.2
     sim.melt.temperature_C = 1500.0
-    diagnostic, history = _step_wall_hour(sim, {"AlO2": 1.0e-6, "CrO2": 1.0e-6})
+    # TiO2(g) is the crown hour. AlO2 would debit overhead O2 this
+    # empty account does not hold, and Na would enter the stage-3
+    # alkali reaction at a known partial. The face adds q_O2 / C_vent
+    # only for an O2 flow. This flux has none, so the face is the base.
+    diagnostic, history = _step_wall_hour(sim, {"TiO2_gas": 1.0e-6})
     assert diagnostic["regime"] == "crown_capture"
     _assert_stored_readers(diagnostic, history, 20.0)
     assert diagnostic["crown_face_pO2_Pa"] == diagnostic["duct_wall_pO2_Pa"]
@@ -3938,7 +3952,11 @@ def test_hourly_unavailable_cover_flags_every_reader():
     sim.melt.pO2_mbar = None
     sim.melt.temperature_C = 1500.0
     diagnostic, history = _step_wall_hour(
-        sim, {"CrO2": 1.0e-3, "Na": 1.0e-4},
+        sim,
+        # CrO2 is below the melt-debit floor, so the empty account is
+        # not asked for the O2 that vapour consumes. The walk still
+        # prices it. Na books, and it has no oxygen wall route.
+        {"CrO2": 1.0e-15, "Na": 1.0e-4},
     )
     _assert_stored_readers(diagnostic, history, None)
     unavailable = {
