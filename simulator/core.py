@@ -5407,6 +5407,25 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._melt_redox_gate_authority_tick_verdict_identity = None
             return False, None, False
 
+        if isinstance(pinned_authority, _MeltRedoxLiquidusFloorFallback):
+            current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
+            pinned_verdict = getattr(
+                self,
+                '_melt_redox_gate_authority_tick_verdict_identity',
+                None,
+            )
+            if current_verdict is not None and not (
+                self._melt_redox_gate_pin_verdicts_match(
+                    current_verdict, pinned_verdict
+                )
+            ):
+                # Keep the hour's fallback authority pinned while carrying
+                # the latest MAGEMin domain qualification forward.
+                self._melt_redox_gate_authority_tick_verdict_identity = (
+                    current_verdict
+                )
+            return True, pinned_authority, False
+
         current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
         pinned_verdict = getattr(
             self,

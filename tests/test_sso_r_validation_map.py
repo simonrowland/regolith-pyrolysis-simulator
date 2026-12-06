@@ -748,7 +748,6 @@ def test_run_row_establishes_one_production_authority_pin(monkeypatch):
             1,
             (
                 ('in_band', 'clear', None),
-                ('in_band', 'clear', None),
             ),
         ),
     ),
@@ -915,6 +914,9 @@ def test_run_row_domain_identity_cases_establish_provider_pin(
     )
     assert cleared_hours == [0]
     if provider_failure:
+        # Controller ruling R106zf-sso (green hour-pin invariant,
+        # 6d727259cb): keep one authority pin and carry the changed domain
+        # identity on that pin without re-establishing it.
         assert type(established[0]).__name__ == (
             '_MeltRedoxLiquidusFloorFallback'
         )
