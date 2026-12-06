@@ -51,6 +51,7 @@ from simulator.supervised_process_pool import (
     supervised_process_map,
 )
 from simulator.battery.source_declarations import (
+    ELIEZER_HOWALD_1978_SOURCE_ID as _ELIEZER_HOWALD_1978_SOURCE_ID,
     HASHIMOTO_RESIDUE_PREDICTOR,
     SOSSI_RESIDUE_PREDICTOR,
     declared_residue_predictor as _declared_residue_predictor,
@@ -9775,11 +9776,11 @@ def _activity_request_or_contract_refusal(
 def _eliezer_howald_liquid_silica_reference_default(
     observation: Observation,
 ) -> tuple[Observation, Notice | None]:
-    """Default the five source liquid-SiO2 activity rows to pure liquid SiO2.
+    """Apply the source-declared liquid-SiO2 reference-state default.
 
-    The paper uses the SiO2(l) thermodynamic endmember, while the migrated
-    activity rows do not carry that reference state. Keep the assumption in
-    the scorer, where it remains visible as an input-omitted notice.
+    The located source context identifies SiO2(l), while the activity rows do
+    not carry its standard state. Keep the assumption in the scorer, where it
+    remains visible as an input-omitted notice.
     """
 
     identity = observation.identity
@@ -9789,7 +9790,9 @@ def _eliezer_howald_liquid_silica_reference_default(
     species = identity.species
     reference_state = identity.reference_state
     if (
-        observation.source_id != _ELIEZER_HOWALD_1978_SOURCE_ID
+        not _source_rule_enabled(
+            observation.source_id, "liquid_silica_activity_reference_default"
+        )
         or quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
         or species is None
         or species.formula != "SiO2"
@@ -28138,9 +28141,6 @@ def status_diff_rows(
     return diffs, unmapped
 
 
-_ELIEZER_HOWALD_1978_SOURCE_ID = (
-    "eliezer-howald-1978-potassium-silicate-vapor-pressure"
-)
 _ELIEZER_FIGURE1_DEFAULT_LOG_BASE = "log10"
 _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT = "atm"
 _ELIEZER_FIGURE1_CONTEXT_PREFIX = "eliezer_howald_1978_figure1_point"
@@ -28241,9 +28241,8 @@ def _eliezer_howald_figure1_scoring_preset(
     )
 
     corpus_locator = (
-        "text/eliezer-howald-1978-potassium-silicate-vapor-pressure/"
-        "pdftotext-layout.txt:93-97 (PDF p. 2, published p. 1022, "
-        "Potassium vapor pressure measurements)"
+        f"text/{source_id}/pdftotext-layout.txt:93-97 "
+        "(PDF p. 2, published p. 1022, Potassium vapor pressure measurements)"
     )
     # Corpus methods locator: the paper says Plante equilibrium vapor
     # pressures calibrate the cells (text lines 93-97, above). Figure 1 only
