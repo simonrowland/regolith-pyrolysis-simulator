@@ -128,6 +128,11 @@ def test_raw_flux_capture_continuity(scenario, runner_golden_loader, generated_r
 
 
 def _assert_raw_flux_capture_continuity(payload, current, files, flux_maps):
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(payload)
     assert payload.get("status") == "ok", (
         "runner fixture must complete successfully before checking its flux "
         f"capture; status={payload.get('status')!r}, "
