@@ -888,10 +888,12 @@ _HTML_TABLE_RE = re.compile(
 # cell keys already written on locators; they are the same indexes.
 _HTML_ROW_KEYS = ("table_row", "table_row_number")
 _HTML_COLUMN_KEYS = ("table_column", "table_column_number")
-# Formula-bearing label keys only. Every other key, and every number, keeps
-# the ordinary token or whole-cell comparison. A space always separates
-# formula tokens. There is no symbol-space-count join.
-_FORMULA_LABEL_KEYS = frozenset({"formula", "species"})
+# Formula-bearing label keys in the extract schema. Every other key, and
+# every number, keeps the ordinary token or whole-cell comparison. A space
+# always separates formula tokens. There is no symbol-space-count join.
+_FORMULA_LABEL_KEYS = frozenset(
+    {"formula", "species", "sample", "analyte", "species_as_printed"}
+)
 
 
 def _html_table_grid(
