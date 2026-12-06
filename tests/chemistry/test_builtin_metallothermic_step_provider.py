@@ -3104,6 +3104,10 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     }
     steps = 0
     al2o3_mol_before_c6 = None
+    # The max_hold_no_signal termination does not carry the duct
+    # binding. The surface diagnostic after each C4 step does: flags
+    # and closed_form_terms are the published regime.
+    c4_surface_diagnostics = []
     while not sim.is_complete() and steps < 5000:
         if sim.paused_for_decision:
             decision = sim.pending_decision
@@ -3116,14 +3120,52 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
                 choice = (decision.options or [None])[0]
             sim.apply_decision(decision.decision_type, choice)
             continue
+        phase_at_step = sim.melt.campaign
         sim.step()
+        if phase_at_step == CampaignPhase.C4:
+            diagnostic = sim._surface_backpressure_diagnostic
+            terms = diagnostic.get("closed_form_terms") or {}
+            na_term = terms.get("Na")
+            c4_surface_diagnostics.append({
+                "flags": list(diagnostic.get("flags") or []),
+                "na_term": dict(na_term) if isinstance(na_term, dict) else None,
+            })
         steps += 1
 
     assert sim.is_complete()
     assert (DecisionType.C6_PROCEED, "yes") in sim.record.decisions
     c4_termination = sim.campaign_mgr.last_c4_termination
-    assert c4_termination["stop_reason"] == "endpoint_met"
-    assert c4_termination["residual_melt"]["flag"] == "endpoint_met"
+    # Declared product move, not a pass. The CI recipe's C4 sodium
+    # polish does not finish in the 20 h hold when the duct is the
+    # defaulted 0.12 m x 1.0 m geometry (flag defaulted_duct_geometry).
+    # Studio receipt c4bal.log at b6e72a07ac; production is unchanged
+    # since. The hold is C-limited, K/C about 47 at the end. Hour 70:
+    # K = 8.63e-3 mol/(s Pa), C = 1.83e-4 mol/(s Pa),
+    # p_surface = 10.448 Pa, p_sink = 0.269 Pa. Closed form
+    # q = C (p_surface - p_sink) = 1.83e-4 x 10.18 = 1.86e-3 mol/s.
+    # Unit check: mol/(s Pa) x Pa = mol/s. Limit C -> infinity gives
+    # q -> K (P_eq - p_sink); p_sink -> 0 then recovers green's vacuum
+    # Hertz-Knudsen K P_eq = 8.63e-3 x 10.695 = 0.0923 mol/s
+    # (7.64 kg/h), which removed the sodium in 4 h. There is no
+    # published "C_limited" token. C-limited means the published Na
+    # escape C is below the film K on every C4 hour.
+    assert c4_termination["stop_reason"] == "time_cap"
+    assert c4_termination["outcome"] == "max_hold_no_signal"
+    assert c4_termination["residual_melt"]["flag"] == "time_cap"
+    residual_na_kg = float(c4_termination["residual_melt"]["Na_kg"])
+    assert residual_na_kg == pytest.approx(19.256395544306002, rel=1e-9)
+    endpoint_threshold_kg = (
+        float(c4_termination["na_endpoint_threshold_atom_mol"])
+        * MOLAR_MASS["Na"]
+        / 1000.0
+    )
+    assert residual_na_kg > endpoint_threshold_kg
+    assert c4_surface_diagnostics
+    for diagnostic in c4_surface_diagnostics:
+        assert "defaulted_duct_geometry" in diagnostic["flags"]
+        na_term = diagnostic["na_term"]
+        assert na_term is not None
+        assert float(na_term["C_mol_s_Pa"]) < float(na_term["K_mol_s_Pa"])
     fallback = sim._melt_redox_liquidus_gate_fallback_summary()
     assert fallback["engaged"] is True
     assert fallback["total_count"] > 0
