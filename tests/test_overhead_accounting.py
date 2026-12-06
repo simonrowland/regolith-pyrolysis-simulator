@@ -2780,6 +2780,23 @@ def _headspace_stock_pa(sim, o2_mol):
     return stock_pa
 
 
+def _committed_hour_stock_pa(sim, loaded_mol):
+    """nRT/V of the mol stored before this hour's vapour credit.
+
+    The snapshot is that committed stock. A debit booked earlier in
+    the hour, when the account can fund it, has already left the
+    headspace. The loaded amount is not the partial.
+    """
+
+    committed_mol = sim.melt._hour_wall_oxygen_cache[0][1]
+    assert committed_mol > 0.0
+    assert (
+        committed_mol < loaded_mol
+        or committed_mol == pytest.approx(loaded_mol)
+    )
+    return _headspace_stock_pa(sim, committed_mol)
+
+
 def test_duct_cro2_committed_oxygen_matches_condenser_inlet_partial():
     """Cover 0.0 and 1 kg committed O2 share one stored stock pressure.
 
@@ -3910,11 +3927,12 @@ def test_hourly_controlled_o2_readers_are_the_cover_not_the_gap():
 
 
 def test_hourly_committed_oxygen_is_the_headspace_stock():
-    """The same cover, with 1 kg committed O2 and a 10 mbar command.
+    """The same cover. The hour loads 1 kg O2 under a 10 mbar command.
 
-    Every reader is nRT/V of that stock. The 10 mbar command is
-    1000 Pa and is not the partial. The stock is above the 100 Pa
-    cover, so the control floor does not move it.
+    Every reader is nRT/V of the mol stored before this hour's vapour
+    credit. The 10 mbar command is 1000 Pa and is not the partial.
+    That stock is above the 100 Pa cover, so the control floor does
+    not move it.
     """
 
     sim = _c4_crown_simulator()
@@ -3928,11 +3946,10 @@ def test_hourly_committed_oxygen_is_the_headspace_stock():
     oxygen_mol = sim.atom_ledger.physical_mol_by_account(
         "process.overhead_gas"
     )["O2"]
-    stock_pa = _headspace_stock_pa(sim, oxygen_mol)
+    diagnostic, history = _step_wall_hour(sim, {"CrO2": 1.0e-3})
+    stock_pa = _committed_hour_stock_pa(sim, oxygen_mol)
     assert stock_pa > 100.0
     assert stock_pa != pytest.approx(1000.0)
-    diagnostic, history = _step_wall_hour(sim, {"CrO2": 1.0e-3})
-    assert sim.melt._hour_wall_oxygen_cache[0][1] == oxygen_mol
     _assert_stored_readers(diagnostic, history, stock_pa)
 
 
@@ -3952,13 +3969,15 @@ def test_hourly_zero_cover_is_the_stock_or_exact_zero():
             oxygen_mol = sim.atom_ledger.physical_mol_by_account(
                 "process.overhead_gas"
             )["O2"]
-            expected = _headspace_stock_pa(sim, oxygen_mol)
-            assert expected != pytest.approx(20.0)
         else:
             oxygen_mol = 0.0
-            expected = 0.0
         diagnostic, history = _step_wall_hour(sim, {"TiO2_gas": 1.0e-3})
-        assert sim.melt._hour_wall_oxygen_cache[0][1] == oxygen_mol
+        if load_kg > 0.0:
+            expected = _committed_hour_stock_pa(sim, oxygen_mol)
+            assert expected != pytest.approx(20.0)
+        else:
+            assert sim.melt._hour_wall_oxygen_cache[0][1] == 0.0
+            expected = 0.0
         return diagnostic, history, expected
 
     committed, committed_history, committed_pa = _hour(1.0)
@@ -4081,12 +4100,11 @@ def test_hourly_holdup_above_the_setpoint_stays_uncapped():
     oxygen_mol = sim.atom_ledger.physical_mol_by_account(
         "process.overhead_gas"
     )["O2"]
-    stock_pa = _headspace_stock_pa(sim, oxygen_mol)
+    diagnostic, history = _step_wall_hour(sim, {"TiO2_gas": 1.0e-3})
+    stock_pa = _committed_hour_stock_pa(sim, oxygen_mol)
     assert sim._headspace_control_floor_pO2_bar() * PA_PER_BAR == 100.0
     assert stock_pa > 100.0
     assert stock_pa != pytest.approx(sim.melt.p_total_mbar * 100.0)
-    diagnostic, history = _step_wall_hour(sim, {"TiO2_gas": 1.0e-3})
-    assert sim.melt._hour_wall_oxygen_cache[0][1] == oxygen_mol
     _assert_stored_readers(diagnostic, history, stock_pa)
 
 
