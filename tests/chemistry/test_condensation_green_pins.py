@@ -599,6 +599,27 @@ def test_green_full_lunar_capture_pin(route_totals, tmp_path):
     assert_pin("full_lunar", route_totals, tmp_path)
 
 
+def _assert_routed_chromium_is_not_a_silent_drop(actual):
+    # Stage key "1" is the condenser stage sum, not an evaporation hour.
+    # 5bda lunar Cr has inlet equal to stage 4 and stage 1 equal to 0.
+    # A positive inlet cleared the 1e-12 kg/h debit floor. A d-460
+    # withhold (coupled_stoichiometric_leg_floor) removes the species
+    # from species_kg_hr before route(), so it would be absent from
+    # this inlet. route() records a stage deposit only when
+    # supply*eta > 1e-15 kg/h and leaves a smaller deposit in
+    # flowing_rates. A bare stage-1 0 is that dust outcome. It is
+    # acceptable only when inlet equals the stage, terminal, and wall
+    # bookings. Numeric pins wait for the m19long receipt. The admitted
+    # Cr was not withheld, so this does not record a withheld amount.
+    chromium = actual["Cr"]
+    booked = (
+        sum(float(chromium[str(stage)]) for stage in range(8))
+        + float(chromium["terminal"])
+        + float(chromium["wall"])
+    )
+    assert booked == float(chromium["inlet"])
+
+
 @pytest.mark.parametrize("staged", [False, True], ids=["lunar_24h", "c2a_staged"])
 def test_green_runner_capture_pin(staged, route_totals, tmp_path):
     # lunar_24h and c2a_staged runner_sha256 are the studio-3 actuals (pins2
@@ -619,4 +640,5 @@ def test_green_runner_capture_pin(staged, route_totals, tmp_path):
     )
     result = run.run()
     assert result["status"] == "ok"
+    _assert_routed_chromium_is_not_a_silent_drop(route_totals)
     assert_pin("c2a_staged" if staged else "lunar_24h", route_totals, tmp_path, result)

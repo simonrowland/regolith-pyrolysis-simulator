@@ -1264,6 +1264,16 @@ DEGRADED_PATH_KEYS = frozenset({
     "transport_d_ab_proxy",
     "unmeasured_alpha_evaporation_fallback",
     "pipe_m_avg_fallback",
+    "crown_geometry_defaulted",
+    "sweep_throughput_defaulted",
+    "defaulted_duct_geometry",
+    "sink_pressure_extrapolation",
+    "crown_wall_pO2_zero_limit",
+    "wall_condensation_thermo_extrapolated",
+    "antoine_pole_clausius_extension",
+    "wall_saturation_pressure_out_of_validated_range",
+    "wall_pO2_unknown_pO2_free_route_used",
+    "crown_saturation_unavailable",
 })
 
 # Schema-shape: keys every ``run_metadata`` block must expose.
@@ -1333,6 +1343,13 @@ PER_HOUR_KEYS = frozenset({
     "Kn",
     "regime",
     "transport_formula_id",
+    "surface_backpressure_flags",
+    "crown_wall_pO2_zero_limit",
+    "crown_saturation_unavailable",
+    "sink_stage_differs_from_designated",
+    "crown_uncaptured_vented",
+    "sink_peq_unavailable",
+    "sink_wall_pO2_unavailable",
 })
 PER_HOUR_OPTIONAL_KEYS = frozenset({
     "p_carrier_bar",
@@ -1363,6 +1380,7 @@ PER_HOUR_OPTIONAL_KEYS = frozenset({
     "metal_phase_stratification",
     "condensation_refusals_by_species",
     "high_t_melt_activity",
+    "wall_pO2_stock_unpriced",
 })
 
 VAPOR_PRESSURE_SOURCE_REPORT_KEYS = frozenset({
@@ -2504,13 +2522,13 @@ def test_flux_ledger_pins_keep_required_runner_scenarios():
 def test_runner_golden_fixture_matches(scenario, runner_golden_loader):
     """A live run must reproduce the committed golden fixture exactly."""
 
-    # lunar_mare_low_ti_C0_24h.json + mars_basalt_C2A_12h.json: regenerated
-    # 2026-08-02 under REPAIRED MAGEMin config per the train13 adjudication;
-    # prior fixtures were generated against the broken-liquidus job tree
-    # (floor_fallback engaged, no_melt_redox_capacity). Mechanism signature
-    # after repair: melt_redox_gate_floor_fallback_engagement = {engaged:
-    # false, total_count: 0}. ci_carbonaceous_chondrite_C2B_12h.json was
-    # unchanged. docs-private/research/2026-08-02-train13-adjudication.md
+    # mars_basalt_C2A_12h.json and ci_carbonaceous_chondrite_C2B_12h.json
+    # were regenerated 2026-12-05 on Mac-Studio-256-3, request
+    # ac3852d5e7074e70914661bc53b3668f. The August 2026 train13 note no
+    # longer describes those two files. lunar_mare_low_ti_C0_24h.json is
+    # still the pre-fold fixture: that regen died on an environment load
+    # timeout before the lunar write. The mars per-hour digest is pinned
+    # below.
     actual, capture, expected_text = runner_golden_loader(scenario)
     expected = json.loads(expected_text)
     comparable = deterministic_gate_payload(actual)
@@ -2548,10 +2566,12 @@ def test_runner_golden_fixture_matches(scenario, runner_golden_loader):
             allow_nan=False,
         ).encode("utf-8")
         assert canonical_hours == expected_hours
-        # The committed mars golden's per-hour summary. The condenser stack
-        # regenerated that fixture; this is its sha256, not a second run.
+        # Mac-Studio-256-3, 2026-12-05, request
+        # ac3852d5e7074e70914661bc53b3668f. The per-hour digest moved
+        # because every row now carries the surface-backpressure keys.
+        # The flux and ledger pins did not move.
         assert hashlib.sha256(canonical_hours).hexdigest() == (
-            "dc698b1407dd501052c9ca37b314cd670dcb49474fc084b5cdc3a3b4c612f8ba"
+            "678fca445013262697c42ad73ee08506e0273688640ab1801773d261b437b423"
         )
 
 

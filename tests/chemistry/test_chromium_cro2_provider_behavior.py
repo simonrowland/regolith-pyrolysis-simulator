@@ -177,6 +177,12 @@ def test_lunar_mare_c2a_hot_cro2_trace_closes_chromium_atoms():
         snapshot = sim.step()
         closures.append(abs(snapshot.mass_balance_error_pct))
 
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
+
     terminal_chromia = sim.atom_ledger.kg_by_account(
         "terminal.chromium_condensed_oxide_stored"
     )
@@ -199,10 +205,19 @@ def test_lunar_mare_c2a_hot_cro2_trace_closes_chromium_atoms():
         stage.collected_kg.get("Cr2O3", 0.0) for stage in sim.train.stages
     )
     assert stage_cr2o3 == pytest.approx(terminal_chromia["Cr2O3"])
-    # CrO2 reacts into chromia. d-402's solid-standard-state wall equilibrium
-    # also carries elemental Cr onto colder collectors: 1.03396984e-5 kg on
-    # Stage 1 as an impurity, 1.30930814e-7 kg on Stage 2, and 5.82146862e-5 kg
-    # on Stage 4. The colder Stage-4 surface captures more Cr-bearing vapour.
+    # CrO2 reacts into chromia. Elemental Cr still lands on the cold
+    # collectors. Studio stage masses, kg: green
+    # 1.0339698354445707e-5, 1.3093081434769078e-7,
+    # 5.821468620201194e-5. 5bda already obtained
+    # 5.947238190313529e-6, 2.5511449003365715e-8,
+    # 1.971469714738586e-6 (sA2). This tip's studio receipt is
+    # 5.947238190313529e-6, 2.551144900336568e-8,
+    # 1.9714697147385858e-6. Stage 1 is identical. Stages 2 and 4
+    # differ by 1 ulp, inside the existing rel 1e-9. The chamber-total
+    # split is not a replacement of the species partial. Stage-Cr masses
+    # fell because the same-step surface balance publishes a Cr partial,
+    # and the series drive (P_eq - p_surface)/P_eq replaces the old
+    # vacuum factor p_surface = 0.
     captured_cr_by_stage = {
         stage.stage_number: stage.collected_kg["Cr"]
         for stage in sim.train.stages
@@ -210,9 +225,9 @@ def test_lunar_mare_c2a_hot_cro2_trace_closes_chromium_atoms():
     }
     assert captured_cr_by_stage == pytest.approx(
         {
-            1: 1.0339698354445707e-5,
-            2: 1.3093081434769078e-7,
-            4: 5.821468620201194e-5,
+            1: 5.947238190313529e-6,
+            2: 2.551144900336568e-8,
+            4: 1.9714697147385858e-6,
         },
         rel=1e-9,
         abs=0.0,
