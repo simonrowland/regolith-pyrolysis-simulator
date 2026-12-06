@@ -1156,6 +1156,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         provider_unavailable_snapshots = []
         closure_publications = []
         closure_publications_by_host = {}
+        late_parent_removed_on_path_by_host = {}
         evaporated_amounts_by_species = {}
         case_capacity_should_refuse = (
             "provider_global_refusal" in state_by_species.values()
@@ -1313,6 +1314,9 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                                     if isinstance(row, dict):
                                         row.pop("parent_oxide", None)
                             _removed[0] = True
+                            late_parent_removed_on_path_by_host[id(_target)] = (
+                                active_provider_path[0]
+                            )
                         return resolved
 
                     target._resolve_evaporation_batch_flux_state = (
@@ -1621,7 +1625,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     if host is sim or host is capacity_sim or host is step_sim:
                         closure_publications.append(set(publication_Pa))
                         closure_publications_by_host.setdefault(
-                            id(host), []
+                            (id(host), active_provider_path[0]), []
                         ).append(set(publication_Pa))
                     return real_close(host, publication_Pa, **kwargs)
 
@@ -1946,6 +1950,40 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     ),
                     set(),
                 )
+                if not request_maps:
+                    # Step can reuse unavailable outcomes from its capacity
+                    # attempt instead of requesting those carriers again.
+                    availability = getattr(
+                        step_sim, "_vapour_batch_hour_availability", {}
+                    ) or {}
+                    unavailable_by_species = (
+                        availability.get("unavailable_by_species", {})
+                        if isinstance(availability, Mapping)
+                        else {}
+                    )
+                    if isinstance(unavailable_by_species, Mapping):
+                        step_unavailable_at_dispatch.update(
+                            str(species)
+                            for species in unavailable_by_species
+                        )
+                    step_notices = {
+                        str(notice.get("species")): str(
+                            notice.get("reason") or "unavailable"
+                        )
+                        for notice in step_overlay.get("notices", ())
+                        if isinstance(notice, Mapping)
+                        and notice.get("kind") == "vapour_batch_unresolved"
+                        and notice.get("species") is not None
+                    }
+                    assert all(
+                        species not in requestable_by_path["step"]
+                        or step_notices.get(str(species)) == str(reason)
+                        for species, reason in (
+                            unavailable_by_species.items()
+                            if isinstance(unavailable_by_species, Mapping)
+                            else ()
+                        )
+                    ), (case_name, unavailable_by_species, step_notices)
                 requestable_species = frozenset(
                     set(requestable_species) - step_unavailable_at_dispatch
                 )
@@ -2286,16 +2324,38 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 (step_sim, "step_capacity"),
                 (step_sim, "step"),
             ):
-                publications = closure_publications_by_host.get(id(host), [])
-                assert publications, (case_name, id(host))
-                assert parent_species.issubset(publications[0]), (
-                    case_name,
-                    publications,
+                publications = closure_publications_by_host.get(
+                    (id(host), provider_path), []
                 )
+                assert publications, (case_name, id(host))
+                if host is step_sim and provider_path == "step":
+                    # The fixture removes the injected late parent after
+                    # the host's first resolver call. Step can be that call
+                    # when capacity exits before resolving the batch.
+                    removed_on_path = late_parent_removed_on_path_by_host.get(
+                        id(step_sim)
+                    )
+                    expected_first = (
+                        parent_species.isdisjoint
+                        if removed_on_path == "step_capacity"
+                        else parent_species.issubset
+                    )
+                    assert expected_first(publications[0]), (
+                        case_name,
+                        provider_path,
+                        removed_on_path,
+                        publications,
+                    )
+                else:
+                    assert parent_species.issubset(publications[0]), (
+                        case_name,
+                        provider_path,
+                        publications,
+                    )
                 assert all(
                     parent_species.isdisjoint(publication)
                     for publication in publications[1:]
-                ), (case_name, publications)
+                ), (case_name, provider_path, publications)
                 availability = (
                     getattr(host, "_vapour_batch_hour_availability", {})
                     or {}
