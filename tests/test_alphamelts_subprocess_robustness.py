@@ -190,19 +190,38 @@ def test_known_crashing_alkali_silica_binary_launches_without_fo2_path(tmp_path)
     )
 
 
+def _assert_k2o_sio2_melt_refusal(result, *, components):
+    from simulator.melt_backend.alphamelts import (
+        ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
+        _K2O_SIO2_MELT_ABORT_MIN_WT_PCT,
+        _K2O_SIO2_MELT_ABORT_PROBE,
+    )
+
+    assert result.status == ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS
+    assert result.diagnostics['backend_status_reason'] == (
+        ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS
+    )
+    assert result.diagnostics['backend_failure_category'] == 'out_of_domain'
+    assert result.diagnostics['backend_failure_category'] != 'engine_crash'
+    guard = result.diagnostics['subprocess_input_guard']
+    assert guard['predicate'] == 'k2o_plus_sio2_written_wt_pct'
+    assert guard['threshold_wt_pct'] == _K2O_SIO2_MELT_ABORT_MIN_WT_PCT
+    assert guard['k2o_plus_sio2_wt_pct'] >= _K2O_SIO2_MELT_ABORT_MIN_WT_PCT
+    assert guard['k2o_wt_pct'] > 0.0
+    assert guard['sio2_wt_pct'] > 0.0
+    assert guard['probe'] == _K2O_SIO2_MELT_ABORT_PROBE
+    assert guard['active_components'] == components
+    classified, refusal, _engine_reason = classify_equilibrate_outcome(result)
+    assert classified == 'refusal'
+    assert refusal == ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS
+
+
 def test_k2o_sio2_figure1_moles_refuse_before_subprocess(tmp_path):
     """Figure 1 moles are K2O 0.0722 + SiO2 0.8556. The stub must not start.
 
-    Absolute fO2 on this pair is gas-only, which omits the fO2 path and
-    used to launch. The refusal is the composition-domain token, and
-    classify must keep it. The studio probe separates the pair from
-    the gas-only path; this stub only checks that the subprocess is
-    not started.
+    The written melt is 100 wt% K2O+SiO2. The studio-3 probe aborted on
+    that file. classify must keep the token.
     """
-    from simulator.melt_backend.alphamelts import (
-        ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED,
-    )
-
     marker = tmp_path / 'invoked'
     stub = tmp_path / 'alphamelts'
     stub.write_text(f'#!/bin/sh\nprintf invoked > "{marker}"\n')
@@ -218,24 +237,49 @@ def test_k2o_sio2_figure1_moles_refuse_before_subprocess(tmp_path):
     result = _run(backend, composition)
 
     assert not marker.exists()
-    assert result.status == ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED
-    assert result.diagnostics['backend_status_reason'] == (
-        ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED
-    )
-    assert result.diagnostics['backend_failure_category'] == 'out_of_domain'
-    assert result.diagnostics['backend_failure_category'] != 'engine_crash'
+    _assert_k2o_sio2_melt_refusal(result, components=['K2O', 'SiO2'])
     guard = result.diagnostics['subprocess_input_guard']
-    assert guard['predicate'] == 'two_component_k2o_sio2'
-    assert guard['matching_scope'] == 'k2o_sio2_binary'
-    assert guard['independent_of_imposed_fo2'] is True
-    assert guard['active_components'] == ['K2O', 'SiO2']
-    classified, refusal, _engine_reason = classify_equilibrate_outcome(result)
-    assert classified == 'refusal'
-    assert refusal == ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED
+    assert guard['k2o_plus_sio2_wt_pct'] == pytest.approx(100.0)
+
+
+@pytest.mark.parametrize(
+    ('dopant', 'components'),
+    (
+        ('Al2O3', ['Al2O3', 'K2O', 'SiO2']),
+        ('FeO', ['FeO', 'K2O', 'SiO2']),
+    ),
+)
+def test_k2o_sio2_near_binary_refuses_before_subprocess(
+    tmp_path, dopant, components
+):
+    """Probe cases 3 and 4: 0.5 wt% of a third oxide still aborts.
+
+    K2O 11.6254 + SiO2 87.8746 is 99.5 wt% of the written file. The
+    two-oxide guard let these launch.
+    """
+    marker = tmp_path / 'invoked'
+    stub = tmp_path / 'alphamelts'
+    stub.write_text(f'#!/bin/sh\nprintf invoked > "{marker}"\n')
+    stub.chmod(0o755)
+    backend = _backend(stub, timeout_s=1.0)
+    composition_kg = {
+        'K2O': 11.6254,
+        'SiO2': 87.8746,
+        dopant: 0.5,
+    }
+
+    result = _equilibrate_kg(backend, composition_kg, fO2_log=-9.0)
+
+    assert not marker.exists()
+    _assert_k2o_sio2_melt_refusal(result, components=components)
+    guard = result.diagnostics['subprocess_input_guard']
+    assert guard['k2o_wt_pct'] == pytest.approx(11.6254)
+    assert guard['sio2_wt_pct'] == pytest.approx(87.8746)
+    assert guard['k2o_plus_sio2_wt_pct'] == pytest.approx(99.5)
 
 
 def test_k2o_sio2_with_alumina_still_launches(tmp_path):
-    """A third oxide is not the K2O-SiO2 pair. The stub must start."""
+    """Al2O3 at 0.05 mol is below 99 wt% K2O+SiO2. The stub must start."""
     marker = tmp_path / 'invoked'
     stub = tmp_path / 'alphamelts'
     stub.write_text(f'#!/bin/sh\nprintf invoked > "{marker}"\n')
@@ -821,7 +865,7 @@ def test_qualification_k2o_sio2_keeps_domain_token(tmp_path):
         equilibrate_cell,
     )
     from simulator.melt_backend.alphamelts import (
-        ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED,
+        ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS,
     )
 
     handle, marker = _qualification_handle(tmp_path)
@@ -843,7 +887,7 @@ def test_qualification_k2o_sio2_keeps_domain_token(tmp_path):
 
     assert not marker.exists()
     assert cell.status == 'refusal'
-    assert cell.refusal_reason == ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED
+    assert cell.refusal_reason == ALPHAMELTS_REASON_K2O_SIO2_MELT_ABORTS
     assert cell.refusal_reason != REFUSAL_GATE_REFUSED_IN_ADAPTER
     assert cell.refusal_reason != REFUSAL_ENGINE_CRASH
     assert cell.exit_code is None
@@ -851,7 +895,7 @@ def test_qualification_k2o_sio2_keeps_domain_token(tmp_path):
     notice = next(
         item for item in cell.notices if item.get('kind') == 'melts_domain_gate'
     )
-    assert 'k2o_sio2_binary_unsupported' in ' '.join(
+    assert 'alphamelts_aborts_k2o_sio2_melt' in ' '.join(
         notice['not_bypassable_from_harness']
     )
 
