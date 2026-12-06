@@ -17323,6 +17323,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         capacity_bound_notice = None
         capacity_overlay = {}
         cap_proofs = {}
+        cap_proof_kwargs = {}
         if evaporation_campaign:
             try:
                 inspect.getattr_static(equilibrium, 'vapor_pressures_Pa')
@@ -17374,6 +17375,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         and cap_states.get(str(species)) == 'zero_by_physics'
                         and isinstance(force, Mapping)
                     } if isinstance(cap_forces, Mapping) else {}
+                    if cap_proofs:
+                        cap_proof_kwargs['cap_proven_zero_proofs'] = cap_proofs
                     if isinstance(capacity_result, CapacityShadowRefusal):
                         if (
                             capacity_result.reason
@@ -17398,7 +17401,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         capacity_result.partial_pressures_Pa
                     ),
                     capacity_bound_notice=capacity_bound_notice,
-                    cap_proven_zero_proofs=cap_proofs,
+                    **cap_proof_kwargs,
                 )
                 live_effective_flux = (
                     self._apply_analytic_evaporation_depletion(live_raw_flux)
@@ -17446,7 +17449,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             else:
                 evap_flux = self._calculate_evaporation(
                     equilibrium,
-                    cap_proven_zero_proofs=cap_proofs,
+                    **cap_proof_kwargs,
                 )
                 evap_flux = self._apply_analytic_evaporation_depletion(
                     evap_flux
