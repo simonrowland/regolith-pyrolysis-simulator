@@ -1,6 +1,7 @@
 """Migration pins for Borisov and Veksler (2021), supplementary workbook."""
 
 from collections import Counter
+import csv
 from decimal import Decimal
 from pathlib import Path
 import re
@@ -18,6 +19,13 @@ from tests.helpers.corpus_paths import regolith_corpus_root
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ID = "borisov-veksler-2021-k-fe-supplement"
 EXTRACT = ROOT / f"data/literature/extracts/{SOURCE_ID}.yaml"
+LESTER_SOURCE_ID = "lester-2012-immiscible-thesis"
+LESTER_AUDIT_CSV = (
+    regolith_corpus_root()
+    / "tables"
+    / LESTER_SOURCE_ID
+    / "table2-1-starting-composition-cell-audit.csv"
+)
 SOURCE_XLSX = (
     regolith_corpus_root()
     / "raw"
@@ -37,23 +45,6 @@ _BUFFER_CONVERSION_NOTICES = frozenset(
     }
 )
 
-_LESTER_BASE_COMPOSITIONS = {
-    "A-1": {"SiO2": "66.05", "FeO": "30", "Al2O3": "2.06", "K2O": "1.89"},
-    "A-2": {"SiO2": "64.46", "FeO": "30", "Al2O3": "2.88", "K2O": "2.66"},
-    "A-3": {"SiO2": "62.86", "FeO": "30", "Al2O3": "3.71", "K2O": "3.43"},
-    "A-4": {"SiO2": "60.13", "FeO": "30", "Al2O3": "5.13", "K2O": "4.74"},
-    "A-5": {"SiO2": "57.48", "FeO": "30", "Al2O3": "6.51", "K2O": "6.01"},
-    "A-6": {"SiO2": "55.88", "FeO": "30", "Al2O3": "7.34", "K2O": "6.78"},
-    "An50": {
-        "SiO2": "65.922657376260",
-        "FeO": "29.62",
-        "Al2O3": "2.397902077433",
-        "K2O": "1.87",
-        "CaO": "0.134894920988",
-        "Na2O": "0.074545625319",
-    },
-}
-
 
 def _lester_additions(start_row: int) -> dict[str, str]:
     additions = {key: "-" for key in ("H2O", "P", "S", "F", "Cl")}
@@ -72,6 +63,51 @@ def _lester_additions(start_row: int) -> dict[str, str]:
     if start_row == 312:
         additions.update(H2O="10", S="2")
     return additions
+
+
+@pytest.fixture(scope="module")
+def lester_audit_records():
+    if not LESTER_AUDIT_CSV.is_file():
+        pytest.skip(
+            "Lester 2012 Table 2-1 cell audit is not mounted in regolith-corpus"
+        )
+    with LESTER_AUDIT_CSV.open(encoding="utf-8", newline="") as source:
+        return [
+            (line_number, row)
+            for line_number, row in enumerate(csv.DictReader(source), start=2)
+        ]
+
+
+def _lester_audit_record(records, record_type: str, sample_id: str, component: str):
+    return next(
+        (line_number, row)
+        for line_number, row in records
+        if row["record_type"] == record_type
+        and row["sample_id"] == sample_id
+        and row["component"] == component
+    )
+
+
+def _lester_sample_compositions(records) -> dict[str, dict[str, str]]:
+    compositions: dict[str, dict[str, str]] = {}
+    for _line_number, row in records:
+        if row["record_type"] == "printed_cell" and row["sample_id"].startswith("A-"):
+            if row["component"] in {"SiO2", "FeO", "Al2O3", "K2O"}:
+                compositions.setdefault(row["sample_id"], {})[
+                    row["component"]
+                ] = row["value"]
+        elif row["record_type"] == "final_composition":
+            compositions.setdefault(row["sample_id"], {})[
+                row["component"]
+            ] = row["value"]
+    return compositions
+
+
+def _lester_audit_value(records, record_type: str, component: str) -> str:
+    _line_number, row = _lester_audit_record(
+        records, record_type, "An50", component
+    )
+    return row["value"]
 
 
 def _assert_component_notices(observation) -> None:
@@ -113,7 +149,9 @@ def test_locatorless_printed_kbar_migrates_to_identity_with_unit_trail(migrated_
 
 
 @pytest.mark.skipif(not SOURCE_XLSX.is_file(), reason="regolith-corpus workbook is absent")
-def test_every_workbook_component_migrates_as_its_printed_point_or_refusal(migrated_extract) -> None:
+def test_every_workbook_component_migrates_as_its_printed_point_or_refusal(
+    migrated_extract, lester_audit_records
+) -> None:
     document, result = migrated_extract
     assert not result.validation.hard_issues
     observations = document["species"]["SiO2"]["observations"]
@@ -121,6 +159,7 @@ def test_every_workbook_component_migrates_as_its_printed_point_or_refusal(migra
 
     workbook = load_workbook(SOURCE_XLSX, data_only=True, read_only=False)
     row_counts = Counter()
+    lester_compositions = _lester_sample_compositions(lester_audit_records)
     unknown_composition_counts = Counter()
     unknown_temperature_counts = Counter()
     mapped_lester = 0
@@ -188,7 +227,7 @@ def test_every_workbook_component_migrates_as_its_printed_point_or_refusal(migra
             assert initial is not None and initial.state.is_value
             expected_composition = {
                 formula: Decimal(amount)
-                for formula, amount in _LESTER_BASE_COMPOSITIONS[run_sample].items()
+                for formula, amount in lester_compositions[run_sample].items()
             }
             expected_engine_composition = wt_pct_to_mole_fraction(expected_composition)
             assert dict(initial.state.value.components) == dict(
@@ -215,23 +254,27 @@ def test_every_workbook_component_migrates_as_its_printed_point_or_refusal(migra
                 )
                 pin = composition_pins[pin_path]
                 pin_locator = pin["locator"]
-                assert pin["value"] == str(amount)
+                audit_kind = (
+                    "final_composition"
+                    if run_sample == "An50"
+                    and formula in {"SiO2", "Al2O3", "CaO", "Na2O"}
+                    else "printed_cell"
+                )
+                audit_line, audit_cell = _lester_audit_record(
+                    lester_audit_records, audit_kind, run_sample, formula
+                )
+                assert audit_cell["value"] == str(amount)
+                assert pin["value"] == audit_cell["value"]
                 assert pin_locator["page"] == 23
                 assert pin_locator["folio"] == 9
                 assert pin_locator["table"] == "2-1"
                 assert pin_locator["row"] == run_sample
-                expected_column = (
-                    "An50 formula-derived oxide contribution"
-                    if run_sample == "An50"
-                    and formula in {"SiO2", "Al2O3", "CaO", "Na2O"}
-                    else {"FeO": "FeOtotal"}.get(formula, formula)
-                )
-                assert pin_locator["column"] == expected_column
+                assert pin_locator["column"] == audit_cell["locator_column"]
                 assert pin_locator["source_path"] == (
-                    "docs/references/lester-2012-immiscible-thesis/"
-                    "table2-1-starting-composition-cell-audit.txt"
+                    "tables/lester-2012-immiscible-thesis/"
+                    "table2-1-starting-composition-cell-audit.csv"
                 )
-                assert re.fullmatch(r"\d+-\d+", pin_locator["line_range"])
+                assert pin_locator["line_range"] == f"{audit_line}-{audit_line}"
                 checked_composition_pin_paths.add(pin_path)
 
             additions = raw["starting_additions_as_published"]
@@ -259,29 +302,36 @@ def test_every_workbook_component_migrates_as_its_printed_point_or_refusal(migra
             ) is (start_row in {206, 224, 250, 306, 312})
             if run_sample == "An50":
                 derivation = source_experiment["sample"]["initial_composition_derivation"]
-                assert derivation["formula_as_published"] == "(Ca0.5Na0.5)Al1.5Si2.5O8"
-                assert derivation["formula_molar_mass_g_mol"] == "270.21069239"
+                assert derivation["formula_as_published"] == _lester_audit_value(
+                    lester_audit_records, "derived_audit", "formula_as_published"
+                )
+                assert derivation["formula_molar_mass_g_mol"] == _lester_audit_value(
+                    lester_audit_records, "derived_audit", "formula_molar_mass_g_mol"
+                )
                 assert derivation["oxide_molar_masses_g_mol"] == {
-                    "CaO": "56.077",
-                    "Na2O": "61.97853856",
-                    "Al2O3": "101.960077",
-                    "SiO2": "60.083",
+                    row["component"].split(":", 1)[1]: row["value"]
+                    for _line, row in lester_audit_records
+                    if row["record_type"] == "derived_audit"
+                    and row["component"].startswith("oxide_molar_mass_g_mol:")
                 }
                 assert derivation["oxide_units_per_formula"] == {
-                    "CaO": "0.5",
-                    "Na2O": "0.25",
-                    "Al2O3": "0.75",
-                    "SiO2": "2.5",
+                    row["component"].split(":", 1)[1]: row["value"]
+                    for _line, row in lester_audit_records
+                    if row["record_type"] == "derived_audit"
+                    and row["component"].startswith("oxide_units_per_formula:")
                 }
-                assert derivation["contributions_wt_percent_from_1_3_wt_percent_An50"] == {
-                    "CaO": "0.134894920988",
-                    "Na2O": "0.074545625319",
-                    "Al2O3": "0.367902077433",
-                    "SiO2": "0.722657376260",
+                assert derivation[
+                    "contributions_wt_percent_from_1_3_wt_percent_An50"
+                ] == {
+                    row["component"]: row["value"]
+                    for _line, row in lester_audit_records
+                    if row["record_type"] == "derived_contribution"
                 }
-                assert derivation["contribution_sum_wt_percent"] == "1.300000000000"
-                assert derivation["sum_check"] == (
-                    "Table 2-1 base total 98.72 plus 1.3 equals 100.02; no renormalization"
+                assert derivation["contribution_sum_wt_percent"] == _lester_audit_value(
+                    lester_audit_records, "derived_audit", "contribution_sum_wt_percent"
+                )
+                assert derivation["sum_check"] == _lester_audit_value(
+                    lester_audit_records, "derived_audit", "sum_check"
                 )
             mapped_lester += 1
         else:
@@ -389,7 +439,9 @@ def test_every_workbook_component_migrates_as_its_printed_point_or_refusal(migra
 
 
 @pytest.mark.skipif(not SOURCE_XLSX.is_file(), reason="regolith-corpus workbook is absent")
-def test_independent_cell_pins_fail_when_source_or_extract_value_is_mutated(migrated_extract) -> None:
+def test_independent_cell_pins_fail_when_source_or_extract_value_is_mutated(
+    migrated_extract, lester_audit_records
+) -> None:
     document, _result = migrated_extract
     workbook = load_workbook(SOURCE_XLSX, data_only=True, read_only=False)
     pins = (
@@ -427,6 +479,27 @@ def test_independent_cell_pins_fail_when_source_or_extract_value_is_mutated(migr
             assert_pin(str(Decimal(source_value) + Decimal("1")), extract_value, expected)
         with pytest.raises(AssertionError):
             assert_pin(source_value, str(Decimal(extract_value) + Decimal("1")), expected)
+
+    audit_line, audit_cell = _lester_audit_record(
+        lester_audit_records, "printed_cell", "A-1", "SiO2"
+    )
+    audit_pin = next(
+        sample
+        for sample in document["fidelity_samples"]
+        if sample.get("locator", {}).get("row") == "A-1"
+        and sample.get("locator", {}).get("column") == "SiO2"
+    )
+    assert audit_cell["value"] == audit_pin["value"]
+    assert audit_pin["locator"]["line_range"] == f"{audit_line}-{audit_line}"
+
+    def assert_audit_pin(source_value: str, extract_value: str) -> None:
+        assert source_value == extract_value
+
+    assert_audit_pin(audit_cell["value"], audit_pin["value"])
+    with pytest.raises(AssertionError):
+        assert_audit_pin(str(Decimal(audit_cell["value"]) + 1), audit_pin["value"])
+    with pytest.raises(AssertionError):
+        assert_audit_pin(audit_cell["value"], str(Decimal(audit_pin["value"]) + 1))
 
 
 @pytest.mark.skipif(not SOURCE_XLSX.is_file(), reason="regolith-corpus workbook is absent")
