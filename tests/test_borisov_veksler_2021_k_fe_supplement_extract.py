@@ -197,9 +197,16 @@ def test_every_workbook_component_migrates_as_its_printed_point_or_refusal(migra
             assert dict(observation.identity.composition.value.components) == dict(
                 expected_engine_composition.components
             )
+            source_experiment = source_experiments[raw["experiment"]]
+            source_components = source_experiment["sample"]["initial_composition"][
+                "state"
+            ]["value"]["components"]
+            assert dict(source_components) == {
+                formula: str(amount) for formula, amount in expected_composition.items()
+            }
             experiment_index = source_experiment_indices[raw["experiment"]]
             for component_index, (formula, amount) in enumerate(
-                initial.state.value.components
+                source_components
             ):
                 pin_path = (
                     f"experiments[{experiment_index}].sample.initial_composition."
@@ -250,7 +257,6 @@ def test_every_workbook_component_migrates_as_its_printed_point_or_refusal(migra
                 "source_conflict_preserved" in reason for reason in notice_reasons
             ) is (start_row in {206, 224, 250, 306, 312})
             if run_sample == "An50":
-                source_experiment = source_experiments[raw["experiment"]]
                 derivation = source_experiment["sample"]["initial_composition_derivation"]
                 assert derivation["formula_as_published"] == "(Ca0.5Na0.5)Al1.5Si2.5O8"
                 assert derivation["formula_molar_mass_g_mol"] == "270.21069239"
