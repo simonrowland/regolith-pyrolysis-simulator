@@ -1468,7 +1468,6 @@ _PROGRAM_SOURCE_SUFFIXES = frozenset({".py", ".pyi"})
 # must still be an integer.
 _PATH_SEGMENT_RE = re.compile(r"^([^\.\[]+)((?:\[[^\[\]]+\])*)$")
 _PATH_SELECTOR_RE = re.compile(r"\[([^\[\]]+)\]")
-_COMPONENT_AMOUNT_PATH_SEGMENT_RE = re.compile(r"^components\[(\d+)\]\[1\]$")
 
 
 def _parse_path_segment(segment: str) -> tuple[str, tuple[str, ...]] | None:
@@ -2085,6 +2084,7 @@ def _path_is_initial_composition_evidence(path: str) -> bool:
     if len(parts) != 6:
         return False
     experiment_seg = _parse_path_segment(parts[0])
+    component_seg = _parse_path_segment(parts[5])
     return bool(
         experiment_seg
         and experiment_seg[0] == "experiments"
@@ -2092,7 +2092,11 @@ def _path_is_initial_composition_evidence(path: str) -> bool:
         and re.fullmatch(r"\d+", experiment_seg[1][0])
         and parts[1:5]
         == ["sample", "initial_composition", "state", "value"]
-        and _COMPONENT_AMOUNT_PATH_SEGMENT_RE.fullmatch(parts[5])
+        and component_seg
+        and component_seg[0] == "components"
+        and len(component_seg[1]) == 2
+        and re.fullmatch(r"\d+", component_seg[1][0])
+        and component_seg[1][1] == "1"
     )
 
 
@@ -2222,29 +2226,7 @@ def resolve_field_path(doc: Mapping[str, Any], path: str) -> Any:
     if not path or not isinstance(path, str):
         raise KeyError("empty path")
     cur: Any = doc
-    is_initial_composition_path = _path_is_initial_composition_evidence(path)
     for raw_seg in path.split("."):
-        component_amount = (
-            _COMPONENT_AMOUNT_PATH_SEGMENT_RE.fullmatch(raw_seg)
-            if is_initial_composition_path
-            else None
-        )
-        if component_amount:
-            if not isinstance(cur, Mapping) or "components" not in cur:
-                raise KeyError(f"missing key 'components' while resolving {path!r}")
-            components = cur["components"]
-            index = int(component_amount.group(1))
-            if not isinstance(components, list) or index >= len(components):
-                raise KeyError(
-                    f"component index {index} out of range while resolving {path!r}"
-                )
-            component = components[index]
-            if not isinstance(component, (list, tuple)) or len(component) < 2:
-                raise KeyError(
-                    f"component {index} has no amount leaf while resolving {path!r}"
-                )
-            cur = component[1]
-            continue
         parsed = _parse_path_segment(raw_seg)
         if parsed is None:
             raise KeyError(f"malformed path segment {raw_seg!r} in {path!r}")

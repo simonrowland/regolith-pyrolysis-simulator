@@ -14843,11 +14843,10 @@ def test_initial_composition_leaf_fidelity_pin_rejects_mutated_value():
     )
     assert shape_errors == []
     assert vle.check_fidelity_sample_matches(doc, sample) == []
-    with pytest.raises(KeyError):
-        vle.resolve_field_path(
-            {"values": {"components": [["SiO2", "66.05"]]}},
-            "values.components[0][1]",
-        )
+    assert vle.resolve_field_path(
+        {"values": {"components": [["SiO2", "66.05"]]}},
+        "values.components[0][1]",
+    ) == "66.05"
 
     mutated = copy.deepcopy(doc)
     mutated["experiments"][0]["sample"]["initial_composition"]["state"][
