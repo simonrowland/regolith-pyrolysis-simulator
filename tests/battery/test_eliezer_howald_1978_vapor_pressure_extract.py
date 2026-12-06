@@ -1031,6 +1031,7 @@ _FIGURE1_COMPOSITION_REFUSALS = frozenset(
         "forbidden_species",
         "internal_analytical_invalid_composition",
         "imcc_component_outside_domain",
+        "KO0.5",
     }
 )
 
@@ -1081,6 +1082,21 @@ def _conflict_located_furnace_atmosphere(document):
             row["values"]["atmosphere_as_printed"] = "helium"
 
 
+def _agree_unknown_furnace_atmosphere(document):
+    for row in _figure1_context_rows(document):
+        observation_id = row.get("observation_id")
+        if observation_id == "eliezer_howald_1978_vapor_pressure_method_context":
+            row["values"]["atmosphere_as_printed"] = "not reported"
+        if observation_id == "eliezer_howald_1978_figure1_context":
+            row["values"]["common_conditions"]["atmosphere_as_printed"] = "not reported"
+
+
+def _casefold_variant_furnace_atmosphere(document):
+    for row in _figure1_context_rows(document):
+        if row.get("observation_id") == "eliezer_howald_1978_vapor_pressure_method_context":
+            row["values"]["atmosphere_as_printed"] = "Argon"
+
+
 def _erase_furnace_atmosphere(document):
     for row in _figure1_context_rows(document):
         values = row.get("values")
@@ -1098,10 +1114,15 @@ def _assert_printed_figure1_identity(row):
     assert set(amounts) == {"KO0.5", "SiO2"}
     assert amounts["KO0.5"] == Decimal("0.1444")
     assert amounts["SiO2"] == Decimal("0.8556")
+    assert composition.basis == "printed_mole_fraction"
+    assert composition.amount_basis.value == "mole_fraction"
     basis = score_module._eliezer_figure1_engine_basis(composition)
     projected = dict(basis.components)
     assert projected["K2O"] == Decimal("0.0722")
     assert projected["SiO2"] == Decimal("0.8556")
+    assert basis.basis == "oxide_formula_unit_moles"
+    assert basis.amount_basis.value == "mol_inventory"
+    assert sum(projected.values()) == Decimal("0.9278")
 
 
 def _assert_located_argon(context, rows):
@@ -1147,11 +1168,55 @@ def _assert_figure1_production_outcomes(context):
             detail = residual.refusal.detail if residual.refusal is not None else {}
             reason = None if not detail else detail.get("reason")
             assert reason not in _FIGURE1_COMPOSITION_REFUSALS, (engine, reason)
+            # Unavailable detail text differs by install. A called cell that
+            # names the printed KO0.5 key is still a composition refusal.
+            if (
+                residual.refusal is None
+                or residual.refusal.reason is not RefusalReason.ATTEMPTED_UNAVAILABLE
+            ):
+                composition_text = " ".join(
+                    str(detail.get(key) or "")
+                    for key in ("reason", "refusal_reason", "engine_reason")
+                )
+                assert not any(
+                    token in composition_text
+                    for token in _FIGURE1_COMPOSITION_REFUSALS
+                ), (engine, composition_text)
             if residual.numeric is not None:
                 assert any(
                     "route=intrinsic_melt_fO2; borrowed" in notice.reason
                     for notice in residual.notices
                 ), engine
+                source = context.observations[residual.reference]
+                phase_record = (source.provenance or {}).get(
+                    "measured_condensed_form"
+                )
+                phase_reason = (
+                    None
+                    if not isinstance(phase_record, dict)
+                    else (phase_record.get("state") or {}).get("reason")
+                )
+                phase_notices = [
+                    notice.reason
+                    for notice in residual.notices
+                    if score_module.SAMPLE_PHASE_BULK_AS_LIQUID in notice.reason
+                    or score_module.SAMPLE_PHASE_BRANCH_UNSETTLED in notice.reason
+                ]
+                # The caveat owner speaks only for single-liquid engines.
+                # AlphaMELTS resolves a liquid from the bulk, so its residual
+                # does not carry this notice. The marker stays on the row.
+                if engine in score_module.SINGLE_LIQUID_ENGINES:
+                    if phase_reason is None:
+                        assert phase_notices == [], residual.reference
+                    else:
+                        assert phase_reason in phase_notices, residual.reference
+                        assert any(
+                            notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+                            and notice.reason == phase_reason
+                            for notice in residual.notices
+                        ), residual.reference
+                else:
+                    assert phase_notices == [], (engine, residual.reference)
             signature = (
                 str(residual.status.value),
                 None if residual.refusal is None else residual.refusal.reason.value,
@@ -1159,22 +1224,60 @@ def _assert_figure1_production_outcomes(context):
                 residual.numeric is not None,
             )
             buckets[signature] = buckets.get(signature, 0) + 1
+        if engine is Engine.ALPHAMELTS:
+            _assert_alphamelts_figure1_census(figure)
     return census
 
 
 # status, refusal reason, detail reason, numeric present. Count is all 11 rows.
-# internal-analytical and openimcc produce flagged numeric mismatches.
-# AlphaMELTS on this seat is not installed, so the cell is unavailable.
-# An installed AlphaMELTS build is pressure-dependent: unknown total pressure
-# stays identity_unknown, and a numeric row is the same flagged mismatch.
+# internal-analytical and openimcc produce flagged numeric mismatches on
+# every install. The total-pressure assumption is already on the prediction,
+# so an installed AlphaMELTS row is that same flagged mismatch. A missing
+# build is attempted_unavailable; the typed token is refusal_reason on a
+# cell failure and reason when the handle never opens.
 _FIGURE1_FLAGGED_NUMERIC_CENSUS = {
     ("mismatch", None, None, True): 11,
 }
-_FIGURE1_ALPHAMELTS_CENSUS = (
-    {("refused", "attempted_unavailable", "unavailable", False): 11},
-    {("refused", "identity_unknown", None, False): 11},
-    _FIGURE1_FLAGGED_NUMERIC_CENSUS,
-)
+
+
+def _alphamelts_capability_token(detail):
+    """Cell-failure token, or the open-time unavailable reason."""
+
+    if not detail:
+        return None
+    cell_token = detail.get("refusal_reason")
+    if cell_token not in (None, ""):
+        return str(cell_token)
+    open_token = detail.get("reason")
+    if open_token not in (None, ""):
+        return str(open_token)
+    return None
+
+
+def _assert_alphamelts_figure1_census(residuals):
+    """Installed AlphaMELTS is numeric. Unavailable must name that token."""
+
+    assert len(residuals) == 11
+    if all(
+        residual.numeric is not None
+        and residual.refusal is None
+        and str(residual.status.value) == "mismatch"
+        for residual in residuals
+    ):
+        return
+    assert all(
+        residual.numeric is None
+        and residual.refusal is not None
+        and residual.refusal.reason is RefusalReason.ATTEMPTED_UNAVAILABLE
+        and _alphamelts_capability_token(residual.refusal.detail) == "unavailable"
+        for residual in residuals
+    ), [
+        (
+            None if residual.refusal is None else residual.refusal.reason.value,
+            None if residual.refusal is None else dict(residual.refusal.detail),
+        )
+        for residual in residuals
+    ]
 
 
 @pytest.mark.xdist_group("eliezer_figure1_scoring")
@@ -1186,7 +1289,6 @@ def test_eliezer_figure1_load_score_context_scores_real_engines(tmp_path):
     census = _assert_figure1_production_outcomes(context)
     assert census["internal-analytical"] == _FIGURE1_FLAGGED_NUMERIC_CENSUS
     assert census["openimcc"] == _FIGURE1_FLAGGED_NUMERIC_CENSUS
-    assert census["alphamelts"] in _FIGURE1_ALPHAMELTS_CENSUS
 
 
 @pytest.mark.xdist_group("eliezer_figure1_scoring")
@@ -1236,7 +1338,7 @@ def test_eliezer_figure1_atmosphere_metadata_loads_with_named_default(tmp_path):
         conflicted_rows[0].experiment_id
     ].pressure_environment.sweep_gas
     assert conflict_sweep.state.value.species == "argon"
-    assert conflict_sweep.locator.paragraph == _FIGURE1_ARGON_PARAGRAPH
+    assert conflict_sweep.locator is None
     assert any(
         notice.reason
         == (
@@ -1258,6 +1360,7 @@ def test_eliezer_figure1_atmosphere_metadata_loads_with_named_default(tmp_path):
     assert unknown_sweep.state.value.species == (
         score_module._ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE
     )
+    assert unknown_sweep.locator is None
     assert any(
         notice.reason
         == (
@@ -1266,3 +1369,101 @@ def test_eliezer_figure1_atmosphere_metadata_loads_with_named_default(tmp_path):
         )
         for notice in unknown_rows[0].notices
     )
+
+    agreed_unknown = score_module.load_score_context(
+        _figure1_production_tree(
+            tmp_path / "not-reported", _agree_unknown_furnace_atmosphere
+        ),
+        sources=(SID,),
+    )
+    agreed_rows = _scored_figure1_points(agreed_unknown)
+    assert len(agreed_rows) == 11
+    agreed_sweep = agreed_unknown.experiments[
+        agreed_rows[0].experiment_id
+    ].pressure_environment.sweep_gas
+    assert agreed_sweep.state.value.species == "argon"
+    assert agreed_sweep.state.value.species != "not reported"
+    assert agreed_sweep.locator is None
+    assert any(
+        notice.reason
+        == (
+            "d-460 stated default: furnace atmosphere metadata unknown; "
+            "default=argon"
+        )
+        for notice in agreed_rows[0].notices
+    )
+
+    cased = score_module.load_score_context(
+        _figure1_production_tree(
+            tmp_path / "cased", _casefold_variant_furnace_atmosphere
+        ),
+        sources=(SID,),
+    )
+    cased_rows = _scored_figure1_points(cased)
+    assert len(cased_rows) == 11
+    _assert_located_argon(cased, cased_rows)
+
+
+# Folio 1022: the homogeneous liquid is the hottest 111 K. Point 06 sits
+# inside the ±0.04 axis tolerance of that edge. Colder open circles are
+# the tridymite-saturated branch. The printed bulk stays the input.
+_FIGURE1_HOMOGENEOUS_POINTS = frozenset(
+    {
+        "eliezer_howald_1978_figure1_point01_context",
+        "eliezer_howald_1978_figure1_point02_context",
+        "eliezer_howald_1978_figure1_point03_context",
+    }
+)
+_FIGURE1_UNSETTLED_POINTS = frozenset(
+    {"eliezer_howald_1978_figure1_point06_context"}
+)
+
+
+@pytest.mark.xdist_group("eliezer_figure1_scoring")
+def test_eliezer_figure1_phase_branch_notice(tmp_path):
+    context = score_module.load_score_context(
+        _figure1_production_tree(tmp_path),
+        sources=(SID,),
+    )
+    rows = _scored_figure1_points(context)
+    assert len(rows) == 11
+    seen = set()
+    for row in rows:
+        raw_id = row.provenance["source_context_id"]
+        seen.add(raw_id)
+        record = (row.provenance or {}).get("measured_condensed_form")
+        notice = score_module.liquid_model_subsolidus_sample_notice(
+            row.identity,
+            engine=Engine.INTERNAL_ANALYTICAL,
+            experiment=context.experiments[row.experiment_id],
+            measured_condensed_form=record,
+            origin=row.observation_id,
+        )
+        if raw_id in _FIGURE1_HOMOGENEOUS_POINTS:
+            assert record is None, raw_id
+            assert notice is None, raw_id
+            continue
+        assert isinstance(record, dict), raw_id
+        assert record["locator"]["published_page"] == 1022
+        assert record["locator"]["section"] == "Results and Discussion"
+        assert notice is not None, raw_id
+        assert notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+        assert notice.origin == row.observation_id
+        if raw_id in _FIGURE1_UNSETTLED_POINTS:
+            assert notice.reason.startswith(
+                score_module.SAMPLE_PHASE_BRANCH_UNSETTLED
+            ), raw_id
+        else:
+            assert notice.reason.startswith(
+                score_module.SAMPLE_PHASE_BULK_AS_LIQUID
+            ), raw_id
+        assert notice.reason == record["state"]["reason"]
+    assert seen == _FIGURE1_HOMOGENEOUS_POINTS | _FIGURE1_UNSETTLED_POINTS | {
+        "eliezer_howald_1978_figure1_point07_context",
+        "eliezer_howald_1978_figure1_point08_context",
+        "eliezer_howald_1978_figure1_point09_context",
+        "eliezer_howald_1978_figure1_point10_context",
+        "eliezer_howald_1978_figure1_point11_context",
+        "eliezer_howald_1978_figure1_point12_context",
+        "eliezer_howald_1978_figure1_point13_context",
+    }
