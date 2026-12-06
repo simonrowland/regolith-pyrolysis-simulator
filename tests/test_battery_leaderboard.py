@@ -5,6 +5,7 @@ import json
 import tarfile
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 import pytest
 
 import simulator.battery.leaderboard as leaderboard_module
@@ -260,6 +261,199 @@ def test_main_keeps_public_non_panel_row_in_plain_and_tgz_ledgers(
     archive_result = json.loads(archive_output.read_text(encoding="utf-8"))
     assert plain_result["total"] == 1
     assert archive_result["total"] == 1
+
+
+def test_archive_without_comparison_member_ignores_workspace_sidecar(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from simulator.battery import migrate, reality_panel
+
+    public_source = "synthetic-public-source"
+    independent_source = "synthetic-independent-source"
+    public_id = "synthetic-public-observation"
+    independent_id = "synthetic-independent-observation"
+    catalog = {
+        public_id: SimpleNamespace(
+            source_id=public_source,
+            observation_id=public_id,
+            experiment_id="synthetic-public-work::experiment::one",
+            locator=None,
+            provenance=None,
+        ),
+        independent_id: SimpleNamespace(
+            source_id=independent_source,
+            observation_id=independent_id,
+            experiment_id="synthetic-independent-work::experiment::one",
+            locator=None,
+            provenance=None,
+        ),
+    }
+    root = tmp_path / "repository"
+    battery = root / "data" / "battery"
+    battery.mkdir(parents=True)
+    workspace_sidecar = battery / "compilation-comparisons.jsonl"
+    workspace_sidecar.write_text(
+        json.dumps(
+            {
+                "reference_id": independent_id,
+                "comparison_key": public_id,
+                "comparison_channel": "nasa9_fit:synthetic-engine",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(leaderboard_module, "ROOT", root)
+    monkeypatch.setattr(
+        leaderboard_module,
+        "load_config_bundle",
+        lambda _root: SimpleNamespace(feedstocks={}),
+    )
+    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                public_source, "diagnosis-exposed", "synthetic fixture"
+            ),
+            reality_panel.RealityPanelSource(
+                independent_source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel, "_independent_identity_registry", lambda: frozenset()
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "_load_reality_panel_observation_index",
+        lambda _root: (catalog, reality_panel._observation_source_index(catalog)),
+    )
+
+    row = _residual(public_id, source=public_source)
+    row["comparison_key"] = public_id
+    archive = tmp_path / "workspace-link.tgz"
+    _write_archive(archive, [row])
+
+    def public_ids() -> tuple[str, ...]:
+        output = tmp_path / "leaderboard.json"
+        assert leaderboard_module.main(
+            [
+                "--archive",
+                str(archive),
+                "--feedstock",
+                "all",
+                "--format",
+                "json",
+                "--out",
+                str(output),
+            ]
+        ) == 0
+        result = json.loads(output.read_text(encoding="utf-8"))
+        return tuple(row["observation_id"] for row in result["rows"])
+
+    with_workspace_sidecar = public_ids()
+    workspace_sidecar.unlink()
+    without_workspace_sidecar = public_ids()
+    assert with_workspace_sidecar == without_workspace_sidecar == (public_id,)
+
+
+def test_main_keeps_production_store_public_non_panel_row_without_resolver_stub(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from simulator.battery import migrate, reality_panel
+    from tests.battery import factories as F
+
+    root = tmp_path / "repository"
+    public_source = "synthetic-public-non-panel-source"
+    independent_source = "synthetic-independent-panel-source"
+    public_work = F.work("synthetic-public-work")
+    independent_work = F.work("synthetic-independent-work")
+    public_experiment = F.tabulation_experiment(
+        "synthetic-public-work::experiment::one", public_work.work_id
+    )
+    independent_experiment = F.tabulation_experiment(
+        "synthetic-independent-work::experiment::one", independent_work.work_id
+    )
+    public_id = "synthetic-public-non-panel-observation"
+    independent_id = "synthetic-independent-panel-observation"
+    public_observation = F.observation(
+        public_id,
+        public_experiment.experiment_id,
+        F.psat_identity("Na"),
+        Decimal("1"),
+        source_id=public_source,
+    )
+    independent_observation = F.observation(
+        independent_id,
+        independent_experiment.experiment_id,
+        F.psat_identity("Na"),
+        Decimal("2"),
+        source_id=independent_source,
+    )
+    result = migrate.MigrationResult(
+        works={
+            public_work.work_id: public_work,
+            independent_work.work_id: independent_work,
+        },
+        experiments={
+            public_experiment.experiment_id: public_experiment,
+            independent_experiment.experiment_id: independent_experiment,
+        },
+        observations={
+            public_id: public_observation,
+            independent_id: independent_observation,
+        },
+        experiments_by_work={
+            public_work.work_id: [public_experiment.experiment_id],
+            independent_work.work_id: [independent_experiment.experiment_id],
+        },
+        observations_by_source={
+            public_source: [public_id],
+            independent_source: [independent_id],
+        },
+    )
+    migrate.write_outputs(result, root)
+    monkeypatch.setattr(migrate, "REPO_ROOT", root)
+    monkeypatch.setattr(leaderboard_module, "ROOT", root)
+    monkeypatch.setattr(
+        leaderboard_module,
+        "load_config_bundle",
+        lambda _root: SimpleNamespace(feedstocks={}),
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                independent_source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    row = _residual(public_id, source=public_source)
+    row["candidate_observation"]["experiment_id"] = public_experiment.experiment_id
+    plain = tmp_path / "production-store-residuals.jsonl"
+    plain.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    archive = tmp_path / "production-store-residuals.tgz"
+    _write_archive(archive, [row])
+
+    outputs = (tmp_path / "plain.json", tmp_path / "archive.json")
+    for ledger, output in zip((plain, archive), outputs):
+        assert leaderboard_module.main(
+            [
+                "--archive",
+                str(ledger),
+                "--feedstock",
+                "all",
+                "--format",
+                "json",
+                "--out",
+                str(output),
+            ]
+        ) == 0
+        result = json.loads(output.read_text(encoding="utf-8"))
+        assert result["total"] == 1
 
 
 def test_explicit_temperature_bounds_and_flag_spelling(

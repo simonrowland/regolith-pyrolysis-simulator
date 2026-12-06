@@ -154,11 +154,7 @@ def pin_to_plain(record: PinBandRecord) -> dict[str, Any]:
 def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
     """Return the identity and parsed reference for one pin key or record."""
 
-    from simulator.battery.score import _residual_key_parts
-    from simulator.battery.stable_ids import (
-        _identity_interpretations,
-        temperature_identity_parts,
-    )
+    from simulator.battery.stable_ids import _identity_interpretations
 
     keys = (
         (record,)
@@ -175,17 +171,6 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
         for identity in interpreted:
             if identity and identity not in identities:
                 identities.append(identity)
-        parsed = _residual_key_parts(key)
-        if parsed is None:
-            continue
-        reference = parsed[1] if _pin_comparison_key(key) is not None else parsed[0]
-        if reference and reference not in identities:
-            identities.append(reference)
-        temperature_parts = temperature_identity_parts(reference)
-        if temperature_parts is not None:
-            record_reference = temperature_parts[0]
-            if record_reference and record_reference not in identities:
-                identities.append(record_reference)
     return tuple(identities)
 
 

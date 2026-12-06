@@ -1983,6 +1983,75 @@ def test_engine_candidate_id_resolves_only_through_catalog_provenance(
     assert resolver.source_id(candidate_only_row) == independent_source
 
 
+def test_candidate_identity_does_not_poison_reference_classification(
+    monkeypatch,
+) -> None:
+    from simulator.battery import reality_panel
+
+    public_source = "synthetic-public-source"
+    independent_source = "synthetic-independent-source"
+    public_id = "synthetic-public-reference"
+    independent_id = "synthetic-independent-reference"
+    catalog = {
+        public_id: SimpleNamespace(
+            source_id=public_source,
+            observation_id=public_id,
+            experiment_id="synthetic-public-work::experiment::one",
+            locator=None,
+            provenance=None,
+        ),
+        independent_id: SimpleNamespace(
+            source_id=independent_source,
+            observation_id=independent_id,
+            experiment_id="synthetic-independent-work::experiment::one",
+            locator=None,
+            provenance=None,
+        ),
+    }
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                independent_source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel, "_independent_identity_registry", lambda: frozenset()
+    )
+    resolver = _build_identity_resolver(
+        catalog, identity_index=_observation_source_index(catalog)
+    )
+    monkeypatch.setattr(
+        leaderboard_module,
+        "_default_panel_identity_resolver",
+        lambda **_kwargs: resolver,
+    )
+
+    public_row = _row(public_source, public_id)
+    public_row["candidate"] = "engine:synthetic-engine:absent-candidate"
+    public_rows, withheld_rows = partition_panel_rows(
+        (public_row,), resolver=resolver, catalog=catalog
+    )
+    assert resolver.source_class(public_row) == "public"
+    assert public_rows == (public_row,)
+    assert withheld_rows == ()
+    result = leaderboard((public_row,), feedstock="all", catalog=catalog)
+    assert result["total"] == 1
+
+    held_out_row = {
+        "reference": independent_id,
+        "candidate": f"engine:synthetic-engine:{public_id}",
+    }
+    public_rows, withheld_rows = partition_panel_rows(
+        (held_out_row,), resolver=resolver, catalog=catalog
+    )
+    assert resolver.source_class(held_out_row) == "held-out"
+    assert public_rows == ()
+    assert withheld_rows == (held_out_row,)
+
+
 def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     tmp_path: Path, monkeypatch, capsys
 ) -> None:
@@ -3024,6 +3093,36 @@ def test_no_catalog_writer_resolves_legacy_wrapper_through_stable_ids(
     assert len(public_rows) == 1
 
 
+def test_legacy_temperature_qualified_key_resolves_qualified_catalog_identity() -> None:
+    from simulator.battery.stable_ids import _identity_interpretations
+
+    source_id = "synthetic-public-source"
+    record_id = "synthetic-record"
+    qualified_id = f"{source_id}::{record_id}"
+    legacy_key = (
+        f"{source_id}::{record_id}:T=1800::"
+        f"{Engine.INTERNAL_ANALYTICAL.value}::delta_fG"
+    )
+    observation = SimpleNamespace(
+        source_id=source_id,
+        observation_id=qualified_id,
+        experiment_id="synthetic-public-work::experiment::one",
+        locator=None,
+        provenance=None,
+    )
+    catalog = {qualified_id: observation}
+    resolver = _build_identity_resolver(
+        catalog,
+        identity_index=_observation_source_index(catalog),
+        registry_check=False,
+    )
+    row = {"reference": legacy_key}
+
+    assert qualified_id in _identity_interpretations(legacy_key)
+    assert resolver.source_class(row) == "public"
+    assert resolver.source_ids(row) == (source_id,)
+
+
 def test_fresh_score_entrypoint_classifies_reference_from_full_store_catalog(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -3722,7 +3821,7 @@ def test_held_out_temperature_pin_checks_residual_head_after_public_locator(
     from simulator.battery.score_report import _pin_failure_report_lines
 
     held_out_source = "synthetic-independent-source"
-    held_out_head = f"{held_out_source}::synthetic-record::T=1900"
+    held_out_head = f"{held_out_source}::synthetic-record:T=1900"
     public_source = "synthetic-public-source"
     public_id = "synthetic-public-observation"
     observations = {
@@ -3743,13 +3842,16 @@ def test_held_out_temperature_pin_checks_residual_head_after_public_locator(
             ),
         ),
     )
+    registry = frozenset({held_out_head})
+    assert held_out_source not in registry
     monkeypatch.setattr(
-        reality_panel,
-        "_independent_identity_registry",
-        lambda: frozenset({held_out_head}),
+        reality_panel, "_independent_identity_registry", lambda: registry
     )
     pin = PinBandRecord(
-        key=f"{held_out_head}::p_sat::vapour::internal-analytical",
+        key=(
+            f"{held_out_source}::synthetic-record:T=1900::"
+            f"{Engine.INTERNAL_ANALYTICAL.value}::p_sat"
+        ),
         expected_outcome=ResidualStatus.MATCH.value,
         evidence="synthetic held-out residual head",
         centre=Decimal("0.25"),
@@ -5922,20 +6024,30 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     assert load_reality_panel_report(sidecar_path) is None
 
 
-def test_synthetic_pin_catalog_excludes_independent_pin_from_both_scorer_paths(
-    tmp_path: Path, monkeypatch, capsys, fresh_default_panel_identity_resolver
+def _assert_pin_catalog_excludes_independent_pin_from_both_scorer_paths(
+    tmp_path: Path,
+    monkeypatch,
+    capsys,
+    fresh_default_panel_identity_resolver,
+    *,
+    source: str,
+    registry_aliases: frozenset[str] | None = None,
 ) -> None:
     from simulator.battery import reality_panel
-    source = "synthetic-independent-source"
+
     hidden_key = "synthetic-independent-pin-key"
-    hidden_alias = "synthetic-independent-pin-alias"
-    hidden_short_key = "synthetic-independent-short-pin-key"
-    public_key = "synthetic-public-observation"
-    monkeypatch.setattr(
-        reality_panel,
-        "_independent_identity_registry",
-        lambda: frozenset({source, hidden_key, hidden_alias, hidden_short_key}),
+    hidden_alias = (
+        f"{source}::SYNTHETIC_HELDOUT_PIN_SENTINEL::"
+        "p_sat::vapour::internal-analytical"
     )
+    hidden_short_key = source
+    public_key = "synthetic-public-observation"
+    if registry_aliases is not None:
+        monkeypatch.setattr(
+            reality_panel,
+            "_independent_identity_registry",
+            lambda: registry_aliases,
+        )
     hidden_centre = "901.25"
     hidden_band = "0.007"
     hidden_short_centre = "902.5"
@@ -6091,6 +6203,43 @@ def test_synthetic_pin_catalog_excludes_independent_pin_from_both_scorer_paths(
             hidden_short_band,
         ):
             assert sentinel not in output
+
+
+def test_real_pin_catalog_excludes_held_out_pin_from_both_scorer_paths(
+    tmp_path: Path, monkeypatch, capsys, fresh_default_panel_identity_resolver
+) -> None:
+    from simulator.battery.reality_panel import _independent_identity_registry
+
+    source = _REAL_PANEL_SOURCE
+    assert source in _independent_identity_registry()
+    _assert_pin_catalog_excludes_independent_pin_from_both_scorer_paths(
+        tmp_path,
+        monkeypatch,
+        capsys,
+        fresh_default_panel_identity_resolver,
+        source=source,
+    )
+
+
+def test_synthetic_pin_catalog_excludes_independent_pin_from_both_scorer_paths(
+    tmp_path: Path, monkeypatch, capsys, fresh_default_panel_identity_resolver
+) -> None:
+    source = "synthetic-independent-source"
+    _assert_pin_catalog_excludes_independent_pin_from_both_scorer_paths(
+        tmp_path,
+        monkeypatch,
+        capsys,
+        fresh_default_panel_identity_resolver,
+        source=source,
+        registry_aliases=frozenset(
+            {
+                source,
+                "synthetic-independent-pin-key",
+                f"{source}::SYNTHETIC_HELDOUT_PIN_SENTINEL::"
+                "p_sat::vapour::internal-analytical",
+            }
+        ),
+    )
 
 
 def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
@@ -6762,6 +6911,153 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
         rendered = output if isinstance(output, str) else json.dumps(output, default=str, sort_keys=True)
         for sentinel in sentinels:
             assert sentinel not in rendered
+
+
+def test_archive_resolver_reloads_catalog_and_registry_after_store_replacement(
+    tmp_path: Path,
+    monkeypatch,
+    fresh_default_panel_identity_resolver,
+) -> None:
+    from simulator.battery import compilation_tier, migrate, reality_panel
+
+    root = tmp_path / "repository"
+    store_input = root / "synthetic-observation-store.yaml"
+    store_input.parent.mkdir(parents=True)
+    store_input.write_text("original", encoding="utf-8")
+    alias_path = root / "data" / "literature" / "works" / "ALIASES.yaml"
+    alias_path.parent.mkdir(parents=True)
+    alias_path.write_text("disabled", encoding="utf-8")
+    independent_source = "synthetic-independent-source"
+    public_source = "synthetic-public-source"
+    registry_anchor = "synthetic-independent-registry-anchor"
+    work_id = "synthetic-independent-work"
+    row_alias = "synthetic-registry-only-alias"
+    added_catalog_identity = "synthetic-new-public-catalog-identity"
+    calls = 0
+    resolvers = []
+
+    def observation(source_id: str, identity: str) -> SimpleNamespace:
+        work_reference = work_id if source_id == independent_source else source_id
+        return SimpleNamespace(
+            source_id=source_id,
+            observation_id=identity,
+            experiment_id=f"{work_reference}::experiment::synthetic",
+            locator=None,
+            provenance=None,
+        )
+
+    def load_observations(_root, tokens):
+        nonlocal calls
+        calls += 1
+        catalog = {
+            registry_anchor: observation(
+                independent_source,
+                registry_anchor,
+            ),
+        }
+        if store_input.read_text(encoding="utf-8") == "replacement":
+            catalog[added_catalog_identity] = observation(
+                public_source, added_catalog_identity
+            )
+        if tokens is None:
+            return catalog
+        return {
+            identity: item
+            for identity, item in catalog.items()
+            if any(token in item.source_id.casefold() for token in tokens)
+        }
+
+    monkeypatch.setattr(leaderboard_module, "ROOT", root)
+    monkeypatch.setattr(
+        leaderboard_module,
+        "load_config_bundle",
+        lambda _root: SimpleNamespace(feedstocks={}),
+    )
+    monkeypatch.setattr(migrate, "REPO_ROOT", root)
+    monkeypatch.setattr(migrate, "iter_observation_store_paths", lambda _path: [store_input])
+
+    def load_aliases():
+        if alias_path.read_text(encoding="utf-8") == "enabled":
+            return {row_alias: work_id}
+        return {}
+
+    monkeypatch.setattr(migrate, "load_aliases", load_aliases)
+    monkeypatch.setattr(migrate, "_load_migrated_observations", load_observations)
+    monkeypatch.setattr(
+        compilation_tier, "_load_battery_compilation_comparisons", lambda _root: ()
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                independent_source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+
+    original_resolver = leaderboard_module._default_panel_identity_resolver
+
+    def capture_resolver(**kwargs):
+        resolver = original_resolver(**kwargs)
+        resolvers.append(resolver)
+        return resolver
+
+    monkeypatch.setattr(
+        leaderboard_module, "_default_panel_identity_resolver", capture_resolver
+    )
+    row = {
+        "reference": row_alias,
+        "status": "refused",
+        "rail": "synthetic-rail",
+        "candidate_request": {"engine": "synthetic-engine"},
+        "refusal": {"reason": "synthetic-refusal"},
+    }
+    ledger = tmp_path / "archive-residuals.jsonl"
+    ledger.write_text(
+        json.dumps({"kind": "battery_store_stamp", "revision": "fixture"})
+        + "\n"
+        + json.dumps(row)
+        + "\n",
+        encoding="utf-8",
+    )
+    comparisons = tmp_path / "compilation-comparisons.jsonl"
+    comparisons.write_text("", encoding="utf-8")
+    archive = tmp_path / "archive.tgz"
+    with tarfile.open(archive, "w:gz") as bundle:
+        bundle.add(ledger, arcname="data/battery/residuals.jsonl")
+        bundle.add(
+            comparisons,
+            arcname="data/battery/compilation-comparisons.jsonl",
+        )
+
+    def report() -> dict[str, object]:
+        output = tmp_path / "leaderboard.json"
+        assert main(
+            [
+                "--archive",
+                str(archive),
+                "--feedstock",
+                "all",
+                "--format",
+                "json",
+                "--out",
+                str(output),
+            ]
+        ) == 0
+        return json.loads(output.read_text(encoding="utf-8"))
+
+    first = report()
+    assert first["filters"]["refused_count"] == 1
+    store_input.write_text("replacement", encoding="utf-8")
+    second = report()
+    assert second["filters"]["refused_count"] == 1
+    assert added_catalog_identity in resolvers[-1].observations
+    alias_path.write_text("enabled", encoding="utf-8")
+    third = report()
+    assert third["filters"]["refused_count"] == 0
+    assert row_alias in resolvers[-1].independent_identities
+    assert calls == 6
 
 
 def test_default_panel_resolver_reuses_the_comparison_bundle(

@@ -39,6 +39,7 @@ from simulator.battery.reality_panel import (
     _build_identity_resolver,
     _observation_source_index,
     _reality_panel_sidecar_path,
+    _reality_panel_identity_input_signature,
     _row_identifier_values,
     decide_reality_panel,
     load_reality_panel_report_for_rows,
@@ -57,7 +58,7 @@ def _default_panel_identity_resolver(
     if catalog is None and comparison_rows is None:
         return _cached_default_panel_identity_resolver(
             ROOT,
-            _default_panel_identity_input_signature(ROOT),
+            _reality_panel_identity_input_signature(ROOT),
         )
     return _build_default_panel_identity_resolver(
         root=ROOT,
@@ -66,55 +67,11 @@ def _default_panel_identity_resolver(
     )
 
 
-def _default_panel_identity_input_signature(
-    root: Path,
-) -> tuple[tuple[str, int | None, int | None], ...]:
-    """Identify the store and sidecars that determine the default resolver."""
-
-    from simulator.battery.migrate import iter_observation_store_paths
-
-    literature = root / "data" / "literature"
-    paths = [
-        path
-        for directory in (
-            literature / "extracts-v2",
-            literature / "observations-v2",
-        )
-        for path in iter_observation_store_paths(directory)
-    ]
-    paths.extend(
-        (
-            literature / "works" / "ALIASES.yaml",
-            root / "data" / "battery" / "compilation-comparisons.jsonl",
-            root / "data" / "battery" / "panels" / "reality-panel-v1.yaml",
-        )
-    )
-    signature: list[tuple[str, int | None, int | None]] = []
-    for path in sorted(set(paths), key=str):
-        try:
-            stat = path.stat()
-        except FileNotFoundError:
-            signature.append((str(path), None, None))
-        else:
-            signature.append((str(path), stat.st_size, stat.st_mtime_ns))
-    return tuple(signature)
-
-
 @lru_cache(maxsize=2)
 def _cached_default_panel_identity_resolver(
     root: Path,
     input_signature: tuple[tuple[str, int | None, int | None], ...],
 ) -> _RealityPanelIdentityResolver:
-    from simulator.battery import reality_panel
-
-    # These subordinate caches hold data from the same files. The signature
-    # changes when any such input is replaced, so clear them before rebuilding.
-    clear_registry = getattr(
-        reality_panel._independent_identity_registry, "cache_clear", None
-    )
-    if clear_registry is not None:
-        clear_registry()
-    reality_panel._load_reality_panel_observation_index.cache_clear()
     return _build_default_panel_identity_resolver(root=root)
 
 
@@ -147,6 +104,12 @@ def _build_default_panel_identity_resolver(
 def _archive_comparison_rows(
     path: Path,
 ) -> tuple[dict[str, object], ...] | None:
+    """Return archive links, using an empty tuple when an archive has none.
+
+    ``None`` means the input is not an archive and may use the workspace
+    sidecar; ``()`` means this archive is self-contained without that member.
+    """
+
     from simulator.battery.compilation_tier import (
         _iter_compilation_comparisons_jsonl,
     )
@@ -158,7 +121,7 @@ def _archive_comparison_rows(
     ) as source:
         if source is not None:
             return tuple(_iter_compilation_comparisons_jsonl(source))
-    return None
+    return ()
 
 
 def _state_value(value: object) -> object | None:

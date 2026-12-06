@@ -502,16 +502,60 @@ def _observation_source_index(
     return _ObservationSourceIndex(normalized_index, exact_index)
 
 
-@lru_cache(maxsize=1)
+def _reality_panel_identity_input_signature(
+    root: Path,
+) -> tuple[tuple[str, int | None, int | None], ...]:
+    """Identify the store and sidecars read by the identity loaders."""
+
+    from simulator.battery.migrate import iter_observation_store_paths
+
+    literature = root / "data" / "literature"
+    paths = [
+        path
+        for directory in (
+            literature / "extracts-v2",
+            literature / "observations-v2",
+        )
+        for path in iter_observation_store_paths(directory)
+    ]
+    paths.extend(
+        (
+            literature / "works" / "ALIASES.yaml",
+            root / "data" / "battery" / "compilation-comparisons.jsonl",
+            root / "data" / "battery" / "panels" / "reality-panel-v1.yaml",
+        )
+    )
+    signature: list[tuple[str, int | None, int | None]] = []
+    for path in sorted(set(paths), key=str):
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            signature.append((str(path), None, None))
+        else:
+            signature.append((str(path), stat.st_size, stat.st_mtime_ns))
+    return tuple(signature)
+
+
 def _independent_identity_registry() -> frozenset[str]:
+    from simulator.battery.migrate import REPO_ROOT
+
+    return _cached_independent_identity_registry(
+        REPO_ROOT, _reality_panel_identity_input_signature(REPO_ROOT)
+    )
+
+
+@lru_cache(maxsize=2)
+def _cached_independent_identity_registry(
+    root: Path,
+    _input_signature: tuple[tuple[str, int | None, int | None], ...],
+) -> frozenset[str]:
     """Resolve and cache every committed identity that names an independent source."""
 
-    from simulator.battery.migrate import REPO_ROOT, load_aliases
+    from simulator.battery.migrate import load_aliases
     from simulator.battery.compilation_tier import (
         _load_battery_compilation_comparisons,
     )
 
-    root = REPO_ROOT
     panel_sources = load_reality_panel()
     independent_sources = {
         source.source_id
@@ -567,15 +611,32 @@ def _independent_identity_registry() -> frozenset[str]:
     return frozenset(identities)
 
 
-@lru_cache(maxsize=2)
 def _load_reality_panel_observation_index(
     root: Path,
     sources: tuple[str, ...] | None = None,
+) -> tuple[dict[str, Any], dict[str, tuple[str, ...]]]:
+    signature = _reality_panel_identity_input_signature(root)
+    return _cached_reality_panel_observation_index(root, sources, signature)
+
+
+@lru_cache(maxsize=2)
+def _cached_reality_panel_observation_index(
+    root: Path,
+    sources: tuple[str, ...] | None,
+    _input_signature: tuple[tuple[str, int | None, int | None], ...],
 ) -> tuple[dict[str, Any], dict[str, tuple[str, ...]]]:
     """Load and index one immutable catalog snapshot per process and selection."""
 
     observations = _load_reality_panel_observation_catalog(root, sources=sources)
     return observations, _observation_source_index(observations)
+
+
+_independent_identity_registry.cache_clear = (
+    _cached_independent_identity_registry.cache_clear
+)
+_load_reality_panel_observation_index.cache_clear = (
+    _cached_reality_panel_observation_index.cache_clear
+)
 
 
 @dataclass(frozen=True)
@@ -692,7 +753,6 @@ class _RealityPanelIdentityResolver:
             matched_row = None
         sources: list[str] = []
         unresolved = False
-        unresolved_candidate = False
         registered_held_out = False
         comparison_source_id = ""
         rows = (row,) if matched_row is None else (row, matched_row)
@@ -825,15 +885,11 @@ class _RealityPanelIdentityResolver:
                         # The sidecar key identifies the row when its
                         # producer's reference label is not a catalog identity.
                         continue
-                    if form == "candidate":
-                        unresolved_candidate = True
-                    else:
+                    if form != "candidate":
                         unresolved = True
                 for source_id in resolved_sources:
                     if source_id not in sources:
                         sources.append(source_id)
-        if unresolved_candidate:
-            unresolved = True
         independent_source = next(
             (
                 source_id
