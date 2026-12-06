@@ -28,12 +28,16 @@ from tests.test_optimizer_evalspec import _c2a_window_profile
 # 14.7388 m2 area). Those moves change ledger bytes. This pin is not a
 # with/without check of the fog flag; the history assertion below is.
 _LEDGER_DIGEST = {
-    "lunar_c2a_18h": "bb88aafd93b3022d1692d30004c8e087ff554a0ed347314b962fd4a014730f14",
+    # b-1342: the shared live O2 draw admits CrO2/CrO3 evaporation on O2
+    # credited during the hour; green's hour-start O2 gate suppressed it.
+    "lunar_c2a_18h": "53c2f571f4783ecc200ff00261c776f90bf81fb01b1585113e6f6ad57bf074aa",
     "mars_c2a_18h_declared_carbon": (
         "ac611224a755ad99d474794ccc36c5ef73ea47748e75d6e3affd574c15207d9c"
     ),
     "ci_c2a_18h": "4a46c2783fa6027b1a70d5c8283ce74c98e5c0e492f87d7221af1d87cedcd748",
-    "lunar_c0_24h": "4cc08d07f14f337cf710ebe4dce80dffa4f46ae9f68193fd0dd1d70b2ad74038",
+    # b-1342: shared live O2 uses in-hour headspace credits that green's
+    # hour-start O2 gate did not see for oxidative evaporation.
+    "lunar_c0_24h": "c68fef05d25836a35a1aa9968f2c9358e518c510318db81828185fa7381dd0fb",
 }
 
 
