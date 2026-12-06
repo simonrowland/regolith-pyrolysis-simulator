@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import io
 import json
 import tarfile
 from decimal import Decimal
@@ -72,7 +73,12 @@ def _residual(
     return row
 
 
-def _write_archive(path: Path, rows: list[dict[str, object]]) -> None:
+def _write_archive(
+    path: Path,
+    rows: list[dict[str, object]],
+    *,
+    comparison_rows: list[dict[str, object]] | None = None,
+) -> None:
     residuals = path.with_suffix(".jsonl")
     residuals.write_text(
         "".join(
@@ -86,6 +92,15 @@ def _write_archive(path: Path, rows: list[dict[str, object]]) -> None:
     )
     with tarfile.open(path, "w:gz") as archive:
         archive.add(residuals, arcname="data/battery/residuals.jsonl")
+        if comparison_rows is not None:
+            comparison_data = "".join(
+                json.dumps(row) + "\n" for row in comparison_rows
+            ).encode("utf-8")
+            member = tarfile.TarInfo(
+                "data/battery/compilation-comparisons.jsonl"
+            )
+            member.size = len(comparison_data)
+            archive.addfile(member, io.BytesIO(comparison_data))
 
 
 def test_definitional_exclusion_is_not_a_leaderboard_refusal() -> None:
@@ -759,7 +774,7 @@ def test_archive_run_report_and_versioned_json_markdown_and_csv(
         ),
     ]
     archive = tmp_path / "synthetic-battery.tgz"
-    _write_archive(archive, rows)
+    _write_archive(archive, rows, comparison_rows=[])
     _patch_archive_catalog(monkeypatch, rows)
     run_path = tmp_path / "hero-run.json"
     run_path.write_text(json.dumps(_hero_report()), encoding="utf-8")
@@ -834,6 +849,26 @@ def test_archive_run_report_and_versioned_json_markdown_and_csv(
         "worst_observation_ids",
     }
     assert payload["rows"][0]["hero_evaporated_mol"] == pytest.approx(2.0)
+    assert "notices" not in payload
+
+    plain_output = tmp_path / "plain-leaderboard.json"
+    assert leaderboard_module.main(
+        [
+            "--archive",
+            str(archive.with_suffix(".jsonl")),
+            "--run",
+            str(run_path),
+            "--engine",
+            "openimcc",
+            "--level",
+            "group",
+            "--format",
+            "json",
+            "--out",
+            str(plain_output),
+        ]
+    ) == 0
+    assert output.read_bytes() == plain_output.read_bytes()
 
     markdown_path = tmp_path / "leaderboard.md"
     assert leaderboard_module.main(
@@ -853,6 +888,25 @@ def test_archive_run_report_and_versioned_json_markdown_and_csv(
         ]
     ) == 0
     assert "Total ranked rows: 1" in markdown_path.read_text(encoding="utf-8")
+
+    plain_markdown_path = tmp_path / "plain-leaderboard.md"
+    assert leaderboard_module.main(
+        [
+            "--archive",
+            str(archive.with_suffix(".jsonl")),
+            "--run",
+            str(run_path),
+            "--engine",
+            "openimcc",
+            "--level",
+            "group",
+            "--format",
+            "md",
+            "--out",
+            str(plain_markdown_path),
+        ]
+    ) == 0
+    assert markdown_path.read_bytes() == plain_markdown_path.read_bytes()
 
     csv_path = tmp_path / "leaderboard.csv"
     assert leaderboard_module.main(

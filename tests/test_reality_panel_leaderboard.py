@@ -7452,6 +7452,12 @@ def test_archive_registry_ignores_workspace_comparison_member(
         )
     }
     monkeypatch.setattr(migrate, "REPO_ROOT", root)
+    monkeypatch.setattr(leaderboard_module, "ROOT", root)
+    monkeypatch.setattr(
+        leaderboard_module,
+        "load_config_bundle",
+        lambda _root: SimpleNamespace(feedstocks={}),
+    )
     monkeypatch.setattr(migrate, "load_aliases", lambda: {})
     monkeypatch.setattr(
         reality_panel,
@@ -7480,29 +7486,80 @@ def test_archive_registry_ignores_workspace_comparison_member(
         "candidate_request": {"engine": "synthetic-engine"},
     }
     archive = tmp_path / "archive-without-comparison-member.tgz"
-    with tarfile.open(archive, "w:gz"):
-        pass
-    archive_comparisons = leaderboard_module._archive_comparison_rows(archive)
-    assert archive_comparisons == ()
+    residuals = tmp_path / "residuals.jsonl"
+    residuals.write_text(
+        json.dumps({"kind": "battery_store_stamp", "revision": "synthetic"})
+        + "\n"
+        + json.dumps(row)
+        + "\n",
+        encoding="utf-8",
+    )
+    with tarfile.open(archive, "w:gz") as bundle:
+        bundle.add(residuals, arcname="data/battery/residuals.jsonl")
 
-    def classify() -> str:
-        resolver = _build_identity_resolver(
-            catalog,
-            comparison_rows=archive_comparisons,
-            identity_index=_observation_source_index(catalog),
-        )
-        _public, withheld = partition_panel_rows(
-            (row,), resolver=resolver, catalog=catalog
-        )
-        assert withheld == (row,)
-        return resolver.source_class(row)
+    original_builder = leaderboard_module._build_default_panel_identity_resolver
+    built_resolvers = []
 
-    with_workspace_sidecar = classify()
+    def build_resolver(**kwargs):
+        resolver = original_builder(**kwargs)
+        built_resolvers.append(resolver)
+        return resolver
+
+    monkeypatch.setattr(
+        leaderboard_module,
+        "_build_default_panel_identity_resolver",
+        build_resolver,
+    )
+    reality_panel._independent_identity_registry.cache_clear()
+    json_output = tmp_path / "archive-with-workspace-link.json"
+    assert leaderboard_module.main(
+        [
+            "--archive",
+            str(archive),
+            "--feedstock",
+            "all",
+            "--format",
+            "json",
+            "--out",
+            str(json_output),
+        ]
+    ) == 0
+    json_payload = json.loads(json_output.read_text(encoding="utf-8"))
+    assert built_resolvers[-1].source_class(row) == "unresolvable"
+    assert json_payload["notices"] == [
+        {
+            "kind": "archive_comparison_member_missing",
+            "reason": "archive_comparison_member_missing",
+            "assumption": (
+                "classified without comparison links; ids unresolvable "
+                "without them are withheld"
+            ),
+        }
+    ]
+    assert "synthetic-workspace-only-comparison-key" not in json.dumps(json_payload)
+    assert independent_id not in json.dumps(json_payload)
+
     sidecar.unlink()
     reality_panel._independent_identity_registry.cache_clear()
-    without_workspace_sidecar = classify()
-
-    assert with_workspace_sidecar == without_workspace_sidecar == "unresolvable"
+    markdown_output = tmp_path / "archive-without-workspace-link.md"
+    assert leaderboard_module.main(
+        [
+            "--archive",
+            str(archive),
+            "--feedstock",
+            "all",
+            "--format",
+            "md",
+            "--out",
+            str(markdown_output),
+        ]
+    ) == 0
+    assert built_resolvers[-1].source_class(row) == "unresolvable"
+    assert (
+        "Notice (archive_comparison_member_missing): classified without "
+        "comparison links; ids unresolvable without them are withheld."
+        in markdown_output.read_text(encoding="utf-8")
+    )
 
 
 def test_independent_registry_signature_tracks_loader_paths_when_roots_diverge(

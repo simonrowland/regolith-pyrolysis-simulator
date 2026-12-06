@@ -108,11 +108,11 @@ def _build_default_panel_identity_resolver(
 
 def _archive_comparison_rows(
     path: Path,
-) -> tuple[dict[str, object], ...] | None:
-    """Return archive links, using an empty tuple when an archive has none.
+) -> tuple[tuple[dict[str, object], ...], bool] | None:
+    """Return archive links and member presence; plain ledgers return ``None``.
 
-    ``None`` means the input is not an archive and may use the workspace
-    sidecar; ``()`` means this archive is self-contained without that member.
+    An empty row tuple with ``False`` means the archive lacks its comparison
+    member; an empty tuple with ``True`` means that member is present but empty.
     """
 
     from simulator.battery.compilation_tier import (
@@ -125,8 +125,8 @@ def _archive_comparison_rows(
         path, "data/battery/compilation-comparisons.jsonl"
     ) as source:
         if source is not None:
-            return tuple(_iter_compilation_comparisons_jsonl(source))
-    return ()
+            return tuple(_iter_compilation_comparisons_jsonl(source)), True
+    return (), False
 
 
 def _state_value(value: object) -> object | None:
@@ -1341,6 +1341,11 @@ def _markdown(
         f"Feedstock: `{filters.get('feedstock')}`; engine: `{filters.get('engine') or 'all'}`; "
         f"level: `{filters.get('level')}`; order: `{filters.get('order')}`.",
     ]
+    for notice in _sequence(result.get("notices")):
+        notice = _mapping(notice)
+        lines.append(
+            f"Notice ({notice.get('reason')}): {notice.get('assumption')}."
+        )
     if refused_by_engine_rail is not None:
         refusal_counts = "; ".join(
             f"{engine}/{rail}={count}"
@@ -1667,13 +1672,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         source_rows = tuple(
             _iter_residual_jsonl_rows(io.BytesIO(ledger_bytes), args.archive)
         )
+        archive_comparison_input = _archive_comparison_rows(args.archive)
+        if archive_comparison_input is None:
+            comparison_rows = None
+            archive_comparison_member_missing = False
+        else:
+            comparison_rows, has_comparison_member = archive_comparison_input
+            archive_comparison_member_missing = not has_comparison_member
         resolver = _default_panel_identity_resolver(
             catalog=None,
-            comparison_rows=(
-                _archive_comparison_rows(args.archive)
-                if args.archive.name.endswith(".tgz")
-                else None
-            )
+            comparison_rows=comparison_rows,
         )
         public_rows, held_out_rows = partition_panel_rows(
             source_rows,
@@ -1729,6 +1737,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             catalog=resolver.observations,
             aggregate_only_refused_count=aggregate_only_refused_count,
         )
+        if archive_comparison_member_missing:
+            notice_kind = NoticeKind.ARCHIVE_COMPARISON_MEMBER_MISSING
+            result["notices"] = [
+                {
+                    "kind": notice_kind.value,
+                    "reason": notice_kind.value,
+                    "assumption": (
+                        "classified without comparison links; ids unresolvable "
+                        "without them are withheld"
+                    ),
+                }
+            ]
         if args.format == "md":
             rendered = _markdown(
                 result,
