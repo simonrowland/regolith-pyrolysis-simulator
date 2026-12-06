@@ -984,7 +984,7 @@ def test_production_trace_lint_checks_nonzero_mapping_rows(
     assert result.ok, result.report_text()
     assert not result.skipped
     assert any(
-        "routed species checked: 70; route alternatives checked: 150; "
+        "routed species checked: 70; route alternatives checked: 151; "
         "static memberships checked: 69" in message
         for message in result.messages
     )
