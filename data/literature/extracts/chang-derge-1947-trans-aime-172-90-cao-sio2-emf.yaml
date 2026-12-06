@@ -1388,6 +1388,25 @@ species:
   SiO2:
     observations:
     - observation_id: chang_derge_1947_t14_0050_1600
+      uncertainty:
+        <<: &chang_t14_emf_uncertainty
+          sigma: '0.0248'
+          units: dex
+          confidence_level: one_sigma
+          scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+          verbatim: >-
+            The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+          note: >-
+            Per-row one-sigma log10-activity width derived from the Table 2 4.6 mV standard
+            deviation using Eq. 14, sigma_log10(A) = 2 F sigma_E / (R T ln 10), with T in K.
+            The activity's pure-beta divisor at each temperature shifts the log center but not
+            this row-reading width. Width rounded to three significant figures.
+          locator:
+            page: 8
+            pdf_page_index: 7
+            published_page: 97
+            table: '2'
+            note: Statistical analysis; text reports the EMF measurement standard deviation.
       type: activity_coefficient
       locator: *id001
       phase: l
@@ -1444,6 +1463,9 @@ species:
         admission_status: admitted
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0050_1575
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0251'
       type: activity_coefficient
       locator: &id003
         page: 25
@@ -1516,6 +1538,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1575
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0050_1550
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0254'
       type: activity_coefficient
       locator: &id004
         page: 25
@@ -1588,6 +1613,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1550
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00475_1600
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0248'
       type: activity_coefficient
       locator: &id005
         page: 25
@@ -1645,6 +1673,9 @@ species:
         admission_status: admitted
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00475_1575
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0251'
       type: activity_coefficient
       locator: &id006
         page: 25
@@ -1717,6 +1748,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1575
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00475_1550
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0254'
       type: activity_coefficient
       locator: &id007
         page: 25
@@ -1789,6 +1823,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1550
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0045_1600
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0248'
       type: activity_coefficient
       locator: &id008
         page: 25
@@ -1846,6 +1883,9 @@ species:
         admission_status: admitted
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0045_1575
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0251'
       type: activity_coefficient
       locator: *id009
       phase: l
@@ -1912,6 +1952,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1575
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0045_1550
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0254'
       type: activity_coefficient
       locator: &id010
         page: 25
@@ -1984,6 +2027,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1550
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0045_1525
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0258'
       type: activity_coefficient
       locator: &id011
         page: 25
@@ -2056,6 +2102,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1525
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00425_1600
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0248'
       type: activity_coefficient
       locator: &id012
         page: 25
@@ -2113,6 +2162,9 @@ species:
         admission_status: admitted
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00425_1575
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0251'
       type: activity_coefficient
       locator: &id013
         page: 25
@@ -2185,6 +2237,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1575
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00425_1550
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0254'
       type: activity_coefficient
       locator: &id014
         page: 25
@@ -2257,6 +2312,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1550
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00425_1525
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0258'
       type: activity_coefficient
       locator: &id015
         page: 25
@@ -2329,6 +2387,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1525
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00425_1500
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0262'
       type: activity_coefficient
       locator: &id016
         page: 25
@@ -2401,6 +2462,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1500
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0040_1600
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0248'
       type: activity_coefficient
       locator: *id017
       phase: l
@@ -2452,6 +2516,9 @@ species:
         admission_status: admitted
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0040_1575
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0251'
       type: activity_coefficient
       locator: &id018
         page: 25
@@ -2524,6 +2591,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1575
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0040_1550
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0254'
       type: activity_coefficient
       locator: &id019
         page: 25
@@ -2596,6 +2666,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1550
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0040_1525
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0258'
       type: activity_coefficient
       locator: &id020
         page: 25
@@ -2668,6 +2741,9 @@ species:
       - chang_derge_1947_t14_pure_divisor_1525
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0040_1500
+      uncertainty:
+        <<: *chang_t14_emf_uncertainty
+        sigma: '0.0262'
       type: activity_coefficient
       locator: &id021
         page: 25
