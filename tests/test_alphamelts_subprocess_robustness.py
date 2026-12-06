@@ -190,6 +190,70 @@ def test_known_crashing_alkali_silica_binary_launches_without_fo2_path(tmp_path)
     )
 
 
+def test_k2o_sio2_figure1_moles_refuse_before_subprocess(tmp_path):
+    """Figure 1 moles are K2O 0.0722 + SiO2 0.8556. The stub must not start.
+
+    Absolute fO2 on this pair is gas-only, which omits the fO2 path and
+    used to launch. Installed alphamelts2 aborts on that file. The
+    refusal is the composition-domain token, and classify must keep it.
+    """
+    from simulator.melt_backend.alphamelts import (
+        ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED,
+    )
+
+    marker = tmp_path / 'invoked'
+    stub = tmp_path / 'alphamelts'
+    stub.write_text(f'#!/bin/sh\nprintf invoked > "{marker}"\n')
+    stub.chmod(0o755)
+    backend = _backend(stub, timeout_s=1.0)
+    composition = {
+        'process.cleaned_melt': {
+            'K2O': 0.0722,
+            'SiO2': 0.8556,
+        }
+    }
+
+    result = _run(backend, composition)
+
+    assert not marker.exists()
+    assert result.status == ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED
+    assert result.diagnostics['backend_status_reason'] == (
+        ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED
+    )
+    assert result.diagnostics['backend_failure_category'] == 'out_of_domain'
+    assert result.diagnostics['backend_failure_category'] != 'engine_crash'
+    guard = result.diagnostics['subprocess_input_guard']
+    assert guard['predicate'] == 'two_component_k2o_sio2'
+    assert guard['matching_scope'] == 'k2o_sio2_binary'
+    assert guard['independent_of_imposed_fo2'] is True
+    assert guard['active_components'] == ['K2O', 'SiO2']
+    classified, refusal, _engine_reason = classify_equilibrate_outcome(result)
+    assert classified == 'refusal'
+    assert refusal == ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED
+
+
+def test_k2o_sio2_with_alumina_still_launches(tmp_path):
+    """A third oxide is not the K2O-SiO2 pair. The stub must start."""
+    marker = tmp_path / 'invoked'
+    stub = tmp_path / 'alphamelts'
+    stub.write_text(f'#!/bin/sh\nprintf invoked > "{marker}"\n')
+    stub.chmod(0o755)
+    backend = _backend(stub, timeout_s=1.0)
+    composition = {
+        'process.cleaned_melt': {
+            'K2O': 0.0722,
+            'SiO2': 0.8556,
+            'Al2O3': 0.05,
+        }
+    }
+
+    with pytest.raises(AlphaMELTSSubprocessContractError) as caught:
+        _run(backend, composition)
+
+    assert marker.is_file()
+    assert caught.value.backend_status_reason == 'parse_empty_output'
+
+
 def test_real_subprocess_projection_closes_dry_alkali_silica_oxygen_balance(
     monkeypatch,
 ):
@@ -743,6 +807,51 @@ def _qualification_handle(tmp_path: Path):
         supports_intrinsic_fo2=False,
     )
     return handle, marker
+
+
+def test_qualification_k2o_sio2_keeps_domain_token(tmp_path):
+    """Figure 1 SiO2 is outside the certified band. The token must survive."""
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        REFUSAL_ENGINE_CRASH,
+        REFUSAL_GATE_REFUSED_IN_ADAPTER,
+        BinaryPot,
+        Po2Request,
+        equilibrate_cell,
+    )
+    from simulator.melt_backend.alphamelts import (
+        ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED,
+    )
+
+    handle, marker = _qualification_handle(tmp_path)
+    pot = BinaryPot(
+        pot_id='eliezer-figure1',
+        kato_1993_table4_system=None,
+        why='K2O-SiO2 Figure 1 bulk',
+        composition_wt_pct={'K2O': 11.7, 'SiO2': 88.3},
+    )
+
+    cell = equilibrate_cell(
+        handle,
+        pot,
+        temperature_K=1876.17,
+        po2=Po2Request(mode='commanded', po2_bar=1.0e-6),
+        qualification=True,
+        isolated=False,
+    )
+
+    assert not marker.exists()
+    assert cell.status == 'refusal'
+    assert cell.refusal_reason == ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED
+    assert cell.refusal_reason != REFUSAL_GATE_REFUSED_IN_ADAPTER
+    assert cell.refusal_reason != REFUSAL_ENGINE_CRASH
+    assert cell.exit_code is None
+    assert cell.exit_signal is None
+    notice = next(
+        item for item in cell.notices if item.get('kind') == 'melts_domain_gate'
+    )
+    assert 'k2o_sio2_binary_unsupported' in ' '.join(
+        notice['not_bypassable_from_harness']
+    )
 
 
 def test_qualification_cao_sio2_crash_stays_engine_crash(tmp_path):

@@ -31,6 +31,9 @@ from simulator.battery.enums import (
 from simulator.battery.identity import quantity_token
 from simulator.battery.records import Execution, State
 from simulator.battery.score import EnginePrediction, ScoreContext, compile_residual
+from simulator.melt_backend.alphamelts import (
+    ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED,
+)
 from tests.battery.test_migrate import (
     _migrate_real_extract,
     assert_extract_source_mutation_fails,
@@ -1146,7 +1149,9 @@ def _assert_figure1_production_outcomes(context):
 # every install. The total-pressure assumption is already on the prediction,
 # so an installed AlphaMELTS row is that same flagged mismatch. A missing
 # build is attempted_unavailable; the typed token is refusal_reason on a
-# cell failure and reason when the handle never opens.
+# cell failure and reason when the handle never opens. A K2O-SiO2 bulk is
+# outside the AlphaMELTS composition domain: the pre-launch token is a
+# third accepted outcome. engine_crash and subprocess_died are not.
 _FIGURE1_FLAGGED_NUMERIC_CENSUS = {
     ("mismatch", None, None, True): 11,
 }
@@ -1167,7 +1172,7 @@ def _alphamelts_capability_token(detail):
 
 
 def _assert_alphamelts_figure1_census(residuals):
-    """Installed AlphaMELTS is numeric. Unavailable must name that token."""
+    """Numeric, unavailable, or the K2O-SiO2 domain token. A crash stays red."""
 
     assert len(residuals) == 11
     if all(
@@ -1177,11 +1182,23 @@ def _assert_alphamelts_figure1_census(residuals):
         for residual in residuals
     ):
         return
-    assert all(
+    if all(
         residual.numeric is None
         and residual.refusal is not None
         and residual.refusal.reason is RefusalReason.ATTEMPTED_UNAVAILABLE
         and _alphamelts_capability_token(residual.refusal.detail) == "unavailable"
+        for residual in residuals
+    ):
+        return
+    domain = ALPHAMELTS_REASON_K2O_SIO2_BINARY_UNSUPPORTED
+    assert domain not in {"engine_crash", "subprocess_died"}
+    assert all(
+        residual.numeric is None
+        and residual.refusal is not None
+        and residual.refusal.reason is RefusalReason.UNSUPPORTED
+        and _alphamelts_capability_token(residual.refusal.detail) == domain
+        and residual.refusal.detail.get("refusal_reason") == domain
+        and residual.refusal.detail.get("exit_signal") in (None, "")
         for residual in residuals
     ), [
         (
