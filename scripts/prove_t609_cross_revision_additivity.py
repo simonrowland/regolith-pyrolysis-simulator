@@ -16,7 +16,9 @@ from enum import Enum
 import hashlib
 import inspect
 import json
+import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tarfile
@@ -28,6 +30,7 @@ import yaml
 
 BASE_REVISION = "cf4a499dff2beee6741f1b4da6fa43b61b6ecaa2"
 CANDIDATE_REVISION = "c4a2213422eb30b6f2f38b68281d9662fc35926d"
+EVIDENCE_REVISION = "997aba7aa9a5fa80fb3812f09ccf654e80f4e32a"
 EXPECTED_ADDITIONS = ("FeO_association_gas", "NiO_gas")
 PO2_GRID_BAR = (1.0e-30, 1.0e-9, 1.0, 100.0)
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,8 +122,180 @@ def _digest(value: Any) -> str:
     return _sha256_bytes(_canonical_json(value).encode("utf-8"))
 
 
+def _canonical_to_evidence(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        if set(value) == {"__float_hex__"}:
+            return value["__float_hex__"]
+        if set(value) == {"__mapping__"}:
+            return {
+                _canonical_to_evidence(key): _canonical_to_evidence(item)
+                for key, item in value["__mapping__"]
+            }
+        if set(value) == {"__tuple__"}:
+            return [_canonical_to_evidence(item) for item in value["__tuple__"]]
+        if set(value) == {"__list__"}:
+            return [_canonical_to_evidence(item) for item in value["__list__"]]
+        return {key: _canonical_to_evidence(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_canonical_to_evidence(item) for item in value]
+    return value
+
+
+def _continuation_evidence(
+    evaluator: Any,
+    temperature_K: float,
+    pO2_bar: float,
+    result: Any,
+) -> dict[str, Any] | None:
+    if not getattr(result, "out_of_range", False):
+        return None
+    notices = getattr(result, "extrapolation_notice", None)
+    if isinstance(notices, Mapping):
+        notice = notices
+    elif isinstance(notices, (list, tuple)):
+        notice = next(
+            (
+                item
+                for item in notices
+                if isinstance(item, Mapping)
+                and item.get("continuation") == "reciprocal_T_tangent"
+            ),
+            None,
+        )
+    else:
+        notice = None
+    if not isinstance(notice, Mapping) or notice.get("continuation") != "reciprocal_T_tangent":
+        return None
+
+    low, high = evaluator.valid_temperature_K
+    boundary = low if temperature_K < low else high
+    reference = evaluator.reference_model
+    if reference.physical_composite_ood:
+        from simulator.vapour_rail.nasa_cea import NasaCeaDomainError
+        from simulator.vapour_rail.shomate import ShomateDomainError
+
+        rejected = temperature_K
+        while True:
+            probe = boundary + (rejected - boundary) * 0.5
+            if probe == boundary or probe == rejected:
+                break
+            try:
+                reference.log10_pressure(probe)
+            except (NasaCeaDomainError, ShomateDomainError):
+                rejected = probe
+            else:
+                boundary = probe
+
+    span = max(high - low, 1.0)
+    step = min(max(span * 1.0e-4, 1.0e-3), 1.0)
+    inside = boundary + step if temperature_K < low else boundary - step
+    if inside <= 0.0:
+        inside = boundary + step
+    edge_log10 = float(reference.log10_pressure(boundary))
+    inside_log10 = float(reference.log10_pressure(inside))
+    dlog10_dT = (edge_log10 - inside_log10) / (boundary - inside)
+    slope = dlog10_dT * (-(boundary * boundary))
+    inverse_temperature_delta = 1.0 / temperature_K - 1.0 / boundary
+    reconstructed_reference_log10 = edge_log10 + slope * inverse_temperature_delta
+    continuation_reference_log10 = evaluator._out_of_domain_log10_continuation(
+        temperature_K
+    )
+    if not math.isclose(
+        reconstructed_reference_log10,
+        continuation_reference_log10,
+        rel_tol=0.0,
+        abs_tol=1e-12,
+    ):
+        raise ProofFailure(
+            f"{evaluator.species_id}: reciprocal-T reconstruction differs at "
+            f"T={temperature_K.hex()}"
+        )
+
+    from simulator.vapour_rail.channels import (
+        LEGACY_FO2_PLANE,
+        REACTION_PLANE_TRANSPORT_HEADSPACE,
+        channel_log10_contribution,
+        compile_o2_channel_term,
+        o2_potential_from_pO2_bar,
+    )
+    from simulator.vapour_rail.catalog import realize_log10_pressure_pa
+
+    oxygen_used = pO2_bar
+    activity_term = evaluator.activity_exponent * math.log10(1.0)
+    log10_pressure = continuation_reference_log10 + activity_term
+    oxygen_term = 0.0
+    if abs(evaluator.pO2_exponent) > 0.0 or evaluator.o2_channel_term is not None:
+        reaction_plane = (
+            LEGACY_FO2_PLANE.get(evaluator.oxygen_fugacity_channel or "")
+            or REACTION_PLANE_TRANSPORT_HEADSPACE
+        )
+        oxygen_potential = o2_potential_from_pO2_bar(
+            pO2_bar=pO2_bar,
+            temperature_K=temperature_K,
+            reaction_plane=reaction_plane,
+            pO2_reference_bar=evaluator.pO2_reference_bar,
+        )
+        oxygen_used = float(oxygen_potential.legacy_pO2_bar)
+        oxygen_reaction = evaluator.o2_channel_term
+        if oxygen_reaction is None:
+            oxygen_reaction = compile_o2_channel_term(
+                signed_nu_o2=-float(evaluator.pO2_exponent),
+                target_nu=1.0,
+                reaction_plane=reaction_plane,
+                pO2_reference_bar=evaluator.pO2_reference_bar,
+            )
+        oxygen_term = channel_log10_contribution(
+            oxygen_reaction,
+            oxygen_potential,
+            legacy_pO2_reference_bar=evaluator.pO2_reference_bar,
+        )
+        log10_pressure += oxygen_term
+    expected_pressure, _ = realize_log10_pressure_pa(
+        log10_pressure
+    )
+    actual_pressure = float(result.pressure_pa)
+    if not math.isclose(actual_pressure, expected_pressure, rel_tol=2e-13, abs_tol=0.0):
+        raise ProofFailure(
+            f"{evaluator.species_id}: pressure does not follow reciprocal-T "
+            f"continuation at T={temperature_K.hex()}, pO2={pO2_bar.hex()}: "
+            f"actual={actual_pressure.hex()}, expected={expected_pressure.hex()}, "
+            f"reference_log10={continuation_reference_log10.hex()}, "
+            f"activity_term={activity_term.hex()}, "
+            f"pO2_used={oxygen_used.hex()}, oxygen_term_log10={oxygen_term.hex()}, "
+            f"expected_log10_pressure={log10_pressure.hex()}"
+        )
+
+    delta = continuation_reference_log10 - edge_log10
+    return {
+        "rule": "reciprocal_T_tangent",
+        "boundary_temperature_K": boundary.hex(),
+        "boundary_reference_log10_pressure_Pa": edge_log10.hex(),
+        "inside_probe_temperature_K": inside.hex(),
+        "inside_reference_log10_pressure_Pa": inside_log10.hex(),
+        "slope_dlog10P_d_inverse_T": slope.hex(),
+        "inverse_temperature_delta_K_inv": inverse_temperature_delta.hex(),
+        "continued_reference_log10_pressure_Pa": continuation_reference_log10.hex(),
+        "continued_pressure_direction_from_boundary": (
+            "higher_pressure" if delta > 0 else "lower_pressure" if delta < 0 else "same_pressure"
+        ),
+        "pO2_bar_used": oxygen_used.hex(),
+        "activity_exponent": float(evaluator.activity_exponent).hex(),
+        "activity_log10_term": activity_term.hex(),
+        "pO2_exponent": float(evaluator.pO2_exponent).hex(),
+        "pO2_reference_bar": float(evaluator.pO2_reference_bar).hex(),
+        "expected_log10_pressure_Pa": log10_pressure.hex(),
+        "expected_pressure_pa": expected_pressure.hex(),
+        "candidate_pressure_pa": actual_pressure.hex(),
+    }
+
+
 def _evaluation_or_exception(
-    evaluator: Any, temperature_K: float, pO2_bar: float
+    evaluator: Any,
+    temperature_K: float,
+    pO2_bar: float,
+    *,
+    notice_sink: list[Any] | None = None,
+    continuation_sink: list[Any] | None = None,
 ) -> dict[str, Any]:
     try:
         result = evaluator.evaluate(
@@ -129,12 +304,22 @@ def _evaluation_or_exception(
             pO2_bar=pO2_bar,
         )
     except Exception as exc:  # Exact exception type and args are proof payload.
+        if notice_sink is not None:
+            notice_sink.append(None)
+        if continuation_sink is not None:
+            continuation_sink.append(None)
         cls = type(exc)
         return {
             "kind": "exception",
             "type": f"{cls.__module__}.{cls.__qualname__}",
             "args": _canonical(exc.args),
         }
+    if notice_sink is not None:
+        notice_sink.append(_canonical(getattr(result, "extrapolation_notice", None)))
+    if continuation_sink is not None:
+        continuation_sink.append(
+            _continuation_evidence(evaluator, temperature_K, pO2_bar, result)
+        )
     return {"kind": "evaluation", "value": _canonical(result)}
 
 
@@ -255,7 +440,9 @@ def _t583_receipt(payload: Mapping[str, Any], catalog: Any) -> dict[str, Any]:
 
 
 def _build_snapshot(
-    import_root: Path, catalog_path: Path | None = None
+    import_root: Path,
+    catalog_path: Path | None = None,
+    fit_evidence_path: Path | None = None,
 ) -> dict[str, Any]:
     root_text = str(import_root.resolve())
     sys.path.insert(0, root_text)
@@ -275,22 +462,27 @@ def _build_snapshot(
     payload_path = catalog_path or import_root / "data" / "vapor_pressures.yaml"
     payload = yaml.safe_load(payload_path.read_text(encoding="utf-8"))
     compile_kwargs: dict[str, Any] = {"emit_u0_request_rules": False}
-    # A catalog blob is the pinned historical data input. Derive fit evidence
-    # from that same payload so no live catalog data leaks into the compile.
+    # A catalog blob is the pinned historical input. Effective-fit evidence
+    # has its own pinned source because it was added after that catalog.
     # An archived compiler has no such parameter and is left unchanged.
     accepts_bound_fits = "bound_effective_fits" in inspect.signature(
         catalog_module.compile_vapour_rail_catalog
     ).parameters
     if catalog_path is not None and accepts_bound_fits:
-        # The blob passed as catalog_path is the pinned candidate data. Use
-        # it for every compiler input, including evidence derived from it.
+        if fit_evidence_path is None or not fit_evidence_path.is_file():
+            raise ProofFailure("catalog-blob compile requires pinned fit evidence")
+        fit_evidence_payload = yaml.safe_load(
+            fit_evidence_path.read_text(encoding="utf-8")
+        )
         compile_kwargs["bound_effective_fits"] = (
-            catalog_module.bound_effective_fit_evidence(payload)
+            catalog_module.bound_effective_fit_evidence(fit_evidence_payload)
         )
     catalog = catalog_module.compile_vapour_rail_catalog(payload, **compile_kwargs)
 
     compiled: dict[str, Any] = {}
     evaluations: dict[str, Any] = {}
+    evaluation_notices: dict[str, list[Any]] = {}
+    evaluation_continuations: dict[str, list[Any]] = {}
     evaluation_count = 0
     exception_count = 0
     for species_id in sorted(catalog.species):
@@ -300,11 +492,21 @@ def _build_snapshot(
         evaluator = species.evaluator
         if evaluator is None:
             evaluations[species_id] = []
+            evaluation_notices[species_id] = []
+            evaluation_continuations[species_id] = []
             continue
         cases = []
+        notices = []
+        continuations = []
         for temperature_label, temperature_K in _evaluation_temperatures(evaluator):
             for pO2_bar in PO2_GRID_BAR:
-                outcome = _evaluation_or_exception(evaluator, temperature_K, pO2_bar)
+                outcome = _evaluation_or_exception(
+                    evaluator,
+                    temperature_K,
+                    pO2_bar,
+                    notice_sink=notices,
+                    continuation_sink=continuations,
+                )
                 cases.append(
                     {
                         "temperature_position": temperature_label,
@@ -316,12 +518,16 @@ def _build_snapshot(
                 evaluation_count += 1
                 exception_count += outcome["kind"] == "exception"
         evaluations[species_id] = cases
+        evaluation_notices[species_id] = notices
+        evaluation_continuations[species_id] = continuations
 
     return {
         "catalog_sha256": _sha256_file(payload_path),
         "compiler_sha256": _sha256_file(imported_catalog),
         "compiled_species": compiled,
         "evaluations": evaluations,
+        "evaluation_notices": evaluation_notices,
+        "evaluation_continuations": evaluation_continuations,
         "counts": {
             "compiled_species": len(compiled),
             "evaluator_species": sum(bool(cases) for cases in evaluations.values()),
@@ -330,6 +536,47 @@ def _build_snapshot(
         },
         "t583": _t583_receipt(payload, catalog),
     }
+
+
+def _evaluation_case_key(species_id: str, case: Mapping[str, Any]) -> tuple[str, ...]:
+    return (
+        species_id,
+        str(case["temperature_position"]),
+        str(case["temperature_K"]["__float_hex__"]),
+        str(case["pO2_bar"]["__float_hex__"]),
+    )
+
+
+def _without_allowed_evaluation_cases(
+    evaluations: Mapping[str, list[Mapping[str, Any]]],
+    allowed_keys: set[tuple[str, ...]],
+) -> dict[str, list[Mapping[str, Any]]]:
+    return {
+        species_id: [
+            case
+            for case in cases
+            if _evaluation_case_key(species_id, case) not in allowed_keys
+        ]
+        for species_id, cases in evaluations.items()
+    }
+
+
+def _domain_notice_for_case(value: Any) -> Mapping[str, Any] | None:
+    notice = _canonical_to_evidence(value)
+    if isinstance(notice, Mapping):
+        notices = [notice]
+    elif isinstance(notice, list):
+        notices = [item for item in notice if isinstance(item, Mapping)]
+    else:
+        notices = []
+    return next(
+        (
+            item
+            for item in notices
+            if item.get("continuation") == "reciprocal_T_tangent"
+        ),
+        None,
+    )
 
 
 def _run(command: list[str], *, cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -347,6 +594,7 @@ def _run_worker(
     snapshot_path: Path,
     *,
     catalog_path: Path | None = None,
+    fit_evidence_path: Path | None = None,
 ) -> dict[str, Any]:
     command = [
         sys.executable,
@@ -359,6 +607,8 @@ def _run_worker(
     ]
     if catalog_path is not None:
         command.extend(("--worker-catalog", str(catalog_path)))
+    if fit_evidence_path is not None:
+        command.extend(("--worker-fit-evidence", str(fit_evidence_path)))
     _run(command, cwd=import_root)
     return json.loads(snapshot_path.read_text(encoding="utf-8"))
 
@@ -395,6 +645,8 @@ def _generate_evidence(
     *,
     candidate_revision: str | None = None,
     candidate_materialization: str = "revision_archive",
+    evidence_revision: str = EVIDENCE_REVISION,
+    expected_class_a_keys: tuple[tuple[str, str, str, str], ...] | None = None,
 ) -> dict[str, Any]:
     candidate_root = candidate_root.resolve()
     if not candidate_revision:
@@ -454,6 +706,7 @@ def _generate_evidence(
             )
         else:
             candidate_catalog_path = temp_root / "candidate-vapor_pressures.yaml"
+            fit_evidence_path = temp_root / "fit-evidence-vapor_pressures.yaml"
             candidate_catalog_path.write_text(
                 _run(
                     [
@@ -465,10 +718,22 @@ def _generate_evidence(
                 ).stdout,
                 encoding="utf-8",
             )
+            fit_evidence_path.write_text(
+                _run(
+                    [
+                        "git",
+                        "show",
+                        f"{evidence_revision}:data/vapor_pressures.yaml",
+                    ],
+                    cwd=candidate_root,
+                ).stdout,
+                encoding="utf-8",
+            )
             candidate = _run_worker(
                 candidate_root,
                 temp_root / "candidate.json",
                 catalog_path=candidate_catalog_path,
+                fit_evidence_path=fit_evidence_path,
             )
 
     baseline_ids = set(baseline["compiled_species"])
@@ -481,17 +746,144 @@ def _generate_evidence(
             f"additions={list(EXPECTED_ADDITIONS)}, removals=[]"
         )
 
+    class_a_cases: list[dict[str, Any]] = []
+    class_b_cases: list[tuple[str, ...]] = []
+    expected_class_a_set = (
+        set(expected_class_a_keys) if expected_class_a_keys is not None else set()
+    )
     for species_id in sorted(baseline_ids):
         _assert_equal(
             f"compiled dataclass for {species_id}",
             baseline["compiled_species"][species_id],
             candidate["compiled_species"][species_id],
         )
-        _assert_equal(
-            f"evaluation grid for {species_id}",
-            baseline["evaluations"][species_id],
-            candidate["evaluations"][species_id],
+        baseline_cases = baseline["evaluations"][species_id]
+        candidate_cases = candidate["evaluations"][species_id]
+        if expected_class_a_keys is None:
+            _assert_equal(
+                f"evaluation grid for {species_id}", baseline_cases, candidate_cases
+            )
+            continue
+        baseline_keys = [
+            _evaluation_case_key(species_id, case) for case in baseline_cases
+        ]
+        candidate_keys = [
+            _evaluation_case_key(species_id, case) for case in candidate_cases
+        ]
+        if baseline_keys != candidate_keys:
+            raise ProofFailure(
+                f"evaluation grid coordinates differ for {species_id}"
+            )
+        for index, (baseline_case, candidate_case) in enumerate(
+            zip(baseline_cases, candidate_cases, strict=True)
+        ):
+            if baseline_case == candidate_case:
+                continue
+            case_key = baseline_keys[index]
+            baseline_outcome = baseline_case["outcome"]
+            candidate_outcome = candidate_case["outcome"]
+            baseline_args = _canonical_to_evidence(baseline_outcome.get("args"))
+            domain_error_types = {
+                "simulator.vapour_rail.nasa_cea.NasaCeaDomainError",
+                "simulator.vapour_rail.shomate.ShomateDomainError",
+            }
+            baseline_reason = (
+                baseline_args[0]
+                if isinstance(baseline_args, list) and baseline_args
+                else None
+            )
+            band_match = (
+                re.search(
+                    r"outside domain \[([^,]+), ([^\]]+)\] K", baseline_reason
+                )
+                if isinstance(baseline_reason, str)
+                else None
+            )
+            expected_band = (
+                [float(band_match.group(1)).hex(), float(band_match.group(2)).hex()]
+                if band_match is not None
+                else None
+            )
+            domain_notice = _domain_notice_for_case(
+                candidate["evaluation_notices"][species_id][index]
+            )
+            continuation = candidate["evaluation_continuations"][species_id][index]
+            is_class_a = (
+                baseline_outcome.get("kind") == "exception"
+                and baseline_outcome.get("type") in domain_error_types
+                and candidate_outcome.get("kind") == "evaluation"
+                and band_match is not None
+                and domain_notice is not None
+                and domain_notice.get("reason") == baseline_reason
+                and domain_notice.get("authority_level") == "extrapolated"
+                and domain_notice.get("certified_band", {}).get("temperature_K")
+                == expected_band
+                and domain_notice.get("continuation") == "reciprocal_T_tangent"
+                and continuation is not None
+                and continuation.get("rule") == "reciprocal_T_tangent"
+            )
+            if not is_class_a:
+                class_b_cases.append(case_key)
+                continue
+
+            fields = candidate_outcome["value"]["fields"]
+            pressure_hex = fields["pressure_pa"]["__float_hex__"]
+            pressure = float.fromhex(pressure_hex)
+            if not math.isfinite(pressure) or pressure <= 0.0:
+                class_b_cases.append(case_key)
+                continue
+            if continuation.get("candidate_pressure_pa") != pressure_hex:
+                raise ProofFailure(
+                    f"continuation pressure receipt differs at {case_key}"
+                )
+            class_a_cases.append(
+                {
+                    "key": list(case_key),
+                    "baseline_error_type": baseline_outcome["type"],
+                    "baseline_error_args": baseline_args,
+                    "candidate_evaluation": candidate_outcome["value"],
+                    "candidate_domain_notice": dict(domain_notice),
+                    "continuation": continuation,
+                }
+            )
+
+    found_class_a_keys = sorted(
+        tuple(case["key"]) for case in class_a_cases
+    )
+    expected_class_a_keys_sorted = sorted(expected_class_a_set)
+    if expected_class_a_keys is not None and found_class_a_keys != expected_class_a_keys_sorted:
+        missing = sorted(set(expected_class_a_keys_sorted) - set(found_class_a_keys))
+        unexpected = sorted(set(found_class_a_keys) - set(expected_class_a_keys_sorted))
+        raise ProofFailure(
+            "class-A key set differs from the closed list: "
+            f"found={len(found_class_a_keys)}, expected={len(expected_class_a_keys_sorted)}, "
+            f"missing={missing[:3]}, unexpected={unexpected[:3]}"
         )
+    if class_b_cases:
+        raise ProofFailure(
+            f"class-B evaluation differences remain: {class_b_cases[:3]}"
+        )
+
+    allowed_class_a_keys = set(found_class_a_keys)
+    baseline_evaluations_without_class_a = _without_allowed_evaluation_cases(
+        {
+            species_id: baseline["evaluations"][species_id]
+            for species_id in sorted(baseline_ids)
+        },
+        allowed_class_a_keys,
+    )
+    candidate_evaluations_without_class_a = _without_allowed_evaluation_cases(
+        {
+            species_id: candidate["evaluations"][species_id]
+            for species_id in sorted(baseline_ids)
+        },
+        allowed_class_a_keys,
+    )
+    _assert_equal(
+        "evaluation grids outside class A",
+        baseline_evaluations_without_class_a,
+        candidate_evaluations_without_class_a,
+    )
 
     _assert_equal("t-583 composition receipt", baseline["t583"], candidate["t583"])
     t583 = baseline["t583"]
@@ -524,13 +916,14 @@ def _generate_evidence(
         for species_id in EXPECTED_ADDITIONS
     }
 
-    return {
+    evidence = {
         "schema_version": 1,
         "proof_id": "t609_cross_revision_additivity_2026-08-11",
         "generated_by": "scripts/prove_t609_cross_revision_additivity.py",
         "result": "pass",
         "method": {
             "baseline_revision": base_commit,
+            "bound_fit_evidence_revision": evidence_revision,
             **(
                 {"candidate_revision": candidate_commit}
                 if candidate_materialization == "revision_archive"
@@ -576,7 +969,7 @@ def _generate_evidence(
                 for case in cases
             ),
             "compiled_dataclasses_exact": True,
-            "evaluation_results_and_exceptions_exact": True,
+            "evaluation_results_and_exceptions_exact": not class_a_cases,
             "baseline_compiled_dataclasses_sha256": _digest(baseline_compiled),
             "candidate_compiled_dataclasses_sha256": _digest(
                 candidate_preexisting_compiled
@@ -599,6 +992,37 @@ def _generate_evidence(
         },
         "added_species_digests": added_digests,
     }
+    if expected_class_a_keys is not None:
+        equivalence = evidence["preexisting_equivalence"]
+        equivalence.update(
+            {
+                "evaluation_results_and_exceptions_exact_except_class_a": True,
+                "class_a_evaluation_difference_count": len(class_a_cases),
+                "class_b_evaluation_difference_count": len(class_b_cases),
+                "baseline_evaluation_grid_without_class_a_sha256": _digest(
+                    baseline_evaluations_without_class_a
+                ),
+                "candidate_evaluation_grid_without_class_a_sha256": _digest(
+                    candidate_evaluations_without_class_a
+                ),
+            }
+        )
+        class_a_cases.sort(key=lambda case: tuple(case["key"]))
+        evidence["class_a_evaluation_exceptions"] = {
+            "count": len(class_a_cases),
+            "keys": [case["key"] for case in class_a_cases],
+            "by_species": {
+                species_id: sum(case["key"][0] == species_id for case in class_a_cases)
+                for species_id in sorted({case["key"][0] for case in class_a_cases})
+            },
+            "conservative_direction": (
+                "Continue the signed local reciprocal-1/T slope from the nearest "
+                "supported boundary. Cases may rise or fall; preserving that local "
+                "slope avoids imposing an unsupported zero-pressure cliff."
+            ),
+            "cases": class_a_cases,
+        }
+    return evidence
 
 
 def _render_evidence(evidence: Mapping[str, Any]) -> str:
@@ -623,12 +1047,17 @@ def _main() -> int:
     parser.add_argument("--worker-root", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--worker-output", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--worker-catalog", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--worker-fit-evidence", type=Path, help=argparse.SUPPRESS
+    )
     args = parser.parse_args()
 
     if args.worker_root is not None:
         if args.worker_output is None:
             parser.error("--worker-root requires --worker-output")
-        snapshot = _build_snapshot(args.worker_root, args.worker_catalog)
+        snapshot = _build_snapshot(
+            args.worker_root, args.worker_catalog, args.worker_fit_evidence
+        )
         args.worker_output.write_text(
             _canonical_json(snapshot) + "\n", encoding="utf-8"
         )
@@ -639,6 +1068,7 @@ def _main() -> int:
         args.baseline_root,
         candidate_revision=CANDIDATE_REVISION,
         candidate_materialization="revision_archive",
+        evidence_revision=EVIDENCE_REVISION,
     )
     rendered = _render_evidence(evidence)
     if args.check:

@@ -2352,7 +2352,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 and domain_reason == 'major_sum'
             ):
                 domain_warnings = []
-                refusal_reason = OutOfDomainReason.INVALID_INPUT.value
+                refusal_reason = 'missing_input'
             else:
                 refusal_reason = (
                     domain_reason or OutOfDomainReason.INVALID_INPUT.value

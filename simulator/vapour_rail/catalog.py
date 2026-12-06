@@ -1010,6 +1010,27 @@ def realize_log10_pressure_pa(log10_pressure: float) -> tuple[float, str | None]
     return pressure, None
 
 
+def _thermo_domain_extension_notice(
+    error: Exception, evaluator_band: tuple[float, float]
+) -> dict[str, Any]:
+    reason = str(error)
+    match = re.search(r"outside domain \[([^,]+), ([^\]]+)\] K", reason)
+    certified_band = evaluator_band
+    if match is not None:
+        try:
+            certified_band = (float(match.group(1)), float(match.group(2)))
+        except ValueError:
+            pass
+    return {
+        "reason": reason,
+        "authority_level": "extrapolated",
+        "certified_band": {
+            "temperature_K": [float(certified_band[0]), float(certified_band[1])]
+        },
+        "continuation": "reciprocal_T_tangent",
+    }
+
+
 @dataclass(frozen=True)
 class CompiledPressureEvaluator:
     """One immutable pressure path shared by evaporation and condensation.
@@ -1544,12 +1565,11 @@ class CompiledPressureEvaluator:
                 return float(self.reference_model.log10_pressure(temperature_K))
             except (NasaCeaDomainError, ShomateDomainError) as exc:
                 if temperature_notice is not None:
-                    temperature_notice.update({
-                        "reason": str(exc),
-                        "authority_level": "extrapolated",
-                        "certified_band": {"temperature_K": self.valid_temperature_K},
-                        "continuation": "reciprocal_T_tangent",
-                    })
+                    temperature_notice.update(
+                        _thermo_domain_extension_notice(
+                            exc, self.valid_temperature_K
+                        )
+                    )
                 return self._reciprocal_T_tangent_log10(temperature_K)
 
         mode = self._physical_oor_continuation_mode()
@@ -1563,7 +1583,15 @@ class CompiledPressureEvaluator:
             # thermo domain is also exceeded (e.g. CEA P-family floor 699 K).
             try:
                 return float(self.reference_model.log10_pressure(temperature_K))
-            except (NasaCeaDomainError, ShomateDomainError, CatalogCompileError):
+            except (NasaCeaDomainError, ShomateDomainError, CatalogCompileError) as exc:
+                if temperature_notice is not None and isinstance(
+                    exc, (NasaCeaDomainError, ShomateDomainError)
+                ):
+                    temperature_notice.update(
+                        _thermo_domain_extension_notice(
+                            exc, self.valid_temperature_K
+                        )
+                    )
                 return self._reciprocal_T_tangent_log10(temperature_K)
 
         # mode == "reciprocal_T_tangent"

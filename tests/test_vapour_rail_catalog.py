@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -503,6 +504,10 @@ def test_t609_cross_revision_additivity_evidence_is_reproducible() -> None:
         "c4a2213422eb30b6f2f38b68281d9662fc35926d"
     )
     assert evidence["method"]["compiler_common_mode"] is False
+    proof = _load_t609_proof()
+    assert evidence["method"]["bound_fit_evidence_revision"] == (
+        proof.EVIDENCE_REVISION
+    )
     assert evidence["species_delta"] == {
         "baseline_compiled_species": 227,
         "candidate_compiled_species": 229,
@@ -741,6 +746,18 @@ def test_t622_cross_revision_additivity_evidence_is_reproducible() -> None:
     )
     evidence = yaml.safe_load(evidence_path.read_text(encoding="utf-8"))
     equivalence = evidence["preexisting_equivalence"]
+    proof_path = root / "scripts" / "prove_t622_cross_revision_additivity.py"
+    proof_spec = importlib.util.spec_from_file_location(
+        "prove_t622_cross_revision_additivity", proof_path
+    )
+    assert proof_spec is not None and proof_spec.loader is not None
+    proof = importlib.util.module_from_spec(proof_spec)
+    scripts_path = str(root / "scripts")
+    sys.path.insert(0, scripts_path)
+    try:
+        proof_spec.loader.exec_module(proof)
+    finally:
+        sys.path.remove(scripts_path)
     assert (
         f"PASS: {equivalence['compiled_species_compared']} pre-existing species, "
         f"{equivalence['evaluation_cases_compared']} exact grid cases"
@@ -751,6 +768,15 @@ def test_t622_cross_revision_additivity_evidence_is_reproducible() -> None:
         "97969c434cb679d149756cbfd119e40220763d7a"
     )
     assert evidence["method"]["compiler_common_mode"] is False
+    assert evidence["method"]["bound_fit_evidence_revision"] == (
+        proof.EVIDENCE_REVISION
+    )
+    assert evidence["method"]["bound_fit_evidence_revision_note"] == (
+        "This car commit introduced the Fe effective-pressure evidence."
+    )
+    assert "does NOT certify" in evidence["method"]["evidence_claim_scope"]
+    assert "refuses" in evidence["method"]["historic_candidate_own_revision_finding"]
+    assert "d-460 behavior change" in evidence["method"]["de1102b1d8_d460_behavior_change"]
     assert evidence["species_delta"] == {
         "baseline_compiled_species": 229,
         "candidate_compiled_species": 231,
@@ -758,13 +784,92 @@ def test_t622_cross_revision_additivity_evidence_is_reproducible() -> None:
         "removals": [],
     }
     assert equivalence["compiled_dataclasses_exact"] is True
-    assert equivalence["evaluation_results_and_exceptions_exact"] is True
+    assert equivalence["evaluation_results_and_exceptions_exact"] is False
+    assert equivalence["evaluation_results_and_exceptions_exact_except_class_a"] is True
+    assert equivalence["class_a_evaluation_difference_count"] == len(
+        proof.EXPECTED_CLASS_A_KEYS
+    )
+    assert equivalence["class_b_evaluation_difference_count"] == 0
     assert equivalence["baseline_compiled_dataclasses_sha256"] == equivalence[
         "candidate_compiled_dataclasses_sha256"
     ]
-    assert equivalence["baseline_evaluation_grid_sha256"] == equivalence[
+    assert equivalence["baseline_evaluation_grid_sha256"] != equivalence[
         "candidate_evaluation_grid_sha256"
     ]
+    assert equivalence[
+        "baseline_evaluation_grid_without_class_a_sha256"
+    ] == equivalence["candidate_evaluation_grid_without_class_a_sha256"]
+
+    class_a = evidence["class_a_evaluation_exceptions"]
+    expected_keys = [list(key) for key in proof.EXPECTED_CLASS_A_KEYS]
+    assert class_a["count"] == 240
+    assert class_a["count"] == len(expected_keys)
+    assert class_a["keys"] == expected_keys
+    assert class_a["by_species"] == {
+        "Al2": 8,
+        "Al2O": 12,
+        "Al2O2": 12,
+        "Al2O3_gas": 12,
+        "AlO": 4,
+        "AlO2": 12,
+        "Ca2": 8,
+        "CaO_gas": 4,
+        "CrO": 4,
+        "CrO2": 12,
+        "CrO3": 12,
+        "FeO_association_gas": 12,
+        "K2": 8,
+        "K2O_gas": 12,
+        "Mg2": 8,
+        "MgO_gas": 4,
+        "Na2": 8,
+        "Na2O_gas": 12,
+        "NiO_gas": 12,
+        "Si": 12,
+        "Si2": 12,
+        "Si3": 12,
+        "SiO2_gas": 12,
+        "TiO": 4,
+        "TiO2_gas": 12,
+    }
+    assert "signed local reciprocal-1/T slope" in class_a["conservative_direction"]
+    assert len(class_a["cases"]) == 240
+    for case in class_a["cases"]:
+        assert case["key"] in expected_keys
+        assert case["baseline_error_type"] in {
+            "simulator.vapour_rail.nasa_cea.NasaCeaDomainError",
+            "simulator.vapour_rail.shomate.ShomateDomainError",
+        }
+        reason = case["baseline_error_args"][0]
+        band_match = re.search(
+            r"outside domain \[([^,]+), ([^\]]+)\] K", reason
+        )
+        assert band_match is not None
+        notice = case["candidate_domain_notice"]
+        assert notice["reason"] == reason
+        assert notice["authority_level"] == "extrapolated"
+        assert notice["certified_band"]["temperature_K"] == [
+            float(band_match.group(1)).hex(),
+            float(band_match.group(2)).hex(),
+        ]
+        assert notice["continuation"] == "reciprocal_T_tangent"
+        continuation = case["continuation"]
+        assert continuation["rule"] == "reciprocal_T_tangent"
+        assert continuation["continued_pressure_direction_from_boundary"] in {
+            "higher_pressure",
+            "lower_pressure",
+            "same_pressure",
+        }
+        candidate_pressure = case["candidate_evaluation"]["fields"]["pressure_pa"][
+            "__float_hex__"
+        ]
+        assert continuation["candidate_pressure_pa"] == candidate_pressure
+        assert math.isclose(
+            float.fromhex(continuation["expected_pressure_pa"]),
+            float.fromhex(candidate_pressure),
+            rel_tol=2e-13,
+            abs_tol=0.0,
+        )
 
 
 def test_require_git_history_skips_only_missing_history(
@@ -4613,15 +4718,22 @@ def test_validated_row_rejects_junk_anchor_refs(anchor_refs) -> None:
     ('CrO', 199.), ('SiO2_gas', 199.), ('MnO_gas', 900.),
 ])
 def test_composite_constituent_domain_uses_flagged_continuation(species_id, temperature_K):
-    catalog = compile_vapour_rail_catalog(yaml.safe_load((DATA_DIR / 'vapor_pressures.yaml').read_text()))
+    catalog = compile_vapour_rail_catalog(
+        yaml.safe_load((DATA_DIR / "vapor_pressures.yaml").read_text())
+    )
     evaluator = catalog.species[species_id].evaluator
-    result = evaluator.evaluate(temperature_K, source_activity=1., pO2_bar=1.)
-    assert result.pressure_pa > 0.
+    result = evaluator.evaluate(temperature_K, source_activity=1.0, pO2_bar=1.0)
+    assert result.pressure_pa > 0.0
     assert result.out_of_range
     notice = result.extrapolation_notice
-    assert 'outside domain' in notice['reason']
-    assert notice['authority_level'] == 'extrapolated'
-    assert notice['certified_band']['temperature_K'] == evaluator.valid_temperature_K
+    assert "outside domain" in notice["reason"]
+    assert notice["authority_level"] == "extrapolated"
+    band = re.search(r"outside domain \[([^,]+), ([^\]]+)\] K", notice["reason"])
+    assert band is not None
+    assert notice["certified_band"]["temperature_K"] == [
+        float(band.group(1)),
+        float(band.group(2)),
+    ]
 
 
 @pytest.mark.parametrize("species_id,expected_hex", [
