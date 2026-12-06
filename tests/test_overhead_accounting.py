@@ -975,8 +975,10 @@ def test_cro2_condenses_to_terminal_chromium_oxide_account():
     0.0 only marks that partial known. It must not enter the
     species-partial map. This harness leaves finite headspace off,
     so the ledger helper returns 0 Pa for any stock: it does not
-    invent a volume. route() publishes that stored 0. The stage
-    capture below still closes by stoich.
+    invent a volume. route() publishes that stored 0. The release
+    at that partial has Psat 0. Captured vapour, baffle and liner,
+    closes as Cr2O3 by the reductive stoich. The liner's Cr2O3
+    stays on the wall account.
     """
 
     sim = _cro2_train_sim()
@@ -1004,22 +1006,36 @@ def test_cro2_condenses_to_terminal_chromium_oxide_account():
         cro2_kg = sim.atom_ledger.kg_by_account(account).get("CrO2", 0.0)
         if cro2_kg > 0.0:
             wall_cro2_by_account_kg[account] = cro2_kg
-    # d-402 solid-standard-state equilibrium moves the old 0.01709164 kg
-    # pipe-wall CrO2 pin to zero at these segment partial pressures. The
-    # stage still captures 0.01145425 kg as CrO2 and stores it as terminal
-    # Cr2O3; the remainder stays in overhead gas.
+    # The stored partial is 0, so the reductive release has Psat 0.
+    # A supersaturated liner books Cr2O3, not leftover CrO2 vapour.
     assert wall_cro2_by_account_kg == {}
-    remaining_cro2_kg = flux.species_kg_hr["CrO2"] - sum(
-        wall_cro2_by_account_kg.values()
-    )
-    # t-1217: only stage-captured CrO2 converts; the final 1.8e-9 kg stays in offgas.
     authority = sim.condensation_model.last_condensation_authority_by_species["CrO2"]
-    remaining_cro2_kg -= authority["remaining_mass_kg_hr"]
-    expected_cr2o3_kg = (
-        remaining_cro2_kg * 0.5 * MOLAR_MASS["Cr2O3"] / MOLAR_MASS["CrO2"]
+    assert authority["mass_closure_error_kg_hr"] == pytest.approx(0.0, abs=1e-12)
+    captured_cro2_kg = (
+        flux.species_kg_hr["CrO2"]
+        - authority["remaining_mass_kg_hr"]
+        - authority["retained_in_source_mass_kg_hr"]
+    )
+    # 0.5 mol Cr2O3 per mol CrO2. The baffle credits the chromia
+    # terminal. The liner credits its own wall account. Neither
+    # destination is the other's mass.
+    cro2_to_cr2o3 = 0.5 * MOLAR_MASS["Cr2O3"] / MOLAR_MASS["CrO2"]
+    wall_cr2o3_kg = sum(
+        sim.atom_ledger.kg_by_account(account).get("Cr2O3", 0.0)
+        for account in PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNTS
     )
     assert chromium["Cr2O3"] == pytest.approx(
-        expected_cr2o3_kg, rel=1e-12, abs=0.0
+        authority["stage_condensed_mass_kg_hr"] * cro2_to_cr2o3,
+        rel=1e-12,
+        abs=0.0,
+    )
+    assert wall_cr2o3_kg == pytest.approx(
+        authority["wall_deposit_mass_kg_hr"] * cro2_to_cr2o3,
+        rel=1e-12,
+        abs=0.0,
+    )
+    assert chromium["Cr2O3"] + wall_cr2o3_kg == pytest.approx(
+        captured_cro2_kg * cro2_to_cr2o3, rel=1e-12, abs=0.0,
     )
     # 0.9047611677 kg is 0.5*M_Cr2O3/M_CrO2 applied to 1 kg of CrO2.
     # f30g expected that mass because remaining_mass_kg_hr collapsed
