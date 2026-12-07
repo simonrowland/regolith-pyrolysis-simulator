@@ -321,12 +321,11 @@ def _extrapolated_provenance(
     evaluation: Any,
     source_domain_state: Mapping[str, Any] | None = None,
 ) -> str:
-    """Thermal status and the domain reason, as one execution.
+    """Return stable provenance for one extrapolated evaluation.
 
-    A temperature continuation keeps ``out_of_range_conservative_continuation``.
-    An in-temperature oxygen or source-activity continuation keeps the notice
-    reason. Both domains on one evaluation stay one row: the thermal status,
-    then the reason.
+    A temperature band uses the thermal status; its detailed domain error
+    remains on the notice. Oxygen-band and mass-action-floor notices retain
+    their reason.
     """
 
     status = getattr(evaluation, "status", None)
@@ -337,6 +336,13 @@ def _extrapolated_provenance(
     reason = ""
     if isinstance(notice, Mapping):
         reason = str(notice.get("reason") or "").strip()
+        band = notice.get("certified_band")
+        if (
+            status_text == "out_of_range_conservative_continuation"
+            and isinstance(band, Mapping)
+            and "temperature_K" in band
+        ):
+            reason = ""
     if status_text and reason and reason not in status_text:
         return f"{status_text}; {reason}"
     return status_text or reason or "out_of_range"
