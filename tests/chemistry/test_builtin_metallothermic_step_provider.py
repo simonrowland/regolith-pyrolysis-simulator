@@ -75,6 +75,7 @@ from simulator.chemistry.kernel import (
 from simulator.chemistry.kernel.dto import ProviderAccountView
 from simulator.core import PyrolysisSimulator
 from simulator.melt_backend.magemin import MAGEMinBackend
+from simulator.overhead import CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
 from simulator.state import (
     MOLAR_MASS,
@@ -3139,7 +3140,10 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     # Residual Na at or under the endpoint sets outcome, stop_reason,
     # and the residual flag together to endpoint_met. The per-hour
     # crown diagnostic publishes its geometry, uncaptured-vent, and clipped
-    # flux flags; the Na escape C stays below the film K.
+    # flux flags. For this clipped species, C is the open crown vent
+    # conductance, C_O2*sqrt(M_O2/M_Na), not a headspace S/P ratio. It is
+    # about 1.18e15 mol/(s Pa), versus K about 9.88e-3, so C >> K and
+    # q=K*C*P_eq/(K+C) is the film-limited open-vent rate.
     assert c4_termination["stop_reason"] == "endpoint_met"
     assert c4_termination["outcome"] == "endpoint_met"
     assert c4_termination["residual_melt"]["flag"] == "endpoint_met"
@@ -3159,7 +3163,13 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
         ]
         na_term = diagnostic["na_term"]
         assert na_term is not None
-        assert float(na_term["C_mol_s_Pa"]) < float(na_term["K_mol_s_Pa"])
+        na_vent_conductance = CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA * math.sqrt(
+            MOLAR_MASS["O2"] / MOLAR_MASS["Na"]
+        )
+        assert float(na_term["C_mol_s_Pa"]) == pytest.approx(
+            na_vent_conductance
+        )
+        assert float(na_term["C_mol_s_Pa"]) > float(na_term["K_mol_s_Pa"])
     fallback = sim._melt_redox_liquidus_gate_fallback_summary()
     assert fallback["engaged"] is True
     assert fallback["total_count"] > 0
