@@ -58,7 +58,7 @@ B1452_IDENTITY_10X = 205
 B1452_IDENTITY_1X_10X = 9
 HOLMIUM_HT_PHASE_02 = "robie-hemingway-fisher-1978-usgs-b1452-0036-phase-02"
 SPINEL_HT = "robie-hemingway-fisher-1978-usgs-b1452-0236"
-B1452_FORMULA_UNRESOLVED_HT = 47
+B1452_FORMULA_UNRESOLVED_HT = 48
 B1452_FORMULA_UNRESOLVED_298K_ROWS = 49
 # Green-to-tip additions for the 298 K and high-temperature terbium tables.
 B1452_TB_298K_OBSERVATIONS = 8
