@@ -1988,11 +1988,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 "step_capacity": [],
                 "step": [],
             }
-            control_si_transport_controls = {
-                "live": [],
-                "step_capacity": [],
-                "step": [],
-            }
             active_control_provider_path = ["live"]
             from engines.builtin.evaporation_flux import (
                 BuiltinEvaporationFluxProvider,
