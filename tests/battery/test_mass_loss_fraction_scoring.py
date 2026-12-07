@@ -1113,7 +1113,7 @@ def test_ozawa_congruent_vacuum_analytic_limit_and_area_mutation(monkeypatch):
 
 
 @pytest.mark.parametrize(("source", "row_key", "printed", "elapsed"), [
-    ("ozawa-2012-forsterite-vacuum-evaporation", "row=828a:", "0.35", 36000.0),
+    ("ozawa-2012-forsterite-vacuum-evaporation", "row=828a:", "0.35", 49660.8),
     ("kems-010-richter-2007", "row=r3-12:", "0.079", 4200.0),
     ("kems-010-richter-2007", "row=r3-10:", "0.32", 5100.0),
 ])

@@ -2203,6 +2203,16 @@ def _mass_loss_area_inputs(
     return initial, final, relative_uncertainty
 
 
+def _ramp_segments(start_K: float, end_K: float, rate_K_s: float) -> tuple[tuple[float, float], ...]:
+    """Composite midpoint quadrature for a linear heating ramp."""
+    duration = (end_K - start_K) / rate_K_s
+    steps = max(1, math.ceil(duration / 60.0))
+    return tuple(
+        (start_K + (end_K - start_K) * (index + 0.5) / steps, duration / steps)
+        for index in range(steps)
+    )
+
+
 def _mass_loss_thermal_segments(
     experiment: object, temperature_K: float, duration_s: float,
 ) -> tuple[float, float, tuple[tuple[float, float], ...]]:
@@ -2265,10 +2275,7 @@ def _mass_loss_thermal_segments(
         rate = _located_point(ramp.rate_K_s)
         if start != last or end is None or rate is None or rate <= 0.0 or end <= start:
             raise ResidueInventoryRefusal("thermal_schedule_invalid")
-        duration = (end - start) / rate
-        steps = max(1, math.ceil(duration / 60.0))
-        for index in range(steps):
-            segments.append((start + (end - start) * (index + 0.5) / steps, duration / steps))
+        segments.extend(_ramp_segments(start, end, rate))
         if end in holds:
             segments.append((end, holds.pop(end)))
         last = end
@@ -2704,59 +2711,16 @@ def _mass_loss_duration_provenance(
     return duration_s, duration_source, provenance
 
 
-def _predict_ozawa_forsterite(
-    experiment: object,
-    observation: object,
-    source: Mapping[str, Any],
-    temperature_K: float | None,
-) -> ResidueMassLossPrediction:
-    """Use the solid forsterite pressure law for the independent Ozawa runs."""
+def _ozawa_forsterite_pressures(
+    temperature_K: float, flags: set[str],
+) -> tuple[tuple[ResidueChannel, ...], Callable[[Mapping[str, float], float], Mapping[str, float]], bool]:
+    """Return the JANAF solid channel bundle and its oxygen-coordinate law."""
     from simulator.chemistry.langmuir_knudsen import grounded_alpha
     from simulator.melt_backend.pure_phase_janaf_score import bands_for_table_id
     from simulator.reference_data.janaf import (
         _fusion_missing_gibbs_temperatures,
         _fusion_table_points,
         _interpolate_formation_gibbs,
-    )
-
-    if temperature_K is None or not math.isfinite(temperature_K) or temperature_K <= 0:
-        raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
-    duration, duration_source, _ = _mass_loss_duration_provenance(experiment, observation)
-    if duration is None or duration <= 0:
-        raise ResidueInventoryRefusal("duration_not_stated")
-    geometry = getattr(getattr(experiment, "apparatus", None), "geometry", None)
-    area = _located_point(getattr(geometry, "exposed_area_m2", None))
-    observation_id = str(getattr(observation, "observation_id", ""))
-    # The extract records the mass as a supporting measurement on the same
-    # run. Its final weight and measured loss must never enter this model.
-    support = next((
-        row["values"].get("supporting_measurements", {})
-        for block in (source.get("species") or {}).values()
-        for row in block.get("observations") or ()
-        if f"{_OZAWA_FORSTERITE}::{row.get('observation_id')}" == observation_id
-    ), {})
-    mass = _located_point(getattr(getattr(experiment, "sample", None), "mass_kg", None))
-    if mass is None and support.get("initial_weight_g") is not None:
-        mass = float(support["initial_weight_g"]) * 1.0e-3
-    flags = {
-        "mass_loss_charge_assumption: pure Mg2SiO4; crystal identified as forsterite",
-        "mass_loss_area_self_similarity: scale initial cuboid area with remaining mass^(2/3)",
-        "mass_loss_schedule_assumption: isothermal Table 1 hold; heat-up and quench not modelled",
-        "mass_loss_orientation_not_modelled: no crystallographic alpha or surface-melt correction",
-        "mass_loss_oxygen_escape_assumption: O2 coproduct with unity escape coefficient",
-    }
-    if mass is None or mass <= 0.0:
-        mass = 0.056e-3
-        flags.add("mass_loss_mass_assumption: Table 1 charge missing; 828A proxy 56 mg")
-    if area is None or area <= 0.0:
-        area = 52.438536e-6
-        flags.add("mass_loss_area_assumption: Table 1 area missing; 828A proxy 52.438536 mm²")
-    pressure, _, pressure_flag = _mass_loss_total_pressure_from_score(observation)
-    if pressure_flag:
-        flags.add(pressure_flag)
-    flags.add(
-        f"mass_loss_vacuum_assumption: chamber total={pressure} Pa; "
-        "individual bulk partials unprinted; free-molecular zero product back-pressure"
     )
 
     band = next(
@@ -2814,6 +2778,58 @@ def _predict_ozawa_forsterite(
         silicon_Pa = PA_PER_BAR * prefactor / math.sqrt(oxygen_bar)
         return {"Mg": q * silicon_Pa, "SiO": silicon_Pa, "O2": oxygen_bar * PA_PER_BAR}
 
+    return tuple(channels), pressures, extrapolated
+
+
+def _predict_ozawa_forsterite(
+    experiment: object,
+    observation: object,
+    source: Mapping[str, Any],
+    temperature_K: float | None,
+) -> ResidueMassLossPrediction:
+    """Use the solid forsterite pressure law for the independent Ozawa runs."""
+    if temperature_K is None or not math.isfinite(temperature_K) or temperature_K <= 0:
+        raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
+    duration, duration_source, _ = _mass_loss_duration_provenance(experiment, observation)
+    if duration is None or duration <= 0:
+        raise ResidueInventoryRefusal("duration_not_stated")
+    geometry = getattr(getattr(experiment, "apparatus", None), "geometry", None)
+    area = _located_point(getattr(geometry, "exposed_area_m2", None))
+    observation_id = str(getattr(observation, "observation_id", ""))
+    # The extract records the mass as a supporting measurement on the same
+    # run. Its final weight and measured loss must never enter this model.
+    support = next((
+        row["values"].get("supporting_measurements", {})
+        for block in (source.get("species") or {}).values()
+        for row in block.get("observations") or ()
+        if f"{_OZAWA_FORSTERITE}::{row.get('observation_id')}" == observation_id
+    ), {})
+    mass = _located_point(getattr(getattr(experiment, "sample", None), "mass_kg", None))
+    if mass is None and support.get("initial_weight_g") is not None:
+        mass = float(support["initial_weight_g"]) * 1.0e-3
+    flags = {
+        "mass_loss_charge_assumption: pure Mg2SiO4; crystal identified as forsterite",
+        "mass_loss_area_self_similarity: scale initial cuboid area with remaining mass^(2/3)",
+        "mass_loss_schedule_assumption: Table 1 hold plus folio 83 controlled heating; "
+        "20–30 °C/min range represented by 25 °C/min; several hours at 500 °C represented "
+        "by 3 h; quench cooling profile unprinted and omitted",
+        "mass_loss_orientation_not_modelled: no crystallographic alpha or surface-melt correction",
+        "mass_loss_oxygen_escape_assumption: O2 coproduct with unity escape coefficient",
+    }
+    if mass is None or mass <= 0.0:
+        mass = 0.056e-3
+        flags.add("mass_loss_mass_assumption: Table 1 charge missing; 828A proxy 56 mg")
+    if area is None or area <= 0.0:
+        area = 52.438536e-6
+        flags.add("mass_loss_area_assumption: Table 1 area missing; 828A proxy 52.438536 mm²")
+    pressure, _, pressure_flag = _mass_loss_total_pressure_from_score(observation)
+    if pressure_flag:
+        flags.add(pressure_flag)
+    flags.add(
+        f"mass_loss_vacuum_assumption: chamber total={pressure} Pa; "
+        "individual bulk partials unprinted; free-molecular zero product back-pressure"
+    )
+
     # Integrate A·J (m² × mol m⁻² s⁻¹) over the printed hold. At fixed
     # T and area the ideal depletion is linear. The owner's finite debit
     # n(1-exp(-z)) with z=A·J·dt/n differs from the linear draw by at most
@@ -2821,29 +2837,46 @@ def _predict_ozawa_forsterite(
     # is about 1e-5 kg m⁻² s⁻¹, the observed average area-normalized loss.
     charge = mass / _formula_terms("Mg2SiO4")[1]
     initial = {"MgO": 2 * charge, "SiO2": charge}
-    integrated = _hashimoto_integrate_geometry(
-        initial, channels, pressures, temperature_K=temperature_K,
-        duration_s=duration, steps=min(_HASHIMOTO_N_CAP, math.ceil(duration / 60.0)),
-        geometry_policy_id="sphere_shrinking", initial_area_m2=area,
-        initial_sample_mass_kg=mass,
+    preheat_K = 500.0 + CELSIUS_TO_KELVIN_OFFSET
+    segments = (
+        (preheat_K, 3 * _SECONDS_PER_HOUR),
+        *_ramp_segments(preheat_K, temperature_K, 25.0 / 60.0),
+        (temperature_K, duration),
     )
-    if integrated.refusal:
-        raise integrated.refusal
-    loss = math.fsum(
-        (amount - integrated.inventory_mol[oxide]) * _formula_terms(oxide)[1]
-        for oxide, amount in initial.items()
-    ) / mass
+    inventory = initial
+    elapsed = 0.0
+    loss = 0.0
+    extrapolated = False
+    trajectory = []
+    for at_K, seconds in segments:
+        channels, pressures, outside = _ozawa_forsterite_pressures(at_K, flags)
+        extrapolated |= outside
+        integrated = _hashimoto_integrate_geometry(
+            inventory, channels, pressures, temperature_K=at_K,
+            duration_s=seconds, steps=min(_HASHIMOTO_N_CAP, math.ceil(seconds / 60.0)),
+            geometry_policy_id="sphere_shrinking", initial_area_m2=area,
+            initial_sample_mass_kg=mass,
+        )
+        if integrated.refusal:
+            raise integrated.refusal
+        inventory = integrated.inventory_mol
+        elapsed += seconds
+        loss = math.fsum(
+            (amount - inventory[oxide]) * _formula_terms(oxide)[1]
+            for oxide, amount in initial.items()
+        ) / mass
+        trajectory.append({
+            "elapsed_s": elapsed, "temperature_K": at_K,
+            "mass_loss_fraction": loss,
+            "residue_yield_fraction": 1.0 - loss,
+            "residue_wt_pct": {"Mg2SiO4": 100.0} if loss < 1 else {},
+        })
     return ResidueMassLossPrediction(loss, tuple(sorted(flags)), {
         "duration_s": str(duration), "duration_source": duration_source,
         "thermochemistry_authority": "extrapolated" if extrapolated else "certified",
         "alpha_sources": json.dumps(["JANAF Mg-028, Mg-005, O-012; standard O2"]),
         "alpha_by_channel": json.dumps({channel.species: channel.alpha for channel in channels}),
-        "trajectory": json.dumps([{
-            "elapsed_s": duration, "temperature_K": temperature_K,
-            "mass_loss_fraction": loss,
-            "residue_yield_fraction": 1.0 - loss,
-            "residue_wt_pct": {"Mg2SiO4": 100.0} if loss < 1 else {},
-        }]),
+        "trajectory": json.dumps(trajectory),
     })
 
 
