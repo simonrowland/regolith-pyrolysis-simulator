@@ -413,7 +413,7 @@ def resolve_row_fo2(
                         "total_pressure_Pa"
                     ),
                 ),
-            ),
+            )
         vacuum_pressure_sources = (
             (
                 "observation.identity.total_pressure_Pa",
