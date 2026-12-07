@@ -4538,8 +4538,8 @@ _SOSSI_TRACE_PARENTS = {
     "Yb": "Yb2O3",
     "Zr": "ZrO2",
 }
-# 0.10 ordered by the controller (answer-trace-oxides.md), about 3x the
-# largest Sossi Table 1 RSD (3.4%, Sc).
+# 0.10 is a chosen comparability cutoff, not a fitted value: about 3x the
+# largest Sossi Table 1 assay RSD (3.4%, Sc), independent of model residuals.
 _RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH = 0.10
 _SOSSI_GEOMETRIES = (
     "pt_loop_bead_sphere_constant",
