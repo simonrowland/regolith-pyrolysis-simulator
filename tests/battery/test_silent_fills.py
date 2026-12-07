@@ -325,6 +325,7 @@ def test_total_iron_alias_with_iron_split_is_refused(
     alias, split_oxide, monkeypatch
 ) -> None:
     from simulator.battery import composition as composition_module
+    from simulator.accounting import oxide_mass as oxide_mass_module
 
     identity = _melt(
         ((alias, "0.2"), (split_oxide, "0.1"), ("SiO2", "0.7")),
@@ -334,12 +335,25 @@ def test_total_iron_alias_with_iron_split_is_refused(
     )
 
     assert composition_module.composition_wt_pct(identity.composition.value) is None
+    original_oxide_molar_mass = oxide_mass_module.oxide_molar_mass_g_mol
+
+    # Disable the real owner key set; leave the weight converter usable so an
+    # unfired split refusal returns a non-None map and trips this assertion.
+    def mutation_drops_total_iron_alias_recognition(oxide):
+        if oxide == alias:
+            return original_oxide_molar_mass("FeO")
+        return original_oxide_molar_mass(oxide)
 
     with monkeypatch.context() as mutation:
         mutation.setattr(
             composition_module,
-            "composition_wt_pct",
-            lambda _composition: {alias: 25.0, split_oxide: 25.0, "SiO2": 50.0},
+            "_TOTAL_IRON_AS_FEO_KEYS",
+            frozenset(),
+        )
+        mutation.setattr(
+            oxide_mass_module,
+            "oxide_molar_mass_g_mol",
+            mutation_drops_total_iron_alias_recognition,
         )
         with pytest.raises(AssertionError):
             assert composition_module.composition_wt_pct(
