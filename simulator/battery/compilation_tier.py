@@ -202,6 +202,14 @@ _REFERENCE_PHASE_TOKEN = {
 _STATED_PRESSURE_EFFECT_BOUND_J_MOL = Decimal("4")
 
 
+@dataclass(frozen=True)
+class _ThermoPhaseResolution:
+    phase: Phase | None
+    defaulted: bool
+    reason: str
+    symbol: str | None = None
+
+
 def _engine_thermo_quantities(engine: Engine) -> frozenset[Quantity]:
     return _ENGINE_THERMO_QUANTITIES.get(engine, frozenset())
 
@@ -240,8 +248,8 @@ def _compilation_engines_for_pair(
             routed.append(engine)
             continue
         if engine in {Engine.THERMOENGINE, Engine.MAGEMIN}:
-            symbol, reason = _resolve_symbol(engine, identity)
-            if symbol is not None or reason not in {
+            resolution = _resolve_symbol(engine, identity)
+            if resolution.symbol is not None or resolution.reason not in {
                 "pure-phase-is-crystal-only",
                 "pure-phase-symbol-unmapped",
             }:
@@ -3252,22 +3260,29 @@ def _pure_phase_rows(engine: Engine) -> tuple[tuple[str, str, str | None], ...] 
     return ()
 
 
-def _resolve_symbol(engine: Engine, identity: Identity) -> tuple[str | None, str]:
+def _resolve_symbol(engine: Engine, identity: Identity) -> _ThermoPhaseResolution:
     # Liquid and glass are in enums.CONDENSED_PHASES, but these engines are
     # crystal-only. This refusal runs before the 1 bar assumption, so liquid
     # and glass are not evaluated at an assumed pressure.
-    if phase_token(identity.species) is not Phase.CR:
-        return None, "pure-phase-is-crystal-only"
+    phase = (
+        phase_token(identity.species)
+        if identity.species is not None
+        else None
+    )
+    if phase is not Phase.CR:
+        return _ThermoPhaseResolution(phase, False, "pure-phase-is-crystal-only")
     rows = _pure_phase_rows(engine)
     if rows is None:
         detail = getattr(_pure_phase_rows, "failure", "unread")
-        return None, f"pure-phase-map-unavailable:{detail}"
+        return _ThermoPhaseResolution(
+            phase, False, f"pure-phase-map-unavailable:{detail}"
+        )
     _is_comp, _is_internal, _is_sf04, parse_species_formula = _score_predicates()
     target = parse_species_formula(
         identity.species.formula, species=identity.species
     )
     if target is None:
-        return None, "species-formula-unparsed"
+        return _ThermoPhaseResolution(phase, False, "species-formula-unparsed")
     identity_poly = _poly_name(identity)
     candidates = [
         (symbol, poly)
@@ -3275,7 +3290,7 @@ def _resolve_symbol(engine: Engine, identity: Identity) -> tuple[str | None, str
         if parse_species_formula(formula) == target
     ]
     if not candidates:
-        return None, "pure-phase-symbol-unmapped"
+        return _ThermoPhaseResolution(phase, False, "pure-phase-symbol-unmapped")
     if identity_poly is not None:
         matched = [
             symbol
@@ -3287,10 +3302,12 @@ def _resolve_symbol(engine: Engine, identity: Identity) -> tuple[str | None, str
     else:
         matched = []
     if len(matched) == 1:
-        return matched[0], ""
+        return _ThermoPhaseResolution(phase, False, "", matched[0])
     if not matched:
-        return None, "pure-phase-polymorph-unresolved"
-    return None, "pure-phase-symbol-ambiguous"
+        return _ThermoPhaseResolution(
+            phase, False, "pure-phase-polymorph-unresolved"
+        )
+    return _ThermoPhaseResolution(phase, False, "pure-phase-symbol-ambiguous")
 
 
 _BACKENDS: dict[Engine, object] = {}
@@ -3537,14 +3554,21 @@ def _pure_phase_attempt(
         if isinstance(accepted, ThermoAttempt):
             return accepted
         t_ref_K, declared_anchor = accepted
-    symbol, why = _resolve_symbol(engine, identity)
+    resolution = _resolve_symbol(engine, identity)
+    symbol = resolution.symbol
     if symbol is None:
         reason = (
             RefusalReason.IDENTITY_UNKNOWN
-            if why == "species-formula-unparsed"
+            if resolution.reason == "species-formula-unparsed"
             else RefusalReason.UNSUPPORTED
         )
-        return _refuse(reason, why, quantity=quantity, origin=origin, extra={"engine": engine.value})
+        return _refuse(
+            reason,
+            resolution.reason,
+            quantity=quantity,
+            origin=origin,
+            extra={"engine": engine.value},
+        )
     if not invoke_pure_phase:
         return _refuse(
             RefusalReason.NOT_PROBED,
