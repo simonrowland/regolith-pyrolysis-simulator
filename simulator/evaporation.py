@@ -5013,6 +5013,31 @@ class EvaporationMixin:
             invalid_notice = getattr(
                 self, '_invalid_projected_liquidus_notice', None,
             )
+            refusal = {
+                'provider': self._liquid_fraction_provider,
+                'status': status,
+                'outcome': status_outcome.value,
+                'reason': (
+                    diagnostic.get('backend_status_reason')
+                    or diagnostic.get('reason')
+                    or status
+                ),
+                'provider_diagnostic': diagnostic,
+            }
+            held = self._hold_freeze_gate_provider_curve(
+                refusal,
+                redox_state=redox_state,
+            )
+            if held is not None:
+                if isinstance(invalid_notice, Mapping):
+                    held['composition_projected_notice'] = (
+                        self._invalid_projection_bounds_notice(
+                            invalid_notice,
+                            bounds_source=str(held['source']),
+                        )
+                    )
+                held.update(notices)
+                return held
             projected_notice = None
             if _diagnostic_names_composition_projected(diagnostic):
                 if not any(

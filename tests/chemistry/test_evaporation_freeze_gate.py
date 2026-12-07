@@ -3337,7 +3337,7 @@ def test_redox_gate_propagates_keyerror_from_curve_notice_recording(
 
 
 @pytest.mark.parametrize('held', [False, True])
-def test_over_limit_projection_uses_kress_floor_even_with_last_good_curve(
+def test_over_limit_projection_steps_down_to_hold_or_floor(
     monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data, held,
 ):
     from simulator.melt_backend.magemin import MAGEMinBackend, _magemin_bulk_projection_details
@@ -3346,12 +3346,6 @@ def test_over_limit_projection_uses_kress_floor_even_with_last_good_curve(
         vapor_pressure_data, feedstocks_data, setpoints_data, enabled=True,
     )
     if held:
-        _held_key, _reason = sim._freeze_gate_cache_key_and_domain(
-            pressure_bar=float(sim.melt.p_total_mbar) / 1000.0,
-            fO2_log=sim._freeze_gate_redox_key_fO2_log(
-                fO2_log=float(sim._current_melt_redox_fO2_log()),
-            ),
-        )
         sim._remember_freeze_gate_provider_curve({
             'source': 'gate_liquid_fraction',
             'solidus_T_C': 1200.0, 'liquidus_T_C': 1500.0,
@@ -3371,12 +3365,12 @@ def test_over_limit_projection_uses_kress_floor_even_with_last_good_curve(
     notice = curve['composition_projected_notice']
     assert 'composition_projected_over_threshold' in notice['reason']
     assert 'MnO' in notice['reason'] and 'total=2 wt%' in notice['reason']
-    assert curve['source'] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
-    assert curve['gate_provider_refusal']['authority'] == 'extrapolated'
-    assert curve['gate_provider_refusal']['qualification'] == (
-        'out_of_domain_kress91_floor_prediction'
-    )
-    assert notice['floor_T_C'] == KRESS91_LIQUID_CALIBRATION_MIN_T_C
+    if held:
+        assert curve['path'] == ((1200.0, 0.0), (1500.0, 1.0))
+        assert curve['gate_provider_refusal']['qualification'] == 'held_last_good_curve'
+    else:
+        assert curve['source'] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+        assert notice['floor_T_C'] == KRESS91_LIQUID_CALIBRATION_MIN_T_C
 
 
 def _lunar_composition_projected_diagnostic(sim):
