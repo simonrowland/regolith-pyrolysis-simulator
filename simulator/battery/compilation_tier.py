@@ -5634,6 +5634,10 @@ def nasa9_fit_outcome(row: object) -> tuple[str, str | None]:
 
     status = nasa9_fit_status(row)
     if status is ResidualStatus.EXCLUDED:
+        if isinstance(row, Mapping) and (
+            row.get("value") is not None or row.get("refusal_reason") is not None
+        ):
+            return ResidualStatus.REFUSED.value, RefusalReason.CONDITIONAL_FIELD.value
         return status.value, None
     value = row.get("value") if isinstance(row, Mapping) else None
     try:

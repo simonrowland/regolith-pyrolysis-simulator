@@ -2115,6 +2115,24 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
         "quantity": Quantity.DELTA_FG.value,
         "status": ResidualStatus.EXCLUDED.value,
     }
+    excluded_with_value_key = "synthetic-excluded-with-value"
+    excluded_with_value = {
+        "reference_id": public_id,
+        "comparison_key": excluded_with_value_key,
+        "comparison_channel": "nasa9_fit:internal-analytical",
+        "quantity": Quantity.DELTA_FG.value,
+        "status": ResidualStatus.EXCLUDED.value,
+        "value": "1.75",
+    }
+    excluded_with_reason_key = "synthetic-excluded-with-refusal-reason"
+    excluded_with_reason = {
+        "reference_id": public_id,
+        "comparison_key": excluded_with_reason_key,
+        "comparison_channel": "nasa9_fit:internal-analytical",
+        "quantity": Quantity.DELTA_FG.value,
+        "status": ResidualStatus.EXCLUDED.value,
+        "refusal_reason": RefusalReason.UNSUPPORTED.value,
+    }
     refusal_sentinel_label = "SYNTHETIC-REFUSAL-SOURCE-LABEL"
     refusal_sentinel_number = "987654.321098"
     unresolved_refusal = {
@@ -2150,6 +2168,8 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
         fit_unavailable_refusal,
         unresolved_refusal,
         excluded_comparison,
+        excluded_with_value,
+        excluded_with_reason,
     )
     stamp = {
         "kind": "battery_store_stamp",
@@ -2377,6 +2397,22 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
             "refusal_reason": RefusalReason.UNSUPPORTED.value,
         },
         excluded_comparison,
+        {
+            "reference_id": public_id,
+            "comparison_key": excluded_with_value_key,
+            "comparison_channel": "nasa9_fit:internal-analytical",
+            "quantity": Quantity.DELTA_FG.value,
+            "status": ResidualStatus.REFUSED.value,
+            "refusal_reason": RefusalReason.CONDITIONAL_FIELD.value,
+        },
+        {
+            "reference_id": public_id,
+            "comparison_key": excluded_with_reason_key,
+            "comparison_channel": "nasa9_fit:internal-analytical",
+            "quantity": Quantity.DELTA_FG.value,
+            "status": ResidualStatus.REFUSED.value,
+            "refusal_reason": RefusalReason.CONDITIONAL_FIELD.value,
+        },
     )
     excluded_sidecar_row = next(
         row for row in saved_comparisons if row.get("comparison_key") == excluded_key
@@ -2384,6 +2420,13 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     assert excluded_sidecar_row["status"] == ResidualStatus.EXCLUDED.value
     assert "refusal_reason" not in excluded_sidecar_row
     assert "value" not in excluded_sidecar_row
+    for key in (excluded_with_value_key, excluded_with_reason_key):
+        refused_row = next(
+            row for row in saved_comparisons if row.get("comparison_key") == key
+        )
+        assert refused_row["status"] == ResidualStatus.REFUSED.value
+        assert refused_row["refusal_reason"] == RefusalReason.CONDITIONAL_FIELD.value
+        assert "value" not in refused_row
 
     assert battery_score.main(
         [
@@ -2398,17 +2441,22 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     report_only_summary = json.loads(
         (battery / "score-summary.json").read_text(encoding="utf-8")
     )
-    totals_line = "| internal-analytical | delta_fG | 4 | 1 | 1 | 2 |"
+    totals_line = "| internal-analytical | delta_fG | 6 | 1 | 1 | 4 |"
     refusal_line = (
         '| internal-analytical | delta_fG | `unsupported` | 2 | `{}` |'
+    )
+    conditional_field_refusal_line = (
+        '| internal-analytical | delta_fG | `conditional_field` | 2 | `{}` |'
     )
     typed_detail_line = (
         '| internal-analytical | delta_fG | `unsupported` | 1 | '
         '`{"reason":"fit-unavailable"}` |'
     )
     assert refusal_line in normal_report
+    assert conditional_field_refusal_line in normal_report
     assert typed_detail_line not in normal_report
     assert refusal_line in report_only
+    assert conditional_field_refusal_line in report_only
     assert typed_detail_line not in report_only
     assert totals_line in normal_report, "normal report omitted aggregate counts"
     assert totals_line in report_only, "report-only omitted aggregate counts"
@@ -2454,6 +2502,8 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
         "catalog": catalog,
         "resolver": identity_inputs_seen[1].resolver,
     }
+    # Pins check the residual path; sidecar and stratum assertions above guard
+    # the R32 regression.
     assert pin_failures(reloaded_residuals, pins[:1], **pin_inputs) == []
     numeric_pin_failures = pin_failures(reloaded_residuals, pins[1:], **pin_inputs)
     assert len(numeric_pin_failures) == 1

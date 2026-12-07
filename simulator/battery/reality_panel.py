@@ -1147,10 +1147,12 @@ def _nasa9_fit_aggregate_rows(
 ) -> tuple[Mapping[str, object], ...]:
     """Keep public rows and reduce unresolved NASA-9 rows to count-only data."""
 
+    from simulator.battery.enums import ResidualStatus
     from simulator.battery.compilation_tier import (
         _nasa9_fit_count_only_status,
         is_nasa9_fit_row,
         nasa9_fit_outcome,
+        nasa9_fit_status,
     )
 
     source_rows = tuple(rows)
@@ -1189,6 +1191,8 @@ def _nasa9_fit_aggregate_rows(
         ):
             normalized_row = dict(row)
             normalized_row["status"] = outcome
+            if nasa9_fit_status(row) is ResidualStatus.EXCLUDED:
+                normalized_row.pop("value", None)
             if refusal_reason is None:
                 normalized_row.pop("refusal_reason", None)
             else:

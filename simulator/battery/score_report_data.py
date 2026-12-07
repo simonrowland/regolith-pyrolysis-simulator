@@ -286,12 +286,7 @@ def nasa9_fit_comparison_report_data(
         count_only_status = _nasa9_fit_count_only_status(row)
         if count_only_status is None:
             outcome, refusal_reason = nasa9_fit_outcome(row)
-            raw_status = residual_status_token(row.get("status"))
-            status = (
-                raw_status
-                if raw_status is ResidualStatus.EXCLUDED
-                else residual_status_token(outcome)
-            )
+            status = residual_status_token(outcome)
         else:
             status = count_only_status
             refusal_reason = row.get("refusal_reason")
