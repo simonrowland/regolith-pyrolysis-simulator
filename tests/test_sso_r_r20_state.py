@@ -1625,23 +1625,71 @@ def test_c3_na_cr_ti_source_term_scales_each_target_oxide() -> None:
 def test_c3_na_ferric_only_full_reduction_has_nonzero_source_term() -> None:
     sim = _make_custom_feedstock_sim(
         {
-            "ferric_only": {
-                "label": "Ferric only",
-                "composition_wt_pct": {"Fe2O3": 100.0},
+            "ferrous_melt": {
+                "label": "Ferrous melt for ferric reduction test",
+                "composition_wt_pct": {"FeO": 1.0, "SiO2": 99.0},
             }
         },
-        "ferric_only",
+        "ferrous_melt",
     )
-    ferric_mol = sim.atom_ledger.mol_by_account("process.cleaned_melt")[
-        "Fe2O3"
-    ]
-    assert ferric_mol > 0.0
     formula_mass_kg_per_mol = {
         species: resolve_species_formula(
             species, sim.species_formula_registry
         ).molar_mass_kg_per_mol()
-        for species in ("Fe2O3", "Na", "Na2O", "Fe")
+        for species in ("FeO", "Fe2O3", "Na", "Na2O", "Fe")
     }
+    ferrous_mol = sim.atom_ledger.mol_by_account("process.cleaned_melt")["FeO"]
+    ferric_mol = 1.0
+    sim.atom_ledger.load_external_mol(
+        "process.cleaned_melt",
+        {"Fe2O3": ferric_mol},
+        source="ferric-only leg source test",
+        material_origin="feedstock",
+    )
+    sim.atom_ledger.load_external_mol(
+        "process.reagent_inventory",
+        {"Na": 2.0 * ferrous_mol + 7.0 * ferric_mol},
+        source="sodium for FeO removal and ferric source test",
+        material_origin="reagent",
+    )
+
+    original_feo_reduction = LedgerTransition(
+        name="remove_original_feo_before_ferric_full_reduction",
+        debits=(
+            MaterialLot(
+                "process.cleaned_melt",
+                {"FeO": ferrous_mol * formula_mass_kg_per_mol["FeO"]},
+            ),
+            MaterialLot(
+                "process.reagent_inventory",
+                {"Na": 2.0 * ferrous_mol * formula_mass_kg_per_mol["Na"]},
+            ),
+        ),
+        credits=(
+            MaterialLot(
+                "process.cleaned_melt",
+                {"Na2O": ferrous_mol * formula_mass_kg_per_mol["Na2O"]},
+            ),
+            MaterialLot(
+                "process.metal_phase",
+                {"Fe": ferrous_mol * formula_mass_kg_per_mol["Fe"]},
+            ),
+        ),
+    )
+    original_feo_reduction.validate_conservation(
+        sim.species_formula_registry,
+        mass_tolerance_kg=1e-12,
+        atom_tolerance_mol=1e-12,
+        relative_tolerance=1e-12,
+    )
+    sim.atom_ledger.apply(original_feo_reduction)
+    assert sim.atom_ledger.mol_by_account("process.cleaned_melt").get(
+        "FeO", 0.0
+    ) == pytest.approx(0.0)
+    assert sim.atom_ledger.mol_by_account("process.cleaned_melt")[
+        "Fe2O3"
+    ] == pytest.approx(ferric_mol)
+
     transition = LedgerTransition(
         name="c3_na_shuttle_reduction",
         debits=(
@@ -1669,12 +1717,6 @@ def test_c3_na_ferric_only_full_reduction_has_nonzero_source_term() -> None:
             ),
         ),
     )
-    sim.atom_ledger.load_external_mol(
-        "process.reagent_inventory",
-        {"Na": 7.0 * ferric_mol},
-        source="excess sodium reservoir source test",
-        material_origin="reagent",
-    )
 
     transition.validate_conservation(
         sim.species_formula_registry,
@@ -1687,6 +1729,9 @@ def test_c3_na_ferric_only_full_reduction_has_nonzero_source_term() -> None:
         rel=0.0,
         abs=1e-12,
     )
+    metal_fe_before_ferric_leg = sim.atom_ledger.mol_by_account(
+        "process.metal_phase"
+    ).get("Fe", 0.0)
     sim.atom_ledger.apply(transition)
     assert sim.atom_ledger.mol_by_account("process.reagent_inventory")[
         "Na"
@@ -1697,6 +1742,9 @@ def test_c3_na_ferric_only_full_reduction_has_nonzero_source_term() -> None:
     assert sim.atom_ledger.mol_by_account("process.cleaned_melt").get(
         "FeO", 0.0
     ) == pytest.approx(0.0)
+    assert sim.atom_ledger.mol_by_account("process.metal_phase")[
+        "Fe"
+    ] == pytest.approx(metal_fe_before_ferric_leg + 2.0 * ferric_mol)
 
     label = "redox_source:c3_na_shuttle_reduction"
     sim._apply_transition_redox_source_terms(
