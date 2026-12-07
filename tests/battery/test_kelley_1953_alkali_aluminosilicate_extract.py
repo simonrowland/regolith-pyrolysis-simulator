@@ -105,10 +105,10 @@ def test_kelley_printed_thermochemistry_rows_migrate_with_cells_and_conditions()
     assert all(axis is None or axis.is_unknown for axis in pressure_axes)
     assert sum(axis is None for axis in pressure_axes) == 67
     assert sum(axis is not None and axis.is_unknown for axis in pressure_axes) == 440
-    assert {
-        issue.path.rsplit(".", 1)[-1]
-        for issue in result.validation.issues
-    } == {"standard_pressure_Pa"}
+    # Ruling 2 makes standard pressure inapplicable to these condensed rows.
+    # Keep source pressure unknown where printed identity lacks it, but do not
+    # report an identity validation gap on an axis that cannot change the value.
+    assert not result.validation.issues
     assert len(result.validation.hard_issues) == 0
     assert {
         issue.path.rsplit(".", 1)[-1]
