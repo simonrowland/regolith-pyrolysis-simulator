@@ -42,6 +42,26 @@ def test_tga_defaults_to_flagged_open_air_gas_film() -> None:
     assert "far_field_species_backpressure_zero_open_purge" in decision.flags
 
 
+def test_air_redox_default_uses_the_environment_composition_owner(monkeypatch) -> None:
+    import simulator.environment as environment
+
+    calls = []
+
+    def changed_air_composition(atmosphere: str, total_pressure: float):
+        calls.append((atmosphere, total_pressure))
+        return {"O2": total_pressure * 0.35, "N2": total_pressure * 0.65}
+
+    monkeypatch.setattr(
+        environment, "cover_gas_partial_pressures", changed_air_composition
+    )
+    decision = _mass_loss_method_for_prediction(_experiment(MethodToken.TGA))
+
+    assert calls == [("air", 101325.0)]
+    assert decision.buffered_fO2_log == pytest.approx(
+        math.log10(0.35 * 101325.0 / 100000.0)
+    )
+
+
 def test_solar_furnace_defaults_to_air_and_vacuum_chamber_is_free_molecular() -> None:
     solar = _mass_loss_method_for_prediction(
         _experiment(MethodToken.SOLAR_FURNACE_PYROLYSIS)
