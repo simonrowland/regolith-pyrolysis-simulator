@@ -663,8 +663,10 @@ def test_headless_full_run_ledgers_and_product_story_web(
     # Keep the offgas pins at 1e-6 relative tolerance.
     assert cro_offgas_kg == pytest.approx(_PINNED_CRO_OFFGAS_KG, rel=1e-6)
     assert cr_offgas_eq_kg == pytest.approx(_PINNED_CR_OFFGAS_EQ_KG, rel=1e-6)
-    # The story's ingot panel does not report the train-metal projection.
-    assert story["metal_ingots"]["species_kg"].get("Cr", 0.0) == 0.0
+    # The 0.01 kg is the classifier's accepted, ledger-backed Cr destination
+    # displayed in source_accounts_by_species, not completion.products' 0.31 kg
+    # aggregate Cr projection.
+    assert story["metal_ingots"]["species_kg"].get("Cr", 0.0) == 0.01
     assert story["escaped_to_vacuum"]["species_kg"].get("CrO", 0.0) == pytest.approx(
         round(cro_offgas_kg, 2), abs=0.005
     )
