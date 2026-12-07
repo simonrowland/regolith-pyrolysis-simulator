@@ -19,6 +19,7 @@ from simulator.battery.enums import (
     ValueKind,
 )
 from simulator.battery.composition import (
+    _engine_oxide_key,
     excluded_component_notice_reason,
     partition_engine_components,
 )
@@ -1308,7 +1309,7 @@ def _engine_printed_oxides(
     exempt: set[str] = set()
     notes: list[str] = []
     if feot is not None:
-        oxides["FeO"] = feot
+        oxides[_engine_oxide_key("FeOT")] = feot
         exempt.add("FeOT")
         notes.append(
             "calculated from printed FeOT; "

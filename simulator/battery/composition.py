@@ -36,6 +36,12 @@ _VOLUME_PPM_SCALES = frozenset({"volppm", "volumeppm", "vppm"})
 _MOLE_FRACTION_CLOSURE = Decimal("0.02")
 
 
+def _engine_oxide_key(oxide: str) -> str:
+    """Return the engine oxide key for a printed component name."""
+
+    return "FeO" if oxide in _TOTAL_IRON_AS_FEO_KEYS else oxide
+
+
 def parse_species_formula(formula: str) -> tuple[tuple[str, float], ...] | None:
     """Closed element-symbol parse. None means unmatched, never string equality."""
 
@@ -105,8 +111,8 @@ def composition_wt_pct(composition: Composition) -> dict[str, float] | None:
         # Raises UnparseableCompositionComponent when parse_formula and
         # JANAF both fail. A decimal subscript parses in parse_formula,
         # so its mass is those atoms.
-        formula = "FeO" if oxide in _TOTAL_IRON_AS_FEO_KEYS else oxide
-        mass = n * oxide_molar_mass_g_mol(formula)
+        engine_oxide = _engine_oxide_key(oxide)
+        mass = n * oxide_molar_mass_g_mol(engine_oxide)
         if not math.isfinite(mass) or mass < 0.0:
             return None
         masses[oxide] = mass
