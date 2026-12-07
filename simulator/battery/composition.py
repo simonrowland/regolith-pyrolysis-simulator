@@ -40,6 +40,14 @@ def parse_species_formula(formula: str) -> tuple[tuple[str, float], ...] | None:
 
     if not formula or formula.strip().lower() in {"unknown", "none", "n/a"}:
         return None
+    if "." in formula:
+        from simulator.accounting.formulas import (
+            _is_integer_compound_adduct,
+            atoms_parse_formula_else_janaf,
+        )
+
+        if _is_integer_compound_adduct(formula):
+            return atoms_parse_formula_else_janaf(formula)
     return formula_composition(formula)
 
 

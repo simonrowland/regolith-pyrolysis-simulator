@@ -1106,32 +1106,11 @@ def _b2131_formation_observation_serialization(tmp_path):
 
 
 def test_b2131_formation_gibbs_migration_serialization_is_pinned(tmp_path):
-    # Remote census of this helper against b282 32cfc59ac6. Both trees return
-    # 945 rows, and the observation-id digest is unchanged
-    # (3d337bc978498db629373ad525d9608e0604e8aa118bb65c882aee638e2f502e).
-    # The payload digest moves from
-    # 66016a245e350aaba2977fa41ab5652ea4d71eea64843bb6547ceb9355931bc7
-    # to the value below. Collapsed leaf paths move from 84 to 105: 16 shared
-    # paths change and 21 paths are new.
-    # identity.reaction.tag and identity.formation_elements.tag each move from
-    # 945 unknown to 740 unknown and 205 value. Their reason paths change and
-    # each has more than six distinct strings, so this census does not quote
-    # them. New polymorph.value leaves, on both formation-element species and
-    # reaction-term species: alpha 84, graphite 12, beta 11.
-    # identity.standard_pressure_Pa.value "100000" moves from 21 to 903, and
-    # its tag moves from 21 value / 924 unknown to 903 value / 42 unknown.
-    # The 903-row reason still cites pdftotext-layout.txt:170-171, the printed
-    # "One bar = 1OS Pascals", and pdftotext-layout.txt:340-341 (reference
-    # pressure 1 bar, that is 1OS Pascals), and it states the Chase 1998
-    # schedule at that cited 1 bar. identity.per.tag moves from 864 value /
-    # 81 unknown to 903 value / 42 unknown; identity.per.value mol_species
-    # moves from 864 to 903; the 903-row per reason has the same captured
-    # prefix and suffix as the pressure reason. notices[*].kind keeps 903
-    # admission_defaulted and adds 227 engine_model_caveat.
-    # notices[*].affected_quantities[*] delta_fG moves from 903 to 1130.
+    # The page-190 Fe.94 7o -> Fe.947O correction changes the payload only;
+    # the 945-row observation set remains the same.
     assert _b2131_formation_observation_serialization(tmp_path) == (
         945,
-        "fa6fbc3d85f75701c778154161b1d0e81c32ba1fde32a1c37eb6d56a139ba89e",
+        "4cbf307748ca8d0e2405845b08e0281ece4258d891156fc2928a14546a28884d",
     )
 
 

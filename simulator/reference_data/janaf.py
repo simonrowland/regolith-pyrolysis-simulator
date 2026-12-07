@@ -162,7 +162,7 @@ def _janaf_rt_ln_10_j_per_mol_K(temperature_K: Decimal) -> Decimal:
 
 
 # Decimal subscripts are retained. Charge is optional.
-FORMULA_TOKEN_RE = re.compile(r"([A-Z][a-z]?)(\d+(?:\.\d+)?)?")
+FORMULA_TOKEN_RE = re.compile(r"([A-Z][a-z]?)(\d+(?:\.\d+)?|\.\d+)?")
 CHARGE_RE = re.compile(r"[+\-\u2212]$")
 PHASE_SUFFIX_RE = re.compile(r"\((ref|cr|l|cr,l|g|l,g|fl)\)$")
 SUBSCRIPT_ONE_RE = re.compile(r"([A-Z][a-z]?)1(?=[A-Z]|[+-]|$)")
@@ -867,6 +867,12 @@ def formula_composition(value: str) -> tuple[tuple[str, float], ...] | None:
     if parsed is None or parsed[1] != len(formula):
         return None
     counts = parsed[0]
+    if len(counts) == 1 and not next(iter(counts.values())).is_integer():
+        # A fractional count of one element alone is not a closed chemical
+        # formula. In the census, W.465 is paired with “Vanadium nitride”; the
+        # parsed W basis conflicts with the printed species name. Keep that
+        # row unknown until the source resolves the conflict.
+        return None
     return tuple(sorted(counts.items()))
 
 

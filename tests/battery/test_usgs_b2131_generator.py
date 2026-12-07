@@ -386,10 +386,15 @@ def test_records_without_a_parsed_thermochemical_cell_stay_generic() -> None:
     ) is False
     assert owns_record(_load("records/high-temperature-p078.json")) is True
     assert owns_record(_load("summary/reference-p005-02.json")) is True
-    # Magnetite and bromine have a blank published formula. The page formula
-    # is not invented from the phase sentence, and the record id is not stored.
-    assert owns_record(_load("records/high-temperature-p193.json")) is False
-    assert generate_record(_load("records/high-temperature-p193.json")).observations == ()
+    # Magnetite's page formula is image-verified; bromine's remains absent.
+    magnetite = _load("records/high-temperature-p193.json")
+    assert owns_record(magnetite) is True
+    magnetite_result = generate_record(magnetite)
+    assert magnetite_result.observations
+    assert {
+        observation.identity.species.formula
+        for observation in magnetite_result.observations
+    } == {"Fe3O4"}
     assert owns_record(_load("summary/reference-p005-13.json")) is False
     assert generate_record(_load("summary/reference-p005-13.json")).observations == ()
     ammonia = generate_record(_load("records/high-temperature-p280.json"))

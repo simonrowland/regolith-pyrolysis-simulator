@@ -4319,6 +4319,80 @@ def test_species_formula_parser_preserves_200_existing_parses() -> None:
         assert parse_species_formula(row["formula"]) == expected
 
 
+def _robie_fe875s_observations():
+    context = load_score_context(
+        Path(__file__).resolve().parents[2],
+        sources=("robie-hemingway-1995-usgs-b2131",),
+    )
+    return tuple(
+        observation
+        for observation in context.observations.values()
+        if observation.identity.species is not None
+        and observation.identity.species.formula == "Fe.875S"
+    )
+
+
+def _assert_robie_fe875s_formulas_parse(observations) -> None:
+    # Twenty source series records expand to 80 scoreable point references.
+    assert len(observations) == 20
+    for observation in observations:
+        species = observation.identity.species
+        assert species is not None
+        assert score_mod.parse_species_formula(
+            species.formula, species=species
+        ) == (("Fe", 0.875), ("S", 1.0))
+
+
+def test_species_formula_parser_accepts_leading_decimal_counts_in_source_rows() -> None:
+    _assert_robie_fe875s_formulas_parse(_robie_fe875s_observations())
+
+
+def test_species_formula_leading_decimal_mutation_probe_detects_regression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    observations = _robie_fe875s_observations()
+    original = score_mod.parse_species_formula
+
+    def reject_fe875s(formula: str, *, species=None):
+        if formula == "Fe.875S":
+            return None
+        return original(formula, species=species)
+
+    monkeypatch.setattr(score_mod, "parse_species_formula", reject_fe875s)
+    with pytest.raises(AssertionError):
+        _assert_robie_fe875s_formulas_parse(observations)
+
+
+def _assert_fractional_single_element_formulas_remain_unknown() -> None:
+    for formula in ("W.465", "Fe.9470"):
+        assert score_mod.parse_species_formula(formula) is None
+
+
+def test_species_formula_parser_refuses_fractional_single_element_rows() -> None:
+    _assert_fractional_single_element_formulas_remain_unknown()
+    assert score_mod.parse_species_formula("Fe.947O") == (
+        ("Fe", 0.947),
+        ("O", 1.0),
+    )
+
+
+def test_fractional_single_element_mutation_probe_detects_false_composition(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original = score_mod.formula_composition
+
+    def parse_fractional_single_element(formula: str):
+        if formula == "W.465":
+            return (("W", 0.465),)
+        if formula == "Fe.9470":
+            return (("Fe", 0.947),)
+        return original(formula)
+
+    monkeypatch.setattr(score_mod, "formula_composition", parse_fractional_single_element)
+    with pytest.raises(AssertionError):
+        _assert_fractional_single_element_formulas_remain_unknown()
+
+
 def test_species_formula_parser_accepts_published_typography() -> None:
     assert parse_species_formula("$Ta_{2}C$") == (("C", 1.0), ("Ta", 2.0))
     assert parse_species_formula("V₂S₃") == (("S", 3.0), ("V", 2.0))
@@ -4327,15 +4401,53 @@ def test_species_formula_parser_accepts_published_typography() -> None:
     ) == (("Cl", 1.0), ("H", 1.0))
 
 
-def test_species_formula_parser_refuses_normalized_ascii_dot_adducts() -> None:
-    for formula in ("Al₂O₃.3H₂O", "$Al_2O_3.3H_2O$", "CoSO₄.7H₂O"):
-        assert parse_species_formula(formula) is None
+def _assert_ascii_dot_formula_pins() -> None:
+    assert score_mod.parse_species_formula("Al₂O₃.3H₂O") == (
+        ("Al", 2.0),
+        ("H", 6.0),
+        ("O", 6.0),
+    )
+    assert score_mod.parse_species_formula("$Al_2O_3.3H_2O$") == (
+        ("Al", 2.0),
+        ("H", 6.0),
+        ("O", 6.0),
+    )
+    assert score_mod.parse_species_formula("CoSO₄.7H₂O") == (
+        ("Co", 1.0),
+        ("H", 14.0),
+        ("O", 11.0),
+        ("S", 1.0),
+    )
+    assert score_mod.parse_species_formula("3Al2O3.2SiO2") == (
+        ("Al", 6.0),
+        ("O", 13.0),
+        ("Si", 2.0),
+    )
 
-    for formula in ("Fe0.947O", "Al2O3.3H2O"):
-        assert parse_species_formula(formula) == score_mod.formula_composition(formula)
+
+def test_species_formula_parser_accepts_ascii_dot_adducts() -> None:
+    _assert_ascii_dot_formula_pins()
+    assert parse_species_formula("Fe0.947O") == score_mod.formula_composition(
+        "Fe0.947O"
+    )
     assert parse_species_formula(
         "Fe0.947O(c)", species=Species("Fe0.947O", Phase.CR)
     ) == score_mod.formula_composition("Fe0.947O")
+
+
+def test_species_formula_ascii_dot_mutation_probe_detects_regression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original = score_mod.parse_species_formula
+
+    def refuse_ascii_dot_adducts(formula: str, *, species=None):
+        if "." in formula:
+            return None
+        return original(formula, species=species)
+
+    monkeypatch.setattr(score_mod, "parse_species_formula", refuse_ascii_dot_adducts)
+    with pytest.raises(AssertionError):
+        _assert_ascii_dot_formula_pins()
 
 
 def test_species_formula_parser_accepts_nested_groups() -> None:
