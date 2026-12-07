@@ -403,22 +403,23 @@ def resolve_row_fo2(
     )
     if vacuum_route is not None:
         log = _log_point(vacuum_route.value)
+        row_pressure_sources = ()
+        if observation is not None:
+            row_pressure_sources = (
+                (
+                    f"observation[{observation.observation_id}]"
+                    ".point_conditions.total_pressure_Pa",
+                    (observation.point_conditions or {}).get(
+                        "total_pressure_Pa"
+                    ),
+                ),
+            ),
         vacuum_pressure_sources = (
             (
                 "observation.identity.total_pressure_Pa",
                 None if identity is None else identity.total_pressure_Pa,
             ),
-            (
-                (
-                    f"observation[{observation.observation_id}]"
-                    ".point_conditions.total_pressure_Pa"
-                ),
-                None
-                if observation is None
-                else (observation.point_conditions or {}).get(
-                    "total_pressure_Pa"
-                ),
-            ),
+            *row_pressure_sources,
             (
                 "experiment.pressure_environment.total_pressure_Pa",
                 None
