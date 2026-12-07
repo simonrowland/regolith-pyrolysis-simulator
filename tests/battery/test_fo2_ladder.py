@@ -191,12 +191,20 @@ def test_langmuir_method_and_subpascal_pressure_block_ambient_air() -> None:
             total_pressure_Pa=State.of(Decimal("1e-6")),
         ),
         point_conditions={
-            key: value
-            for key, value in (observation.point_conditions or {}).items()
-            if key != "total_pressure_Pa"
+            **(observation.point_conditions or {}),
+            "total_pressure_Pa": F.located(Decimal("100000")),
         },
     )
     assert is_vacuum_study(experiment, bench, low_pressure_observation)
+    import simulator.battery.waypoints as waypoints
+
+    system_pressure = waypoints._prediction_pressure_waypoint(
+        waypoints.pressure_boundary(experiment, bench, low_pressure_observation),
+        experiment.method,
+    )
+    assert system_pressure is not None
+    assert system_pressure.value.point == Decimal("100000")
+    assert oxygen_condition(experiment, bench, low_pressure_observation).selected is None
     low_pressure = resolve_row_fo2(
         experiment,
         bench,
@@ -204,14 +212,10 @@ def test_langmuir_method_and_subpascal_pressure_block_ambient_air() -> None:
         quantity=Quantity.ACTIVITY,
     )
     assert low_pressure is not None
-    assert low_pressure.route == "vacuum_total_pressure_upper_bound"
-    assert low_pressure.log10_fO2_bar == pytest.approx(-11.0)
-    from simulator.physical_constants import BAR_PA_DECIMAL
-
-    commanded_po2_pa = (
-        Decimal("10") ** Decimal(str(low_pressure.log10_fO2_bar))
-    ) * BAR_PA_DECIMAL
-    assert commanded_po2_pa <= Decimal("1e-6")
+    assert low_pressure.route not in {
+        "vacuum_total_pressure_upper_bound",
+        "ambient_air_default",
+    }
 
 
 def test_pressure_locator_phrase_with_subpascal_bound_remains_vacuum() -> None:
@@ -325,7 +329,6 @@ def test_mutation_ignoring_identity_pressure_fails_commanded_po2_cap(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import simulator.battery.fo2_ladder as ladder
-    from simulator.physical_constants import BAR_PA_DECIMAL
 
     original_oxygen_condition = ladder.oxygen_condition
 
@@ -341,7 +344,6 @@ def test_mutation_ignoring_identity_pressure_fails_commanded_po2_cap(
         )
         return original_oxygen_condition(experiment, bench, observation)
 
-    monkeypatch.setattr(ladder, "oxygen_condition", without_identity_pressure)
     experiment, bench, observation = _feo_case()
     experiment = replace(
         experiment,
@@ -359,22 +361,25 @@ def test_mutation_ignoring_identity_pressure_fails_commanded_po2_cap(
             total_pressure_Pa=State.of(total_pressure_pa),
         ),
         point_conditions={
-            key: value
-            for key, value in (observation.point_conditions or {}).items()
-            if key != "total_pressure_Pa"
+            **(observation.point_conditions or {}),
+            "total_pressure_Pa": F.located(Decimal("100000")),
         },
     )
 
+    # This 1e-6 Pa identity record is not the 100 kPa system pressure selected
+    # from point_conditions; removing it must not change the resolved fO2.
     resolved = resolve_row_fo2(
         experiment, bench, observation, quantity=Quantity.ACTIVITY
     )
-
     assert resolved is not None
-    commanded_po2_pa = (
-        Decimal("10") ** Decimal(str(resolved.log10_fO2_bar))
-    ) * BAR_PA_DECIMAL
-    with pytest.raises(AssertionError):
-        assert commanded_po2_pa <= total_pressure_pa
+    assert resolved.route != "vacuum_total_pressure_upper_bound"
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(ladder, "oxygen_condition", without_identity_pressure)
+        without_identity = resolve_row_fo2(
+            experiment, bench, observation, quantity=Quantity.ACTIVITY
+        )
+    assert _fo2_input(without_identity) == _fo2_input(resolved)
 
 
 def test_solar_vacuum_alias_is_vacuum_but_solar_furnace_is_not() -> None:
@@ -573,9 +578,21 @@ def test_vacuum_ceiling_is_flagged_as_a_stated_default(quantity: Quantity) -> No
         identity=replace(
             observation.identity,
             fO2_Pa=State.unknown("not printed"),
-            total_pressure_Pa=State.of(ceiling_pa),
+            total_pressure_Pa=State.of(ceiling_pa / 2),
         ),
+        point_conditions={
+            **(observation.point_conditions or {}),
+            "total_pressure_Pa": F.located(ceiling_pa),
+        },
     )
+
+    selected_oxygen = oxygen_condition(experiment, bench, observation).selected
+    assert selected_oxygen is not None
+    assert selected_oxygen.route == "vacuum_total_pressure_upper_bound"
+    assert selected_oxygen.inputs[0] == (
+        f"observation[{observation.observation_id}].point_conditions.total_pressure_Pa"
+    )
+    assert selected_oxygen.value.point == pytest.approx(Decimal("-11"))
 
     resolved = resolve_row_fo2(
         experiment,
@@ -869,10 +886,19 @@ def test_vacuum_pressure_rung_precedes_ambient_air() -> None:
         observation,
         identity=replace(
             observation.identity,
-            total_pressure_Pa=State.of(Decimal("1e-4")),
+            total_pressure_Pa=State.of(Decimal("5e-5")),
         ),
+        point_conditions={
+            **(observation.point_conditions or {}),
+            "total_pressure_Pa": F.located(Decimal("1e-4")),
+        },
     )
     oxygen = oxygen_condition(experiment, bench, observation)
+    assert oxygen.selected is not None
+    assert oxygen.selected.inputs[0] == (
+        f"observation[{observation.observation_id}].point_conditions.total_pressure_Pa"
+    )
+    assert oxygen.selected.value.point == pytest.approx(Decimal("-9"))
 
     resolved = resolve_row_fo2(
         experiment,
@@ -896,10 +922,10 @@ def test_mutation_skipping_vacuum_rung_breaks_its_precedence_contract(
     experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
     observation = replace(
         observation,
-        identity=replace(
-            observation.identity,
-            total_pressure_Pa=State.of(Decimal("1e-4")),
-        ),
+        point_conditions={
+            **(observation.point_conditions or {}),
+            "total_pressure_Pa": F.located(Decimal("1e-4")),
+        },
     )
     oxygen = oxygen_condition(experiment, bench, observation)
     monkeypatch.setattr(ladder, "vacuum_pressure_route", lambda *_args, **_kwargs: None)

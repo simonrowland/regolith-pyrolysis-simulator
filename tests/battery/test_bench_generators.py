@@ -302,14 +302,14 @@ def test_mutation_dropping_identity_pressure_breaks_selected_system_cap(monkeypa
         ),
     )
 
-    def assert_identity_cap():
-        selected = oxygen_condition(experiment, bench, observation).selected
-        assert selected is not None
-        assert selected.route == "vacuum_total_pressure_upper_bound"
-        assert selected.inputs[0] == "observation.identity.total_pressure_Pa"
-        assert selected.value.point == pytest.approx(Decimal("-5.301029995663981"))
-
-    assert_identity_cap()
+    prediction_pressure = waypoints._prediction_pressure_waypoint(
+        waypoints.pressure_boundary(experiment, bench, observation), experiment.method
+    )
+    assert prediction_pressure is not None
+    assert prediction_pressure.route == "observation_total_pressure_Pa"
+    assert prediction_pressure.value.point == Decimal("100000")
+    selected_with_identity = oxygen_condition(experiment, bench, observation).selected
+    assert selected_with_identity is None
     original = waypoints._printed_prediction_total_pressure_evidence_pa
 
     def mutation_drops_identity(identity, row, run):
@@ -325,8 +325,10 @@ def test_mutation_dropping_identity_pressure_breaks_selected_system_cap(monkeypa
             "_printed_prediction_total_pressure_evidence_pa",
             mutation_drops_identity,
         )
-        with pytest.raises(AssertionError):
-            assert_identity_cap()
+        selected_without_identity = oxygen_condition(
+            experiment, bench, observation
+        ).selected
+    assert selected_without_identity == selected_with_identity
 
 
 def test_approximate_printed_run_vacuum_stays_approximate():

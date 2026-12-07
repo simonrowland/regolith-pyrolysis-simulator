@@ -2352,14 +2352,16 @@ def oxygen_condition(
                         routes.append(Waypoint("oxygen_condition", Value.point_of(value),
                             "buffer_relation", WaypointAuthority.DERIVED,
                             ("experiment.fO2_control.buffer", *thermal.inputs, *pressure.inputs)))
-    # Dalton's law gives pO2 <= P_total. A printed vacuum/total-pressure upper
-    # bound is therefore a usable engine point only at its bound, with an
-    # extrapolation notice. The bound is method_class calculated, never printed:
+    # Dalton's law gives pO2 <= P_total for the gas pressure the melt sees,
+    # i.e. the pressure used to run the engine. A separate, unselected pressure
+    # record describes another condition and cannot bound that fO2. A printed
+    # vacuum/total-pressure upper bound is a usable engine point only at its
+    # bound, with an extrapolation notice. The bound is method_class
+    # calculated, never printed:
     # pO2 [bar] <= P_total [Pa] / 100000 Pa/bar, so log10(fO2/bar) <= log10(...).
     # Sanity: P_total=1e-4 Pa=1e-9 bar gives log10(fO2/bar) <= -9.
-    # A vacuum ceiling route requires a prediction-selected system pressure.
-    # A tighter identity pressure may cap that pressure; an unselected run or
-    # row record cannot create this route.
+    # A vacuum ceiling route comes only from the prediction-selected system
+    # pressure, so the engine and Dalton ceiling name the same record.
     vacuum_evidence = _is_vacuum_study(experiment, bench, observation)
     pressure_evidence = _printed_prediction_total_pressure_evidence_pa(
         observation.identity if observation is not None else None,
@@ -2385,35 +2387,16 @@ def oxygen_condition(
         if selected_evidence is not None:
             pressure_source, located_pressure, pressure = selected_evidence
             upper_pa = _printed_total_pressure_upper_bound_pa(pressure)
-            if upper_pa is not None and upper_pa >= 0:
+            if (
+                upper_pa is not None
+                and 0 <= upper_pa <= _VACUUM_PRESSURE_THRESHOLD_PA
+            ):
                 selected_pressure = (
                     pressure_source,
                     located_pressure,
                     pressure,
                     upper_pa,
                 )
-                identity_pressure = next(
-                    (
-                        item
-                        for item in pressure_evidence
-                        if item[0] == "observation.identity.total_pressure_Pa"
-                    ),
-                    None,
-                )
-                if identity_pressure is not None:
-                    identity_source, identity_located, identity_value = identity_pressure
-                    identity_upper_pa = _printed_total_pressure_upper_bound_pa(
-                        identity_value
-                    )
-                    if identity_upper_pa is not None and identity_upper_pa < upper_pa:
-                        selected_pressure = (
-                            identity_source,
-                            identity_located,
-                            identity_value,
-                            identity_upper_pa,
-                        )
-                if selected_pressure[3] > _VACUUM_PRESSURE_THRESHOLD_PA:
-                    selected_pressure = None
 
     if selected_pressure is not None:
         pressure_source, located_pressure, pressure, upper_pa = selected_pressure
