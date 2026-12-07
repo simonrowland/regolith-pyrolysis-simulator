@@ -16816,7 +16816,8 @@ def test_battery_report_only_streams_residual_jsonl(
     assert (battery / "score-summary.json").is_file()
     report = (battery / "score-report.md").read_text(encoding="utf-8")
     assert "## NASA-9 fit comparison stratum" in report
-    assert "| internal-analytical | cp | 2 | 1 | 0 | 1 |" in report
+    assert "| internal-analytical | cp | 2 | 0 | 0 | 2 |" in report
+    assert "`not_probed`" in report
     assert "`unsupported`" in report
     assert '"reason":"fit-unavailable"' not in report
     summary = json.loads((battery / "score-summary.json").read_text(encoding="utf-8"))
@@ -16924,7 +16925,8 @@ def test_battery_normal_report_includes_fit_comparison_stratum(
         encoding="utf-8"
     )
     assert "## NASA-9 fit comparison stratum" in report
-    assert "| internal-analytical | cp | 1 | 1 | 0 | 0 |" in report
+    assert "| internal-analytical | cp | 1 | 0 | 0 | 1 |" in report
+    assert "`not_probed`" in report
     residual_rows = score_mod.load_residuals_jsonl(
         output_directory / "residuals.jsonl"
     )

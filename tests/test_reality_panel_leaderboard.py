@@ -1868,7 +1868,8 @@ def test_count_only_fit_outcome_requires_a_finite_value(monkeypatch) -> None:
         {
             "comparison_channel": "nasa9_fit:synthetic-engine",
             "quantity": "delta_fG",
-            "outcome": "match",
+            "outcome": "refused",
+            "refusal_reason": "not_probed",
         },
         {
             "comparison_channel": "nasa9_fit:synthetic-engine",
@@ -1877,10 +1878,198 @@ def test_count_only_fit_outcome_requires_a_finite_value(monkeypatch) -> None:
             "refusal_reason": "not_probed",
         },
     )
-    assert report.counts == (("synthetic-engine", "delta_fG", 3, 1, 0, 2),)
+    assert report.counts == (("synthetic-engine", "delta_fG", 3, 0, 0, 3),)
     assert report.refusals == (
-        ("synthetic-engine", "delta_fG", "not_probed", "{}", 2),
+        ("synthetic-engine", "delta_fG", "not_probed", "{}", 3),
     )
+
+
+@pytest.mark.parametrize(
+    ("row_shape", "raw_status", "has_value", "has_refusal_reason"),
+    [
+        (row_shape, raw_status, has_value, has_refusal_reason)
+        for row_shape in ("full", "count-only")
+        for raw_status in ("match", "excluded", "refused", "unknown-status")
+        for has_value in (False, True)
+        for has_refusal_reason in (False, True)
+    ],
+)
+def test_nasa9_outcome_invariant_survives_sidecar_and_report_only(
+    tmp_path: Path,
+    monkeypatch,
+    row_shape: str,
+    raw_status: str,
+    has_value: bool,
+    has_refusal_reason: bool,
+) -> None:
+    from simulator.battery import reality_panel
+
+    root = tmp_path
+    battery = root / "data" / "battery"
+    battery.mkdir(parents=True)
+    public_id = "synthetic-r35-public-observation"
+    public_source = "synthetic-r35-public-source"
+    context = ScoreContext(
+        {},
+        {},
+        {
+            public_id: SimpleNamespace(
+                source_id=public_source,
+                observation_id=public_id,
+                experiment_id="synthetic-r35-public-work::experiment::one",
+                locator=None,
+                provenance=None,
+            )
+        },
+        root=root,
+    )
+    stamp = {
+        "kind": "battery_store_stamp",
+        "revision": "synthetic-r35",
+        "rows_in": 0,
+        "observations": 1,
+        "works": 0,
+        "experiments": 0,
+        "queue": 0,
+        "hard_issues": 0,
+    }
+    raw_status_field = "outcome" if row_shape == "count-only" else "status"
+    row: dict[str, object] = {
+        "comparison_channel": "nasa9_fit:synthetic-engine",
+        "quantity": "delta_fG",
+        raw_status_field: raw_status,
+    }
+    if row_shape == "full" or has_value:
+        row["reference_id"] = public_id
+        row["comparison_key"] = f"synthetic-r35-comparison-{row_shape}"
+    if has_value:
+        row["value"] = "1.25"
+    if has_refusal_reason:
+        row["refusal_reason"] = RefusalReason.UNSUPPORTED.value
+
+    # A count-only row cannot carry a value. With a value, the fixture is a
+    # full public row whose source identity keeps it on the full-row path.
+    if raw_status == ResidualStatus.EXCLUDED.value:
+        if has_value or has_refusal_reason:
+            expected_status = ResidualStatus.REFUSED.value
+            expected_reason = RefusalReason.CONDITIONAL_FIELD.value
+        else:
+            expected_status = ResidualStatus.EXCLUDED.value
+            expected_reason = None
+    elif raw_status == ResidualStatus.MATCH.value and has_value:
+        expected_status = ResidualStatus.MATCH.value
+        expected_reason = None
+    else:
+        expected_status = ResidualStatus.REFUSED.value
+        expected_reason = (
+            RefusalReason.UNSUPPORTED.value
+            if has_refusal_reason
+            else RefusalReason.NOT_PROBED.value
+        )
+
+    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
+    monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
+    monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
+    monkeypatch.setattr(
+        scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_args: None
+    )
+    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root: ())
+    monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
+    monkeypatch.setattr(
+        scorer_cli,
+        "_scoring_output_directory",
+        lambda path, *_args, **_kwargs: path / "data" / "battery",
+    )
+    monkeypatch.setattr(
+        reality_panel, "_independent_identity_registry", lambda *_args: frozenset()
+    )
+
+    def write_comparison_fixture(_context, path: Path, **_kwargs) -> int:
+        path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+        return 1
+
+    def score_empty_ledger(_context, path: Path, **_kwargs):
+        path.with_name(path.name + ".partial").write_text(
+            json.dumps(stamp) + "\n", encoding="utf-8"
+        )
+        metadata = SimpleNamespace(
+            aggregate=SimpleNamespace(scored_count=0, reality_panel=None),
+            held_out_panel_rows=(),
+            shard_failures=(),
+            selected_reference_count=0,
+            engine_cache_counters={},
+            engine_cache_runtime_identities={},
+        )
+        return 0, metadata
+
+    monkeypatch.setattr(
+        scorer_cli, "_write_compilation_comparisons_jsonl", write_comparison_fixture
+    )
+    monkeypatch.setattr(scorer_cli, "_score_store_to_jsonl", score_empty_ledger)
+    monkeypatch.setattr(
+        scorer_cli,
+        "_render_score_report_from_payloads_legacy",
+        lambda *_args, **_kwargs: "",
+    )
+    monkeypatch.setattr(
+        scorer_cli,
+        "_render_score_report_from_public_payloads",
+        lambda *_args, **_kwargs: "",
+    )
+
+    def write_empty_summary(_aggregate, path: Path, **_kwargs) -> None:
+        path.write_text('{"records": []}\n', encoding="utf-8")
+
+    monkeypatch.setattr(
+        scorer_cli,
+        "_write_headline_summary_from_accumulator_json",
+        write_empty_summary,
+    )
+    monkeypatch.setattr(
+        scorer_cli, "_attach_engine_cache_summary", lambda *_args, **_kwargs: None
+    )
+
+    args = ["--root", str(root), "--engines", Engine.INTERNAL_ANALYTICAL.value]
+    assert scorer_cli.main(args) == 0
+
+    sidecar = battery / "compilation-comparisons.jsonl"
+    saved_rows = tuple(
+        json.loads(line)
+        for line in sidecar.read_text(encoding="utf-8").splitlines()
+        if line
+    )
+    assert len(saved_rows) == 1
+    saved = saved_rows[0]
+    saved_status = saved.get("status", saved.get("outcome"))
+    assert saved_status == expected_status
+    if expected_status == ResidualStatus.EXCLUDED.value:
+        assert "value" not in saved
+        assert "refusal_reason" not in saved
+    if expected_status == ResidualStatus.REFUSED.value:
+        assert RefusalReason(str(saved["refusal_reason"]))
+        assert "value" not in saved
+    if expected_reason is None:
+        assert "refusal_reason" not in saved
+    else:
+        assert saved["refusal_reason"] == expected_reason
+
+    report_path = battery / "score-report.md"
+    normal_report = report_path.read_text(encoding="utf-8")
+    assert scorer_cli.main([*args, "--report-only"]) == 0
+    report_only = report_path.read_text(encoding="utf-8")
+    expected_counts = (
+        1,
+        int(expected_status == ResidualStatus.MATCH.value),
+        int(expected_status == ResidualStatus.EXCLUDED.value),
+        int(expected_status == ResidualStatus.REFUSED.value),
+    )
+    expected_line = (
+        "| synthetic-engine | delta_fG | "
+        + " | ".join(str(count) for count in expected_counts)
+        + " |"
+    )
+    assert expected_line in normal_report
+    assert expected_line in report_only
 
 
 def test_public_candidate_source_does_not_resolve_sibling_candidate_id(
@@ -2382,7 +2571,8 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
         {
             "comparison_channel": "nasa9_fit:internal-analytical",
             "quantity": "delta_fG",
-            "outcome": "match",
+            "outcome": "refused",
+            "refusal_reason": RefusalReason.NOT_PROBED.value,
         },
         {
             "comparison_channel": "nasa9_fit:internal-analytical",
@@ -2441,12 +2631,15 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     report_only_summary = json.loads(
         (battery / "score-summary.json").read_text(encoding="utf-8")
     )
-    totals_line = "| internal-analytical | delta_fG | 6 | 1 | 1 | 4 |"
+    totals_line = "| internal-analytical | delta_fG | 6 | 0 | 1 | 5 |"
     refusal_line = (
         '| internal-analytical | delta_fG | `unsupported` | 2 | `{}` |'
     )
     conditional_field_refusal_line = (
         '| internal-analytical | delta_fG | `conditional_field` | 2 | `{}` |'
+    )
+    not_probed_refusal_line = (
+        '| internal-analytical | delta_fG | `not_probed` | 1 | `{}` |'
     )
     typed_detail_line = (
         '| internal-analytical | delta_fG | `unsupported` | 1 | '
@@ -2454,9 +2647,11 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     )
     assert refusal_line in normal_report
     assert conditional_field_refusal_line in normal_report
+    assert not_probed_refusal_line in normal_report
     assert typed_detail_line not in normal_report
     assert refusal_line in report_only
     assert conditional_field_refusal_line in report_only
+    assert not_probed_refusal_line in report_only
     assert typed_detail_line not in report_only
     assert totals_line in normal_report, "normal report omitted aggregate counts"
     assert totals_line in report_only, "report-only omitted aggregate counts"

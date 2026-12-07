@@ -1149,10 +1149,9 @@ def _nasa9_fit_aggregate_rows(
 
     from simulator.battery.enums import ResidualStatus
     from simulator.battery.compilation_tier import (
-        _nasa9_fit_count_only_status,
+        _is_nasa9_fit_count_only_row,
         is_nasa9_fit_row,
         nasa9_fit_outcome,
-        nasa9_fit_status,
     )
 
     source_rows = tuple(rows)
@@ -1162,15 +1161,19 @@ def _nasa9_fit_aggregate_rows(
     withheld_ids = {id(row) for row in withheld_rows}
     aggregate_rows: list[Mapping[str, object]] = []
     for row in source_rows:
-        if _nasa9_fit_count_only_status(row) is not None:
-            aggregate_rows.append(dict(row))
+        is_count_only = _is_nasa9_fit_count_only_row(row)
+        is_fit_row = is_nasa9_fit_row(row)
+        project_count_only = is_count_only
+        if not is_count_only and id(row) in withheld_ids:
+            if resolver.source_class(row) != "unresolvable" or not is_fit_row:
+                continue
+            project_count_only = True
+        elif not is_fit_row:
+            aggregate_rows.append(row)
             continue
-        if id(row) in withheld_ids:
-            if resolver.source_class(row) != "unresolvable":
-                continue
-            if not is_nasa9_fit_row(row):
-                continue
-            outcome, refusal_reason = nasa9_fit_outcome(row)
+
+        outcome, refusal_reason = nasa9_fit_outcome(row)
+        if project_count_only:
             count_row: dict[str, object] = {
                 "comparison_channel": row.get("comparison_channel"),
                 "quantity": row.get("quantity"),
@@ -1178,28 +1181,27 @@ def _nasa9_fit_aggregate_rows(
             }
             if refusal_reason is not None:
                 count_row["refusal_reason"] = refusal_reason
+            if not is_count_only:
+                # Reclassify after projecting away the numeric payload.
+                outcome, refusal_reason = nasa9_fit_outcome(count_row)
+            count_row["outcome"] = outcome
+            if refusal_reason is None:
+                count_row.pop("refusal_reason", None)
+            else:
+                count_row["refusal_reason"] = refusal_reason
             aggregate_rows.append(count_row)
             continue
-        is_fit_row = is_nasa9_fit_row(row)
-        outcome, refusal_reason = nasa9_fit_outcome(row) if is_fit_row else (None, None)
-        if is_fit_row and (
-            row.get("status") != outcome
-            or (
-                refusal_reason is not None
-                and row.get("refusal_reason") != refusal_reason
-            )
-        ):
-            normalized_row = dict(row)
-            normalized_row["status"] = outcome
-            if nasa9_fit_status(row) is ResidualStatus.EXCLUDED:
-                normalized_row.pop("value", None)
-            if refusal_reason is None:
-                normalized_row.pop("refusal_reason", None)
-            else:
-                normalized_row["refusal_reason"] = refusal_reason
-            aggregate_rows.append(normalized_row)
+
+        normalized_row = dict(row)
+        normalized_row.pop("outcome", None)
+        normalized_row["status"] = outcome
+        if outcome in {ResidualStatus.REFUSED.value, ResidualStatus.EXCLUDED.value}:
+            normalized_row.pop("value", None)
+        if refusal_reason is None:
+            normalized_row.pop("refusal_reason", None)
         else:
-            aggregate_rows.append(row)
+            normalized_row["refusal_reason"] = refusal_reason
+        aggregate_rows.append(normalized_row)
     return tuple(aggregate_rows)
 
 

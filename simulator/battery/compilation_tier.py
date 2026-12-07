@@ -5598,20 +5598,24 @@ def is_nasa9_fit_row(row: object) -> bool:
 
 
 def nasa9_fit_status(row: object) -> ResidualStatus | None:
-    status = row.get("status") if isinstance(row, Mapping) else None
+    status = None
+    if isinstance(row, Mapping):
+        status = row.get("status")
+        if status is None:
+            status = row.get("outcome")
     return residual_status_token(status)
 
 
-def _nasa9_fit_count_only_status(row: object) -> ResidualStatus | None:
-    """Read the outcome from the exact privacy-safe count-only row shape."""
+def _is_nasa9_fit_count_only_row(row: object) -> bool:
+    """Recognize the privacy-safe count-only shape without classifying it."""
 
     if not isinstance(row, Mapping):
-        return None
+        return False
     required = {"comparison_channel", "quantity", "outcome"}
     allowed = required | {"refusal_reason"}
     if not required.issubset(row) or not set(row).issubset(allowed):
-        return None
-    return residual_status_token(row.get("outcome"))
+        return False
+    return True
 
 
 def nasa9_fit_engine(channel: object) -> str:
