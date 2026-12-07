@@ -232,7 +232,7 @@ def test_vapour_row_without_printed_fo2_commands_borrowed_ladder_fo2(
 
 
 @pytest.mark.parametrize("alias", _TOTAL_IRON_AS_FEO_KEYS)
-def test_total_iron_alias_wt_conversion_preserves_feo_equivalent_weight(alias):
+def test_total_iron_alias_wt_conversion_uses_feo_engine_key(alias):
     from simulator.battery.composition import composition_wt_pct
 
     identity = _melt(
@@ -247,11 +247,11 @@ def test_total_iron_alias_wt_conversion_preserves_feo_equivalent_weight(alias):
     # 0.8*M_SiO2), using M_FeO=71.844 and M_SiO2=60.083 g/mol.
     expected_feo_wt = 100.0 * 0.2 * 71.844 / (0.2 * 71.844 + 0.8 * 60.083)
     assert weights == pytest.approx(
-        {alias: expected_feo_wt, "SiO2": 100.0 - expected_feo_wt}
+        {"FeO": expected_feo_wt, "SiO2": 100.0 - expected_feo_wt}
     )
 
 
-def test_multivalent_melt_without_printed_fo2_commands_borrowed_ladder_fo2(
+def test_multivalent_melt_without_printed_fo2_uses_flagged_ambient_default(
     monkeypatch,
 ) -> None:
     seen = _capture_cell(monkeypatch)
@@ -262,31 +262,89 @@ def test_multivalent_melt_without_printed_fo2_commands_borrowed_ladder_fo2(
     assert seen["po2_bar"] is not None
     assert seen["mode"] != PO2_ENGINE_DEFAULT
     assert prediction.refusal_detail.get("reason") != "missing_fO2"
-    # Keep the historical test id. DP-010 now asserts this non-vacuum row's
-    # flagged ambient-air default instead of borrowed ladder redox.
+    # DP-010: this non-vacuum row uses the flagged ambient-air default.
     _assert_flagged_ambient_air_default(prediction)
 
 
-@pytest.mark.parametrize("alias", ["FeOT", "FeO*", "FeO_tot", "FeO_total"])
-def test_iron_alias_without_oxygen_is_a_typed_refusal(alias, monkeypatch) -> None:
+@pytest.mark.parametrize("alias", _TOTAL_IRON_AS_FEO_KEYS)
+def test_total_iron_alias_without_oxygen_uses_flagged_ambient_default(
+    alias, monkeypatch
+) -> None:
     seen = _capture_cell(monkeypatch)
     ident = _melt(((alias, "0.2"), ("SiO2", "0.8")), "SiO2", fO2_Pa=None, total_P=Decimal("1e5"))
-    from simulator.battery.composition import composition_wt_pct
+    from simulator.battery import composition as composition_module
 
-    weights = composition_wt_pct(ident.composition.value)
+    weights = composition_module.composition_wt_pct(ident.composition.value)
     assert weights is not None
-    assert set(weights) == {alias, "SiO2"}
-    assert sum(weights.values()) == pytest.approx(100.0)
+    # Independent check: w_FeO = 100 * 0.2*M_FeO / (0.2*M_FeO +
+    # 0.8*M_SiO2), using M_FeO=71.844 and M_SiO2=60.083 g/mol.
+    expected_feo_wt = 100.0 * 0.2 * 71.844 / (0.2 * 71.844 + 0.8 * 60.083)
+    expected_weights = {"FeO": expected_feo_wt, "SiO2": 100.0 - expected_feo_wt}
+    assert weights == pytest.approx(expected_weights)
+
+    from simulator.diagnostic_helpers.binary_pot_battery import composition_kg_and_mol
+
+    engine_kg, engine_mol = composition_kg_and_mol(weights)
+    assert set(engine_kg) == {"FeO", "SiO2"}
+    assert set(engine_mol) == {"FeO", "SiO2"}
+
     obs = F.observation(alias, "exp", ident, Decimal("0.4"))
     prediction = predict_with_engine(Engine.ALPHAMELTS, obs, isolated=False)
     assert seen["mode"] == PO2_COMMANDED
     assert seen["po2_bar"] is not None
-    assert alias in seen["wt"]
-    # Keep the historical red's test id; the alias now parses and DP-010
-    # selects a flagged ambient default instead of refusing.
-    # DP-010: these rows have no vacuum/Knudsen evidence, so the prediction
-    # asserts the stated, flagged ambient-air default after parsing total iron.
+    assert seen["wt"] == pytest.approx(expected_weights)
     _assert_flagged_ambient_air_default(prediction)
+
+    from simulator.battery import score as score_module
+
+    original = score_module.composition_wt_pct
+
+    def mutation_restores_alias_engine_key(composition):
+        converted = original(composition)
+        if converted is None or alias not in {
+            name for name, _amount in composition.components
+        }:
+            return converted
+        mutated = dict(converted)
+        mutated[alias] = mutated.pop("FeO")
+        return mutated
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_module, "composition_wt_pct", mutation_restores_alias_engine_key
+        )
+        seen.pop("wt", None)
+        with pytest.raises(AssertionError):
+            predict_with_engine(Engine.ALPHAMELTS, obs, isolated=False)
+            assert seen.get("wt") == pytest.approx(expected_weights)
+
+
+@pytest.mark.parametrize("alias", _TOTAL_IRON_AS_FEO_KEYS)
+@pytest.mark.parametrize("split_oxide", ("FeO", "Fe2O3"))
+def test_total_iron_alias_with_iron_split_is_refused(
+    alias, split_oxide, monkeypatch
+) -> None:
+    from simulator.battery import composition as composition_module
+
+    identity = _melt(
+        ((alias, "0.2"), (split_oxide, "0.1"), ("SiO2", "0.7")),
+        "SiO2",
+        fO2_Pa=None,
+        total_P=Decimal("1e5"),
+    )
+
+    assert composition_module.composition_wt_pct(identity.composition.value) is None
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            composition_module,
+            "composition_wt_pct",
+            lambda _composition: {alias: 25.0, split_oxide: 25.0, "SiO2": 50.0},
+        )
+        with pytest.raises(AssertionError):
+            assert composition_module.composition_wt_pct(
+                identity.composition.value
+            ) is None
 
 
 def test_iron_alias_does_not_hide_an_unparseable_sibling(monkeypatch) -> None:
