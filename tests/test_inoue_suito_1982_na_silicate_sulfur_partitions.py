@@ -582,10 +582,10 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
 
     identity = to_plain(table1)["identity"]
     assert identity["temperature_K"]["value"] == "1523.15"
-    assert identity["composition"]["tag"] == "value"
-    assert identity["composition"]["value"]["components"][0][0] == "Na2O"
-    assert identity["composition"]["value"]["components"][0][1] == (
-        "0.5243123222611378361025552212"
+    assert identity["composition"]["tag"] == "unknown"
+    assert identity["composition"]["reason"] == (
+        "mass-percent composition is not usable: mass-percent composition "
+        "contains invalid component cells"
     )
     assert identity["total_pressure_Pa"]["tag"] == "unknown"
     assert identity["fO2_Pa"]["tag"] == "unknown"
@@ -601,8 +601,16 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
     # Phase-output rows no longer carry their analyzed final slag as an input;
     # only unaffected non-phase rows retain this composition condition.
     assert len(final_composition_rows) == 66
+    refused_compositions = {}
     for observation_id, composition in final_composition_rows.items():
         sample_id = re.search(r"_t[12]_sample_(\d+)_", observation_id).group(1)
+        source_row = source_rows[observation_id]
+        source_quantity = source_row["values"]["quantity"]
+        source_experiment = experiments.get(source_row.get("experiment"), {})
+        has_starting_composition = (
+            isinstance(source_experiment.get("sample"), dict)
+            and source_experiment["sample"].get("initial_composition") is not None
+        )
         locator = composition["locator"]
         assert locator["page"] == 6
         assert locator["table"] == "1"
@@ -611,18 +619,89 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         assert all(Decimal(amount) != 0 for _, amount in source_components)
         migrated_conditions = to_plain(by_id[observation_id])["point_conditions"]
         migrated_composition = migrated_conditions["composition"]
-        assert migrated_composition["state"]["tag"] == "value"
-        assert (
-            migrated_composition["state"]["value"]["amount_basis"]
-            == "mass_percent"
+        state = migrated_composition["state"]
+        if (
+            source_quantity == "equilibrium_phase_composition"
+            and has_starting_composition
+        ):
+            input_locator = migrated_composition["locator"]
+            assert input_locator["page"] == 5
+            assert input_locator["table"] == "1"
+            assert f"row_label={sample_id}" in input_locator["note"]
+            assert "column_header=initial slag composition" in input_locator["note"]
+            identity_composition = to_plain(by_id[observation_id])["identity"][
+                "composition"
+            ]
+            if state["tag"] == "value":
+                assert state["value"]["amount_basis"] == "mole_fraction"
+                assert identity_composition["tag"] == "value"
+                assert identity_composition["value"]["input_provenance"] == (
+                    "printed_starting_bulk"
+                )
+            else:
+                assert state["tag"] == "unknown"
+                assert state["reason"].startswith(
+                    "mass-percent composition is not usable:"
+                )
+                assert identity_composition == state
+        else:
+            if state["tag"] == "unknown":
+                refused_compositions[observation_id] = state["reason"]
+            else:
+                assert state["tag"] == "value"
+                assert state["value"]["amount_basis"] == "mole_fraction"
+                migrated_components = state["value"]["components"]
+                assert all(Decimal(amount) != 0 for _, amount in migrated_components)
+            assert migrated_composition["locator"]["page"] == 6
+            assert migrated_composition["locator"]["table"] == "1"
+    expected_partial_analysis_sums = {
+        "inoue_suito_1982_t1_sample_100_normalized_sodium_loss_rate": "94.6121",
+        "inoue_suito_1982_t1_sample_101_normalized_sodium_loss_rate": "90.4634",
+        "inoue_suito_1982_t1_sample_108_normalized_sodium_loss_rate": "90.3332",
+        "inoue_suito_1982_t1_sample_99_normalized_sodium_loss_rate": "94.8721",
+        "inoue_suito_1982_t2_sample_98_metal_Si_callow_calculation_si_in_metal_w": "94.439",
+        "inoue_suito_1982_t2_sample_98_metal_Si_charles_calculation_si_in_metal_": "94.439",
+        "inoue_suito_1982_t2_sample_98_metal_Si_observed_si_in_metal_wt": "94.439",
+        "inoue_suito_1982_t2_sample_99_metal_Si_callow_calculation_si_in_metal_w": "94.8721",
+        "inoue_suito_1982_t2_sample_99_metal_Si_charles_calculation_si_in_metal_": "94.8721",
+        "inoue_suito_1982_t2_sample_99_metal_Si_observed_si_in_metal_wt": "94.8721",
+        "inoue_suito_1982_t2_sample_100_metal_Si_callow_calculation_si_in_metal_w": "94.6121",
+        "inoue_suito_1982_t2_sample_100_metal_Si_charles_calculation_si_in_metal_": "94.6121",
+        "inoue_suito_1982_t2_sample_101_metal_Si_callow_calculation_si_in_metal_w": "90.4634",
+        "inoue_suito_1982_t2_sample_101_metal_Si_charles_calculation_si_in_metal_": "90.4634",
+    }
+    assert set(refused_compositions) == set(expected_partial_analysis_sums), "\n".join(
+        f"{observation_id}: {reason}"
+        for observation_id, reason in sorted(refused_compositions.items())
+    )
+    assert refused_compositions == {
+        observation_id: (
+            "mass-percent composition is not usable: mass-percent composition "
+            f"is a partial analysis: kept sum={kept_sum} wt% is below 95 wt%"
         )
-        assert migrated_composition["state"]["value"]["components"] == source_components
-        assert migrated_composition["locator"]["page"] == 6
-        assert migrated_composition["locator"]["table"] == "1"
+        for observation_id, kept_sum in expected_partial_analysis_sums.items()
+    }
     for row in (table1, table2, table3):
         axes = to_plain(row)["identity"]
         assert axes["temperature_K"]["tag"] == "value"
-        assert axes["composition"]["tag"] == "value"
+        if row is table1:
+            assert axes["composition"]["tag"] == "unknown"
+            assert axes["composition"]["reason"] == (
+                "mass-percent composition is not usable: mass-percent composition "
+                "contains invalid component cells"
+            )
+        elif row is table2:
+            table2_id = row.observation_id.split("::", 1)[-1]
+            assert axes["composition"]["tag"] == "unknown"
+            assert axes["composition"]["reason"] == refused_compositions[
+                table2_id
+            ]
+        else:
+            assert axes["composition"]["tag"] == "value"
+            assert (
+                axes["composition"]["value"]["input_provenance"]
+                == "printed_starting_bulk"
+            )
         assert axes["total_pressure_Pa"]["tag"] == "unknown"
         assert axes["fO2_Pa"]["tag"] == "unknown"
     unknown_quantities = {
@@ -658,13 +737,45 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         for row in result.observations.values()
         if to_plain(row)["identity"].get("composition", {"tag": "unknown"})["tag"] != "value"
     }
-    assert unknown_compositions == {
+    expected_unknown_compositions = {
         "inoue_suito_1982_log_fS_1250C",
         "inoue_suito_1982_log_fS_1350C",
         "inoue_suito_1982_delta_log_pNa_1250C",
         "inoue_suito_1982_delta_log_pNa_1350C",
         "inoue_suito_1982_eq20_pNa_1300C",
         "inoue_suito_1982_eq20_pNa_1400C",
+    }
+    for row in result.observations.values():
+        plain = to_plain(row)
+        point_composition = (plain.get("point_conditions") or {}).get(
+            "composition"
+        )
+        if point_composition is None:
+            continue
+        point_state = point_composition["state"]
+        identity_composition = plain["identity"].get(
+            "composition", {"tag": "unknown"}
+        )
+        observation_id = row.observation_id.split("::", 1)[-1]
+        source_row = source_rows[observation_id]
+        source_experiment = experiments.get(source_row.get("experiment"), {})
+        has_starting_composition = (
+            isinstance(source_experiment.get("sample"), dict)
+            and source_experiment["sample"].get("initial_composition") is not None
+        )
+        if point_state["tag"] == "unknown":
+            expected_unknown_compositions.add(observation_id)
+            assert identity_composition == point_state, observation_id
+        elif has_starting_composition:
+            assert point_state["tag"] == "value"
+            assert identity_composition["tag"] == "value", observation_id
+            assert (
+                identity_composition["value"]["components"]
+                == point_state["value"]["components"]
+            ), observation_id
+    assert unknown_compositions == expected_unknown_compositions, {
+        "unexpected": sorted(unknown_compositions - expected_unknown_compositions),
+        "missing": sorted(expected_unknown_compositions - unknown_compositions),
     }
 
     # Mutation pin: changing the source cell changes the migrated value, so the
@@ -770,13 +881,31 @@ def test_inoue_final_slag_rows_use_source_initial_slag_not_their_assay() -> None
         assert len(slag_only) == 1
         assert slag_only[0].authority.value == "bridge"
 
+    table3_metal = migrated[
+        "inoue_suito_1982_t3_sample_102_metal_S_metal_s_wt"
+    ]
+    assert table3_metal.identity.composition is not None
+    assert table3_metal.identity.composition.is_value
+    assert table3_metal.identity.composition.value.input_provenance == (
+        "printed_starting_bulk"
+    )
+    table3_metal_start = table3_metal.point_conditions["composition"]
+    assert table3_metal_start.locator is not None
+    assert table3_metal_start.locator.page == 7
+    assert table3_metal_start.locator.table == "3"
+    assert "row_label=102" in (table3_metal_start.locator.note or "")
+    assert "column_header=initial slag composition" in (
+        table3_metal_start.locator.note or ""
+    )
+
     sample16_silica = migrated[
         "inoue_suito_1982_t1_sample_16_slag_SiO2_slag_sio2_wt"
     ]
     assert sample16_silica.identity.composition is not None
-    assert sample16_silica.identity.composition.is_value
-    assert sample16_silica.identity.composition.value.input_provenance == (
-        "printed_starting_bulk"
+    assert sample16_silica.identity.composition.is_unknown
+    assert sample16_silica.identity.composition.reason == (
+        "mass-percent composition is not usable: partial analysis contains "
+        "unsupported component(s) above 0.5 wt%: Na2S=2.18 wt%"
     )
     assert any(
         notice.band == "slag_only_starting_bulk_metal_ratio_unprinted"
@@ -875,7 +1004,7 @@ def test_phase_route_sources_have_no_own_target_in_prediction_input() -> None:
         tip_counts = census(yaml.safe_load(path.read_text(encoding="utf-8")))
         results[label] = (base_counts, tip_counts)
 
-    assert results["inoue-sulfur"] == ((214, 84, 84), (214, 0, 0))
+    assert results["inoue-sulfur"] == ((218, 84, 84), (218, 0, 0))
     assert results["inoue-vanadium"] == ((549, 0, 0), (549, 0, 0))
     report = "; ".join(
         f"{label}: base phase/target-field/self-value={before}, "

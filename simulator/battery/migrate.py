@@ -9336,7 +9336,8 @@ def _open_system_starting_bulk_causes(experiment: Experiment) -> tuple[str, ...]
             causes.append("source-located Na loss rate; evaporation not modelled")
         elif characterization.state.is_unknown:
             causes.append(
-                "source-located Na loss rate is a dash; default=no evaporation correction"
+                "source-located Na loss rate; dash in printed Na-loss column; "
+                "default=no evaporation correction"
             )
     if re.search(r"\bflux\b", text):
         causes.append("flux")
@@ -9403,7 +9404,9 @@ def _row_printed_composition_unknown(
     That is a printed blank, with a reason. It is this row's statement.
     An experiment-level, group-level, or neighbouring starting bulk must
     not fill it. A missing key is not this refusal: the starting bulk may
-    still be this row's printed start.
+    still be this row's printed start. A mass-percent conversion refusal is
+    generated from the row's analyzed phase map, not a printed blank; the
+    equilibrium starting bulk replaces that analysis as engine input.
     """
 
     conditions = point_conditions or {}
@@ -9414,6 +9417,10 @@ def _row_printed_composition_unknown(
             and isinstance(located.state, State)
             and located.state.is_unknown
         ):
+            if (located.state.reason or "").startswith(
+                "mass-percent composition is not usable:"
+            ):
+                continue
             return True
     return False
 
@@ -9781,6 +9788,10 @@ def _apply_equilibrium_starting_bulk(
     initial = experiment.sample.initial_composition
     if initial is None:
         return point_conditions, []
+    if initial.state.is_value and isinstance(initial.state.value, Mapping):
+        initial = _owner_initial_from_printed(initial)
+        if initial is None:
+            return point_conditions, []
     mass_percent_refusal = (
         initial.state.is_unknown
         and (initial.state.reason or "").startswith(
@@ -9790,60 +9801,35 @@ def _apply_equilibrium_starting_bulk(
     if mass_percent_refusal:
         if _row_printed_composition_unknown(point_conditions):
             return point_conditions, []
-        if _keeps_existing_composition(ident_kwargs.get("composition")):
-            return point_conditions, []
         ident_kwargs["composition"] = initial.state
-        existing_point = (point_conditions or {}).get("composition")
-        if not (
-            isinstance(existing_point, Located)
-            and _keeps_existing_composition(existing_point.state)
+        point_conditions = {
+            **(point_conditions or {}),
+            "composition": initial,
+        }
+    else:
+        if (
+            not initial.state.is_value
+            or not isinstance(initial.state.value, Composition)
+            or initial.state.value.amount_basis
+            not in {AmountBasis.MOLE_FRACTION, AmountBasis.MOL_INVENTORY}
         ):
-            point_conditions = {
-                **(point_conditions or {}),
-                "composition": initial,
-            }
-        return point_conditions, []
-    if (
-        not initial.state.is_value
-        or not isinstance(initial.state.value, Composition)
-        or initial.state.value.amount_basis
-        not in {AmountBasis.MOLE_FRACTION, AmountBasis.MOL_INVENTORY}
-    ):
-        return point_conditions, []
-    composition = initial.state.value
-    if only_basis is not None and composition.basis != only_basis:
-        return point_conditions, []
-        return point_conditions, []
-    if _row_printed_composition_unknown(point_conditions):
-        return point_conditions, []
-    existing_composition = ident_kwargs.get("composition")
-    already_uses_starting_bulk = (
-        isinstance(existing_composition, State)
-        and existing_composition.is_value
-        and isinstance(existing_composition.value, Composition)
-        and existing_composition.value.input_provenance == PRINTED_STARTING_BULK
-    )
-    if (
-        _keeps_existing_composition(existing_composition)
-        and not already_uses_starting_bulk
-    ):
-        return point_conditions, []
-    composition_for_row = composition
-    if not is_proxy_composition_flag(composition.proxy_flag):
-        composition_for_row = composition_with_provenance(
-            composition, PRINTED_STARTING_BULK
+            return point_conditions, []
+        composition = initial.state.value
+        if only_basis is not None and composition.basis != only_basis:
+            return point_conditions, []
+        if _row_printed_composition_unknown(point_conditions):
+            return point_conditions, []
+        composition_for_row = composition
+        if not is_proxy_composition_flag(composition.proxy_flag):
+            composition_for_row = composition_with_provenance(
+                composition, PRINTED_STARTING_BULK
+            )
+        located = Located(
+            State.of(composition_for_row),
+            locator=initial.locator,
+            inference=initial.inference,
         )
-    located = Located(
-        State.of(composition_for_row),
-        locator=initial.locator,
-        inference=initial.inference,
-    )
-    ident_kwargs["composition"] = located.state
-    existing_point = (point_conditions or {}).get("composition")
-    if not (
-        isinstance(existing_point, Located)
-        and _keeps_existing_composition(existing_point.state)
-    ):
+        ident_kwargs["composition"] = located.state
         point_conditions = {
             **(point_conditions or {}),
             "composition": initial,
