@@ -705,6 +705,10 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
                 1368.75,
                 ((921.875, 0.0), (1368.75, 1.0)),
             ),
+            # C3_NA's staged route is a fixed three-hour window, not an FeO or
+            # Fe0 yield endpoint: hours 18–20 finish it and C4 starts at 21.
+            # This table records curve rebuilds; the same keyed curve is reused
+            # in C4, so its build-time campaign label remains C3_NA.
             (
                 'C3_NA',
                 'gate_liquid_fraction:fallback:magemin-shadow:composition_projected',
