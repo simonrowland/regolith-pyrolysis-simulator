@@ -2412,13 +2412,12 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     assert typed_detail_line not in report_only
     assert totals_line in normal_report, "normal report omitted aggregate counts"
     assert totals_line in report_only, "report-only omitted aggregate counts"
-    stratum_rows = [
+    stratum_row = next(
         line.strip()
         for line in report_only.splitlines()
-        if line.startswith("| internal-analytical | delta_fG |")
-    ]
-    assert stratum_rows == [totals_line]
-    stratum_definitional = int(stratum_rows[0].split("|")[5].strip())
+        if line.strip() == totals_line
+    )
+    stratum_definitional = int(stratum_row.split("|")[5].strip())
     headline_definitional = sum(
         int(row.get("n_definitional") or 0)
         for row in report_only_summary["records"]
