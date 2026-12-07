@@ -14,8 +14,8 @@
   "pdf_page": 119,
   "page": 113,
   "name_as_published": "WATER",
-  "formula_as_published": "HO",
-  "formula": "HO",
+  "formula_as_published": "H2O",
+  "formula": "H2O",
   "phase": "Liquid 298.15° to 373.15°K. Ideal gas 373.15° to 2000°K.",
   "gram_formula_weight": {
     "as_published": "18.015",
@@ -1716,6 +1716,14 @@
   "identity_disagreements": [],
   "ambiguities": [],
   "corrections": [
+    {
+      "correction_id": "b1259-p119-formula_as_published-water",
+      "pdf_page": 119,
+      "field": "formula_as_published",
+      "layout_as_extracted": "HO",
+      "printed_token": "H2O",
+      "evidence": "PDF page 119 image prints H2O beneath WATER; gram formula weight is 18.015"
+    },
     {
       "correction_id": "b1259-p119-temperature-03",
       "pdf_page": 119,

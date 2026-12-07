@@ -18,11 +18,12 @@
   "formula": "Co",
   "phase": "a crystals (hexagonal close packed) 298.15° to 700°K. 0 crystals (face-centered cubic) 700° to melting point 1768' Liquid 1768° to 2000°K. Curie point at 1394°K.",
   "gram_formula_weight": {
-    "as_published": "56.933",
-    "value": 56.933,
+    "as_published": "58.933",
+    "value": 58.933,
     "ocr_suspect": false,
     "footnote_markers": [],
-    "ocr_reasons": []
+    "ocr_reasons": [],
+    "correction_id": "b1259-p47-gram_formula_weight"
   },
   "units_as_published": {
     "temperature": "K",
@@ -1957,6 +1958,18 @@
       "record_id": "b1259-ht-0016-co",
       "ocr_token": "2.608",
       "image_quote": "700 | 2.808 | 12.970 | 8.963"
+    },
+    {
+      "correction_id": "b1259-p47-gram_formula_weight",
+      "pdf_page": 47,
+      "field": "gram_formula_weight",
+      "layout_as_extracted": "56.933",
+      "printed_token": "58.933",
+      "correction_provenance": "image_read_reconstruction",
+      "evidence": "PDF page 47 image visibly prints COBALT (REFERENCE STATE), GRAM FORMULA WEIGHT 58.933",
+      "record_id": "b1259-ht-0016-co",
+      "ocr_token": "56.933",
+      "image_quote": "COBALT (REFERENCE STATE) | GRAM FORMULA WEIGHT 58.933"
     }
   ],
   "record_id": "b1259-ht-0016-co",

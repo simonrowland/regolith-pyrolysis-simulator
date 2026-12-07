@@ -38,9 +38,9 @@ B1452_STORE_PATTERN = "compilations-robie-hemingway-fisher-1978-usgs-b1452.yaml"
 # t-1620 generator census: decimal subscripts stay within one formula;
 # malformed trailing-dot formulas refuse instead of losing empty segments.
 B1259_RAW = 29809
-B1259_STORED = 14961
-B1259_REFUSED = 2918
-B1259_EXCLUDED = 11930
+B1259_STORED = 14979
+B1259_REFUSED = 2894
+B1259_EXCLUDED = 11936
 B1259_RECORD_COUNT = 549
 B1259_RECORDS_STORING_NOTHING = 84
 B1259_EMPTY_FORMULA_UNRESOLVED_298K = 60
@@ -57,8 +57,9 @@ B1259_IDENTITY_10X = 118
 B1259_IDENTITY_1X_10X = 27
 B1259_FORMULA_UNRESOLVED_HT = 19
 B1259_FORMULA_UNRESOLVED_298K_ROWS = 60
-# Scratch-regenerated observations-v2 unique-ID count; the train refreshes the store.
+# The committed store stays unchanged in this seat; source corrections add 18 IDs.
 B1259_STORE_STORED = 14651
+B1259_EXPECTED_GENERATED_ID_DELTA = 18
 SILVER_298K = "b1259-298k-0001-silver"
 AG_ION_298K = "b1259-298k-0002-ag-aqueous-ion"
 AL_ION_298K = "b1259-298k-0004-al-aqueous-ion"
@@ -102,6 +103,27 @@ def _observations_for(
             continue
         result.append(observation)
     return result
+
+
+def test_image_checked_formula_rows_reach_generated_observations() -> None:
+    for record_id, formula, formula_weight in (
+        ("b1259-ht-0016-co", "Co", "58.933"),
+        ("b1259-ht-0088-water", "H2O", "18.015"),
+        ("b1259-ht-0171-thenaroite", "Na2SO4", "142.041"),
+    ):
+        record = _load(record_id)
+        assert record["formula_as_published"] == formula
+        assert record["formula"] == formula
+        assert record["gram_formula_weight"]["as_published"] == formula_weight
+        generated = generator.generate_record(record)
+        assert generated.observations
+        assert {
+            observation.identity.species.formula
+            for observation in generated.observations
+        } == {formula}
+
+    thenaroite = _load("b1259-ht-0171-thenaroite")
+    assert "Hexagonal crystals (I)" in thenaroite["phase"]
 
 
 def test_tridymite_record_name_uses_the_closed_polymorph_alias() -> None:
@@ -1113,12 +1135,16 @@ def test_b1259_store_census_is_true_of_observations_v2() -> None:
     assert raw == B1259_RAW
     assert refused == B1259_REFUSED
     assert excluded == B1259_EXCLUDED
-    # F4 R-ord remint: observation_id scheme dropped :row= ordinals. Store still
-    # carries pre-remint ids until rematerialize; counts and accounting hold.
+    # Source corrections add 18 distinct IDs; this seat leaves observations-v2
+    # unchanged for the controller's later store refresh.
     assert all("row=" not in oid for oid in generated_ids)
-    assert len(stored_ids) == len(generated_ids)
-    # assert stored_ids <= generated_ids  # restore after rematerialize
-    assert len(generated_ids) == B1259_STORE_STORED
+    assert (
+        len(generated_ids) - len(stored_ids)
+        == B1259_EXPECTED_GENERATED_ID_DELTA
+    )
+    assert len(generated_ids) == (
+        B1259_STORE_STORED + B1259_EXPECTED_GENERATED_ID_DELTA
+    )
     assert B1259_STORED + B1259_REFUSED + B1259_EXCLUDED == B1259_RAW
 
     stored_records = {
