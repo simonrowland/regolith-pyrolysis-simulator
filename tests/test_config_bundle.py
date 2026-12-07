@@ -583,7 +583,7 @@ assert cache._cache_path(sha256(payload).hexdigest()).exists()
     )
 
 
-def test_parsed_yaml_cache_hit_refreshes_lru_atime_and_keeps_newest(
+def test_parsed_yaml_cache_hit_refreshes_lru_timestamps_and_keeps_newest(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -613,7 +613,9 @@ def test_parsed_yaml_cache_hit_refreshes_lru_atime_and_keeps_newest(
         load_cached_safe_yaml(payload)
 
     assert load_cached_safe_yaml(payloads[0]) == first_result
-    assert first_path.stat().st_atime_ns > old_time_ns
+    refreshed_metadata = first_path.stat()
+    assert refreshed_metadata.st_atime_ns > old_time_ns
+    assert refreshed_metadata.st_mtime_ns > old_time_ns
     load_cached_safe_yaml(payloads[-1])
 
     second_path = yaml_cache_module._cache_path(sha256(payloads[1]).hexdigest())
@@ -621,35 +623,44 @@ def test_parsed_yaml_cache_hit_refreshes_lru_atime_and_keeps_newest(
     assert not second_path.exists()
 
 
-def test_zero_byte_yaml_cache_budget_keeps_only_the_just_written_entry(
+def test_zero_byte_yaml_cache_budget_keeps_entries_inside_grace_window(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     cache_root = tmp_path / "yaml-cache"
     monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_DIR", str(cache_root))
-    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", "0")
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", "off")
     monkeypatch.delenv("REGOLITH_PARSED_YAML_CACHE", raising=False)
     monkeypatch.setattr(
         yaml_cache_module,
         "_CACHE_WRITES_SINCE_EVICTION",
-        yaml_cache_module._CACHE_EVICTION_WRITE_INTERVAL,
+        0,
     )
-    previous_entries = [
-        cache_root / "pyyaml-old" / "yaml12-old" / "v1" / f"entry-{index}.pickle"
-        for index in range(3)
-    ]
-    for path in previous_entries:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(b"older cache entry")
-        yaml_cache_module.os.utime(path, ns=(1_000_000_000, 1_000_000_000))
-    payload = _unique_cache_payload(0)
+    cold_payload = _unique_cache_payload(0)
+    recent_payload = _unique_cache_payload(1)
+    new_payload = _unique_cache_payload(2)
 
-    load_cached_safe_yaml(payload)
+    load_cached_safe_yaml(cold_payload)
+    cold_path = yaml_cache_module._cache_path(sha256(cold_payload).hexdigest())
+    cold_ns = yaml_cache_module.time.time_ns() - 60_000_000_000
+    yaml_cache_module.os.utime(cold_path, ns=(cold_ns, cold_ns))
+    load_cached_safe_yaml(recent_payload)
+    recent_path = yaml_cache_module._cache_path(sha256(recent_payload).hexdigest())
 
-    cache_entries = list(cache_root.rglob("*.pickle"))
-    just_written = yaml_cache_module._cache_path(sha256(payload).hexdigest())
-    assert cache_entries == [just_written]
-    assert all(not path.exists() for path in previous_entries)
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", "0")
+    monkeypatch.setattr(
+        yaml_cache_module,
+        "_CACHE_WRITES_SINCE_EVICTION",
+        yaml_cache_module._CACHE_EVICTION_WRITE_INTERVAL - 1,
+    )
+
+    load_cached_safe_yaml(new_payload)
+
+    new_path = yaml_cache_module._cache_path(sha256(new_payload).hexdigest())
+    assert cold_path.parents[1] == recent_path.parents[1] == new_path.parents[1]
+    assert not cold_path.exists()
+    assert recent_path.exists()
+    assert new_path.exists()
 
 
 @pytest.mark.parametrize("value", ["a lot", "-1"])
