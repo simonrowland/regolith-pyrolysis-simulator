@@ -1112,12 +1112,12 @@ def test_ozawa_congruent_vacuum_analytic_limit_and_area_mutation(monkeypatch):
         pin()
 
 
-@pytest.mark.parametrize(("source", "row_key", "printed", "elapsed"), [
-    ("ozawa-2012-forsterite-vacuum-evaporation", "row=828a:", "0.35", 49660.8),
-    ("kems-010-richter-2007", "row=r3-12:", "0.079", 4200.0),
-    ("kems-010-richter-2007", "row=r3-10:", "0.32", 5100.0),
+@pytest.mark.parametrize(("source", "row_key", "printed", "elapsed", "residual"), [
+    ("ozawa-2012-forsterite-vacuum-evaporation", "row=828a:", "0.35", 49660.8, 0.52612263),
+    ("kems-010-richter-2007", "row=r3-12:", "0.079", 4200.0, 0.29552292),
+    ("kems-010-richter-2007", "row=r3-10:", "0.32", 5100.0, 0.13758929),
 ])
-def test_printed_mass_loss_schedule_anchor(source, row_key, printed, elapsed, capsys):
+def test_printed_mass_loss_schedule_anchor(source, row_key, printed, elapsed, residual):
     migrator = Migrator()
     migrator._migrate_extract(LITERATURE / "extracts" / f"{source}.yaml")
     reference = next(
@@ -1130,10 +1130,10 @@ def test_printed_mass_loss_schedule_anchor(source, row_key, printed, elapsed, ca
     prediction = predict_with_engine(Engine.OPENIMCC, reference, experiment=experiment)
     assert prediction.value is not None, prediction.refusal_detail
     assert 0 < prediction.value <= 1
+    # Table 1 in either paper gives no bulk-loss sigma for these rows.
+    # Pin the model/measurement discrepancy from the pinned-engine Studio
+    # receipt, not an uncertainty band or a calibrated value.
+    assert float(prediction.value - reference.value.point) == pytest.approx(residual, abs=5e-5)
     trajectory = prediction.refusal_detail["trajectory"]
     assert trajectory[-1]["elapsed_s"] == pytest.approx(elapsed)
     assert trajectory[-1]["mass_loss_fraction"] == pytest.approx(float(prediction.value))
-    with capsys.disabled():
-        print(source, row_key, "printed", printed, "predicted", prediction.value,
-              "residual", prediction.value - reference.value.point,
-              "interval", prediction.refusal_detail.get("loss_interval"))
