@@ -2302,8 +2302,10 @@ def test_equilibrium_capture_strips_read_time_feo_qualification(
     unknown_payload = capture_with_current_domain()
     unknown_notices = result.diagnostics['a_FeO_calphad']['notices']
     assert [notice['kind'] for notice in unknown_notices] == [
-        'liquidus_unknown',
+        'liquid_model_below_liquidus',
     ]
+    assert unknown_notices[0]['authority'] == 'extrapolated'
+    assert unknown_notices[0]['source'] == 'kress91_liquid_calibration_floor'
     assert rrd._sha256(rrd.canonical_json_bytes(measured_payload)) == (
         rrd._sha256(rrd.canonical_json_bytes(unknown_payload))
     )
@@ -8478,10 +8480,14 @@ def test_pt1_domain_gate_prediction_replays_with_qualification(
         pressure_bar=float(replay_sim.melt.p_total_mbar) / 1000.0,
         fO2_log=float(replay_sim._current_melt_redox_fO2_log()),
     )
-    assert any(
-        item.get('kind') == 'liquidus_unknown'
+    assert [
+        (item.get('kind'), item.get('authority'))
         for item in activity.get('notices', ())
-    )
+        if item.get('kind') in {
+            'liquidus_unknown',
+            'liquid_model_below_liquidus',
+        }
+    ] == [('liquid_model_below_liquidus', 'extrapolated')]
 
 
 def _store_raw_replay_payload(
@@ -15120,53 +15126,26 @@ def test_pt0_fresh_write_categories_respect_store_admission(
             "canonical_replay_output_projection",
             lambda *_args: copy.deepcopy(invalid_authority),
         )
-        if persistent:
-            with pytest.raises(
-                rrd.PT1PersistentStoreCorrupt,
-                match="reduced-real-authority-v1",
-            ):
-                capture.capture_equilibrium(sim, result)
-        else:
+        with pytest.raises(RuntimeError, match="reduced-real-authority-v1"):
             capture.capture_equilibrium(sim, result)
 
-    key_hash = _key_hash(key)
-    invalid_payload_hash = hashlib.sha256(
-        canonical_json_bytes(invalid_authority)
-    ).hexdigest()
+    assert capture.entries == {}
+    assert capture.capture_sequence == []
+    assert capture._lookup_optional(artifact, key) is None
     if persistent:
         assert _persistent_artifact_count(db_path, artifact) == 0
-        assert capture.entries == {}
-        assert capture._lookup_optional(artifact, key) is None
-        with monkeypatch.context() as patch:
-            patch.setattr(
-                rrd,
-                "canonical_replay_output_projection",
-                lambda *_args: copy.deepcopy(invalid_authority),
-            )
-            with pytest.raises(
-                rrd.PT1PersistentStoreCorrupt,
-                match="reduced-real-authority-v1",
-            ):
-                capture.capture_equilibrium(sim, result)
-        assert _persistent_artifact_count(db_path, artifact) == 0
-    else:
-        entry = capture.entries[key_hash]
-        assert entry["payload"] == invalid_authority
-        assert entry["payload_hash"] == invalid_payload_hash
-    assert capture.last_cache_state is None
-    if not persistent:
-        with pytest.raises(
-            rrd.PT0CacheCollision,
-            match="reduced-real-authority-v1",
-        ):
-            capture._lookup_optional(artifact, key)
-        with pytest.raises(
-            rrd.PT0CacheCollision,
-            match="reduced-real-authority-v1",
-        ):
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            rrd,
+            "canonical_replay_output_projection",
+            lambda *_args: copy.deepcopy(invalid_authority),
+        )
+        with pytest.raises(RuntimeError, match="reduced-real-authority-v1"):
             capture.capture_equilibrium(sim, result)
-        assert capture.entries[key_hash]["payload"] == invalid_authority
-        assert capture.entries[key_hash]["payload_hash"] == invalid_payload_hash
+    assert capture.entries == {}
+    assert capture.last_cache_state is None
+    if persistent:
+        assert _persistent_artifact_count(db_path, artifact) == 0
 
     uncacheable_key_store = PT0DeterminismStore(
         "capture",
@@ -15572,13 +15551,9 @@ def test_pt0_fresh_unrecognized_backend_identity_respects_store_admission(
     capture = PT0DeterminismStore("capture", db_path=db_path)
     sim, result = _pt0_equilibrium_capture_context(capture)
     key = capture._equilibrium_key(sim)
-    key_hash = _key_hash(key)
     original_projection = rrd.canonical_replay_output_projection
     invalid_payload = original_projection(artifact, sim, result)
     invalid_payload["authority"]["backend"]["backend_name"] = "UnknownBackend"
-    invalid_payload_hash = hashlib.sha256(
-        canonical_json_bytes(invalid_payload)
-    ).hexdigest()
 
     with monkeypatch.context() as patch:
         patch.setattr(
@@ -15586,50 +15561,33 @@ def test_pt0_fresh_unrecognized_backend_identity_respects_store_admission(
             "canonical_replay_output_projection",
             lambda *_args: copy.deepcopy(invalid_payload),
         )
-        if persistent:
-            with pytest.raises(
-                RuntimeError,
-                match="row-validated real backend identity.*unrecognized",
-            ):
-                capture.capture_equilibrium(sim, result)
-        else:
+        with pytest.raises(
+            RuntimeError,
+            match="row-validated real backend identity.*unrecognized",
+        ):
             capture.capture_equilibrium(sim, result)
+
+    assert capture.entries == {}
+    assert capture.capture_sequence == []
+    assert capture._lookup_optional(artifact, key) is None
+    if persistent:
+        assert _persistent_artifact_count(db_path, artifact) == 0
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            rrd,
+            "canonical_replay_output_projection",
+            lambda *_args: copy.deepcopy(invalid_payload),
+        )
+        with pytest.raises(
+            RuntimeError,
+            match="row-validated real backend identity.*unrecognized",
+        ):
+            capture.capture_equilibrium(sim, result)
+    assert capture.entries == {}
+    assert capture.last_cache_state is None
 
     if persistent:
         assert _persistent_artifact_count(db_path, artifact) == 0
-        assert capture.entries == {}
-        assert capture._lookup_optional(artifact, key) is None
-        with monkeypatch.context() as patch:
-            patch.setattr(
-                rrd,
-                "canonical_replay_output_projection",
-                lambda *_args: copy.deepcopy(invalid_payload),
-            )
-            with pytest.raises(
-                RuntimeError,
-                match="row-validated real backend identity.*unrecognized",
-            ):
-                capture.capture_equilibrium(sim, result)
-        assert _persistent_artifact_count(db_path, artifact) == 0
-    else:
-        entry = capture._entries[key_hash]
-        assert entry["payload"] == invalid_payload
-        assert entry["payload_hash"] == invalid_payload_hash
-    assert capture.last_cache_state is None
-
-    if not persistent:
-        with pytest.raises(
-            rrd.PT0CacheCollision,
-            match="unrecognized",
-        ):
-            capture._lookup_optional(artifact, key)
-        with pytest.raises(
-            rrd.PT0CacheCollision,
-            match="unrecognized",
-        ):
-            capture.capture_equilibrium(sim, result)
-        assert capture._entries[key_hash]["payload"] == invalid_payload
-        assert capture._entries[key_hash]["payload_hash"] == invalid_payload_hash
 
 
 def _r84_differential_equilibrium_input(

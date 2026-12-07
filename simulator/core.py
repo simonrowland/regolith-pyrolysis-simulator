@@ -6310,7 +6310,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 if is_floor
                 else source
             ),
-            liquidus_unknown=is_floor,
         )
 
     def _re_reference_melt_fO2_to_temperature(

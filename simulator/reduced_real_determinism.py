@@ -2281,6 +2281,7 @@ class PT0DeterminismStore:
         repair_notices: Sequence[Mapping[str, Any]] = (),
         law_disclosures: Any = _FROM_COMPUTATION,
     ) -> bool:
+        validate_reduced_real_equilibrium_record_key(artifact, key, payload)
         indexability_error = _ladder_indexability(key)
         if indexability_error is not None:
             raise indexability_error
@@ -2411,7 +2412,14 @@ class PT0DeterminismStore:
                 persisted = None
             if persisted is None:
                 self.last_cache_state = None
-                readback_policy_miss = True
+                if existing is None or stale_payload:
+                    self._entries.pop(key_hash, None)
+                    if (
+                        self.physics_bucket_entries.get(physics_bucket_hash)
+                        == key_hash
+                    ):
+                        self.physics_bucket_entries.pop(physics_bucket_hash, None)
+                return True
             else:
                 effective_notices_json = persisted["repair_notices_json"]
                 incoming_disclosures = _prefer_law_disclosures(
