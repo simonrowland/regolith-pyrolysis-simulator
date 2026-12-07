@@ -4565,6 +4565,7 @@ def test_lh84_top_level_payloads_not_empty():
                 found_coeff = True
                 coeffs = vals["coefficients"]
                 assert coeffs  # non-empty
+    assert found_coeff
     br = EXTRACTS / "behrens-rosenblatt-1972.yaml"
     assert br.is_file()
     br_doc = load_cached_safe_yaml(br.read_text(encoding="utf-8"))
@@ -5813,8 +5814,8 @@ _UNCOVERED_OBSERVATIONS_CEILING = 52292
 _UNCOVERED_EXTRACTS_CEILING = 645
 # The seven reviewed pureres reservoir pins add no unattested samples to b280's
 # 3879 census.
-# 2026-12-07 t-2067 adds four unattested Richter starting-material cell pins.
-_UNATTESTED_SAMPLES_CEILING = 3883
+# 2026-12-07 t-2067 adds four source-attested Richter starting-material cell pins.
+_UNATTESTED_SAMPLES_CEILING = 3879
 # These seven reservoir pins reference corpus text that is external to this
 # repository. They are source-blind with no corpus mount and must match when
 # the corpus is mounted. Each entry names the extract and observation/field.
