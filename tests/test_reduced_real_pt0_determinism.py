@@ -8476,18 +8476,18 @@ def test_pt1_domain_gate_prediction_replays_with_qualification(
     activity = replay_sim._native_fe_saturation_state(
         replay_sim.melt.composition_wt_pct(),
         fe3_over_sigma_fe=0.1,
-        T_K=1800.0 + 273.15,
+        T_K=1100.0 + 273.15,
         pressure_bar=float(replay_sim.melt.p_total_mbar) / 1000.0,
         fO2_log=float(replay_sim._current_melt_redox_fO2_log()),
     )
     assert [
-        (item.get('kind'), item.get('authority'))
+        (item.get('kind'), item.get('authority'), item.get('reason'))
         for item in activity.get('notices', ())
         if item.get('kind') in {
             'liquidus_unknown',
             'liquid_model_below_liquidus',
         }
-    ] == [('liquid_model_below_liquidus', 'extrapolated')]
+    ] == [('liquid_model_below_liquidus', 'extrapolated', 'silicate_window')]
 
 
 def _store_raw_replay_payload(
@@ -8550,13 +8550,21 @@ def _assert_corrupt_cache_row_misses_and_replaces(
         return original_accept(*args, **kwargs)
 
     monkeypatch.setattr(run_disclosure, "accept_stored_memo", record_disclosure)
-    _store_unadmitted_test_payload(
-        capture,
-        artifact,
-        key,
-        corrupt_payload,
-        law_disclosures=[],
-    )
+    capture._store(artifact, key, current_payload, law_disclosures=[])
+    if persistent:
+        _store_raw_replay_payload(
+            capture,
+            artifact,
+            key,
+            corrupt_payload,
+            law_disclosures=[],
+        )
+    else:
+        entry = capture._entries[_key_hash(key)]
+        entry["payload"] = copy.deepcopy(corrupt_payload)
+        entry["payload_hash"] = rrd._sha256(
+            rrd._payload_integrity_bytes(corrupt_payload)
+        )
     if persistent:
         assert _persistent_artifact_count(db_path, artifact) == 1
     else:
@@ -10402,6 +10410,36 @@ def test_nested_equilibrium_payload_shape_precedes_authority_identity(
         monkeypatch=monkeypatch,
         sim=sim,
     )
+
+
+@pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
+def test_invalid_authority_schema_is_refused_before_payload_write(
+    tmp_path: Path,
+    persistent: bool,
+) -> None:
+    db_path = tmp_path / "invalid-authority-schema.sqlite" if persistent else None
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    key = capture._equilibrium_key(sim)
+    current_payload = rrd.canonical_replay_output_projection(
+        "equilibrium_post_record", sim, result
+    )
+    current_payload["authority"]["schema"] = "invalid-authority-schema"
+
+    with pytest.raises(
+        rrd._ReducedRealAuthoritySchemaInvalid,
+        match="reduced-real-authority-v1 metadata",
+    ):
+        capture._store(
+            "equilibrium_post_record",
+            key,
+            current_payload,
+            law_disclosures=[],
+        )
+    assert capture._entries == {}
+    assert capture.capture_sequence == []
+    if persistent:
+        assert _persistent_artifact_count(db_path, "equilibrium_post_record") == 0
 
 
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
@@ -15057,7 +15095,7 @@ def _assert_pt0_store_writer_admission_boundaries(
                 disallowed_payload,
                 law_disclosures=[],
             )
-        with pytest.raises(GrindSourceGateError, match="payload must be a mapping"):
+        with pytest.raises(RuntimeError, match="typed row authority metadata"):
             store._store(artifact, key, 7, law_disclosures=[])
         key_hash = _key_hash(dict(key))
         if persistent_enabled:
@@ -15079,17 +15117,21 @@ def _assert_pt0_store_writer_admission_boundaries(
             assert _persistent_artifact_count(db_path, artifact) == 0
 
     memory = PT0DeterminismStore("capture")
-    assert memory._store(artifact, key, 7, law_disclosures=[]) is True
-    assert memory.entries[_key_hash(dict(key))]["payload"] == 7
+    with pytest.raises(RuntimeError, match="typed row authority metadata"):
+        memory._store(artifact, key, 7, law_disclosures=[])
+    assert memory.entries == {}
+    assert memory.capture_sequence == []
     assert memory.live_fills == 0
     assert memory.last_cache_state is None
 
     db_path = tmp_path / "non-strict-scalar-writer-admission.sqlite"
     persistent = PT0DeterminismStore("capture", db_path=db_path)
-    assert persistent._store(artifact, key, 7, law_disclosures=[]) is True
+    with pytest.raises(RuntimeError, match="typed row authority metadata"):
+        persistent._store(artifact, key, 7, law_disclosures=[])
     assert persistent.entries == {}
+    assert persistent.capture_sequence == []
     assert persistent.live_fills == 0
-    assert _persistent_artifact_count(db_path, artifact) == 1
+    assert _persistent_artifact_count(db_path, artifact) == 0
     assert persistent.persistent_store is not None
     key_bytes = canonical_json_bytes(key)
     assert persistent.persistent_store.get(

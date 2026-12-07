@@ -6138,6 +6138,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             solidus_T_C: float | None,
             source: str,
             liquidus_unknown: bool = False,
+            reason: str | None = None,
         ) -> LiquidFeODomain:
             return LiquidFeODomain(
                 below_liquidus=below_liquidus,
@@ -6147,9 +6148,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 source=source,
                 domain_identity=domain_identity,
                 liquidus_unknown=liquidus_unknown,
+                reason=reason,
             )
 
-        def floor_or_unknown(source: str) -> LiquidFeODomain:
+        def floor_or_unknown(
+            source: str,
+            *,
+            reason: str | None = None,
+        ) -> LiquidFeODomain:
             floor_builder = getattr(
                 self, '_freeze_gate_kress_floor_curve', None,
             )
@@ -6168,10 +6174,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
             floor_T_C = float(floor_curve['liquidus_T_C'])
             return domain(
-                below_liquidus=T_C < floor_T_C,
+                below_liquidus=not (T_C > floor_T_C),
                 liquidus_T_C=floor_T_C,
                 solidus_T_C=float(floor_curve['solidus_T_C']),
                 source=str(floor_curve['source']),
+                reason=reason,
             )
 
         # The step establishes the gate before these callers. Read the curve
@@ -6271,7 +6278,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 else 'none:liquidus_gate_not_established'
             )
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
-            return floor_or_unknown(curve.source)
+            return floor_or_unknown(curve.source, reason=curve.reason)
         if curve is None:
             return floor_or_unknown(
                 'none:liquidus_unknown_after_domain_identity_change'
@@ -6297,6 +6304,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             return floor_or_unknown('none:liquidus_unresolved')
         source = str(curve.get("source") or "liquidus_solidus")
         is_floor = curve.get('is_liquidus_floor') is True
+        refusal = curve.get('gate_provider_refusal') if is_floor else None
+        refusal_reason = (
+            refusal.get('reason')
+            if isinstance(refusal, Mapping)
+            else None
+        )
         if not self._freeze_gate_curve_uses_magemin_domain_identity(curve):
             domain_identity = not_applicable_identity
         # Use a resolved silicate liquidus directly. A curve marked as the
@@ -6309,6 +6322,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
                 if is_floor
                 else source
+            ),
+            reason=(
+                refusal_reason
+                if isinstance(refusal_reason, str)
+                else None
             ),
         )
 
