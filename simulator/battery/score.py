@@ -19280,6 +19280,12 @@ def _sossi_residue_prediction(
             )
             if isinstance(residue_interval, Mapping):
                 provenance["residue_interval"] = dict(residue_interval)
+        density_source = provenance.get("density_source")
+        density_disclosure = (
+            f"{density_source}; feeds the primary bead area"
+            if isinstance(density_source, str)
+            else "density fallback provenance missing"
+        )
         notices = [
             Notice(
                 kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
@@ -19293,7 +19299,11 @@ def _sossi_residue_prediction(
                 affected_quantities=(reported_quantity,),
                 reason="pt_wire_loop_bead_geometry_assumed",
                 origin="sossi-residue-r5",
-                band=str(band) if band is not None else None,
+                band=(
+                    f"{band}; {density_disclosure}"
+                    if band is not None
+                    else density_disclosure
+                ),
             ),
         ]
         if not is_retention:

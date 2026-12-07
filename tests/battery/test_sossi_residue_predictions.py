@@ -9,6 +9,7 @@ import yaml
 
 from simulator.battery.residue import (
     _RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH,
+    _SOSSI_DENSITY_SOURCE,
     _SOSSI_TRACE_PARENTS,
     _SOSSI_GEOMETRIES,
     _formula_terms,
@@ -221,9 +222,7 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     assert mno_extension["activity_provenance"] == expected_mno_activity.provenance()
 
 
-# engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
-@pytest.mark.engine_cache_off
-def test_sossi_ti_only_cohort_still_evaluates_gas(monkeypatch) -> None:
+def _predict_sossi_ti_only_cohort(monkeypatch, *, book_missing_as_zero=False):
     openimcc = pytest.importorskip("openimcc")
 
     import simulator.battery.residue as residue
@@ -272,6 +271,21 @@ def test_sossi_ti_only_cohort_still_evaluates_gas(monkeypatch) -> None:
             residue_mol=dict(inventory), buffer_oxygen_exchange_mol=0.0
         )
 
+    if book_missing_as_zero:
+        original_project = residue._sossi_project_element_ppm
+
+        def book_missing_as_zero_projection(inventory_mol, buffer_exchange_mol, elements):
+            projected = original_project(inventory_mol, buffer_exchange_mol, elements)
+            if "Mn" in elements:
+                projected["Mn"] = 0.0
+            return projected
+
+        # Mutate the projection consumed by the real cohort integrator, not a
+        # direct call to the function being patched.
+        monkeypatch.setattr(
+            residue, "_sossi_project_element_ppm", book_missing_as_zero_projection
+        )
+
     monkeypatch.setattr(
         battery, "_openimcc_gas_channels_and_omission_notices", ti_channels
     )
@@ -293,11 +307,27 @@ def test_sossi_ti_only_cohort_still_evaluates_gas(monkeypatch) -> None:
         engine="openimcc",
     )[0]
 
+    return prediction, integrated_inputs, gas_calls
+
+
+def _assert_missing_channel_element_ppm_pin(prediction) -> None:
+    assert "Mn" in prediction.channel_missing_elements
+    assert prediction.primary_element_ppm["Mn"] > 0.0
+    interval = prediction.provenance["element_ppm_intervals"]["Mn"]
+    assert interval["point"] == prediction.primary_element_ppm["Mn"]
+
+
+# engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
+@pytest.mark.engine_cache_off
+def test_sossi_ti_only_cohort_still_evaluates_gas(monkeypatch) -> None:
+    prediction, integrated_inputs, gas_calls = _predict_sossi_ti_only_cohort(monkeypatch)
+
     assert gas_calls
     assert prediction.provenance.get("run_refusal") is None
     assert "Mn" in prediction.channel_missing_elements
     assert prediction.primary_element_ppm["Ti"] > 0.0
     assert integrated_inputs and all("MnO" in row for row in integrated_inputs)
+    _assert_missing_channel_element_ppm_pin(prediction)
     missing = prediction.provenance["not_modelled"]["Mn"]
     assert missing["oxide"] == "MnO"
     assert missing["reason"] == "no_evaporation_channel_for_parent_oxide"
@@ -515,6 +545,8 @@ def test_sossi_scorer_projects_channelled_and_missing_elements(monkeypatch) -> N
                 channel_missing_elements=("Gd",),
                 provenance={
                     "integration": {"primary": {"status": "converged"}},
+                    "density_kg_m3": 2700.0,
+                    "density_source": _SOSSI_DENSITY_SOURCE,
                     "element_ppm_intervals": {
                         "Gd": {
                             "point": 1060.6,
@@ -596,6 +628,16 @@ def test_sossi_scorer_projects_channelled_and_missing_elements(monkeypatch) -> N
         notice.reason == "trace_oxide_valence_default"
         for notice in gadolinium_prediction.notices
     )
+    geometry_notice = next(
+        notice
+        for notice in gadolinium_prediction.notices
+        if notice.reason == "pt_wire_loop_bead_geometry_assumed"
+    )
+    assert geometry_notice.band is not None
+    assert "2700 kg/m3" in geometry_notice.band
+    assert "labelled fallback" in geometry_notice.band
+    assert "density not printed by Sossi" in geometry_notice.band
+    assert "feeds the primary bead area" in geometry_notice.band
     side_by_side, _candidate = compile_residual(
         gadolinium,
         Engine.OPENIMCC,
@@ -666,29 +708,22 @@ def test_sossi_old_missing_element_refusal_mutation_fails_the_prediction_pin(
         assert mutated.execution.state.value == "produced"
 
 
+# engine_cache_off: exercises the same isolated OpenIMCC cohort under a local mutation.
+@pytest.mark.engine_cache_off
 def test_sossi_missing_channel_zero_mutation_fails_the_element_ppm_pin(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import simulator.battery.residue as residue
-
-    source = yaml.safe_load(SOURCE.read_text())
-    inventory, _sample_mass_kg, _bulk_mass_kg = residue._sossi_initial_inventory(
-        source["experiments"][0], _starting_trace_ppm(source)
+    mutated, integrated_inputs, _gas_calls = _predict_sossi_ti_only_cohort(
+        monkeypatch, book_missing_as_zero=True
     )
-    original_project = residue._sossi_project_element_ppm
+    assert integrated_inputs and all("MnO" in row for row in integrated_inputs)
+    assert "Mn" in mutated.channel_missing_elements
+    assert mutated.primary_element_ppm["Mn"] == 0.0
 
-    def book_missing_as_zero(inventory_mol, buffer_exchange_mol, elements):
-        result = original_project(inventory_mol, buffer_exchange_mol, elements)
-        if "Mn" in result:
-            result["Mn"] = 0.0
-        return result
-
-    # This mutation is equivalent to deleting the retained MnO parent before
-    # projection. The production pin for a no-channel element must reject 0.0.
-    monkeypatch.setattr(residue, "_sossi_project_element_ppm", book_missing_as_zero)
-    mutated = residue._sossi_project_element_ppm(inventory, 0.0, ("Mn",))
+    # This is the same element-ppm pin used by the unmutated production cohort;
+    # the real _predict_sossi_residue_cohort must make it fail under zero-booking.
     with pytest.raises(AssertionError):
-        assert mutated["Mn"] > 0.0
+        _assert_missing_channel_element_ppm_pin(mutated)
 
 
 def test_mixed_hashimoto_and_sossi_score_keep_separate_engine_cohorts(

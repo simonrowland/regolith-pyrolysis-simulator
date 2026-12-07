@@ -4538,9 +4538,8 @@ _SOSSI_TRACE_PARENTS = {
     "Yb": "Yb2O3",
     "Zr": "ZrO2",
 }
-# The checked Sossi Table 1 assay for Gd, La, Sc, V, Yb, and Zr has a largest
-# relative standard deviation of 3.4% (Sc); about three times that spread is below this
-# comparability cutoff, independent of model residuals.
+# 0.10 ordered by the controller (answer-trace-oxides.md), about 3x the
+# largest Sossi Table 1 RSD (3.4%, Sc).
 _RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH = 0.10
 _SOSSI_GEOMETRIES = (
     "pt_loop_bead_sphere_constant",
@@ -4549,8 +4548,8 @@ _SOSSI_GEOMETRIES = (
 )
 _SOSSI_PRIMARY_GEOMETRY = _SOSSI_GEOMETRIES[0]
 _SOSSI_DENSITY_SOURCE = (
-    "labelled 2700 kg/m3 fallback for the Sossi bead geometry sensitivity; "
-    "density is not printed by Sossi"
+    "labelled fallback 2700 kg/m3; density not printed by Sossi; "
+    "used to derive the primary bead area and geometry-sensitivity areas"
 )
 
 

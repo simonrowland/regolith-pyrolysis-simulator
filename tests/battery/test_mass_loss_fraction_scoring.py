@@ -242,6 +242,96 @@ def test_richter_r11_residue_rail_routes_the_printed_endpoint(monkeypatch) -> No
     )
 
 
+def test_richter_r11_integrator_uses_starting_glass_and_printed_hold(
+    monkeypatch,
+) -> None:
+    from simulator.battery.score import point_magnitude, temperature_of
+    import simulator.battery.residue as residue
+
+    source_id = "kems-010-richter-2007"
+    context = load_score_context(sources=(source_id,))
+    reference = next(
+        row
+        for row in context.observations.values()
+        if row.source_id == source_id
+        and quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and row.identity.species.formula == "MgO"
+        and "r-11::t=2073.15" in row.observation_id.lower()
+    )
+    experiment = context.experiments[reference.experiment_id]
+    printed_duration_s, duration_source = _duration_seconds_with_source(
+        experiment, reference
+    )
+    assert printed_duration_s == 5400.0
+    assert duration_source.startswith("experiment.thermal_schedule.total_duration_s")
+    duration = experiment.thermal_schedule.total_duration_s
+    assert duration.locator is not None
+    assert experiment.experiment_id.rsplit("::", 1)[-1] == "cai-r-11"
+    assert duration.locator.table == "1"
+    assert duration.locator.published_page == 5549
+
+    temperature_K = float(temperature_of(reference.identity))
+    integrations = []
+
+    class ReachedPrintedHold(Exception):
+        pass
+
+    def capture_schedule(initial_inventory_mol, _channels, _pressure_model, **kwargs):
+        integrations.append((dict(initial_inventory_mol), dict(kwargs)))
+        if (
+            kwargs["geometry_policy_id"] == "sphere_shrinking"
+            and kwargs["temperature_K"] == temperature_K
+            and kwargs["duration_s"] == printed_duration_s
+        ):
+            raise ReachedPrintedHold
+        return SimpleNamespace(
+            refusal=None,
+            inventory_mol=dict(initial_inventory_mol),
+            evaporated_mol={},
+        )
+
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", capture_schedule)
+    with pytest.raises(ReachedPrintedHold):
+        residue.predict_mass_loss_fraction(
+            Engine.OPENIMCC.value,
+            experiment,
+            temperature_K=temperature_K,
+            source_document=load_yaml(
+                LITERATURE / "extracts" / f"{source_id}.yaml"
+            ),
+            observation=reference,
+        )
+
+    integrated_start, _hold_call = next(
+        (inventory, call)
+        for inventory, call in integrations
+        if call["geometry_policy_id"] == "sphere_shrinking"
+        and call["temperature_K"] == temperature_K
+        and call["duration_s"] == printed_duration_s
+    )
+    sample = experiment.sample
+    starting_moles = dict(sample.initial_composition.state.value.components)
+    sample_mass_kg = residue._located_point(sample.mass_kg)
+    assert sample_mass_kg is not None
+    starting_molar_mass = sum(
+        float(amount) * residue._formula_terms(oxide)[1]
+        for oxide, amount in starting_moles.items()
+    )
+    expected_inventory = {
+        oxide: sample_mass_kg * float(amount) / starting_molar_mass
+        for oxide, amount in starting_moles.items()
+    }
+    assert integrated_start == pytest.approx(expected_inventory, rel=1.0e-12)
+
+    initial_wt_pct = residue._initial_oxide_wt_percent(sample)
+    assert initial_wt_pct["MgO"] == pytest.approx(11.48, abs=0.01)
+    assert not initial_wt_pct["MgO"] == pytest.approx(
+        float(point_magnitude(reference.value))
+    )
+
+
 def test_unknown_mass_loss_method_uses_flagged_langmuir_default(mass_loss_rows) -> None:
     from simulator.battery.residue import _mass_loss_method_for_prediction
 
