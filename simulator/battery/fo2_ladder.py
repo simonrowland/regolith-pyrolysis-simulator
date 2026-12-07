@@ -462,7 +462,20 @@ def resolve_row_fo2(
                 defaulted=True,
             )
         if log is not None:
-            return None
+            return ResolvedFo2(
+                log,
+                3,
+                vacuum_route.route,
+                False,
+                notice=(
+                    "stated_default_fo2: defaulted_fields=fO2_Pa; "
+                    "original_reason=printed total-pressure ceiling used as "
+                    "the fO2 call point; the ceiling is a bound, not a "
+                    "measurement of pO2; authority=extrapolated; "
+                    f"default={vacuum_route.notice or 'printed vacuum bound'}"
+                ),
+                defaulted=True,
+            )
     if quantity in _AMBIENT_DEFAULT_QUANTITIES:
         if not _waypoints._is_vacuum_study(
             experiment, bench, observation, oxygen=oxygen
