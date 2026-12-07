@@ -6068,11 +6068,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
     def liquid_feo_domain_at(self, temperature_K: float) -> LiquidFeODomain:
         """Liquid-state fact and MAGEMin identity for the FeO activity owner.
 
-        The silicate liquidus on the melt-redox gate curve is the bound. The
-        Kress91 calibration floor applies only when that curve is the floor
-        fallback and no silicate liquidus exists. This method does not evaluate
-        a liquid activity coefficient or start a liquidus solve. If the gate
-        has no established liquidus, the returned domain marks it unknown.
+        The silicate liquidus on the melt-redox gate curve is the bound. When
+        no usable curve exists, the Kress91 calibration floor is the stated
+        extrapolated default if the cleaned melt can use it. This method does
+        not evaluate a liquid activity coefficient or start a liquidus solve.
         """
 
         if isinstance(temperature_K, bool):
@@ -6144,6 +6143,31 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 source=source,
                 domain_identity=domain_identity,
                 liquidus_unknown=liquidus_unknown,
+            )
+
+        def floor_or_unknown(source: str) -> LiquidFeODomain:
+            floor_builder = getattr(
+                self, '_freeze_gate_kress_floor_curve', None,
+            )
+            floor_curve = (
+                floor_builder(None, [])
+                if callable(floor_builder)
+                else None
+            )
+            if not isinstance(floor_curve, Mapping):
+                return domain(
+                    below_liquidus=None,
+                    liquidus_T_C=None,
+                    solidus_T_C=None,
+                    source=source,
+                    liquidus_unknown=True,
+                )
+            floor_T_C = float(floor_curve['liquidus_T_C'])
+            return domain(
+                below_liquidus=T_C < floor_T_C,
+                liquidus_T_C=floor_T_C,
+                solidus_T_C=float(floor_curve['solidus_T_C']),
+                source=str(floor_curve['source']),
             )
 
         # The step establishes the gate before these callers. Read the curve
@@ -6237,55 +6261,28 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
 
         if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED:
-            return domain(
-                below_liquidus=None,
-                liquidus_T_C=None,
-                solidus_T_C=None,
-                source=(
-                    'none:liquidus_unknown_after_domain_identity_change'
-                    if retained_identity_changed
-                    else 'none:liquidus_gate_not_established'
-                ),
-                liquidus_unknown=True,
+            return floor_or_unknown(
+                'none:liquidus_unknown_after_domain_identity_change'
+                if retained_identity_changed
+                else 'none:liquidus_gate_not_established'
             )
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
-            floor_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
-            # The floor is a Kress91 activity bound, not a resolved silicate
-            # liquidus, so preserve the typed unknown-liquidus qualification.
-            return domain(
-                below_liquidus=None,
-                liquidus_T_C=floor_C,
-                solidus_T_C=floor_C,
-                source=_KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
-                liquidus_unknown=True,
-            )
+            return floor_or_unknown(curve.source)
         if curve is None:
-            return domain(
-                below_liquidus=None,
-                liquidus_T_C=None,
-                solidus_T_C=None,
-                source=(
-                    'none:liquidus_unknown_after_domain_identity_change'
-                    if mismatch_identity is not None
-                    else 'none:liquidus_gate_in_progress'
-                ),
-                liquidus_unknown=True,
+            return floor_or_unknown(
+                'none:liquidus_unknown_after_domain_identity_change'
+                if mismatch_identity is not None
+                else 'none:liquidus_gate_in_progress'
             )
         if isinstance(curve, Mapping) and "liquidus_T_C" not in curve:
             nested = curve.get("curve")
             if isinstance(nested, Mapping):
                 curve = nested
         if not isinstance(curve, Mapping) or curve.get("liquidus_T_C") is None:
-            return domain(
-                below_liquidus=None,
-                liquidus_T_C=None,
-                solidus_T_C=None,
-                source=(
-                    'none:liquidus_unknown_after_domain_identity_change'
-                    if mismatch_identity is not None
-                    else 'none:liquidus_unresolved'
-                ),
-                liquidus_unknown=True,
+            return floor_or_unknown(
+                'none:liquidus_unknown_after_domain_identity_change'
+                if mismatch_identity is not None
+                else 'none:liquidus_unresolved'
             )
 
         try:
@@ -6293,27 +6290,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             raw_solidus = curve.get("solidus_T_C")
             solidus_T_C = None if raw_solidus is None else float(raw_solidus)
         except (TypeError, ValueError, OverflowError):
-            return domain(
-                below_liquidus=None,
-                liquidus_T_C=None,
-                solidus_T_C=None,
-                source='none:liquidus_unresolved',
-                liquidus_unknown=True,
-            )
+            return floor_or_unknown('none:liquidus_unresolved')
         source = str(curve.get("source") or "liquidus_solidus")
-        liquidus_unknown = curve.get('is_liquidus_floor') is True
+        is_floor = curve.get('is_liquidus_floor') is True
         if not self._freeze_gate_curve_uses_magemin_domain_identity(curve):
             domain_identity = not_applicable_identity
-        # Valid at and above the silicate liquidus. The Kress91 floor
-        # (max(liquidus, 1200 C)) is a redox-capacity gate, not this bound.
+        # Use a resolved silicate liquidus directly. A curve marked as the
+        # Kress91 calibration floor is the extrapolated fallback bound.
         return domain(
-            below_liquidus=(
-                None if liquidus_unknown else T_C < liquidus_T_C
-            ),
+            below_liquidus=T_C < liquidus_T_C,
             liquidus_T_C=liquidus_T_C,
             solidus_T_C=solidus_T_C,
-            source=source,
-            liquidus_unknown=liquidus_unknown,
+            source=(
+                _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+                if is_floor
+                else source
+            ),
         )
 
     def _re_reference_melt_fO2_to_temperature(

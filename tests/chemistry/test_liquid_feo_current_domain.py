@@ -16,7 +16,9 @@ from tests.chemistry.test_evaporation_freeze_gate import (
     _CLEANED_MELT_ACCOUNT,
     _build_freeze_gate_sim,
     _install_magemin_subprocess_gate,
+    _lunar_composition_projected_diagnostic,
 )
+from simulator.evaporation import _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
 
 _BASE_A_FEO = {
     'no_pin_extrapolated': 0.2317151957262008,
@@ -41,11 +43,12 @@ _EXPECTED_DOMAIN = {
 }
 
 
-def _liquid_feo_bulk(sim, silica_wt_pct):
+def _liquid_feo_bulk(sim, silica_wt_pct, *, nio_wt_pct=0.0):
     composition_wt_pct = {
         'SiO2': float(silica_wt_pct),
-        'MgO': 90.0 - float(silica_wt_pct),
+        'MgO': 90.0 - float(silica_wt_pct) - float(nio_wt_pct),
         'FeO': 10.0,
+        'NiO': float(nio_wt_pct),
     }
     composition_mol = {
         species: amount / resolve_species_formula(
@@ -155,8 +158,8 @@ def test_liquid_feo_activity_uses_current_domain_on_production_paths(
             domain.domain_identity.projection_threshold_verdict
             == 'not_applicable'
         )
-        assert domain.below_liquidus is None
-        assert domain.liquidus_unknown is True
+        assert domain.below_liquidus is False
+        assert domain.liquidus_unknown is False
     elif scenario == 'hot_read_above_known_liquidus_without_pin':
         composition = _liquid_feo_bulk(sim, 50.0)
         resolved = sim._freeze_gate_curve_record()
@@ -235,15 +238,14 @@ def test_liquid_feo_activity_uses_current_domain_on_production_paths(
     ]
     if scenario == 'internal_analytical_floor':
         assert identity_notices == []
-        assert len(liquidus_unknown_notices) == 1
-        assert liquidus_unknown_notices[0]['authority'] == 'unknown'
+        assert liquidus_unknown_notices == []
+        assert below_notices == []
         return
 
     if scenario == 'hot_read_above_known_liquidus_without_pin':
         assert identity_notices == []
         assert below_notices == []
-        assert len(liquidus_unknown_notices) == 1
-        assert liquidus_unknown_notices[0]['authority'] == 'unknown'
+        assert liquidus_unknown_notices == []
         return
 
     if scenario == 'alphamelts_liquidus_above':
@@ -271,10 +273,10 @@ def test_liquid_feo_activity_uses_current_domain_on_production_paths(
         'fresh_extrapolated',
         'stable_refusal_floor',
     }:
-        assert notice['liquidus_status'] == 'unknown'
-        assert len(liquidus_unknown_notices) == 1
-        assert len(notices) == 2
+        assert 'liquidus_status' not in notice
+        assert liquidus_unknown_notices == []
         assert below_notices == []
+        assert len(notices) == 1
     if scenario in {
         'failed_same_hour_pin_refresh',
         'stale_lookup_then_extrapolated',
@@ -288,6 +290,89 @@ def test_liquid_feo_activity_uses_current_domain_on_production_paths(
         )
         assert repeated_state['native_fe_activity'] == plain_activity
         assert repeated_state.get('notices', []) == notices
+
+
+def test_over_threshold_unmodelled_component_uses_flagged_kress_floor(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.chemistry.kernel import ChemistryIntent
+    from simulator.melt_backend.liquidus import LiquidusSampleError
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    _install_magemin_subprocess_gate(sim, monkeypatch)
+    sim.inventory.inert_melt_components_kg.pop('NiO', None)
+    composition = _liquid_feo_bulk(sim, 50.0, nio_wt_pct=2.0)
+    projection_diagnostic, projection_notice = (
+        _lunar_composition_projected_diagnostic(sim)
+    )
+    dropped = {
+        row['component']: row['mass_fraction']
+        for row in projection_notice['dropped_components']
+    }
+    assert dropped['NiO'] == pytest.approx(0.02)
+
+    original_dispatch = sim._dispatch_only
+
+    def refuse_projected_bulk(intent, *args, **kwargs):
+        if intent is ChemistryIntent.GATE_LIQUID_FRACTION:
+            raise LiquidusSampleError(
+                'out_of_domain',
+                ('MAGEMin refused the projected bulk',),
+                projection_diagnostic,
+            )
+        return original_dispatch(intent, *args, **kwargs)
+
+    monkeypatch.setattr(sim, '_dispatch_only', refuse_projected_bulk)
+    sim.melt.temperature_C = 600.0
+    curve = sim._establish_melt_redox_gate_authority_for_current_hour()
+
+    assert curve['source'] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    refusal = curve['gate_provider_refusal']
+    assert refusal['status'] == 'out_of_domain'
+    assert refusal['authority'] == 'extrapolated'
+    assert refusal['qualification'] == 'out_of_domain_kress91_floor_prediction'
+    assert 'composition_projected_over_threshold' in refusal['reason']
+    assert refusal['provider_diagnostic']['exception_class'] == (
+        'LiquidusSampleError'
+    )
+    assert refusal['provider_diagnostic']['exception_message'] == (
+        'MAGEMin refused the projected bulk'
+    )
+    curve_dropped = {
+        row['component']: row['mass_fraction']
+        for row in curve['composition_projected_notice']['dropped_components']
+    }
+    assert curve_dropped['NiO'] == pytest.approx(0.02)
+
+    state = sim._native_fe_saturation_state(
+        composition,
+        fe3_over_sigma_fe=0.1,
+        T_K=600.0 + CELSIUS_TO_KELVIN_OFFSET,
+        pressure_bar=float(sim.melt.p_total_mbar) / MBAR_PER_BAR,
+        fO2_log=float(sim._current_melt_redox_fO2_log()),
+    )
+    notices = state.get('notices', [])
+    below = [
+        notice for notice in notices
+        if notice.get('kind') == 'liquid_model_below_liquidus'
+    ]
+    unknown = [
+        notice for notice in notices
+        if notice.get('kind') == 'liquidus_unknown'
+    ]
+    assert len(below) == 1
+    assert below[0]['source'] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    assert below[0]['authority'] == 'extrapolated'
+    assert unknown == []
 
 
 def test_timeout_then_magemin_retry_keeps_extrapolated_feo_qualification(

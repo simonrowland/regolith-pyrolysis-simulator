@@ -5013,32 +5013,7 @@ class EvaporationMixin:
             invalid_notice = getattr(
                 self, '_invalid_projected_liquidus_notice', None,
             )
-            if isinstance(invalid_notice, Mapping) and str(
-                invalid_notice.get('reason')
-            ).startswith('composition_projected_over_threshold:'):
-                held = self._hold_freeze_gate_provider_curve(
-                    {
-                        'provider': self._liquid_fraction_provider,
-                        'status': status,
-                        'outcome': gate_curve_provider_outcome_token(
-                            status_outcome
-                        ),
-                        'provider_diagnostic': {
-                            **diagnostic,
-                            'backend_status_reason': invalid_notice['reason'],
-                        },
-                    },
-                    redox_state=redox_state,
-                )
-                if held is not None:
-                    held['composition_projected_notice'] = (
-                        self._invalid_projection_bounds_notice(
-                            invalid_notice, bounds_source=str(held['source']),
-                        )
-                    )
-                    if ENVIRONMENT_RETRIES_KEY in notices:
-                        held[ENVIRONMENT_RETRIES_KEY] = notices[ENVIRONMENT_RETRIES_KEY]
-                    return held
+            projected_notice = None
             if _diagnostic_names_composition_projected(diagnostic):
                 if not any(
                     'composition_projected' in reason for reason in reasons
@@ -5046,8 +5021,14 @@ class EvaporationMixin:
                     reasons.append(
                         f'{source} composition_projected status={status}'
                     )
-                return None
-            curve = self._freeze_gate_kress_floor_curve(None, reasons)
+                if not isinstance(invalid_notice, Mapping):
+                    return None
+                # The projected bulk is not a certified liquidus input. Use
+                # the stated Kress floor and carry its dropped-component notice.
+                projected_notice = invalid_notice
+            curve = self._freeze_gate_kress_floor_curve(
+                projected_notice, reasons,
+            )
             if curve is not None:
                 from engines.magemin.domain import (
                     _SIO2_MIN_WT_PCT, _SIO2_MAX_WT_PCT,
@@ -5057,9 +5038,14 @@ class EvaporationMixin:
                     'provider': self._liquid_fraction_provider,
                     'status': status,
                     'outcome': status_outcome.value,
-                    'reason': diagnostic.get('backend_status_reason'),
+                    'reason': (
+                        projected_notice.get('reason')
+                        if isinstance(projected_notice, Mapping)
+                        else diagnostic.get('backend_status_reason')
+                    ),
                     'qualification': 'out_of_domain_kress91_floor_prediction',
                     'authority': 'extrapolated',
+                    'provider_diagnostic': diagnostic,
                     'certified_band': {
                         'sio2_wt_pct': [_SIO2_MIN_WT_PCT, _SIO2_MAX_WT_PCT],
                         'min_T_C': float(KRESS91_LIQUID_CALIBRATION_MIN_T_C),

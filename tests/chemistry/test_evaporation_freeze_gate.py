@@ -2467,10 +2467,11 @@ def test_retained_liquid_feo_curve_is_rejected_after_domain_identity_changes(
         assert identity_notice['certified_band'] == {
             'sio2_wt_pct': [30.0, 80.0],
         }
-        if failure_mode == 'success':
-            assert 'liquidus_status' not in identity_notice
-        else:
-            assert identity_notice['liquidus_status'] == 'unknown'
+        assert 'liquidus_status' not in identity_notice
+        assert not any(
+            notice.get('kind') == 'liquidus_unknown'
+            for notice in notices
+        )
     if failure_mode == 'timeout':
         assert len(timeout_calls) >= 2
 
@@ -3336,7 +3337,7 @@ def test_redox_gate_propagates_keyerror_from_curve_notice_recording(
 
 
 @pytest.mark.parametrize('held', [False, True])
-def test_over_limit_projection_steps_down_to_hold_or_floor(
+def test_over_limit_projection_uses_kress_floor_even_with_last_good_curve(
     monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data, held,
 ):
     from simulator.melt_backend.magemin import MAGEMinBackend, _magemin_bulk_projection_details
@@ -3370,12 +3371,12 @@ def test_over_limit_projection_steps_down_to_hold_or_floor(
     notice = curve['composition_projected_notice']
     assert 'composition_projected_over_threshold' in notice['reason']
     assert 'MnO' in notice['reason'] and 'total=2 wt%' in notice['reason']
-    if held:
-        assert curve['path'] == ((1200.0, 0.0), (1500.0, 1.0))
-        assert curve['gate_provider_refusal']['qualification'] == 'held_last_good_curve'
-    else:
-        assert curve['source'] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
-        assert notice['floor_T_C'] == KRESS91_LIQUID_CALIBRATION_MIN_T_C
+    assert curve['source'] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    assert curve['gate_provider_refusal']['authority'] == 'extrapolated'
+    assert curve['gate_provider_refusal']['qualification'] == (
+        'out_of_domain_kress91_floor_prediction'
+    )
+    assert notice['floor_T_C'] == KRESS91_LIQUID_CALIBRATION_MIN_T_C
 
 
 def _lunar_composition_projected_diagnostic(sim):
