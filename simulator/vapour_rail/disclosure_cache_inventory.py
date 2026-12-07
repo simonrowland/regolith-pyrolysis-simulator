@@ -259,7 +259,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_cached_compilation_comparison_rows': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 5912,
+        "line": 5925,
         "kind": 'lru',
         "name": '_cached_compilation_comparison_rows',
         "carries_disclosure": False,
@@ -347,7 +347,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/compilation_tier.py:fit_evaluation_cache': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 6147,
+        "line": 6160,
         "kind": 'store',
         "name": 'fit_evaluation_cache',
         "carries_disclosure": False,

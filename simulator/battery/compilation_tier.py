@@ -5637,9 +5637,24 @@ def nasa9_fit_outcome(row: object) -> tuple[str, str | None]:
     """Return the one status and refusal code used by comparison projections."""
 
     status = nasa9_fit_status(row)
+    refusal_reason = (
+        row.get("refusal_reason") if isinstance(row, Mapping) else None
+    )
+    if _is_nasa9_fit_count_only_row(row):
+        if status is not None and status is not ResidualStatus.REFUSED:
+            if refusal_reason is not None:
+                return (
+                    ResidualStatus.REFUSED.value,
+                    RefusalReason.CONDITIONAL_FIELD.value,
+                )
+            return status.value, None
+        reason = nasa9_fit_refusal_code(refusal_reason)
+        if reason == "untyped":
+            reason = RefusalReason.NOT_PROBED.value
+        return ResidualStatus.REFUSED.value, reason
     if status is ResidualStatus.EXCLUDED:
         if isinstance(row, Mapping) and (
-            row.get("value") is not None or row.get("refusal_reason") is not None
+            row.get("value") is not None or refusal_reason is not None
         ):
             return ResidualStatus.REFUSED.value, RefusalReason.CONDITIONAL_FIELD.value
         return status.value, None
@@ -5657,9 +5672,7 @@ def nasa9_fit_outcome(row: object) -> tuple[str, str | None]:
     ):
         return status.value, None
 
-    reason = nasa9_fit_refusal_code(
-        row.get("refusal_reason") if isinstance(row, Mapping) else None
-    )
+    reason = nasa9_fit_refusal_code(refusal_reason)
     if reason == "untyped":
         reason = RefusalReason.NOT_PROBED.value
     return ResidualStatus.REFUSED.value, reason

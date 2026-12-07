@@ -1181,14 +1181,6 @@ def _nasa9_fit_aggregate_rows(
             }
             if refusal_reason is not None:
                 count_row["refusal_reason"] = refusal_reason
-            if not is_count_only:
-                # Reclassify after projecting away the numeric payload.
-                outcome, refusal_reason = nasa9_fit_outcome(count_row)
-            count_row["outcome"] = outcome
-            if refusal_reason is None:
-                count_row.pop("refusal_reason", None)
-            else:
-                count_row["refusal_reason"] = refusal_reason
             aggregate_rows.append(count_row)
             continue
 
