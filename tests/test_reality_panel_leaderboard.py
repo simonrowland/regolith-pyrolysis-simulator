@@ -6,7 +6,7 @@ import json
 import re
 import tarfile
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from decimal import Decimal
@@ -6671,8 +6671,6 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     capsys,
     fresh_default_panel_identity_resolver,
 ) -> None:
-    from simulator.battery import reality_panel
-
     source = "synthetic-independent-source"
     residual_values = ("0.123456789", "-0.456789123", "0.987654321")
     predictions = ("1234567.89", "2345678.91", "3456789.12")

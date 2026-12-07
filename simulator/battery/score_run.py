@@ -1240,7 +1240,6 @@ def _score_store_to_jsonl(
         _partition_score_refs,
         _prepare_score_run,
         _score_store_with_decisions,
-        SCORE_ENGINE_SET,
         is_store_stamp_payload,
         supervised_process_map,
     )

@@ -40,7 +40,6 @@ from simulator.battery.reality_panel import (
     _observation_source_index,
     _reality_panel_sidecar_path,
     _reality_panel_identity_input_signature,
-    _row_identifier_values,
     decide_reality_panel,
     load_reality_panel_report_for_rows,
     partition_panel_rows,

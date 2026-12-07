@@ -283,7 +283,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/leaderboard.py:_cached_default_panel_identity_resolver': {
         "path": 'simulator/battery/leaderboard.py',
-        "line": 86,
+        "line": 85,
         "kind": 'lru',
         "name": '_cached_default_panel_identity_resolver',
         "carries_disclosure": False,
