@@ -45,6 +45,28 @@ def test_tga_defaults_to_flagged_open_air_gas_film() -> None:
     )
 
 
+def test_unsupported_printed_carrier_keeps_n2_default_on_published_flags() -> None:
+    printed_carrier = "not-a-carrier-xyz"
+    experiment = _experiment(MethodToken.TGA)
+    experiment.pressure_environment.sweep_gas = SimpleNamespace(
+        species=printed_carrier
+    )
+
+    decision = _mass_loss_method_for_prediction(experiment)
+
+    assert decision.carrier_gas == "N2"
+    assert "method_bridge_tga_gas_film" in decision.assumption
+    published = "\n".join((decision.assumption, *decision.flags))
+    assert printed_carrier in published
+    assert "default=N2" in published
+    assert "not supported by the transport provider" in published
+    assert "existing Chapman-Enskog carrier data" in published
+    assert any(
+        flag.startswith("mass_loss_carrier_unsupported_default:")
+        for flag in decision.flags
+    )
+
+
 def test_air_redox_default_uses_the_environment_composition_owner(monkeypatch) -> None:
     import simulator.environment as environment
 
