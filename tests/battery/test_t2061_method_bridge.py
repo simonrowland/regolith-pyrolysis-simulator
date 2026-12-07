@@ -67,6 +67,19 @@ def test_other_unknown_method_uses_flagged_langmuir_default() -> None:
     assert "default=langmuir_free_evaporation" in decision.assumption
 
 
+def test_missing_method_with_hydrogen_uses_flagged_open_sink_default() -> None:
+    experiment = _experiment(MethodToken.TGA)
+    experiment.method = None
+    experiment.pressure_environment.sweep_gas = SimpleNamespace(species="H2")
+
+    decision = _mass_loss_method_for_prediction(experiment)
+
+    assert decision.method == MethodToken.LANGMUIR_FREE_EVAPORATION.value
+    assert decision.species_backpressure_Pa == 0.0
+    assert "ambient=H2" in decision.assumption
+    assert any("default=0 Pa" in flag for flag in decision.flags)
+
+
 def test_knudsen_effusion_remains_on_its_separate_ruling() -> None:
     with pytest.raises(ResidueInventoryRefusal) as raised:
         _mass_loss_method_for_prediction(_experiment(MethodToken.KNUDSEN_EFFUSION))

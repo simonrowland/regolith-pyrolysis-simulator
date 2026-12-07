@@ -2752,17 +2752,12 @@ def _mass_loss_method_for_prediction(
         else sweep_state
     )
     assumption = None
+    hydrogen_ambient = False
     if method is None:
         hydrogen_ambient = getattr(sweep_gas, "species", None) == "H2" or any(
             getattr(component, "species", None) == "H2"
             for component in (getattr(sweep_gas, "components", None) or ())
         )
-        if hydrogen_ambient:
-            raise ResidueInventoryRefusal(
-                "residue_method_unsupported",
-                "capability=free_evaporation_residue_integrator; "
-                "experiment.method=unknown; ambient=H2",
-            )
         if capability_gate_only:
             return None
         method_value = MethodToken.LANGMUIR_FREE_EVAPORATION.value
@@ -2772,6 +2767,11 @@ def _mass_loss_method_for_prediction(
             "Hertz-Knudsen free evaporation with alpha=1, no Clausing factor, "
             "and no gas film"
         )
+        if hydrogen_ambient:
+            assumption += (
+                "; ambient=H2; default=0 Pa volatile back-pressure for open "
+                "sweep; basis=unreacted carrier-gas sink"
+            )
     elif method_value == MethodToken.KNUDSEN_EFFUSION.value:
         raise ResidueInventoryRefusal(
             "residue_method_unsupported",
@@ -2821,6 +2821,11 @@ def _mass_loss_method_for_prediction(
             assumption=assumption,
             total_pressure_Pa=total_pressure_Pa,
             pressure_is_bound=pressure_is_bound,
+            species_backpressure_Pa=0.0 if hydrogen_ambient else None,
+            flags=(
+                "mass_loss_far_field_species_backpressure_zero_open_sweep: "
+                "ambient=H2; default=0 Pa; basis=unreacted carrier-gas sink",
+            ) if hydrogen_ambient else (),
         )
     if regime == "free_molecular":
         return _MassLossMethodDecision(
