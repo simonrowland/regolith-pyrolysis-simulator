@@ -3866,7 +3866,11 @@ def test_held_out_temperature_pin_checks_residual_head_after_public_locator(
 
     assert resolver.source_class(pin) == "held-out"
     failures = pin_failures(
-        (), (pin,), resolver=resolver, observations=observations, catalog=observations
+        (),
+        (pin,),
+        resolver=resolver,
+        observations=observations,
+        catalog=observations,
     )
     report = "\n".join(_pin_failure_report_lines(failures))
     assert "held_out_panel_pin" in report
@@ -3884,7 +3888,7 @@ def test_compilation_pin_uses_reference_field_for_held_out_classification(
     from simulator.battery.score_report import _pin_failure_report_lines
 
     independent_reference = (
-        "synthetic-independent-source::synthetic-record:T=1800"
+        "synthetic-independent-source::synthetic-record::T=1800"
     )
     compilation_key = (
         "synthetic-public-compilation::"
@@ -3923,6 +3927,74 @@ def test_compilation_pin_uses_reference_field_for_held_out_classification(
     )
 
 
+def test_pin_secondary_interpretation_holds_out_public_primary_pin(
+    monkeypatch,
+) -> None:
+    from simulator.battery import reality_panel
+    from simulator.battery.pins import (
+        _pin_exact_reference_identities,
+        _pin_reference_identities,
+    )
+    from simulator.battery.score_report import _pin_failure_report_lines
+
+    primary_reference = (
+        "synthetic-public-source::synthetic-independent-record::T=1800"
+    )
+    secondary_reference = "synthetic-independent-record"
+    compilation_key = (
+        "synthetic-public-compilation::"
+        f"{primary_reference}::nasa_cea_9::delta_fG_kJ_mol"
+    )
+    observations = {
+        primary_reference: SimpleNamespace(
+            source_id="synthetic-public-source",
+            observation_id=primary_reference,
+            experiment_id="synthetic-public-work::experiment::one",
+            locator=None,
+            provenance=None,
+        )
+    }
+    pin = PinBandRecord(
+        key=compilation_key,
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="synthetic identity-order pin",
+        centre=Decimal("0.25"),
+        pin_band_value=Decimal("0.05"),
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "_independent_identity_registry",
+        lambda _comparison_rows=None: frozenset({secondary_reference}),
+    )
+    resolver = _build_identity_resolver(
+        observations, identity_index=_observation_source_index(observations)
+    )
+
+    exact_references = _pin_exact_reference_identities(pin)
+    assert exact_references == (primary_reference,)
+    assert "synthetic-public-source" in resolver.exact_observation_sources[
+        primary_reference
+    ]
+    assert secondary_reference in _pin_reference_identities(pin)
+    assert resolver.source_class(pin) == "held-out"
+    failures = pin_failures(
+        (), (pin,), resolver=resolver, observations=observations, catalog=observations
+    )
+    report = "\n".join(_pin_failure_report_lines(failures))
+    assert "held_out_panel_pin" in report
+    assert all(
+        sentinel not in report
+        for sentinel in (
+            compilation_key,
+            primary_reference,
+            secondary_reference,
+            "1800",
+            "0.25",
+            "0.05",
+        )
+    )
+
+
 def test_residual_pin_interpretation_never_uses_quantity_as_reference() -> None:
     from simulator.battery.pins import _pin_exact_reference_identities
 
@@ -3939,6 +4011,20 @@ def test_residual_pin_interpretation_never_uses_quantity_as_reference() -> None:
 
     assert references == ("synthetic-public-residual-reference",)
     assert "p_sat" not in references
+
+    temperature_pin = PinBandRecord(
+        key=(
+            "synthetic-public-source::synthetic-record:T=1800::"
+            "internal-analytical::p_sat"
+        ),
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="synthetic temperature-qualified residual pin",
+    )
+    temperature_references = _pin_exact_reference_identities(temperature_pin)
+    assert temperature_references == (
+        "synthetic-public-source::synthetic-record:T=1800",
+    )
+    assert "p_sat" not in temperature_references
 
 
 def test_pin_failure_details_require_public_pin_and_live_row(
@@ -7418,6 +7504,151 @@ def test_default_panel_resolver_reuses_the_comparison_bundle(
         cached_resolver.cache_clear()
         registry_builder.cache_clear()
         cached_index.cache_clear()
+
+
+def _write_complete_synthetic_panel_store(
+    root: Path, independent_observation_id: str
+) -> None:
+    from simulator.battery import migrate, reality_panel
+
+    panel_sources = reality_panel.load_reality_panel()
+    independent_source = next(
+        source.source_id
+        for source in panel_sources
+        if source.exposure_class == "independent"
+    )
+    works = {}
+    experiments = {}
+    observations = {}
+    experiments_by_work = {}
+    observations_by_source = {}
+    for index, panel_source in enumerate(panel_sources):
+        work_id = f"synthetic-panel-store-work-{index}"
+        experiment_id = f"{work_id}::experiment::one"
+        observation_id = (
+            independent_observation_id
+            if panel_source.source_id == independent_source
+            else f"synthetic-panel-store-observation-{index}"
+        )
+        work = F.work(work_id)
+        experiment = F.tabulation_experiment(experiment_id, work_id)
+        observation = F.observation(
+            observation_id,
+            experiment_id,
+            F.psat_identity("Na"),
+            Decimal("1"),
+            source_id=panel_source.source_id,
+        )
+        works[work_id] = work
+        experiments[experiment_id] = experiment
+        observations[observation_id] = observation
+        experiments_by_work[work_id] = [experiment_id]
+        observations_by_source[panel_source.source_id] = [observation_id]
+    migrate.write_outputs(
+        migrate.MigrationResult(
+            works=works,
+            experiments=experiments,
+            observations=observations,
+            experiments_by_work=experiments_by_work,
+            observations_by_source=observations_by_source,
+        ),
+        root,
+    )
+
+
+def test_default_resolver_cache_tracks_diverged_registry_store(
+    tmp_path: Path,
+    monkeypatch,
+    fresh_default_panel_identity_resolver,
+) -> None:
+    from simulator.battery import migrate
+
+    leaderboard_root = tmp_path / "leaderboard-root"
+    registry_root = tmp_path / "registry-root"
+    monkeypatch.setattr(leaderboard_module, "ROOT", leaderboard_root)
+    monkeypatch.setattr(migrate, "REPO_ROOT", registry_root)
+
+    first_identity = "synthetic-registry-cache-observation-first"
+    replacement_identity = "synthetic-registry-cache-observation-replacement-long"
+    _write_complete_synthetic_panel_store(leaderboard_root, first_identity)
+    _write_complete_synthetic_panel_store(registry_root, first_identity)
+    first_resolver = leaderboard_module._default_panel_identity_resolver()
+    assert first_identity in first_resolver.independent_identities
+
+    _write_complete_synthetic_panel_store(registry_root, replacement_identity)
+    replacement_resolver = leaderboard_module._default_panel_identity_resolver()
+    assert replacement_resolver is not first_resolver
+    assert replacement_identity in replacement_resolver.independent_identities
+    assert first_identity not in replacement_resolver.independent_identities
+
+
+def test_archive_registry_uses_production_store_without_loader_stubs(
+    tmp_path: Path,
+    monkeypatch,
+    fresh_default_panel_identity_resolver,
+) -> None:
+    from simulator.battery import migrate
+
+    root = tmp_path / "production-store"
+    observation_id = "synthetic-archive-registry-observation"
+    _write_complete_synthetic_panel_store(root, observation_id)
+    monkeypatch.setattr(migrate, "REPO_ROOT", root)
+    monkeypatch.setattr(leaderboard_module, "ROOT", root)
+
+    workspace_comparison_key = "synthetic-workspace-only-comparison-key"
+    comparison_path = root / "data" / "battery" / "compilation-comparisons.jsonl"
+    comparison_path.write_text(
+        json.dumps(
+            {
+                "reference_id": observation_id,
+                "comparison_key": workspace_comparison_key,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    row = {
+        "key": workspace_comparison_key,
+        "reference": workspace_comparison_key,
+        "status": "refused",
+        "rail": "synthetic-rail",
+        "candidate_request": {"engine": "synthetic-engine"},
+    }
+    residuals = tmp_path / "residuals.jsonl"
+    residuals.write_text(
+        json.dumps({"kind": "battery_store_stamp", "revision": "synthetic"})
+        + "\n"
+        + json.dumps(row)
+        + "\n",
+        encoding="utf-8",
+    )
+    archive = tmp_path / "production-store-archive.tgz"
+    with tarfile.open(archive, "w:gz") as bundle:
+        bundle.add(residuals, arcname="data/battery/residuals.jsonl")
+
+    comparison_rows, has_comparison_member = (
+        leaderboard_module._archive_comparison_rows(archive)
+    )
+    assert comparison_rows == ()
+    assert not has_comparison_member
+    with leaderboard_module._open_residual_jsonl(archive) as source_rows_stream:
+        source_rows = tuple(
+            leaderboard_module._iter_residual_jsonl_rows(
+                source_rows_stream, archive
+            )
+        )
+    assert len(source_rows) == 1
+    resolver = leaderboard_module._default_panel_identity_resolver(
+        catalog=None,
+        comparison_rows=comparison_rows,
+    )
+    assert observation_id in resolver.independent_identities
+    public_rows, withheld_rows = partition_panel_rows(
+        source_rows, resolver=resolver, catalog=resolver.observations
+    )
+    assert resolver.source_class(source_rows[0]) == "unresolvable"
+    assert public_rows == ()
+    assert len(withheld_rows) == 1
 
 
 def test_archive_registry_ignores_workspace_comparison_member(

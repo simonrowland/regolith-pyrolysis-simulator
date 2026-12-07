@@ -10,8 +10,8 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
-
 from decimal import Decimal, InvalidOperation
+from enum import StrEnum
 from typing import Any, Mapping
 
 from simulator.battery.enums import Engine, Quantity, Rail
@@ -20,21 +20,49 @@ from simulator.battery.enums import Engine, Quantity, Rail
 _ENGINE_ID_VALUES = frozenset(item.value for item in Engine)
 _QUANTITY_ID_VALUES = frozenset(item.value for item in Quantity)
 _RAIL_ID_VALUES = frozenset(item.value for item in Rail)
+
+
+class PinChannel(StrEnum):
+    INTERNAL_ANALYTICAL = "internal-analytical"
+    NASA_CEA_9 = "nasa_cea_9"
+    VAPOUR_RAIL_PSAT = "vapour_rail_psat"
+    ELLINGHAM = "ellingham"
+    NASA_CEA_VS_ELLINGHAM = "nasa_cea_vs_ellingham"
+    VAPOROCK = "vaporock"
+    MASS_SPEC = "mass_spec"
+    MELTS = "melts"
+    ALPHAMELTS = "alphamelts"
+    THERMOENGINE = "thermoengine"
+    MAGEMIN = "magemin"
+    OPENIMCC = "openimcc"
+    TABLE_SELF_CHECK = "table_self_check"
+
+
+CHANNEL_NASA_CEA = PinChannel.NASA_CEA_9.value
+CHANNEL_ELLINGHAM = PinChannel.ELLINGHAM.value
+CHANNEL_CEA_VS_ELLINGHAM = PinChannel.NASA_CEA_VS_ELLINGHAM.value
+CHANNEL_VAPOUR_RAIL_PSAT = PinChannel.VAPOUR_RAIL_PSAT.value
+CHANNEL_TABLE_SELF_CHECK = PinChannel.TABLE_SELF_CHECK.value
+QUANTITY_DELTA_FG_KJ_MOL = "delta_fG_kJ_mol"
+QUANTITY_DELTA_FG_KJ_PER_MOL_O2 = "delta_fG_kJ_per_mol_O2"
+QUANTITY_LOG10_KF = "log10_Kf"
+QUANTITY_LOG10_PSAT = "log10_Psat_over_P0"
+
 _COMPILATION_COMPARISON_CHANNELS = frozenset(
     {
-        "nasa_cea_9",
-        "ellingham",
-        "nasa_cea_vs_ellingham",
-        "vapour_rail_psat",
-        "table_self_check",
+        CHANNEL_NASA_CEA,
+        CHANNEL_ELLINGHAM,
+        CHANNEL_CEA_VS_ELLINGHAM,
+        CHANNEL_VAPOUR_RAIL_PSAT,
+        PinChannel.TABLE_SELF_CHECK.value,
     }
 )
 _COMPILATION_COMPARISON_QUANTITIES = frozenset(
     {
-        "delta_fG_kJ_mol",
-        "delta_fG_kJ_per_mol_O2",
-        "log10_Kf",
-        "log10_Psat_over_P0",
+        QUANTITY_DELTA_FG_KJ_MOL,
+        QUANTITY_DELTA_FG_KJ_PER_MOL_O2,
+        QUANTITY_LOG10_KF,
+        QUANTITY_LOG10_PSAT,
     }
 )
 _SERIES_POINT_SUFFIX_PATTERN = re.compile(
@@ -124,7 +152,10 @@ def _identity_interpretations(value: object) -> tuple[str, ...]:
                 and comparison_channel in _COMPILATION_COMPARISON_CHANNELS
                 and comparison_quantity
                 in _COMPILATION_COMPARISON_QUANTITIES
-                and _residual_temperature_parts(reference) is not None
+                and (
+                    _residual_temperature_parts(reference) is not None
+                    or parse_series_point_id(reference) is not None
+                )
             ):
                 if reference not in identities:
                     identities.append(reference)

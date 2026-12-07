@@ -56,14 +56,24 @@ def _default_panel_identity_resolver(
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
 ) -> _RealityPanelIdentityResolver:
     if catalog is None and comparison_rows is None:
+        from simulator.battery import migrate, reality_panel
+
+        root_signature = _reality_panel_identity_input_signature(
+            ROOT,
+            comparison_path=(
+                ROOT / "data" / "battery" / "compilation-comparisons.jsonl"
+            ),
+        )
+        registry_signature = reality_panel._reality_panel_identity_input_signature(
+            migrate.REPO_ROOT
+        )
+        signatures = {
+            path: (path, size, mtime_ns)
+            for path, size, mtime_ns in (*root_signature, *registry_signature)
+        }
         return _cached_default_panel_identity_resolver(
             ROOT,
-            _reality_panel_identity_input_signature(
-                ROOT,
-                comparison_path=(
-                    ROOT / "data" / "battery" / "compilation-comparisons.jsonl"
-                ),
-            ),
+            tuple(signatures.values()),
         )
     return _build_default_panel_identity_resolver(
         root=ROOT,

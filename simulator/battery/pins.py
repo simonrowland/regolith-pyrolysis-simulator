@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from enum import StrEnum
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -23,6 +22,7 @@ from simulator.battery.enums import (
 from simulator.battery.compilation_tier import parent_observation_id
 from simulator.battery.migrate import REPO_ROOT, load_yaml
 from simulator.battery.records import Residual, as_decimal
+from simulator.battery.stable_ids import PinChannel
 
 PINS_PATH = REPO_ROOT / "data" / "battery" / "pins.yaml"
 GIBBS_LEDGER = REPO_ROOT / "data" / "literature" / "gibbs_battery_residual_ledger.yaml"
@@ -36,22 +36,6 @@ _UNATTRIBUTED_PIN_COUNT_FIELD = "unattributed_unmatched_count"
 
 class PinWidenError(ValueError):
     """Raised when a pin_band would widen relative to the committed baseline."""
-
-
-class PinChannel(StrEnum):
-    INTERNAL_ANALYTICAL = "internal-analytical"
-    NASA_CEA_9 = "nasa_cea_9"
-    VAPOUR_RAIL_PSAT = "vapour_rail_psat"
-    ELLINGHAM = "ellingham"
-    NASA_CEA_VS_ELLINGHAM = "nasa_cea_vs_ellingham"
-    VAPOROCK = "vaporock"
-    MASS_SPEC = "mass_spec"
-    MELTS = "melts"
-    ALPHAMELTS = "alphamelts"
-    THERMOENGINE = "thermoengine"
-    MAGEMIN = "magemin"
-    OPENIMCC = "openimcc"
-    TABLE_SELF_CHECK = "table_self_check"
 
 
 # Legacy residual channel map used by battery score reporting. Compilation pin
@@ -185,6 +169,8 @@ def _pin_exact_reference_identities(record: PinBandRecord) -> tuple[str, ...]:
         if not key:
             continue
         interpretations = _identity_interpretations(key)
+        # Exact matching uses the most-specific identity; privacy classification
+        # checks every interpretation through _pin_reference_identities.
         reference = interpretations[0] if interpretations else key
         if reference and reference not in references:
             references.append(reference)
@@ -1004,7 +990,9 @@ def migrate_pin_records(root: Path | None = None) -> dict[str, Any]:
             old_key = str(point.get("key") or "")
             if not old_key:
                 continue
-            engine = str(point.get("engine_channel") or "nasa_cea_9")
+            engine = str(
+                point.get("engine_channel") or PinChannel.NASA_CEA_9.value
+            )
             new_key = f"{old_key}::delta_fG::thermochemistry::{engine}"
             key_map[old_key] = new_key
             residual = _dec(point.get("residual_kJ_mol"))
@@ -1037,7 +1025,9 @@ def migrate_pin_records(root: Path | None = None) -> dict[str, Any]:
             old_key = str(point.get("key") or "")
             if not old_key:
                 continue
-            engine = str(point.get("engine_channel") or "nasa_cea_9")
+            engine = str(
+                point.get("engine_channel") or PinChannel.NASA_CEA_9.value
+            )
             new_key = f"{old_key}::delta_fG::thermochemistry::{engine}"
             key_map[old_key] = new_key
             residual = _dec(point.get("residual_kJ_mol"))
