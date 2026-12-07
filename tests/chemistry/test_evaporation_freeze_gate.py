@@ -9603,7 +9603,7 @@ def test_core_gate_curve_memo_preserves_reason_only_refusal(
     )
     diagnostic = {
         'backend_status': 'out_of_domain',
-        'reason': 'provider_refused_operating_point',
+        'reason': 'silicate_window',
     }
 
     def stable_out_of_domain(intent, *args, **kwargs):
@@ -9622,7 +9622,7 @@ def test_core_gate_curve_memo_preserves_reason_only_refusal(
         'out_of_domain_kress91_floor_prediction'
     )
     assert curve['gate_provider_refusal']['reason'] == (
-        'provider_refused_operating_point'
+        'silicate_window'
     )
 
 

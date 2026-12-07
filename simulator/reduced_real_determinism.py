@@ -452,7 +452,7 @@ def _prune_pt1_payload_codec_rows(
             if metadata_table_exists is not None
             else None
         )
-        metadata_version = _pt1_store_schema_metadata_version(metadata)
+        _pt1_store_schema_metadata_version(metadata)
         artifact_column_present = "artifact" in columns
         if artifact_column_present and "store_schema_version" not in columns:
             raise PT1PersistentStoreCorrupt(
@@ -497,12 +497,6 @@ def _prune_pt1_payload_codec_rows(
                 raise PT1PersistentStoreCorrupt(
                     "PT-1 row store schema version drift: "
                     f"{schema_version!r} != {PT1_STORE_SCHEMA_VERSION}"
-                )
-            if metadata_version is not None and schema_version != metadata_version:
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 row store schema version disagrees with metadata: "
-                    f"row={schema_version!r}, metadata={metadata_version!r}, "
-                    f"key_hash={key_hash!r}"
                 )
             codec_status, codec_error, _codec_matches = (
                 _pt1_classify_payload_codec_stamp(
@@ -2417,6 +2411,7 @@ class PT0DeterminismStore:
                 persisted = None
             if persisted is None:
                 self.last_cache_state = None
+                readback_policy_miss = True
             else:
                 effective_notices_json = persisted["repair_notices_json"]
                 incoming_disclosures = _prefer_law_disclosures(
@@ -2432,6 +2427,12 @@ class PT0DeterminismStore:
             self._entries[key_hash] = existing
             self.physics_bucket_entries.setdefault(physics_bucket_hash, key_hash)
             return readback_policy_miss
+        if decoded_payload is None and self.persistent_store is not None:
+            self._entries.pop(key_hash, None)
+            if self.physics_bucket_entries.get(physics_bucket_hash) == key_hash:
+                self.physics_bucket_entries.pop(physics_bucket_hash, None)
+            self.last_cache_state = None
+            return True
         entry = {
             "artifact": artifact,
             "key": copy.deepcopy(dict(key)),

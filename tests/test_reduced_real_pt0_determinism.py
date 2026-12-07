@@ -15095,7 +15095,7 @@ def _assert_pt0_store_writer_admission_boundaries(
 
 
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
-def test_pt0_fresh_write_categories_match_r81_for_both_stores(
+def test_pt0_fresh_write_categories_respect_store_admission(
     tmp_path: Path,
     persistent: bool,
     monkeypatch: pytest.MonkeyPatch,
@@ -15120,46 +15120,51 @@ def test_pt0_fresh_write_categories_match_r81_for_both_stores(
             "canonical_replay_output_projection",
             lambda *_args: copy.deepcopy(invalid_authority),
         )
-        capture.capture_equilibrium(sim, result)
+        if persistent:
+            with pytest.raises(
+                rrd.PT1PersistentStoreCorrupt,
+                match="reduced-real-authority-v1",
+            ):
+                capture.capture_equilibrium(sim, result)
+        else:
+            capture.capture_equilibrium(sim, result)
 
     key_hash = _key_hash(key)
-    invalid_payload_bytes = canonical_json_bytes(invalid_authority)
-    invalid_payload_hash = hashlib.sha256(invalid_payload_bytes).hexdigest()
+    invalid_payload_hash = hashlib.sha256(
+        canonical_json_bytes(invalid_authority)
+    ).hexdigest()
     if persistent:
-        assert _persistent_artifact_count(db_path, artifact) == 1
+        assert _persistent_artifact_count(db_path, artifact) == 0
         assert capture.entries == {}
-
-        def stored_authority_row() -> tuple[bytes, str]:
-            with sqlite3.connect(db_path) as conn:
-                row = conn.execute(
-                    f"SELECT payload_bytes, payload_sha256 "
-                    f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
-                    (key_hash,),
-                ).fetchone()
-            assert row is not None
-            return bytes(row[0]), str(row[1])
-
-        stored_before = stored_authority_row()
-        assert stored_before == (invalid_payload_bytes, invalid_payload_hash)
+        assert capture._lookup_optional(artifact, key) is None
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                rrd,
+                "canonical_replay_output_projection",
+                lambda *_args: copy.deepcopy(invalid_authority),
+            )
+            with pytest.raises(
+                rrd.PT1PersistentStoreCorrupt,
+                match="reduced-real-authority-v1",
+            ):
+                capture.capture_equilibrium(sim, result)
+        assert _persistent_artifact_count(db_path, artifact) == 0
     else:
         entry = capture.entries[key_hash]
         assert entry["payload"] == invalid_authority
         assert entry["payload_hash"] == invalid_payload_hash
     assert capture.last_cache_state is None
-    with pytest.raises(
-        PT1PersistentStoreCorrupt if persistent else rrd.PT0CacheCollision,
-        match="reduced-real-authority-v1",
-    ):
-        capture._lookup_optional(artifact, key)
-
-    with pytest.raises(
-        PT1PersistentStoreCorrupt if persistent else rrd.PT0CacheCollision,
-        match="reduced-real-authority-v1",
-    ):
-        capture.capture_equilibrium(sim, result)
-    if persistent:
-        assert stored_authority_row() == stored_before
-    else:
+    if not persistent:
+        with pytest.raises(
+            rrd.PT0CacheCollision,
+            match="reduced-real-authority-v1",
+        ):
+            capture._lookup_optional(artifact, key)
+        with pytest.raises(
+            rrd.PT0CacheCollision,
+            match="reduced-real-authority-v1",
+        ):
+            capture.capture_equilibrium(sim, result)
         assert capture.entries[key_hash]["payload"] == invalid_authority
         assert capture.entries[key_hash]["payload_hash"] == invalid_payload_hash
 
@@ -15553,7 +15558,7 @@ def test_pt1_put_refuses_nonfinite_fresh_equilibrium_payload_before_write(
 
 
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
-def test_pt0_fresh_unrecognized_backend_identity_is_stored_in_both_stores(
+def test_pt0_fresh_unrecognized_backend_identity_respects_store_admission(
     tmp_path: Path,
     persistent: bool,
     monkeypatch: pytest.MonkeyPatch,
@@ -15571,8 +15576,9 @@ def test_pt0_fresh_unrecognized_backend_identity_is_stored_in_both_stores(
     original_projection = rrd.canonical_replay_output_projection
     invalid_payload = original_projection(artifact, sim, result)
     invalid_payload["authority"]["backend"]["backend_name"] = "UnknownBackend"
-    invalid_payload_bytes = canonical_json_bytes(invalid_payload)
-    invalid_payload_hash = hashlib.sha256(invalid_payload_bytes).hexdigest()
+    invalid_payload_hash = hashlib.sha256(
+        canonical_json_bytes(invalid_payload)
+    ).hexdigest()
 
     with monkeypatch.context() as patch:
         patch.setattr(
@@ -15580,43 +15586,48 @@ def test_pt0_fresh_unrecognized_backend_identity_is_stored_in_both_stores(
             "canonical_replay_output_projection",
             lambda *_args: copy.deepcopy(invalid_payload),
         )
-        capture.capture_equilibrium(sim, result)
+        if persistent:
+            with pytest.raises(
+                RuntimeError,
+                match="row-validated real backend identity.*unrecognized",
+            ):
+                capture.capture_equilibrium(sim, result)
+        else:
+            capture.capture_equilibrium(sim, result)
 
     if persistent:
-        assert _persistent_artifact_count(db_path, artifact) == 1
-
-        def stored_authority_row() -> tuple[bytes, str]:
-            with sqlite3.connect(db_path) as conn:
-                row = conn.execute(
-                    f"SELECT payload_bytes, payload_sha256 "
-                    f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
-                    (key_hash,),
-                ).fetchone()
-            assert row is not None
-            return bytes(row[0]), str(row[1])
-
-        stored_before = stored_authority_row()
-        assert stored_before == (invalid_payload_bytes, invalid_payload_hash)
+        assert _persistent_artifact_count(db_path, artifact) == 0
+        assert capture.entries == {}
+        assert capture._lookup_optional(artifact, key) is None
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                rrd,
+                "canonical_replay_output_projection",
+                lambda *_args: copy.deepcopy(invalid_payload),
+            )
+            with pytest.raises(
+                RuntimeError,
+                match="row-validated real backend identity.*unrecognized",
+            ):
+                capture.capture_equilibrium(sim, result)
+        assert _persistent_artifact_count(db_path, artifact) == 0
     else:
         entry = capture._entries[key_hash]
         assert entry["payload"] == invalid_payload
         assert entry["payload_hash"] == invalid_payload_hash
     assert capture.last_cache_state is None
 
-    with pytest.raises(
-        PT1PersistentStoreCorrupt if persistent else rrd.PT0CacheCollision,
-        match="unrecognized",
-    ):
-        capture._lookup_optional(artifact, key)
-
-    with pytest.raises(
-        PT1PersistentStoreCorrupt if persistent else rrd.PT0CacheCollision,
-        match="unrecognized",
-    ):
-        capture.capture_equilibrium(sim, result)
-    if persistent:
-        assert stored_authority_row() == stored_before
-    else:
+    if not persistent:
+        with pytest.raises(
+            rrd.PT0CacheCollision,
+            match="unrecognized",
+        ):
+            capture._lookup_optional(artifact, key)
+        with pytest.raises(
+            rrd.PT0CacheCollision,
+            match="unrecognized",
+        ):
+            capture.capture_equilibrium(sim, result)
         assert capture._entries[key_hash]["payload"] == invalid_payload
         assert capture._entries[key_hash]["payload_hash"] == invalid_payload_hash
 

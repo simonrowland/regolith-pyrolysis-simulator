@@ -1188,11 +1188,11 @@ def test_prune_refuses_null_key_hash_before_deleting_rows(
 
 
 @pytest.mark.parametrize("apply", (False, True), ids=("preview", "apply"))
-def test_prune_refuses_row_schema_version_mismatch_with_metadata(
+def test_prune_accepts_supported_row_schema_older_than_metadata(
     tmp_path: Path,
     apply: bool,
 ) -> None:
-    db_path = tmp_path / "prune-schema-version-mismatch.db"
+    db_path = tmp_path / "prune-legacy-row-with-current-metadata.db"
     key_hash, _payload_bytes = put_rekey_gate_row(
         db_path,
         {
@@ -1204,18 +1204,14 @@ def test_prune_refuses_row_schema_version_mismatch_with_metadata(
     with sqlite3.connect(db_path) as conn:
         conn.execute(
             f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
-            "SET store_schema_version = ? WHERE key_hash = ?",
+            "SET store_schema_version = ?, payload_codec_version = NULL "
+            "WHERE key_hash = ?",
             (rrd.PT1_LEGACY_STORE_SCHEMA_VERSION, key_hash),
         )
-    digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+    result = rrd._prune_pt1_payload_codec_rows(db_path, apply=apply)
 
-    with pytest.raises(
-        rrd.PT1PersistentStoreCorrupt,
-        match="store schema version disagrees with metadata",
-    ):
-        rrd._prune_pt1_payload_codec_rows(db_path, apply=apply)
-
-    assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+    assert result["matched_by_artifact"]["freeze_gate_curve"] == 1
+    assert result["deleted_by_artifact"]["freeze_gate_curve"] == int(apply)
 
 
 def test_prune_rolls_back_when_delete_count_differs_from_matches(

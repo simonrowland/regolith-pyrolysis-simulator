@@ -5081,9 +5081,15 @@ class EvaporationMixin:
                     'status': status,
                     'outcome': status_outcome.value,
                     'reason': (
-                        projected_notice.get('reason', refusal['reason'])
-                        if isinstance(projected_notice, Mapping)
-                        else refusal['reason']
+                        projected_notice['reason']
+                        if (
+                            isinstance(projected_notice, Mapping)
+                            and 'reason' in projected_notice
+                        )
+                        else (
+                            diagnostic.get('backend_status_reason')
+                            or diagnostic.get('reason')
+                        )
                     ),
                     'qualification': 'out_of_domain_kress91_floor_prediction',
                     'authority': 'extrapolated',
