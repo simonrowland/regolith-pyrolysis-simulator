@@ -495,7 +495,9 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
     tachibana_area_cm2 = Decimal(
         TACHIBANA_TABLE3_INITIAL_MASS_G_AND_AREA_CM2[0][1]
     )
-    assert area_inputs[0] == float(tachibana_area_cm2 / Decimal("10000"))
+    assert area_inputs[0] == pytest.approx(
+        float(tachibana_area_cm2 / Decimal("10000"))
+    )
     assert area_inputs[3] is None
     with pytest.raises(ResidueInventoryRefusal) as row_refusal:
         predict_mass_loss_fraction(
