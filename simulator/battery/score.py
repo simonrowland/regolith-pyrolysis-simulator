@@ -2413,13 +2413,26 @@ def _unverified_apparatus_notices(
             )
             if limit_detail:
                 regime_limit += f" ({limit_detail})"
-            reason = (
-                "apparatus_unverified:in_cell_partial_pressure_sum; "
-                f"original_reason={original_reason}; "
-                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
-                "authority=extrapolated; "
-                f"regime_limit={regime_limit}; default={stated_default}"
-            )
+            if (
+                experiment.method.is_value
+                and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+            ):
+                reason = (
+                    "apparatus_unverified:in_cell_partial_pressure_sum; "
+                    "flag=regime_unverified: source claims molecular-flow "
+                    f"Knudsen effusion; original_reason={original_reason}; "
+                    f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                    "authority=extrapolated; default=authors' molecular-flow "
+                    f"Knudsen claim; regime_limit={regime_limit}"
+                )
+            else:
+                reason = (
+                    "apparatus_unverified:in_cell_partial_pressure_sum; "
+                    f"original_reason={original_reason}; "
+                    f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                    "authority=extrapolated; "
+                    f"regime_limit={regime_limit}; default={stated_default}"
+                )
             band = (
                 f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
                 if pressure_limit is not None
@@ -21060,6 +21073,26 @@ def _compile_residual_with_lineage(
             operation_override=row_operation,
             band_operation=row_operation,
         )
+        regime_unverified_lower_bound = (
+            quantity in {Quantity.P_SAT, Quantity.P_PARTIAL, Quantity.P_REFERENCE}
+            and experiment is not None
+            and experiment.method.is_value
+            and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+            and any(
+                notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+                and "regime_unverified:" in notice.reason
+                for notice in flagged_notices
+            )
+        )
+        if numeric is not None and regime_unverified_lower_bound:
+            # Premise: for equilibrium evaporation, Whitman–Motzfeld gives
+            # p_eq = p_meas * (1 + W*a_orifice/(alpha*A_sample)), with
+            # 0 <= W <= 1, a_orifice >= 0, and alpha,A_sample > 0. The
+            # correction is dimensionless, so p_eq and p_meas are both Pa;
+            # p_meas <= p_eq. A positive dex residual means the engine is
+            # above this lower bound, so clamp it to zero. As
+            # a_orifice -> 0, p_eq -> p_meas.
+            numeric = replace(numeric, value=min(numeric.value, Decimal("0")))
         if (
             numeric is None
             and metric_reason is RefusalReason.METRIC_DOMAIN
