@@ -580,6 +580,158 @@ def test_live_fallback_reopens_cap_zero_proof_after_film_evacuates(monkeypatch):
     assert flux.species_kg_hr["Fe"] > 0.0
 
 
+def test_invalid_cap_zero_without_pressure_blocks_resolved_peer():
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    equilibrium = copy.deepcopy(sim._get_equilibrium())
+    _install_b1318_cap_zero_input(sim, ("Fe", "SiO"))
+    sim._last_vapor_pressure_diagnostic[
+        "vapor_pressure_numerator_provenance"
+    ]["Fe"]["P_reference_Antoine_Pa"] = 1000.0
+    sim._last_vapor_pressure_diagnostic[
+        "vapor_pressure_numerator_provenance"
+    ].pop("SiO", None)
+    overhead_partials = {"Fe": 2000.0, "SiO": 50000.0}
+    peer_pressure = 100000.0
+    base_controls, _ = sim._evaporation_flux_control_inputs(
+        equilibrium,
+        overhead_partials_Pa=overhead_partials,
+        vapour_batch_flux_pressures_Pa={"SiO": peer_pressure},
+    )
+    overlay = {
+        "selected_runtime_pa_by_species": {"SiO": peer_pressure},
+        "batch_channel_states": {
+            "Fe": "zero_by_physics",
+            "SiO": "eligible",
+        },
+        "net_driving_force_by_species": {
+            "Fe": {
+                "capped_equilibrium_pressure_Pa": 1000.0,
+                "headspace_partial_pressure_Pa": 1500.0,
+                "bulk_backpressure_Pa": 1500.0,
+                "driving_force_Pa": -500.0,
+                "driving_force_sign": "non_positive",
+            },
+        },
+        "notices": [],
+    }
+
+    controls = EvaporationMixin._evaporation_provider_controls_for_state(
+        sim,
+        base_controls,
+        overhead_partials_Pa=overhead_partials,
+        overhead_pressure_pa=None,
+        flux_pressures={"SiO": peer_pressure},
+        flux_overlay=overlay,
+        surface_oxygen_bound=False,
+        vapor_pressure_diagnostic=sim._last_vapor_pressure_diagnostic,
+    )
+
+    assert controls["vapour_batch_flux_pressures_Pa"] == {
+        "SiO": peer_pressure
+    }
+    provider_overlay = controls["vapour_batch_flux_overlay"]
+    assert provider_overlay["batch_channel_states"]["Fe"] == "zero_by_physics"
+    assert "Fe" not in provider_overlay.get(
+        "net_driving_force_by_species", {}
+    )
+    outcome = EvaporationMixin._vapour_batch_resolution_outcome(
+        sim,
+        {},
+        provider_overlay,
+        flux_pressures=controls["vapour_batch_flux_pressures_Pa"],
+        provider_diagnostic={"status": "ok"},
+        provider_status="ok",
+        resolved_provider_species={"SiO"},
+        include_unresolved_notices=True,
+        requested_species_ids={"Fe", "SiO"},
+        liquid_fraction=1.0,
+        headspace_partials_Pa=controls["overhead_partials_Pa"],
+    )
+    assert isinstance(outcome.refusal, EvaporationFluxRefusal)
+
+
+@pytest.mark.parametrize(
+    ("current_cap_pa", "hkl_upper_bound", "expected_state", "expected_drive"),
+    [
+        (1000.0, True, "eligible", 1000.0),
+        (800.0, False, "zero_by_physics", -700.0),
+    ],
+)
+def test_cap_zero_candidate_is_reproved_for_live_mode_and_cap(
+    current_cap_pa,
+    hkl_upper_bound,
+    expected_state,
+    expected_drive,
+):
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    equilibrium = copy.deepcopy(sim._get_equilibrium())
+    _install_b1318_cap_zero_input(sim, "Fe")
+    sim.setpoints.setdefault("chemistry_kernel", {})[
+        "evaporation_series_resistance"
+    ] = {"gas_resistance_enabled": True}
+    if hkl_upper_bound:
+        sim.vapor_pressures["metals"]["Fe"]["gas_transport_model"] = (
+            "hkl_kinetic_upper_bound_no_chapman_enskog"
+        )
+    else:
+        sim.vapor_pressures["metals"]["Fe"].pop("gas_transport_model", None)
+    provenance = sim._last_vapor_pressure_diagnostic[
+        "vapor_pressure_numerator_provenance"
+    ]["Fe"]
+    provenance["P_reference_Antoine_Pa"] = current_cap_pa
+    partials = {"Fe": 1500.0}
+    base_controls, _ = sim._evaporation_flux_control_inputs(
+        equilibrium,
+        overhead_partials_Pa=partials,
+        vapour_batch_flux_pressures_Pa={"Fe": 1000.0},
+    )
+    base_controls["evaporation_series_resistance"] = {
+        "gas_resistance_enabled": True,
+    }
+    base_controls["hkl_upper_bound_transport_species"] = (
+        ("Fe",) if hkl_upper_bound else ()
+    )
+    candidate = {
+        "capped_equilibrium_pressure_Pa": 1000.0,
+        "headspace_partial_pressure_Pa": 1500.0,
+        "bulk_backpressure_Pa": 1500.0,
+        "driving_force_Pa": -500.0,
+        "driving_force_sign": "non_positive",
+    }
+    overlay = {
+        "selected_runtime_pa_by_species": {"Fe": 1000.0},
+        "batch_channel_states": {"Fe": "zero_by_physics"},
+        "net_driving_force_by_species": {"Fe": candidate},
+        "notices": [],
+    }
+
+    controls = EvaporationMixin._evaporation_provider_controls_for_state(
+        sim,
+        base_controls,
+        overhead_partials_Pa=partials,
+        overhead_pressure_pa=None,
+        flux_pressures={"Fe": 1000.0},
+        flux_overlay=overlay,
+        surface_oxygen_bound=False,
+        vapor_pressure_diagnostic=sim._last_vapor_pressure_diagnostic,
+    )
+
+    assert overlay["batch_channel_states"]["Fe"] == expected_state
+    if expected_state == "eligible":
+        assert controls["vapour_batch_flux_pressures_Pa"]["Fe"] == 1000.0
+        assert "Fe" not in overlay.get("net_driving_force_by_species", {})
+    else:
+        proof = overlay["net_driving_force_by_species"]["Fe"]
+        assert proof["capped_equilibrium_pressure_Pa"] == current_cap_pa
+        assert proof["headspace_partial_pressure_Pa"] == 1500.0
+        assert proof["driving_force_Pa"] == expected_drive
+        assert "Fe" not in controls["vapour_batch_flux_pressures_Pa"]
+
+
 def test_capacity_cap_zero_filter_recomputes_for_each_trial_headspace(
     monkeypatch,
 ):
@@ -1111,13 +1263,16 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         }
         case_equilibrium = copy.deepcopy(equilibrium)
         sim = matrix_simulator(case_equilibrium)
+        capacity_sim = matrix_simulator(case_equilibrium)
         step_sim = matrix_simulator(case_equilibrium)
         sim._freeze_gate_enabled = lambda: False
         sim._cold_train_capacity_policy = lambda: (capacity, cold_train)
+        capacity_sim._freeze_gate_enabled = lambda: False
+        capacity_sim._cold_train_capacity_policy = lambda: (capacity, cold_train)
         step_sim._freeze_gate_enabled = lambda: False
         step_sim._cold_train_capacity_policy = lambda: (capacity, cold_train)
         if case_name == "provider_named_unavailable+resolved":
-            for target in (sim, step_sim):
+            for target in (sim, capacity_sim, step_sim):
                 include_explicit_zero_si_holdup(target)
         provider_statuses = []
         provider_request_maps = []
@@ -1171,6 +1326,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         }
         active_provider_path = ["capacity"]
         mixed_si_transport_controls = {
+            "capacity": [],
             "live": [],
             "step_capacity": [],
             "step": [],
@@ -1263,7 +1419,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             or expected_refusal_reason == "capacity_member_closure_failure"
         )
 
-        for target in (sim, step_sim):
+        for target in (sim, capacity_sim, step_sim):
             if zero_species_ids:
                 if all_step_carriers_capped:
                     # Keep the all-capped headspace fixed for this row: it
@@ -1284,7 +1440,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 for species, pressure in case_equilibrium.vapor_pressures_Pa.items()
                 if str(species) in selected_source_species
             }
-            for target in (sim, step_sim):
+            for target in (sim, capacity_sim, step_sim):
                 diagnostic = target._last_vapor_pressure_diagnostic
                 for key in (
                     "vapor_pressures_Pa",
@@ -1331,7 +1487,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                         species,
                         raising=False,
                     )
-                for target in (sim, step_sim):
+                for target in (sim, capacity_sim, step_sim):
                     if state == "unavailable_catalog":
                         catalog = target.vapour_rail_catalog
                         compiled = dict(catalog.species)
@@ -1371,7 +1527,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     for species, state in state_by_species.items()
                     if state == "unavailable_parent"
                 }
-                for target in (sim, step_sim):
+                for target in (sim, capacity_sim, step_sim):
                     real_resolve = target._resolve_evaporation_batch_flux_state
 
                     def resolve_then_remove_parent(
@@ -1474,7 +1630,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                         set(controls.get("stoich_by_species", {}) or {})
                     )
                     provider_host = {
-                        "capacity": step_sim,
+                        "capacity": capacity_sim,
                         "live": sim,
                         "step_capacity": step_sim,
                         "step": step_sim,
@@ -1646,18 +1802,11 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 real_close = EvaporationMixin._closed_langmuir_pressures_for_partials
 
                 def capture_closure_publication(host, publication_Pa, **kwargs):
-                    if host is sim or host is step_sim:
+                    if host is sim or host is capacity_sim or host is step_sim:
                         closure_publications.append(set(publication_Pa))
-                        paths = (
-                            ("capacity", "step_capacity")
-                            if host is step_sim
-                            and active_provider_path[0] == "step_capacity"
-                            else (active_provider_path[0],)
-                        )
-                        for provider_path in paths:
-                            closure_publications_by_host.setdefault(
-                                (id(host), provider_path), []
-                            ).append(set(publication_Pa))
+                        closure_publications_by_host.setdefault(
+                            (id(host), active_provider_path[0]), []
+                        ).append(set(publication_Pa))
                     return real_close(host, publication_Pa, **kwargs)
 
                 local.setattr(
@@ -1670,28 +1819,50 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             capacity_overlay = {}
             capacity_surface = {}
             capacity_availability = {}
+            ledger_before_capacity = capacity_sim.atom_ledger.mol_by_account()
+            transitions_before_capacity = len(
+                capacity_sim.atom_ledger.transitions
+            )
+            active_provider_path[0] = "capacity"
+            try:
+                capacity_result = (
+                    capacity_sim._compute_capacity_coupling_shadow_impl(
+                        case_equilibrium
+                    )
+                )
+                if isinstance(capacity_result, CapacityShadowRefusal):
+                    capacity_refusal = capacity_result
+            except EvaporationFluxRefusal as exc:
+                capacity_refusal = exc
+                capacity_overlay = copy.deepcopy(
+                    exc.diagnostic.get("vapour_batch_flux_overlay", {}) or {}
+                )
+            capacity_overlay = copy.deepcopy(
+                getattr(
+                    capacity_sim,
+                    "_last_vapour_batch_flux_overlay",
+                    {},
+                )
+                or capacity_overlay
+            )
+            capacity_surface = copy.deepcopy(
+                getattr(capacity_sim, "_last_langmuir_surface_oxygen", {})
+                or {}
+            )
+            capacity_availability = copy.deepcopy(
+                getattr(capacity_sim, "_vapour_batch_hour_availability", {})
+                or {}
+            )
+            assert (
+                capacity_sim.atom_ledger.mol_by_account()
+                == ledger_before_capacity
+            )
+            assert len(capacity_sim.atom_ledger.transitions) == (
+                transitions_before_capacity
+            )
+
             ledger_before_capacity = step_sim.atom_ledger.mol_by_account()
             transitions_before_capacity = len(step_sim.atom_ledger.transitions)
-            captured_capacity_overlay = {}
-            real_step_capacity_impl = (
-                step_sim._compute_capacity_coupling_shadow_impl
-            )
-
-            def capture_step_capacity_impl(equilibrium, **kwargs):
-                nonlocal captured_capacity_overlay
-                try:
-                    return real_step_capacity_impl(equilibrium, **kwargs)
-                except EvaporationFluxRefusal as exc:
-                    captured_capacity_overlay = copy.deepcopy(
-                        exc.diagnostic.get(
-                            "vapour_batch_flux_overlay", {}
-                        ) or {}
-                    )
-                    raise
-
-            step_sim._compute_capacity_coupling_shadow_impl = (
-                capture_step_capacity_impl
-            )
             live_flux = None
             live_refusal = None
             active_provider_path[0] = "live"
@@ -1713,36 +1884,9 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
 
             def capture_step_capacity(equilibrium):
                 nonlocal step_capacity_result
-                nonlocal capacity_result, capacity_refusal
-                nonlocal capacity_overlay, capacity_surface
-                nonlocal capacity_availability
                 active_provider_path[0] = "step_capacity"
                 try:
                     step_capacity_result = real_step_capacity(equilibrium)
-                    capacity_result = step_capacity_result
-                    if isinstance(step_capacity_result, CapacityShadowRefusal):
-                        capacity_refusal = step_capacity_result
-                    capacity_overlay = copy.deepcopy(
-                        getattr(
-                            step_sim,
-                            "_last_vapour_batch_flux_overlay",
-                            {},
-                        ) or captured_capacity_overlay
-                    )
-                    capacity_surface = copy.deepcopy(
-                        getattr(
-                            step_sim,
-                            "_last_langmuir_surface_oxygen",
-                            {},
-                        ) or {}
-                    )
-                    capacity_availability = copy.deepcopy(
-                        getattr(
-                            step_sim,
-                            "_vapour_batch_hour_availability",
-                            {},
-                        ) or {}
-                    )
                     assert (
                         step_sim.atom_ledger.mol_by_account()
                         == ledger_before_capacity
@@ -1751,33 +1895,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                         transitions_before_capacity
                     )
                     return step_capacity_result
-                except EvaporationFluxRefusal as exc:
-                    capacity_refusal = exc
-                    capacity_overlay = copy.deepcopy(
-                        exc.diagnostic.get(
-                            "vapour_batch_flux_overlay",
-                            getattr(
-                                step_sim,
-                                "_last_vapour_batch_flux_overlay",
-                                {},
-                            ),
-                        ) or {}
-                    )
-                    capacity_surface = copy.deepcopy(
-                        getattr(
-                            step_sim,
-                            "_last_langmuir_surface_oxygen",
-                            {},
-                        ) or {}
-                    )
-                    capacity_availability = copy.deepcopy(
-                        getattr(
-                            step_sim,
-                            "_vapour_batch_hour_availability",
-                            {},
-                        ) or {}
-                    )
-                    raise
                 finally:
                     active_provider_path[0] = "step"
 
@@ -1789,19 +1906,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             step_overlay = copy.deepcopy(
                 getattr(step_sim, "_last_vapour_batch_flux_overlay", {}) or {}
             )
-            for values_by_path in (
-                provider_request_maps_by_path,
-                provider_pressure_maps_by_path,
-                provider_si_headspace_by_path,
-                provider_rates_by_path,
-                provider_states_by_path,
-                provider_driving_forces_by_path,
-                provider_channel_states_at_dispatch,
-                provider_driving_forces_at_dispatch,
-            ):
-                values_by_path["capacity"] = list(
-                    values_by_path["step_capacity"]
-                )
             for transition in step_sim.atom_ledger.transitions[transition_start:]:
                 if not transition.reason.startswith("evaporate_"):
                     continue
@@ -1865,11 +1969,21 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 return control, control_equilibrium
 
             control_live_sim, control_live_equilibrium = si_only_control_sim()
-            control_capacity_sim, _ = si_only_control_sim()
+            control_capacity_sim, control_capacity_equilibrium = (
+                si_only_control_sim()
+            )
+            control_step_sim, _ = si_only_control_sim()
             control_live_flux = None
             control_capacity_result = None
             control_request_maps = []
             control_rates_by_path = {
+                "capacity": [],
+                "live": [],
+                "step_capacity": [],
+                "step": [],
+            }
+            control_si_transport_controls = {
+                "capacity": [],
                 "live": [],
                 "step_capacity": [],
                 "step": [],
@@ -1909,19 +2023,17 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 return result
 
             real_control_capacity = (
-                control_capacity_sim._compute_capacity_coupling_shadow
+                control_step_sim._compute_capacity_coupling_shadow
             )
 
             def capture_control_capacity(equilibrium):
-                nonlocal control_capacity_result
                 active_control_provider_path[0] = "step_capacity"
                 try:
-                    control_capacity_result = real_control_capacity(equilibrium)
-                    return control_capacity_result
+                    return real_control_capacity(equilibrium)
                 finally:
                     active_control_provider_path[0] = "step"
 
-            control_capacity_sim._compute_capacity_coupling_shadow = (
+            control_step_sim._compute_capacity_coupling_shadow = (
                 capture_control_capacity
             )
 
@@ -1952,15 +2064,26 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                             {},
                         ),
                     }) from exc
+                active_control_provider_path[0] = "capacity"
+                control_capacity_result = (
+                    control_capacity_sim._compute_capacity_coupling_shadow_impl(
+                        control_capacity_equilibrium
+                    )
+                )
                 active_control_provider_path[0] = "step"
-                control_capacity_sim.step()
+                control_step_sim.step()
             assert control_request_maps, case_name
             assert all(request == {"Si"} for request in control_request_maps), (
                 case_name,
                 control_request_maps,
             )
             expected_si_transport_conditions = (True, 100.0, 100.0, 0.0)
-            for provider_path in ("live", "step_capacity", "step"):
+            for provider_path in (
+                "capacity",
+                "live",
+                "step_capacity",
+                "step",
+            ):
                 mixed_controls = mixed_si_transport_controls[provider_path]
                 control_controls = control_si_transport_controls[provider_path]
                 assert mixed_controls, (case_name, provider_path)
@@ -2077,9 +2200,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 for path in ("capacity", "live", "step")
             ), provider_rates_by_path
             for path in ("capacity", "live", "step"):
-                control_path = (
-                    "step_capacity" if path == "capacity" else path
-                )
+                control_path = path
                 assert control_rates_by_path[control_path], (
                     path,
                     control_request_maps,
@@ -2529,7 +2650,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 if state == "unavailable_parent"
             }
             for host, provider_path in (
-                (step_sim, "capacity"),
+                (capacity_sim, "capacity"),
                 (sim, "live"),
                 (step_sim, "step_capacity"),
                 (step_sim, "step"),
@@ -2568,8 +2689,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 ), (case_name, provider_path, publications)
                 availability = (
                     capacity_availability
-                    if host is step_sim
-                    and provider_path in {"capacity", "step_capacity"}
+                    if host is capacity_sim and provider_path == "capacity"
                     else getattr(
                         host, "_vapour_batch_hour_availability", {}
                     ) or {}
@@ -2616,7 +2736,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             assert len(provider_unavailable_snapshots) == len(provider_request_maps)
             if provider_request_maps_by_path["capacity"]:
                 assert any(
-                    path in {"capacity", "step_capacity"}
+                    path == "capacity"
                     and parent_species.intersection(unavailable)
                     for path, unavailable in provider_unavailable_snapshots
                 ), (case_name, provider_unavailable_snapshots)
@@ -4787,6 +4907,38 @@ def test_capacity_empty_requested_map_without_resolved_zero_is_refused() -> None
         requested_species_ids={"Si"},
         capacity_solve=True,
         headspace_partials_Pa={},
+    )
+
+    assert outcome.resolved_zero_species == frozenset()
+    assert isinstance(outcome.refusal, EvaporationFluxRefusal)
+    assert outcome.refusal.reason == "vapour_batch_no_debiting_pressure_outcome"
+
+
+def test_capacity_stale_cap_zero_proof_cannot_resolve_empty_request() -> None:
+    host = SimpleNamespace(melt=SimpleNamespace(hour=3))
+    overlay = {
+        "batch_channel_states": {"Fe": "zero_by_physics"},
+        "net_driving_force_by_species": {
+            "Fe": {
+                "headspace_partial_pressure_Pa": 1000.0,
+                "driving_force_Pa": -500.0,
+                "driving_force_sign": "non_positive",
+            },
+        },
+        "notices": [],
+    }
+
+    outcome = EvaporationMixin._vapour_batch_resolution_outcome(
+        host,
+        {},
+        overlay,
+        flux_pressures={},
+        resolved_provider_species=(),
+        include_unresolved_notices=True,
+        requested_species_ids={"Fe"},
+        liquid_fraction=1.0,
+        capacity_solve=True,
+        headspace_partials_Pa={"Fe": 1500.0},
     )
 
     assert outcome.resolved_zero_species == frozenset()
