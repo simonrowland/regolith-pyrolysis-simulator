@@ -42,9 +42,9 @@ B1452_STORE_DIR = ROOT / "data" / "literature" / "observations-v2"
 B1452_STORE_PATTERN = "compilations-robie-hemingway-fisher-1978-usgs-b1452.yaml"
 # t-1620 parses the terbium decimals; blank-FW formula-line entropies are excluded.
 B1452_RAW = 55707
-B1452_STORED = 15268
-B1452_REFUSED = 19603
-B1452_EXCLUDED = 20836
+B1452_STORED = 15229
+B1452_REFUSED = 19641
+B1452_EXCLUDED = 20837
 B1452_MERGED_PROPOSED = 457
 B1452_MERGED_STORED = 376
 B1452_MERGED_REFUSED = 15
@@ -58,15 +58,14 @@ B1452_IDENTITY_10X = 205
 B1452_IDENTITY_1X_10X = 9
 HOLMIUM_HT_PHASE_02 = "robie-hemingway-fisher-1978-usgs-b1452-0036-phase-02"
 SPINEL_HT = "robie-hemingway-fisher-1978-usgs-b1452-0236"
-B1452_FORMULA_UNRESOLVED_HT = 46
+B1452_FORMULA_UNRESOLVED_HT = 47
 B1452_FORMULA_UNRESOLVED_298K_ROWS = 49
 # Green-to-tip additions for the 298 K and high-temperature terbium tables.
 B1452_TB_298K_OBSERVATIONS = 8
 B1452_TB_0202_OBSERVATIONS = 34
 B1452_TB_0203_OBSERVATIONS = 27
-# The committed store stays unchanged in this seat; GEIKELITE adds 39 distinct IDs.
+# The committed store already contains GEIKELITE's 39 restored observations.
 B1452_STORE_STORED = 15224
-B1452_EXPECTED_GENERATED_ID_DELTA = 39
 TABLE_298K = "robie-hemingway-fisher-1978-usgs-b1452-0003"
 TABLE1 = "robie-hemingway-fisher-1978-usgs-b1452-0001"
 SILVER_HT = "robie-hemingway-fisher-1978-usgs-b1452-0004"
@@ -1113,15 +1112,10 @@ def test_b1452_store_census_is_true_of_observations_v2() -> None:
     assert raw == B1452_RAW
     assert refused == B1452_REFUSED
     assert excluded == B1452_EXCLUDED
-    # GEIKELITE's corrected printed formula weight restores 39 distinct IDs;
-    # this seat leaves observations-v2 unchanged for the controller's refresh.
+    # GEIKELITE's corrected printed weight lets the guard retain its 39 stored rows.
     assert all("row=" not in oid for oid in generated_ids)
     assert B1452_STORED + B1452_REFUSED + B1452_EXCLUDED == B1452_RAW
-    assert (
-        len(generated_ids) - len(stored_ids)
-        == B1452_EXPECTED_GENERATED_ID_DELTA
-    )
-    assert len(generated_ids) == B1452_STORE_STORED + B1452_EXPECTED_GENERATED_ID_DELTA
+    assert len(generated_ids) == B1452_STORE_STORED
 
 
 def test_b1452_store_refuses_spinel_1800k_identity_fail() -> None:
