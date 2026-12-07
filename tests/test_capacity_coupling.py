@@ -2264,11 +2264,13 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 }
                 if case_name == "selected_peer_omitted":
                     step_unavailable_at_dispatch.add("Na")
-                if "resolved" in state_by_species.values():
-                    # A successful capacity solve restores the pre-capacity
-                    # availability snapshot. Non-stoichiometric provider
-                    # refusals are retried on the live path, as in the
-                    # parent's availability branches.
+                if any(
+                    state in {"resolved", "closure_proven_zero"}
+                    for state in state_by_species.values()
+                ):
+                    # On rows that continue into live resolution, the
+                    # parent's availability branches leave non-stoichiometric
+                    # provider refusals requestable on the live path.
                     step_unavailable_at_dispatch.difference_update(
                         species
                         for species, state in state_by_species.items()
