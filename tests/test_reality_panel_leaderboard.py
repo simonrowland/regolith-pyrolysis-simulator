@@ -4260,10 +4260,11 @@ def test_pin_secondary_interpretation_uses_store_registry_and_withholds_live_row
     (
         pytest.param("plain-residual", id="plain-residual"),
         pytest.param("legacy-temperature-residual", id="legacy-temperature"),
-        pytest.param("series-point-residual", id="series-point"),
+        pytest.param("series-point-residual", id="r29-series-point-residual"),
         pytest.param("compilation-legacy-reference", id="compilation-legacy"),
         pytest.param(
-            "compilation-series-point-reference", id="compilation-series-point"
+            "compilation-series-point-reference",
+            id="r29-compilation-series-point-reference",
         ),
     ),
 )
@@ -4271,6 +4272,10 @@ def test_pin_secondary_interpretation_uses_store_registry_and_withholds_live_row
     "held_out_interpretation",
     (
         pytest.param("complete-value", id="complete-value"),
+        pytest.param(
+            "temperature-qualified-reference",
+            id="temperature-qualified-reference",
+        ),
         pytest.param("primary-normalized", id="primary-normalized"),
         pytest.param("secondary-normalized", id="secondary-normalized"),
         pytest.param("none", id="none"),
@@ -4285,9 +4290,12 @@ def test_pin_secondary_interpretation_uses_store_registry_and_withholds_live_row
     ),
 )
 @pytest.mark.parametrize(
-    "sibling_exact_public",
-    (False, True),
-    ids=("no-sibling", "public-sibling"),
+    "public_sibling_kind",
+    (
+        pytest.param("none", id="no-sibling"),
+        pytest.param("normalized", id="r29-public-normalized-sibling"),
+        pytest.param("complete-value", id="r28-exact-public-complete-key"),
+    ),
 )
 def test_held_out_precedes_public_identity_resolution_across_key_forms(
     tmp_path: Path,
@@ -4296,7 +4304,7 @@ def test_held_out_precedes_public_identity_resolution_across_key_forms(
     key_form: str,
     held_out_interpretation: str,
     held_out_method: str,
-    sibling_exact_public: bool,
+    public_sibling_kind: str,
 ) -> None:
     from simulator.battery import migrate, reality_panel
     from simulator.battery.score_report import _pin_failure_report_lines
@@ -4318,32 +4326,84 @@ def test_held_out_precedes_public_identity_resolution_across_key_forms(
         key = f"synthetic-compilation::{series_reference}::nasa_cea_9::delta_fG_kJ_mol"
 
     primary = f"{source_prefix}::{record}"
-    targets = {
-        "complete-value": key,
-        "primary-normalized": primary,
-        "secondary-normalized": record,
+    # This literal table records the grammar contract independently of the
+    # parser under test; it controls target availability and explicit skips.
+    interpretation_targets = {
+        "plain-residual": {
+            "complete-value": key,
+            "temperature-qualified-reference": None,
+            "primary-normalized": primary,
+            "secondary-normalized": None,
+        },
+        "legacy-temperature-residual": {
+            "complete-value": key,
+            "temperature-qualified-reference": legacy_reference,
+            "primary-normalized": primary,
+            "secondary-normalized": None,
+        },
+        "series-point-residual": {
+            "complete-value": key,
+            "temperature-qualified-reference": series_reference,
+            "primary-normalized": primary,
+            "secondary-normalized": record,
+        },
+        "compilation-legacy-reference": {
+            "complete-value": key,
+            "temperature-qualified-reference": legacy_reference,
+            "primary-normalized": primary,
+            "secondary-normalized": None,
+        },
+        "compilation-series-point-reference": {
+            "complete-value": key,
+            "temperature-qualified-reference": series_reference,
+            "primary-normalized": primary,
+            "secondary-normalized": record,
+        },
+    }
+    targets_for_form = interpretation_targets[key_form]
+    temperature_qualified_reference = targets_for_form[
+        "temperature-qualified-reference"
+    ]
+    secondary_normalized = targets_for_form["secondary-normalized"]
+    expected_identities = {
+        identity for identity in targets_for_form.values() if identity is not None
     }
     normalized_identities = reality_panel._normalized_identity_values(key)
-    if key not in normalized_identities:
-        pytest.skip(
-            "key grammar does not retain the complete value as an interpretation"
-        )
+    assert set(normalized_identities) == expected_identities
 
-    target = targets.get(held_out_interpretation)
     if held_out_interpretation == "none":
         target = ""
-    elif target not in normalized_identities:
-        pytest.skip(f"key grammar does not provide {held_out_interpretation}")
-    sibling = next(
-        (
-            identity
-            for identity in (primary, record, key)
-            if identity in normalized_identities and identity != target
-        ),
-        None,
-    )
-    if sibling_exact_public and sibling is None:
-        pytest.skip("key grammar has no sibling interpretation for a public exact hit")
+    else:
+        target = targets_for_form[held_out_interpretation]
+        if target is None:
+            pytest.skip(
+                "literal grammar table has no "
+                f"{held_out_interpretation} interpretation for {key_form}"
+            )
+        assert target in normalized_identities
+
+    if public_sibling_kind == "normalized":
+        normalized_sibling = next(
+            (
+                identity
+                for identity in (
+                    primary,
+                    secondary_normalized,
+                    temperature_qualified_reference,
+                )
+                if identity is not None
+                and identity != target
+                and identity != key
+                and identity in expected_identities
+            ),
+            None,
+        )
+        if normalized_sibling is None:
+            pytest.skip(
+                "literal grammar table has no distinct normalized public sibling"
+            )
+    elif public_sibling_kind == "complete-value" and target == key:
+        pytest.skip("complete value cannot be a sibling of itself")
 
     panel_sources = reality_panel.load_reality_panel()
     independent_source = next(
@@ -4391,6 +4451,8 @@ def test_held_out_precedes_public_identity_resolution_across_key_forms(
     ):
         if held_out_interpretation == "complete-value":
             independent_observation_id = target
+        elif held_out_interpretation == "temperature-qualified-reference":
+            independent_observation_id = target
         elif held_out_interpretation == "primary-normalized":
             independent_observation_id = f"{target}::T=1700"
         else:
@@ -4405,10 +4467,16 @@ def test_held_out_precedes_public_identity_resolution_across_key_forms(
             source_id=independent_source,
         )
 
-    if sibling_exact_public:
-        assert sibling is not None
-        observations[sibling] = F.observation(
-            sibling,
+    public_sibling = (
+        key
+        if public_sibling_kind == "complete-value"
+        else normalized_sibling
+        if public_sibling_kind == "normalized"
+        else None
+    )
+    if public_sibling is not None:
+        observations[public_sibling] = F.observation(
+            public_sibling,
             "synthetic-public-work::experiment::one",
             F.psat_identity("Na"),
             Decimal("1"),
@@ -4453,9 +4521,8 @@ def test_held_out_precedes_public_identity_resolution_across_key_forms(
             )
             for identity in normalized_identities
         )
-    if sibling_exact_public:
-        assert sibling is not None
-        assert resolver.exact_observation_sources[sibling] == (
+    if public_sibling is not None:
+        assert resolver.exact_observation_sources[public_sibling] == (
             "synthetic-public-source",
         )
 

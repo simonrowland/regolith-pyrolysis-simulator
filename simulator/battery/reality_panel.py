@@ -937,10 +937,6 @@ class _RealityPanelIdentityResolver:
                     match
                     for match in identity_matches
                     if match[1]
-                    or (
-                        match[2] is not None
-                        and match[2].source_class == "held-out"
-                    )
                 ]
                 matches = (
                     [(value, exact_sources, exact_comparison)]
