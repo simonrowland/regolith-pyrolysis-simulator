@@ -7598,14 +7598,6 @@ def test_compiled_selected_crystal_polymorph_persists_and_validates() -> None:
         assert residual.candidate is not None
         assert candidate is not None
         assert candidate.observation_id == residual.candidate
-        assert candidate.identity.species is not None
-        assert candidate.identity.species.polymorph.is_value
-        assert candidate.identity.species.polymorph.value is Polymorph.II
-        assert (
-            "NASA CEA record NG-1560"
-            in candidate.identity.species.polymorph.reason
-        )
-
         observations = {**context.observations, candidate.observation_id: candidate}
         issues = _validate_residual_with_indexes(
             residual,
@@ -7615,6 +7607,13 @@ def test_compiled_selected_crystal_polymorph_persists_and_validates() -> None:
         )
         assert not any(
             issue.reason is RefusalReason.IDENTITY_UNKNOWN for issue in issues
+        )
+        assert candidate.identity.species is not None
+        assert candidate.identity.species.polymorph.is_value
+        assert candidate.identity.species.polymorph.value is Polymorph.II
+        assert (
+            "NASA CEA record NG-1560"
+            in candidate.identity.species.polymorph.reason
         )
 
 
