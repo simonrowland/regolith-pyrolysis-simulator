@@ -39,7 +39,6 @@ from simulator.battery.records import (
     ApproxPressure,
     BandBasis,
     FO2Control,
-    Located,
     State,
     Value,
 )
