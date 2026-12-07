@@ -526,6 +526,18 @@ def test_mixed_hashimoto_and_sossi_score_keep_separate_engine_cohorts(
                         primary_oxide_wt_pct={
                             oxide: 1.0 for oxide in ("FeO", "MgO", "SiO2", "CaO", "Al2O3")
                         },
+                        trajectory=(
+                            SimpleNamespace(
+                                elapsed_s=48.0,
+                                temperature_K=1973.15,
+                                residue_mol={
+                                    oxide: 1.0
+                                    for oxide in ("FeO", "MgO", "SiO2", "CaO", "Al2O3")
+                                },
+                                evaporated_mol={},
+                                buffer_oxygen_exchange_mol=0.0,
+                            ),
+                        ),
                         sensitivity_band_wt_pct={
                             oxide: (0.9, 1.1)
                             for oxide in ("FeO", "MgO", "SiO2", "CaO", "Al2O3")
@@ -537,6 +549,8 @@ def test_mixed_hashimoto_and_sossi_score_keep_separate_engine_cohorts(
                             }
                         },
                         provenance={
+                            "temperature_K": 1973.15,
+                            "duration_s": 48.0,
                             "geometry_refusal_by_geometry": {},
                             "integration": {"refinement_status": "converged"},
                         },
@@ -803,6 +817,8 @@ def test_hashimoto_below_liquid_floor_reaches_the_scored_notice(
             primary_provenance = {
                 "experiment_id": experiment_id,
                 "engine": engine,
+                "temperature_K": 1973.15,
+                "duration_s": 48.0,
                 "integration": {"refinement_status": "converged"},
                 "geometry_refusal_by_geometry": {},
                 "liquid_rows_used": (
@@ -834,6 +850,15 @@ def test_hashimoto_below_liquid_floor_reaches_the_scored_notice(
                         alpha_arm=residue._HASHIMOTO_PRIMARY_ALPHA_ARM,
                         primary_geometry_policy_id=residue._HASHIMOTO_PRIMARY_GEOMETRY,
                         primary_oxide_wt_pct=values,
+                        trajectory=(
+                            SimpleNamespace(
+                                elapsed_s=48.0,
+                                temperature_K=1973.15,
+                                residue_mol=dict(values),
+                                evaporated_mol={},
+                                buffer_oxygen_exchange_mol=0.0,
+                            ),
+                        ),
                         sensitivity_band_wt_pct={
                             name: (value - 1.0, value + 1.0)
                             for name, value in values.items()

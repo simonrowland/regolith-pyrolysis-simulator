@@ -55,6 +55,21 @@ _HASHIMOTO_DENSITY_SOURCE = (
     "labelled 2700 kg/m3 fallback from the r2 geometry sensitivity probe; "
     "not printed by Hashimoto"
 )
+_HASHIMOTO_SCHEDULE_SOURCE = {
+    "kind": "isothermal_hold",
+    "assumption": (
+        "sample introduction after the crucible reaches the prescribed setpoint; "
+        "hold at the Table 2 temperature for its printed duration; the unprinted "
+        "throw transient is omitted"
+    ),
+    "locator": {
+        "page": 4,
+        "pdf_page_index": 3,
+        "published_page": 114,
+        "table": "2",
+        "section": "Experimental conditions and procedures",
+    },
+}
 _HASHIMOTO_COMMON_UNITY_SOURCE = (
     "Hashimoto assumed alpha_i/alpha_j = 1 only; absolute alpha=1 is a "
     "declared sensitivity choice, not an author-established kinetic model"
@@ -492,6 +507,16 @@ class ResidueInventoryResult:
     pO2_balance_floor_pO2_bar: float | None
     atom_closure_mol: Mapping[str, float]
     buffer_oxygen_exchange_mol: float = 0.0
+    trajectory: tuple[ResidueTrajectoryPoint, ...] = ()
+
+
+@dataclass(frozen=True)
+class ResidueTrajectoryPoint:
+    elapsed_s: float
+    temperature_K: float
+    residue_mol: Mapping[str, float]
+    evaporated_mol: Mapping[str, float]
+    buffer_oxygen_exchange_mol: float
 
 
 @dataclass(frozen=True)
@@ -504,6 +529,7 @@ class ResidueMassLossPrediction:
 @dataclass(frozen=True)
 class _HashimotoGeometryIntegration:
     composition_wt_pct: dict[str, float]
+    trajectory: tuple[ResidueTrajectoryPoint, ...]
     pO2_steps: tuple[float, ...]
     exhaustion_notices: tuple[dict[str, float | int | str], ...]
     refusal: ResidueEngineNonconvergence | None
@@ -563,6 +589,7 @@ class _HashimotoResiduePrediction:
     sensitivity_band_wt_pct: Mapping[str, tuple[float, float]]
     initial_inventory_mol: Mapping[str, float]
     primary_inventory_mol: Mapping[str, float] | None
+    trajectory: tuple[ResidueTrajectoryPoint, ...]
     provenance: Mapping[str, object]
 
 
@@ -949,9 +976,27 @@ def integrate_residue_inventory(
     term_by_species = {term.source.species: term for term in terms}
     dt_s = duration / len(areas)
     evaporated: defaultdict[str, float] = defaultdict(float)
+    trajectory: list[ResidueTrajectoryPoint] = []
+    elapsed_s = 0.0
     pO2_steps: list[float | None] = []
     bracket_boundary_steps: list[OxygenBalanceBracketBoundary | None] = []
     buffer_oxygen_exchange_mol = 0.0
+
+    def capture_step() -> None:
+        nonlocal elapsed_s
+        # Premise: each area sample advances one equal-duration interval.
+        # Algebra: elapsed = elapsed + duration / number_of_intervals.
+        # Unit check: s + s = s. Limiting case: one interval ends at duration.
+        elapsed_s += dt_s
+        trajectory.append(
+            ResidueTrajectoryPoint(
+                elapsed_s=elapsed_s,
+                temperature_K=temperature,
+                residue_mol=dict(inventory),
+                evaporated_mol=dict(evaporated),
+                buffer_oxygen_exchange_mol=buffer_oxygen_exchange_mol,
+            )
+        )
 
     # Supplied channels define the supported pressure bundle. Root metadata
     # uses formula atom counts, matching R1a's (nO_gas - nO_parent) balance.
@@ -966,6 +1011,7 @@ def integrate_residue_inventory(
         if not active_parent_terms:
             pO2_steps.append(None)
             bracket_boundary_steps.append(None)
+            capture_step()
             continue
 
         def pressure_at(log10_pO2_bar: float) -> Mapping[str, float]:
@@ -1006,6 +1052,7 @@ def integrate_residue_inventory(
                 ):
                     pO2_steps.append(None)
                     bracket_boundary_steps.append(None)
+                    capture_step()
                     continue
                 raise ResidueInventoryRefusal(
                     "residue_oxygen_balance_failed", str(exc)
@@ -1118,6 +1165,8 @@ def integrate_residue_inventory(
                 if actual_o2 > 0.0:
                     evaporated["O2"] += actual_o2
 
+        capture_step()
+
     initial_totals = _atom_totals(initial_inventory_mol, {})
     final_totals = _atom_totals(inventory, evaporated)
     closure = _residue_atom_closure(
@@ -1134,6 +1183,7 @@ def integrate_residue_inventory(
     return ResidueInventoryResult(
         residue_mol=dict(inventory),
         evaporated_mol=dict(evaporated),
+        trajectory=tuple(trajectory),
         pO2_bar_by_step=tuple(pO2_steps),
         pO2_balance_bracket_boundary_by_step=tuple(bracket_boundary_steps),
         pO2_balance_floor_steps=floor_steps,
@@ -3616,6 +3666,7 @@ def _hashimoto_integrate_geometry(
         # Thermal segments retain the original printed A0/m0 reference.
         initial_mass_kg = initial_sample_mass_kg
     dt_s = duration_s / steps
+    trajectory: list[ResidueTrajectoryPoint] = []
     pO2_steps: list[float] = []
     evaporated_mol: defaultdict[str, float] = defaultdict(float)
     exhausted_mol: dict[str, float] = {}
@@ -3687,6 +3738,22 @@ def _hashimoto_integrate_geometry(
             **({"background_pressure_Pa": background_pressure_Pa}
                if background_pressure_Pa else {}),
         )
+        # Premise: each integrator call starts local time and evaporation at zero.
+        # Algebra: run snapshot = prior run total + this interval's snapshot.
+        # Units: s+s=s and mol+mol=mol. Limit: the first interval has zero prior total.
+        for point in step.trajectory:
+            point_evaporated = dict(evaporated_mol)
+            for species, amount in point.evaporated_mol.items():
+                point_evaporated[species] = (
+                    point_evaporated.get(species, 0.0) + float(amount)
+                )
+            trajectory.append(
+                replace(
+                    point,
+                    elapsed_s=elapsed_s + point.elapsed_s,
+                    evaporated_mol=point_evaporated,
+                )
+            )
         if on_step is not None:
             on_step(inventory, active_channels, area_m2, duration)
         inventory = dict(step.residue_mol)
@@ -3738,6 +3805,12 @@ def _hashimoto_integrate_geometry(
         time_s=elapsed_s,
         substep=0,
     )
+    if trajectory and elapsed_s > 0.0:
+        trajectory[-1] = replace(
+            trajectory[-1],
+            residue_mol=dict(inventory),
+            evaporated_mol=dict(evaporated_mol),
+        )
     final_atoms = _atom_totals(inventory, evaporated_mol)
     exhausted_atoms = _atom_totals(exhausted_mol, {})
     initial_atoms = _atom_totals(initial_inventory_mol, {})
@@ -3768,6 +3841,7 @@ def _hashimoto_integrate_geometry(
     }
     return _HashimotoGeometryIntegration(
         composition_wt_pct=_hashimoto_project_oxide_wt_pct(inventory),
+        trajectory=tuple(trajectory),
         pO2_steps=tuple(pO2_steps),
         exhaustion_notices=tuple(exhaustion_notices),
         refusal=refusal,
@@ -4127,6 +4201,7 @@ def _predict_hashimoto_residue_cohort(
         for alpha_arm, channels, alpha_records, row_key in arm_channels:
             geometry_predictions: dict[str, dict[str, float]] = {}
             geometry_inventory_mol: dict[str, Mapping[str, float] | None] = {}
+            geometry_trajectories: dict[str, tuple[ResidueTrajectoryPoint, ...]] = {}
             pO2_ranges: dict[str, list[float] | None] = {}
             pO2_balance_floor_by_geometry: dict[
                 str, dict[str, float | int | None]
@@ -4150,6 +4225,7 @@ def _predict_hashimoto_residue_cohort(
                 refusal: ResidueEngineNonconvergence | None = None
                 atom_closure: dict[str, float] = {}
                 pO2_balance_floor: dict[str, float | int | None] = {}
+                trajectory: tuple[ResidueTrajectoryPoint, ...] = ()
                 refinement_status = "unconverged_at_cap"
                 while True:
                     integration_result = _hashimoto_integrate_geometry(
@@ -4173,6 +4249,7 @@ def _predict_hashimoto_residue_cohort(
                     integrated_inventory = getattr(
                         integration_result, "inventory_mol", None
                     )
+                    trajectory = getattr(integration_result, "trajectory", ())
                     geometry_inventory_mol[geometry] = (
                         dict(integrated_inventory)
                         if isinstance(integrated_inventory, Mapping)
@@ -4213,6 +4290,7 @@ def _predict_hashimoto_residue_cohort(
                 refinement_status_by_geometry[geometry] = refinement_status
                 refinement_accepted_steps_by_geometry[geometry] = tried_steps[-1]
                 geometry_predictions[geometry] = values
+                geometry_trajectories[geometry] = trajectory
                 geometry_exhaustions[geometry] = exhaustions
                 pO2_balance_floor_by_geometry[geometry] = pO2_balance_floor
                 geometry_refusals[geometry] = (
@@ -4279,6 +4357,8 @@ def _predict_hashimoto_residue_cohort(
                 "density_fallback_2700_kg_m3": True,
                 "oxygen_unbuffered_vacuum": True,
                 "pressure_on_throw_ignored_for_bc": True,
+                "schedule_held_at_printed_target_temperature": True,
+                "unprinted_sample_throw_transient_omitted": True,
                 "feo_melt_redox_stack2_pending": True,
                 "d060_pending": True,
                 "openimcc_liquid_row_extrapolated": bool(extrapolated_liquids),
@@ -4287,6 +4367,7 @@ def _predict_hashimoto_residue_cohort(
                 "experiment_id": experiment_id,
                 "source_id": HASHIMOTO_SOURCE_ID,
                 "run_locator": dict(experiment.get("locator") or {}),
+                "schedule_source": _HASHIMOTO_SCHEDULE_SOURCE,
                 "temperature_K": temperature_K,
                 "duration_s": duration_s,
                 "sample_mass_kg": sample_mass_kg,
@@ -4389,6 +4470,9 @@ def _predict_hashimoto_residue_cohort(
                     if any(geometry_refusals.values())
                     else "complete"
                 ),
+                "trajectory_point_count": len(
+                    geometry_trajectories[primary_geometry]
+                ),
                 "assumption_flags": assumption_flags,
             }
             if geometry_inventory_mol[primary_geometry] is not None:
@@ -4409,6 +4493,7 @@ def _predict_hashimoto_residue_cohort(
                         if geometry_inventory_mol[primary_geometry] is None
                         else dict(geometry_inventory_mol[primary_geometry])
                     ),
+                    trajectory=geometry_trajectories[primary_geometry],
                     provenance=provenance,
                 )
             )

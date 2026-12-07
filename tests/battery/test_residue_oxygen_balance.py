@@ -569,6 +569,72 @@ def _assert_residue_atoms_close(
         )
 
 
+def _single_feo_trajectory(monkeypatch, requested_mol_s: float, duration_s: float):
+    import simulator.battery.residue as residue
+    from simulator.battery.residue import ResidueChannel
+
+    molar_mass_kg_mol = parse_formula("Fe").molar_mass_kg_per_mol()
+    # Premise: the provider boundary accepts kg/s while this analytic pin is mol/s.
+    # Algebra: mass rate = molar rate * molar mass. Units: mol/s * kg/mol = kg/s.
+    # Limiting case: zero molar rate produces zero mass rate.
+    requested_mass_kg_s = requested_mol_s * molar_mass_kg_mol
+    monkeypatch.setattr(
+        residue,
+        "_finite_step_fluxes",
+        lambda *_args, **_kwargs: {"Fe": requested_mass_kg_s},
+    )
+    return residue.integrate_residue_inventory(
+        {"FeO": 1.0},
+        (ResidueChannel("Fe", "Fe", "FeO", 1.0, COMMON_UNITY_SOURCE),),
+        lambda *_args: {"Fe": 1.0},
+        temperature_K=2073.15,
+        duration_s=duration_s,
+        area_evolution_m2=(1.0e-4,),
+        buffered_fO2_log=-5.0,
+    )
+
+
+@pytest.mark.parametrize(
+    ("requested_mol_s", "duration_s"),
+    ((0.02, 20.0), (5.0e-10, 20.0)),
+    ids=("finite-exponential", "small-loss-linear-limit"),
+)
+def test_residue_trajectory_matches_single_species_analytic_limit(
+    monkeypatch, requested_mol_s: float, duration_s: float
+) -> None:
+    result = _single_feo_trajectory(monkeypatch, requested_mol_s, duration_s)
+
+    # Premise: one constant-temperature interval uses the constant requested molar rate.
+    # Algebra: N_f/N0 = exp(-r*dt/N0). Units: (mol/s)*s/mol = dimensionless.
+    # Limiting case: r→0 gives fraction 1; for small r*dt/N0 it is 1-r*dt/N0.
+    expected_retained_fraction = math.exp(-requested_mol_s * duration_s)
+    point = result.trajectory[-1]
+    assert len(result.trajectory) == 1
+    assert point.elapsed_s == pytest.approx(duration_s)
+    assert point.temperature_K == pytest.approx(2073.15)
+    assert point.residue_mol["FeO"] == pytest.approx(expected_retained_fraction)
+    if requested_mol_s * duration_s < 1.0e-6:
+        assert point.residue_mol["FeO"] == pytest.approx(
+            1.0 - requested_mol_s * duration_s, abs=1.0e-15
+        )
+
+
+def test_endpoint_only_integrator_mutation_is_caught_by_trajectory_contract(
+    monkeypatch,
+) -> None:
+    import simulator.battery.residue as residue
+
+    original_integrator = residue.integrate_residue_inventory
+
+    def endpoint_only(*args, **kwargs):
+        return replace(original_integrator(*args, **kwargs), trajectory=())
+
+    monkeypatch.setattr(residue, "integrate_residue_inventory", endpoint_only)
+    with pytest.raises(AssertionError, match="trajectory"):
+        result = _single_feo_trajectory(monkeypatch, 0.02, 20.0)
+        assert result.trajectory, "integrator returned no per-step trajectory"
+
+
 def test_residue_two_channel_hkl_and_parent_stoichiometric_anchors() -> None:
     from simulator.battery.residue import integrate_residue_inventory
 

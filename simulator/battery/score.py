@@ -18459,6 +18459,7 @@ def _hashimoto_residue_prediction(
         from simulator.battery.residue import (
             ResidueInventoryRefusal,
             _element_retention_ratio_from_inventories,
+            _hashimoto_project_oxide_wt_pct,
             _printed_fm_definition,
             _require_element_retention_transport_inputs,
         )
@@ -18501,8 +18502,43 @@ def _hashimoto_residue_prediction(
             )
             band = None
         else:
-            value = primary.primary_oxide_wt_pct.get(formula)
+            if not primary.trajectory:
+                raise ResidueInventoryRefusal(
+                    "residue_trajectory_missing",
+                    "Hashimoto run produced no scheduled inventory points",
+                )
+            trajectory_point = primary.trajectory[-1]
+            target_duration_s = float(primary_provenance["duration_s"])
+            target_temperature_K = float(primary_provenance["temperature_K"])
+            if (
+                not math.isclose(
+                    trajectory_point.elapsed_s,
+                    target_duration_s,
+                    rel_tol=0.0,
+                    abs_tol=1.0e-9,
+                )
+                or not math.isclose(
+                    trajectory_point.temperature_K,
+                    target_temperature_K,
+                    rel_tol=0.0,
+                    abs_tol=1.0e-9,
+                )
+            ):
+                raise ResidueInventoryRefusal(
+                    "residue_trajectory_point_mismatch",
+                    reference.experiment_id,
+                )
+            # Each Hashimoto Table 2 row is an independent run; its printed
+            # duration and target temperature identify the final hold point.
+            value = _hashimoto_project_oxide_wt_pct(
+                trajectory_point.residue_mol
+            ).get(formula)
             band = primary.sensitivity_band_wt_pct.get(formula)
+            primary_provenance["scored_trajectory_point"] = {
+                "elapsed_s": trajectory_point.elapsed_s,
+                "temperature_K": trajectory_point.temperature_K,
+                "residue_mol": dict(trajectory_point.residue_mol),
+            }
         if value is None or (band is None and not is_retention):
             raise ValueError("hashimoto_oxide_prediction_missing:" + formula)
         if is_retention and value <= 0.0:

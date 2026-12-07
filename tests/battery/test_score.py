@@ -12805,6 +12805,8 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
             provenance = {
                 "experiment_id": experiment_id,
                 "engine": engine,
+                "temperature_K": 1973.15,
+                "duration_s": 48.0,
                 "oxygen_model": f"own oxygen balance: {engine}",
                 "surface_pO2_balance_floor": (
                     {
@@ -12842,6 +12844,21 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
                         alpha_arm="alpha_common_unity_sensitivity",
                         primary_geometry_policy_id="sphere_shrinking",
                         primary_oxide_wt_pct=values,
+                        trajectory=(
+                            residue.ResidueTrajectoryPoint(
+                                elapsed_s=48.0,
+                                temperature_K=1973.15,
+                                residue_mol={
+                                    "FeO": float(index + 10),
+                                    "MgO": 20.0,
+                                    "SiO2": 30.0,
+                                    "CaO": 4.0,
+                                    "Al2O3": 5.0,
+                                },
+                                evaporated_mol={},
+                                buffer_oxygen_exchange_mol=0.0,
+                            ),
+                        ),
                         sensitivity_band_wt_pct={name: (value - 1.0, value + 1.0) for name, value in values.items()},
                         provenance=provenance,
                     ),
@@ -12870,6 +12887,9 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
         assert first_prediction.version is None
         assert "code_revision" not in first_prediction.refusal_detail
         assert first_prediction.value != second_prediction.value
+        assert first_prediction.refusal_detail["scored_trajectory_point"][
+            "elapsed_s"
+        ] == pytest.approx(48.0)
         assert first_prediction.refusal_detail["experiment_id"] == first.experiment_id
         assert first_prediction.refusal_detail["consumed_row"]["observation_id"] == first.observation_id
         assert first_prediction.refusal_detail["production_alpha_arm"]["alpha_arm"] == "alpha_runtime_catalog"
