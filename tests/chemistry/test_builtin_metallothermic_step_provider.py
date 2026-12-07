@@ -3138,8 +3138,8 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     # C4 is routed through the line-of-sight crown (91c50b17b61).
     # Residual Na at or under the endpoint sets outcome, stop_reason,
     # and the residual flag together to endpoint_met. The per-hour
-    # duct diagnostic still publishes defaulted_duct_geometry, and
-    # the Na escape C stays below the film K.
+    # crown diagnostic publishes its geometry, uncaptured-vent, and clipped
+    # flux flags; the Na escape C stays below the film K.
     assert c4_termination["stop_reason"] == "endpoint_met"
     assert c4_termination["outcome"] == "endpoint_met"
     assert c4_termination["residual_melt"]["flag"] == "endpoint_met"
@@ -3152,7 +3152,11 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     assert residual_na_kg <= endpoint_threshold_kg
     assert c4_surface_diagnostics
     for diagnostic in c4_surface_diagnostics:
-        assert "defaulted_duct_geometry" in diagnostic["flags"]
+        assert diagnostic["flags"] == [
+            "crown_geometry_defaulted",
+            "crown_uncaptured_vented",
+            "crown_flux_clipped",
+        ]
         na_term = diagnostic["na_term"]
         assert na_term is not None
         assert float(na_term["C_mol_s_Pa"]) < float(na_term["K_mol_s_Pa"])

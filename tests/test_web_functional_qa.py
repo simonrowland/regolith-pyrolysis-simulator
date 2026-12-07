@@ -633,8 +633,8 @@ def test_headless_full_run_ledgers_and_product_story_web(
     # f39g rump is exact. Offgas is the fold40 carrier-balance obtain at
     # six decimals; rel 1e-6 covers that rounding. The prior pin was
     # 2.4563577999771256 kg CrO and 1.896070159628202 kg Cr-equivalent.
-    # Train, residue, stored chromia, and the 0.02 kg ingot were not
-    # reached by f39g and stay at the previous pins.
+    # Fold41 (ruling-fold41-20261206.md) records 0.305 kg train Cr,
+    # reported by the full-run product ledger as 0.31 kg.
     _PINNED_CR_OFFGAS_EQ_KG = 1.285618
     cr_in_rump_kg = rump.get("Cr2O3", 0.0) * _cr_mass_fraction("Cr2O3")
     cr_ingot_kg = completion["products"].get("Cr", 0.0)
@@ -650,8 +650,8 @@ def test_headless_full_run_ledgers_and_product_story_web(
     # instead of booking it on the train. The rump loses the same chromium:
     # Cr2O3 3.328323685668657 → 0.7042714559225458. Offgas CrO
     # 0 → 2.4563577999771256, and the Cr-equivalent offgas total
-    # 0.18005189890349527 → 1.896070159628202. Elemental Cr on the train
-    # rounds to the 0.02 kg product. Cartridge residue and the terminal
+    # 0.18005189890349527 → 1.896070159628202. Fold41's train Cr product
+    # rounds 0.305 kg to 0.31 kg. Cartridge residue and the terminal
     # chromia account hold the rest. Rump + train + offgas + residue +
     # stored chromia still total 2.459768802 kg Cr against the 2.46 kg feed.
     # f39g at 763d2c60d8: rump Cr2O3 0.7042714559225458 ->
@@ -659,13 +659,11 @@ def test_headless_full_run_ledgers_and_product_story_web(
     assert rump.get("Cr2O3", 0.0) == pytest.approx(
         2.346202662033956e-08, rel=1e-9
     )
-    assert cr_ingot_kg == 0.02
+    assert cr_ingot_kg == 0.31
     # Keep the offgas pins at 1e-6 relative tolerance.
     assert cro_offgas_kg == pytest.approx(_PINNED_CRO_OFFGAS_KG, rel=1e-6)
     assert cr_offgas_eq_kg == pytest.approx(_PINNED_CR_OFFGAS_EQ_KG, rel=1e-6)
-    # The 0.02 kg product is elemental Cr on the train
-    # (0.023451016296130407 kg, display-rounded). The story does not
-    # report train metal as an ingot.
+    # The story's ingot panel does not report the train-metal projection.
     assert story["metal_ingots"]["species_kg"].get("Cr", 0.0) == 0.0
     assert story["escaped_to_vacuum"]["species_kg"].get("CrO", 0.0) == pytest.approx(
         round(cro_offgas_kg, 2), abs=0.005

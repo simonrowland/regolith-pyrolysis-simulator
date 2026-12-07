@@ -265,6 +265,14 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": True,
         "how": 'Process LRU keyed by cache path, engine/version/request digest, and readonly mode. Values for every disclosure-carrying engine include measured or unknown law_disclosures, replayed by accept_stored_memo on hits.',
     },
+    'store:simulator/overhead.py:_MG_CROWN_TEMPERATURE_CACHE': {
+        "path": 'simulator/overhead.py',
+        "line": 154,
+        "kind": 'store',
+        "name": '_MG_CROWN_TEMPERATURE_CACHE',
+        "carries_disclosure": False,
+        "how": 'Process-global one-shot cache owned by simulator.overhead._mg_crown_temperature_K; singleton key, populated from mg_crown flowsheet prose or the stated 550 K fallback, and invalidated by process restart. It is not engine chemistry, so it needs no d-218 purge note.',
+    },
     'sqlite:simulator/engine_cache.py:engine_outputs': {
         "path": 'simulator/engine_cache.py',
         "line": 1772,
