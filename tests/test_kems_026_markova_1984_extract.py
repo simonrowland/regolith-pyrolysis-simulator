@@ -224,3 +224,16 @@ def test_markova_1984_pins_step_duration_without_inventing_total() -> None:
             assert "published_page=509" in duration_source
             assert "15 minutes for each printed temperature step." in duration_source
             assert "15 minutes for each printed temperature step." in refusal.value.detail
+
+
+def test_markova_1984_schedule_assertions_reject_noop_preset(monkeypatch) -> None:
+    import simulator.battery.residue as residue_module
+
+    def no_schedule(experiment, *_args, **_kwargs):
+        return experiment
+
+    monkeypatch.setattr(residue_module, "_mass_loss_schedule_preset", no_schedule)
+    monkeypatch.setitem(globals(), "_mass_loss_schedule_preset", no_schedule)
+
+    with pytest.raises(AssertionError, match="is not"):
+        test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total()
