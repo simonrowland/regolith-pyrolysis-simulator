@@ -55,11 +55,11 @@ B1259_MERGED_EXCLUDED = 0
 B1259_UNGUARDED_MERGED_STORED = 2
 B1259_IDENTITY_10X = 118
 B1259_IDENTITY_1X_10X = 27
-B1259_FORMULA_UNRESOLVED_HT = 18
+B1259_FORMULA_UNRESOLVED_HT = 19
 B1259_FORMULA_UNRESOLVED_298K_ROWS = 60
-# The committed store stays unchanged in this seat; source corrections add 18 IDs.
+# The committed store stays unchanged in this seat; source corrections add 12 IDs.
 B1259_STORE_STORED = 14651
-B1259_EXPECTED_GENERATED_ID_DELTA = 18
+B1259_EXPECTED_GENERATED_ID_DELTA = 12
 SILVER_298K = "b1259-298k-0001-silver"
 AG_ION_298K = "b1259-298k-0002-ag-aqueous-ion"
 AL_ION_298K = "b1259-298k-0004-al-aqueous-ion"
@@ -1135,7 +1135,7 @@ def test_b1259_store_census_is_true_of_observations_v2() -> None:
     assert raw == B1259_RAW
     assert refused == B1259_REFUSED
     assert excluded == B1259_EXCLUDED
-    # Source corrections add 18 distinct IDs; this seat leaves observations-v2
+    # Source corrections add 12 distinct IDs; this seat leaves observations-v2
     # unchanged for the controller's later store refresh.
     assert all("row=" not in oid for oid in generated_ids)
     assert (
