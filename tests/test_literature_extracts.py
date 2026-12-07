@@ -11114,6 +11114,73 @@ def test_html_cell_cache_reparses_source_rewritten_during_fidelity_pass(
     assert parsed_tables == [original_text, rewritten_text]
 
 
+def test_citation_text_cache_uses_rewritten_artifact_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """A later numeric pin indexes the rewritten bytes under their new digest."""
+    relative = "text/replaced-values.txt"
+    artifact = tmp_path / relative
+    artifact.parent.mkdir(parents=True)
+    original_text = "alpha 0.24 beta 0.99\n"
+    rewritten_text = "alpha 0.99 beta 0.25\n"
+    artifact.write_text(original_text, encoding="utf-8")
+
+    doc = _minimal_extract()
+    _strip_scored_conditions(doc)
+    doc["review_status"] = "reviewed"
+    observations = doc["species"]["Fe"]["observations"]
+    later = copy.deepcopy(observations[0])
+    later["observation_id"] = "fe_alpha_2"
+    later["values"] = {"alpha": 0.25}
+    observations[0]["values"] = {"alpha": 0.24}
+    observations.append(later)
+
+    def pin(observation_id: str, value: float) -> dict:
+        return {
+            "path": (
+                f"species.Fe.observations[{observation_id}].values.alpha"
+            ),
+            "value": value,
+            "reviewed_by": "independent fixture reviewer",
+            "reviewed_on": "2026-12-06",
+            "locator": {"source_path": relative, "page": 1},
+        }
+
+    doc["fidelity_samples"] = [
+        pin("fe_alpha_1", 0.24),
+        pin("fe_alpha_2", 0.25),
+    ]
+    indexed: list[tuple[tuple[Path, str], str]] = []
+    original_index = vle._cached_citation_text_index
+
+    def track_index(text, artifact_key, cache):
+        indexed.append((artifact_key, text))
+        return original_index(text, artifact_key, cache)
+
+    original_certify = vle._pinned_leaf_certifies
+    rewritten = False
+
+    def certify_then_rewrite(*args, **kwargs):
+        nonlocal rewritten
+        result = original_certify(*args, **kwargs)
+        if result and not rewritten:
+            metadata = artifact.stat()
+            artifact.write_text(rewritten_text, encoding="utf-8")
+            os.utime(
+                artifact,
+                ns=(metadata.st_atime_ns, metadata.st_mtime_ns + 1_000_000_000),
+            )
+            rewritten = True
+        return result
+
+    monkeypatch.setattr(vle, "_cached_citation_text_index", track_index)
+    monkeypatch.setattr(vle, "_pinned_leaf_certifies", certify_then_rewrite)
+
+    assert vle.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+    assert [text for _key, text in indexed] == [original_text, rewritten_text]
+    assert indexed[0][0] != indexed[1][0]
+
+
 def test_html_cell_address_is_a_typed_refusal(tmp_path: Path):
     """An address that does not select one cell refuses, including when the
     digits sit in the file.

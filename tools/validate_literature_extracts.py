@@ -507,7 +507,50 @@ def _fold_digit_groups(text: str) -> str:
     return "".join(pieces)
 
 
-def _citation_token_matches(text: str) -> list[re.Match[str]]:
+class _CitationTextIndex:
+    """Fold one cited span and index its complete numeric tokens."""
+
+    def __init__(self, text: str):
+        self.original_text = text
+        self.folded_text = _fold_digit_groups(_fold_numeric_signs(text))
+        self.token_matches = tuple(
+            match
+            for match in _NUMERIC_TOKEN_RE.finditer(self.folded_text)
+            if _span_is_complete_printed_value(
+                self.folded_text, match.start(), match.end()
+            )
+        )
+        token_matches: dict[str, list[re.Match[str]]] = {}
+        for match in self.token_matches:
+            token_matches.setdefault(match.group(0), []).append(match)
+        self.matches_by_token = {
+            token: tuple(matches) for token, matches in token_matches.items()
+        }
+        self.token_spans = {
+            (match.start(), match.end()): match.group(0)
+            for match in self.token_matches
+        }
+
+
+def _cached_citation_text_index(
+    text: str,
+    artifact_key: tuple[Path, str],
+    cache: dict[tuple[Path, str], dict[str, _CitationTextIndex]] | None,
+) -> _CitationTextIndex:
+    """Reuse token work only for this artifact digest and cited text."""
+    if cache is None:
+        return _CitationTextIndex(text)
+    by_text = cache.setdefault(artifact_key, {})
+    index = by_text.get(text)
+    if index is None:
+        index = _CitationTextIndex(text)
+        by_text[text] = index
+    return index
+
+
+def _citation_token_matches(
+    text: str, citation_index: _CitationTextIndex | None = None
+) -> Sequence[re.Match[str]]:
     """Numeric tokens after signs and digit groups are folded.
 
     Spelling equality and string alignment read this list. A sign cannot
@@ -521,6 +564,13 @@ def _citation_token_matches(text: str) -> list[re.Match[str]]:
     not the coverage membership test: a string that contains a digit is
     a measured leaf even when this list is empty.
     """
+    if citation_index is not None and (
+        text is citation_index.original_text
+        or text is citation_index.folded_text
+        or text == citation_index.original_text
+        or text == citation_index.folded_text
+    ):
+        return citation_index.token_matches
     folded = _fold_digit_groups(_fold_numeric_signs(text))
     return [
         match
@@ -655,7 +705,11 @@ def _token_holds_superscript(text: str, start: int, end: int) -> bool:
     return "^" in text[left:right]
 
 
-def _printed_value_carried(leaf: str, text: str) -> bool:
+def _printed_value_carried(
+    leaf: str,
+    text: str,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
     """True when the folded ``leaf`` occurs in the folded ``text`` whole.
 
     Signs and typographic digit groups are folded on both sides. This is
@@ -669,7 +723,15 @@ def _printed_value_carried(leaf: str, text: str) -> bool:
     so ``1 100`` is not ``1100``. ``SiO2 100`` is not ``SiO2100``.
     """
     leaf = _fold_digit_groups(_fold_numeric_signs(leaf))
-    text = _fold_digit_groups(_fold_numeric_signs(text))
+    if citation_index is not None and (
+        text is citation_index.original_text
+        or text is citation_index.folded_text
+        or text == citation_index.original_text
+        or text == citation_index.folded_text
+    ):
+        text = citation_index.folded_text
+    else:
+        text = _fold_digit_groups(_fold_numeric_signs(text))
     if not leaf:
         return False
     start = 0
@@ -3616,7 +3678,11 @@ def _numeric_spellings(leaf: int | float) -> set[str]:
     return exact
 
 
-def _spelling_is_complete_token(spelling: str, text: str) -> bool:
+def _spelling_is_complete_token(
+    spelling: str,
+    text: str,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
     """True when ``spelling`` is one whole numeric token in ``text``.
 
     The span has to pass ``_span_is_complete_printed_value`` and equal a
@@ -3625,12 +3691,26 @@ def _spelling_is_complete_token(spelling: str, text: str) -> bool:
     groups. The text join lives with the token scan.
     """
     folded = _fold_numeric_signs(spelling)
-    if not _printed_value_carried(folded, text):
+    if not _printed_value_carried(folded, text, citation_index):
         return False
-    return any(match.group(0) == folded for match in _citation_token_matches(text))
+    if citation_index is not None and (
+        text is citation_index.original_text
+        or text is citation_index.folded_text
+        or text == citation_index.original_text
+        or text == citation_index.folded_text
+    ):
+        return folded in citation_index.matches_by_token
+    return any(
+        match.group(0) == folded
+        for match in _citation_token_matches(text, citation_index)
+    )
 
 
-def _string_leaf_in_text(leaf: str, text: str) -> bool:
+def _string_leaf_in_text(
+    leaf: str,
+    text: str,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
     """Substring match that does not slice a numeric token.
 
     A label with no digit stays a substring. A digit-bearing leaf matches
@@ -3646,22 +3726,34 @@ def _string_leaf_in_text(leaf: str, text: str) -> bool:
     aligned with the citation scan.
     """
     leaf = _fold_numeric_signs(leaf)
-    text = _fold_numeric_signs(text)
+    if citation_index is not None and (
+        text is citation_index.original_text
+        or text == citation_index.original_text
+    ):
+        text = citation_index.folded_text
+    else:
+        text = _fold_numeric_signs(text)
     if not _string_has_ascii_digit(leaf):
         return leaf in text
     leaf = _fold_digit_groups(leaf)
-    text = _fold_digit_groups(text)
-    if not _printed_value_carried(leaf, text):
+    if citation_index is None or text is not citation_index.folded_text:
+        text = _fold_digit_groups(text)
+    if not _printed_value_carried(leaf, text, citation_index):
         return False
     if not _parser_reads_every_digit(leaf):
         return True
     leaf_tokens = _citation_token_matches(leaf)
     if not leaf_tokens:
         return True
-    placed = {
-        (match.start(), match.end()): match.group(0)
-        for match in _citation_token_matches(text)
-    }
+    placed = (
+        citation_index.token_spans
+        if citation_index is not None
+        and text is citation_index.folded_text
+        else {
+            (match.start(), match.end()): match.group(0)
+            for match in _citation_token_matches(text, citation_index)
+        }
+    )
     start = 0
     while True:
         index = text.find(leaf, start)
@@ -3679,7 +3771,11 @@ def _string_leaf_in_text(leaf: str, text: str) -> bool:
         start = index + 1
 
 
-def _leaf_in_text(leaf: Any, text: str) -> bool:
+def _leaf_in_text(
+    leaf: Any,
+    text: str,
+    citation_index: _CitationTextIndex | None = None,
+) -> bool:
     """True when the opened artifact contains this pinned scalar.
 
     Numeric leaves match a complete token only. Sign and exponent belong to
@@ -3699,16 +3795,16 @@ def _leaf_in_text(leaf: Any, text: str) -> bool:
             is not None
         )
     if isinstance(leaf, int):
-        return _spelling_is_complete_token(str(leaf), text)
+        return _spelling_is_complete_token(str(leaf), text, citation_index)
     if isinstance(leaf, float):
         if not math.isfinite(leaf):
             return False
         return any(
-            _spelling_is_complete_token(spelling, text)
+            _spelling_is_complete_token(spelling, text, citation_index)
             for spelling in _numeric_spellings(leaf)
         )
     if isinstance(leaf, str):
-        return _string_leaf_in_text(leaf, text)
+        return _string_leaf_in_text(leaf, text, citation_index)
     return False
 
 
@@ -4082,6 +4178,7 @@ def _pinned_leaf_certifies(
     cells: Sequence[str] | None = None,
     *,
     allow_composite: bool = False,
+    citation_index: _CitationTextIndex | None = None,
 ) -> bool:
     """Formula and species labels use the guarded comparison first.
 
@@ -4097,7 +4194,7 @@ def _pinned_leaf_certifies(
             return _formula_label_in_text(leaf.value, text)
         return any(_formula_cell_matches(leaf.value, cell) for cell in cells)
     if cells is None:
-        return _leaf_in_text(leaf.value, text)
+        return _leaf_in_text(leaf.value, text, citation_index)
     if allow_composite and leaf.as_printed and isinstance(leaf.value, str):
         return any(cell.strip() == leaf.value for cell in cells)
     return any(
@@ -4162,6 +4259,9 @@ def _locator_source_blind_reason(
     ] | None = None,
     html_table_cache: dict[
         tuple[Path, str], list[dict[str, Any]]
+    ] | None = None,
+    citation_text_cache: dict[
+        tuple[Path, str], dict[str, _CitationTextIndex]
     ] | None = None,
 ) -> _LocatorSourceBlindReason | None:
     """Return a source-blind reason when the locator evidence is inadequate.
@@ -4408,10 +4508,22 @@ def _locator_source_blind_reason(
                     # inside the table needs a cell address. A value on a
                     # prose line in the same span still certifies.
                     prose = _cited_prose_outside_html_tables(text, locator)
+                    citation_index = (
+                        _cached_citation_text_index(
+                            prose, (path, _digest or ""), citation_text_cache
+                        )
+                        if any(
+                            not (leaf.formula_label and isinstance(leaf.value, str))
+                            for leaf in leaves
+                        )
+                        else None
+                    )
                     missing = [
                         leaf
                         for leaf in leaves
-                        if not _pinned_leaf_certifies(leaf, prose)
+                        if not _pinned_leaf_certifies(
+                            leaf, prose, citation_index=citation_index
+                        )
                     ]
                     if missing:
                         candidate_reasons.append(
@@ -4426,10 +4538,22 @@ def _locator_source_blind_reason(
                     key_matched = True
                     break
                 charge_text = cited
+                citation_index = (
+                    _cached_citation_text_index(
+                        cited, (path, _digest or ""), citation_text_cache
+                    )
+                    if any(
+                        not (leaf.formula_label and isinstance(leaf.value, str))
+                        for leaf in leaves
+                    )
+                    else None
+                )
                 missing = [
                     leaf
                     for leaf in leaves
-                    if not _pinned_leaf_certifies(leaf, cited)
+                    if not _pinned_leaf_certifies(
+                        leaf, cited, citation_index=citation_index
+                    )
                 ]
             else:
                 # Parse the complete table, then select. A sliced line is not a table.
@@ -4723,6 +4847,9 @@ def fidelity_source_warnings(
     html_table_cache: dict[
         tuple[Path, str], list[dict[str, Any]]
     ] = {}
+    citation_text_cache: dict[
+        tuple[Path, str], dict[str, _CitationTextIndex]
+    ] = {}
     for index, sample in enumerate(samples):
         sample_label = f"{label}:fidelity_samples[{index}]"
         if not isinstance(sample, Mapping):
@@ -4761,6 +4888,7 @@ def fidelity_source_warnings(
                 corpus_mount=corpus_mount,
                 source_cache=source_cache,
                 html_table_cache=html_table_cache,
+                citation_text_cache=citation_text_cache,
             )
             if blind:
                 source_blind += 1
