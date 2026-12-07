@@ -42,6 +42,13 @@ PER_HOUR_KEYS = {
     "Kn",
     "regime",
     "transport_formula_id",
+    "surface_backpressure_flags",
+    "crown_wall_pO2_zero_limit",
+    "crown_saturation_unavailable",
+    "sink_stage_differs_from_designated",
+    "crown_uncaptured_vented",
+    "sink_peq_unavailable",
+    "sink_wall_pO2_unavailable",
     # Hourly energy split (electrical tracker + known evaporation enthalpy).
     "energy_electrical_plus_evaporation_kWh",
     "energy_electrical_kWh",
@@ -78,6 +85,7 @@ PER_HOUR_DIAGNOSTIC_KEYS = {
     # typed refused status instead of letting the debit reader evaporate them
     # silently -- so the key showing up is the fix working, not a leak.
     "condensation_refusals_by_species",
+    "wall_pO2_stock_unpriced",
 }
 
 

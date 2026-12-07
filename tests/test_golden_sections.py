@@ -88,10 +88,8 @@ def test_step2_migration_proof_on_base(scenario):
 def test_runner_section_layout_matches_pinned_expectations(generated_runner_sections):
     expected = json.loads(LAYOUT.read_text(encoding="utf-8"))
     assert set(expected) == set(generated_runner_sections)
-    # The split adds one stage_4b_k_trap inventory section. The lunar fixture
-    # now also carries the alkali cartridge and its solid residue, plus
-    # metal_phase, metal_phase_bottom_pool, and seven late stratification
-    # records. 523 + 11 = 534. Mars and CI keep their section counts.
+    # Section structure is repinned from the 2026-12-06 car runner regens;
+    # the historical content digests below still certify the migration base.
     for scenario, (_, directory) in generated_runner_sections.items():
         files = read_sections(directory)
         # Content pins certify the historical migration, not future golden values.
