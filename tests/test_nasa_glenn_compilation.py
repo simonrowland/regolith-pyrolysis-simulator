@@ -9,6 +9,7 @@ validation measurements.
 from __future__ import annotations
 
 import hashlib
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -30,6 +31,7 @@ from simulator.reference_data.nasa_glenn import (
     parse_thermo_inp,
     published_float_pairs,
 )
+from simulator.reference_data import nasa_glenn
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = COMPILATION_ROOT / "source" / "thermo.inp"
@@ -45,6 +47,130 @@ def manifest():
 @pytest.fixture(scope="module")
 def record_docs():
     return load_all_record_documents()
+
+
+@pytest.fixture(scope="module")
+def source_records():
+    text = SOURCE.read_text(encoding="latin-1")
+    return parse_thermo_inp(text, source_path=SOURCE_REL).records
+
+
+def test_nasa_formula_witness_checks_source_slots_and_mass_notices(
+    record_docs, monkeypatch
+) -> None:
+    from simulator.accounting.formulas import parse_formula
+
+    records = {record["record_id"]: record for record in record_docs}
+    water = records["NG-1522"]
+    parsed, diagnostic = nasa_glenn.accepted_formula(water)
+    assert parsed is not None
+    assert diagnostic is None
+    assert dict(parsed.elements) == {"H": 2.0, "O": 1.0}
+
+    wrong_formula = dict(water, formula="CO2")
+
+    def assert_source_mismatch_refused() -> None:
+        rejected, detail = nasa_glenn.accepted_formula(wrong_formula)
+        assert rejected is None
+        assert detail is not None
+        assert detail["kind"] == "formula_source_composition_disagreement"
+        assert detail["identity_refusal"] is True
+        assert detail["formula_as_published"] == "CO2"
+
+    assert_source_mismatch_refused()
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            nasa_glenn,
+            "accepted_formula",
+            lambda record: (parse_formula(record["formula"]), None),
+        )
+        with pytest.raises(AssertionError):
+            assert_source_mismatch_refused()
+
+    adn_formula, adn_notice = nasa_glenn.accepted_formula(records["NG-2106"])
+    assert adn_formula is not None
+    assert dict(adn_formula.elements) == {"H": 4.0, "N": 4.0, "O": 4.0}
+    assert adn_notice is not None
+    assert adn_notice["kind"] == "formula_molecular_weight_conflict"
+    assert adn_notice["disposition"] == "notice"
+    assert adn_notice["identity_refusal"] is False
+    assert adn_notice["printed_molecular_weight_g_mol"] == 630.0
+    assert (
+        adn_notice["difference_g_mol"]
+        > adn_notice["precision_tolerance_g_mol"]
+    )
+
+
+def test_nasa_observation_card_identity_reaches_the_cea_engine(monkeypatch) -> None:
+    from simulator.battery.compilation_tier import (
+        _nasa_cea_9_record_for_species,
+        predict_thermo_attempt,
+    )
+    from simulator.battery.enums import Engine, Phase, Quantity, RefusalReason
+    from simulator.battery.records import Species, State
+    from tests.battery import factories as F
+
+    formula = "CO2"
+    identity = replace(
+        F.o2_identity(),
+        quantity=Quantity.CP,
+        species=Species(formula, Phase.G),
+        reaction=State.not_applicable("pure standard-state thermo"),
+        formation_elements=State.not_applicable("not a formation quantity"),
+    )
+    observation = replace(
+        F.observation(
+            "nasa-glenn:NG-1522",
+            "exp-1",
+            identity,
+            0,
+            source_id="nasa-glenn",
+        ),
+        locator=F.loc(
+            source_path=(
+                "data/literature/compilations/nasa-glenn/records/NG-1522.json"
+            )
+        ),
+    )
+    species = observation.identity.species
+
+    def assert_nasa9_refuses() -> None:
+        resolution = _nasa_cea_9_record_for_species(
+            species, observation=observation
+        )
+        assert resolution.record is None
+        assert resolution.reason == "nasa-cea-source-formula-identity-mismatch"
+        assert resolution.identity_diagnostic["identity_refusal"] is True
+
+    assert_nasa9_refuses()
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+    assert attempt.value is None
+    assert attempt.refusal_reason is RefusalReason.IDENTITY_MISMATCH
+
+    conflicting_claims = replace(observation, observation_id="nasa-glenn:NG-2031")
+    conflicting = _nasa_cea_9_record_for_species(
+        species, observation=conflicting_claims
+    )
+    assert conflicting.record is None
+    assert conflicting.identity_diagnostic["kind"] == (
+        "formula_source_record_identity_disagreement"
+    )
+    table_id_conflict = _nasa_cea_9_record_for_species(
+        species, source_table_id="NG-2031", observation=observation
+    )
+    assert table_id_conflict.record is None
+    assert table_id_conflict.identity_diagnostic["kind"] == (
+        "formula_source_record_identity_disagreement"
+    )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            nasa_glenn,
+            "accepted_observation_formula",
+            lambda *_args, **_kwargs: (None, None, None),
+        )
+        with pytest.raises(AssertionError):
+            assert_nasa9_refuses()
 
 
 def _source_sha256() -> str:

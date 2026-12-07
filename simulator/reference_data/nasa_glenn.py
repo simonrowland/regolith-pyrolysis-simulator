@@ -11,9 +11,12 @@ On-disk home: ``data/literature/compilations/nasa-glenn/``.
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping
 
@@ -57,6 +60,10 @@ _NON_FORMULA_FEEDSTOCK_KEYS = frozenset(
 )
 _FORMULA_KEY_RE = re.compile(r"^(?:[A-Z][a-z]?\d*)+$")
 _FORMULA_TOKEN_RE = re.compile(r"([A-Z][a-z]?)(\d*)")
+_NASA_RECORD_ID_PATTERN = r"NG-\d{4}"
+_RECORD_ID_IN_SOURCE_TEXT_RE = re.compile(
+    rf"(?<![A-Z0-9]){_NASA_RECORD_ID_PATTERN}(?![A-Z0-9])"
+)
 _FLOAT_TOKEN_RE = re.compile(
     r"[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[DdEe][+-]?\d+)?"
 )
@@ -1154,6 +1161,11 @@ def parse_thermo_inp(
                 }
             )
 
+    for record in records:
+        _parsed, diagnostic = accepted_formula(record)
+        if diagnostic is not None:
+            record.ambiguities.append(diagnostic)
+
     return ThermoInpFile(
         records=records,
         default_t_line=default_t_line,
@@ -1188,6 +1200,326 @@ def load_all_record_documents(
     records_dir: Path | None = None,
 ) -> list[dict[str, Any]]:
     return [load_record_document(path) for path in iter_record_paths(records_dir)]
+
+
+def _half_printed_unit(token: str) -> float:
+    try:
+        value = Decimal(token.strip().replace("D", "E").replace("d", "e"))
+    except InvalidOperation:
+        return 0.0
+    if not value.is_finite():
+        return 0.0
+    return float(Decimal("0.5").scaleb(value.as_tuple().exponent))
+
+
+def _record_formula_mass_tolerance(
+    slots: list[CompositionSlot],
+    molecular_weight: PublishedNumber,
+    parsed_formula: Any,
+    parse_formula: Any,
+    atomic_weights: Mapping[str, float],
+    source_atomic_weights: Mapping[str, float],
+) -> tuple[float, float]:
+    # Include printed precision and the difference between NASA-era and current
+    # elemental weights; both can contribute to the published mass residual.
+    bounds = [_half_printed_unit(molecular_weight.as_published)]
+    for slot in slots:
+        if (
+            slot.filler
+            or slot.count is None
+            or slot.count <= 0
+            or not slot.count_as_published.strip()
+        ):
+            continue
+        if slot.element in atomic_weights:
+            mass_per_count = max(
+                atomic_weights[slot.element],
+                source_atomic_weights.get(slot.element, atomic_weights[slot.element]),
+            )
+        else:
+            try:
+                slot_formula = parse_formula(
+                    f"{slot.element}{slot.count_as_published.strip()}"
+                )
+            except ValueError:
+                continue
+            mass_per_count = math.fsum(
+                max(
+                    atomic_weights[element],
+                    source_atomic_weights.get(element, atomic_weights[element]),
+                )
+                for element, count in slot_formula.elements.items()
+                if math.isclose(count, slot.count, rel_tol=0.0, abs_tol=1e-12)
+            )
+        bounds.append(_half_printed_unit(slot.count_as_published) * mass_per_count)
+    source_atomic_weight_tolerance = math.fsum(
+        count * abs(source_atomic_weights[element] - atomic_weights[element])
+        for element, count in parsed_formula.elements.items()
+        if element in source_atomic_weights and element in atomic_weights
+    )
+    bounds.append(source_atomic_weight_tolerance)
+    return math.fsum(bounds), source_atomic_weight_tolerance
+
+
+@lru_cache(maxsize=1)
+def _nasa_glenn_atomic_weights() -> dict[str, float]:
+    """Read source-era elemental masses once from NASA's elemental gas cards."""
+    from simulator.accounting.formulas import ATOMIC_WEIGHTS_G_PER_MOL
+
+    weights: dict[str, float] = {}
+    for record in load_all_record_documents():
+        formula = record.get("formula")
+        slots = record.get("composition")
+        molecular_weight = record.get("molecular_weight")
+        if (
+            not isinstance(formula, str)
+            or formula not in ATOMIC_WEIGHTS_G_PER_MOL
+            or str(record.get("phase")).casefold() != "gas"
+            or not isinstance(slots, list)
+            or not isinstance(molecular_weight, Mapping)
+        ):
+            continue
+        non_filler = [
+            slot
+            for slot in slots
+            if isinstance(slot, Mapping) and not slot.get("filler", False)
+        ]
+        if (
+            len(non_filler) == 1
+            and non_filler[0].get("element") == formula
+            and non_filler[0].get("count") == 1.0
+            and isinstance(molecular_weight.get("value"), (float, int))
+        ):
+            weights[formula] = float(molecular_weight["value"])
+    return weights
+
+
+def _record_formula_parts(
+    record: SpeciesRecord | Mapping[str, Any],
+) -> tuple[str, list[CompositionSlot], PublishedNumber, str, str]:
+    if isinstance(record, SpeciesRecord):
+        return (
+            record.formula,
+            record.composition_slots,
+            record.molecular_weight,
+            record.record_id,
+            record.name_as_published,
+        )
+    formula = record.get("formula")
+    raw_slots = record.get("composition")
+    raw_weight = record.get("molecular_weight")
+    if not isinstance(formula, str) or not isinstance(raw_slots, list):
+        raise TypeError("NASA Glenn formula record needs formula and composition")
+    if not isinstance(raw_weight, Mapping):
+        raise TypeError("NASA Glenn formula record needs molecular_weight")
+    slots = [
+        CompositionSlot(
+            element_as_published=str(slot.get("element_as_published") or ""),
+            count_as_published=str(slot.get("count_as_published") or ""),
+            element=(
+                str(slot["element"])
+                if isinstance(slot.get("element"), str)
+                else None
+            ),
+            count=(
+                float(slot["count"])
+                if isinstance(slot.get("count"), (float, int))
+                else None
+            ),
+            filler=bool(slot.get("filler", False)),
+        )
+        for slot in raw_slots
+        if isinstance(slot, Mapping)
+    ]
+    return (
+        formula,
+        slots,
+        PublishedNumber(
+            str(raw_weight.get("as_published") or ""),
+            (
+                float(raw_weight["value"])
+                if isinstance(raw_weight.get("value"), (float, int))
+                else None
+            ),
+        ),
+        str(record.get("record_id") or ""),
+        str(record.get("name_as_published") or ""),
+    )
+
+
+def accepted_formula(
+    record: SpeciesRecord | Mapping[str, Any],
+) -> tuple[Any | None, dict[str, Any] | None]:
+    """Check a CEA formula against its explicit source slots and printed mass."""
+    from simulator.accounting.exceptions import AccountingError
+    from simulator.accounting.formulas import ATOMIC_WEIGHTS_G_PER_MOL, parse_formula
+
+    formula, slots, molecular_weight, record_id, name = _record_formula_parts(record)
+    try:
+        parsed = parse_formula(formula)
+    except AccountingError:
+        return None, None
+
+    weight_evidence: dict[str, Any] = {}
+    if molecular_weight.value is not None and math.isfinite(molecular_weight.value):
+        parsed_mass = parsed.molar_mass_g_mol
+        if parsed_mass is not None:
+            source_atomic_weights = _nasa_glenn_atomic_weights()
+            tolerance, source_atomic_weight_tolerance = _record_formula_mass_tolerance(
+                slots,
+                molecular_weight,
+                parsed,
+                parse_formula,
+                ATOMIC_WEIGHTS_G_PER_MOL,
+                source_atomic_weights,
+            )
+            difference = abs(molecular_weight.value - parsed_mass)
+            weight_evidence = {
+                "printed_molecular_weight_as_published": molecular_weight.as_published,
+                "printed_molecular_weight_g_mol": molecular_weight.value,
+                "parsed_molecular_weight_g_mol": parsed_mass,
+                "difference_g_mol": difference,
+                "precision_tolerance_g_mol": tolerance,
+                "source_atomic_weight_tolerance_g_mol": source_atomic_weight_tolerance,
+            }
+
+    source_composition: dict[str, float] = defaultdict(float)
+    for slot in slots:
+        if slot.filler or slot.count is None or slot.count <= 0:
+            continue
+        if slot.element not in ATOMIC_WEIGHTS_G_PER_MOL:
+            return None, {
+                "kind": "formula_source_composition_disagreement",
+                "disposition": "refusal",
+                "identity_refusal": True,
+                "record_id": record_id,
+                "name_as_published": name,
+                "formula_as_published": formula,
+                "source_element_token": slot.element_as_published,
+                "source_count": slot.count,
+                "parsed_elements": dict(parsed.elements),
+                **weight_evidence,
+            }
+        source_composition[slot.element] += slot.count
+    if set(source_composition) != set(parsed.elements) or any(
+        not math.isclose(
+            source_composition[element], parsed.elements[element],
+            rel_tol=0.0,
+            abs_tol=1e-8,
+        )
+        for element in source_composition
+    ):
+        return None, {
+            "kind": "formula_source_composition_disagreement",
+            "disposition": "refusal",
+            "identity_refusal": True,
+            "record_id": record_id,
+            "name_as_published": name,
+            "formula_as_published": formula,
+            "source_elements": dict(source_composition),
+            "parsed_elements": dict(parsed.elements),
+            **weight_evidence,
+        }
+    if (
+        not weight_evidence
+        or weight_evidence["difference_g_mol"]
+        <= weight_evidence["precision_tolerance_g_mol"]
+    ):
+        return parsed, None
+    return parsed, {
+        "kind": "formula_molecular_weight_conflict",
+        "disposition": "notice",
+        "identity_refusal": False,
+        "record_id": record_id,
+        "name_as_published": name,
+        "formula_as_published": formula,
+        **weight_evidence,
+    }
+
+
+def accepted_observation_formula(
+    observation_id: str,
+    locator_values: Iterable[str | None],
+    observation_formula: str,
+    record_by_id: Mapping[str, Mapping[str, Any]],
+) -> tuple[Mapping[str, Any] | None, Any | None, dict[str, Any] | None]:
+    """Bind a NASA observation formula to its ID and every record-bearing locator."""
+    from simulator.accounting.exceptions import AccountingError
+    from simulator.accounting.formulas import parse_formula
+
+    if not observation_id.startswith("nasa-glenn:"):
+        return None, None, None
+
+    claims: list[tuple[str, str]] = []
+    for source, value in (
+        ("observation_id", observation_id),
+        *(("locator", item) for item in locator_values),
+    ):
+        if not isinstance(value, str):
+            continue
+        claims.extend(
+            (source, match.group(0).upper())
+            for match in _RECORD_ID_IN_SOURCE_TEXT_RE.finditer(value)
+        )
+    record_ids = {record_id for _source, record_id in claims}
+    if not record_ids:
+        return None, None, None
+    if len(record_ids) != 1:
+        return None, None, {
+            "kind": "formula_source_record_identity_disagreement",
+            "disposition": "refusal",
+            "identity_refusal": True,
+            "observation_id": observation_id,
+            "located_record_ids": claims,
+        }
+
+    record_id = next(iter(record_ids))
+    record = record_by_id.get(record_id)
+    if record is None:
+        return None, None, {
+            "kind": "formula_source_record_missing",
+            "disposition": "refusal",
+            "identity_refusal": True,
+            "observation_id": observation_id,
+            "record_id": record_id,
+        }
+
+    parsed, diagnostic = accepted_formula(record)
+    if diagnostic is not None and diagnostic.get("identity_refusal") is True:
+        return record, None, {**diagnostic, "observation_id": observation_id}
+    if parsed is None:
+        return record, None, {
+            "kind": "formula_source_record_unusable",
+            "disposition": "refusal",
+            "identity_refusal": True,
+            "observation_id": observation_id,
+            "record_id": record_id,
+        }
+    try:
+        observed = parse_formula(observation_formula)
+    except AccountingError:
+        observed = None
+    if observed is None or set(observed.elements) != set(parsed.elements) or any(
+        not math.isclose(
+            float(observed.elements[element]),
+            float(parsed.elements[element]),
+            rel_tol=0.0,
+            abs_tol=1e-8,
+        )
+        for element in parsed.elements
+    ):
+        return record, None, {
+            "kind": "formula_observation_composition_disagreement",
+            "disposition": "refusal",
+            "identity_refusal": True,
+            "observation_id": observation_id,
+            "record_id": record_id,
+            "formula_as_published": record.get("formula"),
+            "observation_formula": observation_formula,
+            "record_elements": dict(parsed.elements),
+            "observation_elements": None if observed is None else dict(observed.elements),
+        }
+    return record, parsed, diagnostic
 
 
 def published_float_pairs(record_doc: Mapping[str, Any]) -> list[tuple[str, float | None]]:
