@@ -12924,6 +12924,8 @@ def _magemin_equilibrium_result_gate(
     status = str(getattr(result, "status", "") or "")
     diagnostics = getattr(result, "diagnostics", None)
     diagnostics = diagnostics if isinstance(diagnostics, Mapping) else {}
+    if status not in {"ok", "out_of_domain", "unavailable"}:
+        return None, None
     control = diagnostics.get("fO2_control_notice")
     domain_notice = None
     if (

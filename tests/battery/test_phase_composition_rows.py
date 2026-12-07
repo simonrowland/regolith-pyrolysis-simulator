@@ -1192,18 +1192,21 @@ def test_magemin_worker_lifecycle_result_is_transport_refusal_in_score_loop(
     assert not residual.score_eligible
     assert pool.close_calls == 1
 
-    monkeypatch.setattr(
-        score_module,
-        "_equilibrate_phase_assemblage",
-        lambda *_args, **_kwargs: EquilibriumResult(status="not_converged"),
-    )
-    physical_nonconvergence = predict_with_engine(
-        Engine.MAGEMIN, observation, handles={}
-    )
-    assert physical_nonconvergence.refusal_reason is RefusalReason.UNSUPPORTED
-    assert physical_nonconvergence.refusal_detail["reason"] == (
-        "phase_not_in_assemblage"
-    )
+    for status in ("not_converged", "failed"):
+        monkeypatch.setattr(
+            score_module,
+            "_equilibrate_phase_assemblage",
+            lambda *_args, _status=status, **_kwargs: EquilibriumResult(
+                status=_status
+            ),
+        )
+        physical_failure = predict_with_engine(
+            Engine.MAGEMIN, observation, handles={}
+        )
+        assert physical_failure.refusal_reason is RefusalReason.UNSUPPORTED
+        assert physical_failure.refusal_detail["reason"] == (
+            "phase_not_in_assemblage"
+        )
 
 
 def test_phase_prediction_closes_replacement_for_read_only_handle_map(
