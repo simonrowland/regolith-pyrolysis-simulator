@@ -77,6 +77,88 @@ def test_runtime_envelope_refuses_catalog_load_failure_with_cause(monkeypatch):
     assert refused.value.__cause__ is load_error
 
 
+def _assert_malformed_runtime_catalog_refuses_with_cause():
+    try:
+        furnace_materials._catalog_max_service_T_C()
+    except FurnaceMaterialCatalogLoadError as refused:
+        assert isinstance(refused.load_error, ValueError)
+        assert "furnace material catalog is malformed" in str(refused.load_error)
+        assert refused.__cause__ is refused.load_error
+        return
+    raise AssertionError("malformed furnace catalog did not raise")
+
+
+def test_runtime_envelope_refuses_malformed_catalog_with_cause(
+    monkeypatch, tmp_path
+):
+    catalog_path = tmp_path / "furnace_materials.yaml"
+    catalog_path.write_text("furnace_materials: []\n", encoding="utf-8")
+    real_loader = load_furnace_materials
+
+    monkeypatch.setattr(
+        furnace_materials,
+        "load_furnace_materials",
+        lambda: real_loader(catalog_path),
+    )
+
+    _assert_malformed_runtime_catalog_refuses_with_cause()
+
+
+def test_runtime_envelope_broad_catch_mutation_is_detected(monkeypatch, tmp_path):
+    catalog_path = tmp_path / "furnace_materials.yaml"
+    catalog_path.write_text("furnace_materials: []\n", encoding="utf-8")
+    real_loader = load_furnace_materials
+    original_resolver = furnace_materials._catalog_max_service_T_C
+
+    monkeypatch.setattr(
+        furnace_materials,
+        "load_furnace_materials",
+        lambda: real_loader(catalog_path),
+    )
+
+    def broad_catch_mutant():
+        try:
+            return original_resolver()
+        except Exception:
+            return None
+
+    monkeypatch.setattr(
+        furnace_materials, "_catalog_max_service_T_C", broad_catch_mutant
+    )
+    with pytest.raises(AssertionError, match="malformed furnace catalog did not raise"):
+        _assert_malformed_runtime_catalog_refuses_with_cause()
+
+
+def test_runtime_envelope_skips_rows_missing_optional_service_rating(monkeypatch):
+    monkeypatch.setattr(
+        furnace_materials,
+        "load_furnace_materials",
+        lambda: {
+            "rated_material": {"enabled": True, "max_service_T_C": 2100},
+            "rating_not_supplied": {"enabled": True},
+        },
+    )
+
+    assert furnace_materials._catalog_max_service_T_C() == 2100
+
+
+def test_runtime_envelope_refuses_catalog_when_all_service_ratings_are_missing(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        furnace_materials,
+        "load_furnace_materials",
+        lambda: {"rating_not_supplied": {"enabled": True}},
+    )
+
+    with pytest.raises(FurnaceMaterialCatalogLoadError) as refused:
+        furnace_materials._catalog_max_service_T_C()
+
+    assert isinstance(refused.value.load_error, ValueError)
+    assert "no enabled numeric max_service_T_C rating" in str(refused.value)
+    assert refused.value.__cause__ is refused.value.load_error
+
+
 def test_runtime_envelope_refuses_catalog_without_enabled_service_rating(
     monkeypatch,
 ):
