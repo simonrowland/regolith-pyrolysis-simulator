@@ -22104,6 +22104,7 @@ def test_magemin_phase_score_preserves_domain_value_or_unavailable_refusal(
         ("no_liquid", "refusal", "no_liquid", RefusalReason.ATTEMPTED_UNAVAILABLE),
         ("engine_timeout", "TimeoutError", "engine_timeout", RefusalReason.ATTEMPTED_UNAVAILABLE),
         ("unavailable", "RuntimeError", "runtime_error", RefusalReason.ATTEMPTED_UNAVAILABLE),
+        ("unavailable", "unavailable", "missing_evidence", RefusalReason.ATTEMPTED_UNAVAILABLE),
         pytest.param(
             "not_converged",
             "not_converged",

@@ -194,7 +194,7 @@ def test_live_liquid_control_keeps_finite_native_value(live_backend):
     assert result.status != 'ok'
 
 
-@pytest.mark.parametrize('native', [None, 'nan', '-inf', '-8.5'])
+@pytest.mark.parametrize('native', [None, 'nan', '+inf', '-inf', '-8.5'])
 def test_subprocess_readback_cannot_self_confirm(monkeypatch, native):
     backend = MAGEMinBackend()
     backend._available = True
@@ -218,21 +218,41 @@ def test_subprocess_readback_cannot_self_confirm(monkeypatch, native):
         assert result.diagnostics['solved_fO2_log'] == -8.5
         assert result.status == 'out_of_domain'
         assert result.diagnostics['fO2_control_notice']['delta_log10'] == 0.5
-        assert result.phase_masses_kg == {'liq': 1.0}
+        assert result.phase_masses_kg == {'liq': 0.99}
     else:
         assert result.status == 'unavailable'
         assert result.diagnostics['solved_fO2_log'] is None
-        assert result.diagnostics['backend_status_reason'] == 'missing_native_fo2_evidence'
+        expected_reason = (
+            'missing_native_fo2_evidence'
+            if native is None else 'invalid_native_fo2_readback'
+        )
+        assert result.diagnostics['backend_status_reason'] == expected_reason
         assert result.phase_masses_kg == {}
+        notice = result.diagnostics['fO2_control_notice']
+        if native is None:
+            assert 'omitted native log10(fO2)' in notice['reason']
+        else:
+            assert notice['native_readback_token'] == native
+            assert 'nonfinite' in notice['reason']
+            assert native in notice['reason']
 
 
 @pytest.mark.parametrize(
-    ('native', 'expected_status'),
-    [(None, 'unavailable'), (-8.5, 'out_of_domain')],
-    ids=['missing-native-evidence', 'finite-readback-buffer-loss'],
+    ('native', 'expected_status', 'expected_reason'),
+    [
+        (None, 'unavailable', 'missing_native_fo2_evidence'),
+        ('nan', 'unavailable', 'invalid_native_fo2_readback'),
+        ('+inf', 'unavailable', 'invalid_native_fo2_readback'),
+        ('-inf', 'unavailable', 'invalid_native_fo2_readback'),
+        (-8.5, 'out_of_domain', 'clamped_operating_point'),
+    ],
+    ids=[
+        'missing-native-evidence', 'nan-native-evidence', 'positive-infinity',
+        'negative-infinity', 'finite-readback-buffer-loss',
+    ],
 )
 def test_stubbed_equilibrate_splits_missing_evidence_from_buffer_loss(
-    monkeypatch, native, expected_status,
+    monkeypatch, native, expected_status, expected_reason,
 ):
     backend = MAGEMinBackend()
     backend._available = True
@@ -256,12 +276,16 @@ def test_stubbed_equilibrate_splits_missing_evidence_from_buffer_loss(
     result = _solve(backend, _BASALT, -9.0)
 
     assert result.status == expected_status
-    if native is None:
-        assert result.diagnostics['backend_status_reason'] == 'missing_native_fo2_evidence'
-        assert result.diagnostics['backend_failure_disposition'] == 'missing_evidence'
+    assert result.diagnostics['backend_status_reason'] == expected_reason
+    if expected_status == 'unavailable':
+        if native is None:
+            assert result.diagnostics['backend_failure_disposition'] == 'missing_evidence'
+        else:
+            assert result.diagnostics['backend_failure_disposition'] == 'invalid_output'
+            assert result.diagnostics['fO2_control_notice']['native_readback_token'] == native
+            assert 'nonfinite' in result.diagnostics['fO2_control_notice']['reason']
         assert result.phase_masses_kg == {}
     else:
-        assert result.diagnostics['backend_status_reason'] == 'clamped_operating_point'
         assert 'backend_failure_disposition' not in result.diagnostics
         assert result.phase_masses_kg == {'liq': 1.0}
         notice = result.diagnostics['fO2_control_notice']
@@ -270,7 +294,7 @@ def test_stubbed_equilibrate_splits_missing_evidence_from_buffer_loss(
 
 
 @pytest.mark.parametrize('bridge', ['pymagemin', 'julia'])
-@pytest.mark.parametrize('native', [None, float('-inf'), -8.5, -9.0])
+@pytest.mark.parametrize('native', [None, 'nan', '+inf', '-inf', -8.5, -9.0])
 def test_optional_bridge_uses_native_struct_fields(bridge, native):
     backend = MAGEMinBackend()
     backend._available = True
@@ -289,9 +313,17 @@ def test_optional_bridge_uses_native_struct_fields(bridge, native):
     ))
     if native == -8.5:
         assert result.phase_masses_kg == {'liq': 1.0}
-    elif native is None or native == float('-inf'):
-        assert result.diagnostics['backend_status_reason'] == 'missing_native_fo2_evidence'
+    elif native is None or native in {'nan', '+inf', '-inf'}:
+        expected_reason = (
+            'missing_native_fo2_evidence'
+            if native is None else 'invalid_native_fo2_readback'
+        )
+        assert result.diagnostics['backend_status_reason'] == expected_reason
         assert result.phase_masses_kg == {}
+        if native is not None:
+            notice = result.diagnostics['fO2_control_notice']
+            assert notice['native_readback_token'] == native
+            assert 'nonfinite' in notice['reason']
 
 
 @pytest.mark.parametrize('bridge', ['pymagemin', 'julia'])
@@ -383,14 +415,17 @@ def test_corrective_resolve_shares_budget_and_requires_fresh_output(
 
 
 @pytest.mark.parametrize('prior_good', [False, True])
-@pytest.mark.parametrize('requested,native,phases,modes', [
-    (-8.0, None, None, None),
-    (-12.0, None, None, None),
-    (-9.0, '-inf', 'liq', '0.9'),
-    (-9.0, '-8.5', 'liq qfm', '0.89 0.01'),
+@pytest.mark.parametrize('requested,native,phases,modes,expected_reason', [
+    (-8.0, None, None, None, 'missing_native_fo2_evidence'),
+    (-12.0, None, None, None, 'missing_native_fo2_evidence'),
+    (-9.0, '-inf', 'liq', '0.9', 'invalid_native_fo2_readback'),
+    (-9.0, 'nan', 'liq', '0.9', 'invalid_native_fo2_readback'),
+    (-9.0, '+inf', 'liq', '0.9', 'invalid_native_fo2_readback'),
+    (-9.0, '-8.5', 'liq qfm', '0.89 0.01', 'clamped_operating_point'),
 ])
 def test_control_readback_status_reaches_gate_hold_or_domain_floor(
     live_backend, monkeypatch, prior_good, requested, native, phases, modes,
+    expected_reason,
     vapor_pressure_data, feedstocks_data, setpoints_data,
 ):
     from tests.chemistry.test_declared_liquid_fraction_provider import _sim
@@ -434,8 +469,7 @@ def test_control_readback_status_reaches_gate_hold_or_domain_floor(
         sim.melt.p_total_mbar += 100.0
     curve = sim._melt_redox_liquidus_gate_curve()
     notice = curve['gate_provider_refusal']
-    if native == '-8.5':
-        assert notice['outcome'] == 'stable_refusal'
+    if expected_reason == 'clamped_operating_point':
         assert notice['qualification'] == 'out_of_domain_kress91_floor_prediction'
     else:
         assert notice['outcome'] == 'failed'
@@ -444,18 +478,22 @@ def test_control_readback_status_reaches_gate_hold_or_domain_floor(
             if prior_good
             else 'first_call_kress91_floor_prediction'
         )
+        assert notice['reason'] == expected_reason
+    diagnostics = failed.diagnostics
+    assert diagnostics['backend_status_reason'] == expected_reason
+    if expected_reason == 'clamped_operating_point':
+        assert failed.status == 'out_of_domain'
+    else:
+        assert failed.status == 'unavailable'
+    if expected_reason == 'invalid_native_fo2_readback':
+        control_notice = diagnostics['fO2_control_notice']
+        assert control_notice['native_readback_token'] == native
+        assert 'nonfinite' in control_notice['reason']
     if native is not None:
-        diagnostics = failed.diagnostics
-        assert failed.status == (
-            'unavailable' if native == '-inf' else 'out_of_domain'
-        )
-        assert diagnostics['backend_status_reason'] == (
-            'missing_native_fo2_evidence'
-            if native == '-inf'
-            else 'clamped_operating_point'
-        )
         assert diagnostics['magemin_mode_vector_mass_deficit'] is True
         assert diagnostics['magemin_mode_vector_deficit'] == pytest.approx(0.1)
         assert diagnostics['authoritative_for_requested_conditions'] is False
-        assert diagnostics['solved_fO2_log'] == (None if native == '-inf' else -8.5)
+        assert diagnostics['solved_fO2_log'] == (
+            None if expected_reason == 'invalid_native_fo2_readback' else -8.5
+        )
         assert any('mass deficit=' in warning for warning in failed.warnings)

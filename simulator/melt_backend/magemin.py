@@ -3601,7 +3601,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                         ) from exc
                     matlab_path = Path(tmpdir) / 'output' / '_matlab_output.txt'
                     matlab_text = matlab_path.read_text() if matlab_path.exists() else ''
-                    native_log, buffer_present = self._read_subprocess_fo2(
+                    native_log, buffer_present, native_token = self._read_subprocess_fo2(
                         completed.stdout or '', matlab_text, buffer_name,
                     )
                     if (completed.returncode != 0 or attempt == 1
@@ -3629,6 +3629,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             fO2_log, native_log, buffer_present,
             database=bulk_projection.database,
             bulk_components=bulk_projection.composition_wt_pct,
+            native_readback_token=native_token,
         )
         operating_point_diagnostics.update({
             'applied_fO2_buffer': buffer_name,
@@ -3945,8 +3946,43 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         *,
         database: str | None = None,
         bulk_components: Mapping[str, float] | None = None,
+        native_readback_token: str | None = None,
     ) -> Dict[str, Any]:
         solved = finite_float(native)
+        if native_readback_token is None and native is not None and solved is None:
+            try:
+                native_number = float(native)
+            except (TypeError, ValueError, OverflowError):
+                native_number = None
+            if native_number is not None and not math.isfinite(native_number):
+                native_readback_token = str(native)
+        if native_readback_token is not None:
+            diagnostics = {
+                'requested_fO2_log': requested,
+                'solved_fO2_log': None,
+                'buffer_phase_present': buffer_present,
+                'fO2_clamped': True,
+                'authoritative_for_requested_conditions': False,
+                'authoritative_for_solved_conditions': False,
+                'operating_point_clamped': True,
+                'backend_status': 'unavailable',
+                'backend_status_reason': 'invalid_native_fo2_readback',
+                'backend_failure_disposition': 'invalid_output',
+                'native_readback_token': native_readback_token,
+                'fO2_control_notice': {
+                    'requested_fO2_log': requested,
+                    'native_fO2_log': None,
+                    'delta_log10': None,
+                    'buffer_phase_present': buffer_present,
+                    'native_readback_token': native_readback_token,
+                    'reason': (
+                        'MAGEMin output reported nonfinite native log10(fO2) '
+                        f'token {native_readback_token!r}; requested fO2 control '
+                        'cannot be verified'
+                    ),
+                },
+            }
+            return diagnostics
         database_name = (
             str(database or self._database).lower().strip()
         )
@@ -4014,14 +4050,23 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
     @staticmethod
     def _read_subprocess_fo2(
         stdout: str, matlab_text: str, buffer_name: str,
-    ) -> Tuple[Optional[float], bool]:
+    ) -> Tuple[Optional[float], bool, Optional[str]]:
         # Native solved chemical potential, never the commanded buffer offset:
         # MAGEMin src/dump_function.c:1514, output/_matlab_output.txt.
         match = re.search(r'^\s*log10\(fO2\)\s+(\S+)', matlab_text, re.MULTILINE)
-        native = finite_float(match[1]) if match else None
+        token = match[1] if match else None
+        native = finite_float(token) if token is not None else None
+        nonfinite_token = None
+        if token is not None and native is None:
+            try:
+                parsed_token = float(token)
+            except (TypeError, ValueError, OverflowError):
+                parsed_token = None
+            if parsed_token is not None and not math.isfinite(parsed_token):
+                nonfinite_token = token
         phase_rows = re.findall(r'^\s*Phase\s*:\s*(.*)$', stdout, re.MULTILINE)
         present = bool(phase_rows and buffer_name in phase_rows[-1].split())
-        return native, present
+        return native, present, nonfinite_token
 
     @staticmethod
     def _parse_subprocess_stdout(
@@ -4362,13 +4407,16 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             )
         # The builder returns a tuple. The readback below appends notices.
         buffer_warnings = list(buffer_warnings)
-        native_log, buffer_present = self._read_subprocess_fo2(
+        native_log, buffer_present, native_token = self._read_subprocess_fo2(
             completed.stdout or '', matlab_text, _buffer_name,
         )
         # This accessor reads pre-minimisation standard-state endmember G,
         # not an equilibrium at -9. Preserve the native control failure as
         # a notice rather than certifying the probe's arbitrary redox input.
-        control = self._fo2_operating_point(-9.0, native_log, buffer_present)
+        control = self._fo2_operating_point(
+            -9.0, native_log, buffer_present,
+            native_readback_token=native_token,
+        )
         buffer_warnings.append(
             f'MAGEMin pure-phase native fO2 readback: {control}'
         )

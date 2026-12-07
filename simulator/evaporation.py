@@ -4318,6 +4318,7 @@ class EvaporationMixin:
             GateCurveProviderOutcome,
             gate_curve_provider_outcome_for_status,
             gate_curve_provider_outcome_token,
+            gate_curve_provider_diagnostic_reasons,
             gate_curve_provider_timeout_reason,
             mark_uncacheable_replay_disposition,
             record_gate_curve_provider_outcome,
@@ -4401,6 +4402,17 @@ class EvaporationMixin:
             status,
             diagnostic,
         )
+        fo2_readback_refusal_reason = next(
+            (
+                reason
+                for reason in gate_curve_provider_diagnostic_reasons(diagnostic)
+                if reason in {
+                    'missing_native_fo2_evidence',
+                    'invalid_native_fo2_readback',
+                }
+            ),
+            None,
+        )
         record_gate_curve_provider_outcome(self, status_outcome)
         if (
             status_outcome is GateCurveProviderOutcome.NUMERICAL_FAILURE
@@ -4408,7 +4420,11 @@ class EvaporationMixin:
         ):
             failure = {
                 'provider': self._liquid_fraction_provider,
-                'reason': timeout_reason or 'liquid_fraction_provider_failed',
+                'reason': (
+                    timeout_reason
+                    or fo2_readback_refusal_reason
+                    or 'liquid_fraction_provider_failed'
+                ),
                 'outcome': gate_curve_provider_outcome_token(status_outcome),
                 'provider_diagnostic': diagnostic,
                 'status': status,
@@ -4423,6 +4439,8 @@ class EvaporationMixin:
             if (
                 status_outcome is GateCurveProviderOutcome.NUMERICAL_FAILURE
                 or timeout_reason is not None
+                # d-367: missing/invalid native readback is refused for this point and held/floored, never a run abort.
+                or fo2_readback_refusal_reason is not None
             ):
                 held = self._hold_freeze_gate_provider_curve(
                     failure,
@@ -4450,6 +4468,7 @@ class EvaporationMixin:
                         **failure,
                         'reason': (
                             timeout_reason
+                            or fo2_readback_refusal_reason
                             or diagnostic.get('backend_status_reason')
                             or diagnostic.get('reason')
                             or failure['reason']

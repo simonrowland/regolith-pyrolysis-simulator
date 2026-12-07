@@ -17576,6 +17576,11 @@ def _predict_with_engine(
             elif worker_failure is not None:
                 refusal_reason = RefusalReason.ATTEMPTED_UNAVAILABLE
                 typed_reason = f"engine_transport_error:{engine.value}"
+            elif cell_status == "unavailable" or (
+                typed == "unavailable" and not cell_status
+            ):
+                refusal_reason = RefusalReason.ATTEMPTED_UNAVAILABLE
+                typed_reason = "missing_evidence"
             else:
                 refusal_reason = RefusalReason.ATTEMPTED_UNAVAILABLE
                 if typed == REFUSAL_TIMEOUT:
