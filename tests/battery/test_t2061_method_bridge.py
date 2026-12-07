@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+import math
+from types import SimpleNamespace
+
+import pytest
+
+from simulator.battery.enums import MethodToken
+from simulator.battery.records import State
+from simulator.battery.residue import (
+    ResidueInventoryRefusal,
+    _mass_loss_method_for_prediction,
+)
+
+
+def _experiment(method: MethodToken):
+    return SimpleNamespace(
+        method=State.of(method),
+        pressure_environment=SimpleNamespace(
+            total_pressure_Pa=None,
+            sweep_gas=None,
+            regime=SimpleNamespace(regime_class=None),
+        ),
+        fO2_control=None,
+    )
+
+
+def test_tga_defaults_to_flagged_open_air_gas_film() -> None:
+    decision = _mass_loss_method_for_prediction(_experiment(MethodToken.TGA))
+
+    assert decision.regime == "gas_film"
+    assert decision.carrier_gas == "N2"
+    assert decision.carrier_pressure_Pa == 101325.0
+    assert decision.species_backpressure_Pa == 0.0
+    assert decision.buffered_fO2_log == pytest.approx(
+        math.log10(0.21 * 101325.0 / 100000.0)
+    )
+    assert "method_bridge_tga_gas_film" in decision.assumption
+    assert "carrier_air_as_n2_transport" in decision.flags
+    assert "far_field_species_backpressure_zero_open_purge" in decision.flags
+
+
+def test_solar_furnace_defaults_to_air_and_vacuum_chamber_is_free_molecular() -> None:
+    solar = _mass_loss_method_for_prediction(
+        _experiment(MethodToken.SOLAR_FURNACE_PYROLYSIS)
+    )
+    vacuum = _mass_loss_method_for_prediction(
+        _experiment(MethodToken.VACUUM_CHAMBER_PYROLYSIS)
+    )
+
+    assert solar.regime == "gas_film"
+    assert solar.carrier_gas == "N2"
+    assert solar.carrier_pressure_Pa == 101325.0
+    assert "method_bridge_solar_furnace" in solar.assumption
+    assert vacuum.regime == "free_molecular"
+    assert vacuum.carrier_pressure_Pa == 0.0
+    assert vacuum.species_backpressure_Pa == 0.0
+    assert "method_bridge_vacuum_chamber_as_langmuir" in vacuum.assumption
+
+
+def test_other_unknown_method_uses_flagged_langmuir_default() -> None:
+    decision = _mass_loss_method_for_prediction(_experiment(MethodToken.DTA_DSC))
+
+    assert decision.method == MethodToken.LANGMUIR_FREE_EVAPORATION.value
+    assert decision.regime == "legacy_free_molecular"
+    assert "mass_loss_method_assumption:" in decision.assumption
+    assert "default=langmuir_free_evaporation" in decision.assumption
+
+
+def test_knudsen_effusion_remains_on_its_separate_ruling() -> None:
+    with pytest.raises(ResidueInventoryRefusal) as raised:
+        _mass_loss_method_for_prediction(_experiment(MethodToken.KNUDSEN_EFFUSION))
+
+    assert raised.value.reason == "residue_method_unsupported"

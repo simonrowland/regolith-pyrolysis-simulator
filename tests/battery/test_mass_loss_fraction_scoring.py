@@ -161,17 +161,15 @@ def test_unknown_mass_loss_method_uses_flagged_langmuir_default(mass_loss_rows) 
     from simulator.battery.residue import _mass_loss_method_for_prediction
 
     _richter, experiment, *_ = mass_loss_rows
-    method, flag = _mass_loss_method_for_prediction(
-        replace(experiment, method=None)
-    )
+    decision = _mass_loss_method_for_prediction(replace(experiment, method=None))
 
-    assert method == MethodToken.LANGMUIR_FREE_EVAPORATION.value
-    assert flag is not None
-    assert flag.startswith("mass_loss_method_assumption:")
-    assert "kinetic upper bound" in flag
-    assert "Hertz-Knudsen" in flag
-    assert "no Clausing factor" in flag
-    assert "no gas film" in flag
+    assert decision.method == MethodToken.LANGMUIR_FREE_EVAPORATION.value
+    assert decision.assumption is not None
+    assert decision.assumption.startswith("mass_loss_method_assumption:")
+    assert "kinetic upper bound" in decision.assumption
+    assert "Hertz-Knudsen" in decision.assumption
+    assert "no Clausing factor" in decision.assumption
+    assert "no gas film" in decision.assumption
 
 
 def test_knudsen_mass_loss_method_is_not_defaulted_to_langmuir(mass_loss_rows) -> None:
