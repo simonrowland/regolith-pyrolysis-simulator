@@ -18502,43 +18502,50 @@ def _hashimoto_residue_prediction(
             )
             band = None
         else:
-            if not primary.trajectory:
-                raise ResidueInventoryRefusal(
-                    "residue_trajectory_missing",
-                    "Hashimoto run produced no scheduled inventory points",
-                )
-            trajectory_point = primary.trajectory[-1]
-            target_duration_s = float(primary_provenance["duration_s"])
-            target_temperature_K = float(primary_provenance["temperature_K"])
-            if (
-                not math.isclose(
-                    trajectory_point.elapsed_s,
-                    target_duration_s,
-                    rel_tol=0.0,
-                    abs_tol=1.0e-9,
-                )
-                or not math.isclose(
-                    trajectory_point.temperature_K,
-                    target_temperature_K,
-                    rel_tol=0.0,
-                    abs_tol=1.0e-9,
-                )
-            ):
-                raise ResidueInventoryRefusal(
-                    "residue_trajectory_point_mismatch",
-                    reference.experiment_id,
-                )
-            # Each Hashimoto Table 2 row is an independent run; its printed
-            # duration and target temperature identify the final hold point.
-            value = _hashimoto_project_oxide_wt_pct(
-                trajectory_point.residue_mol
-            ).get(formula)
+            trajectory = getattr(primary, "trajectory", ())
+            if trajectory:
+                trajectory_point = trajectory[-1]
+                target_duration_s = float(primary_provenance["duration_s"])
+                target_temperature_K = float(primary_provenance["temperature_K"])
+                if (
+                    not math.isclose(
+                        trajectory_point.elapsed_s,
+                        target_duration_s,
+                        rel_tol=0.0,
+                        abs_tol=1.0e-9,
+                    )
+                    or not math.isclose(
+                        trajectory_point.temperature_K,
+                        target_temperature_K,
+                        rel_tol=0.0,
+                        abs_tol=1.0e-9,
+                    )
+                ):
+                    raise ResidueInventoryRefusal(
+                        "residue_trajectory_point_mismatch",
+                        reference.experiment_id,
+                    )
+                # Each Hashimoto Table 2 row is an independent run; its printed
+                # duration and target temperature identify the final hold point.
+                value = _hashimoto_project_oxide_wt_pct(
+                    trajectory_point.residue_mol
+                ).get(formula)
+                primary_provenance["scored_trajectory_point"] = {
+                    "elapsed_s": trajectory_point.elapsed_s,
+                    "temperature_K": trajectory_point.temperature_K,
+                    "residue_mol": dict(trajectory_point.residue_mol),
+                }
+            else:
+                # Hashimoto observations are run-end compositions. The residue
+                # owner already projects that integrated endpoint; intermediate
+                # trajectory absence must not discard the endpoint prediction.
+                value = primary.primary_oxide_wt_pct.get(formula)
+                primary_provenance["trajectory_status"] = {
+                    "state": "missing",
+                    "reason": "residue_trajectory_missing",
+                    "scope": "intermediate_points_only",
+                }
             band = primary.sensitivity_band_wt_pct.get(formula)
-            primary_provenance["scored_trajectory_point"] = {
-                "elapsed_s": trajectory_point.elapsed_s,
-                "temperature_K": trajectory_point.temperature_K,
-                "residue_mol": dict(trajectory_point.residue_mol),
-            }
         if value is None or (band is None and not is_retention):
             raise ValueError("hashimoto_oxide_prediction_missing:" + formula)
         if is_retention and value <= 0.0:

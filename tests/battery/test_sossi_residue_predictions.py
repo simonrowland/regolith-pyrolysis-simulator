@@ -527,7 +527,7 @@ def test_mixed_hashimoto_and_sossi_score_keep_separate_engine_cohorts(
                             oxide: 1.0 for oxide in ("FeO", "MgO", "SiO2", "CaO", "Al2O3")
                         },
                         trajectory=(
-                            SimpleNamespace(
+                            residue.ResidueTrajectoryPoint(
                                 elapsed_s=48.0,
                                 temperature_K=1973.15,
                                 residue_mol={
@@ -851,7 +851,7 @@ def test_hashimoto_below_liquid_floor_reaches_the_scored_notice(
                         primary_geometry_policy_id=residue._HASHIMOTO_PRIMARY_GEOMETRY,
                         primary_oxide_wt_pct=values,
                         trajectory=(
-                            SimpleNamespace(
+                            residue.ResidueTrajectoryPoint(
                                 elapsed_s=48.0,
                                 temperature_K=1973.15,
                                 residue_mol=dict(values),
@@ -870,6 +870,15 @@ def test_hashimoto_below_liquid_floor_reaches_the_scored_notice(
                         alpha_arm="alpha_runtime_catalog",
                         primary_geometry_policy_id=residue._HASHIMOTO_PRIMARY_GEOMETRY,
                         primary_oxide_wt_pct=values,
+                        trajectory=(
+                            residue.ResidueTrajectoryPoint(
+                                elapsed_s=48.0,
+                                temperature_K=1973.15,
+                                residue_mol=dict(values),
+                                evaporated_mol={},
+                                buffer_oxygen_exchange_mol=0.0,
+                            ),
+                        ),
                         geometry_oxide_wt_pct={
                             residue._HASHIMOTO_PRIMARY_GEOMETRY: values
                         },

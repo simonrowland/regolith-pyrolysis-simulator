@@ -12867,6 +12867,21 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
                         alpha_arm="alpha_runtime_catalog",
                         primary_geometry_policy_id="sphere_shrinking",
                         primary_oxide_wt_pct={**values, "FeO": values["FeO"] + 100.0},
+                        trajectory=(
+                            residue.ResidueTrajectoryPoint(
+                                elapsed_s=48.0,
+                                temperature_K=1973.15,
+                                residue_mol={
+                                    "FeO": float(index + 10),
+                                    "MgO": 20.0,
+                                    "SiO2": 30.0,
+                                    "CaO": 4.0,
+                                    "Al2O3": 5.0,
+                                },
+                                evaporated_mol={},
+                                buffer_oxygen_exchange_mol=0.0,
+                            ),
+                        ),
                         geometry_oxide_wt_pct={"sphere_shrinking": values},
                         sensitivity_band_wt_pct={name: (value - 2.0, value + 2.0) for name, value in values.items()},
                         provenance={"engine": engine, "alpha_arm": "alpha_runtime_catalog"},
