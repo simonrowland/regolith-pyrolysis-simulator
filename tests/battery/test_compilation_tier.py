@@ -8,6 +8,7 @@ log10 Kf = 0.092. The Ellingham segment at that temperature is
 from __future__ import annotations
 
 import functools
+import json
 import re
 import signal
 from dataclasses import replace
@@ -2355,7 +2356,11 @@ def test_compilation_routing_numeric_pin_detects_suppression_mutation(monkeypatc
         _assert_compilation_routing_retains_numeric_residuals()
 
 
-def test_compilation_scoring_keeps_typed_refusal_for_unresolved_nasa_phase() -> None:
+def test_compilation_scoring_defaults_unresolved_nasa_phase_with_typed_flag() -> None:
+    from simulator.battery.compilation_tier import (
+        _nasa_cea_phase_alternatives,
+        _resolve_symbol,
+    )
     from simulator.battery.score import score_store
 
     experiment = F.tabulation_experiment()
@@ -2380,10 +2385,31 @@ def test_compilation_scoring_keeps_typed_refusal_for_unresolved_nasa_phase() -> 
     residual = next(
         row for row in residuals if row.reference == observation.observation_id
     )
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.UNSUPPORTED
-    assert residual.refusal.detail["reason"].startswith("phase_unknown:")
+    assert residual.numeric is not None
+    phase_notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.STATED_DEFAULT
+    )
+    assert phase_notice.stated_default is not None
+    assert phase_notice.stated_default.axis == "phase"
+    assert phase_notice.stated_default.assumed_value in {"g", "l", "cr"}
+    phase_resolution = _resolve_symbol(
+        Engine.NASA_CEA_9,
+        unknown_phase_identity,
+        origin=observation.observation_id,
+        temperature_K=Decimal("298.15"),
+        alternatives=_nasa_cea_phase_alternatives(
+            unknown_phase_identity.species, Decimal("298.15")
+        ),
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+    assert phase_notice.stated_default.assumed_value == phase_resolution.phase.value
+    assert phase_notice.stated_default.basis == phase_resolution.basis
+    assert phase_resolution.symbol in attempt.call_evidence
+    from simulator.battery.score import FLAGGED_STRATUM_STATED_DEFAULT
+
+    assert FLAGGED_STRATUM_STATED_DEFAULT in flagged_strata(residual.notices)
 
 
 def test_nasa9_delta_fh_residual_uses_glenn_fit_and_janaf_cell() -> None:
@@ -9475,9 +9501,13 @@ def _assert_t2074_unknown_phase_cp_resolution(attempt):
     assert attempt.value == Decimal("40")
     assert attempt.call_evidence.startswith("pure-phase:")
     assert any(
-        notice.kind is NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
+        notice.kind is NoticeKind.STATED_DEFAULT
         and "phase_unknown" in notice.reason
         and "cr" in notice.reason
+        and notice.stated_default is not None
+        and notice.stated_default.axis == "phase"
+        and notice.stated_default.assumed_value == "cr"
+        and "source does not state phase" in notice.stated_default.original_reason
         for notice in attempt.notices
     )
 
@@ -9485,7 +9515,7 @@ def _assert_t2074_unknown_phase_cp_resolution(attempt):
 def test_t2074_unknown_phase_cp_defaults_to_engine_phase_and_flags_residual() -> None:
     from simulator.battery import compilation_tier
     from simulator.battery.score import (
-        FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE,
+        FLAGGED_STRATUM_STATED_DEFAULT,
     )
 
     observation = _t2074_unknown_phase_cp_observation()
@@ -9515,21 +9545,75 @@ def test_t2074_unknown_phase_cp_defaults_to_engine_phase_and_flags_residual() ->
     prediction = compilation_tier._prediction_from_attempt(
         Engine.THERMOENGINE, observation, attempt
     )
-    residual, _candidate = compile_residual(
+    context = _context(observation)
+    residual, candidate = compile_residual(
         observation,
         Engine.THERMOENGINE,
-        context=_context(observation),
+        context=context,
         comparison_ids=set(),
         predict=lambda _engine, _obs, **_kwargs: prediction,
     )
+    assert candidate is not None
+    assert candidate.observation_id == residual.candidate
+    assert candidate.identity is not None and candidate.identity.species is not None
+    assert candidate.identity.species.phase == State.of(Phase.CR)
     assert residual.numeric is not None
     assert any(
-        notice.kind is NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
+        notice.kind is NoticeKind.STATED_DEFAULT
         for notice in residual.notices
     )
     assert (
-        FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE
-        in flagged_strata(residual)
+        FLAGGED_STRATUM_STATED_DEFAULT
+        in flagged_strata(residual.notices)
+    )
+    from simulator.battery.validate import validate_residual
+
+    issues = validate_residual(
+        residual,
+        {observation.observation_id: observation, candidate.observation_id: candidate},
+        context.experiments,
+        context.works,
+    )
+    assert issues == [], issues
+    from simulator.battery.migrate import _notice_from_plain, to_plain
+    from simulator.battery.score import residual_to_plain
+
+    residual_payload = residual_to_plain(residual)
+    stated_default_payload = next(
+        notice
+        for notice in residual_payload["notices"]
+        if notice["kind"] == NoticeKind.STATED_DEFAULT.value
+    )
+    assert to_plain(_notice_from_plain(stated_default_payload)) == stated_default_payload
+
+
+def test_t2074_legacy_residual_and_v21_observation_notice_round_trip(tmp_path) -> None:
+    from simulator.battery.migrate import (
+        _notice_from_plain,
+        observation_from_plain,
+        to_plain,
+    )
+    from simulator.battery.records import Notice
+    from simulator.battery.score import load_residuals_jsonl
+
+    legacy_row = {"residual_id": "legacy", "notices": []}
+    residual_path = tmp_path / "legacy-residual.jsonl"
+    residual_path.write_text(json.dumps(legacy_row) + "\n", encoding="utf-8")
+    assert load_residuals_jsonl(residual_path) == (legacy_row,)
+
+    observation = _t2074_unknown_phase_cp_observation()
+    legacy_notice = Notice(
+        kind=NoticeKind.STATED_DEFAULT_CONDENSED_PHASE,
+        affected_quantities=(Quantity.CP,),
+        reason="legacy melting-point phase default",
+        origin=observation.observation_id,
+    )
+    observation = replace(observation, notices=(legacy_notice,))
+    observation_payload = to_plain(observation)
+    decoded = observation_from_plain(observation_payload)
+    assert to_plain(decoded) == observation_payload
+    assert to_plain(_notice_from_plain(observation_payload["notices"][0])) == (
+        observation_payload["notices"][0]
     )
 
 
@@ -9537,7 +9621,9 @@ def test_t2074_mutation_old_crystal_only_gate_breaks_unknown_phase_pin(monkeypat
     from simulator.battery import compilation_tier
     from simulator.battery.records import phase_token
 
-    def old_crystal_only_gate(engine, identity, *, origin="", candidate_phases=()):
+    def old_crystal_only_gate(
+        engine, identity, *, origin="", candidate_phases=(), **kwargs
+    ):
         phase = (
             phase_token(identity.species)
             if identity.species is not None
@@ -9610,6 +9696,35 @@ def test_t2074_known_noncrystal_phase_keeps_honest_crystal_only_refusal() -> Non
     assert attempt.refusal_detail["reason"] == "pure-phase-is-crystal-only"
 
 
+def test_t2074_vaporock_source_phase_fact_prevents_gas_default() -> None:
+    transition_reason = (
+        'printed "GLASS <--> LIQUID" at 720.000 K; rows through that labelled '
+        "transition are the supercooled liquid / glass-transition region and "
+        "following rows are liquid; v2.1 species.phase has one phase axis and "
+        "cannot hold both, so this series is not stamped liquid"
+    )
+    identity = _gas_thermo("Al", Quantity.CP, Decimal("1000"))
+    identity = replace(
+        identity,
+        species=Species("Al", State.unknown(transition_reason)),
+    )
+    observation = F.observation(
+        "t2074-al-cp-transition-source-phase",
+        "exp-1",
+        identity,
+        Decimal("25"),
+        source_id="nist-janaf-4th",
+    )
+
+    attempt = predict_thermo_attempt(Engine.VAPOROCK, observation)
+
+    assert attempt.value is None
+    assert attempt.refusal_detail["reason"] == "engine-thermo-does-not-emit"
+    assert not any(
+        notice.kind is NoticeKind.STATED_DEFAULT for notice in attempt.notices
+    )
+
+
 def test_t2074_printed_transition_phase_precedes_engine_default() -> None:
     from simulator.battery.compilation_tier import _resolve_symbol
 
@@ -9643,8 +9758,64 @@ def test_t2074_printed_transition_phase_precedes_engine_default() -> None:
     assert decision.reason == "pure-phase-is-crystal-only"
 
 
+def test_t2074_source_bound_phase_survives_stored_residual_validation() -> None:
+    from simulator.battery.compilation_tier import _prediction_from_attempt
+    from simulator.battery.score import compile_residual
+    from simulator.battery.validate import validate_residual
+
+    transition_reason = (
+        'printed "GLASS <--> LIQUID" at 720.000 K; rows through that labelled '
+        "transition are the supercooled liquid / glass-transition region and "
+        "following rows are liquid; v2.1 species.phase has one phase axis and "
+        "cannot hold both, so this series is not stamped liquid"
+    )
+    temperature = Decimal("1000")
+    identity = _gas_thermo("Al", Quantity.CP, temperature)
+    identity = replace(
+        identity,
+        species=Species("Al", State.unknown(transition_reason)),
+    )
+    observation = F.observation(
+        "t2074-al-cp-source-bound-liquid",
+        "exp-1",
+        identity,
+        Decimal("25"),
+        source_id="nist-janaf-4th",
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+    assert attempt.value is not None
+
+    prediction = _prediction_from_attempt(Engine.NASA_CEA_9, observation, attempt)
+    context = _context(observation)
+    residual, candidate = compile_residual(
+        observation,
+        Engine.NASA_CEA_9,
+        context=context,
+        comparison_ids=set(),
+        predict=lambda _engine, _obs, **_kwargs: prediction,
+    )
+    assert residual.numeric is not None
+    assert candidate is not None and candidate.identity is not None
+    assert candidate.identity.species is not None
+    assert candidate.identity.species.phase == State.of(Phase.L)
+    assert not any(
+        notice.kind is NoticeKind.STATED_DEFAULT
+        for notice in residual.notices
+    )
+    issues = validate_residual(
+        residual,
+        {observation.observation_id: observation, candidate.observation_id: candidate},
+        context.experiments,
+        context.works,
+    )
+    assert issues == [], issues
+
+
 def test_t2074_source_phase_window_precedes_engine_default() -> None:
-    from simulator.battery.compilation_tier import _resolve_symbol
+    from simulator.battery.compilation_tier import (
+        _ThermoPhaseAlternative,
+        _resolve_symbol,
+    )
 
     identity = _pure_standard_identity(
         F.oxide_identity(
@@ -9673,6 +9844,118 @@ def test_t2074_source_phase_window_precedes_engine_default() -> None:
     assert decision.phase is Phase.L
     assert decision.defaulted is False
     assert decision.reason == "pure-phase-is-crystal-only"
+    tied_decision = _resolve_symbol(
+        Engine.NASA_CEA_9,
+        identity,
+        origin="nist-janaf-4th:Al-003:cp:phase-window:whole",
+        temperature_K=Decimal("1000"),
+        alternatives=(
+            _ThermoPhaseAlternative(
+                Phase.CR,
+                Decimal("0"),
+                "crystal",
+                entropy_J_mol_K=Decimal("20"),
+            ),
+            _ThermoPhaseAlternative(
+                Phase.L,
+                Decimal("0"),
+                "liquid",
+                entropy_J_mol_K=Decimal("40"),
+            ),
+        ),
+    )
+    assert tied_decision.phase is Phase.L
+    assert tied_decision.defaulted is False
+    assert tied_decision.reason == "source-phase-window"
+
+
+def test_t2074_exact_nasa_phase_tie_uses_lower_temperature_phase() -> None:
+    from simulator.battery.compilation_tier import (
+        _ThermoPhaseAlternative,
+        _resolve_symbol,
+    )
+
+    identity = replace(
+        _gas_thermo("Al", Quantity.CP, Decimal("1000")),
+        species=Species("Al", State.unknown("source does not state phase")),
+    )
+    decision = _resolve_symbol(
+        Engine.NASA_CEA_9,
+        identity,
+        temperature_K=Decimal("1000"),
+        alternatives=(
+            _ThermoPhaseAlternative(
+                Phase.CR,
+                Decimal("1000"),
+                "crystal",
+                entropy_J_mol_K=Decimal("20"),
+            ),
+            _ThermoPhaseAlternative(
+                Phase.L,
+                Decimal("1000"),
+                "liquid",
+                entropy_J_mol_K=Decimal("40"),
+            ),
+        ),
+    )
+
+    assert decision.phase is Phase.CR
+    assert decision.defaulted is True
+    assert decision.margin_G_J_mol == 0
+    assert decision.crossover_distance_K == 0
+    assert "exact G° tie" in decision.basis
+
+
+def test_t2074_nasa_stable_phase_flips_at_aluminum_boiling_transition() -> None:
+    from simulator.battery.compilation_tier import (
+        _nasa_cea_phase_alternatives,
+        _resolve_symbol,
+    )
+
+    def resolve(temperature_K):
+        identity = _gas_thermo("Al", Quantity.CP, temperature_K)
+        identity = replace(
+            identity,
+            species=Species("Al", State.unknown("source does not state phase")),
+        )
+        alternatives = _nasa_cea_phase_alternatives(
+            identity.species, temperature_K
+        )
+        return _resolve_symbol(
+            Engine.NASA_CEA_9,
+            identity,
+            temperature_K=temperature_K,
+            alternatives=alternatives,
+        )
+
+    low, high = Decimal("2500"), Decimal("5000")
+    assert resolve(low).phase is Phase.L
+    assert resolve(high).phase is Phase.G
+    for _ in range(60):
+        midpoint = (low + high) / 2
+        if resolve(midpoint).phase is Phase.G:
+            high = midpoint
+        else:
+            low = midpoint
+    transition_K = (low + high) / 2
+
+    farther = Decimal("10")
+    nearer = Decimal("1")
+    below_far = resolve(transition_K - farther)
+    above_far = resolve(transition_K + farther)
+    below_near = resolve(transition_K - nearer)
+    above_near = resolve(transition_K + nearer)
+
+    assert below_far.phase is Phase.L
+    assert above_far.phase is Phase.G
+    assert below_near.phase is Phase.L
+    assert above_near.phase is Phase.G
+    assert below_near.margin_G_J_mol > 0
+    assert above_near.margin_G_J_mol > 0
+    assert below_near.crossover_distance_K < below_far.crossover_distance_K
+    assert above_near.crossover_distance_K < above_far.crossover_distance_K
+    assert "dG=G°_runner_up-G°_selected=" in below_near.basis
+    assert "dT≈dG/|S°_runner_up-S°_selected|=" in below_near.basis
 
 
 def test_t2074_nasa_log10_kf_is_derived_from_delta_fg() -> None:
