@@ -300,7 +300,7 @@ def test_isolated_migration_preserves_species_conditions_and_activity_standards(
         assert temperature["locator"]["page"] == 3
         assert temperature["locator"]["published_page"] == 566
         assert temperature["locator"]["section"] == "Accuracy and reproducibility"
-        assert migrated[observation_id].identity.temperature_K is None
+        assert migrated[observation_id].identity.temperature_K.is_unknown
         assert (
             migrated[observation_id]
             .point_conditions["temperature_K"]
