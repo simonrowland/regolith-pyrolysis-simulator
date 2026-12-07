@@ -802,13 +802,12 @@ def test_inventory_ceiling_is_shared_across_steps_segments_preheat_and_gases(
         return result
 
     monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", integrate)
-    with pytest.raises(ResidueInventoryRefusal) as failure:
-        residue.predict_mass_loss_fraction(
-            "openimcc", experiment, temperature_K=2073.15,
-            source_document=fig3_source, observation=row,
-        )
-    assert failure.value.reason == "preheat_bound_not_negligible"
-    bound = json.loads(failure.value.detail)
+    prediction = residue.predict_mass_loss_fraction(
+        "openimcc", experiment, temperature_K=2073.15,
+        source_document=fig3_source, observation=row,
+    )
+    assert not json.loads(prediction.engine_metadata["loss_interval"])["comparable"]
+    bound = json.loads(prediction.engine_metadata["mass_loss_bound"])
     assert integrations == [("sphere_constant", 2, 120.0)]
     assert bound["bound_kg"] == pytest.approx(ceiling, rel=1e-14, abs=0.0)
     assert bound["inventory_capped_channels"] == list(gases)
@@ -952,7 +951,7 @@ def test_non_negligible_preheat_is_not_mislabelled_missing_alpha():
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_stated_bulk_uncertainty_refuses_even_below_one_percent(
+def test_stated_bulk_uncertainty_keeps_side_by_side_even_below_one_percent(
     r11_inputs, prescribed_pressure_engine,
 ):
     from simulator.battery.enums import UncertaintyKind
@@ -965,9 +964,12 @@ def test_stated_bulk_uncertainty_refuses_even_below_one_percent(
         value=Decimal("1e-9"), basis="absolute_fraction_of_initial_mass",
     ))
     prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
-    assert prediction.value is None
-    assert prediction.refusal_detail["reason"] == "preheat_bound_not_negligible"
-    detail = json.loads(prediction.refusal_detail["detail"])
+    assert prediction.value is not None, prediction.refusal_detail
+    assert prediction.refusal_detail["loss_interval"]["comparable"] is False
+    detail = json.loads(next(
+        n.reason.removeprefix("mass_loss_bound:") for n in prediction.notices
+        if n.reason.startswith("mass_loss_bound:")
+    ))
     assert detail["fraction_clause_passed"] is True
     assert detail["uncertainty_clause_passed"] is False
 
