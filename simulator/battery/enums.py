@@ -337,6 +337,8 @@ class NoticeKind(StrEnum):
     LOT_VARIABILITY = "lot_variability"
     IMCC_COMPLEX_SATURATION = "imcc_complex_saturation"
     REFERENCE_PHASE_BY_CONVENTION = "reference_phase_by_convention"
+    # d-460: an input default is visible and counted in the stated-default tier.
+    STATED_DEFAULT = "stated_default"
     # d-460: phase inferred from a melting point when the source leaves it unstated.
     STATED_DEFAULT_CONDENSED_PHASE = "stated_default_condensed_phase"
     SPECIES_IDENTIFIED_BY_COMPOSITION = "species-identified-by-composition"

@@ -822,17 +822,23 @@ def _check_identity(
 
 def _check_notice(path: str, notice: Notice, issues: list[ValidationIssue]) -> None:
     if notice.kind is NoticeKind.REFERENCE_PHASE_BY_CONVENTION:
+        janaf_reference_reason = (
+            notice.reason
+            == "JANAF web table prints no phase; ideal-gas reference state per the monograph convention, page not held"
+        )
+        formation_polymorph_reason = notice.reason.startswith(
+            "identity-axis-convention:polymorph; "
+        )
         if (
             notice.authority is not Authority.CONVENTION
             or not notice.certification
-            or notice.reason
-            != "JANAF web table prints no phase; ideal-gas reference state per the monograph convention, page not held"
+            or not (janaf_reference_reason or formation_polymorph_reason)
         ):
             issues.append(
                 _issue(
                     path,
                     RefusalReason.CONDITIONAL_FIELD,
-                    "reference_phase_by_convention requires convention authority, its fixed reason, and certification",
+                    "reference_phase_by_convention requires convention authority, a recognized convention reason, and certification",
                 )
             )
     if notice.kind is NoticeKind.FLOOR_INVERSION:

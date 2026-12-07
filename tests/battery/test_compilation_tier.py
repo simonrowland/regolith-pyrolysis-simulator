@@ -48,7 +48,8 @@ from simulator.battery.enums import (
     ValueKind,
 )
 from simulator.battery.identity import (
-    assumed_gas_entropy_standard_pressure_Pa,
+    IdentityDecisionKind,
+    ThermochemistryIdentityAxes,
     assumed_crystal_standard_pressure_Pa,
     bar_to_pa,
     identity_equal,
@@ -56,6 +57,8 @@ from simulator.battery.identity import (
     log10K_from_delta_fG_kJ_mol,
     quantity_token,
     standard_pressure_delta_g_kJ_per_mol,
+    thermochemistry_identity_axes,
+    thermochemistry_prediction_identity,
 )
 from simulator.battery.records import (
     Composition,
@@ -7240,11 +7243,11 @@ def test_gas_unknown_pressure_still_refuses() -> None:
 
 
 def test_unstated_crystal_pressure_scores_on_census_and_residual(monkeypatch) -> None:
-    """The 1 bar rule has one owner, so census and compile_residual keep the attempt.
+    """A pure-phase API's numeric 1 bar argument is not an identity axis here.
 
-    The printed value and the engine value are both 4 kJ/mol. The V·dP
-    bound stays on the notice. ``bar_to_pa("1")`` is the stated-pressure
-    converter, not a second copy of the assumption.
+    The adapter still needs a pressure argument, but condensed H-H298 is
+    pressure-independent to printed precision. The scorer drops that adapter
+    notice after identity.py marks the axis inapplicable.
     """
 
     from simulator.battery import compilation_tier
@@ -7260,11 +7263,10 @@ def test_unstated_crystal_pressure_scores_on_census_and_residual(monkeypatch) ->
     two_bar = replace(unknown, standard_pressure_Pa=State.of(bar_to_pa("2")))
     assert assumed_crystal_standard_pressure_Pa(unknown) == bar_to_pa("1")
     assert assumed_crystal_standard_pressure_Pa(one_bar) is None
+    assert not thermochemistry_identity_axes(unknown).standard_pressure_applies
     assert identity_equal(unknown, unknown).kind is IdentityEqualKind.EQUAL
     assert identity_equal(unknown, one_bar).kind is IdentityEqualKind.EQUAL
-    mismatch = identity_equal(unknown, two_bar)
-    assert mismatch.kind is IdentityEqualKind.IDENTITY_MISMATCH
-    assert mismatch.fields == ("standard_pressure_Pa",)
+    assert identity_equal(unknown, two_bar).kind is IdentityEqualKind.EQUAL
     missing = replace(unknown, standard_pressure_Pa=None)
     assert identity_equal(missing, one_bar).kind is IdentityEqualKind.EQUAL
     for quantity in (Quantity.CP, Quantity.S):
@@ -7274,6 +7276,10 @@ def test_unstated_crystal_pressure_scores_on_census_and_residual(monkeypatch) ->
         )
         assert assumed_crystal_standard_pressure_Pa(row) == bar_to_pa("1")
         assert identity_equal(row, row).kind is IdentityEqualKind.EQUAL
+        assert identity_equal(
+            row,
+            replace(row, standard_pressure_Pa=State.of(bar_to_pa("2"))),
+        ).kind is IdentityEqualKind.EQUAL
 
     observation = F.observation(
         "mgo-h-unknown-pressure",
@@ -7336,12 +7342,22 @@ def test_unstated_crystal_pressure_scores_on_census_and_residual(monkeypatch) ->
     assert residual.status is not ResidualStatus.REFUSED
     assert residual.numeric is not None
     assert residual.numeric.value == Decimal("0")
-    assert any(
+    assert not any(
         "standard-pressure-assumed" in notice.reason for notice in residual.notices
     )
 
 
-def test_unstated_gas_entropy_pressure_compares_as_one_bar() -> None:
+def test_unstated_gas_entropy_pressure_defaults_to_source_with_conversion_and_flag() -> None:
+    import json
+
+    from simulator.battery.records import Execution
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_STATED_DEFAULT,
+        _identity_equal_decision_notices,
+        _thermochemistry_source_pressure_default,
+        flagged_strata,
+    )
+
     unknown = replace(
         F.o2_identity(T_K=Decimal("298.15")),
         quantity=Quantity.S,
@@ -7349,20 +7365,239 @@ def test_unstated_gas_entropy_pressure_compares_as_one_bar() -> None:
         formation_elements=State.not_applicable("not a formation quantity"),
         standard_pressure_Pa=State.unknown("source does not state pressure"),
     )
-    one_bar = replace(unknown, standard_pressure_Pa=State.of(bar_to_pa("1")))
-    two_bar = replace(unknown, standard_pressure_Pa=State.of(bar_to_pa("2")))
+    observation = F.observation(
+        "o2-entropy-unknown-pressure",
+        "exp-1",
+        unknown,
+        Decimal("205.0"),
+        source_id="pankratz-1984-usbm-b677",
+    )
+    default = _thermochemistry_source_pressure_default(observation)
+    assert default is not None
+    assert default.pressure_Pa == Decimal("101325")
+    assert "gas-entropy convention" in default.basis
 
-    assert assumed_gas_entropy_standard_pressure_Pa(unknown) == bar_to_pa("1")
-    assert assumed_gas_entropy_standard_pressure_Pa(one_bar) is None
-    assert identity_equal(unknown, unknown).kind is IdentityEqualKind.EQUAL
-    assert identity_equal(unknown, one_bar).kind is IdentityEqualKind.EQUAL
-    mismatch = identity_equal(unknown, two_bar)
-    assert mismatch.kind is IdentityEqualKind.IDENTITY_MISMATCH
-    assert mismatch.fields == ("standard_pressure_Pa",)
+    prediction_identity = thermochemistry_prediction_identity(unknown, default)
+    assert prediction_identity.standard_pressure_Pa.value == default.pressure_Pa
+    shift = ideal_gas_entropy_pressure_shift_J_per_mol_K(
+        bar_to_pa("1"), prediction_identity.standard_pressure_Pa.value
+    )
+    assert shift.quantize(Decimal("0.00001")) == Decimal("-0.10944")
+
+    outcome = identity_equal(unknown, prediction_identity)
+    assert outcome.kind is IdentityEqualKind.EQUAL
+    assert any(
+        decision.kind is IdentityDecisionKind.DEFAULTED
+        and "101325" in decision.detail
+        for decision in outcome.decisions
+    )
+    notices = _identity_equal_decision_notices(
+        outcome.decisions,
+        quantity=Quantity.S,
+        origin=observation.observation_id,
+    )
+    assert len(notices) == 1
+    assert notices[0].kind is NoticeKind.STATED_DEFAULT
+    payload = json.loads(notices[0].reason.removeprefix("d-460 stated default: "))
+    assert payload == {
+        "axis": "standard_pressure",
+        "assumed_value": "101325 Pa",
+        "original_reason": "source does not state pressure",
+        "basis": f"{default.basis}; {default.detail}",
+    }
+    assert FLAGGED_STRATUM_STATED_DEFAULT in flagged_strata(notices)
+
+    predictor_pressures = []
+
+    def predict_at_source_pressure(engine, prediction_reference, **_kwargs):
+        prediction_identity = prediction_reference.identity
+        assert prediction_identity.standard_pressure_Pa.is_value
+        predictor_pressures.append(prediction_identity.standard_pressure_Pa.value)
+        return EnginePrediction(
+            engine=engine,
+            channel="nasa_cea_9",
+            execution=Execution(
+                ExecutionState.PRODUCED,
+                "nasa-cea-9:test-gas-entropy:S:T=298.15",
+            ),
+            value=observation.value.point,
+            unit=QUANTITY_UNITS[Quantity.S],
+            authority=Authority.CERTIFIED,
+            coefficient_sources=("nasa-cea-thermo",),
+            lineage_complete=True,
+            identity=prediction_identity,
+        )
+
+    residual, _candidate = compile_residual(
+        observation,
+        Engine.NASA_CEA_9,
+        context=_context(observation),
+        comparison_ids={observation.observation_id},
+        predict=predict_at_source_pressure,
+    )
+    assert predictor_pressures == [Decimal("101325")]
+    assert residual.refusal is None
+    assert residual.numeric is not None and residual.numeric.value == 0
+    assert any(
+        notice.kind is NoticeKind.STATED_DEFAULT for notice in residual.notices
+    )
+    assert FLAGGED_STRATUM_STATED_DEFAULT in flagged_strata(residual.notices)
 
 
-def test_liquid_glass_and_formation_unknown_pressure_stay_unknown() -> None:
-    """Liquid and glass are condensed, and the engines still refuse them first."""
+def test_unknown_gas_cp_pressure_is_not_an_identity_axis() -> None:
+    for quantity in (Quantity.CP, Quantity.H_MINUS_H298, Quantity.DELTA_FH):
+        identity = F.oxide_identity(
+            "MgO",
+            Phase.G,
+            T_K=Decimal("1000"),
+            per=PerBasis.MOL_SPECIES,
+            metal_formula="Mg",
+        )
+        identity = (
+            _pure_standard_identity(identity, quantity)
+            if quantity is not Quantity.DELTA_FH
+            else replace(identity, quantity=quantity)
+        )
+        if quantity is Quantity.H_MINUS_H298:
+            identity = replace(
+                identity,
+                subtype=State.of("H(T)-H(298.15 K)"),
+            )
+        identity = replace(
+            identity,
+            standard_pressure_Pa=State.unknown("source does not state pressure"),
+        )
+        one_atm = replace(
+            identity,
+            standard_pressure_Pa=State.of(Decimal("101325")),
+        )
+        assert not thermochemistry_identity_axes(identity).standard_pressure_applies
+        assert identity_equal(identity, one_atm).kind is IdentityEqualKind.EQUAL
+
+
+def test_unknown_crystal_uses_the_nasa_record_selected_by_the_engine() -> None:
+    from simulator.battery.records import Execution
+    from simulator.battery.score import _comparison_identity
+
+    identity = _pure_standard_identity(
+        F.oxide_identity(
+            "KAlO2",
+            Phase.CR,
+            T_K=Decimal("350"),
+            per=PerBasis.MOL_SPECIES,
+            metal_formula="K",
+        ),
+        Quantity.CP,
+    )
+    unknown = replace(
+        identity,
+        species=replace(
+            identity.species,
+            polymorph=State.unknown("source does not state polymorph"),
+        ),
+    )
+    observation = F.observation(
+        "kalo2-crystal-unknown-polymorph",
+        "exp-1",
+        unknown,
+        Decimal("100"),
+    )
+    prediction = EnginePrediction(
+        engine=Engine.NASA_CEA_9,
+        channel="nasa_cea_9",
+        execution=Execution(
+            state=ExecutionState.PRODUCED,
+            call_evidence="nasa-cea-9:NG-1560:cp:T=350",
+        ),
+        identity=unknown,
+    )
+    compared = _comparison_identity(
+        unknown,
+        observation,
+        prediction,
+        selected_engine_identity=True,
+    )
+    assert compared.species.polymorph.value is Polymorph.II
+    assert "NASA CEA record NG-1560 selected at T" in compared.species.polymorph.reason
+    outcome = identity_equal(unknown, compared)
+    assert outcome.kind is IdentityEqualKind.EQUAL
+    decision = next(
+        decision
+        for decision in outcome.decisions
+        if decision.kind is IdentityDecisionKind.DEFAULTED
+    )
+    assert decision.axis == "polymorph"
+    assert decision.assumed_value == "ii"
+    assert decision.original_reason == "source does not state polymorph"
+    assert "NASA CEA record NG-1560" in decision.basis
+
+
+def test_mutation_restoring_unknown_pressure_refusal_breaks_gas_cp_pin(monkeypatch) -> None:
+    from simulator.battery import identity as identity_module
+
+    identity = replace(
+        F.oxide_identity(
+            "MgO",
+            Phase.G,
+            T_K=Decimal("1000"),
+            per=PerBasis.MOL_SPECIES,
+            metal_formula="Mg",
+        ),
+        quantity=Quantity.CP,
+        reaction=State.not_applicable("not a formation quantity"),
+        formation_elements=State.not_applicable("not a formation quantity"),
+        standard_pressure_Pa=State.unknown("source does not state pressure"),
+    )
+    assert identity_equal(identity, identity).kind is IdentityEqualKind.EQUAL
+    old_required_axes = ThermochemistryIdentityAxes(
+        polymorph_applies=False,
+        standard_pressure_applies=True,
+    )
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            identity_module,
+            "thermochemistry_identity_axes",
+            lambda _identity: old_required_axes,
+        )
+        with pytest.raises(AssertionError):
+            assert identity_equal(identity, identity).kind is IdentityEqualKind.EQUAL
+
+
+def test_unknown_source_pressure_defaults_to_flagged_iupac_bar() -> None:
+    from simulator.battery.score import _thermochemistry_source_pressure_default
+
+    identity = replace(
+        F.o2_identity(T_K=Decimal("298.15")),
+        quantity=Quantity.S,
+        reaction=State.not_applicable("not a formation quantity"),
+        formation_elements=State.not_applicable("not a formation quantity"),
+        standard_pressure_Pa=State.unknown("source does not state pressure"),
+    )
+    observation = F.observation(
+        "o2-entropy-unmapped-source-pressure",
+        "exp-1",
+        identity,
+        Decimal("205.0"),
+        source_id="unmapped-source",
+    )
+    default = _thermochemistry_source_pressure_default(observation)
+    assert default is not None
+    assert default.pressure_Pa == bar_to_pa("1")
+    assert default.basis == "IUPAC_1982_1_bar"
+    outcome = identity_equal(
+        identity,
+        thermochemistry_prediction_identity(identity, default),
+    )
+    assert outcome.kind is IdentityEqualKind.EQUAL
+    assert any(
+        decision.kind is IdentityDecisionKind.DEFAULTED
+        and "IUPAC_1982_1_bar" in decision.detail
+        for decision in outcome.decisions
+    )
+
+
+def test_liquid_glass_and_formation_unknown_pressure_follow_applicability() -> None:
+    """Condensed p° is irrelevant; formation Gibbs p° is defaulted and flagged."""
 
     calls = []
 
@@ -7387,8 +7622,7 @@ def test_liquid_glass_and_formation_unknown_pressure_stay_unknown() -> None:
         )
         assert assumed_crystal_standard_pressure_Pa(identity) is None
         outcome = identity_equal(identity, identity)
-        assert outcome.kind is IdentityEqualKind.IDENTITY_UNKNOWN
-        assert "standard_pressure_Pa" in outcome.fields
+        assert outcome.kind is IdentityEqualKind.EQUAL
         attempt = predict_thermo_attempt(
             Engine.THERMOENGINE,
             F.observation(f"mgo-{phase.value}-pressure", "exp-1", identity, Decimal("4")),
@@ -7414,8 +7648,28 @@ def test_liquid_glass_and_formation_unknown_pressure_stay_unknown() -> None:
     )
     gas_equal = identity_equal(gas, gas)
     assert assumed_crystal_standard_pressure_Pa(gas) is None
-    assert gas_equal.kind is IdentityEqualKind.IDENTITY_UNKNOWN
-    assert "standard_pressure_Pa" in gas_equal.fields
+    assert gas_equal.kind is IdentityEqualKind.EQUAL
+
+    condensed_s = replace(
+        _pure_standard_identity(
+            F.oxide_identity(
+                "MgO",
+                Phase.CR,
+                T_K=Decimal("1000"),
+                per=PerBasis.MOL_SPECIES,
+                metal_formula="Mg",
+                polymorph=Polymorph.PERICLASE.value,
+            ),
+            Quantity.S,
+        ),
+        standard_pressure_Pa=State.unknown("source does not state pressure"),
+    )
+    condensed_s_atm = replace(
+        condensed_s,
+        standard_pressure_Pa=State.of(Decimal("101325")),
+    )
+    assert not thermochemistry_identity_axes(condensed_s).standard_pressure_applies
+    assert identity_equal(condensed_s, condensed_s_atm).kind is IdentityEqualKind.EQUAL
 
     formation = replace(
         F.oxide_identity(
@@ -7430,9 +7684,26 @@ def test_liquid_glass_and_formation_unknown_pressure_stay_unknown() -> None:
     )
     assert quantity_token(formation) is Quantity.DELTA_FG
     assert assumed_crystal_standard_pressure_Pa(formation) is None
-    formed = identity_equal(formation, formation)
-    assert formed.kind is IdentityEqualKind.IDENTITY_UNKNOWN
-    assert "standard_pressure_Pa" in formed.fields
+    from simulator.battery.score import _thermochemistry_source_pressure_default
+
+    source_observation = F.observation(
+        "mgo-delta-fg-unknown-pressure",
+        "exp-1",
+        formation,
+        Decimal("-569.0"),
+        source_id="pankratz-1984-usbm-b677",
+    )
+    default = _thermochemistry_source_pressure_default(source_observation)
+    assert default is not None
+    assert default.pressure_Pa == Decimal("101325")
+    predicted = thermochemistry_prediction_identity(formation, default)
+    formed = identity_equal(formation, predicted)
+    assert formed.kind is IdentityEqualKind.EQUAL
+    assert any(
+        decision.kind is IdentityDecisionKind.DEFAULTED
+        and "101325" in decision.detail
+        for decision in formed.decisions
+    )
 
 
 def test_failed_enthalpy_call_at_t_ref_is_named_on_the_cp_fallback() -> None:

@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass, fields, is_dataclass, replace
 from decimal import Decimal, localcontext
 from enum import StrEnum
 from fractions import Fraction
@@ -594,7 +594,9 @@ def _coerce_polymorph_state(polymorph: State[object] | None) -> State[Polymorph]
         from simulator.battery.polymorph_dictionary import unrecognised_polymorph_state
 
         return unrecognised_polymorph_state(polymorph.value)
-    return State.of(token)
+    # A selected engine record may attach its trace basis to a value state.
+    # Preserve that evidence while canonicalizing the polymorph token.
+    return replace(polymorph, value=token)
 
 
 def _coerce_charge_state(charge: State[object] | int | None, inferred: int) -> State[int]:

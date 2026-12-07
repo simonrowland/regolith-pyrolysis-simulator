@@ -60,12 +60,11 @@ Ambiguity resolutions:
 - Standard pressure is compared only where the quantity needs it. 1 bar
   and 100000 Pa are equal *after* ``bar_to_pa``; they are not guessed
   from a bare ``1``. 1 atm (101325 Pa) stays distinct from 0.1 MPa.
-  A crystal pure-standard H, Cp, or S row that leaves the axis unstated
-  compares as 1 bar (``assumed_crystal_standard_pressure_Pa``). Gas entropy
-  likewise compares as 1 bar
-  (``assumed_gas_entropy_standard_pressure_Pa``); other gas, liquid, glass,
-  and every quantity where pressure is an input still treat that hole as
-  unknown.
+  Thermochemistry applicability is owned by
+  ``thermochemistry_identity_axes``; unknown applicable pressures are
+  defaulted by the scoring caller and returned as typed decisions. The
+  pure-phase adapter may still pass 1 bar to an engine API that requires a
+  numeric pressure for quantities independent of p°.
 - Decimal comparison is numeric (``Decimal.__eq__``), so ``1e5`` equals
   ``100000``. 1643 K does not equal 1643.15 K; no rounding band.
   ``total_pressure_Pa`` is the exception: an ``ApproxPressure`` compares by
@@ -85,8 +84,9 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
+from enum import Enum
 from fractions import Fraction
 from typing import Any, Callable
 
@@ -104,6 +104,7 @@ from simulator.battery.enums import (
     PerBasis,
     Phase,
     PhaseRole,
+    Polymorph,
     PHASE_BASIS_TOKENS,
     PolymorphRejectionKind,
     Quantity,
@@ -828,11 +829,43 @@ class Identity:
         object.__setattr__(self, name, State.of(PhaseRole(str(state.value))))
 
 
+class IdentityDecisionKind(str, Enum):
+    DEFAULTED = "defaulted"
+    REFERENCE_STATE_BY_CONVENTION = "reference_state_by_convention"
+
+
+@dataclass(frozen=True)
+class IdentityEqualDecision:
+    axis: str
+    kind: IdentityDecisionKind
+    detail: str
+    assumed_value: str
+    original_reason: str
+    basis: str
+
+
+@dataclass(frozen=True)
+class IdentityStandardPressureDefault:
+    pressure_Pa: Decimal
+    basis: str
+    detail: str
+
+
+_STANDARD_PRESSURE_DEFAULT_REASON_PREFIX = "thermochemistry-standard-pressure-default:"
+
+
+@dataclass(frozen=True)
+class ThermochemistryIdentityAxes:
+    polymorph_applies: bool
+    standard_pressure_applies: bool
+
+
 @dataclass(frozen=True)
 class IdentityEqualOutcome:
     kind: IdentityEqualKind
     fields: tuple[str, ...] = ()
     detail: str = ""
+    decisions: tuple[IdentityEqualDecision, ...] = ()
 
     @property
     def equal(self) -> bool:
@@ -856,6 +889,115 @@ def _mixture_composition(identity: Identity) -> bool:
     ):
         return False
     return sum(1 for _name, amount in state.value.components if amount > 0) >= 2
+
+
+_THERMOCHEMISTRY_IDENTITY_QUANTITIES = frozenset(
+    {
+        Quantity.CP,
+        Quantity.S,
+        Quantity.H_MINUS_H298,
+        Quantity.DELTA_FH,
+        Quantity.DELTA_FG,
+        Quantity.LOG10_KF,
+        Quantity.LOG10_K_REACTION,
+    }
+)
+
+
+def _thermochemistry_identity_axes_for(
+    quantity: Quantity | None,
+    phase: Phase | None,
+    reaction: Reaction | None = None,
+) -> ThermochemistryIdentityAxes | None:
+    """One quantity/phase table for thermochemistry identity axes.
+
+    Crystal polymorph is a state key only for a crystalline species. Gas and
+    liquid have no polymorph axis, even if an extract left an unknown token
+    there. Glass has no crystal polymorph axis either. For pressure, an ideal gas has
+    ``(dH/dP)_T = V - T(dV/dT)_P = RT/P - TR/P = 0``; therefore its Cp and
+    H-H298 do not depend on p°. Condensed Cp, H-H298, S, and ΔfH use
+    ``(dH/dP)_T = V(1 - αT)`` and ``(dS/dP)_T = -Vα``. With
+    ``V ≈ 3e-5 m³/mol`` and ``ΔP = 1325 Pa``, the 1 atm/1 bar shifts are at
+    most about 0.04 J/mol and 1e-6 J/(mol K), below the printed precision.
+    Ideal-gas S and formation Gibbs quantities retain p° because they carry
+    the logarithmic gas-standard-state term.
+    Formation quantities define their elements in the reference state at T:
+    JANAF reads the phase from its printed (ref) schedule, and NASA CEA/internal
+    JANAF use the same elemental reference-state convention. An omitted nested
+    element polymorph therefore resolves to REFERENCE by convention, not by a
+    numerical default.
+    """
+
+    if quantity not in _THERMOCHEMISTRY_IDENTITY_QUANTITIES:
+        return None
+    polymorph_applies = phase is None or phase is Phase.CR
+    if quantity in {
+        Quantity.CP,
+        Quantity.H_MINUS_H298,
+        Quantity.DELTA_FH,
+    }:
+        pressure_applies = False
+    elif quantity is Quantity.S:
+        pressure_applies = phase in {Phase.G, None}
+    elif quantity in {Quantity.DELTA_FG, Quantity.LOG10_KF}:
+        pressure_applies = True
+    else:  # LOG10_K_REACTION: its reaction, rather than a product species, is key.
+        pressure_applies = reaction is None or any(
+            phase_token(term.species) in {Phase.G, None}
+            for term in reaction.terms
+        )
+    return ThermochemistryIdentityAxes(
+        polymorph_applies=polymorph_applies,
+        standard_pressure_applies=pressure_applies,
+    )
+
+
+def thermochemistry_identity_axes(
+    identity: Identity,
+) -> ThermochemistryIdentityAxes | None:
+    """Return identity-axis applicability for an observation's quantity and phase."""
+
+    reaction_state = identity.reaction
+    reaction = (
+        reaction_state.value
+        if reaction_state is not None
+        and reaction_state.is_value
+        and isinstance(reaction_state.value, Reaction)
+        else None
+    )
+    return _thermochemistry_identity_axes_for(
+        quantity_token(identity),
+        None if identity.species is None else phase_token(identity.species),
+        reaction,
+    )
+
+
+def thermochemistry_prediction_identity(
+    identity: Identity,
+    default: IdentityStandardPressureDefault | None,
+) -> Identity:
+    """Give an engine its declared p° when the source left an applicable axis unknown."""
+
+    axes = thermochemistry_identity_axes(identity)
+    state = identity.standard_pressure_Pa
+    if (
+        axes is None
+        or not axes.standard_pressure_applies
+        or default is None
+        or (state is not None and not state.is_unknown)
+    ):
+        return identity
+    return replace(
+        identity,
+        standard_pressure_Pa=State(
+            StateTag.VALUE,
+            value=default.pressure_Pa,
+            reason=(
+                f"{_STANDARD_PRESSURE_DEFAULT_REASON_PREFIX}"
+                f"basis={default.basis}; {default.detail}"
+            ),
+        ),
+    )
 
 
 def _format_enthalpy_increment_subtype(
@@ -933,21 +1075,6 @@ def profile_for(identity: Identity) -> QuantityProfile:
     # Reaction K uses its complete stoichiometry instead of a species anchor.
     if q is Quantity.LOG10_K_REACTION:
         req("reaction", "temperature_K")
-        reaction_state = identity.reaction
-        reaction = (
-            reaction_state.value
-            if reaction_state is not None
-            and reaction_state.is_value
-            and isinstance(reaction_state.value, Reaction)
-            else None
-        )
-        if reaction is None or any(
-            phase_token(term.species) in {None, Phase.G}
-            for term in reaction.terms
-        ):
-            req("standard_pressure_Pa")
-        else:
-            na("standard_pressure_Pa")
         na(
             "per",
             "formation_elements",
@@ -1408,6 +1535,15 @@ def profile_for(identity: Identity) -> QuantityProfile:
     else:  # pragma: no cover — closed enum
         req("temperature_K")
 
+    thermo_axes = thermochemistry_identity_axes(identity)
+    if thermo_axes is not None:
+        if thermo_axes.standard_pressure_applies:
+            required.add("standard_pressure_Pa")
+            permitted_na.discard("standard_pressure_Pa")
+        else:
+            required.discard("standard_pressure_Pa")
+            permitted_na.add("standard_pressure_Pa")
+
     # Axes neither required nor permitted-n/a are forbidden-as-value.
     return QuantityProfile(
         required=frozenset(required),
@@ -1507,9 +1643,14 @@ def _melt_activity_uncompared_axes(
 def _uncompared_axes_for(identity: Identity) -> frozenset[str]:
     """Return axes that may retain values without becoming comparison keys."""
 
+    axes = set()
     if quantity_token(identity) is Quantity.P_PARTIAL:
-        return _P_PARTIAL_UNCOMPARED_AXES
-    return _melt_activity_uncompared_axes((identity,))
+        axes.update(_P_PARTIAL_UNCOMPARED_AXES)
+    axes.update(_melt_activity_uncompared_axes((identity,)))
+    thermo_axes = thermochemistry_identity_axes(identity)
+    if thermo_axes is not None and not thermo_axes.standard_pressure_applies:
+        axes.add("standard_pressure_Pa")
+    return frozenset(axes)
 
 
 def _comparison_profile(left: Identity, right: Identity) -> QuantityProfile:
@@ -1556,11 +1697,11 @@ def quantity_token(identity: Identity) -> Quantity | None:
 
 
 def assumed_crystal_standard_pressure_Pa(identity: Identity) -> Decimal | None:
-    """1 bar when a crystal pure-standard H, Cp, or S leaves pressure unstated.
+    """Return the pure-phase adapter's required numeric pressure for a hole.
 
-    This is the only owner of that assumption. ``identity_equal`` and the
-    pure-phase attempt both call it, so a census and a residual keep the
-    value and the notice the attempt already records.
+    The 1 bar value is an engine-call argument, not an identity default:
+    crystal Cp, H-H298, and S are pressure-independent to printed precision.
+    ``thermochemistry_identity_axes`` owns whether pressure is comparable.
 
     Gas, liquid, and glass return None. Liquid and glass are in
     ``CONDENSED_PHASES``, but the pure-phase engines are crystal-only and
@@ -1582,11 +1723,12 @@ def assumed_crystal_standard_pressure_Pa(identity: Identity) -> Decimal | None:
 
 
 def assumed_gas_entropy_standard_pressure_Pa(identity: Identity) -> Decimal | None:
-    """1 bar when a gas entropy row leaves its standard pressure unstated.
+    """Engine-adapter fallback of 1 bar for an unlocated gas entropy pressure.
 
-    NASA CEA 9 reports gas entropy at 1 bar. The scorer uses this value for
-    the callable gas-entropy path and flags the assumption on that attempt;
-    identity comparison uses the same value so the residual can be formed.
+    NASA CEA 9 reports gas entropy at 1 bar. Score compilation supplies a
+    source-convention pressure to the engine when it is known, and identity
+    comparison consumes that located candidate state with a typed decision.
+    This adapter fallback is for direct engine attempts without that context.
     A stated pressure, or a different quantity or phase, passes through.
     """
 
@@ -1598,6 +1740,16 @@ def assumed_gas_entropy_standard_pressure_Pa(identity: Identity) -> Decimal | No
     if state is None or (isinstance(state, State) and state.is_unknown):
         return PA_PER_BAR_DEC
     return None
+
+
+def _is_elemental_reference_species(species: Species) -> bool:
+    """Whether a crystalline formula is one neutral element, including molecules."""
+
+    composition = formula_composition(species.formula)
+    if composition is None or len(composition) != 1:
+        return False
+    charge = _charge_state(species)
+    return charge.is_value and charge.value == 0
 
 
 def _axis_state(identity: Identity, name: str) -> State[Any] | None:
@@ -1626,9 +1778,12 @@ def _species_equal(
     *,
     allow_unknown_phase: bool = False,
     allow_unknown_polymorph: bool = False,
+    formation_reference_polymorph: bool = False,
+    thermochemistry_quantity: Quantity | None = None,
 ) -> IdentityEqualOutcome:
     fields: list[str] = []
     unknown: list[str] = []
+    decisions: list[IdentityEqualDecision] = []
     if a.formula != b.formula:
         fields.append("species.formula")
     phase_cmp = _state_compare(
@@ -1657,51 +1812,178 @@ def _species_equal(
             IdentityEqualKind.IDENTITY_MISMATCH, tuple(fields)
         )
     a_token = phase_token(a)
-    poly = _state_compare(
-        "species.polymorph",
-        a.polymorph,
-        b.polymorph,
-        required=a_token is Phase.CR,
+    thermo_axes = _thermochemistry_identity_axes_for(
+        thermochemistry_quantity, a_token
     )
-    both_polymorphs_unspecified = all(
-        polymorph is None
-        or (
-            polymorph.is_unknown
-            and polymorph.rejection_kind is PolymorphRejectionKind.OMITTED
+    if thermo_axes is None:
+        left_poly_unknown = a.polymorph is None or a.polymorph.is_unknown
+        poly = _state_compare(
+            "species.polymorph",
+            a.polymorph,
+            b.polymorph,
+            required=a_token is Phase.CR,
         )
-        for polymorph in (a.polymorph, b.polymorph)
-    )
-    if (
-        a.polymorph is not None
-        and b.polymorph is not None
-        and a.polymorph.is_value
-        and b.polymorph.is_value
-        and poly.kind is IdentityEqualKind.IDENTITY_MISMATCH
-    ):
-        return poly
-    if a_token is Phase.CR:
-        if poly.kind is not IdentityEqualKind.EQUAL:
-            if not (
+        both_polymorphs_unspecified = all(
+            polymorph is None
+            or (
+                polymorph.is_unknown
+                and polymorph.rejection_kind is PolymorphRejectionKind.OMITTED
+            )
+            for polymorph in (a.polymorph, b.polymorph)
+        )
+        if (
+            a.polymorph is not None
+            and b.polymorph is not None
+            and a.polymorph.is_value
+            and b.polymorph.is_value
+            and poly.kind is IdentityEqualKind.IDENTITY_MISMATCH
+        ):
+            return poly
+        if a_token is Phase.CR:
+            if poly.kind is not IdentityEqualKind.EQUAL and not (
                 allow_unknown_polymorph
                 and both_polymorphs_unspecified
                 and poly.kind is IdentityEqualKind.IDENTITY_UNKNOWN
             ):
                 return poly
-        # Crystal phase requires a physically resolved polymorph value.
-        if (
-            (a.polymorph is None or not a.polymorph.is_value)
-            and not (allow_unknown_polymorph and both_polymorphs_unspecified)
+            if left_poly_unknown and not (
+                allow_unknown_polymorph and both_polymorphs_unspecified
+            ):
+                return IdentityEqualOutcome(
+                    IdentityEqualKind.IDENTITY_UNKNOWN,
+                    ("species.polymorph",),
+                    "crystal phase requires a resolved polymorph",
+                )
+        elif (
+            a_token is not None
+            and poly.kind is IdentityEqualKind.INVALID_IDENTITY
         ):
-            return IdentityEqualOutcome(
-                IdentityEqualKind.IDENTITY_UNKNOWN,
-                ("species.polymorph",),
-                "crystal phase requires a resolved polymorph",
+            return poly
+    elif thermo_axes.polymorph_applies:
+        poly = _state_compare(
+            "species.polymorph",
+            a.polymorph,
+            b.polymorph,
+            required=a_token is Phase.CR,
+        )
+        both_polymorphs_unspecified = all(
+            polymorph is None
+            or (
+                polymorph.is_unknown
+                and polymorph.rejection_kind is PolymorphRejectionKind.OMITTED
             )
-    elif a_token is not None and poly.kind is IdentityEqualKind.INVALID_IDENTITY:
-        return poly
+            for polymorph in (a.polymorph, b.polymorph)
+        )
+        left_poly_unknown = a.polymorph is None or a.polymorph.is_unknown
+        right_poly_unknown = b.polymorph is None or b.polymorph.is_unknown
+        left_poly_value = (
+            a.polymorph.value
+            if a.polymorph is not None and a.polymorph.is_value
+            else None
+        )
+        right_poly_value = (
+            b.polymorph.value
+            if b.polymorph is not None and b.polymorph.is_value
+            else None
+        )
+        if (
+            a.polymorph is not None
+            and b.polymorph is not None
+            and a.polymorph.is_value
+            and b.polymorph.is_value
+            and poly.kind is IdentityEqualKind.IDENTITY_MISMATCH
+        ):
+            return poly
+        if (
+            formation_reference_polymorph
+            and _is_elemental_reference_species(a)
+            and _is_elemental_reference_species(b)
+            and (left_poly_unknown or right_poly_unknown)
+        ):
+            # Δf quantities use each element's reference state at T. When both
+            # paths share that convention, REFERENCE is definitional; a named
+            # non-reference allotrope remains a real mismatch.
+            unknown_state = a.polymorph if left_poly_unknown else b.polymorph
+            known_values = tuple(
+                value
+                for value in (left_poly_value, right_poly_value)
+                if value is not None
+            )
+            if known_values and any(
+                value is not Polymorph.REFERENCE for value in known_values
+            ):
+                return IdentityEqualOutcome(
+                    IdentityEqualKind.IDENTITY_MISMATCH,
+                    ("species.polymorph",),
+                    "formation element is not in its reference polymorph",
+                )
+            decisions.append(
+                IdentityEqualDecision(
+                    "polymorph",
+                    IdentityDecisionKind.REFERENCE_STATE_BY_CONVENTION,
+                    "formation quantities use elemental reference states at T; "
+                    "JANAF and the NASA CEA/internal analytical JANAF paths share "
+                    "that convention",
+                    assumed_value="reference state at T",
+                    original_reason=(
+                        None if unknown_state is None else unknown_state.reason
+                    )
+                    or "source omitted species.polymorph",
+                    basis=(
+                        "formation reference state at each T; JANAF and the "
+                        "NASA CEA/internal analytical JANAF paths use the same "
+                        "elemental reference-state convention"
+                    ),
+                )
+            )
+        elif a_token is Phase.CR and left_poly_unknown and not right_poly_unknown:
+            # The left identity is the source; only the located right-hand
+            # engine record may resolve its unknown crystal polymorph.
+            selected = right_poly_value
+            if selected is not None:
+                selected_state = b.polymorph
+                unknown_state = a.polymorph
+                decisions.append(
+                    IdentityEqualDecision(
+                        "polymorph",
+                        IdentityDecisionKind.DEFAULTED,
+                        "unknown source crystal polymorph resolved to the "
+                        f"engine-selected {selected.value}",
+                        assumed_value=selected.value,
+                        original_reason=(
+                            None
+                            if unknown_state is None
+                            else unknown_state.reason
+                        )
+                        or "source omitted species.polymorph",
+                        basis=(
+                            None
+                            if selected_state is None
+                            else selected_state.reason
+                        )
+                        or "engine-selected record at the observation temperature",
+                    )
+                )
+            else:
+                unknown.append("species.polymorph")
+        elif a_token is Phase.CR and left_poly_unknown and right_poly_unknown:
+            if not (allow_unknown_polymorph and both_polymorphs_unspecified):
+                return IdentityEqualOutcome(
+                    IdentityEqualKind.IDENTITY_UNKNOWN,
+                    ("species.polymorph",),
+                    "crystal phase requires the engine-selected polymorph",
+                )
+        elif poly.kind is IdentityEqualKind.IDENTITY_UNKNOWN:
+            unknown.append("species.polymorph")
+        elif poly.kind is IdentityEqualKind.IDENTITY_MISMATCH:
+            return poly
+        elif poly.kind is IdentityEqualKind.INVALID_IDENTITY:
+            return poly
     if unknown:
         return IdentityEqualOutcome(IdentityEqualKind.IDENTITY_UNKNOWN, tuple(unknown))
-    return IdentityEqualOutcome(IdentityEqualKind.EQUAL)
+    return IdentityEqualOutcome(
+        IdentityEqualKind.EQUAL, decisions=tuple(dict.fromkeys(decisions))
+    )
 
 
 def _state_compare(
@@ -1712,6 +1994,8 @@ def _state_compare(
     required: bool,
     permitted_na: bool = False,
     allow_unknown_species_polymorph: bool = False,
+    formation_reference_polymorph: bool = False,
+    thermochemistry_quantity: Quantity | None = None,
 ) -> IdentityEqualOutcome:
     """v2.1 state_truth_table on one axis."""
 
@@ -1744,6 +2028,8 @@ def _state_compare(
         a.value,
         b.value,
         allow_unknown_species_polymorph=allow_unknown_species_polymorph,
+        formation_reference_polymorph=formation_reference_polymorph,
+        thermochemistry_quantity=thermochemistry_quantity,
     )
 
 
@@ -1752,16 +2038,29 @@ def _mismatch(name: str) -> IdentityEqualOutcome:
 
 
 def _species_axis_compare(
-    name: str, left: Species, right: Species
+    name: str,
+    left: Species,
+    right: Species,
+    *,
+    formation_reference_polymorph: bool = False,
+    thermochemistry_quantity: Quantity | None = None,
 ) -> IdentityEqualOutcome:
-    outcome = _species_equal(left, right)
+    outcome = _species_equal(
+        left,
+        right,
+        formation_reference_polymorph=formation_reference_polymorph,
+        thermochemistry_quantity=thermochemistry_quantity,
+    )
     if outcome.kind is IdentityEqualKind.IDENTITY_MISMATCH:
         return _mismatch(name)
     return outcome
 
 
 def _reaction_constant_state_compare(
-    left: State[Reaction] | None, right: State[Reaction] | None
+    left: State[Reaction] | None,
+    right: State[Reaction] | None,
+    *,
+    thermochemistry_quantity: Quantity | None = None,
 ) -> IdentityEqualOutcome:
     if (
         left is None
@@ -1785,7 +2084,10 @@ def _reaction_constant_state_compare(
         if left_term.coefficient != right_term.coefficient:
             return _mismatch("reaction")
         species = _species_axis_compare(
-            "reaction", left_term.species, right_term.species
+            "reaction",
+            left_term.species,
+            right_term.species,
+            thermochemistry_quantity=thermochemistry_quantity,
         )
         if species.kind is not IdentityEqualKind.EQUAL:
             return species
@@ -1864,7 +2166,16 @@ def _multiset_compare(
 
     equal_match = matching(frozenset({IdentityEqualKind.EQUAL}))
     if equal_match is not None:
-        return IdentityEqualOutcome(IdentityEqualKind.EQUAL)
+        decisions = tuple(
+            dict.fromkeys(
+                decision
+                for outcome in equal_match
+                for decision in outcome.decisions
+            )
+        )
+        return IdentityEqualOutcome(
+            IdentityEqualKind.EQUAL, decisions=decisions
+        )
 
     unknown_match = matching(
         frozenset(
@@ -1891,7 +2202,16 @@ def _multiset_compare(
             (outcome.detail for outcome in unknown_outcomes if outcome.detail), ""
         )
         return IdentityEqualOutcome(
-            IdentityEqualKind.IDENTITY_UNKNOWN, fields or (name,), detail
+            IdentityEqualKind.IDENTITY_UNKNOWN,
+            fields or (name,),
+            detail,
+            tuple(
+                dict.fromkeys(
+                    decision
+                    for outcome in unknown_match
+                    for decision in outcome.decisions
+                )
+            ),
         )
 
     invalid_match = matching(
@@ -1913,7 +2233,16 @@ def _multiset_compare(
             (outcome.detail for outcome in invalid_outcomes if outcome.detail), ""
         )
         return IdentityEqualOutcome(
-            IdentityEqualKind.INVALID_IDENTITY, fields or (name,), detail
+            IdentityEqualKind.INVALID_IDENTITY,
+            fields or (name,),
+            detail,
+            tuple(
+                dict.fromkeys(
+                    decision
+                    for outcome in invalid_match
+                    for decision in outcome.decisions
+                )
+            ),
         )
     return _mismatch(name)
 
@@ -1957,6 +2286,8 @@ def _values_compare(
     right: Any,
     *,
     allow_unknown_species_polymorph: bool = False,
+    formation_reference_polymorph: bool = False,
+    thermochemistry_quantity: Quantity | None = None,
 ) -> IdentityEqualOutcome:
     if isinstance(left, ApproxPressure) or isinstance(right, ApproxPressure):
         return _approx_pressure_compare(name, left, right)
@@ -1969,7 +2300,12 @@ def _values_compare(
             return IdentityEqualOutcome(IdentityEqualKind.EQUAL)
         return _mismatch(name)
     if isinstance(left, Species) and isinstance(right, Species):
-        return _species_equal(left, right)
+        return _species_equal(
+            left,
+            right,
+            formation_reference_polymorph=formation_reference_polymorph,
+            thermochemistry_quantity=thermochemistry_quantity,
+        )
     if isinstance(left, StandardState) and isinstance(right, StandardState):
         if left.convention is not right.convention:
             return _mismatch(name)
@@ -1983,6 +2319,8 @@ def _values_compare(
             left.endmember,
             right.endmember,
             allow_unknown_polymorph=allow_unknown_species_polymorph,
+            formation_reference_polymorph=formation_reference_polymorph,
+            thermochemistry_quantity=thermochemistry_quantity,
         )
         if nested.kind is IdentityEqualKind.EQUAL:
             return nested
@@ -2005,7 +2343,13 @@ def _values_compare(
             lambda a, b: (
                 _mismatch(name)
                 if a.coefficient != b.coefficient
-                else _species_axis_compare(name, a.species, b.species)
+                else _species_axis_compare(
+                    name,
+                    a.species,
+                    b.species,
+                    formation_reference_polymorph=formation_reference_polymorph,
+                    thermochemistry_quantity=thermochemistry_quantity,
+                )
             ),
         )
     if (
@@ -2020,7 +2364,13 @@ def _values_compare(
             lambda a, b: (
                 _mismatch(name)
                 if a[0] != b[0]
-                else _species_axis_compare(name, a[1], b[1])
+                else _species_axis_compare(
+                    name,
+                    a[1],
+                    b[1],
+                    formation_reference_polymorph=True,
+                    thermochemistry_quantity=thermochemistry_quantity,
+                )
             ),
         )
     if isinstance(left, tuple) and isinstance(right, tuple):
@@ -2195,6 +2545,8 @@ def _identity_equal(
         return IdentityEqualOutcome(
             IdentityEqualKind.IDENTITY_MISMATCH, ("quantity",)
         )
+    decisions: list[IdentityEqualDecision] = []
+    thermo_axes = thermochemistry_identity_axes(left)
     if left_q is not Quantity.LOG10_K_REACTION:
         if left.species is None or right.species is None:
             return IdentityEqualOutcome(
@@ -2205,9 +2557,11 @@ def _identity_equal(
             right.species,
             allow_unknown_phase=allow_unknown_species_phase,
             allow_unknown_polymorph=allow_unknown_species_polymorph,
+            thermochemistry_quantity=left_q,
         )
         if species_outcome.kind is not IdentityEqualKind.EQUAL:
             return species_outcome
+        decisions.extend(species_outcome.decisions)
 
     profile = _comparison_profile(left, right)
     if knudsen_residue_extent and left_q is Quantity.RESIDUE_COMPONENT_COMPOSITION:
@@ -2231,6 +2585,12 @@ def _identity_equal(
         # whose engine received no fO2 input.
         if ignore_fO2 and name == "fO2_Pa":
             continue
+        if (
+            name == "standard_pressure_Pa"
+            and thermo_axes is not None
+            and not thermo_axes.standard_pressure_applies
+        ):
+            continue
         required = name in profile.required
         permitted_na = name in profile.permitted_not_applicable
         if not required and not permitted_na:
@@ -2240,16 +2600,43 @@ def _identity_equal(
         left_axis = _axis_state(left, name)
         right_axis = _axis_state(right, name)
         if name == "standard_pressure_Pa":
-            left_assumed = assumed_crystal_standard_pressure_Pa(left)
-            if left_assumed is None:
-                left_assumed = assumed_gas_entropy_standard_pressure_Pa(left)
-            right_assumed = assumed_crystal_standard_pressure_Pa(right)
-            if right_assumed is None:
-                right_assumed = assumed_gas_entropy_standard_pressure_Pa(right)
-            if left_assumed is not None:
-                left_axis = State.of(left_assumed)
-            if right_assumed is not None:
-                right_axis = State.of(right_assumed)
+            for missing_side, missing_axis, located_axis in (
+                ("left", left_axis, right_axis),
+                ("right", right_axis, left_axis),
+            ):
+                if (
+                    (missing_axis is None or missing_axis.is_unknown)
+                    and located_axis is not None
+                    and located_axis.is_value
+                    and located_axis.reason is not None
+                    and located_axis.reason.startswith(
+                        _STANDARD_PRESSURE_DEFAULT_REASON_PREFIX
+                    )
+                ):
+                    detail = located_axis.reason[
+                        len(_STANDARD_PRESSURE_DEFAULT_REASON_PREFIX) :
+                    ]
+                    resolved_axis = State.of(located_axis.value)
+                    if missing_side == "left":
+                        left_axis = resolved_axis
+                    else:
+                        right_axis = resolved_axis
+                    decisions.append(
+                        IdentityEqualDecision(
+                            "standard_pressure",
+                            IdentityDecisionKind.DEFAULTED,
+                            f"assumed {located_axis.value} Pa; {detail}",
+                            assumed_value=f"{located_axis.value} Pa",
+                            original_reason=(
+                                None
+                                if missing_axis is None
+                                else missing_axis.reason
+                            )
+                            or "source omitted standard_pressure_Pa",
+                            basis=detail.removeprefix("basis=").strip(),
+                        )
+                    )
+                    break
         if (
             name == "exposure"
             and left_axis is not None
@@ -2279,7 +2666,11 @@ def _identity_equal(
                 if outcome.kind is not IdentityEqualKind.EQUAL:
                     break
         elif name == "reaction" and left_q is Quantity.LOG10_K_REACTION:
-            outcome = _reaction_constant_state_compare(left_axis, right_axis)
+            outcome = _reaction_constant_state_compare(
+                left_axis,
+                right_axis,
+                thermochemistry_quantity=left_q,
+            )
         else:
             outcome = _state_compare(
                 name,
@@ -2290,6 +2681,11 @@ def _identity_equal(
                 allow_unknown_species_polymorph=(
                     allow_unknown_species_polymorph and name == "reference_state"
                 ),
+                formation_reference_polymorph=(
+                    left_q in FORMATION_QUANTITIES
+                    and name in {"reaction", "formation_elements"}
+                ),
+                thermochemistry_quantity=left_q,
             )
         if outcome.kind is IdentityEqualKind.IDENTITY_MISMATCH:
             mismatch.extend(outcome.fields)
@@ -2297,17 +2693,36 @@ def _identity_equal(
             unknown.extend(outcome.fields)
         elif outcome.kind is IdentityEqualKind.INVALID_IDENTITY:
             invalid.extend(outcome.fields)
+        decisions.extend(outcome.decisions)
     if invalid:
-        return IdentityEqualOutcome(IdentityEqualKind.INVALID_IDENTITY, tuple(invalid))
+        return IdentityEqualOutcome(
+            IdentityEqualKind.INVALID_IDENTITY,
+            tuple(invalid),
+            decisions=tuple(dict.fromkeys(decisions)),
+        )
     if mismatch:
-        return IdentityEqualOutcome(IdentityEqualKind.IDENTITY_MISMATCH, tuple(mismatch))
+        return IdentityEqualOutcome(
+            IdentityEqualKind.IDENTITY_MISMATCH,
+            tuple(mismatch),
+            decisions=tuple(dict.fromkeys(decisions)),
+        )
     if unknown:
-        return IdentityEqualOutcome(IdentityEqualKind.IDENTITY_UNKNOWN, tuple(unknown))
-    return IdentityEqualOutcome(IdentityEqualKind.EQUAL)
+        return IdentityEqualOutcome(
+            IdentityEqualKind.IDENTITY_UNKNOWN,
+            tuple(unknown),
+            decisions=tuple(dict.fromkeys(decisions)),
+        )
+    return IdentityEqualOutcome(
+        IdentityEqualKind.EQUAL,
+        decisions=tuple(dict.fromkeys(decisions)),
+    )
 
 
-def identity_equal(left: Identity, right: Identity) -> IdentityEqualOutcome:
-    """Exact equality on the quantity-class compared axes."""
+def identity_equal(
+    left: Identity,
+    right: Identity,
+) -> IdentityEqualOutcome:
+    """Compare source identity to a located candidate on the compared axes."""
 
     return _identity_equal(left, right)
 

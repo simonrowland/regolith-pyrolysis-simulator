@@ -5,16 +5,26 @@ from __future__ import annotations
 from dataclasses import replace
 from decimal import Decimal
 
+import pytest
+
 from simulator.battery.enums import (
     IdentityEqualKind,
+    NoticeKind,
     Phase,
     Polymorph,
     PrintedQualifierKind,
     Quantity,
 )
+from simulator.battery import identity as identity_module
 from simulator.battery.generators import janaf as janaf_generator
 from simulator.battery.generators import usgs_b1544 as b1544_generator
-from simulator.battery.identity import _species_equal, identity_equal, quantity_token
+from simulator.battery.identity import (
+    IdentityDecisionKind,
+    _species_equal,
+    identity_equal,
+    quantity_token,
+    thermochemistry_identity_axes,
+)
 from simulator.battery.migrate import migrate_species_payload, to_plain
 from simulator.battery.polymorph_dictionary import (
     CROSS_SOURCE_EQUIVALENCES,
@@ -200,10 +210,10 @@ def test_known_polymorph_mismatch_cannot_be_hidden_by_an_unknown_pairing() -> No
     assert identity_equal(right, left).kind is IdentityEqualKind.IDENTITY_MISMATCH
 
 
-def test_unknown_pairing_is_order_insensitive_when_no_pair_mismatches() -> None:
+def test_unknown_formation_element_resolves_to_reference_state_order_insensitively() -> None:
     identity = _quartz_alpha_identity()
-    ca_alpha = _crystal_species("Ca", Polymorph.ALPHA)
-    si_unknown = _crystal_species("Si", None)
+    ca_alpha = _crystal_species("Ca", Polymorph.ALPHA, charge=0)
+    si_unknown = _crystal_species("Si", None, charge=0)
     elements = identity.formation_elements.value
     left = _identity_with_terms(
         identity,
@@ -223,8 +233,153 @@ def test_unknown_pairing_is_order_insensitive_when_no_pair_mismatches() -> None:
 
     aligned_outcome = identity_equal(left, aligned)
     reordered_outcome = identity_equal(left, reordered)
-    assert aligned_outcome.kind is IdentityEqualKind.IDENTITY_UNKNOWN
+    assert aligned_outcome.kind is IdentityEqualKind.EQUAL
+    assert any(
+        decision.kind is IdentityDecisionKind.REFERENCE_STATE_BY_CONVENTION
+        for decision in aligned_outcome.decisions
+    )
     assert reordered_outcome == aligned_outcome
+
+
+def test_nested_janaf_formation_element_unknown_resolves_to_reference_state() -> None:
+    identity = _at_T(_first_identity(_janaf("Al-005"), Quantity.DELTA_FG))
+    assert identity.formation_elements is not None
+    assert identity.formation_elements.is_value
+    elements = identity.formation_elements.value
+    aluminium = next(
+        species for element, species in elements if element == "Al"
+    )
+    assert aluminium.phase.is_value and aluminium.phase.value is Phase.CR
+    unknown_aluminium = replace(
+        aluminium,
+        polymorph=State.unknown("source does not state polymorph"),
+    )
+    reference_aluminium = replace(
+        aluminium,
+        polymorph=State.of(Polymorph.REFERENCE),
+    )
+    source_identity = replace(
+        identity,
+        formation_elements=State.of(
+            tuple(
+                (element, unknown_aluminium if element == "Al" else species)
+                for element, species in elements
+            )
+        ),
+    )
+    engine_identity = replace(
+        identity,
+        formation_elements=State.of(
+            tuple(
+                (element, reference_aluminium if element == "Al" else species)
+                for element, species in elements
+            )
+        ),
+    )
+    outcome = identity_equal(source_identity, engine_identity)
+    assert outcome.kind is IdentityEqualKind.EQUAL
+    decision = next(
+        decision
+        for decision in outcome.decisions
+        if decision.kind is IdentityDecisionKind.REFERENCE_STATE_BY_CONVENTION
+        and decision.original_reason == "source does not state polymorph"
+    )
+    assert decision.axis == "polymorph"
+    assert decision.assumed_value == "reference state at T"
+    assert decision.original_reason == "source does not state polymorph"
+    assert "same elemental reference-state convention" in decision.basis
+    from simulator.battery.score import _identity_equal_decision_notices
+
+    notices = _identity_equal_decision_notices(
+        outcome.decisions,
+        quantity=Quantity.DELTA_FG,
+        origin="nested-janaf-formation-element",
+    )
+    assert notices
+    assert all(
+        notice.kind is NoticeKind.REFERENCE_PHASE_BY_CONVENTION
+        and notice.reason.startswith("identity-axis-convention:polymorph")
+        for notice in notices
+    )
+    from simulator.battery.score import flagged_strata
+    from simulator.battery.validate import _check_notice
+
+    for index, notice in enumerate(notices):
+        issues = []
+        _check_notice(f"notices[{index}]", notice, issues)
+        assert issues == []
+    assert flagged_strata(notices) == ()
+
+
+def test_unknown_crystal_polymorph_uses_engine_selected_value_with_flag(monkeypatch) -> None:
+    identity = _quartz_alpha_identity()
+    unknown = replace(
+        identity,
+        species=replace(
+            identity.species,
+            polymorph=State.unknown("source does not state polymorph"),
+        ),
+    )
+    selected = replace(
+        unknown,
+        species=replace(
+            unknown.species,
+            polymorph=State.of(Polymorph.ALPHA),
+        ),
+    )
+    outcome = identity_equal(unknown, selected)
+    assert outcome.kind is IdentityEqualKind.EQUAL
+    assert identity_equal(selected, unknown).kind is IdentityEqualKind.IDENTITY_UNKNOWN
+    decision = next(
+        decision
+        for decision in outcome.decisions
+        if decision.kind is IdentityDecisionKind.DEFAULTED
+    )
+    assert decision.axis == "polymorph"
+    assert decision.assumed_value == "alpha"
+    assert decision.original_reason == "source does not state polymorph"
+    assert decision.basis == "engine-selected record at the observation temperature"
+
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_STATED_DEFAULT,
+        _identity_equal_decision_notices,
+        flagged_strata,
+    )
+
+    notices = _identity_equal_decision_notices(
+        outcome.decisions,
+        quantity=Quantity.DELTA_FG,
+        origin="unknown-crystal-polymorph",
+    )
+    assert notices[0].kind is NoticeKind.STATED_DEFAULT
+    assert '"axis":"polymorph"' in notices[0].reason
+    assert '"assumed_value":"alpha"' in notices[0].reason
+    assert FLAGGED_STRATUM_STATED_DEFAULT in flagged_strata(notices)
+
+    original = identity_module._species_equal
+
+    def old_unknown_axis_refusal(left, right, **kwargs):
+        if (
+            identity_module.phase_token(left) is Phase.CR
+            and (
+                left.polymorph is None
+                or left.polymorph.is_unknown
+                or right.polymorph is None
+                or right.polymorph.is_unknown
+            )
+        ):
+            return identity_module.IdentityEqualOutcome(
+                IdentityEqualKind.IDENTITY_UNKNOWN,
+                ("species.polymorph",),
+            )
+        return original(left, right, **kwargs)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            identity_module, "_species_equal", old_unknown_axis_refusal
+        )
+        with pytest.raises(AssertionError):
+            assert identity_equal(unknown, selected).kind is IdentityEqualKind.EQUAL
 
 
 def test_formula_mismatch_precedes_unknown_polymorph() -> None:
@@ -325,7 +480,17 @@ def test_gas_ion_has_not_applicable_polymorph_and_charge_value() -> None:
     assert species.charge is not None
     assert species.charge.is_value
     assert species.charge.value == 1
+    axes = thermochemistry_identity_axes(ident)
+    assert axes is not None and not axes.polymorph_applies
     assert identity_equal(ident, ident).kind is IdentityEqualKind.EQUAL
+    unknown_polymorph = replace(
+        ident,
+        species=replace(
+            species,
+            polymorph=State.unknown("source has no crystal polymorph axis"),
+        ),
+    )
+    assert identity_equal(unknown_polymorph, unknown_polymorph).kind is IdentityEqualKind.EQUAL
 
 
 def test_no_qualifier_table_stays_unknown() -> None:

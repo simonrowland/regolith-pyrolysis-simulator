@@ -53,6 +53,7 @@ from simulator.supervised_process_pool import (
 from simulator.battery.source_declarations import (
     HASHIMOTO_RESIDUE_PREDICTOR,
     SOSSI_RESIDUE_PREDICTOR,
+    SOURCE_DECLARATIONS,
     declared_residue_predictor as _declared_residue_predictor,
     source_rule_enabled as _source_rule_enabled,
 )
@@ -112,6 +113,9 @@ from simulator.battery.enums import (
 )
 from simulator.battery.identity import (
     Identity,
+    IdentityEqualDecision,
+    IdentityDecisionKind,
+    IdentityStandardPressureDefault,
     SweepIdentity,
     ValenceBasis,
     WallIdentity,
@@ -128,6 +132,8 @@ from simulator.battery.identity import (
     melt_activity_log10_pressure_bound,
     profile_for,
     quantity_token,
+    thermochemistry_identity_axes,
+    thermochemistry_prediction_identity,
     _STANDARD_PRESSURE_AMBIGUITY_RELATION,
 )
 from simulator.battery.source_oxygen import (
@@ -195,6 +201,7 @@ from simulator.battery.migrate import (
     _REFERENCE_CHANGES_INSIDE_SERIES,
     _STANDARD_PRESSURE_UNPRINTED_REASON,
     _standard_pressure_ambiguity_uncertainty,
+    _printed_gas_entropy_pressure,
     phase_for_sample_form,
     source_filter_tokens,
     to_plain,
@@ -417,7 +424,10 @@ def _pressure_independent_comparison(
 
 
 def _score_identity_equal(
-    left: Identity, right: Identity
+    left: Identity,
+    right: Identity,
+    *,
+    standard_pressure_default: IdentityStandardPressureDefault | None = None,
 ) -> IdentityEqualOutcome:
     left_quantity = quantity_token(left)
     right_quantity = quantity_token(right)
@@ -443,7 +453,108 @@ def _score_identity_equal(
                 IdentityEqualKind.IDENTITY_MISMATCH, ("temperature_K",)
             )
         return IdentityEqualOutcome(IdentityEqualKind.EQUAL)
+    if standard_pressure_default is not None:
+        right = thermochemistry_prediction_identity(
+            right, standard_pressure_default
+        )
     return identity_equal(left, right)
+
+
+def _thermochemistry_source_pressure_default(
+    observation: Observation,
+) -> IdentityStandardPressureDefault | None:
+    identity = observation.identity
+    if not isinstance(identity, Identity):
+        return None
+    axes = thermochemistry_identity_axes(identity)
+    if axes is None or not axes.standard_pressure_applies:
+        return None
+    state = identity.standard_pressure_Pa
+    if state is not None and not state.is_unknown:
+        return None
+    source_id = observation.source_id or ""
+    if (
+        quantity_token(identity) is Quantity.S
+        and identity.species is not None
+        and phase_token(identity.species) is Phase.G
+    ):
+        gas_entropy_pressure = _printed_gas_entropy_pressure(
+            source_id, State.of(Phase.G), Quantity.S
+        )
+        if gas_entropy_pressure is not None and gas_entropy_pressure.is_value:
+            return IdentityStandardPressureDefault(
+                pressure_Pa=gas_entropy_pressure.value,
+                basis=f"{source_id} gas-entropy convention",
+                detail=gas_entropy_pressure.reason
+                or "source's gas-entropy standard pressure",
+            )
+    declaration = SOURCE_DECLARATIONS.get(source_id, {}).get(
+        "compilation_formation_pressure"
+    )
+    if declaration is not None and isinstance(declaration.value, Decimal):
+        return IdentityStandardPressureDefault(
+            pressure_Pa=declaration.value,
+            basis=f"{source_id} thermochemistry convention",
+            detail=str(declaration.reason),
+        )
+    family = SOURCE_DECLARATIONS.get(source_id, {}).get("compilation_family")
+    if family is not None and family.value == "janaf":
+        return IdentityStandardPressureDefault(
+            pressure_Pa=PA_PER_BAR_DEC,
+            basis="JANAF 0.1 MPa standard pressure",
+            detail="0.1 MPa equals 1 bar (100000 Pa)",
+        )
+    return IdentityStandardPressureDefault(
+        pressure_Pa=PA_PER_BAR_DEC,
+        basis="IUPAC_1982_1_bar",
+        detail=(
+            f"source {source_id or '(unknown source)'} has no stated pressure "
+            "basis; 1 bar is the IUPAC standard pressure since 1982"
+        ),
+    )
+
+
+def _identity_equal_decision_notices(
+    decisions: Sequence[IdentityEqualDecision],
+    *,
+    quantity: Quantity | None,
+    origin: str,
+) -> tuple[Notice, ...]:
+    if quantity is None:
+        return ()
+    notices: list[Notice] = []
+    for decision in decisions:
+        if decision.kind is IdentityDecisionKind.DEFAULTED:
+            notices.append(
+                Notice(
+                    kind=NoticeKind.STATED_DEFAULT,
+                    affected_quantities=(quantity,),
+                    reason="d-460 stated default: "
+                    + json.dumps(
+                        {
+                            "axis": decision.axis,
+                            "assumed_value": decision.assumed_value,
+                            "original_reason": decision.original_reason,
+                            "basis": decision.basis,
+                        },
+                        sort_keys=True,
+                        separators=(",", ":"),
+                    ),
+                    origin=origin,
+                )
+            )
+        elif decision.kind is IdentityDecisionKind.REFERENCE_STATE_BY_CONVENTION:
+            notices.append(
+                Notice(
+                    kind=NoticeKind.REFERENCE_PHASE_BY_CONVENTION,
+                    affected_quantities=(quantity,),
+                    reason=f"identity-axis-convention:{decision.axis}; {decision.detail}",
+                    origin=origin,
+                    authority=Authority.CONVENTION,
+                    certification=decision.basis,
+                )
+            )
+    return tuple(notices)
 
 
 TWO_PHASE_BULK_COMPOSITION_STATUS = "two_phase_bulk_composition_not_liquid_composition"
@@ -643,6 +754,7 @@ FLAGGED_STRATUM_APPROXIMATE_VALUE = "approximate-printed-value"
 FLAGGED_STRATUM_APPROXIMATE_PRESSURE = "approximate-pressure"
 FLAGGED_STRATUM_REACTIVE_CELL_NOT_MODELLED = "reactive-cell-not-modelled"
 FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED = "liquidus-position-contested"
+FLAGGED_STRATUM_STATED_DEFAULT = "stated-default"
 FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE = "stated-default-condensed-phase"
 FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND = "out_of_certified_band"
 FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN = "out_of_gamma_domain"
@@ -2719,6 +2831,8 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_REACTIVE_CELL_NOT_MODELLED)
     if NoticeKind.LIQUIDUS_POSITION_CONTESTED.value in kinds:
         strata.append(FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED)
+    if NoticeKind.STATED_DEFAULT.value in kinds:
+        strata.append(FLAGGED_STRATUM_STATED_DEFAULT)
     if NoticeKind.STATED_DEFAULT_CONDENSED_PHASE.value in kinds:
         strata.append(FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE)
     if NoticeKind.OUT_OF_CERTIFIED_BAND.value in kinds:
@@ -10226,6 +10340,8 @@ def _comparison_identity(
     identity: Identity,
     reference: Observation,
     prediction: EnginePrediction,
+    *,
+    selected_engine_identity: bool = False,
 ) -> Identity:
     """Comparison identity with conditions used by the numeric prediction.
 
@@ -10262,6 +10378,11 @@ def _comparison_identity(
             for notice in prediction.notices
         )
     )
+    selected_thermo_polymorph = (
+        _selected_thermochemistry_polymorph(identity, reference, prediction)
+        if selected_engine_identity
+        else None
+    )
     comparison_activity = (
         quantity_token(identity) in MELT_ACTIVITY_QUANTITIES
         and comparison_method_cell_constant_cancels(reference.provenance)
@@ -10278,6 +10399,7 @@ def _comparison_identity(
         and knudsen_total_pressure is None
         and melt_identity is identity
         and not fusion_polymorph_flag
+        and selected_thermo_polymorph is None
     ):
         return identity
     updates: dict[str, State] = {}
@@ -10309,6 +10431,14 @@ def _comparison_identity(
             updates["species"] = replace(
                 identity.species, polymorph=State.of(solid_polymorph)
             )
+    if selected_thermo_polymorph is not None:
+        selected_polymorph, selection_basis = selected_thermo_polymorph
+        updates["species"] = replace(
+            identity.species,
+            polymorph=replace(
+                State.of(selected_polymorph), reason=selection_basis
+            ),
+        )
     if identity.composition is None or not identity.composition.is_value:
         point, _notice = _printed_point_composition(reference)
         if point is not None:
@@ -10336,6 +10466,115 @@ def _comparison_identity(
     if not updates:
         return identity
     return replace(identity, **updates)
+
+
+def _selected_thermochemistry_polymorph(
+    identity: Identity,
+    reference: Observation,
+    prediction: EnginePrediction,
+) -> tuple[Polymorph, str] | None:
+    """Read the engine-selected crystal record at T from its call evidence.
+
+    When an engine has multiple crystal records, its call evidence identifies
+    the stable record it actually used; comparison does not independently
+    choose a source-side allotrope.
+    """
+
+    if identity.species is None:
+        return None
+    evidence = prediction.execution.call_evidence or ""
+    from simulator.battery.polymorph_dictionary import (
+        coerce_polymorph_token,
+        resolve_printed_label_polymorph,
+    )
+
+    if evidence.startswith("pure-phase:"):
+        _prefix, engine_token, symbol, *_rest = evidence.split(":")
+        try:
+            engine = Engine(engine_token)
+        except ValueError:
+            return None
+        from simulator.battery.compilation_tier import _pure_phase_rows
+
+        rows = _pure_phase_rows(engine)
+        if rows is None:
+            return None
+        selected = next((row for row in rows if row[0] == symbol), None)
+        if selected is None:
+            return None
+        basis = (
+            f"{engine.value} selected pure-phase record {symbol} at T; "
+            f"call_evidence={evidence}"
+        )
+        if selected[2] is None:
+            return Polymorph.CRYSTALLINE, basis
+        try:
+            return coerce_polymorph_token(selected[2]), basis
+        except ValueError:
+            return None
+    if evidence.startswith("nasa-cea-9:"):
+        parts = evidence.split(":")
+        if len(parts) < 3 or parts[1] == "pure-psat":
+            return None
+        from simulator.battery.compilation_tier import (
+            _nasa_cea_9_record_for_species,
+            _nasa_cea_9_record_index,
+        )
+
+        if parts[1] == "formation":
+            temperature = identity.temperature_K
+            if (
+                temperature is None
+                or not temperature.is_value
+                or temperature.value is None
+            ):
+                return None
+            locator = reference.locator
+            source_table_id = (
+                locator.table
+                if locator is not None
+                and _source_rule_enabled(reference.source_id, "nasa_cea_table_id")
+                else None
+            )
+            resolution = _nasa_cea_9_record_for_species(
+                identity.species,
+                as_decimal(temperature.value),
+                source_table_id=source_table_id,
+            )
+            record = resolution.record
+        else:
+            record = _nasa_cea_9_record_index()[1].get(parts[1])
+        if record is None:
+            return None
+        phase = str(record.get("phase") or "").strip().casefold()
+        label = str(record.get("name_as_published") or "")
+        selected = resolve_printed_label_polymorph(label) or (
+            Polymorph.CRYSTALLINE if phase == "cr" else None
+        )
+        if selected is None:
+            return None
+        record_id = str(record.get("record_id") or parts[1])
+        return selected, (
+            f"NASA CEA record {record_id} selected at T by the engine; "
+            f"call_evidence={evidence}"
+        )
+    if evidence.startswith("ellingham:"):
+        parts = evidence.split(":")
+        if len(parts) < 4:
+            return None
+        from simulator.battery.compilation_tier import _product_phase
+
+        phase, polymorph = _product_phase(parts[2])
+        if phase is not Phase.CR:
+            return None
+        basis = f"Ellingham product {parts[2]} selected at T; call_evidence={evidence}"
+        if polymorph is None:
+            return Polymorph.CRYSTALLINE, basis
+        try:
+            return coerce_polymorph_token(polymorph), basis
+        except ValueError:
+            return None
+    return None
 
 
 def _selected_shared_ladder_oxygen(
@@ -19625,6 +19864,9 @@ def _compile_residual_with_lineage(
         table_diagnostics=condensed_frame_diagnostics,
     )
     source_reference = reference
+    thermo_standard_pressure_default = _thermochemistry_source_pressure_default(
+        source_reference
+    )
     sample_phase_detail = (
         melt_activity_sample_phase_refusal(reference.identity)
         if isinstance(reference.identity, Identity)
@@ -20349,12 +20591,38 @@ def _compile_residual_with_lineage(
         ):
             predictor_kwargs["phase_siblings"] = phase_siblings
             predictor_kwargs["phase_sibling_refusal"] = phase_sibling_refusal
+        prediction_reference = _melt_prediction_reference(
+            implied_alpha_reference or reference
+        )
+        if isinstance(prediction_reference.identity, Identity):
+            prediction_identity = thermochemistry_prediction_identity(
+                prediction_reference.identity,
+                thermo_standard_pressure_default,
+            )
+            if prediction_identity is not prediction_reference.identity:
+                prediction_reference = replace(
+                    prediction_reference, identity=prediction_identity
+                )
         prediction = predictor(
             engine,
-            _melt_prediction_reference(implied_alpha_reference or reference),
+            prediction_reference,
             **predictor_kwargs,
         )
 
+    if isinstance(reference.identity, Identity):
+        thermo_axes = thermochemistry_identity_axes(reference.identity)
+        if thermo_axes is not None and not thermo_axes.standard_pressure_applies:
+            # The engine adapters require a numeric pressure for some calls,
+            # but their 1 bar call parameter has no physical identity effect
+            # for ideal-gas Cp/H-H298 or condensed thermochemistry.
+            prediction = replace(
+                prediction,
+                notices=tuple(
+                    notice
+                    for notice in prediction.notices
+                    if not notice.reason.startswith("standard-pressure-assumed:")
+                ),
+            )
     notices = union_notices(notices, prediction.notices)
     identity_composition = (
         reference.identity.composition
@@ -20669,7 +20937,10 @@ def _compile_residual_with_lineage(
             compared_reference, reference, prediction
         )
         compared_candidate = _comparison_identity(
-            compared_candidate, reference, prediction
+            compared_candidate,
+            reference,
+            prediction,
+            selected_engine_identity=True,
         )
         if (
             point_composition_notice is not None
@@ -20711,7 +20982,11 @@ def _compile_residual_with_lineage(
             allow_unknown_species_polymorph=True,
         )
     else:
-        equal = _score_identity_equal(compared_reference, compared_candidate)
+        equal = _score_identity_equal(
+            compared_reference,
+            compared_candidate,
+            standard_pressure_default=thermo_standard_pressure_default,
+        )
     if equal.kind is not IdentityEqualKind.EQUAL:
         reason = (
             RefusalReason.IDENTITY_MISMATCH
@@ -20729,6 +21004,15 @@ def _compile_residual_with_lineage(
             source_relation=source_relation,
             exclusions=("identity_equal",),
         )
+
+    notices = union_notices(
+        notices,
+        _identity_equal_decision_notices(
+            equal.decisions,
+            quantity=quantity,
+            origin=reference.observation_id,
+        ),
+    )
 
     if (
         quantity is Quantity.VALENCE_RATIO
