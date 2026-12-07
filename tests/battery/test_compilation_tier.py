@@ -7532,6 +7532,92 @@ def test_unknown_crystal_uses_the_nasa_record_selected_by_the_engine() -> None:
     assert "NASA CEA record NG-1560" in decision.basis
 
 
+def test_compiled_selected_crystal_polymorph_persists_and_validates() -> None:
+    from simulator.battery.enums import QUANTITY_UNITS
+    from simulator.battery.records import DecisionBand, Execution
+    from simulator.battery.validate import _validate_residual_with_indexes
+
+    source_identity = F.oxide_identity(
+        "KAlO2",
+        Phase.CR,
+        T_K=Decimal("350"),
+        per=PerBasis.MOL_SPECIES,
+        metal_formula="K",
+    )
+    unknown = replace(
+        _pure_standard_identity(source_identity, Quantity.CP),
+        species=replace(
+            source_identity.species,
+            polymorph=State.unknown("source does not state polymorph"),
+        ),
+    )
+    reference = F.observation(
+        "kalo2-cp-unknown-polymorph-validation",
+        "exp-1",
+        unknown,
+        Decimal("100"),
+        evidence=EvidenceClass.COMPILATION_ASSESSED,
+        source_id="nist-janaf-4th",
+    )
+    context = _context(reference)
+    prediction = EnginePrediction(
+        engine=Engine.NASA_CEA_9,
+        channel="nasa_cea_9",
+        execution=Execution(
+            state=ExecutionState.PRODUCED,
+            call_evidence="nasa-cea-9:NG-1560:cp:T=350",
+        ),
+        value=Decimal("100"),
+        unit=QUANTITY_UNITS[Quantity.CP],
+        authority=Authority.CERTIFIED,
+        coefficient_sources=("nasa-cea-thermo",),
+        lineage_complete=True,
+        identity=unknown,
+    )
+
+    for band, expected_status in (
+        (
+            DecisionBand(
+                Decimal("1"),
+                QUANTITY_UNITS[Quantity.CP],
+                "candidate-polymorph-validation",
+            ),
+            ResidualStatus.MATCH,
+        ),
+        (None, ResidualStatus.NO_BAND),
+    ):
+        residual, candidate = compile_residual(
+            reference,
+            Engine.NASA_CEA_9,
+            context=context,
+            comparison_ids=set(),
+            prediction=prediction,
+            derived_band=band,
+        )
+        assert residual.status is expected_status
+        assert residual.candidate is not None
+        assert candidate is not None
+        assert candidate.observation_id == residual.candidate
+        assert candidate.identity.species is not None
+        assert candidate.identity.species.polymorph.is_value
+        assert candidate.identity.species.polymorph.value is Polymorph.II
+        assert (
+            "NASA CEA record NG-1560"
+            in candidate.identity.species.polymorph.reason
+        )
+
+        observations = {**context.observations, candidate.observation_id: candidate}
+        issues = _validate_residual_with_indexes(
+            residual,
+            observations,
+            context.experiments,
+            context.works,
+        )
+        assert not any(
+            issue.reason is RefusalReason.IDENTITY_UNKNOWN for issue in issues
+        )
+
+
 def test_mutation_restoring_unknown_pressure_refusal_breaks_gas_cp_pin(monkeypatch) -> None:
     from simulator.battery import identity as identity_module
 
