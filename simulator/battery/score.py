@@ -130,7 +130,7 @@ from simulator.battery.identity import (
     quantity_token,
     _STANDARD_PRESSURE_AMBIGUITY_RELATION,
 )
-from simulator.battery.stated_defaults import identity_with_stated_phase_default
+from simulator.battery.phase_resolution import identity_with_phase_decision
 from simulator.battery.source_oxygen import (
     CO_MEASURED_CONSISTENCY_ORIGIN,
     SourceOxygenCondition,
@@ -10267,10 +10267,10 @@ def _comparison_identity(
             for notice in prediction.notices
         )
     )
-    phase_default_identity = identity_with_stated_phase_default(
-        identity, prediction.notices
+    phase_decision_identity = identity_with_phase_decision(
+        identity, prediction.identity, prediction.notices
     )
-    phase_defaulted = phase_default_identity is not identity
+    phase_decision_applied = phase_decision_identity is not identity
     comparison_activity = (
         quantity_token(identity) in MELT_ACTIVITY_QUANTITIES
         and comparison_method_cell_constant_cancels(reference.provenance)
@@ -10287,14 +10287,14 @@ def _comparison_identity(
         and knudsen_total_pressure is None
         and melt_identity is identity
         and not fusion_polymorph_flag
-        and not phase_defaulted
+        and not phase_decision_applied
     ):
         return identity
     updates: dict[str, State] = {}
-    if phase_defaulted and phase_default_identity is not None:
-        # _resolve_symbol owns the assumption; the candidate carries this
-        # typed phase and the source comparison uses the same resolved copy.
-        updates["species"] = phase_default_identity.species
+    if phase_decision_applied and phase_decision_identity is not None:
+        # _resolve_symbol owns the phase choice; the candidate carries the
+        # typed State and the source comparison uses that same phase.
+        updates["species"] = phase_decision_identity.species
     if melt_identity is not identity:
         updates["species"] = melt_identity.species
     if redox and isinstance(prediction.identity, Identity):
@@ -18284,7 +18284,9 @@ def candidate_observation(
     prediction: EnginePrediction,
 ) -> Observation:
     identity = prediction.identity or reference.identity
-    identity = identity_with_stated_phase_default(identity, prediction.notices)
+    identity = identity_with_phase_decision(
+        identity, prediction.identity, prediction.notices
+    )
     if prediction.value is None:
         value = Value(
             kind=ValueKind.UNAVAILABLE,

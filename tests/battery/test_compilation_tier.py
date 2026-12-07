@@ -9760,7 +9760,9 @@ def test_t2074_printed_transition_phase_precedes_engine_default() -> None:
 
 def test_t2074_source_bound_phase_survives_stored_residual_validation() -> None:
     from simulator.battery.compilation_tier import _prediction_from_attempt
+    from simulator.battery.migrate import observation_from_plain, to_plain
     from simulator.battery.score import compile_residual
+    from simulator.battery.records import Locator
     from simulator.battery.validate import validate_residual
 
     transition_reason = (
@@ -9782,6 +9784,10 @@ def test_t2074_source_bound_phase_survives_stored_residual_validation() -> None:
         Decimal("25"),
         source_id="nist-janaf-4th",
     )
+    observation = replace(
+        observation,
+        locator=Locator(table="Al-003", record="Al-003"),
+    )
     attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
     assert attempt.value is not None
 
@@ -9796,8 +9802,14 @@ def test_t2074_source_bound_phase_survives_stored_residual_validation() -> None:
     )
     assert residual.numeric is not None
     assert candidate is not None and candidate.identity is not None
+    candidate = observation_from_plain(to_plain(candidate))
+    assert candidate.identity is not None
     assert candidate.identity.species is not None
-    assert candidate.identity.species.phase == State.of(Phase.L)
+    phase_state = candidate.identity.species.phase
+    assert phase_state.is_value and phase_state.value is Phase.L
+    assert phase_state.reason is not None
+    assert phase_state.reason.startswith("source-phase-window:")
+    assert "locator=Al-003/Al-003" in phase_state.reason
     assert not any(
         notice.kind is NoticeKind.STATED_DEFAULT
         for notice in residual.notices

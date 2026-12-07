@@ -79,6 +79,7 @@ from simulator.battery.polymorph_dictionary import (
     canonical_element_allotrope,
     unrecognised_polymorph_spelling,
 )
+from simulator.battery.phase_resolution import SOURCE_PHASE_BINDING_PREFIX
 from simulator.battery.records import (
     DecisionBand,
     Notice,
@@ -102,6 +103,7 @@ from simulator.chemistry.ellingham_thermo import (
     ellingham_segment_for_temperature,
 )
 from simulator.physical_constants import PA_PER_BAR
+from simulator.state_types import StateTag
 
 # ``-> [coeff ]Formula(token)``. Coeff defaults to 1 (``TiO2(rutile,s)``).
 _PRODUCT_RE = re.compile(
@@ -516,6 +518,7 @@ class ThermoAttempt:
     call_evidence: str
     coefficient_sources: tuple[str, ...] | None = None
     exclusion: ResidualExclusion | None = None
+    _phase_resolution: _ThermoPhaseResolution | None = None
 
 
 @dataclass(frozen=True)
@@ -2804,6 +2807,7 @@ def _nasa_cea_9_attempt(
             extrapolated=outside,
             resolutions=(resolution,),
         )
+        attempt = replace(attempt, _phase_resolution=phase_resolution)
         phase_notice = _phase_default_notice(
             phase_resolution, quantity, origin=origin
         )
@@ -3032,6 +3036,7 @@ def _nasa_cea_9_attempt(
             extrapolated=extrapolated,
             resolutions=resolutions,
         )
+        attempt = replace(attempt, _phase_resolution=phase_resolution)
         phase_notice = _phase_default_notice(
             phase_resolution, quantity, origin=origin
         )
@@ -3462,6 +3467,7 @@ def _ellingham_attempt(
         refusal_reason=None,
         refusal_detail={},
         call_evidence=call,
+        _phase_resolution=phase_resolution,
     )
 
 
@@ -3554,7 +3560,7 @@ def _source_phase_window(
     origin: str,
     source_table_id: str | None,
     temperature_K: Decimal | None,
-) -> Phase | None:
+) -> tuple[Phase, str] | None:
     species = identity.species
     if species is not None and isinstance(species.phase, State) and species.phase.is_unknown:
         reason = species.phase.reason or ""
@@ -3574,9 +3580,15 @@ def _source_phase_window(
                     "solid": Phase.CR,
                 }.get(label)
                 if phase is not None:
-                    return phase
+                    return phase, (
+                        f"printed transition at {boundary} K selects {phase.value}; "
+                        f"source_reason={reason}"
+                    )
             elif "glass" in reason.casefold():
-                return Phase.GLASS
+                return Phase.GLASS, (
+                    f"printed transition at {boundary} K selects glass; "
+                    f"source_reason={reason}"
+                )
     table_id = source_table_id
     if table_id is None:
         match = (
@@ -3597,7 +3609,7 @@ def _source_phase_window(
         if not isinstance(entry, Mapping) or entry.get("table_id") != table_id:
             continue
         phase_text = str(entry.get("phase") or "").strip().casefold()
-        return {
+        phase = {
             "g": Phase.G,
             "gas": Phase.G,
             "l": Phase.L,
@@ -3606,6 +3618,11 @@ def _source_phase_window(
             "s": Phase.CR,
             "glass": Phase.GLASS,
         }.get(phase_text)
+        if phase is not None:
+            return phase, (
+                f"JANAF manifest phase window; table={table_id}; "
+                f"phase={phase.value}; T={temperature_K} K"
+            )
     return None
 
 
@@ -3623,24 +3640,49 @@ def _resolve_symbol(
         if temperature is not None:
             temperature_K = as_decimal(temperature)
     phase = phase_token(identity.species) if identity.species is not None else None
+    source_basis: str | None = None
+    source_reason = "source phase is unresolved"
     if phase is None:
-        phase = _source_phase_window(
+        source_window = _source_phase_window(
             identity,
             origin=origin,
             source_table_id=source_table_id,
             temperature_K=temperature_K,
         )
-        if phase is not None:
+        if source_window is not None:
+            phase, source_basis = source_window
+            if (
+                identity.species is not None
+                and isinstance(identity.species.phase, State)
+                and identity.species.phase.is_unknown
+            ):
+                source_reason = identity.species.phase.reason
             if engine in {Engine.THERMOENGINE, Engine.MAGEMIN} and phase is not Phase.CR:
                 return _ThermoPhaseResolution(
-                    phase, False, "pure-phase-is-crystal-only"
+                    phase,
+                    False,
+                    "pure-phase-is-crystal-only",
+                    basis=source_basis,
+                    original_reason=source_reason,
                 )
             if engine not in {Engine.THERMOENGINE, Engine.MAGEMIN}:
-                return _ThermoPhaseResolution(phase, False, "source-phase-window")
+                return _ThermoPhaseResolution(
+                    phase,
+                    False,
+                    "source-phase-window",
+                    basis=source_basis,
+                    original_reason=source_reason,
+                )
     if phase is not None and engine in {Engine.THERMOENGINE, Engine.MAGEMIN} and phase is not Phase.CR:
         return _ThermoPhaseResolution(phase, False, "pure-phase-is-crystal-only")
     if phase is not None and engine not in {Engine.THERMOENGINE, Engine.MAGEMIN}:
-        return _ThermoPhaseResolution(phase, False, "")
+        return _ThermoPhaseResolution(
+            phase,
+            False,
+            "source-phase-window" if source_basis is not None else "",
+            basis=source_basis,
+            original_reason=source_reason if source_basis is not None else None,
+        )
     if phase is None and alternatives:
         usable = tuple(item for item in alternatives if item.stable_value is not None)
         if usable:
@@ -3819,7 +3861,14 @@ def _resolve_symbol(
     else:
         matched = []
     if len(matched) == 1:
-        return _ThermoPhaseResolution(phase, False, "", matched[0])
+        return _ThermoPhaseResolution(
+            phase,
+            False,
+            "source-phase-window" if source_basis is not None else "",
+            matched[0],
+            basis=source_basis,
+            original_reason=source_reason if source_basis is not None else None,
+        )
     if not matched:
         return _ThermoPhaseResolution(
             phase, False, "pure-phase-polymorph-unresolved"
@@ -4383,6 +4432,7 @@ def _pure_phase_attempt(
         refusal_reason=None,
         refusal_detail={},
         call_evidence=call_evidence,
+        _phase_resolution=resolution,
     )
 
 
@@ -5209,13 +5259,19 @@ def _vaporock_gas_attempt(
             species_name=species_name,
             call_evidence=call_evidence,
         )
+        if attempt.value is None:
+            return attempt
         phase_notice = _phase_default_notice(
             phase_resolution, quantity, origin=origin
         )
-        return (
-            attempt
-            if phase_notice is None or attempt.value is None
-            else replace(attempt, notices=attempt.notices + (phase_notice,))
+        return replace(
+            attempt,
+            notices=(
+                attempt.notices
+                if phase_notice is None
+                else attempt.notices + (phase_notice,)
+            ),
+            _phase_resolution=phase_resolution,
         )
     if len(matching_rows) != 1:
         return _refuse(
@@ -5345,6 +5401,7 @@ def _vaporock_gas_attempt(
         refusal_reason=None,
         refusal_detail={},
         call_evidence=evidence,
+        _phase_resolution=phase_resolution,
     )
 
 
@@ -6528,6 +6585,36 @@ def _prediction_from_attempt(engine: Engine, observation: Observation, attempt: 
     else:
         state = ExecutionState.NOT_PROBED
     identity = observation.identity if isinstance(observation.identity, Identity) else None
+    resolution = attempt._phase_resolution
+    if (
+        identity is not None
+        and identity.species is not None
+        and phase_token(identity.species) is None
+        and resolution is not None
+        and resolution.phase is not None
+    ):
+        source_table = getattr(observation.locator, "table", None)
+        source_record = getattr(observation.locator, "record", None)
+        locator = "/".join(
+            str(value)
+            for value in (source_table, source_record)
+            if value is not None
+        ) or "unspecified"
+        basis = resolution.basis or resolution.reason
+        phase_state = State.of(resolution.phase)
+        if not resolution.defaulted:
+            reason = (
+                f"{SOURCE_PHASE_BINDING_PREFIX} phase={resolution.phase.value}; "
+                f"basis={basis}; source_id={observation.source_id or 'unspecified'}; "
+                f"locator={locator}; origin={observation.observation_id}"
+            )
+            phase_state = State(
+                StateTag.VALUE, value=resolution.phase, reason=reason
+            )
+        identity = replace(
+            identity,
+            species=replace(identity.species, phase=phase_state),
+        )
     return EnginePrediction(
         engine=engine,
         channel=ENGINE_CHANNELS[engine],
