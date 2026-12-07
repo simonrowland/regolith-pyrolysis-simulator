@@ -443,6 +443,12 @@ def resolve_row_fo2(
             ),
             None,
         )
+        vacuum_notice_prefix = (
+            "stated_default_fo2: defaulted_fields=fO2_Pa; "
+            "original_reason=printed total-pressure ceiling used as "
+            "the fO2 call point; the ceiling is a bound, not a "
+            "measurement of pO2; authority=extrapolated; "
+        )
         if log is not None and vacuum_ceiling_pa is not None:
             po2_bar = vacuum_ceiling_pa / BAR_PA_DECIMAL
             return ResolvedFo2(
@@ -452,11 +458,7 @@ def resolve_row_fo2(
                 False,
                 po2_bar=float(po2_bar),
                 notice=(
-                    "stated_default_fo2: defaulted_fields=fO2_Pa; "
-                    "original_reason=printed total-pressure ceiling used as "
-                    "the fO2 call point; the ceiling is a bound, not a "
-                    "measurement of pO2; authority=extrapolated; "
-                    f"default=printed total-pressure ceiling="
+                    f"{vacuum_notice_prefix}default=printed total-pressure ceiling="
                     f"{vacuum_ceiling_pa} Pa; pO2={vacuum_ceiling_pa} Pa"
                 ),
                 defaulted=True,
@@ -468,10 +470,7 @@ def resolve_row_fo2(
                 vacuum_route.route,
                 False,
                 notice=(
-                    "stated_default_fo2: defaulted_fields=fO2_Pa; "
-                    "original_reason=printed total-pressure ceiling used as "
-                    "the fO2 call point; the ceiling is a bound, not a "
-                    "measurement of pO2; authority=extrapolated; "
+                    f"{vacuum_notice_prefix}"
                     f"default={vacuum_route.notice or 'printed vacuum bound'}"
                 ),
                 defaulted=True,
