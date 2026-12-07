@@ -19709,9 +19709,9 @@ def _compile_residual_with_lineage(
         and quantity in PHASE_COMPOSITION_QUANTITIES
         and _printed_total_pressure_bar(identity, reference) is None
     ):
-        from simulator.battery.fo2_ladder import _inoue_sulfur_static_co_pressure
+        from simulator.battery.fo2_ladder import _declared_static_co_pressure
 
-        inoue_sulfur_co_pressure = _inoue_sulfur_static_co_pressure(
+        inoue_sulfur_co_pressure = _declared_static_co_pressure(
             experiment, reference, quantity
         )
         # DP-010: use the source's stated C-CO pressure for Inoue sulfur;

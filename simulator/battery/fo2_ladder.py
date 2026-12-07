@@ -63,6 +63,7 @@ from simulator.battery.records import (
     Value,
     nominal_pressure_pa,
 )
+from simulator.battery.source_declarations import declared_static_co_partial_pressure
 from simulator.state_types import State
 from simulator.source_ids import RYS_SOURCE_ID
 from simulator.battery.waypoints import (
@@ -72,7 +73,7 @@ from simulator.battery.waypoints import (
     oxygen_condition,
 )
 from simulator.oxygen_buffers import log10_fo2_c_co_bar, stated_co_regime_notice
-from simulator.physical_constants import ATM_PA_DECIMAL, PA_PER_BAR
+from simulator.physical_constants import PA_PER_BAR
 
 _TIER1_DIRECT_ROUTES = frozenset({
     "oxygen_partial_pressure_to_log_fO2",
@@ -91,7 +92,7 @@ _BLANK_CARRIER = frozenset({"", "none", "n/a", "na", "absent", "unknown", "null"
 _TEMPERATURE_UNSET = object()
 
 
-def _inoue_sulfur_static_co_pressure(
+def _declared_static_co_pressure(
     experiment: Experiment | None,
     observation: Observation | None,
     quantity: Quantity | None,
@@ -101,13 +102,14 @@ def _inoue_sulfur_static_co_pressure(
         and experiment.method.is_value
         and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
         and observation is not None
-        and observation.source_id
-        == "inoue-suito-1982-na-silicate-sulfur-partitions"
         and quantity is Quantity.EQUILIBRIUM_PHASE_COMPOSITION
     ):
         return None
+    pressure_Pa = declared_static_co_partial_pressure(observation.source_id)
+    if pressure_Pa is None:
+        return None
     return Located(
-        State.of(ATM_PA_DECIMAL),
+        State.of(pressure_Pa),
         locator=Locator(
             page=5,
             published_page=518,
@@ -277,16 +279,16 @@ def resolve_row_fo2(
     else:
         temperature = None
     routes = _oxygen_routes(experiment, bench, observation, oxygen)
-    inoue_sulfur_co_pressure = _inoue_sulfur_static_co_pressure(
+    static_co_pressure = _declared_static_co_pressure(
         experiment, observation, quantity
     )
-    if inoue_sulfur_co_pressure is not None:
+    if static_co_pressure is not None:
         assert experiment is not None
         # The paper says the mixed C-CO/Si-SiO2 potential is C-CO-dominated,
         # with a_C=1 and P_CO=1 atm (published p. 518, PDF p. 5). Put that
         # source condition into the existing oxygen_condition owner at score
         # time; neither the extract nor its observation is changed.
-        locator = inoue_sulfur_co_pressure.locator
+        locator = static_co_pressure.locator
         buffer_experiment = replace(
             experiment,
             fO2_control=FO2Control(
@@ -300,7 +302,7 @@ def resolve_row_fo2(
                         SweepGas(
                             species="CO",
                             flow_sccm=State.unknown("flow is not printed"),
-                            partial_pressure_Pa=inoue_sulfur_co_pressure.state,
+                        partial_pressure_Pa=static_co_pressure.state,
                         )
                     ),
                     locator=locator,
@@ -356,7 +358,7 @@ def resolve_row_fo2(
             if log is not None:
                 route_notice = route.notice
                 if (
-                    inoue_sulfur_co_pressure is not None
+                    static_co_pressure is not None
                     and route.route == "graphite_c_co_buffer"
                 ):
                     source_flag = (

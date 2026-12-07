@@ -6131,6 +6131,8 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
 def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
     from simulator.battery.fo2_ladder import resolve_row_fo2
     from simulator.melt_backend.base import EquilibriumResult
+    from simulator.battery.source_declarations import SOURCE_DECLARATIONS, SourceRule
+    from simulator.source_ids import INOUE_SUITO_SULFUR_SOURCE_ID
 
     temperature = Decimal("1523.15")
     experiment = F.tabulation_experiment(
@@ -6151,7 +6153,7 @@ def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
         experiment.experiment_id,
         identity,
         Decimal("0.5"),
-        source_id="inoue-suito-1982-na-silicate-sulfur-partitions",
+        source_id=INOUE_SUITO_SULFUR_SOURCE_ID,
     )
     resolved = resolve_row_fo2(
         experiment,
@@ -6164,6 +6166,21 @@ def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
     assert resolved.notice is not None
     assert "fo2_mixed_c_co_si_sio2_potential_c_co_dominant" in resolved.notice
     assert "PDF p. 5, right-column paragraph and Eq. 14" in resolved.notice
+    with monkeypatch.context() as source_rule_change:
+        source_rule_change.setitem(
+            SOURCE_DECLARATIONS[INOUE_SUITO_SULFUR_SOURCE_ID],
+            "static_co_partial_pressure_Pa",
+            SourceRule(Decimal("50662.5"), "test pressure override"),
+        )
+        changed_pressure = resolve_row_fo2(
+            experiment,
+            None,
+            reference,
+            quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        )
+        assert changed_pressure is not None
+        assert changed_pressure.route == resolved.route
+        assert changed_pressure.log10_fO2_bar != resolved.log10_fO2_bar
 
     calls: list[dict[str, object]] = []
 
@@ -6233,7 +6250,7 @@ def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
     with monkeypatch.context() as mutation:
         mutation.setattr(
             fo2_ladder,
-            "_inoue_sulfur_static_co_pressure",
+            "_declared_static_co_pressure",
             lambda *_args, **_kwargs: None,
         )
         mutated_residual, _candidate = compile_residual(
