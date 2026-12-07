@@ -117,12 +117,11 @@ SCENARIO_FLUX_LEDGER_PINS = {
         # Stage-3 capture, typed saturation refusal): flux unchanged; the
         # ledger digest moves with the additive unrecovered_metal_phase /
         # source-account fields. Regenerated on studio-3 at b0b70903d.
-        # d137p: both digests are the studio-3 actuals (pins2 log, tree
-        # 9666fc129 plus the de32c69ca runner regen). The runner regen script
-        # does not update these pins. Lunar full runs diverge between the
-        # laptop and studio-3, so these digests are not a laptop re-run.
-        "flux_maps_sha256": "993481553b6d3b40ec02e96b71d2dab6da00fbfcefee6b941ad9317be3351b48",
-        "ledger_sha256": "cda1eea40d9d4db96977292d92cba28ca03885abd17616fd5a573d06d249f394",
+        # fold43: both digests are from the clean C0 car regen at b9a9173185
+        # on Mac-Studio-256-3 (f42diagC2, 2026-12-06). The runner regen
+        # script does not update these pins.
+        "flux_maps_sha256": "d9834c755a604a8b62d459fb3b55c2446810db56b0239ad323630f4231c0e2d8",
+        "ledger_sha256": "df6edd09e684d155329898b708a8ef5aad1fd46f9f71934047899de6a310a7bc",
     },
     "mars_basalt_C2A_12h": {
         # d137p: ledger_sha256 is the studio-3 actual (pins2 log, tree
