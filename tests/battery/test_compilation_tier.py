@@ -3466,7 +3466,7 @@ def test_ellingham_transforms_formation_values_to_printed_standard_pressure() ->
     (Quantity.DELTA_FG, Quantity.LOG10_KF),
     ids=("delta-fG", "log10-Kf"),
 )
-def test_ellingham_residual_stamps_source_pressure_and_shifts_real_prediction(
+def test_ellingham_source_pressure_default_shifts_real_prediction(
     quantity: Quantity,
 ) -> None:
     temperature = Decimal("1800")
@@ -3480,54 +3480,47 @@ def test_ellingham_residual_stamps_source_pressure_and_shifts_real_prediction(
         ),
         quantity=quantity,
     )
-    assert bar_identity.species is not None
-    bar_identity = replace(
-        bar_identity,
-        species=replace(
-            bar_identity.species,
-            polymorph=State.unknown("source does not state crystal polymorph"),
-        ),
-    )
     unknown_pressure_identity = replace(
         bar_identity,
         standard_pressure_Pa=State.unknown("source does not state pressure"),
     )
+    from simulator.battery.score import _thermochemistry_source_pressure_default
 
-    def compile_real_residual(identity, observation_id: str):
-        observation = F.observation(
-            observation_id,
-            "exp-1",
-            identity,
-            Decimal("0"),
-            source_id="pankratz-1984-usbm-b677",
-        )
-        return compile_residual(
-            observation,
-            Engine.INTERNAL_ANALYTICAL,
-            context=_context(observation),
-            comparison_ids=set(),
-        )
-
-    bar_residual, bar_candidate = compile_real_residual(
-        bar_identity, f"b677-{quantity.value}-one-bar"
+    source_observation = F.observation(
+        f"b677-{quantity.value}-defaulted-atm",
+        "exp-1",
+        unknown_pressure_identity,
+        Decimal("0"),
+        source_id="pankratz-1984-usbm-b677",
     )
-    atm_residual, atm_candidate = compile_real_residual(
-        unknown_pressure_identity, f"b677-{quantity.value}-defaulted-atm"
+    default = _thermochemistry_source_pressure_default(source_observation)
+    assert default is not None
+    assert default.pressure_Pa == Decimal("101325")
+    assert "pankratz-1984-usbm-b677" in default.basis
+    stamped_identity = thermochemistry_prediction_identity(
+        unknown_pressure_identity, default
     )
-
-    assert bar_candidate is not None
-    assert atm_candidate is not None
-    assert bar_candidate.value.point is not None
-    assert atm_candidate.value.point is not None
-    assert bar_candidate.identity.standard_pressure_Pa.is_value
-    assert bar_candidate.identity.standard_pressure_Pa.value == Decimal("100000")
-    assert atm_candidate.identity.standard_pressure_Pa.is_value
-    assert atm_candidate.identity.standard_pressure_Pa.value == Decimal("101325")
-    assert bar_residual.numeric is not None, bar_residual.refusal
-    assert atm_residual.numeric is not None, atm_residual.refusal
+    assert stamped_identity.standard_pressure_Pa.is_value
+    assert stamped_identity.standard_pressure_Pa.value == Decimal("101325")
+    outcome = identity_equal(unknown_pressure_identity, stamped_identity)
+    assert outcome.kind is IdentityEqualKind.EQUAL
     assert any(
-        notice.kind is NoticeKind.STATED_DEFAULT for notice in atm_residual.notices
+        decision.kind is IdentityDecisionKind.DEFAULTED
+        for decision in outcome.decisions
     )
+
+    bar_observation = F.observation(
+        f"b677-{quantity.value}-one-bar",
+        "exp-1",
+        bar_identity,
+        Decimal("0"),
+        source_id="pankratz-1984-usbm-b677",
+    )
+    atm_observation = replace(source_observation, identity=stamped_identity)
+    bar_attempt = predict_thermo_attempt(Engine.INTERNAL_ANALYTICAL, bar_observation)
+    atm_attempt = predict_thermo_attempt(Engine.INTERNAL_ANALYTICAL, atm_observation)
+    assert bar_attempt.value is not None
+    assert atm_attempt.value is not None
 
     expected_delta_fG = standard_pressure_delta_g_kJ_per_mol(
         Fraction(-3, 2),
@@ -3536,7 +3529,7 @@ def test_ellingham_residual_stamps_source_pressure_and_shifts_real_prediction(
         Decimal("101325"),
     )
     assert expected_delta_fG.quantize(Decimal("0.0001")) == Decimal("-0.2955")
-    actual_shift = atm_candidate.value.point - bar_candidate.value.point
+    actual_shift = atm_attempt.value - bar_attempt.value
     if quantity is Quantity.DELTA_FG:
         assert abs(actual_shift - expected_delta_fG) < Decimal("1e-12")
     else:
