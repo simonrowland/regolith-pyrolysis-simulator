@@ -50,6 +50,7 @@ from simulator.diagnostic_helpers.binary_pot_battery import (
     _fo2_log_for_request,
     equilibrate_cell,
 )
+from simulator.feedstock_composition import _TOTAL_IRON_AS_FEO_KEYS
 from tests.battery import factories as F
 
 
@@ -227,6 +228,26 @@ def test_vapour_row_without_printed_fo2_commands_borrowed_ladder_fo2(
     assert any(
         notice.reason.startswith("fo2_tier=4;") and "borrowed" in notice.reason
         for notice in prediction.notices
+    )
+
+
+@pytest.mark.parametrize("alias", _TOTAL_IRON_AS_FEO_KEYS)
+def test_total_iron_alias_wt_conversion_preserves_feo_equivalent_weight(alias):
+    from simulator.battery.composition import composition_wt_pct
+
+    identity = _melt(
+        ((alias, "0.2"), ("SiO2", "0.8")),
+        "SiO2",
+        fO2_Pa=None,
+        total_P=Decimal("1e5"),
+    )
+    weights = composition_wt_pct(identity.composition.value)
+
+    # Independent check: w_FeO = 100 * 0.2*M_FeO / (0.2*M_FeO +
+    # 0.8*M_SiO2), using M_FeO=71.844 and M_SiO2=60.083 g/mol.
+    expected_feo_wt = 100.0 * 0.2 * 71.844 / (0.2 * 71.844 + 0.8 * 60.083)
+    assert weights == pytest.approx(
+        {alias: expected_feo_wt, "SiO2": 100.0 - expected_feo_wt}
     )
 
 
