@@ -13,6 +13,7 @@ import pytest
 
 from simulator.battery.enums import (
     AmountBasis,
+    Authority,
     BenchIdentityBasis,
     CellMaterial,
     Engine,
@@ -129,6 +130,21 @@ def _melt(components: tuple[tuple[str, str], ...], species: str, *, fO2_Pa, tota
     return ident
 
 
+def _assert_flagged_ambient_air_default(prediction) -> None:
+    notices = [
+        notice
+        for notice in prediction.notices
+        if notice.origin == "fo2_ladder"
+        and notice.kind is NoticeKind.FALLBACK
+        and "route=ambient_air_default" in notice.reason
+    ]
+    assert len(notices) == 1, prediction.notices
+    notice = notices[0]
+    assert notice.authority is Authority.EXTRAPOLATED
+    assert "original_reason=no printed or admissible fO2 condition" in notice.reason
+    assert "default=ambient air" in notice.reason
+
+
 def _kems_partial(*, cell_material: str | None, fO2_Pa: Decimal | None = None):
     composition = Composition(
         basis="ordered_complete_mole_inventory",
@@ -227,12 +243,7 @@ def test_multivalent_melt_without_printed_fo2_commands_borrowed_ladder_fo2(
     assert prediction.refusal_detail.get("reason") != "missing_fO2"
     # Keep the historical test id. DP-010 now asserts this non-vacuum row's
     # flagged ambient-air default instead of borrowed ladder redox.
-    assert any(
-        notice.kind is NoticeKind.FALLBACK
-        and "route=ambient_air_default" in notice.reason
-        and "default=ambient air at printed total pressure=100000 Pa" in notice.reason
-        for notice in prediction.notices
-    )
+    _assert_flagged_ambient_air_default(prediction)
 
 
 @pytest.mark.parametrize("alias", ["FeOT", "FeO*", "FeO_tot", "FeO_total"])
@@ -254,12 +265,7 @@ def test_iron_alias_without_oxygen_is_a_typed_refusal(alias, monkeypatch) -> Non
     # selects a flagged ambient default instead of refusing.
     # DP-010: these rows have no vacuum/Knudsen evidence, so the prediction
     # asserts the stated, flagged ambient-air default after parsing total iron.
-    assert any(
-        notice.kind is NoticeKind.FALLBACK
-        and "route=ambient_air_default" in notice.reason
-        and "default=ambient air at printed total pressure=100000 Pa" in notice.reason
-        for notice in prediction.notices
-    )
+    _assert_flagged_ambient_air_default(prediction)
 
 
 def test_iron_alias_does_not_hide_an_unparseable_sibling(monkeypatch) -> None:
@@ -292,12 +298,7 @@ def test_zero_iron_does_not_hide_another_multivalent_oxide(monkeypatch) -> None:
     assert seen["mode"] == PO2_COMMANDED
     assert prediction.refusal_detail.get("reason") != "missing_fO2"
     # DP-010: this 1-bar non-vacuum melt uses the flagged ambient-air rung.
-    assert any(
-        notice.kind is NoticeKind.FALLBACK
-        and "route=ambient_air_default" in notice.reason
-        and "default=ambient air at printed total pressure=100000 Pa" in notice.reason
-        for notice in prediction.notices
-    )
+    _assert_flagged_ambient_air_default(prediction)
 
 
 def test_measured_gallium_requires_oxygen_when_the_bulk_is_cmas(monkeypatch) -> None:
@@ -313,12 +314,7 @@ def test_measured_gallium_requires_oxygen_when_the_bulk_is_cmas(monkeypatch) -> 
     assert seen["mode"] == PO2_COMMANDED
     assert prediction.refusal_detail.get("reason") != "missing_fO2"
     # DP-010: this 1-bar non-vacuum bulk uses the flagged ambient-air rung.
-    assert any(
-        notice.kind is NoticeKind.FALLBACK
-        and "route=ambient_air_default" in notice.reason
-        and "default=ambient air at printed total pressure=100000 Pa" in notice.reason
-        for notice in prediction.notices
-    )
+    _assert_flagged_ambient_air_default(prediction)
 
 
 def test_melt_without_a_multivalent_element_omits_oxygen(monkeypatch) -> None:
