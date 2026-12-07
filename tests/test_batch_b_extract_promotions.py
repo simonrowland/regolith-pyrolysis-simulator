@@ -173,14 +173,24 @@ _GAILLARD_TABLE4_H2O_EMPA = (
     ("6/6", "6.80", 2),
 )
 
-# Sample 7/1 prints H2O 0 and no H2O EMPA. The oxide weights are a closed analysis.
-_GAILLARD_RUN7_SAMPLE_1_OXIDES = {
+# Table 5's measured glass analysis for sample 7/1 (PDF p. 19).
+_GAILLARD_RUN7_MEASURED_PHASE_OXIDES = {
     "SiO2": Decimal("70.22"),
     "Al2O3": Decimal("14.93"),
     "FeO": Decimal("3.77"),
     "CaO": Decimal("2.50"),
     "Na2O": Decimal("3.43"),
     "K2O": Decimal("3.18"),
+}
+
+# Table 2's starting glass Ca3 for sample 7/1 (PDF p. 11).
+_GAILLARD_RUN7_STARTING_CHARGE = {
+    "SiO2": Decimal("76.33"),
+    "Al2O3": Decimal("11.92"),
+    "FeOT": Decimal("1.97"),
+    "CaO": Decimal("2.51"),
+    "Na2O": Decimal("2.40"),
+    "K2O": Decimal("2.81"),
 }
 
 
@@ -242,21 +252,31 @@ def test_gaillard_2003_migrates_printed_activity_cells() -> None:
     assert run7_feo.value.point == Decimal("0.017")
     assert run7_fe2o3.identity.composition.is_value
     assert run7_fe2o3.identity.reference_state.is_value
-    # Table 5's printed glass analysis (PDF p. 19) lives in
-    # measured_phase_composition_mass_percent; point_conditions.composition is
-    # the Table 2 starting charge.
+    # Table 5's measured glass analysis (PDF p. 19) lives in
+    # measured_phase_composition_mass_percent; the Table 2 Ca3 charge (PDF p. 11)
+    # supplies the input composition.
     run7_source_point = next(
         item
         for parent_id, item in source_rows
         if parent_id == "gaillard_2003_table4_run7_a_fe2o3"
         and item["sample"] == "7/1"
     )
-    assert (
-        run7_source_point["measured_phase_composition_mass_percent"]["FeO"]
-        == "3.77"
-    )
+    measured_phase = {
+        component: Decimal(value)
+        for component, value in run7_source_point[
+            "measured_phase_composition_mass_percent"
+        ].items()
+    }
+    assert measured_phase == _GAILLARD_RUN7_MEASURED_PHASE_OXIDES
+    starting_charge = {
+        component: Decimal(value)
+        for component, value in run7_source_point["point_conditions"][
+            "composition"
+        ]["state"]["value"]["components"].items()
+    }
+    assert starting_charge == _GAILLARD_RUN7_STARTING_CHARGE
     assert "H2O_EMPA" not in run7_fe2o3.point_conditions
-    dry_oxides = wt_pct_to_mole_fraction(_GAILLARD_RUN7_SAMPLE_1_OXIDES)
+    dry_oxides = wt_pct_to_mole_fraction(_GAILLARD_RUN7_STARTING_CHARGE)
     assert dict(run7_fe2o3.identity.composition.value.components) == dict(
         dry_oxides.components
     )
