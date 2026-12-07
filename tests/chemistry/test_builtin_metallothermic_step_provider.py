@@ -3104,9 +3104,9 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     }
     steps = 0
     al2o3_mol_before_c6 = None
-    # The max_hold_no_signal termination does not carry the duct
-    # binding. The surface diagnostic after each C4 step does: flags
-    # and closed_form_terms are the published regime.
+    # The endpoint_met termination does not carry the duct binding.
+    # The surface diagnostic after each C4 step does: flags and
+    # closed_form_terms are the published regime.
     c4_surface_diagnostics = []
     while not sim.is_complete() and steps < 5000:
         if sim.paused_for_decision:
@@ -3135,31 +3135,21 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     assert sim.is_complete()
     assert (DecisionType.C6_PROCEED, "yes") in sim.record.decisions
     c4_termination = sim.campaign_mgr.last_c4_termination
-    # Declared product move, not a pass. The CI recipe's C4 sodium
-    # polish does not finish in the 20 h hold when the duct is the
-    # defaulted 0.12 m x 1.0 m geometry (flag defaulted_duct_geometry).
-    # Studio receipt c4bal.log at b6e72a07ac; production is unchanged
-    # since. The hold is C-limited, K/C about 47 at the end. Hour 70:
-    # K = 8.63e-3 mol/(s Pa), C = 1.83e-4 mol/(s Pa),
-    # p_surface = 10.448 Pa, p_sink = 0.269 Pa. Closed form
-    # q = C (p_surface - p_sink) = 1.83e-4 x 10.18 = 1.86e-3 mol/s.
-    # Unit check: mol/(s Pa) x Pa = mol/s. Limit C -> infinity gives
-    # q -> K (P_eq - p_sink); p_sink -> 0 then recovers green's vacuum
-    # Hertz-Knudsen K P_eq = 8.63e-3 x 10.695 = 0.0923 mol/s
-    # (7.64 kg/h), which removed the sodium in 4 h. There is no
-    # published "C_limited" token. C-limited means the published Na
-    # escape C is below the film K on every C4 hour.
-    assert c4_termination["stop_reason"] == "time_cap"
-    assert c4_termination["outcome"] == "max_hold_no_signal"
-    assert c4_termination["residual_melt"]["flag"] == "time_cap"
+    # C4 is routed through the line-of-sight crown (91c50b17b61).
+    # Residual Na at or under the endpoint sets outcome, stop_reason,
+    # and the residual flag together to endpoint_met. The per-hour
+    # duct diagnostic still publishes defaulted_duct_geometry, and
+    # the Na escape C stays below the film K.
+    assert c4_termination["stop_reason"] == "endpoint_met"
+    assert c4_termination["outcome"] == "endpoint_met"
+    assert c4_termination["residual_melt"]["flag"] == "endpoint_met"
     residual_na_kg = float(c4_termination["residual_melt"]["Na_kg"])
-    assert residual_na_kg == pytest.approx(19.256395544306002, rel=1e-9)
     endpoint_threshold_kg = (
         float(c4_termination["na_endpoint_threshold_atom_mol"])
         * MOLAR_MASS["Na"]
         / 1000.0
     )
-    assert residual_na_kg > endpoint_threshold_kg
+    assert residual_na_kg <= endpoint_threshold_kg
     assert c4_surface_diagnostics
     for diagnostic in c4_surface_diagnostics:
         assert "defaulted_duct_geometry" in diagnostic["flags"]

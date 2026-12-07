@@ -660,8 +660,9 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
         # n_vapour * (P - sum p) / sum p. When the transport pressure
         # does not exceed the partial sum, that remainder is zero and
         # the residual is this fold12 value. 90a557 obtained
-        # 1.5431667157208458e-06. This tip's receipt is the fold12 value.
-        "lunar_mare_low_ti": 1.4449537492418734e-06,
+        # 1.5431667157208458e-06. f39g at 763d2c60d8 obtained the
+        # carrier-balance residual below. Tolerance stays rel 1e-9.
+        "lunar_mare_low_ti": 1.4449537186588351e-06,
         # r3's melt-to-headspace clamp advances fO2 only for oxygen committed
         # from reservoir.fo2_buffer; the unbacked remainder is held and the
         # resulting subtraction residual is reported by the production resolver.

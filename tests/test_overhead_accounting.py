@@ -2611,26 +2611,71 @@ def _duct_species_state(
 
 
 def test_duct_cro2_known_zero_wall_po2_publishes_crown_zero_limit():
-    """CrO2 at a commanded wall pO2 of 0.0 takes the crown release limit.
+    """A known O2 mol of 0 publishes the crown release limit.
 
-    The cover builder drops the non-positive partial. The walk still
-    reads the commanded 0.0, so the first visit-order stage captures
-    at sys.float_info.min and the hour publishes that zero-limit row.
-    An explicit cover entry of 0.0 Pa is the same known value. Fe has
-    no oxygen wall route, so a known 0.0 does not move its sink.
+    An absent O2 key with a zero setpoint is unknown. The cover
+    builder drops the non-positive partial, the walk stores None,
+    and CrO2 is flagged sink_wall_pO2_unavailable at sink 0. An
+    explicit cover entry of 0.0 Pa without a mol key is the same
+    unknown. Passing committed overhead mol {"O2": 0.0} is a known
+    n == 0: the first visit-order stage captures at
+    sys.float_info.min and the hour publishes that zero-limit row.
+    Fe has no oxygen wall route, so a zero cover does not move its
+    sink.
     """
 
     from simulator.condensation import stage_visit_key
     from simulator.condensation_routing import stage_key_for_stage
+    from simulator.overhead import SINK_WALL_PO2_UNAVAILABLE_DETAIL
 
     sim = _prepare_c3_duct_hour(_c4_crown_simulator())
     sim.melt.pO2_mbar = 0.0
     equilibrium_Pa = 1.0
-    state, cover = _duct_backpressure(
+    absent, cover = _duct_backpressure(
         sim, "CrO2", equilibrium_Pa=equilibrium_Pa,
     )
     assert "O2" not in cover
+    assert absent["status"] == "ok"
+    assert absent["duct_wall_pO2_Pa"] is None
+    assert absent["sink_pressures_Pa"]["CrO2"] == 0.0
+    assert absent["sink_wall_pO2_unavailable"] == [{
+        "species": "CrO2",
+        "chosen_stage_key": "pumped_exhaust",
+        "detail": SINK_WALL_PO2_UNAVAILABLE_DETAIL,
+    }]
+    assert "sink_wall_pO2_unavailable" in absent["flags"]
+    assert absent["crown_wall_pO2_zero_limit"] == []
+    assert "crown_wall_pO2_zero_limit" not in absent["flags"]
+    assert absent["sink_stage_differs_from_designated"] == []
+    absent_flow, _partial, _term, absent_expected = _series_flux_mol_s(
+        sim, "CrO2", 0.0, equilibrium_Pa,
+    )
+    assert absent_expected > 0.0
+    assert absent_flow == pytest.approx(absent_expected, rel=1.0e-12)
+
+    explicit = _duct_species_state(
+        sim,
+        {"CrO2": 1.0e-3},
+        {"CrO2": equilibrium_Pa},
+        cover={**cover, "O2": 0.0},
+    )
+    assert explicit["duct_wall_pO2_Pa"] is None
+    assert explicit["sink_pressures_Pa"]["CrO2"] == 0.0
+    assert explicit["sink_wall_pO2_unavailable"] == [{
+        "species": "CrO2",
+        "chosen_stage_key": "pumped_exhaust",
+        "detail": SINK_WALL_PO2_UNAVAILABLE_DETAIL,
+    }]
+    assert explicit["crown_wall_pO2_zero_limit"] == []
+
+    state, _known_cover = _duct_backpressure(
+        sim,
+        "CrO2",
+        equilibrium_Pa=equilibrium_Pa,
+        committed_overhead_mol={"O2": 0.0},
+    )
     assert state["status"] == "ok"
+    assert state["duct_wall_pO2_Pa"] == 0.0
     assert state["sink_pressures_Pa"]["CrO2"] == sys.float_info.min
     ordered = sorted(sim.train.active_stages, key=stage_visit_key)
     keys = [
@@ -2658,15 +2703,6 @@ def test_duct_cro2_known_zero_wall_po2_publishes_crown_zero_limit():
     )
     assert expected > 0.0
     assert flow == pytest.approx(expected, rel=1.0e-12)
-
-    explicit = _duct_species_state(
-        sim,
-        {"CrO2": 1.0e-3},
-        {"CrO2": equilibrium_Pa},
-        cover={**cover, "O2": 0.0},
-    )
-    assert explicit["sink_pressures_Pa"]["CrO2"] == sys.float_info.min
-    assert explicit["crown_wall_pO2_zero_limit"] == zero_rows
 
     sim.melt.pO2_mbar = 0.2
     priced, _priced_cover = _duct_backpressure(
@@ -3065,21 +3101,24 @@ def test_na_partial_below_collector_psat_books_off_the_designated_stage():
 
 
 def test_c0_known_zero_wall_po2_books_cro2_off_the_gas():
-    """Empty overhead and a commanded cover of 0.0 is an exact known zero.
+    """A known O2 mol of 0 books the CrO2 release on the hot-duct liner.
 
-    The cover builder drops that zero, and the species-partial map
-    does not gain an O2 key. The committed snapshot does, as 0.0 mol,
-    so the wall partial is a known 0.0. The walk still captures CrO2
-    at stage_0_hot_duct. Stage 0 has no capture surface, so the
-    router's saturation test books the release on the hot-duct liner.
-    The overhead residual of that capture is zero and the route mass
-    closes. The deposit leg carries the crown zero-limit row and names
-    b-588: the wall's own released O2 is not modelled. An unavailable
-    setpoint does not insert the key. A partial the balance already
-    stored is not replaced by 0.0.
+    Before the condensation mark, an absent O2 key and a zero
+    setpoint are unknown: the cover builder drops that zero, the
+    walk stores None, and CrO2 is flagged sink_wall_pO2_unavailable
+    at sink 0. Passing committed overhead mol {"O2": 0.0} is a known
+    n == 0, so that walk captures at stage_0_hot_duct. The route
+    mark then inserts the same 0.0 mol. Stage 0 has no capture
+    surface, so the router's saturation test books the release on
+    the hot-duct liner. The overhead residual of that capture is
+    zero and the route mass closes. The deposit leg carries the
+    crown zero-limit row and names b-588: the wall's own released
+    O2 is not modelled. An unavailable setpoint does not insert the
+    key. A partial the balance already stored is not replaced by 0.0.
     """
 
     from simulator.condensation_routing import pipe_segment_name
+    from simulator.overhead import SINK_WALL_PO2_UNAVAILABLE_DETAIL
 
     sim = _prepare_c3_duct_hour(_c4_crown_simulator())
     sim.melt.campaign = CampaignPhase.C0
@@ -3089,12 +3128,28 @@ def test_c0_known_zero_wall_po2_books_cro2_off_the_gas():
     sim.melt.p_total_mbar = 0.2
     sim.melt.temperature_C = 1500.0
     equilibrium_Pa = 1.0
-    state, cover = _duct_backpressure(
+    absent, cover = _duct_backpressure(
         sim, "CrO2", equilibrium_Pa=equilibrium_Pa,
     )
     assert "O2" not in cover
-    assert state["sink_pressures_Pa"]["CrO2"] == sys.float_info.min
-    assert state["sink_stage_differs_from_designated"] == [{
+    assert absent["duct_wall_pO2_Pa"] is None
+    assert absent["sink_pressures_Pa"]["CrO2"] == 0.0
+    assert absent["sink_wall_pO2_unavailable"] == [{
+        "species": "CrO2",
+        "chosen_stage_key": "pumped_exhaust",
+        "detail": SINK_WALL_PO2_UNAVAILABLE_DETAIL,
+    }]
+    assert absent["crown_wall_pO2_zero_limit"] == []
+    assert absent["sink_stage_differs_from_designated"] == []
+    known, _known_cover = _duct_backpressure(
+        sim,
+        "CrO2",
+        equilibrium_Pa=equilibrium_Pa,
+        committed_overhead_mol={"O2": 0.0},
+    )
+    assert known["duct_wall_pO2_Pa"] == 0.0
+    assert known["sink_pressures_Pa"]["CrO2"] == sys.float_info.min
+    assert known["sink_stage_differs_from_designated"] == [{
         "species": "CrO2",
         "designated_stage_key": "stage_2_cr_oxide_harvest",
         "chosen_stage_key": "stage_0_hot_duct",
@@ -3576,7 +3631,7 @@ def _c4_crown_simulator():
     return sim
 
 
-def _c4_crown_state(sim, species_kg_hr):
+def _c4_crown_state(sim, species_kg_hr, *, committed_overhead_mol=None):
     cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
     flux = EvaporationFlux(
         species_kg_hr=dict(species_kg_hr),
@@ -3591,13 +3646,23 @@ def _c4_crown_state(sim, species_kg_hr):
         species_formula_registry=sim.species_formula_registry,
         species_ids=tuple(species_kg_hr),
         carrier_gas=sim._resolve_condensation_carrier_gas(),
+        committed_overhead_mol=committed_overhead_mol,
     )
 
 
 def test_c4_oxide_crown_sink_follows_cover_po2():
-    """AlO2 and CrO2 need the crown-face pO2. Zero takes the sign limit."""
+    """AlO2 and CrO2 need the crown-face pO2.
 
-    from simulator.overhead import _crown_species_sink_pa
+    A positive cover is that setpoint. An absent O2 key at a zero
+    setpoint is unknown: the face is None, both oxides are flagged
+    sink_wall_pO2_unavailable, and the sinks are 0. A known n == 0
+    takes the sign limit at sys.float_info.min.
+    """
+
+    from simulator.overhead import (
+        SINK_WALL_PO2_UNAVAILABLE_DETAIL,
+        _crown_species_sink_pa,
+    )
 
     oxide_flux = {"AlO2": 1.0e-6, "CrO2": 1.0e-6}
     sim = _c4_crown_simulator()
@@ -3606,8 +3671,8 @@ def test_c4_oxide_crown_sink_follows_cover_po2():
     assert covered["regime"] == "crown_capture"
     assert covered["crown_face_pO2_Pa"] == pytest.approx(20.0)
     assert covered["status"] == "ok"
-    # Law values at 550 K and 20 Pa. A missing pO2 refuses; pO2 = 0 is
-    # the float minimum. These pins are the law's own return.
+    # Law values at 550 K and 20 Pa. A known 0 Pa takes the float
+    # minimum. These pins are the law's own return at 20 Pa.
     assert covered["sink_pressures_Pa"]["AlO2"] == pytest.approx(
         1.739226128206135e-62, rel=1.0e-12
     )
@@ -3646,8 +3711,38 @@ def test_c4_oxide_crown_sink_follows_cover_po2():
     ][0]["detail"]
 
     sim.melt.pO2_mbar = 0.0
-    zero = _c4_crown_state(sim, oxide_flux)
+    unknown = _c4_crown_state(sim, oxide_flux)
+    assert unknown["crown_face_pO2_Pa"] is None
+    assert unknown["duct_wall_pO2_Pa"] is None
+    assert unknown["crown_wall_pO2_zero_limit"] == []
+    assert "crown_wall_pO2_zero_limit" not in unknown["flags"]
+    assert "sink_wall_pO2_unavailable" in unknown["flags"]
+    unavailable = {
+        row["species"]: row
+        for row in unknown["sink_wall_pO2_unavailable"]
+    }
+    assert unavailable["AlO2"] == {
+        "species": "AlO2",
+        "chosen_stage_key": "pumped_exhaust",
+        "detail": SINK_WALL_PO2_UNAVAILABLE_DETAIL,
+    }
+    assert unavailable["CrO2"] == {
+        "species": "CrO2",
+        "chosen_stage_key": "pumped_exhaust",
+        "detail": SINK_WALL_PO2_UNAVAILABLE_DETAIL,
+    }
+    assert unknown["sink_pressures_Pa"]["AlO2"] == 0.0
+    assert unknown["sink_pressures_Pa"]["CrO2"] == 0.0
+    assert unknown["partial_pressures_Pa"]["AlO2"] > 0.0
+    assert unknown["partial_pressures_Pa"]["CrO2"] > 0.0
+    assert math.isfinite(unknown["partial_pressures_Pa"]["AlO2"])
+    assert math.isfinite(unknown["partial_pressures_Pa"]["CrO2"])
+
+    zero = _c4_crown_state(
+        sim, oxide_flux, committed_overhead_mol={"O2": 0.0},
+    )
     assert zero["crown_face_pO2_Pa"] == 0.0
+    assert zero["duct_wall_pO2_Pa"] == 0.0
     assert "crown_wall_pO2_zero_limit" in zero["flags"]
     by_species = {
         row["species"]: row for row in zero["crown_wall_pO2_zero_limit"]
@@ -3666,6 +3761,7 @@ def test_c4_oxide_crown_sink_follows_cover_po2():
     assert zero["sink_pressures_Pa"]["CrO2"] == sys.float_info.min
     assert zero["partial_pressures_Pa"]["AlO2"] > 0.0
     assert math.isfinite(zero["partial_pressures_Pa"]["AlO2"])
+    assert zero["sink_wall_pO2_unavailable"] == []
 
     # No catalog species is consume-only. The sign is read from the
     # declared coefficient, so a synthetic block must take no_capture.
@@ -3971,7 +4067,13 @@ def test_hourly_committed_oxygen_is_the_headspace_stock():
 
 
 def test_hourly_zero_cover_is_the_stock_or_exact_zero():
-    """A known 0 mbar cover. Committed O2 is nRT/V. Empty is exact 0."""
+    """A known 0 mbar cover. Committed O2 is nRT/V.
+
+    An empty hour locks the ledger snapshot before evaporation. That
+    snapshot has no O2 key, so a zero setpoint is unknown and the
+    stored partial is None. Exact 0 is a snapshot key of 0 mol, not
+    this locked hour.
+    """
 
     def _hour(load_kg):
         sim = _c4_crown_simulator()
@@ -3993,15 +4095,18 @@ def test_hourly_zero_cover_is_the_stock_or_exact_zero():
             expected = _committed_hour_stock_pa(sim, oxygen_mol)
             assert expected != pytest.approx(20.0)
         else:
-            assert sim.melt._hour_wall_oxygen_cache[0][1] == 0.0
-            expected = 0.0
+            assert "O2" not in sim.atom_ledger.physical_mol_by_account(
+                "process.overhead_gas"
+            )
+            assert sim.melt._hour_wall_oxygen_cache[0][1] is None
+            expected = None
         return diagnostic, history, expected
 
     committed, committed_history, committed_pa = _hour(1.0)
     _assert_stored_readers(committed, committed_history, committed_pa)
     empty, empty_history, empty_pa = _hour(0.0)
     _assert_stored_readers(empty, empty_history, empty_pa)
-    assert empty_pa == 0.0
+    assert empty_pa is None
 
 
 def test_hourly_crown_base_is_the_stored_partial():

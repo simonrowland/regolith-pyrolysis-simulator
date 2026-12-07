@@ -1460,10 +1460,12 @@ def _duct_first_capturing_sink_pa(
 
     Oxide wall laws. The partial is ``_wall_oxygen_partial_Pa``:
     the headspace stock nRT/V, floored by the control setpoint when
-    the cover is known. A known 0.0 with no committed
-    O2 stays exactly 0.0 and calls the crown's exact-zero limit
-    inside ``_crown_species_sink_pa``. A positive setpoint over an
-    empty overhead is that setpoint, not zero. A release
+    the cover is known. A snapshot O2 key of 0 mol under a known
+    0.0 cover is exact 0.0 and calls the crown's exact-zero limit
+    inside ``_crown_species_sink_pa``. The same cover with no O2
+    key is unknown: absence is not 0 mol, and the exact-zero limit
+    does not run. A positive setpoint over an empty overhead is
+    that setpoint, not zero. A release
     (nu_O2 < 0) at exactly 0 Pa is full capture at
     ``sys.float_info.min`` and the short-circuit's rows are returned
     for the hour as ``crown_wall_pO2_zero_limit``. A consume-only
@@ -1485,13 +1487,14 @@ def _duct_first_capturing_sink_pa(
     T_head unusable, n > 0 is not priced as 0. The stored partial
     is the control floor when that floor is positive, or None when
     the floor is 0, and the exact-zero limit does not run. Empty
-    overhead and a known 0.0 cover: the sink uses that 0.0 and the
-    exact-zero limit applies. Empty overhead and a positive
-    setpoint: the sink uses ``p_set`` and the exact-zero limit does
-    not apply. The cover is unavailable and the snapshot has no O2
-    key: the sink's pO2 stays ``None`` and the species is flagged
-    ``sink_wall_pO2_unavailable``. Co-evolved oxygen at the wall is
-    b-588 and is not this partial.
+    overhead and a known 0.0 cover with the O2 key present at 0 mol:
+    the sink uses that 0.0 and the exact-zero limit applies. The
+    same cover with no O2 key stores None. Empty overhead and a
+    positive setpoint: the sink uses ``p_set`` and the exact-zero
+    limit does not apply. The cover is unavailable and the snapshot
+    has no O2 key: the sink's pO2 stays ``None`` and the species is
+    flagged ``sink_wall_pO2_unavailable``. Co-evolved oxygen at the
+    wall is b-588 and is not this partial.
     """
 
     from simulator.condensation import _stage_cold_end_temperature_K
