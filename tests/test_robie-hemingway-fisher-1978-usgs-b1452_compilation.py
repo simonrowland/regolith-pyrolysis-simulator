@@ -371,14 +371,23 @@ def test_image_verified_corrections_and_mutation_probe(compilation):
         for item in manifest["corrections"]
         if item.get("action") == "image_verified_correction"
     ]
-    assert len(corrections) == len(IMAGE_VERIFIED_CORRECTIONS) == 16
+    assert len(corrections) == len(IMAGE_VERIFIED_CORRECTIONS) + 1 == 17
     assert {
         (item["ocr_token"], item["printed_token"], item["correction_provenance"])
         for item in corrections
     } == {
         (raw, printed, "image_read_reconstruction")
         for _, _, _, raw, printed, _, _ in IMAGE_VERIFIED_CORRECTIONS
-    }
+    } | {("1.20.203", "120.203", "image_read_reconstruction")}
+    geikelite = next(record for record in records if record["record_id"] == f"{SOURCE_ID}-0240")
+    formula_weight = geikelite["formula_weight"]
+    assert (
+        formula_weight["layout_as_extracted"],
+        formula_weight["as_published"],
+        formula_weight["value"],
+        formula_weight["ocr_suspect"],
+        formula_weight["source_text_span"]["line"],
+    ) == ("1.20.203", "120.203", 120.203, False, 6)
     mutated = copy.deepcopy(records)
     target = next(record for record in mutated if record["record_id"] == f"{SOURCE_ID}-0162")
     cell = next(row for row in target["rows"] if row["source_text_line"] == 21)["cells"][
@@ -747,7 +756,7 @@ def test_corrections_ledger_covers_withheld_numeric_values(compilation):
     withheld = set()
     for item in manifest["corrections"]:
         record = by_id[item["record_id"]]
-        if item["action"] == "image_verified_correction":
+        if item["action"] == "image_verified_correction" and item["column"] != "formula_weight":
             rows = [
                 row for row in record["rows"] if row["source_text_line"] == item["source_text_line"]
             ]
@@ -761,6 +770,13 @@ def test_corrections_ledger_covers_withheld_numeric_values(compilation):
             continue
         if item["column"] == "formula_weight":
             field = record["formula_weight"]
+            if item["action"] == "image_verified_correction":
+                assert field["layout_as_extracted"] == item["ocr_token"]
+                assert field["as_published"] == item["printed_token"]
+                assert field["value"] == item["value"]
+                assert field["ocr_suspect"] is False
+                assert item["printed_token"] in item["image_quote"]
+                continue
             assert field["as_published"] == item["as_published"]
             assert field["value"] is None
             assert field["ocr_suspect"] is True
