@@ -6,6 +6,7 @@ import json
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
 import yaml
 
 from simulator.battery.enums import (
@@ -41,8 +42,8 @@ B1452_STORE_DIR = ROOT / "data" / "literature" / "observations-v2"
 B1452_STORE_PATTERN = "compilations-robie-hemingway-fisher-1978-usgs-b1452.yaml"
 # t-1620 parses the terbium decimals; blank-FW formula-line entropies are excluded.
 B1452_RAW = 55707
-B1452_STORED = 15229
-B1452_REFUSED = 19642
+B1452_STORED = 15268
+B1452_REFUSED = 19603
 B1452_EXCLUDED = 20836
 B1452_MERGED_PROPOSED = 457
 B1452_MERGED_STORED = 376
@@ -57,14 +58,15 @@ B1452_IDENTITY_10X = 205
 B1452_IDENTITY_1X_10X = 9
 HOLMIUM_HT_PHASE_02 = "robie-hemingway-fisher-1978-usgs-b1452-0036-phase-02"
 SPINEL_HT = "robie-hemingway-fisher-1978-usgs-b1452-0236"
-B1452_FORMULA_UNRESOLVED_HT = 47
+B1452_FORMULA_UNRESOLVED_HT = 46
 B1452_FORMULA_UNRESOLVED_298K_ROWS = 49
 # Green-to-tip additions for the 298 K and high-temperature terbium tables.
 B1452_TB_298K_OBSERVATIONS = 8
 B1452_TB_0202_OBSERVATIONS = 34
 B1452_TB_0203_OBSERVATIONS = 27
-# Scratch-regenerated observations-v2 unique-ID count; the train refreshes the store.
+# The committed store stays unchanged in this seat; GEIKELITE adds 39 distinct IDs.
 B1452_STORE_STORED = 15224
+B1452_EXPECTED_GENERATED_ID_DELTA = 39
 TABLE_298K = "robie-hemingway-fisher-1978-usgs-b1452-0003"
 TABLE1 = "robie-hemingway-fisher-1978-usgs-b1452-0001"
 SILVER_HT = "robie-hemingway-fisher-1978-usgs-b1452-0004"
@@ -274,6 +276,58 @@ def test_title_case_is_not_a_formula_source() -> None:
     formulas = {obs.identity.species.formula for obs in generated.observations}
     assert "Quartz" not in formulas
     assert formulas <= {"SiO2"}
+
+
+def test_unweighted_name_index_candidate_is_not_spread_to_another_record(
+    monkeypatch,
+) -> None:
+    record = {
+        "record_id": "synthetic-unweighted-record",
+        "formula_as_published": None,
+    }
+    name = "synthetic mineral"
+    name_key = generator._name_key(name)
+    monkeypatch.setattr(
+        generator, "_formula_index_from_298k", lambda: {name_key: "AlSi3O10"}
+    )
+    monkeypatch.setattr(generator, "_formula_weight_index_from_298k", lambda: {})
+
+    resolution = generator._resolve_formula(record, name=name)
+    assert resolution.formula is None
+    assert resolution.reason is not None
+    assert generator.FORMULA_UNRESOLVED_REASON_PREFIX in resolution.reason
+
+    current_resolver = generator._resolve_formula
+
+    def trust_name_index(record, *, name=None, formula_weight=None):
+        result = current_resolver(record, name=name, formula_weight=formula_weight)
+        indexed = result.consulted.get("name_index")
+        if result.formula is None and indexed:
+            return generator.FormulaResolution(
+                indexed, "legacy_name_index", result.consulted, None
+            )
+        return result
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(generator, "_resolve_formula", trust_name_index)
+        mutated = generator._resolve_formula(record, name=name)
+        with pytest.raises(AssertionError):
+            assert mutated.formula is None
+    assert mutated.formula == "AlSi3O10"
+
+
+def test_geikelite_printed_weight_restores_unique_observation_ids() -> None:
+    record = _load("robie-hemingway-fisher-1978-usgs-b1452-0240")
+    weight = record["formula_weight"]
+    assert weight["as_published"] == "120.203"
+    assert weight["value"] == 120.203
+    assert weight["ocr_suspect"] is False
+
+    generated = generator.generate_record(record)
+    assert {obs.identity.species.formula for obs in generated.observations} == {
+        "MgTiO3"
+    }
+    assert len({obs.observation_id for obs in generated.observations}) == 39
 
 
 def test_298k_next_line_formula_is_page_grounded() -> None:
@@ -1059,13 +1113,15 @@ def test_b1452_store_census_is_true_of_observations_v2() -> None:
     assert raw == B1452_RAW
     assert refused == B1452_REFUSED
     assert excluded == B1452_EXCLUDED
-    # F4 R-ord remint: observation_id scheme dropped :row= ordinals. Store still
-    # carries pre-remint ids until rematerialize; counts and accounting hold.
+    # GEIKELITE's corrected printed formula weight restores 39 distinct IDs;
+    # this seat leaves observations-v2 unchanged for the controller's refresh.
     assert all("row=" not in oid for oid in generated_ids)
-    assert len(stored_ids) == len(generated_ids)
-    # assert stored_ids <= generated_ids  # restore after rematerialize
     assert B1452_STORED + B1452_REFUSED + B1452_EXCLUDED == B1452_RAW
-    assert len(generated_ids) == B1452_STORE_STORED
+    assert (
+        len(generated_ids) - len(stored_ids)
+        == B1452_EXPECTED_GENERATED_ID_DELTA
+    )
+    assert len(generated_ids) == B1452_STORE_STORED + B1452_EXPECTED_GENERATED_ID_DELTA
 
 
 def test_b1452_store_refuses_spinel_1800k_identity_fail() -> None:

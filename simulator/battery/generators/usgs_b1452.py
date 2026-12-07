@@ -1093,12 +1093,21 @@ def _resolve_formula(
         named_allotrope = _allotrope_from_weight(label, fw_value)
         if named_allotrope:
             candidates.append((named_allotrope, "formula_weight"))
+    else:
+        # A name index borrows another row's formula. Without this row's
+        # printed weight it has no source-local check, so do not spread it.
+        candidates = [
+            (formula, source)
+            for formula, source in candidates
+            if source not in {"name_index", "formula_weight"}
+        ]
 
     if fw_value is not None:
         matching = [
             item
             for item in candidates
-            if _formula_mass(item[0]) is None or _mass_matches_formula_weight(item[0], fw_value)
+            if _formula_mass(item[0]) is None
+            or _mass_matches_formula_weight(item[0], fw_value)
         ]
         if matching:
             candidates = matching
