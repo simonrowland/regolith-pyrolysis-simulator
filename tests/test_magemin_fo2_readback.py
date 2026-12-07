@@ -76,15 +76,20 @@ def test_live_absolute_target_uses_independent_native_readback(
 
 
 @pytest.mark.parametrize('requested', [-8.0, -12.0])
-def test_live_c5_missing_native_readback_is_unavailable(live_backend, requested):
+def test_live_c5_nonfinite_native_readback_is_invalid_output(live_backend, requested):
     result = _solve(live_backend, _C5, requested)
     assert result.status == 'unavailable'
     assert result.diagnostics['buffer_phase_present'] is False
     assert result.diagnostics['solved_fO2_log'] is None
     assert result.diagnostics['authoritative_for_requested_conditions'] is False
-    assert result.diagnostics['backend_status_reason'] == 'missing_native_fo2_evidence'
-    assert result.diagnostics['backend_failure_disposition'] == 'missing_evidence'
+    assert result.diagnostics['backend_status_reason'] == 'invalid_native_fo2_readback'
+    assert result.diagnostics['backend_failure_disposition'] == 'invalid_output'
     assert result.phase_masses_kg == {}
+    token = result.diagnostics['native_readback_token']
+    notice = result.diagnostics['fO2_control_notice']
+    assert token
+    assert token in notice['reason']
+    assert 'nonfinite' in notice['reason']
 
 
 def test_fe_free_native_fo2_is_indeterminate_and_successful(monkeypatch):
@@ -416,8 +421,8 @@ def test_corrective_resolve_shares_budget_and_requires_fresh_output(
 
 @pytest.mark.parametrize('prior_good', [False, True])
 @pytest.mark.parametrize('requested,native,phases,modes,expected_reason', [
-    (-8.0, None, None, None, 'missing_native_fo2_evidence'),
-    (-12.0, None, None, None, 'missing_native_fo2_evidence'),
+    (-8.0, None, 'liq', '1.0', 'missing_native_fo2_evidence'),
+    (-12.0, None, 'liq', '1.0', 'missing_native_fo2_evidence'),
     (-9.0, '-inf', 'liq', '0.9', 'invalid_native_fo2_readback'),
     (-9.0, 'nan', 'liq', '0.9', 'invalid_native_fo2_readback'),
     (-9.0, '+inf', 'liq', '0.9', 'invalid_native_fo2_readback'),
@@ -434,16 +439,17 @@ def test_control_readback_status_reaches_gate_hold_or_domain_floor(
 
     sim = _sim('magemin', vapor_pressure_data, feedstocks_data, setpoints_data)
     register_synthetic_gate_curve_producer(sim)
-    if native is not None:
-        def run(_args, *, cwd, **kwargs):
-            output = Path(cwd) / 'output'
-            output.mkdir(exist_ok=True)
-            (output / '_matlab_output.txt').write_text(f'log10(fO2) {native}\n')
-            return SimpleNamespace(returncode=0, stderr='', stdout=(
-                f'Status : 0 [success]\nPhase : {phases}\nMode : {modes}\n'
-            ))
 
-        monkeypatch.setattr(magemin_module.subprocess, 'run', run)
+    def run(_args, *, cwd, **kwargs):
+        output = Path(cwd) / 'output'
+        output.mkdir(exist_ok=True)
+        if native is not None:
+            (output / '_matlab_output.txt').write_text(f'log10(fO2) {native}\n')
+        return SimpleNamespace(returncode=0, stderr='', stdout=(
+            f'Status : 0 [success]\nPhase : {phases}\nMode : {modes}\n'
+        ))
+
+    monkeypatch.setattr(magemin_module.subprocess, 'run', run)
     failed = live_backend.find_liquidus_solidus(
         projected_oxide_wt_pct=_C5, fO2_log=requested, pressure_bar=0.05,
         min_T_C=1500.0, max_T_C=1550.0, scan_step_C=50.0,

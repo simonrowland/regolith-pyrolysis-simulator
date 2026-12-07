@@ -1235,7 +1235,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_catalog_score_rows': {
         "path": 'simulator/battery/score.py',
-        "line": 15495,
+        "line": 15583,
         "kind": 'lru',
         "name": '_catalog_score_rows',
         "carries_disclosure": False,
