@@ -25,7 +25,6 @@ from simulator.engine_binding_admission import (
     version_getter_provenance,
 )
 from simulator.reduced_real_determinism import (
-    GateCurveProviderOutcome,
     PT0DeterminismStore,
 )
 

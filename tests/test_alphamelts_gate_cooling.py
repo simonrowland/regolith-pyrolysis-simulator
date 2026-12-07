@@ -286,11 +286,16 @@ def test_gate_order_steps_down_before_hold_or_floor(
 
 
 def test_identityless_magemin_held_curve_uses_kress_floor(
-    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
+    monkeypatch, request,
 ):
     from tests.chemistry.test_declared_liquid_fraction_provider import _sim
 
-    sim = _sim('magemin', vapor_pressure_data, feedstocks_data, setpoints_data)
+    sim = _sim(
+        'magemin',
+        request.getfixturevalue('vapor_pressure_data'),
+        request.getfixturevalue('feedstocks_data'),
+        request.getfixturevalue('setpoints_data'),
+    )
     sim._register_freeze_gate_liquid_fraction_providers()
     magemin, alpha = sim._chem_registry.gate_provider_order
 

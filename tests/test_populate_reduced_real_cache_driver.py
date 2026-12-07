@@ -12,7 +12,6 @@ import pytest
 import simulator.reduced_real_determinism as rrd
 from simulator.corpus_version import current_corpus_version
 from simulator.evaporation import EvaporationFluxRefusal, EvaporationMixin
-from simulator.melt_backend.base import EquilibriumResult
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

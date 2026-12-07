@@ -56,6 +56,23 @@ def test_terminal_rump_keeps_bare_species_separate_from_oxide_normalization():
     }
 
 
+def test_terminal_rump_does_not_swallow_formula_parser_errors(monkeypatch):
+    def unexpected_parser_error(_species):
+        raise RuntimeError("formula parser failed unexpectedly")
+
+    monkeypatch.setattr(generator, "parse_formula", unexpected_parser_error)
+    document = {
+        "product_classification": {
+            "classification": {
+                "refractory_ceramic_rump": {"rump_kg_by_species": {"Na": 1.0}}
+            }
+        }
+    }
+
+    with pytest.raises(RuntimeError, match="formula parser failed unexpectedly"):
+        generator._terminal_rump_composition(document)
+
+
 def test_completed_campaign_sequence_status_is_exact_and_does_not_require_full_hours():
     assert completed_runner_status("ok", "", sequence_complete=True) is True
     assert completed_runner_status(

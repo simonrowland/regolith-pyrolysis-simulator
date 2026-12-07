@@ -768,7 +768,6 @@ from simulator.chemistry.kernel import (
 )
 from simulator.physical_constants import (
     CELSIUS_TO_KELVIN_OFFSET,
-    MBAR_PER_BAR,
     PA_PER_BAR,
 )
 

@@ -400,7 +400,7 @@ def _prune_pt1_payload_codec_rows(
             raise ValueError(f"not a PT-1 reduced-real cache: {path}")
 
         columns = set(_pt1_table_columns(connection, PT1_EQUILIBRIUM_TABLE))
-        layout = _pt1_require_table_layout(columns)
+        _pt1_require_table_layout(columns)
         # The delete predicate below uses BINARY equality. Any UNIQUE or
         # PRIMARY KEY constraint on this single key therefore admits at most
         # one row for each value, regardless of its declared collation.
@@ -497,6 +497,12 @@ def _prune_pt1_payload_codec_rows(
                 raise PT1PersistentStoreCorrupt(
                     "PT-1 row store schema version drift: "
                     f"{schema_version!r} != {PT1_STORE_SCHEMA_VERSION}"
+                )
+            if metadata_version is not None and schema_version != metadata_version:
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 row store schema version disagrees with metadata: "
+                    f"row={schema_version!r}, metadata={metadata_version!r}, "
+                    f"key_hash={key_hash!r}"
                 )
             codec_status, codec_error, _codec_matches = (
                 _pt1_classify_payload_codec_stamp(
@@ -4586,7 +4592,6 @@ def _admit_stored_row(
         physical_row_columns = set(row)
         row_hash = structural.row_hash
         row_artifact = structural.artifact
-        store_schema_version = structural.store_schema_version
         current_layout = structural.current_layout
         payload_codec_version = structural.payload_codec_version
         payload_codec_status = structural.payload_codec_status
@@ -4651,7 +4656,6 @@ def _admit_stored_row(
         derived_bucket_key = index_validation.bucket_key
         derived_bucket_bytes = index_validation.bucket_bytes
         derived_bucket_hash = index_validation.bucket_hash
-        stored_bucket_schema = index_validation.stored_bucket_schema
         ladder_values = index_validation.ladder_values
         nonfinite_requested_rung = False
         if (

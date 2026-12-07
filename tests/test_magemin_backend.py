@@ -1797,7 +1797,6 @@ def test_magemin_lifecycle_reasons_keep_existing_consumer_classification(
     reason, expected_refusal, is_timeout,
 ):
     from simulator.diagnostic_helpers.binary_pot_battery import (
-        REFUSAL_TIMEOUT,
         classify_equilibrate_outcome,
     )
     from simulator.melt_backend.base import EquilibriumResult

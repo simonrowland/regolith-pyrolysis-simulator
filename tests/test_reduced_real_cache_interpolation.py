@@ -16,7 +16,6 @@ import simulator.reduced_real_determinism as rrd
 from simulator.chemistry.kernel import ChemistryIntent
 from simulator.melt_backend.base import EquilibriumResult
 from simulator.reduced_real_determinism import (
-    PT0CacheMiss,
     PT0DeterminismStore,
     PT1PersistentEquilibriumStore,
     canonical_json_bytes,

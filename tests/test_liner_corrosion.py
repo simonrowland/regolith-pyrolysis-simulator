@@ -34,12 +34,6 @@ from simulator.liner_corrosion import (
     reacted_layer_depths,
     tier_a_first_liquid_onset,
 )
-from simulator.melt_backend.liquidus import (
-    LIQUIDUS_LIQUID_EPSILON,
-    LIQUIDUS_SOLID_EPSILON,
-)
-
-
 def _formula_derived_anorthite() -> dict[str, float]:
     """Return CaAl2Si2O8's oxide mass percentages via the formula owner."""
 

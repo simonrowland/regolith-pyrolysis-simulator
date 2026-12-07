@@ -4728,9 +4728,7 @@ class _IsolatedCellWorker:
     ) -> dict[str, Any]:
         started_wall, started_cpu = time.perf_counter(), time.process_time()
         from simulator.engine_cache import (
-            EngineCacheValue,
             cached_engine_call,
-            _engine_carries_disclosures,
             engine_cache_settings,
         )
 

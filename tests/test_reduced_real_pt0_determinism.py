@@ -26,7 +26,6 @@ from simulator.chemistry.kernel.capabilities import CapabilityProfile
 from simulator.chemistry.kernel.dto import (
     IntentRequest,
     IntentResult,
-    ProviderAccountView,
 )
 from simulator.chemistry.kernel.provider import ChemistryProvider
 from simulator.corpus_version import current_corpus_version
@@ -16659,6 +16658,11 @@ def test_attached_exact_reader_refuses_generated_codec_column(
     codec_version = rrd._payload_codec_version("freeze_gate_curve")
     assert codec_version is not None
     with sqlite3.connect(base_db) as conn:
+        assert conn.execute(
+            f"SELECT payload_codec_version FROM {PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone() == (codec_version,)
         conn.execute(
             f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
             "DROP COLUMN payload_codec_version"

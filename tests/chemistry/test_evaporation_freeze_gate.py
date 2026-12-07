@@ -5408,6 +5408,9 @@ def test_double_timeout_held_curve_keeps_magemin_flag_for_feo_activity(
     assert held_curve['gate_provider_refusal']['qualification'] == (
         'held_last_good_curve'
     )
+    assert sim._freeze_gate_held_curve_record[
+        'domain_identity'
+    ].matches(last_good_identity)
     assert held_curve['gate_provider_step_down']['magemin_sourced'] is True
     assert sim._freeze_gate_last_good_curve[
         'magemin_domain_identity'
@@ -9584,6 +9587,43 @@ def test_core_gate_curve_memo_predicts_and_flags_after_stable_out_of_domain(
     snapshot = sim._make_snapshot()
     assert snapshot.liquid_fraction_gate['redox']['gate_provider_refusal']['status'] == 'out_of_domain'
     assert len(provider_calls) == 1
+
+
+def test_core_gate_curve_memo_preserves_reason_only_refusal(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+    )
+    diagnostic = {
+        'backend_status': 'out_of_domain',
+        'reason': 'provider_refused_operating_point',
+    }
+
+    def stable_out_of_domain(intent, *args, **kwargs):
+        assert intent is ChemistryIntent.GATE_LIQUID_FRACTION
+        return IntentResult(
+            intent=intent,
+            status='out_of_domain',
+            transition=None,
+            diagnostic=diagnostic,
+        )
+
+    monkeypatch.setattr(sim, '_dispatch_only', stable_out_of_domain)
+    curve = sim._melt_redox_liquidus_gate_curve()
+
+    assert curve['gate_provider_refusal']['qualification'] == (
+        'out_of_domain_kress91_floor_prediction'
+    )
+    assert curve['gate_provider_refusal']['reason'] == (
+        'provider_refused_operating_point'
+    )
 
 
 

@@ -1812,7 +1812,6 @@ def _engine_melt_psat_pa(
                 cached_surface["surface"]
             )
         status = cached_surface["status"]
-        diagnostic = dict(cached_surface["diagnostic"])
         surface = dict(cached_surface["surface"])
         warnings = list(cached_surface["warnings"])
         disclosures = [

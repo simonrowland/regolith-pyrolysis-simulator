@@ -5648,7 +5648,7 @@ def test_ordering_publishes_one_disclosure_per_rank_evaluation(monkeypatch) -> N
     )
 
     evaluation = extract_reproduction.ObservationEvaluation(observation)
-    ranked = extract_reproduction._evaluate_ordering(
+    extract_reproduction._evaluate_ordering(
         observation,
         evaluation,
         vp_data=vapor,

@@ -20,6 +20,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from simulator.accounting.exceptions import AccountingError  # noqa: E402
 from simulator.accounting.formulas import parse_formula  # noqa: E402
 from simulator.recipe_io import load_recipe_patch  # noqa: E402
 from simulator.runner import PyrolysisRun  # noqa: E402
@@ -94,7 +95,7 @@ def _terminal_rump_composition(document: Mapping[str, Any]) -> dict[str, Any]:
         mass = _positive_finite(raw_mass, f"rump_kg_by_species[{species!r}]")
         try:
             formula = parse_formula(species)
-        except Exception as exc:  # noqa: BLE001 - preserve unassigned identity
+        except AccountingError:  # Preserve unassigned formula identity.
             unassigned_trace_kg[species] = mass
             continue
         if "O" not in formula.elements or len(formula.elements) != 2:

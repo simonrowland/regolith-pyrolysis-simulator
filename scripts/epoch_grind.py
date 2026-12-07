@@ -63,12 +63,10 @@ from scripts.seed_reduced_real_cache import payload_count, seed_cache
 from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
 from simulator.optimize.evalspec import current_code_version
 from simulator.optimize.recipe import RecipeSchema
-from simulator.optimize.results_store import _decode_result_payload
 from simulator.grind_preflight import (
     GrindSourceGateError,
     assert_grind_feedstock_stage0_route_coverage,
     assert_strict_vapor_config,
-    assert_strict_vapor_pt1_row,
     assert_strict_vapor_result_store,
 )
 from simulator.reduced_real_determinism import (

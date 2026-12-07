@@ -4649,10 +4649,6 @@ def _predict_sossi_residue_cohort(
             melt_activity_input_policy: dict[str, Any] = {}
             melt_activity_extensions: dict[str, dict[str, Any]] = {}
             if engine == "openimcc":
-                from simulator.diagnostic_helpers.binary_pot_battery import (
-                    _ENGINE_OUTER_TIMEOUT_S,
-                )
-
                 pO2_exponents = {
                     species: (1.0 if species == "O2" else -reaction_o2 / reaction_parent)
                     for species, _parent, reaction_parent, reaction_o2 in gas_channels
