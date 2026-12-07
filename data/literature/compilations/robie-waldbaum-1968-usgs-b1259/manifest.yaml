@@ -1677,18 +1677,18 @@ corrections:
   layout_as_extracted: -2C7.400
   printed_token: '-267.400'
   evidence: PDF page 118 image visibly prints delta_f_H=-267.400 at T=298.15 K
-- correction_id: b1259-p119-temperature-03
-  pdf_page: 119
-  field: temperature
-  layout_as_extracted: 373*15
-  printed_token: '373.15'
-  evidence: PDF page 119 image visibly prints '373.15 1.352 20.76 17.14 -67.747 -53.820 31.522'
 - correction_id: b1259-p119-formula_as_published-water
   pdf_page: 119
   field: formula_as_published
   layout_as_extracted: HO
   printed_token: H2O
   evidence: PDF page 119 image prints H2O beneath WATER; gram formula weight is 18.015
+- correction_id: b1259-p119-temperature-03
+  pdf_page: 119
+  field: temperature
+  layout_as_extracted: 373*15
+  printed_token: '373.15'
+  evidence: PDF page 119 image visibly prints '373.15 1.352 20.76 17.14 -67.747 -53.820 31.522'
 - correction_id: b1259-p121-temperature-07
   pdf_page: 121
   field: temperature
@@ -2429,6 +2429,34 @@ corrections:
   layout_as_extracted: '283.885'
   printed_token: '-283.885'
   evidence: PDF page 201 image visibly prints delta_f_H=-283.885 at T=500.0 K
+- correction_id: b1259-p202-name_as_published
+  record_id: b1259-ht-0171-thenaroite
+  pdf_page: 202
+  field: name_as_published
+  layout_as_extracted: THENAROITE
+  printed_token: THENARDITE
+  evidence: PDF page 202 image visibly prints THENARDITE
+- correction_id: b1259-p202-formula_as_published
+  record_id: b1259-ht-0171-thenaroite
+  pdf_page: 202
+  field: formula_as_published
+  layout_as_extracted: Na 2 S0 4
+  printed_token: Na2SO4
+  evidence: PDF page 202 image visibly prints Na2SO4
+- correction_id: b1259-p202-gram_formula_weight
+  record_id: b1259-ht-0171-thenaroite
+  pdf_page: 202
+  field: gram_formula_weight
+  layout_as_extracted: '142.'
+  printed_token: '142.041'
+  evidence: PDF page 202 image visibly prints gram formula weight 142.041
+- correction_id: b1259-p202-phase
+  record_id: b1259-ht-0171-thenaroite
+  pdf_page: 202
+  field: phase
+  layout_as_extracted: Hexaqonal crystals (I)
+  printed_token: Hexagonal crystals (I)
+  evidence: PDF page 202 image visibly prints Hexagonal crystals (I)
 - correction_id: b1259-p202-temperature-06
   pdf_page: 202
   field: temperature
@@ -2645,27 +2673,6 @@ corrections:
   layout_as_extracted: 16. 333
   printed_token: '16.333'
   evidence: PDF page 202 image visibly prints log_Kf=16.333 at T=1800.0 K
-- correction_id: b1259-p202-formula_as_published
-  record_id: b1259-ht-0171-thenaroite
-  pdf_page: 202
-  field: formula_as_published
-  layout_as_extracted: Na 2 S0 4
-  printed_token: Na2SO4
-  evidence: PDF page 202 image visibly prints Na2SO4
-- correction_id: b1259-p202-gram_formula_weight
-  record_id: b1259-ht-0171-thenaroite
-  pdf_page: 202
-  field: gram_formula_weight
-  layout_as_extracted: '142.'
-  printed_token: '142.041'
-  evidence: PDF page 202 image visibly prints gram formula weight 142.041
-- correction_id: b1259-p202-phase
-  record_id: b1259-ht-0171-thenaroite
-  pdf_page: 202
-  field: phase
-  layout_as_extracted: Hexaqonal crystals (I)
-  printed_token: Hexagonal crystals (I)
-  evidence: PDF page 202 image visibly prints Hexagonal crystals (I)
 - correction_id: b1259-p202-entropy-04
   pdf_page: 202
   field: entropy
@@ -12083,7 +12090,7 @@ entries:
   formula: Na2SO4
   phase: Orthorhombic crystals (V) 298.15° to 450°K. Orthorhombic crystals (III) 450° to 514°K. Hexagonal
     crystals (I) 514° to 1157°K. Liquid 1157° to 1800°K.
-  name_as_published: THENAROITE
+  name_as_published: THENARDITE
   source: *id001
   table_kind: high_temperature
   page: 196
@@ -12094,7 +12101,7 @@ entries:
   ambiguities: []
   untranscribed: false
   sha256: 013abbde1aef291c7492f2eaf7ab552619699e558d741ae5f39a87830e080e83
-  record_sha256: b929fb1ac45def8ebb8208da8908bfd5a13264c73f0a6ee74249e948dc04e9bc
+  record_sha256: 8b135dcf84f04c2583d74976ca913d0a08fc1b18ce96b57f348b3ee2ac67e657
 - record_id: b1259-ht-0172-anglesite
   path: records/b1259-ht-0172-anglesite.json
   formula: PbS0 4

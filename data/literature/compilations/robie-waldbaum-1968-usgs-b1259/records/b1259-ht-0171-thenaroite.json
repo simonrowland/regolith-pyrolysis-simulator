@@ -13,7 +13,7 @@
   "table_number_as_published": null,
   "pdf_page": 202,
   "page": 196,
-  "name_as_published": "THENAROITE",
+  "name_as_published": "THENARDITE",
   "formula_as_published": "Na2SO4",
   "formula": "Na2SO4",
   "phase": "Orthorhombic crystals (V) 298.15° to 450°K. Orthorhombic crystals (III) 450° to 514°K. Hexagonal crystals (I) 514° to 1157°K. Liquid 1157° to 1800°K.",
@@ -2204,6 +2204,14 @@
   "identity_disagreements": [],
   "ambiguities": [],
   "corrections": [
+    {
+      "correction_id": "b1259-p202-name_as_published",
+      "pdf_page": 202,
+      "field": "name_as_published",
+      "layout_as_extracted": "THENAROITE",
+      "printed_token": "THENARDITE",
+      "evidence": "PDF page 202 image visibly prints THENARDITE"
+    },
     {
       "correction_id": "b1259-p202-formula_as_published",
       "pdf_page": 202,

@@ -60,10 +60,6 @@ _NON_FORMULA_FEEDSTOCK_KEYS = frozenset(
 )
 _FORMULA_KEY_RE = re.compile(r"^(?:[A-Z][a-z]?\d*)+$")
 _FORMULA_TOKEN_RE = re.compile(r"([A-Z][a-z]?)(\d*)")
-_NASA_RECORD_ID_PATTERN = r"NG-\d{4}"
-_RECORD_ID_IN_SOURCE_TEXT_RE = re.compile(
-    rf"(?<![A-Z0-9]){_NASA_RECORD_ID_PATTERN}(?![A-Z0-9])"
-)
 _FLOAT_TOKEN_RE = re.compile(
     r"[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[DdEe][+-]?\d+)?"
 )
@@ -1435,91 +1431,6 @@ def accepted_formula(
         "formula_as_published": formula,
         **weight_evidence,
     }
-
-
-def accepted_observation_formula(
-    observation_id: str,
-    locator_values: Iterable[str | None],
-    observation_formula: str,
-    record_by_id: Mapping[str, Mapping[str, Any]],
-) -> tuple[Mapping[str, Any] | None, Any | None, dict[str, Any] | None]:
-    """Bind a NASA observation formula to its ID and every record-bearing locator."""
-    from simulator.accounting.exceptions import AccountingError
-    from simulator.accounting.formulas import parse_formula
-
-    if not observation_id.startswith("nasa-glenn:"):
-        return None, None, None
-
-    claims: list[tuple[str, str]] = []
-    for source, value in (
-        ("observation_id", observation_id),
-        *(("locator", item) for item in locator_values),
-    ):
-        if not isinstance(value, str):
-            continue
-        claims.extend(
-            (source, match.group(0).upper())
-            for match in _RECORD_ID_IN_SOURCE_TEXT_RE.finditer(value)
-        )
-    record_ids = {record_id for _source, record_id in claims}
-    if not record_ids:
-        return None, None, None
-    if len(record_ids) != 1:
-        return None, None, {
-            "kind": "formula_source_record_identity_disagreement",
-            "disposition": "refusal",
-            "identity_refusal": True,
-            "observation_id": observation_id,
-            "located_record_ids": claims,
-        }
-
-    record_id = next(iter(record_ids))
-    record = record_by_id.get(record_id)
-    if record is None:
-        return None, None, {
-            "kind": "formula_source_record_missing",
-            "disposition": "refusal",
-            "identity_refusal": True,
-            "observation_id": observation_id,
-            "record_id": record_id,
-        }
-
-    parsed, diagnostic = accepted_formula(record)
-    if diagnostic is not None and diagnostic.get("identity_refusal") is True:
-        return record, None, {**diagnostic, "observation_id": observation_id}
-    if parsed is None:
-        return record, None, {
-            "kind": "formula_source_record_unusable",
-            "disposition": "refusal",
-            "identity_refusal": True,
-            "observation_id": observation_id,
-            "record_id": record_id,
-        }
-    try:
-        observed = parse_formula(observation_formula)
-    except AccountingError:
-        observed = None
-    if observed is None or set(observed.elements) != set(parsed.elements) or any(
-        not math.isclose(
-            float(observed.elements[element]),
-            float(parsed.elements[element]),
-            rel_tol=0.0,
-            abs_tol=1e-8,
-        )
-        for element in parsed.elements
-    ):
-        return record, None, {
-            "kind": "formula_observation_composition_disagreement",
-            "disposition": "refusal",
-            "identity_refusal": True,
-            "observation_id": observation_id,
-            "record_id": record_id,
-            "formula_as_published": record.get("formula"),
-            "observation_formula": observation_formula,
-            "record_elements": dict(parsed.elements),
-            "observation_elements": None if observed is None else dict(observed.elements),
-        }
-    return record, parsed, diagnostic
 
 
 def published_float_pairs(record_doc: Mapping[str, Any]) -> list[tuple[str, float | None]]:

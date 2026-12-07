@@ -29197,7 +29197,7 @@ entries:
     - 266
     pdftotext_layout_page_file: page-272.txt
     extraction: pdftotext -layout, one PDF page at a time
-  sha256: 6b8d55bf754067293ed84386953749894f4c6137acc71c4fecde89e0835a5c25
+  sha256: dc80bc4e8610d412250aade11e2c9be5f1915388fe81ea5d97db432e2e53f9ef
   path: records/robie-hemingway-fisher-1978-usgs-b1452-0240.json
   row_count: 16
   transcription_status: transcribed
@@ -40718,3 +40718,15 @@ corrections:
   action: value_withheld
   evidence: page image render (250 dpi, pdftoppm) of the cited printed page, read cell by cell 2026-09-07
   source_text_line: 25
+- record_id: robie-hemingway-fisher-1978-usgs-b1452-0240
+  census_id: high-temperature-printed-page-266
+  pdf_page: 272
+  source_text_line: 6
+  column: formula_weight
+  ocr_token: 1.20.203
+  printed_token: '120.203'
+  correction_provenance: image_read_reconstruction
+  value: 120.203
+  action: image_verified_correction
+  evidence: 300 dpi page image, inspected 2026-12-07
+  image_quote: 'GEIKELITE FORMULA WEIGHT 120.203'

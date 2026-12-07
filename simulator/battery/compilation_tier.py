@@ -209,8 +209,6 @@ def _engine_thermo_quantities(engine: Engine) -> frozenset[Quantity]:
 def _compilation_engines_for_pair(
     engines: Sequence[Engine],
     identity: Identity,
-    *,
-    observation: Observation | None = None,
 ) -> tuple[Engine, ...]:
     """Keep engines whose owners declare a capability for this identity."""
 
@@ -255,7 +253,6 @@ def _compilation_engines_for_pair(
             resolution = _nasa_cea_9_record_for_species(
                 species,
                 None if temperature is None else as_decimal(temperature),
-                observation=observation,
             )
             if resolution.record is not None or resolution.reason not in {
                 "nasa-cea-formula-not-covered",
@@ -310,7 +307,7 @@ def _compilation_engines_for_scoring(
     if not isinstance(observation.identity, Identity):
         return tuple(engines)
     return _compilation_engines_for_pair(
-        engines, observation.identity, observation=observation
+        engines, observation.identity
     )
 
 
@@ -366,7 +363,7 @@ def unrouted_compilation_summary_lines(
                 ()
                 if is_internal_consistency(origin)
                 else _compilation_engines_for_pair(
-                    engines, point.identity, observation=observation
+                    engines, point.identity
                 )
             )
             for engine in engines:
@@ -1486,7 +1483,6 @@ class _NasaCeaRecordResolution(NamedTuple):
     notice_size: str | None = None
     printed_label: str | None = None
     notice_context: str | None = None
-    identity_diagnostic: Mapping[str, object] | None = None
 
 
 def _nasa_cea_printed_formula(species) -> str:
@@ -1711,44 +1707,13 @@ def _nasa_cea_9_record_for_species(
     temperature_K: Decimal | None = None,
     *,
     source_table_id: str | None = None,
-    observation: Observation | None = None,
 ) -> _NasaCeaRecordResolution:
     from simulator.battery.composition import parse_species_formula
     from simulator.battery.records import charge_value
     from simulator.reference_data.janaf import FORMULA_TOKEN_RE, flatten_subscripts
 
-    by_formula, by_id, by_composition = _nasa_cea_9_record_index()
+    by_formula, _by_id, by_composition = _nasa_cea_9_record_index()
     formula = species.formula
-    source_record = None
-    if (
-        observation is not None
-        and isinstance(observation.identity, Identity)
-        and observation.identity.species == species
-    ):
-        locator_values: list[str | None] = []
-        if observation.locator is not None:
-            locator_values.extend(
-                (observation.locator.source_path, observation.locator.record)
-            )
-        locator_values.append(observation.read_from)
-        locator_values.append(source_table_id)
-        from simulator.reference_data.nasa_glenn import (
-            accepted_observation_formula,
-        )
-
-        source_record, _source_formula, diagnostic = accepted_observation_formula(
-            observation.observation_id,
-            locator_values,
-            formula,
-            by_id,
-        )
-        if diagnostic is not None and diagnostic.get("identity_refusal") is True:
-            return _NasaCeaRecordResolution(
-                None,
-                "nasa-cea-source-formula-identity-mismatch",
-                "none",
-                identity_diagnostic=diagnostic,
-            )
     phase = phase_token(species)
     polymorph = polymorph_token(species)
     printed_crystal_label = None
@@ -1778,26 +1743,7 @@ def _nasa_cea_9_record_for_species(
             None, "nasa-cea-phase-not-covered", "none"
         )
 
-    if source_record is not None:
-        source_phase = str(source_record.get("phase", "")).strip().casefold()
-        if source_phase not in phase_labels:
-            diagnostic = {
-                "kind": "formula_source_card_phase_disagreement",
-                "disposition": "refusal",
-                "identity_refusal": True,
-                "record_id": source_record.get("record_id"),
-                "source_phase": source_phase,
-                "requested_phases": sorted(phase_labels),
-            }
-            return _NasaCeaRecordResolution(
-                None,
-                "nasa-cea-source-card-phase-mismatch",
-                "none",
-                identity_diagnostic=diagnostic,
-            )
-    exact_records = (
-        (source_record,) if source_record is not None else by_formula.get(formula, ())
-    )
+    exact_records = by_formula.get(formula, ())
     exact_matches = tuple(
         record
         for record in exact_records
@@ -2469,7 +2415,6 @@ def _nasa_cea_9_attempt(
     *,
     origin: str,
     source_table_id: str | None = None,
-    observation: Observation | None = None,
 ) -> ThermoAttempt:
     from simulator.vapour_rail.nasa_cea import (
         reaction_equilibrium_constant,
@@ -2482,27 +2427,11 @@ def _nasa_cea_9_attempt(
             quantity=quantity,
             origin=origin,
         )
-    species_resolution = None
-    if observation is not None:
-        species_resolution = _nasa_cea_9_record_for_species(
-            identity.species,
-            temperature_K,
-            source_table_id=source_table_id,
-            observation=observation,
-        )
-        if species_resolution.reason in {
-            "nasa-cea-source-formula-identity-mismatch",
-            "nasa-cea-source-card-phase-mismatch",
-        }:
-            extra = dict(species_resolution.identity_diagnostic or {})
-            extra["formula"] = identity.species.formula
-            return _refuse(
-                RefusalReason.IDENTITY_MISMATCH,
-                species_resolution.reason,
-                quantity=quantity,
-                origin=origin,
-                extra=extra,
-            )
+    species_resolution = _nasa_cea_9_record_for_species(
+        identity.species,
+        temperature_K,
+        source_table_id=source_table_id,
+    )
     if quantity is Quantity.P_SAT:
         from simulator.battery.score import stated_pure_substance_reservoir
 
@@ -5078,7 +5007,6 @@ def predict_thermo_attempt(
                 and source_rule_enabled(observation.source_id, "nasa_cea_table_id")
                 else None
             ),
-            observation=observation,
         )
     if engine is Engine.VAPOROCK:
         return _vaporock_gas_attempt(
@@ -6392,7 +6320,7 @@ def _nasa9_fit_comparisons_with_bound_lineage(
                     notices=frame_observation.notices + (fit_notice,),
                 )
                 for engine in _compilation_engines_for_pair(
-                    engines, point.identity, observation=fit_reference
+                    engines, point.identity
                 ):
                     attempt = predict_thermo_attempt(
                         engine,
