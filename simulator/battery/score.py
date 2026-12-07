@@ -143,6 +143,8 @@ from simulator.battery.source_oxygen import (
 from simulator.battery.phase_field import is_outside_single_liquid_field_reason
 from simulator.battery.input_provenance import (
     ANALYSED_MELT_MINUS_SCORED,
+    PRINTED_STARTING_BULK,
+    SCORED_PHASE_ANALYSIS,
     SINGLE_LIQUID_MASS_FRACTION,
     InputDecision,
     analysed_melt_decision,
@@ -19935,6 +19937,20 @@ def _compile_residual_with_lineage(
             exclusions=("duplicate_of",),
         )
 
+    target_in_input_detail = _static_target_in_prediction_input_detail(
+        reference,
+        identity,
+        quantity,
+        static_equilibrium=static_equilibrium,
+    )
+    if target_in_input_detail is not None:
+        return _refused(
+            RefusalReason.INPUT_COMPOSITION_IS_SCORED_PHASE_ANALYSIS,
+            target_in_input_detail,
+            execution=Execution(state=ExecutionState.NOT_PROBED),
+            exclusions=("predictor_input_excludes_own_target",),
+        )
+
     if (
         static_equilibrium
         and quantity in MELT_ACTIVITY_QUANTITIES
@@ -21535,6 +21551,89 @@ def _check_refs(gates: GateOutcome, reason: RefusalReason) -> tuple[str, ...]:
     if not gates.passed and gates.reason is reason and gates.primary_check:
         return (gates.primary_check,)
     return ()
+
+
+def _static_target_in_prediction_input_detail(
+    reference: Observation,
+    identity: Identity,
+    quantity: Quantity | None,
+    *,
+    static_equilibrium: bool,
+) -> dict[str, object] | None:
+    """Find a static phase row whose own point is present in its bulk input.
+
+    The input map and target must share a source row and use mass-percent
+    amounts. This identifies a copied assay, not a coincident component in a
+    separately located starting bulk.
+    """
+
+    if (
+        not static_equilibrium
+        or quantity is not Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+        or reference.value.kind is not ValueKind.POINT
+        or reference.value.point is None
+        or identity.species is None
+    ):
+        return None
+    identity_state = identity.composition
+    if (
+        identity_state is None
+        or not identity_state.is_value
+        or not isinstance(identity_state.value, Composition)
+    ):
+        return None
+    identity_composition = identity_state.value
+    if (
+        identity_composition.amount_basis is not AmountBasis.MASS_PERCENT
+        or identity_composition.input_provenance == PRINTED_STARTING_BULK
+    ):
+        return None
+    point_condition = (reference.point_conditions or {}).get("composition")
+    if (
+        not isinstance(point_condition, Located)
+        or not point_condition.state.is_value
+        or not isinstance(point_condition.state.value, Composition)
+    ):
+        return None
+    condition_composition = point_condition.state.value
+    if condition_composition.amount_basis is not AmountBasis.MASS_PERCENT:
+        return None
+
+    formula = identity.species.formula
+    target = reference.value.point
+    input_amount = dict(identity_composition.components).get(formula)
+    condition_amount = dict(condition_composition.components).get(formula)
+    if input_amount != target or condition_amount != target:
+        return None
+
+    def source_row(locator: Locator | None) -> tuple[str, str, str] | None:
+        if locator is None or locator.page is None or locator.table is None:
+            return None
+        fields: dict[str, str] = {}
+        for part in (locator.note or "").split(";"):
+            key, separator, value = part.partition("=")
+            if separator:
+                fields[key.strip()] = value.strip()
+        row = fields.get("row_label") or fields.get("row")
+        if row is None:
+            return None
+        return str(locator.page), str(locator.table), row
+
+    row = source_row(reference.locator)
+    if row is None or source_row(point_condition.locator) != row:
+        return None
+    if identity_composition.input_provenance not in {
+        None,
+        SCORED_PHASE_ANALYSIS,
+    }:
+        return None
+    return {
+        "category": "invalid_input",
+        "reason": "target_in_prediction_input",
+        "formula": formula,
+        "input_amount": str(input_amount),
+        "observed_amount": str(target),
+    }
 
 
 def _gate_tables(

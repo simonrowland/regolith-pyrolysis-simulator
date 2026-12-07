@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import csv
 import re
+import subprocess
+import warnings
 from copy import deepcopy
 from dataclasses import replace
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import yaml
@@ -54,6 +56,27 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
     table3_start = contexts["inoue_suito_1982_table3_starting_compositions"]["values"]["table_transcription"]
     assert {row["sample_id"]: row["metal_S"] for row in table1_start} == table1_initial_s
     assert {row["sample_id"]: row["metal_S"] for row in table3_start} == table3_initial_s
+    experiments = {row["experiment_id"]: row for row in doc["experiments"]}
+    for table, start_rows, components in (
+        (
+            "1",
+            table1_start,
+            (("Na2O", "slag_Na2O"), ("SiO2", "slag_SiO2"), ("Na2S", "slag_Na2S")),
+        ),
+        (
+            "3",
+            table3_start,
+            (("Na2O", "slag_Na2O"), ("SiO2", "slag_SiO2"), ("CaO", "slag_CaO")),
+        ),
+    ):
+        for starting_row in start_rows:
+            initial = experiments[
+                f"table{table}-sample-{starting_row['sample_id']}"
+            ]["sample"]["initial_composition"]["state"]["value"]
+            assert dict(initial["components"]) == {
+                formula: starting_row[column]
+                for formula, column in components
+            }
 
     source_rows = {
         row["observation_id"]: row
@@ -664,3 +687,185 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         if row.observation_id.endswith("inoue_suito_1982_t1_sample_15_metal_S_metal_s_wt")
     )
     assert changed.value.point == Decimal("0.0014")
+
+
+def test_inoue_final_slag_rows_use_source_initial_slag_not_their_assay() -> None:
+    doc = yaml.safe_load(SOURCE.read_text(encoding="utf-8"))
+    migrator = migrate_one_extract(
+        ROOT,
+        SOURCE,
+        index={SOURCE_ID: {**doc["source"], "source_id": SOURCE_ID}},
+        aliases={},
+    )
+    migrator.finalize()
+    migrated = {
+        row.observation_id.split("::", 1)[-1]: row
+        for row in migrator.result.observations.values()
+    }
+    source_slag_rows = [
+        row
+        for species in doc["species"].values()
+        for row in species.get("observations", [])
+        if row["values"].get("quantity") == "equilibrium_phase_composition"
+        and row["values"].get("phase_label") == "slag"
+        and re.match(r"inoue_suito_1982_t[13]_sample_", row["observation_id"])
+        and row["values"].get("value") is not None
+    ]
+    assert len(source_slag_rows) == 161
+
+    for source_row in source_slag_rows:
+        source_id = source_row["observation_id"]
+        assert "composition" not in (source_row.get("point_conditions") or {})
+        observation = migrated[source_id]
+        assert observation.value.point == Decimal(source_row["values"]["value"])
+        assert observation.identity.temperature_K is not None
+        assert observation.identity.temperature_K.is_value
+        assert observation.point_conditions
+        assert all(
+            condition.locator is not None
+            for condition in observation.point_conditions.values()
+        )
+        input_condition = observation.point_conditions["composition"]
+        assert input_condition.locator is not None
+        assert input_condition.locator.page in {5, 7}
+        assert input_condition.locator.table in {"1", "3"}
+        input_note = input_condition.locator.note or ""
+        sample_id = source_row["values"]["sample_id"]
+        assert f"row_label={sample_id}" in input_note
+        assert "column_header=initial slag composition" in input_note
+        composition = observation.identity.composition
+        assert composition is not None
+        if composition.is_value:
+            assert composition.value.input_provenance == "printed_starting_bulk"
+        else:
+            assert composition.is_unknown
+        open_system = [
+            notice
+            for notice in observation.notices
+            if notice.band == "open_system_starting_bulk"
+        ]
+        assert len(open_system) == 1
+        if sample_id in {"98", "103", "104"}:
+            assert "dash in printed Na-loss column" in open_system[0].reason
+            assert "default=no evaporation correction" in open_system[0].reason
+        else:
+            assert "source-located Na loss rate" in open_system[0].reason
+        slag_only = [
+            notice
+            for notice in observation.notices
+            if notice.band == "slag_only_starting_bulk_metal_ratio_unprinted"
+        ]
+        assert len(slag_only) == 1
+        assert slag_only[0].authority.value == "bridge"
+
+    sample16_silica = migrated[
+        "inoue_suito_1982_t1_sample_16_slag_SiO2_slag_sio2_wt"
+    ]
+    assert sample16_silica.identity.composition is not None
+    assert sample16_silica.identity.composition.is_value
+    assert sample16_silica.identity.composition.value.input_provenance == (
+        "printed_starting_bulk"
+    )
+    assert any(
+        notice.band == "slag_only_starting_bulk_metal_ratio_unprinted"
+        and notice.authority.value == "bridge"
+        for notice in sample16_silica.notices
+    )
+    assert any(
+        notice.band == "open_system_starting_bulk"
+        and "Na loss" in notice.reason
+        for notice in sample16_silica.notices
+    )
+
+
+def test_phase_route_sources_have_no_own_target_in_prediction_input() -> None:
+    base = "2c60a4b72a3d38805faf9aa93eefc189993528a0"
+    source_paths = {
+        "inoue-sulfur": SOURCE,
+        "inoue-vanadium": ROOT
+        / "data/literature/extracts/inoue-suito-1982-vanadium-mgo-saturated-slag.yaml",
+    }
+
+    def census(document: dict) -> tuple[int, int, int]:
+        phase_rows = 0
+        target_field_rows = 0
+        self_value_rows = 0
+        for species in document["species"].values():
+            for row in species.get("observations", []):
+                values = row.get("values") or {}
+                if values.get("quantity") != "equilibrium_phase_composition":
+                    continue
+                measured = values.get("value")
+                formula = values.get("formula")
+                if measured is None or not formula:
+                    continue
+                phase_rows += 1
+                maps = []
+                for conditions in (
+                    row.get("point_conditions"),
+                    values.get("point_conditions"),
+                ):
+                    if isinstance(conditions, dict) and "composition" in conditions:
+                        maps.append(conditions["composition"])
+                for key in (
+                    "composition_wt_pct",
+                    "composition",
+                    "bulk_composition",
+                    "predictor_bulk",
+                ):
+                    if key in values:
+                        maps.append(values[key])
+                target_present = False
+                target_equal = False
+                for raw in maps:
+                    if isinstance(raw, dict) and "state" in raw:
+                        raw = raw["state"].get("value")
+                    if not isinstance(raw, dict):
+                        continue
+                    components = raw.get("components")
+                    if components is None:
+                        components = [
+                            (name, amount)
+                            for name, amount in raw.items()
+                            if name not in {"basis", "amount_basis"}
+                        ]
+                    if isinstance(components, dict):
+                        components = list(components.items())
+                    if not isinstance(components, list):
+                        continue
+                    amount = dict(components).get(formula)
+                    if amount is None:
+                        continue
+                    target_present = True
+                    try:
+                        target_equal = target_equal or Decimal(str(amount)) == Decimal(
+                            str(measured)
+                        )
+                    except (InvalidOperation, TypeError, ValueError):
+                        pass
+                target_field_rows += target_present
+                self_value_rows += target_equal
+        return phase_rows, target_field_rows, self_value_rows
+
+    results: dict[str, tuple[tuple[int, int, int], tuple[int, int, int]]] = {}
+    for label, path in source_paths.items():
+        relative = path.relative_to(ROOT).as_posix()
+        base_text = subprocess.run(
+            ["git", "show", f"{base}:{relative}"],
+            cwd=ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        base_counts = census(yaml.safe_load(base_text))
+        tip_counts = census(yaml.safe_load(path.read_text(encoding="utf-8")))
+        results[label] = (base_counts, tip_counts)
+
+    assert results["inoue-sulfur"] == ((214, 161, 161), (214, 0, 0))
+    assert results["inoue-vanadium"] == ((549, 0, 0), (549, 0, 0))
+    report = "; ".join(
+        f"{label}: base phase/target-field/self-value={before}, "
+        f"tip phase/target-field/self-value={after}"
+        for label, (before, after) in results.items()
+    )
+    warnings.warn(f"d-460 phase-route self-target census: {report}", stacklevel=1)

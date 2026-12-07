@@ -5919,6 +5919,179 @@ def test_static_phase_composition_uses_typed_missing_composition_before_engine_c
     assert reference.identity.total_pressure_Pa.is_unknown
 
 
+def test_static_phase_target_in_prediction_input_is_typed_and_guard_mutation_bites(
+    monkeypatch,
+) -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    composition = Composition(
+        basis="printed_phase_composition",
+        amount_basis=AmountBasis.MASS_PERCENT,
+        components=(
+            ("Na2O", Decimal("53.6")),
+            ("SiO2", Decimal("37.78")),
+            ("MgO", Decimal("6.28")),
+        ),
+    )
+    identity = replace(
+        F.activity_identity(formula="SiO2"),
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        composition=State.of(composition),
+        subtype=State.of("wt_percent"),
+        phase_role=State.of(PhaseRole.SLAG),
+        counter_phase_role=State.not_applicable("not a ratio"),
+    )
+    reference = replace(
+        F.observation(
+            "static-phase-own-target-in-input",
+            experiment.experiment_id,
+            identity,
+            Decimal("37.78"),
+            source_id="static-source",
+        ),
+        locator=F.loc(
+            page=6,
+            table="1",
+            note="row_label=15; column_header=slag SiO2, wt%; printed_cell=37.78",
+        ),
+        point_conditions={
+            "composition": Located(
+                State.of(composition),
+                locator=F.loc(
+                    page=6,
+                    table="1",
+                    note="row_label=15; column_header=final slag oxide composition, wt%",
+                ),
+            )
+        },
+    )
+    context = ScoreContext(
+        works={},
+        experiments={experiment.experiment_id: experiment},
+        observations={reference.observation_id: reference},
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("37.78"), observation.identity)
+
+    def assert_target_leakage_refusal(residual) -> None:
+        assert residual.status is ResidualStatus.REFUSED
+        assert residual.refusal is not None
+        assert residual.refusal.reason is RefusalReason.INPUT_COMPOSITION_IS_SCORED_PHASE_ANALYSIS
+        assert residual.refusal.detail == {
+            "category": "invalid_input",
+            "reason": "target_in_prediction_input",
+            "formula": "SiO2",
+            "input_amount": "37.78",
+            "observed_amount": "37.78",
+        }
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=context,
+        predict=predict,
+    )
+    assert_target_leakage_refusal(residual)
+    assert calls == []
+
+    # Removing the owner guard restores the circular score; this assertion
+    # proves the contract check fails if the production decision disappears.
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_mod,
+            "_static_target_in_prediction_input_detail",
+            lambda *_args, **_kwargs: None,
+        )
+        mutated, _candidate = compile_residual(
+            reference,
+            Engine.MAGEMIN,
+            context=context,
+            predict=predict,
+        )
+        with pytest.raises(AssertionError):
+            assert_target_leakage_refusal(mutated)
+
+
+def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound() -> None:
+    experiment = F.kems_experiment("unverified-regime-lower-bound", kn=None)
+    identity = _partial_identity()
+    reference = F.observation(
+        "unverified-regime-pressure-reading",
+        experiment.experiment_id,
+        identity,
+        Decimal("1"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+    )
+    # No same-point in-cell pressure context verifies the molecular-flow regime.
+    reference = replace(
+        reference,
+        point_conditions=None,
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim="0.10 dex",
+            value=Decimal("0.10"),
+            basis="log10_dex",
+        ),
+    )
+
+    def compile_at(candidate: Decimal):
+        return _compile(reference, experiment, _predict(candidate, identity))[0]
+
+    above = compile_at(Decimal("10"))
+    below = compile_at(Decimal("0.1"))
+    within_uncertainty = compile_at(Decimal("0.8"))
+
+    assert above.numeric is not None
+    assert above.numeric.value == Decimal("0")
+    assert above.status is not ResidualStatus.MISMATCH
+    assert any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        and "regime_unverified:" in notice.reason
+        and "default=authors' molecular-flow Knudsen claim" in notice.reason
+        for notice in above.notices
+    )
+    assert below.numeric is not None
+    assert below.numeric.value == Decimal("-1.0")
+    assert below.status is ResidualStatus.MISMATCH
+    assert within_uncertainty.numeric is not None
+    assert abs(within_uncertainty.numeric.value) < Decimal("0.10")
+    assert within_uncertainty.status is ResidualStatus.MATCH
+
+    verified_experiment = F.kems_experiment("verified-regime-two-sided", kn=20)
+    verified_reference = replace(
+        reference,
+        observation_id="verified-regime-pressure-reading",
+        experiment_id=verified_experiment.experiment_id,
+    )
+    two_sided, _ = _compile(
+        verified_reference,
+        verified_experiment,
+        _predict(Decimal("10"), identity),
+    )
+    assert two_sided.numeric is not None
+    assert two_sided.numeric.value == Decimal("1.0")
+    assert two_sided.status is ResidualStatus.MISMATCH
+
+    explicit_failure_experiment = F.kems_experiment(
+        "explicit-regime-failure", kn=Decimal("0.1")
+    )
+    explicit_failure_reference = replace(
+        reference,
+        observation_id="explicit-regime-failure-reading",
+        experiment_id=explicit_failure_experiment.experiment_id,
+    )
+    explicit_failure, _ = _compile(
+        explicit_failure_reference,
+        explicit_failure_experiment,
+        _predict(Decimal("10"), identity),
+    )
+    assert explicit_failure.numeric is None
+    assert explicit_failure.refusal is not None
+    assert explicit_failure.refusal.reason is RefusalReason.EFFUSION_REGIME_UNVERIFIED
+
+
 def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
     from simulator.battery.fo2_ladder import resolve_row_fo2
     from simulator.melt_backend.base import EquilibriumResult

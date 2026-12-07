@@ -9274,6 +9274,9 @@ _OPEN_SYSTEM_METHOD_TOKENS = frozenset(
     }
 )
 _OPEN_SYSTEM_STARTING_BULK_BAND = "open_system_starting_bulk"
+_SLAG_ONLY_STARTING_BULK_BAND = "slag_only_starting_bulk_metal_ratio_unprinted"
+_SLAG_ONLY_STARTING_BULK_CONTEXT = "table_context=initial metal and slag columns"
+_NA_LOSS_RATE_COLUMN = "column_header=ΔNa/(Na_init·t)"
 # The printed locator note, not the source id. "normalized to 100% anhydrous"
 # means the charge was hydrous and the stored vector has no H2O.
 _ANHYDROUS_NORMALIZATION_NOTE = "normalized to 100% anhydrous"
@@ -9321,6 +9324,20 @@ def _open_system_starting_bulk_causes(experiment: Experiment) -> tuple[str, ...]
     for needle, label in _OPEN_SYSTEM_PRINTED_CAUSES:
         if needle in text:
             causes.append(label)
+    characterization = experiment.sample.characterization
+    characterization_locator = (
+        characterization.locator if characterization is not None else None
+    )
+    if (
+        characterization_locator is not None
+        and _NA_LOSS_RATE_COLUMN in (characterization_locator.note or "")
+    ):
+        if characterization.state.is_value:
+            causes.append("source-located Na loss rate; evaporation not modelled")
+        elif characterization.state.is_unknown:
+            causes.append(
+                "source-located Na loss rate is a dash; default=no evaporation correction"
+            )
     if re.search(r"\bflux\b", text):
         causes.append("flux")
     initial = experiment.sample.initial_composition
@@ -9822,6 +9839,26 @@ def _apply_equilibrium_starting_bulk(
             "composition": initial,
         }
     notices: list[Notice] = []
+    starting_note = (
+        initial.locator.note.casefold()
+        if initial.locator is not None and initial.locator.note is not None
+        else ""
+    )
+    if _SLAG_ONLY_STARTING_BULK_CONTEXT in starting_note:
+        notices.append(
+            Notice(
+                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                affected_quantities=(quantity,),
+                reason=(
+                    "slag_only_starting_bulk_metal_ratio_unprinted: the engine uses "
+                    "the printed starting slag vector; no metal/slag mass ratio is "
+                    "reported and no correction is modelled"
+                ),
+                origin=origin,
+                band=_SLAG_ONLY_STARTING_BULK_BAND,
+                authority=Authority.BRIDGE,
+            )
+        )
     printed = experiment.sample.printed_composition
     printed_values = (
         printed.state.value

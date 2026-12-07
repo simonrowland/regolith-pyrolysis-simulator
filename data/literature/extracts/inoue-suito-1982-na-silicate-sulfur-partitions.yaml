@@ -45,6 +45,32 @@ fidelity_samples:
     printed_cell: '.5'
 experiments:
 - experiment_id: table1-sample-15
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '60.0'
+          - - SiO2
+            - '40.02'
+          - - Na2S
+            - '—'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=15; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 2.73×10^-3'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=15; column_header=ΔNa/(Na_init·t); printed_cell=2.73×10^-3'
   method: static_equilibrium
   locator: &id001
     page: 5
@@ -66,6 +92,32 @@ experiments:
   note: MgO crucible; equilibration time 10 min. Starting charge and initial slag assays are printed in Table 1.
     No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-16
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '54.6'
+          - - SiO2
+            - '43.18'
+          - - Na2S
+            - '2.18'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=16; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 1.18'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=16; column_header=ΔNa/(Na_init·t); printed_cell=1.18'
   method: static_equilibrium
   locator: &id002
     page: 5
@@ -87,6 +139,32 @@ experiments:
   note: MgO crucible; equilibration time 10 min. Starting charge and initial slag assays are printed in Table 1.
     No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-20
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '50.4'
+          - - SiO2
+            - '49.60'
+          - - Na2S
+            - '—'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=20; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 2.34'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=20; column_header=ΔNa/(Na_init·t); printed_cell=2.34'
   method: static_equilibrium
   locator: &id003
     page: 5
@@ -108,6 +186,32 @@ experiments:
   note: MgO crucible; equilibration time 20 min. Starting charge and initial slag assays are printed in Table 1.
     No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-19
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '48.9'
+          - - SiO2
+            - '49.20'
+          - - Na2S
+            - '1.86'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=19; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 1.98'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=19; column_header=ΔNa/(Na_init·t); printed_cell=1.98'
   method: static_equilibrium
   locator: &id004
     page: 5
@@ -129,6 +233,32 @@ experiments:
   note: MgO crucible; equilibration time 20 min. Starting charge and initial slag assays are printed in Table 1.
     No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-24
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '40.7'
+          - - SiO2
+            - '59.27'
+          - - Na2S
+            - '—'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=24; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = .56'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=24; column_header=ΔNa/(Na_init·t); printed_cell=.56'
   method: static_equilibrium
   locator: &id005
     page: 5
@@ -150,6 +280,32 @@ experiments:
   note: MgO crucible; equilibration time 120 min. Starting charge and initial slag assays are printed in Table 1.
     No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-22
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '39.2'
+          - - SiO2
+            - '59.03'
+          - - Na2S
+            - '1.76'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=22; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = .54'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=22; column_header=ΔNa/(Na_init·t); printed_cell=.54'
   method: static_equilibrium
   locator: &id006
     page: 5
@@ -171,6 +327,32 @@ experiments:
   note: MgO crucible; equilibration time 120 min. Starting charge and initial slag assays are printed in Table 1.
     No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-29
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '26.1'
+          - - SiO2
+            - '73.89'
+          - - Na2S
+            - '—'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=29; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = .26'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=29; column_header=ΔNa/(Na_init·t); printed_cell=.26'
   method: static_equilibrium
   locator: &id007
     page: 5
@@ -192,6 +374,32 @@ experiments:
   note: MgO crucible; equilibration time 240 min. Starting charge and initial slag assays are printed in Table 1.
     No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-28
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '27.3'
+          - - SiO2
+            - '70.69'
+          - - Na2S
+            - '2.04'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=28; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = .17'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=28; column_header=ΔNa/(Na_init·t); printed_cell=.17'
   method: static_equilibrium
   locator: &id008
     page: 5
@@ -213,6 +421,32 @@ experiments:
   note: MgO crucible; equilibration time 240 min. Starting charge and initial slag assays are printed in Table 1.
     No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-98
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '26.1'
+          - - SiO2
+            - '73.89'
+          - - Na2S
+            - '—'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=98; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: unknown
+        reason: 'dash in printed Na-loss column; no numeric rate'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=98; column_header=ΔNa/(Na_init·t); printed_cell=—'
   method: static_equilibrium
   locator: &id009
     page: 5
@@ -234,6 +468,32 @@ experiments:
   note: graphite crucible; equilibration time 115 min. Starting charge and initial slag assays are printed in Table
     1. No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-99
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '41.2'
+          - - SiO2
+            - '58.79'
+          - - Na2S
+            - '—'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=99; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 1.23'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=99; column_header=ΔNa/(Na_init·t); printed_cell=1.23'
   method: static_equilibrium
   locator: &id010
     page: 5
@@ -255,6 +515,32 @@ experiments:
   note: graphite crucible; equilibration time 67 min. Starting charge and initial slag assays are printed in Table
     1. No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-100
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '50.8'
+          - - SiO2
+            - '49.23'
+          - - Na2S
+            - '—'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=100; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 1.59'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=100; column_header=ΔNa/(Na_init·t); printed_cell=1.59'
   method: static_equilibrium
   locator: &id011
     page: 5
@@ -276,6 +562,32 @@ experiments:
   note: graphite crucible; equilibration time 32 min. Starting charge and initial slag assays are printed in Table
     1. No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-101
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '60.6'
+          - - SiO2
+            - '39.36'
+          - - Na2S
+            - '—'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=101; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 6.01'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=101; column_header=ΔNa/(Na_init·t); printed_cell=6.01'
   method: static_equilibrium
   locator: &id012
     page: 5
@@ -297,6 +609,32 @@ experiments:
   note: graphite crucible; equilibration time 13 min. Starting charge and initial slag assays are printed in Table
     1. No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-151
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '27.3'
+          - - SiO2
+            - '70.69'
+          - - Na2S
+            - '2.04'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=151; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = .55'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=151; column_header=ΔNa/(Na_init·t); printed_cell=.55'
   method: static_equilibrium
   locator: &id013
     page: 5
@@ -318,6 +656,32 @@ experiments:
   note: graphite crucible; equilibration time 175 min. Starting charge and initial slag assays are printed in Table
     1. No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-152
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '39.2'
+          - - SiO2
+            - '59.03'
+          - - Na2S
+            - '1.76'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=152; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = .18'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=152; column_header=ΔNa/(Na_init·t); printed_cell=.18'
   method: static_equilibrium
   locator: &id014
     page: 5
@@ -339,6 +703,32 @@ experiments:
   note: graphite crucible; equilibration time 113 min. Starting charge and initial slag assays are printed in Table
     1. No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-105
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '26.1'
+          - - SiO2
+            - '73.89'
+          - - Na2S
+            - '—'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=105; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 1.63'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=105; column_header=ΔNa/(Na_init·t); printed_cell=1.63'
   method: static_equilibrium
   locator: &id015
     page: 5
@@ -360,6 +750,32 @@ experiments:
   note: graphite crucible; equilibration time 87 min. Starting charge and initial slag assays are printed in Table
     1. No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-106
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '41.2'
+          - - SiO2
+            - '58.79'
+          - - Na2S
+            - '—'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=106; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 2.73'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=106; column_header=ΔNa/(Na_init·t); printed_cell=2.73'
   method: static_equilibrium
   locator: &id016
     page: 5
@@ -381,6 +797,32 @@ experiments:
   note: graphite crucible; equilibration time 36 min. Starting charge and initial slag assays are printed in Table
     1. No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-107
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '50.8'
+          - - SiO2
+            - '49.23'
+          - - Na2S
+            - '—'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=107; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 5.11'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=107; column_header=ΔNa/(Na_init·t); printed_cell=5.11'
   method: static_equilibrium
   locator: &id017
     page: 5
@@ -402,6 +844,32 @@ experiments:
   note: graphite crucible; equilibration time 9 min. Starting charge and initial slag assays are printed in Table
     1. No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-108
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '60.6'
+          - - SiO2
+            - '39.36'
+          - - Na2S
+            - '—'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=108; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 11.7'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=108; column_header=ΔNa/(Na_init·t); printed_cell=11.7'
   method: static_equilibrium
   locator: &id018
     page: 5
@@ -423,6 +891,32 @@ experiments:
   note: graphite crucible; equilibration time 6 min. Starting charge and initial slag assays are printed in Table
     1. No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-153
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '27.3'
+          - - SiO2
+            - '70.69'
+          - - Na2S
+            - '2.04'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=153; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = .99'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=153; column_header=ΔNa/(Na_init·t); printed_cell=.99'
   method: static_equilibrium
   locator: &id019
     page: 5
@@ -444,6 +938,32 @@ experiments:
   note: graphite crucible; equilibration time 116 min. Starting charge and initial slag assays are printed in Table
     1. No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table1-sample-154
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '39.2'
+          - - SiO2
+            - '59.03'
+          - - Na2S
+            - '1.76'
+      locator:
+        page: 5
+        table: '1'
+        note: 'row_label=154; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = .58'
+      locator:
+        page: 6
+        table: '1'
+        note: 'row_label=154; column_header=ΔNa/(Na_init·t); printed_cell=.58'
   method: static_equilibrium
   locator: &id020
     page: 5
@@ -465,6 +985,32 @@ experiments:
   note: graphite crucible; equilibration time 55 min. Starting charge and initial slag assays are printed in Table
     1. No total pressure or absolute oxygen fugacity is stated.
 - experiment_id: table3-sample-102
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '42.2'
+          - - SiO2
+            - '49.51'
+          - - CaO
+            - '8.33'
+      locator:
+        page: 7
+        table: '3'
+        note: 'row_label=102; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 1.52×10^-3'
+      locator:
+        page: 7
+        table: '3'
+        note: 'row_label=102; column_header=ΔNa/(Na_init·t); printed_cell=1.52×10^-3'
   method: static_equilibrium
   locator: &id021
     page: 7
@@ -486,6 +1032,32 @@ experiments:
   note: Graphite crucible; Table 3 gives starting and final slag assays. Total pressure and absolute oxygen fugacity
     not stated.
 - experiment_id: table3-sample-103
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '34.7'
+          - - SiO2
+            - '51.25'
+          - - CaO
+            - '14.1'
+      locator:
+        page: 7
+        table: '3'
+        note: 'row_label=103; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: unknown
+        reason: 'dash in printed Na-loss column; no numeric rate'
+      locator:
+        page: 7
+        table: '3'
+        note: 'row_label=103; column_header=ΔNa/(Na_init·t); printed_cell=—'
   method: static_equilibrium
   locator: &id022
     page: 7
@@ -507,6 +1079,32 @@ experiments:
   note: Graphite crucible; Table 3 gives starting and final slag assays. Total pressure and absolute oxygen fugacity
     not stated.
 - experiment_id: table3-sample-104
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '28.4'
+          - - SiO2
+            - '56.33'
+          - - CaO
+            - '15.3'
+      locator:
+        page: 7
+        table: '3'
+        note: 'row_label=104; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: unknown
+        reason: 'dash in printed Na-loss column; no numeric rate'
+      locator:
+        page: 7
+        table: '3'
+        note: 'row_label=104; column_header=ΔNa/(Na_init·t); printed_cell=—'
   method: static_equilibrium
   locator: &id023
     page: 7
@@ -528,6 +1126,32 @@ experiments:
   note: Graphite crucible; Table 3 gives starting and final slag assays. Total pressure and absolute oxygen fugacity
     not stated.
 - experiment_id: table3-sample-155
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '53.0'
+          - - SiO2
+            - '40.38'
+          - - CaO
+            - '6.58'
+      locator:
+        page: 7
+        table: '3'
+        note: 'row_label=155; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 4.28'
+      locator:
+        page: 7
+        table: '3'
+        note: 'row_label=155; column_header=ΔNa/(Na_init·t); printed_cell=4.28'
   method: static_equilibrium
   locator: &id024
     page: 7
@@ -549,6 +1173,32 @@ experiments:
   note: Graphite crucible; Table 3 gives starting and final slag assays. Total pressure and absolute oxygen fugacity
     not stated.
 - experiment_id: table3-sample-156
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '47.5'
+          - - SiO2
+            - '40.51'
+          - - CaO
+            - '12.0'
+      locator:
+        page: 7
+        table: '3'
+        note: 'row_label=156; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 2.46'
+      locator:
+        page: 7
+        table: '3'
+        note: 'row_label=156; column_header=ΔNa/(Na_init·t); printed_cell=2.46'
   method: static_equilibrium
   locator: &id025
     page: 7
@@ -570,6 +1220,32 @@ experiments:
   note: Graphite crucible; Table 3 gives starting and final slag assays. Total pressure and absolute oxygen fugacity
     not stated.
 - experiment_id: table3-sample-157
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '41.9'
+          - - SiO2
+            - '40.26'
+          - - CaO
+            - '17.9'
+      locator:
+        page: 7
+        table: '3'
+        note: 'row_label=157; column_header=initial slag composition, wt%; table_context=initial metal and slag columns'
+    characterization:
+      state:
+        tag: value
+        value: 'ΔNa/(Na_init·t) = 2.38'
+      locator:
+        page: 7
+        table: '3'
+        note: 'row_label=157; column_header=ΔNa/(Na_init·t); printed_cell=2.38'
   method: static_equilibrium
   locator: &id026
     page: 7
@@ -899,24 +1575,6 @@ species:
         value: '.909'
         value_as_published: '.909'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '53.6'
-              - - SiO2
-                - '37.78'
-              - - MgO
-                - '6.28'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '15'
-            column_header: final slag oxide composition, wt%
       table_row_number: 3
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_16_metal_S_metal_s_wt
@@ -1039,24 +1697,6 @@ species:
         value: '.845'
         value_as_published: '.845'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '51.2'
-              - - SiO2
-                - '40.66'
-              - - MgO
-                - '6.10'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '16'
-            column_header: final slag oxide composition, wt%
       table_row_number: 4
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_20_metal_S_metal_s_wt
@@ -1179,24 +1819,6 @@ species:
         value: '.847'
         value_as_published: '.847'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.1'
-              - - SiO2
-                - '47.45'
-              - - MgO
-                - '5.26'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '20'
-            column_header: final slag oxide composition, wt%
       table_row_number: 5
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_19_metal_S_metal_s_wt
@@ -1319,24 +1941,6 @@ species:
         value: '.761'
         value_as_published: '.761'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.5'
-              - - SiO2
-                - '47.40'
-              - - MgO
-                - '5.27'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '19'
-            column_header: final slag oxide composition, wt%
       table_row_number: 6
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_24_metal_S_metal_s_wt
@@ -1459,24 +2063,6 @@ species:
         value: '1.19'
         value_as_published: '1.19'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '31.6'
-              - - SiO2
-                - '51.54'
-              - - MgO
-                - '13.7'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '24'
-            column_header: final slag oxide composition, wt%
       table_row_number: 7
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_22_metal_S_metal_s_wt
@@ -1599,24 +2185,6 @@ species:
         value: '.588'
         value_as_published: '.588'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '31.5'
-              - - SiO2
-                - '50.35'
-              - - MgO
-                - '16.6'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '22'
-            column_header: final slag oxide composition, wt%
       table_row_number: 8
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_29_metal_S_metal_s_wt
@@ -1739,24 +2307,6 @@ species:
         value: '1.08'
         value_as_published: '1.08'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '20.8'
-              - - SiO2
-                - '64.23'
-              - - MgO
-                - '11.9'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '29'
-            column_header: final slag oxide composition, wt%
       table_row_number: 9
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_28_metal_S_metal_s_wt
@@ -1879,24 +2429,6 @@ species:
         value: '.308'
         value_as_published: '.308'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.6'
-              - - SiO2
-                - '60.95'
-              - - MgO
-                - '14.5'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '28'
-            column_header: final slag oxide composition, wt%
       table_row_number: 10
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_98_metal_S_metal_s_wt
@@ -2811,24 +3343,6 @@ species:
         value: '2.35'
         value_as_published: '2.35'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.3'
-              - - SiO2
-                - '70.28'
-              - - Al2O3
-                - '.5'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '98'
-            column_header: final slag oxide composition, wt%
       table_row_number: 11
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_99_slag_S_slag_total_sulfur_wt
@@ -2903,24 +3417,6 @@ species:
         value: '2.03'
         value_as_published: '2.03'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '35.2'
-              - - SiO2
-                - '58.93'
-              - - Al2O3
-                - '.7'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '99'
-            column_header: final slag oxide composition, wt%
       table_row_number: 12
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_100_slag_S_slag_total_sulfur_wt
@@ -2995,24 +3491,6 @@ species:
         value: '2.12'
         value_as_published: '2.12'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.2'
-              - - SiO2
-                - '48.60'
-              - - Al2O3
-                - '.8'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '100'
-            column_header: final slag oxide composition, wt%
       table_row_number: 13
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_101_slag_S_slag_total_sulfur_wt
@@ -3087,24 +3565,6 @@ species:
         value: '3.84'
         value_as_published: '3.84'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '50.0'
-              - - SiO2
-                - '39.46'
-              - - Al2O3
-                - '1.0'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '101'
-            column_header: final slag oxide composition, wt%
       table_row_number: 14
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_151_slag_S_slag_total_sulfur_wt
@@ -3179,24 +3639,6 @@ species:
         value: '.314'
         value_as_published: '.314'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '26.7'
-              - - SiO2
-                - '71.88'
-              - - Al2O3
-                - '.5'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '151'
-            column_header: final slag oxide composition, wt%
       table_row_number: 15
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_152_slag_S_slag_total_sulfur_wt
@@ -3271,24 +3713,6 @@ species:
         value: '.496'
         value_as_published: '.496'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '39.1'
-              - - SiO2
-                - '58.37'
-              - - Al2O3
-                - '1.3'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '152'
-            column_header: final slag oxide composition, wt%
       table_row_number: 16
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_105_slag_S_slag_total_sulfur_wt
@@ -3363,24 +3787,6 @@ species:
         value: '1.55'
         value_as_published: '1.55'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.0'
-              - - SiO2
-                - '72.59'
-              - - Al2O3
-                - '.5'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '105'
-            column_header: final slag oxide composition, wt%
       table_row_number: 17
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_106_slag_S_slag_total_sulfur_wt
@@ -3455,24 +3861,6 @@ species:
         value: '1.97'
         value_as_published: '1.97'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.6'
-              - - SiO2
-                - '59.63'
-              - - Al2O3
-                - '.8'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '106'
-            column_header: final slag oxide composition, wt%
       table_row_number: 18
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_107_slag_S_slag_total_sulfur_wt
@@ -3547,24 +3935,6 @@ species:
         value: '1.85'
         value_as_published: '1.85'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.4'
-              - - SiO2
-                - '49.12'
-              - - Al2O3
-                - '.8'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '107'
-            column_header: final slag oxide composition, wt%
       table_row_number: 19
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_108_slag_S_slag_total_sulfur_wt
@@ -3639,24 +4009,6 @@ species:
         value: '3.85'
         value_as_published: '3.85'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '50.1'
-              - - SiO2
-                - '39.23'
-              - - Al2O3
-                - '1.0'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '108'
-            column_header: final slag oxide composition, wt%
       table_row_number: 20
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_153_slag_S_slag_total_sulfur_wt
@@ -3731,24 +4083,6 @@ species:
         value: '.369'
         value_as_published: '.369'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '26.1'
-              - - SiO2
-                - '72.11'
-              - - Al2O3
-                - '.8'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '153'
-            column_header: final slag oxide composition, wt%
       table_row_number: 21
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_154_slag_S_slag_total_sulfur_wt
@@ -3823,24 +4157,6 @@ species:
         value: '.521'
         value_as_published: '.521'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.4'
-              - - SiO2
-                - '59.16'
-              - - Al2O3
-                - '1.1'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '154'
-            column_header: final slag oxide composition, wt%
       table_row_number: 22
       table_column_number: 3
     - observation_id: inoue_suito_1982_t3_sample_102_metal_S_metal_s_wt
@@ -3956,22 +4272,6 @@ species:
         value: '2.04'
         value_as_published: '2.04'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '36.1'
-              - - SiO2
-                - '49.39'
-              - - Al2O3
-                - '1.0'
-              - - CaO
-                - '8.15'
-          locator: *id067
       table_row_number: 3
       table_column_number: 8
     - observation_id: inoue_suito_1982_t3_sample_103_metal_S_metal_s_wt
@@ -4092,22 +4392,6 @@ species:
         value: '2.19'
         value_as_published: '2.19'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '30.5'
-              - - SiO2
-                - '48.93'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '14.1'
-          locator: *id069
       table_row_number: 4
       table_column_number: 8
     - observation_id: inoue_suito_1982_t3_sample_104_metal_S_metal_s_wt
@@ -4228,22 +4512,6 @@ species:
         value: '2.82'
         value_as_published: '2.82'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '27.9'
-              - - SiO2
-                - '49.14'
-              - - Al2O3
-                - '1.1'
-              - - CaO
-                - '14.7'
-          locator: *id071
       table_row_number: 5
       table_column_number: 8
     - observation_id: inoue_suito_1982_t3_sample_155_metal_S_metal_s_wt
@@ -4364,22 +4632,6 @@ species:
         value: '3.68'
         value_as_published: '3.68'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '43.6'
-              - - SiO2
-                - '39.73'
-              - - Al2O3
-                - '1.2'
-              - - CaO
-                - '6.30'
-          locator: *id073
       table_row_number: 6
       table_column_number: 8
     - observation_id: inoue_suito_1982_t3_sample_156_metal_S_metal_s_wt
@@ -4500,22 +4752,6 @@ species:
         value: '3.70'
         value_as_published: '3.70'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.6'
-              - - SiO2
-                - '38.52'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '12.6'
-          locator: *id075
       table_row_number: 7
       table_column_number: 8
     - observation_id: inoue_suito_1982_t3_sample_157_metal_S_metal_s_wt
@@ -4636,22 +4872,6 @@ species:
         value: '3.41'
         value_as_published: '3.41'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.5'
-              - - SiO2
-                - '38.61'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '17.4'
-          locator: *id077
       table_row_number: 8
       table_column_number: 8
     - observation_id: inoue_suito_1982_log_fS_1250C
@@ -5045,24 +5265,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '53.6'
-              - - SiO2
-                - '37.78'
-              - - MgO
-                - '6.28'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '15'
-            column_header: final slag oxide composition, wt%
       table_row_number: 3
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_16_slag_FeS_slag_fes_wt
@@ -5117,24 +5319,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '51.2'
-              - - SiO2
-                - '40.66'
-              - - MgO
-                - '6.10'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '16'
-            column_header: final slag oxide composition, wt%
       table_row_number: 4
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_20_slag_FeS_slag_fes_wt
@@ -5189,24 +5373,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.1'
-              - - SiO2
-                - '47.45'
-              - - MgO
-                - '5.26'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '20'
-            column_header: final slag oxide composition, wt%
       table_row_number: 5
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_19_slag_FeS_slag_fes_wt
@@ -5261,24 +5427,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.5'
-              - - SiO2
-                - '47.40'
-              - - MgO
-                - '5.27'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '19'
-            column_header: final slag oxide composition, wt%
       table_row_number: 6
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_24_slag_FeS_slag_fes_wt
@@ -5333,24 +5481,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '31.6'
-              - - SiO2
-                - '51.54'
-              - - MgO
-                - '13.7'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '24'
-            column_header: final slag oxide composition, wt%
       table_row_number: 7
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_22_slag_FeS_slag_fes_wt
@@ -5405,24 +5535,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '31.5'
-              - - SiO2
-                - '50.35'
-              - - MgO
-                - '16.6'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '22'
-            column_header: final slag oxide composition, wt%
       table_row_number: 8
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_29_slag_FeS_slag_fes_wt
@@ -5477,24 +5589,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '20.8'
-              - - SiO2
-                - '64.23'
-              - - MgO
-                - '11.9'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '29'
-            column_header: final slag oxide composition, wt%
       table_row_number: 9
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_28_slag_FeS_slag_fes_wt
@@ -5549,24 +5643,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.6'
-              - - SiO2
-                - '60.95'
-              - - MgO
-                - '14.5'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '28'
-            column_header: final slag oxide composition, wt%
       table_row_number: 10
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_98_slag_FeS_slag_fes_wt
@@ -5621,24 +5697,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.3'
-              - - SiO2
-                - '70.28'
-              - - Al2O3
-                - '.5'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '98'
-            column_header: final slag oxide composition, wt%
       table_row_number: 11
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_99_slag_FeS_slag_fes_wt
@@ -5693,24 +5751,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '35.2'
-              - - SiO2
-                - '58.93'
-              - - Al2O3
-                - '.7'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '99'
-            column_header: final slag oxide composition, wt%
       table_row_number: 12
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_100_slag_FeS_slag_fes_wt
@@ -5765,24 +5805,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.2'
-              - - SiO2
-                - '48.60'
-              - - Al2O3
-                - '.8'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '100'
-            column_header: final slag oxide composition, wt%
       table_row_number: 13
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_101_slag_FeS_slag_fes_wt
@@ -5837,24 +5859,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '50.0'
-              - - SiO2
-                - '39.46'
-              - - Al2O3
-                - '1.0'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '101'
-            column_header: final slag oxide composition, wt%
       table_row_number: 14
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_151_slag_FeS_slag_fes_wt
@@ -5909,24 +5913,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '26.7'
-              - - SiO2
-                - '71.88'
-              - - Al2O3
-                - '.5'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '151'
-            column_header: final slag oxide composition, wt%
       table_row_number: 15
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_152_slag_FeS_slag_fes_wt
@@ -5981,24 +5967,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '39.1'
-              - - SiO2
-                - '58.37'
-              - - Al2O3
-                - '1.3'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '152'
-            column_header: final slag oxide composition, wt%
       table_row_number: 16
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_105_slag_FeS_slag_fes_wt
@@ -6053,24 +6021,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.0'
-              - - SiO2
-                - '72.59'
-              - - Al2O3
-                - '.5'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '105'
-            column_header: final slag oxide composition, wt%
       table_row_number: 17
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_106_slag_FeS_slag_fes_wt
@@ -6125,24 +6075,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.6'
-              - - SiO2
-                - '59.63'
-              - - Al2O3
-                - '.8'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '106'
-            column_header: final slag oxide composition, wt%
       table_row_number: 18
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_107_slag_FeS_slag_fes_wt
@@ -6197,24 +6129,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.4'
-              - - SiO2
-                - '49.12'
-              - - Al2O3
-                - '.8'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '107'
-            column_header: final slag oxide composition, wt%
       table_row_number: 19
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_108_slag_FeS_slag_fes_wt
@@ -6269,24 +6183,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '50.1'
-              - - SiO2
-                - '39.23'
-              - - Al2O3
-                - '1.0'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '108'
-            column_header: final slag oxide composition, wt%
       table_row_number: 20
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_153_slag_FeS_slag_fes_wt
@@ -6341,24 +6237,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '26.1'
-              - - SiO2
-                - '72.11'
-              - - Al2O3
-                - '.8'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '153'
-            column_header: final slag oxide composition, wt%
       table_row_number: 21
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_154_slag_FeS_slag_fes_wt
@@ -6413,24 +6291,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.4'
-              - - SiO2
-                - '59.16'
-              - - Al2O3
-                - '1.1'
-          locator:
-            page: 6
-            table: '1'
-            row_label: '154'
-            column_header: final slag oxide composition, wt%
       table_row_number: 22
       table_column_number: 4
     - observation_id: inoue_suito_1982_t3_sample_102_slag_FeS_slag_fes_wt
@@ -6485,22 +6345,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '36.1'
-              - - SiO2
-                - '49.39'
-              - - Al2O3
-                - '1.0'
-              - - CaO
-                - '8.15'
-          locator: *id104
       table_row_number: 3
       table_column_number: 9
     - observation_id: inoue_suito_1982_t3_sample_103_slag_FeS_slag_fes_wt
@@ -6555,22 +6399,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '30.5'
-              - - SiO2
-                - '48.93'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '14.1'
-          locator: *id105
       table_row_number: 4
       table_column_number: 9
     - observation_id: inoue_suito_1982_t3_sample_104_slag_FeS_slag_fes_wt
@@ -6625,22 +6453,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '27.9'
-              - - SiO2
-                - '49.14'
-              - - Al2O3
-                - '1.1'
-              - - CaO
-                - '14.7'
-          locator: *id106
       table_row_number: 5
       table_column_number: 9
     - observation_id: inoue_suito_1982_t3_sample_155_slag_FeS_slag_fes_wt
@@ -6695,22 +6507,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '43.6'
-              - - SiO2
-                - '39.73'
-              - - Al2O3
-                - '1.2'
-              - - CaO
-                - '6.30'
-          locator: *id107
       table_row_number: 6
       table_column_number: 9
     - observation_id: inoue_suito_1982_t3_sample_156_slag_FeS_slag_fes_wt
@@ -6765,22 +6561,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.6'
-              - - SiO2
-                - '38.52'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '12.6'
-          locator: *id108
       table_row_number: 7
       table_column_number: 9
     - observation_id: inoue_suito_1982_t3_sample_157_slag_FeS_slag_fes_wt
@@ -6835,22 +6615,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.5'
-              - - SiO2
-                - '38.61'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '17.4'
-          locator: *id109
       table_row_number: 8
       table_column_number: 9
   Na2S:
@@ -6907,20 +6671,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '53.6'
-              - - SiO2
-                - '37.78'
-              - - MgO
-                - '6.28'
-          locator: *id110
       table_row_number: 3
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_16_slag_Na2S_slag_na2s_wt
@@ -6975,20 +6725,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '51.2'
-              - - SiO2
-                - '40.66'
-              - - MgO
-                - '6.10'
-          locator: *id111
       table_row_number: 4
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_20_slag_Na2S_slag_na2s_wt
@@ -7043,20 +6779,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.1'
-              - - SiO2
-                - '47.45'
-              - - MgO
-                - '5.26'
-          locator: *id112
       table_row_number: 5
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_19_slag_Na2S_slag_na2s_wt
@@ -7111,20 +6833,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.5'
-              - - SiO2
-                - '47.40'
-              - - MgO
-                - '5.27'
-          locator: *id113
       table_row_number: 6
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_24_slag_Na2S_slag_na2s_wt
@@ -7179,20 +6887,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '31.6'
-              - - SiO2
-                - '51.54'
-              - - MgO
-                - '13.7'
-          locator: *id114
       table_row_number: 7
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_22_slag_Na2S_slag_na2s_wt
@@ -7247,20 +6941,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '31.5'
-              - - SiO2
-                - '50.35'
-              - - MgO
-                - '16.6'
-          locator: *id115
       table_row_number: 8
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_29_slag_Na2S_slag_na2s_wt
@@ -7315,20 +6995,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '20.8'
-              - - SiO2
-                - '64.23'
-              - - MgO
-                - '11.9'
-          locator: *id116
       table_row_number: 9
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_28_slag_Na2S_slag_na2s_wt
@@ -7383,20 +7049,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.6'
-              - - SiO2
-                - '60.95'
-              - - MgO
-                - '14.5'
-          locator: *id117
       table_row_number: 10
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_98_slag_Na2S_slag_na2s_wt
@@ -7451,20 +7103,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.3'
-              - - SiO2
-                - '70.28'
-              - - Al2O3
-                - '.5'
-          locator: *id118
       table_row_number: 11
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_99_slag_Na2S_slag_na2s_wt
@@ -7519,20 +7157,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '35.2'
-              - - SiO2
-                - '58.93'
-              - - Al2O3
-                - '.7'
-          locator: *id119
       table_row_number: 12
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_100_slag_Na2S_slag_na2s_wt
@@ -7587,20 +7211,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.2'
-              - - SiO2
-                - '48.60'
-              - - Al2O3
-                - '.8'
-          locator: *id120
       table_row_number: 13
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_101_slag_Na2S_slag_na2s_wt
@@ -7655,20 +7265,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '50.0'
-              - - SiO2
-                - '39.46'
-              - - Al2O3
-                - '1.0'
-          locator: *id121
       table_row_number: 14
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_152_slag_Na2S_slag_na2s_wt
@@ -7723,20 +7319,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '39.1'
-              - - SiO2
-                - '58.37'
-              - - Al2O3
-                - '1.3'
-          locator: *id122
       table_row_number: 16
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_105_slag_Na2S_slag_na2s_wt
@@ -7791,20 +7373,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.0'
-              - - SiO2
-                - '72.59'
-              - - Al2O3
-                - '.5'
-          locator: *id123
       table_row_number: 17
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_106_slag_Na2S_slag_na2s_wt
@@ -7859,20 +7427,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.6'
-              - - SiO2
-                - '59.63'
-              - - Al2O3
-                - '.8'
-          locator: *id124
       table_row_number: 18
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_107_slag_Na2S_slag_na2s_wt
@@ -7927,20 +7481,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.4'
-              - - SiO2
-                - '49.12'
-              - - Al2O3
-                - '.8'
-          locator: *id125
       table_row_number: 19
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_108_slag_Na2S_slag_na2s_wt
@@ -7995,20 +7535,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '50.1'
-              - - SiO2
-                - '39.23'
-              - - Al2O3
-                - '1.0'
-          locator: *id126
       table_row_number: 20
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_153_slag_Na2S_slag_na2s_wt
@@ -8063,20 +7589,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '26.1'
-              - - SiO2
-                - '72.11'
-              - - Al2O3
-                - '.8'
-          locator: *id127
       table_row_number: 21
       table_column_number: 1
     - observation_id: inoue_suito_1982_t1_sample_154_slag_Na2S_slag_na2s_wt
@@ -8131,20 +7643,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.4'
-              - - SiO2
-                - '59.16'
-              - - Al2O3
-                - '1.1'
-          locator: *id128
       table_row_number: 22
       table_column_number: 1
     - observation_id: inoue_suito_1982_t3_sample_102_slag_Na2S_slag_na2s_wt
@@ -8199,22 +7697,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '36.1'
-              - - SiO2
-                - '49.39'
-              - - Al2O3
-                - '1.0'
-              - - CaO
-                - '8.15'
-          locator: *id129
       table_row_number: 3
       table_column_number: 10
     - observation_id: inoue_suito_1982_t3_sample_103_slag_Na2S_slag_na2s_wt
@@ -8269,22 +7751,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '30.5'
-              - - SiO2
-                - '48.93'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '14.1'
-          locator: *id130
       table_row_number: 4
       table_column_number: 10
     - observation_id: inoue_suito_1982_t3_sample_104_slag_Na2S_slag_na2s_wt
@@ -8339,22 +7805,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '27.9'
-              - - SiO2
-                - '49.14'
-              - - Al2O3
-                - '1.1'
-              - - CaO
-                - '14.7'
-          locator: *id131
       table_row_number: 5
       table_column_number: 10
     - observation_id: inoue_suito_1982_t3_sample_155_slag_Na2S_slag_na2s_wt
@@ -8409,22 +7859,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '43.6'
-              - - SiO2
-                - '39.73'
-              - - Al2O3
-                - '1.2'
-              - - CaO
-                - '6.30'
-          locator: *id132
       table_row_number: 6
       table_column_number: 10
     - observation_id: inoue_suito_1982_t3_sample_156_slag_Na2S_slag_na2s_wt
@@ -8479,22 +7913,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.6'
-              - - SiO2
-                - '38.52'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '12.6'
-          locator: *id133
       table_row_number: 7
       table_column_number: 10
     - observation_id: inoue_suito_1982_t3_sample_157_slag_Na2S_slag_na2s_wt
@@ -8549,22 +7967,6 @@ species:
         phase: l
         attribution: Inoue and Suito; FeS assumes total iron is FeS, and Na2S is reported without a separately stated
           reduction method.
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.5'
-              - - SiO2
-                - '38.61'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '17.4'
-          locator: *id134
       table_row_number: 8
       table_column_number: 10
   Na2O:
@@ -8619,20 +8021,6 @@ species:
         value: '53.6'
         value_as_published: '53.6'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '53.6'
-              - - SiO2
-                - '37.78'
-              - - MgO
-                - '6.28'
-          locator: *id135
       table_row_number: 3
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_16_slag_Na2O_slag_na2o_wt
@@ -8685,20 +8073,6 @@ species:
         value: '51.2'
         value_as_published: '51.2'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '51.2'
-              - - SiO2
-                - '40.66'
-              - - MgO
-                - '6.10'
-          locator: *id136
       table_row_number: 4
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_20_slag_Na2O_slag_na2o_wt
@@ -8751,20 +8125,6 @@ species:
         value: '45.1'
         value_as_published: '45.1'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.1'
-              - - SiO2
-                - '47.45'
-              - - MgO
-                - '5.26'
-          locator: *id137
       table_row_number: 5
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_19_slag_Na2O_slag_na2o_wt
@@ -8817,20 +8177,6 @@ species:
         value: '45.5'
         value_as_published: '45.5'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.5'
-              - - SiO2
-                - '47.40'
-              - - MgO
-                - '5.27'
-          locator: *id138
       table_row_number: 6
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_24_slag_Na2O_slag_na2o_wt
@@ -8883,20 +8229,6 @@ species:
         value: '31.6'
         value_as_published: '31.6'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '31.6'
-              - - SiO2
-                - '51.54'
-              - - MgO
-                - '13.7'
-          locator: *id139
       table_row_number: 7
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_22_slag_Na2O_slag_na2o_wt
@@ -8949,20 +8281,6 @@ species:
         value: '31.5'
         value_as_published: '31.5'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '31.5'
-              - - SiO2
-                - '50.35'
-              - - MgO
-                - '16.6'
-          locator: *id140
       table_row_number: 8
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_29_slag_Na2O_slag_na2o_wt
@@ -9015,20 +8333,6 @@ species:
         value: '20.8'
         value_as_published: '20.8'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '20.8'
-              - - SiO2
-                - '64.23'
-              - - MgO
-                - '11.9'
-          locator: *id141
       table_row_number: 9
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_28_slag_Na2O_slag_na2o_wt
@@ -9081,20 +8385,6 @@ species:
         value: '23.6'
         value_as_published: '23.6'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.6'
-              - - SiO2
-                - '60.95'
-              - - MgO
-                - '14.5'
-          locator: *id142
       table_row_number: 10
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_98_slag_Na2O_slag_na2o_wt
@@ -9147,20 +8437,6 @@ species:
         value: '23.3'
         value_as_published: '23.3'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.3'
-              - - SiO2
-                - '70.28'
-              - - Al2O3
-                - '.5'
-          locator: *id143
       table_row_number: 11
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_99_slag_Na2O_slag_na2o_wt
@@ -9213,20 +8489,6 @@ species:
         value: '35.2'
         value_as_published: '35.2'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '35.2'
-              - - SiO2
-                - '58.93'
-              - - Al2O3
-                - '.7'
-          locator: *id144
       table_row_number: 12
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_100_slag_Na2O_slag_na2o_wt
@@ -9279,20 +8541,6 @@ species:
         value: '45.2'
         value_as_published: '45.2'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.2'
-              - - SiO2
-                - '48.60'
-              - - Al2O3
-                - '.8'
-          locator: *id145
       table_row_number: 13
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_101_slag_Na2O_slag_na2o_wt
@@ -9345,20 +8593,6 @@ species:
         value: '50.0'
         value_as_published: '50.0'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '50.0'
-              - - SiO2
-                - '39.46'
-              - - Al2O3
-                - '1.0'
-          locator: *id146
       table_row_number: 14
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_151_slag_Na2O_slag_na2o_wt
@@ -9411,20 +8645,6 @@ species:
         value: '26.7'
         value_as_published: '26.7'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '26.7'
-              - - SiO2
-                - '71.88'
-              - - Al2O3
-                - '.5'
-          locator: *id147
       table_row_number: 15
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_152_slag_Na2O_slag_na2o_wt
@@ -9477,20 +8697,6 @@ species:
         value: '39.1'
         value_as_published: '39.1'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '39.1'
-              - - SiO2
-                - '58.37'
-              - - Al2O3
-                - '1.3'
-          locator: *id148
       table_row_number: 16
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_105_slag_Na2O_slag_na2o_wt
@@ -9543,20 +8749,6 @@ species:
         value: '23.0'
         value_as_published: '23.0'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.0'
-              - - SiO2
-                - '72.59'
-              - - Al2O3
-                - '.5'
-          locator: *id149
       table_row_number: 17
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_106_slag_Na2O_slag_na2o_wt
@@ -9609,20 +8801,6 @@ species:
         value: '34.6'
         value_as_published: '34.6'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.6'
-              - - SiO2
-                - '59.63'
-              - - Al2O3
-                - '.8'
-          locator: *id150
       table_row_number: 18
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_107_slag_Na2O_slag_na2o_wt
@@ -9675,20 +8853,6 @@ species:
         value: '45.4'
         value_as_published: '45.4'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.4'
-              - - SiO2
-                - '49.12'
-              - - Al2O3
-                - '.8'
-          locator: *id151
       table_row_number: 19
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_108_slag_Na2O_slag_na2o_wt
@@ -9741,20 +8905,6 @@ species:
         value: '50.1'
         value_as_published: '50.1'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '50.1'
-              - - SiO2
-                - '39.23'
-              - - Al2O3
-                - '1.0'
-          locator: *id152
       table_row_number: 20
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_153_slag_Na2O_slag_na2o_wt
@@ -9807,20 +8957,6 @@ species:
         value: '26.1'
         value_as_published: '26.1'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '26.1'
-              - - SiO2
-                - '72.11'
-              - - Al2O3
-                - '.8'
-          locator: *id153
       table_row_number: 21
       table_column_number: 2
     - observation_id: inoue_suito_1982_t1_sample_154_slag_Na2O_slag_na2o_wt
@@ -9873,20 +9009,6 @@ species:
         value: '38.4'
         value_as_published: '38.4'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.4'
-              - - SiO2
-                - '59.16'
-              - - Al2O3
-                - '1.1'
-          locator: *id154
       table_row_number: 22
       table_column_number: 2
     - observation_id: inoue_suito_1982_t3_sample_102_slag_Na2O_slag_na2o_wt
@@ -9939,22 +9061,6 @@ species:
         value: '36.1'
         value_as_published: '36.1'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '36.1'
-              - - SiO2
-                - '49.39'
-              - - Al2O3
-                - '1.0'
-              - - CaO
-                - '8.15'
-          locator: *id155
       table_row_number: 3
       table_column_number: 11
     - observation_id: inoue_suito_1982_t3_sample_103_slag_Na2O_slag_na2o_wt
@@ -10007,22 +9113,6 @@ species:
         value: '30.5'
         value_as_published: '30.5'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '30.5'
-              - - SiO2
-                - '48.93'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '14.1'
-          locator: *id156
       table_row_number: 4
       table_column_number: 11
     - observation_id: inoue_suito_1982_t3_sample_104_slag_Na2O_slag_na2o_wt
@@ -10075,22 +9165,6 @@ species:
         value: '27.9'
         value_as_published: '27.9'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '27.9'
-              - - SiO2
-                - '49.14'
-              - - Al2O3
-                - '1.1'
-              - - CaO
-                - '14.7'
-          locator: *id157
       table_row_number: 5
       table_column_number: 11
     - observation_id: inoue_suito_1982_t3_sample_155_slag_Na2O_slag_na2o_wt
@@ -10143,22 +9217,6 @@ species:
         value: '43.6'
         value_as_published: '43.6'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '43.6'
-              - - SiO2
-                - '39.73'
-              - - Al2O3
-                - '1.2'
-              - - CaO
-                - '6.30'
-          locator: *id158
       table_row_number: 6
       table_column_number: 11
     - observation_id: inoue_suito_1982_t3_sample_156_slag_Na2O_slag_na2o_wt
@@ -10211,22 +9269,6 @@ species:
         value: '38.6'
         value_as_published: '38.6'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.6'
-              - - SiO2
-                - '38.52'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '12.6'
-          locator: *id159
       table_row_number: 7
       table_column_number: 11
     - observation_id: inoue_suito_1982_t3_sample_157_slag_Na2O_slag_na2o_wt
@@ -10279,22 +9321,6 @@ species:
         value: '34.5'
         value_as_published: '34.5'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.5'
-              - - SiO2
-                - '38.61'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '17.4'
-          locator: *id160
       table_row_number: 8
       table_column_number: 11
     - observation_id: inoue_suito_1982_t1_sample_15_normalized_sodium_loss_rate
@@ -11925,20 +10951,6 @@ species:
         value: '37.78'
         value_as_published: '37.78'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '53.6'
-              - - SiO2
-                - '37.78'
-              - - MgO
-                - '6.28'
-          locator: *id167
       table_row_number: 3
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_16_slag_SiO2_slag_sio2_wt
@@ -11991,20 +11003,6 @@ species:
         value: '40.66'
         value_as_published: '40.66'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '51.2'
-              - - SiO2
-                - '40.66'
-              - - MgO
-                - '6.10'
-          locator: *id168
       table_row_number: 4
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_20_slag_SiO2_slag_sio2_wt
@@ -12057,20 +11055,6 @@ species:
         value: '47.45'
         value_as_published: '47.45'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.1'
-              - - SiO2
-                - '47.45'
-              - - MgO
-                - '5.26'
-          locator: *id169
       table_row_number: 5
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_19_slag_SiO2_slag_sio2_wt
@@ -12123,20 +11107,6 @@ species:
         value: '47.40'
         value_as_published: '47.40'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.5'
-              - - SiO2
-                - '47.40'
-              - - MgO
-                - '5.27'
-          locator: *id170
       table_row_number: 6
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_24_slag_SiO2_slag_sio2_wt
@@ -12189,20 +11159,6 @@ species:
         value: '51.54'
         value_as_published: '51.54'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '31.6'
-              - - SiO2
-                - '51.54'
-              - - MgO
-                - '13.7'
-          locator: *id171
       table_row_number: 7
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_22_slag_SiO2_slag_sio2_wt
@@ -12255,20 +11211,6 @@ species:
         value: '50.35'
         value_as_published: '50.35'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '31.5'
-              - - SiO2
-                - '50.35'
-              - - MgO
-                - '16.6'
-          locator: *id172
       table_row_number: 8
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_29_slag_SiO2_slag_sio2_wt
@@ -12321,20 +11263,6 @@ species:
         value: '64.23'
         value_as_published: '64.23'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '20.8'
-              - - SiO2
-                - '64.23'
-              - - MgO
-                - '11.9'
-          locator: *id173
       table_row_number: 9
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_28_slag_SiO2_slag_sio2_wt
@@ -12387,20 +11315,6 @@ species:
         value: '60.95'
         value_as_published: '60.95'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.6'
-              - - SiO2
-                - '60.95'
-              - - MgO
-                - '14.5'
-          locator: *id174
       table_row_number: 10
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_98_slag_SiO2_slag_sio2_wt
@@ -12453,20 +11367,6 @@ species:
         value: '70.28'
         value_as_published: '70.28'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.3'
-              - - SiO2
-                - '70.28'
-              - - Al2O3
-                - '.5'
-          locator: *id175
       table_row_number: 11
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_99_slag_SiO2_slag_sio2_wt
@@ -12519,20 +11419,6 @@ species:
         value: '58.93'
         value_as_published: '58.93'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '35.2'
-              - - SiO2
-                - '58.93'
-              - - Al2O3
-                - '.7'
-          locator: *id176
       table_row_number: 12
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_100_slag_SiO2_slag_sio2_wt
@@ -12585,20 +11471,6 @@ species:
         value: '48.60'
         value_as_published: '48.60'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.2'
-              - - SiO2
-                - '48.60'
-              - - Al2O3
-                - '.8'
-          locator: *id177
       table_row_number: 13
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_101_slag_SiO2_slag_sio2_wt
@@ -12651,20 +11523,6 @@ species:
         value: '39.46'
         value_as_published: '39.46'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '50.0'
-              - - SiO2
-                - '39.46'
-              - - Al2O3
-                - '1.0'
-          locator: *id178
       table_row_number: 14
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_151_slag_SiO2_slag_sio2_wt
@@ -12717,20 +11575,6 @@ species:
         value: '71.88'
         value_as_published: '71.88'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '26.7'
-              - - SiO2
-                - '71.88'
-              - - Al2O3
-                - '.5'
-          locator: *id179
       table_row_number: 15
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_152_slag_SiO2_slag_sio2_wt
@@ -12783,20 +11627,6 @@ species:
         value: '58.37'
         value_as_published: '58.37'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '39.1'
-              - - SiO2
-                - '58.37'
-              - - Al2O3
-                - '1.3'
-          locator: *id180
       table_row_number: 16
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_105_slag_SiO2_slag_sio2_wt
@@ -12849,20 +11679,6 @@ species:
         value: '72.59'
         value_as_published: '72.59'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.0'
-              - - SiO2
-                - '72.59'
-              - - Al2O3
-                - '.5'
-          locator: *id181
       table_row_number: 17
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_106_slag_SiO2_slag_sio2_wt
@@ -12915,20 +11731,6 @@ species:
         value: '59.63'
         value_as_published: '59.63'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.6'
-              - - SiO2
-                - '59.63'
-              - - Al2O3
-                - '.8'
-          locator: *id182
       table_row_number: 18
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_107_slag_SiO2_slag_sio2_wt
@@ -12981,20 +11783,6 @@ species:
         value: '49.12'
         value_as_published: '49.12'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.4'
-              - - SiO2
-                - '49.12'
-              - - Al2O3
-                - '.8'
-          locator: *id183
       table_row_number: 19
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_108_slag_SiO2_slag_sio2_wt
@@ -13047,20 +11835,6 @@ species:
         value: '39.23'
         value_as_published: '39.23'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '50.1'
-              - - SiO2
-                - '39.23'
-              - - Al2O3
-                - '1.0'
-          locator: *id184
       table_row_number: 20
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_153_slag_SiO2_slag_sio2_wt
@@ -13113,20 +11887,6 @@ species:
         value: '72.11'
         value_as_published: '72.11'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '26.1'
-              - - SiO2
-                - '72.11'
-              - - Al2O3
-                - '.8'
-          locator: *id185
       table_row_number: 21
       table_column_number: 3
     - observation_id: inoue_suito_1982_t1_sample_154_slag_SiO2_slag_sio2_wt
@@ -13179,20 +11939,6 @@ species:
         value: '59.16'
         value_as_published: '59.16'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.4'
-              - - SiO2
-                - '59.16'
-              - - Al2O3
-                - '1.1'
-          locator: *id186
       table_row_number: 22
       table_column_number: 3
     - observation_id: inoue_suito_1982_t3_sample_102_slag_SiO2_slag_sio2_wt
@@ -13245,22 +11991,6 @@ species:
         value: '49.39'
         value_as_published: '49.39'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '36.1'
-              - - SiO2
-                - '49.39'
-              - - Al2O3
-                - '1.0'
-              - - CaO
-                - '8.15'
-          locator: *id187
       table_row_number: 3
       table_column_number: 12
     - observation_id: inoue_suito_1982_t3_sample_103_slag_SiO2_slag_sio2_wt
@@ -13313,22 +12043,6 @@ species:
         value: '48.93'
         value_as_published: '48.93'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '30.5'
-              - - SiO2
-                - '48.93'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '14.1'
-          locator: *id188
       table_row_number: 4
       table_column_number: 12
     - observation_id: inoue_suito_1982_t3_sample_104_slag_SiO2_slag_sio2_wt
@@ -13381,22 +12095,6 @@ species:
         value: '49.14'
         value_as_published: '49.14'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '27.9'
-              - - SiO2
-                - '49.14'
-              - - Al2O3
-                - '1.1'
-              - - CaO
-                - '14.7'
-          locator: *id189
       table_row_number: 5
       table_column_number: 12
     - observation_id: inoue_suito_1982_t3_sample_155_slag_SiO2_slag_sio2_wt
@@ -13449,22 +12147,6 @@ species:
         value: '39.73'
         value_as_published: '39.73'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '43.6'
-              - - SiO2
-                - '39.73'
-              - - Al2O3
-                - '1.2'
-              - - CaO
-                - '6.30'
-          locator: *id190
       table_row_number: 6
       table_column_number: 12
     - observation_id: inoue_suito_1982_t3_sample_156_slag_SiO2_slag_sio2_wt
@@ -13517,22 +12199,6 @@ species:
         value: '38.52'
         value_as_published: '38.52'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.6'
-              - - SiO2
-                - '38.52'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '12.6'
-          locator: *id191
       table_row_number: 7
       table_column_number: 12
     - observation_id: inoue_suito_1982_t3_sample_157_slag_SiO2_slag_sio2_wt
@@ -13585,22 +12251,6 @@ species:
         value: '38.61'
         value_as_published: '38.61'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.5'
-              - - SiO2
-                - '38.61'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '17.4'
-          locator: *id192
       table_row_number: 8
       table_column_number: 12
     - observation_id: inoue_suito_1982_sio2_activity_callow_xsio2_050
@@ -14043,20 +12693,6 @@ species:
         value: '.5'
         value_as_published: '.5'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.3'
-              - - SiO2
-                - '70.28'
-              - - Al2O3
-                - '.5'
-          locator: *id193
       table_row_number: 11
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_99_slag_Al2O3_slag_al2o3_wt
@@ -14109,20 +12745,6 @@ species:
         value: '.7'
         value_as_published: '.7'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '35.2'
-              - - SiO2
-                - '58.93'
-              - - Al2O3
-                - '.7'
-          locator: *id194
       table_row_number: 12
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_100_slag_Al2O3_slag_al2o3_wt
@@ -14175,20 +12797,6 @@ species:
         value: '.8'
         value_as_published: '.8'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.2'
-              - - SiO2
-                - '48.60'
-              - - Al2O3
-                - '.8'
-          locator: *id195
       table_row_number: 13
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_101_slag_Al2O3_slag_al2o3_wt
@@ -14241,20 +12849,6 @@ species:
         value: '1.0'
         value_as_published: '1.0'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '50.0'
-              - - SiO2
-                - '39.46'
-              - - Al2O3
-                - '1.0'
-          locator: *id196
       table_row_number: 14
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_151_slag_Al2O3_slag_al2o3_wt
@@ -14307,20 +12901,6 @@ species:
         value: '.5'
         value_as_published: '.5'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '26.7'
-              - - SiO2
-                - '71.88'
-              - - Al2O3
-                - '.5'
-          locator: *id197
       table_row_number: 15
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_152_slag_Al2O3_slag_al2o3_wt
@@ -14373,20 +12953,6 @@ species:
         value: '1.3'
         value_as_published: '1.3'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '39.1'
-              - - SiO2
-                - '58.37'
-              - - Al2O3
-                - '1.3'
-          locator: *id198
       table_row_number: 16
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_105_slag_Al2O3_slag_al2o3_wt
@@ -14439,20 +13005,6 @@ species:
         value: '.5'
         value_as_published: '.5'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.0'
-              - - SiO2
-                - '72.59'
-              - - Al2O3
-                - '.5'
-          locator: *id199
       table_row_number: 17
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_106_slag_Al2O3_slag_al2o3_wt
@@ -14505,20 +13057,6 @@ species:
         value: '.8'
         value_as_published: '.8'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.6'
-              - - SiO2
-                - '59.63'
-              - - Al2O3
-                - '.8'
-          locator: *id200
       table_row_number: 18
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_107_slag_Al2O3_slag_al2o3_wt
@@ -14571,20 +13109,6 @@ species:
         value: '.8'
         value_as_published: '.8'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.4'
-              - - SiO2
-                - '49.12'
-              - - Al2O3
-                - '.8'
-          locator: *id201
       table_row_number: 19
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_108_slag_Al2O3_slag_al2o3_wt
@@ -14637,20 +13161,6 @@ species:
         value: '1.0'
         value_as_published: '1.0'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '50.1'
-              - - SiO2
-                - '39.23'
-              - - Al2O3
-                - '1.0'
-          locator: *id202
       table_row_number: 20
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_153_slag_Al2O3_slag_al2o3_wt
@@ -14703,20 +13213,6 @@ species:
         value: '.8'
         value_as_published: '.8'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '26.1'
-              - - SiO2
-                - '72.11'
-              - - Al2O3
-                - '.8'
-          locator: *id203
       table_row_number: 21
       table_column_number: 4
     - observation_id: inoue_suito_1982_t1_sample_154_slag_Al2O3_slag_al2o3_wt
@@ -14769,20 +13265,6 @@ species:
         value: '1.1'
         value_as_published: '1.1'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.4'
-              - - SiO2
-                - '59.16'
-              - - Al2O3
-                - '1.1'
-          locator: *id204
       table_row_number: 22
       table_column_number: 4
     - observation_id: inoue_suito_1982_t3_sample_102_slag_Al2O3_slag_al2o3_wt
@@ -14835,22 +13317,6 @@ species:
         value: '1.0'
         value_as_published: '1.0'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '36.1'
-              - - SiO2
-                - '49.39'
-              - - Al2O3
-                - '1.0'
-              - - CaO
-                - '8.15'
-          locator: *id205
       table_row_number: 3
       table_column_number: 14
     - observation_id: inoue_suito_1982_t3_sample_103_slag_Al2O3_slag_al2o3_wt
@@ -14903,22 +13369,6 @@ species:
         value: '.9'
         value_as_published: '.9'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '30.5'
-              - - SiO2
-                - '48.93'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '14.1'
-          locator: *id206
       table_row_number: 4
       table_column_number: 14
     - observation_id: inoue_suito_1982_t3_sample_104_slag_Al2O3_slag_al2o3_wt
@@ -14971,22 +13421,6 @@ species:
         value: '1.1'
         value_as_published: '1.1'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '27.9'
-              - - SiO2
-                - '49.14'
-              - - Al2O3
-                - '1.1'
-              - - CaO
-                - '14.7'
-          locator: *id207
       table_row_number: 5
       table_column_number: 14
     - observation_id: inoue_suito_1982_t3_sample_155_slag_Al2O3_slag_al2o3_wt
@@ -15039,22 +13473,6 @@ species:
         value: '1.2'
         value_as_published: '1.2'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '43.6'
-              - - SiO2
-                - '39.73'
-              - - Al2O3
-                - '1.2'
-              - - CaO
-                - '6.30'
-          locator: *id208
       table_row_number: 6
       table_column_number: 14
     - observation_id: inoue_suito_1982_t3_sample_156_slag_Al2O3_slag_al2o3_wt
@@ -15107,22 +13525,6 @@ species:
         value: '.9'
         value_as_published: '.9'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.6'
-              - - SiO2
-                - '38.52'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '12.6'
-          locator: *id209
       table_row_number: 7
       table_column_number: 14
     - observation_id: inoue_suito_1982_t3_sample_157_slag_Al2O3_slag_al2o3_wt
@@ -15175,22 +13577,6 @@ species:
         value: '.9'
         value_as_published: '.9'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.5'
-              - - SiO2
-                - '38.61'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '17.4'
-          locator: *id210
       table_row_number: 8
       table_column_number: 14
   MgO:
@@ -15245,20 +13631,6 @@ species:
         value: '6.28'
         value_as_published: '6.28'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '53.6'
-              - - SiO2
-                - '37.78'
-              - - MgO
-                - '6.28'
-          locator: *id211
       table_row_number: 3
       table_column_number: 5
     - observation_id: inoue_suito_1982_t1_sample_16_slag_MgO_slag_mgo_wt
@@ -15311,20 +13683,6 @@ species:
         value: '6.10'
         value_as_published: '6.10'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '51.2'
-              - - SiO2
-                - '40.66'
-              - - MgO
-                - '6.10'
-          locator: *id212
       table_row_number: 4
       table_column_number: 5
     - observation_id: inoue_suito_1982_t1_sample_20_slag_MgO_slag_mgo_wt
@@ -15377,20 +13735,6 @@ species:
         value: '5.26'
         value_as_published: '5.26'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.1'
-              - - SiO2
-                - '47.45'
-              - - MgO
-                - '5.26'
-          locator: *id213
       table_row_number: 5
       table_column_number: 5
     - observation_id: inoue_suito_1982_t1_sample_19_slag_MgO_slag_mgo_wt
@@ -15443,20 +13787,6 @@ species:
         value: '5.27'
         value_as_published: '5.27'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '45.5'
-              - - SiO2
-                - '47.40'
-              - - MgO
-                - '5.27'
-          locator: *id214
       table_row_number: 6
       table_column_number: 5
     - observation_id: inoue_suito_1982_t1_sample_24_slag_MgO_slag_mgo_wt
@@ -15509,20 +13839,6 @@ species:
         value: '13.7'
         value_as_published: '13.7'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '31.6'
-              - - SiO2
-                - '51.54'
-              - - MgO
-                - '13.7'
-          locator: *id215
       table_row_number: 7
       table_column_number: 5
     - observation_id: inoue_suito_1982_t1_sample_22_slag_MgO_slag_mgo_wt
@@ -15575,20 +13891,6 @@ species:
         value: '16.6'
         value_as_published: '16.6'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '31.5'
-              - - SiO2
-                - '50.35'
-              - - MgO
-                - '16.6'
-          locator: *id216
       table_row_number: 8
       table_column_number: 5
     - observation_id: inoue_suito_1982_t1_sample_29_slag_MgO_slag_mgo_wt
@@ -15641,20 +13943,6 @@ species:
         value: '11.9'
         value_as_published: '11.9'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '20.8'
-              - - SiO2
-                - '64.23'
-              - - MgO
-                - '11.9'
-          locator: *id217
       table_row_number: 9
       table_column_number: 5
     - observation_id: inoue_suito_1982_t1_sample_28_slag_MgO_slag_mgo_wt
@@ -15707,20 +13995,6 @@ species:
         value: '14.5'
         value_as_published: '14.5'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '23.6'
-              - - SiO2
-                - '60.95'
-              - - MgO
-                - '14.5'
-          locator: *id218
       table_row_number: 10
       table_column_number: 5
   C:
@@ -16337,22 +14611,6 @@ species:
         value: '8.15'
         value_as_published: '8.15'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '36.1'
-              - - SiO2
-                - '49.39'
-              - - Al2O3
-                - '1.0'
-              - - CaO
-                - '8.15'
-          locator: *id227
       table_row_number: 3
       table_column_number: 13
     - observation_id: inoue_suito_1982_t3_sample_103_slag_CaO_slag_cao_wt
@@ -16405,22 +14663,6 @@ species:
         value: '14.1'
         value_as_published: '14.1'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '30.5'
-              - - SiO2
-                - '48.93'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '14.1'
-          locator: *id228
       table_row_number: 4
       table_column_number: 13
     - observation_id: inoue_suito_1982_t3_sample_104_slag_CaO_slag_cao_wt
@@ -16473,22 +14715,6 @@ species:
         value: '14.7'
         value_as_published: '14.7'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '27.9'
-              - - SiO2
-                - '49.14'
-              - - Al2O3
-                - '1.1'
-              - - CaO
-                - '14.7'
-          locator: *id229
       table_row_number: 5
       table_column_number: 13
     - observation_id: inoue_suito_1982_t3_sample_155_slag_CaO_slag_cao_wt
@@ -16541,22 +14767,6 @@ species:
         value: '6.30'
         value_as_published: '6.30'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '43.6'
-              - - SiO2
-                - '39.73'
-              - - Al2O3
-                - '1.2'
-              - - CaO
-                - '6.30'
-          locator: *id230
       table_row_number: 6
       table_column_number: 13
     - observation_id: inoue_suito_1982_t3_sample_156_slag_CaO_slag_cao_wt
@@ -16609,22 +14819,6 @@ species:
         value: '12.6'
         value_as_published: '12.6'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '38.6'
-              - - SiO2
-                - '38.52'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '12.6'
-          locator: *id231
       table_row_number: 7
       table_column_number: 13
     - observation_id: inoue_suito_1982_t3_sample_157_slag_CaO_slag_cao_wt
@@ -16677,22 +14871,6 @@ species:
         value: '17.4'
         value_as_published: '17.4'
         phase: l
-      point_conditions:
-        composition:
-          state:
-            tag: value
-            value:
-              amount_basis: mass_percent
-              components:
-              - - Na2O
-                - '34.5'
-              - - SiO2
-                - '38.61'
-              - - Al2O3
-                - '.9'
-              - - CaO
-                - '17.4'
-          locator: *id232
       table_row_number: 8
       table_column_number: 13
   Si:
