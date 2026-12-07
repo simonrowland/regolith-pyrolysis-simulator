@@ -6014,7 +6014,9 @@ def test_static_phase_target_in_prediction_input_is_typed_and_guard_mutation_bit
             assert_target_leakage_refusal(mutated)
 
 
-def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound() -> None:
+def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
+    monkeypatch,
+) -> None:
     experiment = F.kems_experiment("unverified-regime-lower-bound", kn=None)
     identity = _partial_identity()
     reference = F.observation(
@@ -6043,18 +6045,52 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound() -> Non
     below = compile_at(Decimal("0.1"))
     within_uncertainty = compile_at(Decimal("0.8"))
 
+    notice = next(
+        notice
+        for notice in above.notices
+        if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        and notice.reason.startswith(
+            "apparatus_unverified:in_cell_partial_pressure_sum;"
+        )
+    )
+    assert notice.reason.startswith(
+        "apparatus_unverified:in_cell_partial_pressure_sum; original_reason="
+    )
+    assert (
+        "; default=engine-native input path on the unchanged row; "
+        "flag=regime_unverified: source claims molecular-flow Knudsen effusion; "
+        "regime_default=authors' molecular-flow Knudsen claim; regime_limit="
+    ) in notice.reason
     assert above.numeric is not None
     assert above.numeric.value == Decimal("0")
     assert above.status is not ResidualStatus.MISMATCH
-    assert any(
-        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-        and "regime_unverified:" in notice.reason
-        and "default=authors' molecular-flow Knudsen claim" in notice.reason
-        for notice in above.notices
-    )
     assert below.numeric is not None
     assert below.numeric.value == Decimal("-1.0")
     assert below.status is ResidualStatus.MISMATCH
+
+    original_notice_builder = score_mod._flagged_stratum_notices
+
+    def without_regime_notice_token(*args, **kwargs):
+        notices = original_notice_builder(*args, **kwargs)
+        return tuple(
+            replace(
+                notice,
+                reason=notice.reason.replace(
+                    "flag=regime_unverified:", "flag=regime_label_changed:"
+                ),
+            )
+            if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+            else notice
+            for notice in notices
+        )
+
+    monkeypatch.setattr(
+        score_mod, "_flagged_stratum_notices", without_regime_notice_token
+    )
+    without_text_marker = compile_at(Decimal("10"))
+    assert without_text_marker.numeric is not None
+    assert without_text_marker.numeric.value == Decimal("0")
+
     assert within_uncertainty.numeric is not None
     assert abs(within_uncertainty.numeric.value) < Decimal("0.10")
     assert within_uncertainty.status is ResidualStatus.MATCH

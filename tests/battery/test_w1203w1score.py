@@ -124,10 +124,16 @@ def test_huang_2003_vapour_row_reaches_openimcc_with_the_stated_default(
     assert notice.reason.startswith(
         "apparatus_unverified:in_cell_partial_pressure_sum; original_reason="
     )
+    assert notice.reason.count("original_reason=") == 1
     assert "check_detail=" in notice.reason
     assert "authority=extrapolated" in notice.reason
     assert "regime_limit=" in notice.reason
     assert "default=engine-native input path on the unchanged row" in notice.reason
+    assert (
+        "; default=engine-native input path on the unchanged row; "
+        "flag=regime_unverified: source claims molecular-flow Knudsen effusion; "
+        "regime_default=authors' molecular-flow Knudsen claim; regime_limit="
+    ) in notice.reason
 
 
 def test_stolyarova_2023_vapour_row_with_over_limit_sum_stays_refused(tmp_path) -> None:

@@ -2421,10 +2421,12 @@ def _unverified_apparatus_notices(
             ):
                 reason = (
                     "apparatus_unverified:in_cell_partial_pressure_sum; "
-                    "flag=regime_unverified: source claims molecular-flow "
-                    f"Knudsen effusion; original_reason={original_reason}; "
+                    f"original_reason={original_reason}; "
                     f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
-                    "authority=extrapolated; default=authors' molecular-flow "
+                    "authority=extrapolated; "
+                    "default=engine-native input path on the unchanged row; "
+                    "flag=regime_unverified: source claims molecular-flow "
+                    "Knudsen effusion; regime_default=authors' molecular-flow "
                     f"Knudsen claim; regime_limit={regime_limit}"
                 )
             else:
@@ -21224,9 +21226,8 @@ def _compile_residual_with_lineage(
             and experiment.method.is_value
             and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
             and any(
-                notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-                and "regime_unverified:" in notice.reason
-                for notice in flagged_notices
+                check.name == "in_cell_partial_pressure_sum" and not check.passed
+                for check in gates.checks
             )
         )
         if numeric is not None and regime_unverified_lower_bound:
