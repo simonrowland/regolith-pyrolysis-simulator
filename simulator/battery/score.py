@@ -13691,6 +13691,7 @@ def _predict_phase_row(
     phase_siblings: Mapping[str, Decimal] | None = None,
     phase_sibling_refusal: str | None = None,
     experiment: Experiment | None = None,
+    bench: Bench | None = None,
 ) -> EnginePrediction:
     """One printed component, or one printed L_X, from an assemblage."""
 
@@ -13909,13 +13910,34 @@ def _predict_phase_row(
             for name, amount in kept
         }
     fo2_log = _printed_fo2_log10_bar(identity)
+    fo2_notices: tuple[Notice, ...] = ()
+    static_equilibrium = (
+        experiment is not None
+        and experiment.method.is_value
+        and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
+    )
+    if fo2_log is None and static_equilibrium:
+        from simulator.battery.fo2_ladder import fo2_tier_notice, resolve_row_fo2
+
+        resolved = resolve_row_fo2(
+            experiment,
+            bench,
+            observation,
+            temperature_K=float(temperature),
+            quantity=quantity,
+        )
+        if resolved is not None and not resolved.closure:
+            fo2_log = resolved.log10_fO2_bar
+            if quantity is not None:
+                fo2_notices = (fo2_tier_notice(quantity, resolved),)
     if fo2_log is None:
         return refused(
             RefusalReason.IDENTITY_INCOMPLETE,
             {"reason": "missing_input", "input": "fO2_Pa"},
             execution=ExecutionState.NOT_PROBED,
-            notices=exclusion_notices,
+            notices=union_notices(exclusion_notices, fo2_notices),
         )
+    exclusion_notices = union_notices(exclusion_notices, fo2_notices)
     pressure_bar = _printed_total_pressure_bar(identity, observation)
     if pressure_bar is None:
         return refused(
@@ -16129,6 +16151,7 @@ def _predict_with_engine(
             phase_siblings=phase_siblings,
             phase_sibling_refusal=phase_sibling_refusal,
             experiment=experiment,
+            bench=bench,
         )
     if quantity is Quantity.VALENCE_RATIO:
         return _predict_named_fe_valence(
@@ -19682,14 +19705,31 @@ def _compile_residual_with_lineage(
         and quantity in PHASE_COMPOSITION_QUANTITIES
         and _printed_total_pressure_bar(identity, reference) is None
     ):
-        # DP-010: ambient pressure unless the source mentions vacuum. This is
-        # a flagged scoring input; the source observation remains untouched.
-        identity = replace(identity, total_pressure_Pa=State.of(ATM_PA_DECIMAL))
+        from simulator.battery.fo2_ladder import _inoue_sulfur_static_co_pressure
+
+        inoue_sulfur_co_pressure = _inoue_sulfur_static_co_pressure(
+            experiment, reference, quantity
+        )
+        # DP-010: use the source's stated C-CO pressure for Inoue sulfur;
+        # otherwise default to ambient unless the source mentions vacuum.
+        # This is a flagged scoring input; the observation remains untouched.
+        total_pressure = (
+            inoue_sulfur_co_pressure.state.value
+            if inoue_sulfur_co_pressure is not None
+            else ATM_PA_DECIMAL
+        )
+        identity = replace(identity, total_pressure_Pa=State.of(total_pressure))
         reference = replace(reference, identity=identity)
         static_pressure_default_notice = _assumption_notice(
             quantity,
-            "total pressure not printed; default=1 atm (101325 Pa; ambient "
-            "unless vacuum is mentioned); flag=static_total_pressure_default",
+            (
+                "total pressure not printed; P_CO=1 atm in Inoue & Suito 1982 "
+                "p. 518 is used for the C-CO buffer point; default=1 atm "
+                "(101325 Pa); flag=static_total_pressure_from_buffer_statement"
+                if inoue_sulfur_co_pressure is not None
+                else "total pressure not printed; default=1 atm (101325 Pa; ambient "
+                "unless vacuum is mentioned); flag=static_total_pressure_default"
+            ),
         )
     implied_alpha_reference = _implied_alpha_activity_observation(reference)
     gate_reference = implied_alpha_reference or reference

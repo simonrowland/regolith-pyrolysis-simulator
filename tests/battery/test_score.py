@@ -5873,11 +5873,12 @@ def test_static_metal_activity_without_inputs_names_missing_inputs() -> None:
     }
 
 
-def test_static_phase_composition_uses_typed_missing_fo2_before_engine_call() -> None:
+def test_static_phase_composition_uses_typed_missing_composition_before_engine_call() -> None:
     experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
     identity = replace(
         F.activity_identity(formula="SiO2"),
         quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        composition=State.unknown("no usable composition is available"),
         subtype=State.of("wt_percent"),
         phase_role=State.of(PhaseRole.SLAG),
         counter_phase_role=State.not_applicable("not a ratio"),
@@ -5892,7 +5893,7 @@ def test_static_phase_composition_uses_typed_missing_fo2_before_engine_call() ->
         source_id="static-source",
     )
 
-    residual, _candidate = compile_residual(
+    residual, candidate = compile_residual(
         reference,
         Engine.MAGEMIN,
         context=ScoreContext(
@@ -5905,7 +5906,9 @@ def test_static_phase_composition_uses_typed_missing_fo2_before_engine_call() ->
     assert residual.status is ResidualStatus.REFUSED
     assert residual.refusal is not None
     assert residual.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
-    assert residual.refusal.detail == {"reason": "missing_input", "input": "fO2_Pa"}
+    assert residual.refusal.detail == {"reason": "missing_input", "input": "composition"}
+    assert candidate is None
+    assert residual.execution.state is ExecutionState.NOT_PROBED
     pressure_notice = next(
         notice
         for notice in residual.notices
@@ -5914,6 +5917,130 @@ def test_static_phase_composition_uses_typed_missing_fo2_before_engine_call() ->
     assert "default=1 atm (101325 Pa" in pressure_notice.reason
     assert "flag=static_total_pressure_default" in pressure_notice.reason
     assert reference.identity.total_pressure_Pa.is_unknown
+
+
+def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
+    from simulator.battery.fo2_ladder import resolve_row_fo2
+    from simulator.melt_backend.base import EquilibriumResult
+
+    temperature = Decimal("1523.15")
+    experiment = F.tabulation_experiment(
+        method=MethodToken.STATIC_EQUILIBRIUM,
+        T_K=temperature,
+    )
+    identity = replace(
+        F.activity_identity(formula="SiO2", T_K=temperature),
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        subtype=State.of("wt_percent"),
+        phase_role=State.of(PhaseRole.SLAG),
+        counter_phase_role=State.not_applicable("not a ratio"),
+        fO2_Pa=State.unknown("mixed potential; C-CO dominant per p. 518"),
+        total_pressure_Pa=State.unknown("P_CO=1 atm is stated on p. 518"),
+    )
+    reference = F.observation(
+        "inoue-sulfur-static-phase-row",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        source_id="inoue-suito-1982-na-silicate-sulfur-partitions",
+    )
+    resolved = resolve_row_fo2(
+        experiment,
+        None,
+        reference,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+    assert resolved is not None
+    assert resolved.route == "graphite_c_co_buffer"
+    assert resolved.notice is not None
+    assert "fo2_mixed_c_co_si_sio2_potential_c_co_dominant" in resolved.notice
+    assert "PDF p. 5, right-column paragraph and Eq. 14" in resolved.notice
+
+    calls: list[dict[str, object]] = []
+
+    def hook(engine, **kwargs):
+        calls.append({"engine": engine, **kwargs})
+        return EquilibriumResult(
+            liquid_fraction=1.0,
+            phase_compositions={"slag": {"SiO2": 0.5}},
+        )
+
+    monkeypatch.setattr(score_mod, "_equilibrate_phase_assemblage", hook)
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+    )
+
+    assert len(calls) == 1
+    assert calls[0]["fO2_log"] == resolved.log10_fO2_bar
+    assert calls[0]["pressure_bar"] == 1.01325
+    assert any(
+        "fo2_mixed_c_co_si_sio2_potential_c_co_dominant" in notice.reason
+        for notice in residual.notices
+    )
+    pressure_notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+    )
+    assert "P_CO=1 atm" in pressure_notice.reason
+    assert "static_total_pressure_from_buffer_statement" in pressure_notice.reason
+    assert reference.identity.fO2_Pa.is_unknown
+    assert reference.identity.total_pressure_Pa.is_unknown
+    assert experiment.fO2_control is None
+
+    from simulator.battery import fo2_ladder
+    from types import SimpleNamespace
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            fo2_ladder,
+            "oxygen_condition",
+            lambda *_args, **_kwargs: SimpleNamespace(routes=()),
+        )
+        mutated = resolve_row_fo2(
+            experiment,
+            None,
+            reference,
+            quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        )
+        # This mutation removes the C-CO source condition. The production
+        # assertion above must fail under it rather than silently using a
+        # different fO2 route.
+        with pytest.raises(AssertionError):
+            assert (
+                mutated is not None
+                and mutated.route == "graphite_c_co_buffer"
+                and mutated.notice is not None
+                and "fo2_mixed_c_co_si_sio2_potential_c_co_dominant"
+                in mutated.notice
+            )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            fo2_ladder,
+            "_inoue_sulfur_static_co_pressure",
+            lambda *_args, **_kwargs: None,
+        )
+        mutated_residual, _candidate = compile_residual(
+            reference,
+            Engine.MAGEMIN,
+            context=ScoreContext(
+                works={},
+                experiments={experiment.experiment_id: experiment},
+                observations={reference.observation_id: reference},
+            ),
+        )
+        with pytest.raises(AssertionError):
+            assert any(
+                "static_total_pressure_from_buffer_statement" in notice.reason
+                for notice in mutated_residual.notices
+            )
 
 
 def test_rein_chipman_slag_silica_activity_reaches_predictor() -> None:

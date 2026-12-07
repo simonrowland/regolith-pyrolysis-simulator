@@ -35,6 +35,7 @@ from decimal import Decimal
 from simulator.battery.enums import (
     AmountBasis,
     Authority,
+    FO2Channel,
     Fo2Mode,
     MethodToken,
     Phase,
@@ -53,11 +54,16 @@ from simulator.battery.oxygen_balance import _cell_oxygen_class
 from simulator.battery.records import (
     Composition,
     Experiment,
+    FO2Control,
+    Located,
+    Locator,
     Notice,
     Observation,
+    SweepGas,
     Value,
     nominal_pressure_pa,
 )
+from simulator.state_types import State
 from simulator.source_ids import RYS_SOURCE_ID
 from simulator.battery.waypoints import (
     Waypoint,
@@ -66,7 +72,7 @@ from simulator.battery.waypoints import (
     oxygen_condition,
 )
 from simulator.oxygen_buffers import log10_fo2_c_co_bar, stated_co_regime_notice
-from simulator.physical_constants import PA_PER_BAR
+from simulator.physical_constants import ATM_PA_DECIMAL, PA_PER_BAR
 
 _TIER1_DIRECT_ROUTES = frozenset({
     "oxygen_partial_pressure_to_log_fO2",
@@ -83,6 +89,32 @@ _VACUUM_ROUTE = "vacuum_total_pressure_upper_bound"
 _EFFUSION_ROUTE = "effusion_oxygen_balance"
 _BLANK_CARRIER = frozenset({"", "none", "n/a", "na", "absent", "unknown", "null"})
 _TEMPERATURE_UNSET = object()
+
+
+def _inoue_sulfur_static_co_pressure(
+    experiment: Experiment | None,
+    observation: Observation | None,
+    quantity: Quantity | None,
+) -> Located[Decimal] | None:
+    if not (
+        experiment is not None
+        and experiment.method.is_value
+        and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
+        and observation is not None
+        and observation.source_id
+        == "inoue-suito-1982-na-silicate-sulfur-partitions"
+        and quantity is Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+    ):
+        return None
+    return Located(
+        State.of(ATM_PA_DECIMAL),
+        locator=Locator(
+            page=5,
+            published_page=518,
+            paragraph="mixed oxygen potential; C-CO-dominant statement",
+            equation="14",
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -245,6 +277,40 @@ def resolve_row_fo2(
     else:
         temperature = None
     routes = _oxygen_routes(experiment, bench, observation, oxygen)
+    inoue_sulfur_co_pressure = _inoue_sulfur_static_co_pressure(
+        experiment, observation, quantity
+    )
+    if inoue_sulfur_co_pressure is not None:
+        assert experiment is not None
+        # The paper says the mixed C-CO/Si-SiO2 potential is C-CO-dominated,
+        # with a_C=1 and P_CO=1 atm (published p. 518, PDF p. 5). Put that
+        # source condition into the existing oxygen_condition owner at score
+        # time; neither the extract nor its observation is changed.
+        locator = inoue_sulfur_co_pressure.locator
+        buffer_experiment = replace(
+            experiment,
+            fO2_control=FO2Control(
+                channel=State.of(FO2Channel.BUFFER),
+                buffer=Located(State.of("C-CO"), locator=locator),
+            ),
+            pressure_environment=replace(
+                experiment.pressure_environment,
+                sweep_gas=Located(
+                    State.of(
+                        SweepGas(
+                            species="CO",
+                            flow_sccm=State.unknown("flow is not printed"),
+                            partial_pressure_Pa=inoue_sulfur_co_pressure.state,
+                        )
+                    ),
+                    locator=locator,
+                ),
+            ),
+        )
+        # oxygen_condition's C-CO route uses the printed CO partial pressure
+        # directly; this source has no Bench record, and no bench quantity is
+        # an input to that route.
+        routes = (*oxygen_condition(buffer_experiment, bench, observation).routes, *routes)
     knudsen_vapour = _vapour_quantity(quantity) and _is_knudsen(experiment)
     rys_row_oxygen_unverified = (
         _rys_oxygen_measurement_status(observation, quantity)
@@ -288,10 +354,23 @@ def resolve_row_fo2(
         if route.route in _TIER3_ATMOSPHERE_ROUTES:
             log = _log_point(route.value)
             if log is not None:
+                route_notice = route.notice
+                if (
+                    inoue_sulfur_co_pressure is not None
+                    and route.route == "graphite_c_co_buffer"
+                ):
+                    source_flag = (
+                        "fo2_mixed_c_co_si_sio2_potential_c_co_dominant "
+                        "(Inoue & Suito 1982 p. 518; PDF p. 5, right-column "
+                        "paragraph and Eq. 14)"
+                    )
+                    route_notice = "; ".join(
+                        item for item in (source_flag, route_notice) if item
+                    )
                 return ResolvedFo2(
                     log, 3, route.route, False,
                     physics_rung=1 if knudsen_vapour else None,
-                    notice=route.notice,
+                    notice=route_notice,
                 )
     atmosphere = _gas_ratio_fo2(experiment, temperature)
     if atmosphere is not None:
