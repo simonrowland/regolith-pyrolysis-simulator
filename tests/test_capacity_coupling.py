@@ -2264,6 +2264,12 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 }
                 if case_name == "selected_peer_omitted":
                     step_unavailable_at_dispatch.add("Na")
+                if case_name == "provider_named_unavailable+resolved":
+                    # The successful capacity solve does not carry this
+                    # non-stoichiometric typed refusal through the live
+                    # availability restore. The parent restores the
+                    # pre-capacity snapshot (None), so Fe is requested again.
+                    step_unavailable_at_dispatch.discard("Fe")
                 if not request_maps:
                     notice_overlay = step_overlay
                     if case_step_should_refuse and step_refusal is not None:
