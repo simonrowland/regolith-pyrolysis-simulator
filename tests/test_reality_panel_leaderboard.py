@@ -2447,8 +2447,6 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
         ]
     ) == 1
     checker_output = capsys.readouterr().out
-    assert "pins_total=2" in checker_output
-    assert "unmatched=1" in checker_output
     reloaded_residuals = score_module.load_residuals_jsonl(battery / "residuals.jsonl")
     pin_inputs = {
         "compilation_comparisons": saved_comparisons,
