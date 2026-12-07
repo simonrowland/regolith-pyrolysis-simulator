@@ -2419,7 +2419,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 for path_rates in provider_rates_by_path.values()
                 for rates in path_rates
             ), provider_rates_by_path
-            assert type(capacity_refusal) is CapacityShadowRefusal
+            assert type(capacity_refusal) is EvaporationFluxRefusal
             assert capacity_refusal.reason == (
                 "vapour_batch_no_debiting_pressure_outcome"
             )
