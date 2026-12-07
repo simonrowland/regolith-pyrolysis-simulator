@@ -2909,6 +2909,7 @@ def _mass_loss_method_for_prediction(
         or str(gas_text).strip().casefold()
         in {"air", "ambient air", "atmospheric air"}
     )
+    unsupported_carrier_flag = None
     if air_transport:
         carrier_gas = "N2"
     else:
@@ -2918,16 +2919,19 @@ def _mass_loss_method_for_prediction(
             carrier_gas = _canonical_carrier_gas_key(gas_text)
         except (TypeError, ValueError):
             carrier_gas = "N2"
-            assumption = (
-                "mass_loss_method_assumption: printed carrier gas is not "
-                f"supported by the transport provider ({gas_text!r}); "
-                "default=N2; basis=existing Chapman-Enskog carrier data"
+            unsupported_carrier_flag = (
+                "mass_loss_carrier_unsupported_default: "
+                f"printed={gas_text!r}; default=N2; reason=printed carrier gas "
+                "is not supported by the transport provider; "
+                "basis=existing Chapman-Enskog carrier data"
             )
 
     flags = [
         "mass_loss_far_field_species_backpressure_zero_open_purge: "
         "default=0 Pa; basis=flowing open-carrier sink",
     ]
+    if unsupported_carrier_flag is not None:
+        flags.append(unsupported_carrier_flag)
     if row_gas_used:
         flags.append(
             "mass_loss_carrier_from_located_row_atmosphere: "

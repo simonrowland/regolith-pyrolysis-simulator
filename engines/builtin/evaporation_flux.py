@@ -1754,10 +1754,19 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
         domain_refusal = None
         continuum_extrapolation = None
         if gas_resistance_enabled and overhead_pressure_pa > 0.0:
+            # Premise: Kn = lambda/L at fixed gas, temperature and pressure;
+            # lambda is the mean free path. Use the supplied film length so
+            # the domain check evaluates the same geometry as the flux path.
+            # If omitted, retain the historical pipe diameter (or 0.12 m).
+            kn_length_m = (
+                float(gas_film_length_m)
+                if gas_film_length_m is not None
+                else max(pipe_diameter_m, 0.0) or 0.12
+            )
             kn_domain = _kn_eval(
                 overhead_pressure_pa,
                 max(gas_temperature_K, 1.0),
-                max(pipe_diameter_m, 0.0) or 0.12,
+                kn_length_m,
                 carrier_gas=carrier_gas,
             )
             domain_refusal = viscous_p_bulk_out_of_domain_diagnostic(

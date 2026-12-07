@@ -580,22 +580,47 @@ def test_richter_rows_refuse_unsourced_evaporation_coefficients(
     _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
 
 
-@pytest.mark.parametrize(
-    "source_id",
-    ("kems-015-hashimoto-1983", "kems-026-markova-1984"),
-)
-def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows, source_id) -> None:
-    """A Richter row cannot use another source's changing-area measurements."""
-    richter, experiment, *_ = mass_loss_rows
+def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows) -> None:
+    """A foreign row cannot consume real Richter Table 1 area endpoints."""
+    _richter, _richter_experiment, markova, markova_experiment, *_ = mass_loss_rows
+    richter_source = load_yaml(
+        LITERATURE / "extracts" / "kems-010-richter-2007.yaml"
+    )
+    endpoint_rows = []
+    for block in richter_source["species"].values():
+        for row in block.get("observations", ()):
+            samples = (
+                (row.get("equipment") or {})
+                .get("sample_surface_area", {})
+                .get("value")
+            )
+            if isinstance(samples, list):
+                endpoint_rows.extend(
+                    sample for sample in samples
+                    if sample.get("sample") == "R-11"
+                )
+    assert endpoint_rows
+    endpoint = endpoint_rows[0]
+    assert endpoint["initial_area_mm2"] == 91.3
+    assert endpoint["final_area_mm2"] == 80.0
 
-    _initial, _final, uncertainty, area_default = _mass_loss_area_inputs(
-        experiment,
-        replace(richter, source_id=source_id),
-        {"source_id": source_id, "species": {}},
+    # The legacy Richter Table 1 endpoint is intentionally supplied as a
+    # foreign source. The Markova row is real; only its paragraph label is
+    # aligned to R-11 so deleting the source-id prefix guard consumes it.
+    foreign_observation = replace(
+        markova,
+        locator=replace(markova.locator, paragraph="R-11"),
+    )
+    initial, final, uncertainty, _area_default = _mass_loss_area_inputs(
+        markova_experiment,
+        foreign_observation,
+        richter_source,
         sample_mass_kg=0.0001904,
     )
+
     assert uncertainty is None
-    assert area_default is None
+    assert not math.isclose(initial, endpoint["initial_area_mm2"] * 1.0e-6)
+    assert not math.isclose(final, endpoint["final_area_mm2"] * 1.0e-6)
 
 
 def test_richter_r14_mass_loss_uses_source_declared_initial_glass_not_final_residue(
