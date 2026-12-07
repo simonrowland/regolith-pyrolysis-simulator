@@ -324,7 +324,9 @@ def test_gaillard_2003_migrates_printed_activity_cells() -> None:
             assert "H2O_EMPA" not in migrated.point_conditions
             continue
         hydrous_source += 1
-        assert migrated.identity.composition.is_unknown
+        composition = migrated.identity.composition
+        assert composition is not None and composition.is_value
+        assert composition.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
         assert migrated.point_conditions["H2O_EMPA"].state.value == Decimal(
             printed_water
         )
