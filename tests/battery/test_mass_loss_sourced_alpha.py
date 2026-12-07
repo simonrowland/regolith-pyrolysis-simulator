@@ -623,6 +623,15 @@ def test_sourced_r11_integrates_schedule_and_exposes_bounds(
     assert bound["preheat_bound_kg"] > 0
     assert bound["point_loss_kg"] == pytest.approx(float(prediction.value) * 0.0001904)
     assert bound["bound_kg"] == bound["preheat_bound_kg"]
+    # This prescribed engine supplies Mg and oxygen only. The retained
+    # oxides cannot be interpreted as measured zero flux.
+    missing = prediction.refusal_detail["not_modelled"]
+    assert set(missing["initial_mass_kg"]) == {"Al2O3", "CaO", "SiO2"}
+    loss_interval = prediction.refusal_detail["loss_interval"]
+    assert loss_interval["width"] == pytest.approx(
+        (sum(missing["initial_mass_kg"].values()) + bound["preheat_bound_kg"]) / 0.0001904
+    )
+    assert loss_interval["comparable"] is False
     # The fixture's vacuum joint diagnostic exceeds 1%; it cannot gate this
     # healthy sourced point whose preheat envelope is below the threshold.
     assert (bound["joint_arm_loss_kg_non_gating"] - bound["point_loss_kg"]
@@ -1194,8 +1203,14 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
     assert failure.value.reason == "residue_pressure_channels_missing"
     assert failure.value.detail == "Zr"
     preheat_computed = 1e-30 * (segment_temperatures[0] - 273.15)
-    assert len(failure.value.notices) == 1
-    assert_omission(failure.value.notices[0], preheat_computed)
+    # A failed preheat diagnostic still permits an attempt at the first
+    # documented segment. Preserve both independent engine observations.
+    attempted_computed = [
+        1e-30 * (temperature - 273.15) for temperature in segment_temperatures[:2]
+    ]
+    assert len(failure.value.notices) == len(attempted_computed)
+    for notice, computed in zip(failure.value.notices, attempted_computed):
+        assert_omission(notice, computed)
     refused_payload = json.loads(failure.value.below_threshold_omissions)
     assert refused_payload["records"]["Al"][0]["computed_pressure_Pa"] == preheat_computed
     assert refused_payload["records"]["Al"][0]["provenance"] == (
@@ -1211,8 +1226,9 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
         notice for notice in refused.notices
         if notice.kind is NoticeKind.INPUT_OMITTED
     ]
-    assert len(refused_omissions) == 1
-    assert_omission(refused_omissions[0], preheat_computed)
+    assert len(refused_omissions) == len(attempted_computed)
+    for notice, computed in zip(refused_omissions, attempted_computed):
+        assert_omission(notice, computed)
     scored_payload = json.loads(refused.refusal_detail["below_threshold_omissions"])
     assert scored_payload["records"]["Al"][0]["species"] == "Al"
     assert scored_payload["records"]["Al"][0]["reporting_threshold_Pa"] == 1e-15

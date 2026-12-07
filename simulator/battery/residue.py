@@ -3415,12 +3415,8 @@ def _predict_mass_loss_fraction_after_duration(
             "inventory_bound_kg_by_parent": inventory_bounds_by_parent,
         }
         try:
-            potential_loss_kg = min(
-                sample_mass_kg - point_loss_kg, preheat_bound_kg + unsupported_mass
-            )
             diagnostics = _mass_loss_bound_gate(
-                max(0.0, potential_loss_kg) if use_bounds else preheat_bound_kg,
-                point_loss_kg, uncertainty_kg,
+                preheat_bound_kg, point_loss_kg, uncertainty_kg,
                 preheat_bound_kg=preheat_bound_kg,
             )
         except ResidueInventoryRefusal as exc:
@@ -3433,12 +3429,20 @@ def _predict_mass_loss_fraction_after_duration(
         diagnostics.update(evidence)
         if use_bounds:
             lower = point_loss_kg / sample_mass_kg
-            upper = lower + max(0.0, potential_loss_kg) / sample_mass_kg
+            upper = min(1.0, lower + (preheat_bound_kg + unsupported_mass) / sample_mass_kg)
+            comparable = preheat_unavailable is None
+            try:
+                _mass_loss_bound_gate(
+                    (upper - lower) * sample_mass_kg, point_loss_kg, uncertainty_kg,
+                    preheat_bound_kg=preheat_bound_kg,
+                )
+            except ResidueInventoryRefusal as exc:
+                if exc.reason != "preheat_bound_not_negligible":
+                    raise
+                comparable = False
             metadata["loss_interval"] = json.dumps({
                 "lower": lower, "upper": upper, "width": upper - lower,
-                "comparable": diagnostics["fraction_clause_passed"]
-                and diagnostics["uncertainty_clause_passed"] is not False
-                and preheat_unavailable is None,
+                "comparable": comparable,
             })
             for point in trajectory:
                 lo = point["mass_loss_fraction"]
