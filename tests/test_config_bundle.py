@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from hashlib import sha256
 from datetime import date
+import multiprocessing
+import os
 from pathlib import Path
 import pickle
 import shutil
@@ -35,6 +37,19 @@ FUNCTIONAL_DATA_CONFIGS = {"setpoints", "vapor_pressures"}
 
 def _unique_cache_payload(index: int) -> bytes:
     return f"value: item-{index:064d}\n".encode("ascii")
+
+
+def _yaml_cache_concurrent_worker(cache_root: str, worker_index: int) -> None:
+    os.environ["REGOLITH_PARSED_YAML_CACHE_DIR"] = cache_root
+    os.environ["REGOLITH_PARSED_YAML_CACHE_MAX_BYTES"] = "1024"
+    os.environ.pop("REGOLITH_PARSED_YAML_CACHE", None)
+    yaml_cache_module._CACHE_EVICTION_GRACE_SECONDS = 0
+    for index in range(48):
+        item = (index + worker_index) % 8
+        expected = {"value": f"item-{item:064d}"}
+        actual = load_cached_safe_yaml(_unique_cache_payload(item))
+        if actual != expected:
+            raise AssertionError(f"cache value changed: {actual!r} != {expected!r}")
 
 
 def _write_minimal_config_bundle(root: Path) -> None:
@@ -320,6 +335,7 @@ def test_parsed_yaml_cache_obeys_byte_cap_after_many_writes(
     monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_DIR", str(cache_root))
     monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", "2048")
     monkeypatch.delenv("REGOLITH_PARSED_YAML_CACHE", raising=False)
+    monkeypatch.setattr(yaml_cache_module, "_CACHE_EVICTION_GRACE_SECONDS", 0)
     monkeypatch.setattr(
         yaml_cache_module,
         "_CACHE_WRITES_SINCE_EVICTION",
@@ -337,6 +353,175 @@ def test_parsed_yaml_cache_obeys_byte_cap_after_many_writes(
     assert total_bytes <= target_bytes
 
 
+def test_parsed_yaml_cache_grace_protects_recent_entries(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    cache_root = tmp_path / "yaml-cache"
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_DIR", str(cache_root))
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", "off")
+    monkeypatch.delenv("REGOLITH_PARSED_YAML_CACHE", raising=False)
+
+    old_payload = _unique_cache_payload(0)
+    recent_payload = _unique_cache_payload(1)
+    load_cached_safe_yaml(old_payload)
+    load_cached_safe_yaml(recent_payload)
+    old_path = yaml_cache_module._cache_path(sha256(old_payload).hexdigest())
+    recent_path = yaml_cache_module._cache_path(sha256(recent_payload).hexdigest())
+    old_ns = yaml_cache_module.time.time_ns() - (
+        yaml_cache_module._CACHE_EVICTION_GRACE_SECONDS + 1
+    ) * 1_000_000_000
+    yaml_cache_module.os.utime(old_path, ns=(old_ns, old_ns))
+    recent_ns = yaml_cache_module.time.time_ns()
+    yaml_cache_module.os.utime(recent_path, ns=(old_ns, recent_ns))
+
+    yaml_cache_module._evict_cache(root=cache_root, max_bytes=0)
+
+    assert not old_path.exists()
+    assert recent_path.exists()
+
+
+def test_parsed_yaml_cache_drops_stale_loader_token_directories(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    cache_root = tmp_path / "yaml-cache"
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_DIR", str(cache_root))
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", "off")
+    monkeypatch.delenv("REGOLITH_PARSED_YAML_CACHE", raising=False)
+
+    first_payload = _unique_cache_payload(0)
+    load_cached_safe_yaml(first_payload)
+    stale_loader_directory = yaml_cache_module._cache_path(
+        sha256(first_payload).hexdigest()
+    ).parents[1]
+    stale_ns = yaml_cache_module.time.time_ns() - 60_000_000_000
+    for stale_path in stale_loader_directory.rglob("*"):
+        if stale_path.is_file():
+            yaml_cache_module.os.utime(stale_path, ns=(stale_ns, stale_ns))
+    monkeypatch.setattr(yaml_cache_module, "_loader_identity", lambda: "new-loader")
+    monkeypatch.setattr(
+        yaml_cache_module,
+        "_CACHE_WRITES_SINCE_EVICTION",
+        yaml_cache_module._CACHE_EVICTION_WRITE_INTERVAL,
+    )
+
+    current_payload = _unique_cache_payload(1)
+    load_cached_safe_yaml(current_payload)
+    current_path = yaml_cache_module._cache_path(
+        sha256(current_payload).hexdigest()
+    )
+
+    assert not stale_loader_directory.exists()
+    assert current_path.exists()
+    assert current_path.parents[1] != stale_loader_directory
+
+
+def test_stale_loader_tokens_are_dropped_on_current_token_cache_hit(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    cache_root = tmp_path / "yaml-cache"
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_DIR", str(cache_root))
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", "off")
+    monkeypatch.delenv("REGOLITH_PARSED_YAML_CACHE", raising=False)
+    monkeypatch.setattr(yaml_cache_module, "_loader_identity", lambda: "current-loader")
+    monkeypatch.setattr(yaml_cache_module, "_CACHE_LAST_LOADER_DIRECTORY", None)
+    payload = b"value: cached\n"
+    expected = load_cached_safe_yaml(payload)
+    current_path = yaml_cache_module._cache_path(
+        sha256(payload).hexdigest(), "current-loader"
+    )
+    stale_directory = cache_root / "pyyaml-old" / "yaml12-stale"
+    stale_entry = stale_directory / "v1" / "entry.pickle"
+    stale_entry.parent.mkdir(parents=True)
+    stale_entry.write_bytes(b"stale loader data")
+    stale_ns = yaml_cache_module.time.time_ns() - 60_000_000_000
+    yaml_cache_module.os.utime(stale_entry, ns=(stale_ns, stale_ns))
+
+    # A fresh process can hit an existing current-token entry before it writes.
+    monkeypatch.setattr(yaml_cache_module, "_CACHE_LAST_LOADER_DIRECTORY", None)
+
+    def unexpected_parse(*_args, **_kwargs):
+        pytest.fail("current-token cache hit reparsed YAML")
+
+    monkeypatch.setattr(yaml_cache_module.yaml, "load", unexpected_parse)
+    assert load_cached_safe_yaml(payload) == expected
+
+    assert not stale_directory.exists()
+    assert current_path.exists()
+
+
+def test_stale_loader_cleanup_keeps_recent_files_inside_grace(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    cache_root = tmp_path / "yaml-cache"
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_DIR", str(cache_root))
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", "off")
+    monkeypatch.delenv("REGOLITH_PARSED_YAML_CACHE", raising=False)
+    monkeypatch.setattr(yaml_cache_module, "_loader_identity", lambda: "current-loader")
+    monkeypatch.setattr(yaml_cache_module, "_CACHE_LAST_LOADER_DIRECTORY", None)
+    payload = b"value: cached\n"
+    expected = load_cached_safe_yaml(payload)
+    current_path = yaml_cache_module._cache_path(
+        sha256(payload).hexdigest(), "current-loader"
+    )
+    stale_directory = cache_root / "pyyaml-old" / "yaml12-stale"
+    stale_entry = stale_directory / "v1" / "entry.pickle"
+    stale_entry.parent.mkdir(parents=True)
+    stale_entry.write_bytes(b"recent stale loader data")
+
+    # A new process sees the token change, but the grace period protects a
+    # recently created file that another process may still be using.
+    monkeypatch.setattr(yaml_cache_module, "_CACHE_LAST_LOADER_DIRECTORY", None)
+    assert load_cached_safe_yaml(payload) == expected
+    assert stale_entry.exists()
+
+    stale_ns = yaml_cache_module.time.time_ns() - 60_000_000_000
+    yaml_cache_module.os.utime(stale_entry, ns=(stale_ns, stale_ns))
+    yaml_cache_module._drop_stale_loader_token_directories(
+        cache_root, current_path.parents[1]
+    )
+    assert not stale_directory.exists()
+
+
+def test_parsed_yaml_cache_concurrent_process_readers_and_writers(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    cache_root = tmp_path / "yaml-cache"
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_DIR", str(cache_root))
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", "1024")
+    monkeypatch.delenv("REGOLITH_PARSED_YAML_CACHE", raising=False)
+
+    context = multiprocessing.get_context("spawn")
+    workers = [
+        context.Process(
+            target=_yaml_cache_concurrent_worker,
+            args=(str(cache_root), worker_index),
+        )
+        for worker_index in range(4)
+    ]
+    try:
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=60)
+        hanging_workers = [worker for worker in workers if worker.is_alive()]
+        for worker in hanging_workers:
+            worker.terminate()
+            worker.join(timeout=5)
+
+        assert not hanging_workers, "concurrent YAML cache workers did not finish"
+        assert [worker.exitcode for worker in workers] == [0, 0, 0, 0]
+    finally:
+        for worker in workers:
+            if worker.is_alive():
+                worker.terminate()
+                worker.join(timeout=5)
+
+
 def test_first_write_in_fresh_process_evicts_over_cap(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -352,6 +537,9 @@ def test_first_write_in_fresh_process_evicts_over_cap(
     prior_entries = sorted(cache_root.rglob("*.pickle"))
     cap_bytes = prior_entries[0].stat().st_size * 4
     assert sum(path.stat().st_size for path in prior_entries) > cap_bytes
+    old_ns = yaml_cache_module.time.time_ns() - 60_000_000_000
+    for path in prior_entries:
+        yaml_cache_module.os.utime(path, ns=(old_ns, old_ns))
     monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", str(cap_bytes))
 
     child = """
@@ -395,13 +583,14 @@ assert cache._cache_path(sha256(payload).hexdigest()).exists()
     )
 
 
-def test_parsed_yaml_cache_hit_refreshes_lru_mtime(
+def test_parsed_yaml_cache_hit_refreshes_lru_atime_and_keeps_newest(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     cache_root = tmp_path / "yaml-cache"
     monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_DIR", str(cache_root))
     monkeypatch.delenv("REGOLITH_PARSED_YAML_CACHE", raising=False)
+    monkeypatch.setattr(yaml_cache_module, "_CACHE_EVICTION_GRACE_SECONDS", 0)
     monkeypatch.setattr(
         yaml_cache_module,
         "_CACHE_WRITES_SINCE_EVICTION",
@@ -414,8 +603,8 @@ def test_parsed_yaml_cache_hit_refreshes_lru_mtime(
     ]
     first_result = load_cached_safe_yaml(payloads[0])
     first_path = yaml_cache_module._cache_path(sha256(payloads[0]).hexdigest())
-    old_mtime_ns = first_path.stat().st_mtime_ns - 10_000_000_000
-    yaml_cache_module.os.utime(first_path, ns=(old_mtime_ns, old_mtime_ns))
+    old_time_ns = first_path.stat().st_atime_ns - 10_000_000_000
+    yaml_cache_module.os.utime(first_path, ns=(old_time_ns, old_time_ns))
     monkeypatch.setenv(
         "REGOLITH_PARSED_YAML_CACHE_MAX_BYTES",
         str(first_path.stat().st_size * 4),
@@ -424,7 +613,7 @@ def test_parsed_yaml_cache_hit_refreshes_lru_mtime(
         load_cached_safe_yaml(payload)
 
     assert load_cached_safe_yaml(payloads[0]) == first_result
-    assert first_path.stat().st_mtime_ns > old_mtime_ns
+    assert first_path.stat().st_atime_ns > old_time_ns
     load_cached_safe_yaml(payloads[-1])
 
     second_path = yaml_cache_module._cache_path(sha256(payloads[1]).hexdigest())
@@ -488,6 +677,7 @@ def test_parsed_yaml_cache_eviction_ignores_racing_deleted_file(
     monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_DIR", str(cache_root))
     monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", "off")
     monkeypatch.delenv("REGOLITH_PARSED_YAML_CACHE", raising=False)
+    monkeypatch.setattr(yaml_cache_module, "_CACHE_EVICTION_GRACE_SECONDS", 0)
     monkeypatch.setattr(
         yaml_cache_module,
         "_CACHE_WRITES_SINCE_EVICTION",
@@ -528,6 +718,45 @@ def test_parsed_yaml_cache_eviction_ignores_racing_deleted_file(
     assert total_bytes <= yaml_cache_module._cache_eviction_target_bytes(cap_bytes)
 
 
+def test_read_racing_yaml_cache_eviction_misses_and_reparses(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    cache_root = tmp_path / "yaml-cache"
+    monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_DIR", str(cache_root))
+    monkeypatch.delenv("REGOLITH_PARSED_YAML_CACHE", raising=False)
+    payload = b"root:\n  value: 7\n"
+    expected = load_cached_safe_yaml(payload)
+    cache_path = yaml_cache_module._cache_path(sha256(payload).hexdigest())
+    original_utime = yaml_cache_module.os.utime
+    evicted_during_read = False
+
+    def unlink_during_read(path, *args, **kwargs) -> None:
+        nonlocal evicted_during_read
+        if Path(path) == cache_path and not evicted_during_read:
+            evicted_during_read = True
+            Path(path).unlink()
+            raise FileNotFoundError(path)
+        original_utime(path, *args, **kwargs)
+
+    original_yaml_load = yaml_cache_module.yaml.load
+    parse_calls = 0
+
+    def counted_yaml_load(value, *args, **kwargs):
+        nonlocal parse_calls
+        parse_calls += 1
+        return original_yaml_load(value, *args, **kwargs)
+
+    monkeypatch.setattr(yaml_cache_module.os, "utime", unlink_during_read)
+    monkeypatch.setattr(yaml_cache_module.yaml, "load", counted_yaml_load)
+
+    reparsed = load_cached_safe_yaml(payload)
+
+    assert evicted_during_read
+    assert parse_calls == 1
+    assert reparsed == expected
+
+
 def test_failed_yaml_cache_write_still_runs_eviction(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -536,6 +765,7 @@ def test_failed_yaml_cache_write_still_runs_eviction(
     monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_DIR", str(cache_root))
     monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", "off")
     monkeypatch.delenv("REGOLITH_PARSED_YAML_CACHE", raising=False)
+    monkeypatch.setattr(yaml_cache_module, "_CACHE_EVICTION_GRACE_SECONDS", 0)
     monkeypatch.setattr(yaml_cache_module, "_CACHE_WRITES_SINCE_EVICTION", 0)
 
     for index in range(12):
@@ -599,6 +829,7 @@ def test_evicted_yaml_cache_entry_reparses_to_same_bytes_as_cache_off(
     monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_DIR", str(cache_root))
     monkeypatch.setenv("REGOLITH_PARSED_YAML_CACHE_MAX_BYTES", "1")
     monkeypatch.delenv("REGOLITH_PARSED_YAML_CACHE", raising=False)
+    monkeypatch.setattr(yaml_cache_module, "_CACHE_EVICTION_GRACE_SECONDS", 0)
     monkeypatch.setattr(
         yaml_cache_module,
         "_CACHE_WRITES_SINCE_EVICTION",
