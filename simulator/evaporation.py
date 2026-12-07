@@ -3584,11 +3584,28 @@ class EvaporationMixin:
         realized_provider = curve.get('gate_provider_step_down', {}).get(
             'realized_provider'
         )
+        uses_magemin_domain_identity = (
+            self._freeze_gate_curve_uses_magemin_domain_identity(curve)
+        )
         magemin_domain_identity = (
             getattr(self, '_freeze_gate_current_magemin_domain_identity', None)
-            if self._freeze_gate_curve_uses_magemin_domain_identity(curve)
+            if uses_magemin_domain_identity
             else None
         )
+        if (
+            uses_magemin_domain_identity and magemin_domain_identity is None
+        ):
+            from simulator.chemistry.kernel import ChemistryIntent
+
+            provider_inputs = self._silicate_provider_melt_inputs(
+                ChemistryIntent.GATE_LIQUID_FRACTION
+            )
+            if provider_inputs is not None:
+                magemin_domain_identity, _domain_reason = (
+                    self._freeze_gate_magemin_domain_identity_and_reason(
+                        provider_inputs
+                    )
+                )
         self._freeze_gate_last_good_curve = {
             'provider': self._liquid_fraction_provider,
             'realized_provider': realized_provider,
