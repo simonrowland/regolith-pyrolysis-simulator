@@ -857,7 +857,14 @@ def _dependency_free_lhc_points(
 def _scipy_sobol_available() -> bool:
     try:
         from scipy.stats import qmc  # noqa: F401
-    except Exception:
+    except ModuleNotFoundError as exc:
+        if exc.name != "scipy":
+            raise
+        warnings.warn(
+            "SciPy is not installed; using the dependency-free-lhc sampler",
+            RuntimeWarning,
+            stacklevel=2,
+        )
         return False
     return True
 

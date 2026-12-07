@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import builtins
 from dataclasses import replace
 import hashlib
 import json
@@ -513,6 +514,68 @@ def test_unavailable_requested_scipy_sampler_raises_without_lhc_fallback(
         sample_recipe_patches(
             RecipeSchema(), n_samples=4, seed=1, sampler_name=SCIPY_SOBOL_SAMPLER
         )
+
+
+def _patch_scipy_import(monkeypatch, failure):
+    real_import = builtins.__import__
+
+    def controlled_import(name, globals=None, locals=None, fromlist=(), level=0):
+        if name == "scipy.stats":
+            raise failure
+        return real_import(name, globals, locals, fromlist, level)
+
+    monkeypatch.setattr(builtins, "__import__", controlled_import)
+
+
+def test_missing_scipy_warns_and_selects_dependency_free_sampler(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_scipy_import(
+        monkeypatch,
+        ModuleNotFoundError("No module named 'scipy'", name="scipy"),
+    )
+
+    with pytest.warns(
+        RuntimeWarning,
+        match="SciPy is not installed; using the dependency-free-lhc sampler",
+    ):
+        assert doe_module._scipy_sobol_available() is False
+        assert doe_module.active_sampler_name() == DEPENDENCY_FREE_LHC_SAMPLER
+
+
+def _assert_broken_scipy_import_propagates():
+    try:
+        doe_module._scipy_sobol_available()
+    except ImportError as exc:
+        assert str(exc) == "scipy.stats qmc import failed"
+        return
+    raise AssertionError("broken SciPy import was treated as an unavailable sampler")
+
+
+def test_broken_scipy_import_propagates(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_scipy_import(monkeypatch, ImportError("scipy.stats qmc import failed"))
+
+    _assert_broken_scipy_import_propagates()
+
+
+def test_scipy_import_broad_catch_mutation_is_detected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_scipy_import(monkeypatch, ImportError("scipy.stats qmc import failed"))
+
+    def broad_catch_mutant():
+        try:
+            from scipy.stats import qmc  # noqa: F401
+        except Exception:
+            return False
+        return True
+
+    monkeypatch.setattr(doe_module, "_scipy_sobol_available", broad_catch_mutant)
+    with pytest.raises(
+        AssertionError,
+        match="broken SciPy import was treated as an unavailable sampler",
+    ):
+        _assert_broken_scipy_import_propagates()
 
 
 def test_dependency_free_lhc_canonical_json_vector_is_pinned() -> None:
