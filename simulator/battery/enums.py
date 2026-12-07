@@ -337,6 +337,12 @@ class NoticeKind(StrEnum):
     LOT_VARIABILITY = "lot_variability"
     IMCC_COMPLEX_SATURATION = "imcc_complex_saturation"
     REFERENCE_PHASE_BY_CONVENTION = "reference_phase_by_convention"
+    # d-460: phase inferred from a melting point when the source leaves it unstated.
+    STATED_DEFAULT_CONDENSED_PHASE = "stated_default_condensed_phase"
+    SPECIES_IDENTIFIED_BY_COMPOSITION = "species-identified-by-composition"
+    ISOMER_MISMATCH = "isomer_mismatch"
+    ISOMER_SELECTED_BY_FORMULA_ORDER = "isomer_selected_by_formula_order"
+    ISOMER_DEFAULT_GROUND_STATE = "isomer_default_ground_state"
     # Extract omitted admission or said pending/pending_validation; d-056 admits by default, not a reviewer decision.
     ADMISSION_DEFAULTED = "admission_defaulted"
     # admission_status carried an evidence label. The reason names the legacy token.
@@ -435,7 +441,7 @@ class QuenchDirection(StrEnum):
 
 
 class PhaseRole(StrEnum):
-    """Printed phase role on a phase-composition row.
+    """Printed phase role of the observed sample.
 
     Thermodynamic ``Phase`` cannot separate melt, slag, metal, and matte:
     those are often all liquid. The role is the identity axis.
@@ -536,6 +542,9 @@ class Polymorph(StrEnum):
     FORSTERITE = "forsterite"
     ARSENOLITE = "arsenolite"
     CRYSTALLINE = "crystalline"
+    # Chase 1998 C-002 is crystal graphite. Diamond is the other carbon allotrope.
+    GRAPHITE = "graphite"
+    DIAMOND = "diamond"
     REFERENCE = "reference"
 
 
@@ -701,6 +710,26 @@ class ResidualStatus(StrEnum):
     MISMATCH = "mismatch"
     NO_BAND = "no_band"
     REFUSED = "refused"
+    EXCLUDED = "excluded"
+
+
+class ResidualExclusionKind(StrEnum):
+    DEFINITIONAL_IDENTITY = "definitional-identity"
+
+
+_RESIDUAL_STATUS_BUCKET = {
+    ResidualStatus.MATCH: "numeric",
+    ResidualStatus.MISMATCH: "numeric",
+    ResidualStatus.NO_BAND: "numeric",
+    ResidualStatus.REFUSED: "refused",
+    ResidualStatus.EXCLUDED: "excluded",
+}
+
+
+def residual_status_bucket(status: ResidualStatus) -> str:
+    """Exhaustive status family used by scoring, validation, and reporting."""
+
+    return _RESIDUAL_STATUS_BUCKET[status]
 
 
 def residual_status_token(status: object) -> ResidualStatus | None:

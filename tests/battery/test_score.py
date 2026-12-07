@@ -42,11 +42,13 @@ from simulator.battery.enums import (
     NoticeKind,
     PerBasis,
     Phase,
+    PhaseRole,
     Polymorph,
     Quantity,
     QUANTITY_UNITS,
     Rail,
     RefusalReason,
+    ResidualExclusionKind,
     ResidualStatus,
     SourceRelation,
     UncertaintyKind,
@@ -81,6 +83,7 @@ from simulator.battery.records import (
     Notice,
     Observation,
     Residual,
+    ResidualExclusion,
     ResidualNumeric,
     DecisionBand,
     Species,
@@ -1161,25 +1164,23 @@ def test_p_partial_without_composition_still_refuses_identity() -> None:
 
 
 @pytest.mark.parametrize(
-    ("typed_not_printed", "expected_reason", "expected_record_status"),
+    ("typed_not_printed", "expected_notice_detail", "expected_record_status"),
     (
         (
             False,
-            "calibration_not_grounded: No calibration entry has been recorded yet. "
-            "(KEMS pressure requires a recorded calibration)",
+            "No calibration entry has been recorded yet.",
             "not_recorded",
         ),
         (
             True,
-            "calibration_not_grounded: The source record says the calibration was "
-            "not printed. (KEMS pressure requires a recorded calibration)",
+            "The source record says the calibration was not printed.",
             "not_printed",
         ),
     ),
 )
 def test_uncalibrated_kems_partial_pressure_scores_with_calibration_notice(
     typed_not_printed: bool,
-    expected_reason: str,
+    expected_notice_detail: str,
     expected_record_status: str,
 ) -> None:
     from simulator.battery.validity import run_validity_gates
@@ -1244,7 +1245,15 @@ def test_uncalibrated_kems_partial_pressure_scores_with_calibration_notice(
         for item in residual.notices
         if item.reason.startswith("calibration_not_grounded:")
     )
-    assert notice.reason == expected_reason
+    assert notice.reason.startswith(
+        "calibration_not_grounded: original_reason="
+    )
+    assert expected_notice_detail in notice.reason
+    assert "KEMS pressure requires a recorded calibration" in notice.reason
+    assert "check_detail=" in notice.reason
+    assert "authority=extrapolated" in notice.reason
+    assert "default=engine-native input path on the unchanged row" in notice.reason
+    assert notice.authority is Authority.EXTRAPOLATED
     assert flagged_strata(residual.notices) == (
         FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
@@ -4861,7 +4870,38 @@ def test_thermo_unknown_method_is_not_underdetermined_apparatus() -> None:
     assert residual.score_eligible is True
 
 
-def test_unknown_method_on_vapour_is_typed_method_unknown() -> None:
+def _assert_flagged_residual_is_excluded_from_measured_headline(
+    residual: Residual,
+    context: ScoreContext,
+    engine: Engine,
+) -> None:
+    assert residual.rail is not None
+    strata = score_mod.flagged_strata(residual.notices)
+    assert strata
+    assert {
+        (row["stratum"], row["rail"]): row["n"]
+        for row in score_mod.flagged_stratum_rows(
+            (residual,), engines=(engine,)
+        )
+    } == {(stratum, residual.rail.value): 1 for stratum in strata}
+    headline = next(
+        row
+        for row in score_mod.headline_rows(
+            (residual,), context=context, engines=(engine,)
+        )
+        if row["rail"] == residual.rail.value
+    )
+    assert headline["n"] == 0
+
+
+def test_unknown_method_on_vapour_is_predicted_and_flagged_per_d460(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    '''d-460: "Refusal is only for rows no engine can call. Any other unknown
+    (method, pressure, phase, apparatus knob, regime, basis, reference state,
+    source relation, alpha) takes a stated default with a typed flag in the
+    flagged tier; never silent, no default written into an extract."'''
+
     exp = _unknown_method_experiment()
     gate = underdetermined_apparatus(exp, Quantity.P_SAT)
     assert gate.passed is False
@@ -4878,12 +4918,41 @@ def test_unknown_method_on_vapour_is_typed_method_unknown() -> None:
         evidence=EvidenceClass.MEASURED_DIRECT,
         source_id="work-1",
     )
-    residual, _ = _compile(ref, exp, _predict(Decimal("0.1"), ident))
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.numeric is None
-    assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.METHOD_UNKNOWN
-    assert residual.refusal.reason is not RefusalReason.UNDERDETERMINED_APPARATUS
+    residual, _ = _compile(
+        ref,
+        exp,
+        _predict(Decimal("0.1"), ident),
+        review="reviewed",
+    )
+    assert residual.status is ResidualStatus.NO_BAND
+    assert residual.numeric is not None
+    assert residual.score_eligible is False
+    notice = next(
+        item
+        for item in residual.notices
+        if item.kind is NoticeKind.UNVERIFIED_APPARATUS
+    )
+    assert notice.reason.startswith(
+        "method_unknown: original_reason=source does not state method"
+    )
+    assert "check_detail=" in notice.reason
+    assert "default=engine-native input path on the unchanged row" in notice.reason
+    assert notice.authority is Authority.EXTRAPOLATED
+    context = _context(F.work(), exp, ref, review="reviewed")
+    _assert_flagged_residual_is_excluded_from_measured_headline(
+        residual, context, Engine.INTERNAL_ANALYTICAL
+    )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_mod,
+            "_measured_residuals",
+            lambda residuals, *_args, **_kwargs: list(residuals),
+        )
+        with pytest.raises(AssertionError):
+            _assert_flagged_residual_is_excluded_from_measured_headline(
+                residual, context, Engine.INTERNAL_ANALYTICAL
+            )
 
 
 def _browning_potter_pa(temperature_K: float) -> float:
@@ -5555,7 +5624,106 @@ def test_static_equilibrium_pressure_sums_valid_reported_components() -> None:
     assert prediction.unit == "Pa"
 
 
-def test_static_equilibrium_method_is_scoped_to_the_vapour_rail() -> None:
+@pytest.mark.parametrize(
+    ("quantity", "formula", "sample_phase", "phase_role"),
+    (
+        (
+            Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+            "SiO2",
+            Phase.L,
+            PhaseRole.SLAG,
+        ),
+        (Quantity.ACTIVITY, "Mn", Phase.L, PhaseRole.METAL),
+        (Quantity.ACTIVITY, "Cr2O3", Phase.CR, None),
+    ),
+    ids=("phase-composition", "metal-activity", "crystalline-oxide-activity"),
+)
+def test_static_equilibrium_non_slag_melt_rows_refuse_before_predictor(
+    quantity: Quantity,
+    formula: str,
+    sample_phase: Phase,
+    phase_role: PhaseRole | None,
+) -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    identity = replace(
+        F.activity_identity(formula=formula, component_basis=formula),
+        quantity=quantity,
+        species=Species(
+            formula,
+            sample_phase,
+            polymorph=(
+                State.unknown("source does not state polymorph")
+                if sample_phase is Phase.CR
+                else None
+            ),
+        ),
+        phase_role=None if phase_role is None else State.of(phase_role),
+    )
+    reference = F.observation(
+        f"static-method-{quantity.value}-{formula}",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        source_id="static-source",
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.5"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+        predict=predict,
+    )
+
+    assert calls == []
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.refusal is not None
+    assert residual.refusal.detail["reason"] == (
+        "static_equilibrium_method_is_vapour_rail_only"
+    )
+
+
+def test_rein_chipman_slag_silica_activity_reaches_predictor() -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    # The extract omits phase_role; its SiO2 activity is from the slag phase.
+    identity = F.activity_identity(formula="SiO2", component_basis="SiO2")
+    reference = F.observation(
+        "rein_chipman_1965_fig2_sio2_1600_low",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.07943"),
+        source_id="rein-chipman-1965-sio2-cao-mgo-al2o3",
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.07943"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+        predict=predict,
+    )
+
+    assert residual.rail is Rail.MELT_ACTIVITY
+    assert calls == [Engine.INTERNAL_ANALYTICAL]
+
+
+def test_static_equilibrium_melt_activity_reaches_predictor() -> None:
     experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
     reference = F.observation(
         "static-method-activity",
@@ -5564,31 +5732,39 @@ def test_static_equilibrium_method_is_scoped_to_the_vapour_rail() -> None:
         Decimal("0.5"),
         source_id="static-source",
     )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.5"), observation.identity)
+
     residual, _candidate = compile_residual(
         reference,
-        Engine.OPENIMCC,
+        Engine.INTERNAL_ANALYTICAL,
         context=ScoreContext(
             works={},
             experiments={experiment.experiment_id: experiment},
             observations={reference.observation_id: reference},
         ),
+        predict=predict,
     )
     assert residual.rail is Rail.MELT_ACTIVITY
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.UNSUPPORTED
-    assert (
-        residual.refusal.detail["reason"]
-        == "static_equilibrium_method_is_vapour_rail_only"
-    )
+    # Reinstating the former non-vapour refusal leaves this list empty.
+    assert calls == [Engine.INTERNAL_ANALYTICAL]
 
 
 @pytest.mark.parametrize(
     "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
 )
-def test_published_typed_activity_unknown_method_scores_flagged_and_pressure_unknown_method_still_refuses(
+def test_published_typed_activity_and_coefficient_flags_pressure(
     quantity: Quantity,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    '''d-460: "Refusal is only for rows no engine can call. Any other unknown
+    (method, pressure, phase, apparatus knob, regime, basis, reference state,
+    source relation, alpha) takes a stated default with a typed flag in the
+    flagged tier; never silent, no default written into an extract."'''
+
     from simulator.battery.score import (
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
         flagged_strata,
@@ -5619,24 +5795,72 @@ def test_published_typed_activity_unknown_method_scores_flagged_and_pressure_unk
         review="reviewed",
     )
 
-    if quantity is Quantity.ACTIVITY_COEFFICIENT:
-        assert residual.status is ResidualStatus.REFUSED
-        assert residual.refusal is not None
-        assert residual.refusal.reason is RefusalReason.METHOD_UNKNOWN
-        return
-
-    assert residual.status is not ResidualStatus.REFUSED
-    assert residual.numeric is not None
-    assert residual.score_eligible is False
-    notice = next(
-        item
-        for item in residual.notices
-        if item.kind is NoticeKind.UNVERIFIED_APPARATUS
+    published_quantity = (
+        "activity coefficient"
+        if quantity is Quantity.ACTIVITY_COEFFICIENT
+        else "activity"
     )
-    assert "method_unknown" in notice.reason
+
+    def assert_unknown_method_flagged(candidate):
+        assert candidate.status is not ResidualStatus.REFUSED
+        assert candidate.numeric is not None
+        assert candidate.score_eligible is False
+        candidate_notice = next(
+            item
+            for item in candidate.notices
+            if item.kind is NoticeKind.UNVERIFIED_APPARATUS
+        )
+        assert candidate_notice.reason.startswith(
+            "method_unknown: original_reason=published "
+            f"{published_quantity} has a typed condensed reference but its "
+            "experiment method is not stated"
+        )
+        assert "check_detail=" in candidate_notice.reason
+        assert "source does not state method" in candidate_notice.reason
+        assert (
+            "default=engine-native input path on the unchanged row"
+            in candidate_notice.reason
+        )
+        assert candidate_notice.authority is Authority.EXTRAPOLATED
+
+    assert_unknown_method_flagged(residual)
     assert flagged_strata(residual.notices) == (
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
     )
+    context = _context(F.work(), experiment, activity, review="reviewed")
+    _assert_flagged_residual_is_excluded_from_measured_headline(
+        residual, context, Engine.INTERNAL_ANALYTICAL
+    )
+
+    if quantity is Quantity.ACTIVITY_COEFFICIENT:
+        original_owner = score_mod._unverified_apparatus_notices
+
+        def coefficient_method_refusal_mutant(reference, experiment, gates):
+            if (
+                reference.observation_id == activity.observation_id
+                and experiment.method.is_unknown
+                and gates.reason is RefusalReason.METHOD_UNKNOWN
+            ):
+                return ()
+            return original_owner(reference, experiment, gates)
+
+        with monkeypatch.context() as mutation:
+            mutation.setattr(
+                score_mod,
+                "_unverified_apparatus_notices",
+                coefficient_method_refusal_mutant,
+            )
+            mutated, _candidate = _compile(
+                activity,
+                experiment,
+                _predict(Decimal("0.3"), identity),
+                review="reviewed",
+            )
+            assert mutated.status is ResidualStatus.REFUSED
+            assert mutated.refusal is not None
+            assert mutated.refusal.reason is RefusalReason.METHOD_UNKNOWN
+            with pytest.raises(AssertionError):
+                assert_unknown_method_flagged(mutated)
 
     pressure_identities = (
         (F.psat_identity("Na"), Decimal("0.1")),
@@ -5651,15 +5875,31 @@ def test_published_typed_activity_unknown_method_scores_flagged_and_pressure_unk
             evidence=EvidenceClass.MEASURED_DIRECT,
             source_id="published-pressure-work",
         )
-        refused, _candidate = _compile(
+        flagged, _candidate = _compile(
             pressure,
             experiment,
             _predict(value, pressure_identity),
             review="reviewed",
         )
-        assert refused.status is ResidualStatus.REFUSED
-        assert refused.refusal is not None
-        assert refused.refusal.reason is RefusalReason.METHOD_UNKNOWN
+        assert flagged.status is ResidualStatus.NO_BAND
+        assert flagged.numeric is not None
+        assert flagged.numeric.value == Decimal("0")
+        assert flagged.score_eligible is False
+        notice = next(
+            item
+            for item in flagged.notices
+            if item.kind is NoticeKind.UNVERIFIED_APPARATUS
+        )
+        assert notice.reason.startswith(
+            "method_unknown: original_reason=source does not state method"
+        )
+        assert "check_detail=" in notice.reason
+        assert "default=engine-native input path on the unchanged row" in notice.reason
+        assert notice.authority is Authority.EXTRAPOLATED
+        context = _context(F.work(), experiment, pressure, review="reviewed")
+        _assert_flagged_residual_is_excluded_from_measured_headline(
+            flagged, context, Engine.INTERNAL_ANALYTICAL
+        )
 
     untyped_identity = replace(
         identity,
@@ -5681,7 +5921,309 @@ def test_published_typed_activity_unknown_method_scores_flagged_and_pressure_unk
     )
     assert untyped_refused.status is ResidualStatus.REFUSED
     assert untyped_refused.refusal is not None
-    assert untyped_refused.refusal.reason is RefusalReason.METHOD_UNKNOWN
+    if quantity is Quantity.ACTIVITY:
+        assert untyped_refused.refusal.reason is RefusalReason.INVALID_IDENTITY
+        assert untyped_refused.refusal.detail["fields"] == ["reference_state"]
+        untyped_notice = next(
+            notice
+            for notice in untyped_refused.notices
+            if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        )
+        assert untyped_notice.reason.startswith("method_unknown:")
+    else:
+        assert untyped_refused.refusal.reason is RefusalReason.METHOD_UNKNOWN
+        assert untyped_refused.refusal.detail["primary_check"] == "method"
+        assert not any(
+            notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+            for notice in untyped_refused.notices
+        )
+
+    nonnumeric_activity = replace(
+        activity,
+        observation_id="published-cao-activity-unknown-method-no-numeric-value",
+        value=Value(
+            ValueKind.UNAVAILABLE,
+            unavailable_reason="source has no numeric activity value",
+        ),
+    )
+    nonnumeric_refused, _candidate = _compile(
+        nonnumeric_activity,
+        experiment,
+        _predict(Decimal("0.3"), identity),
+        review="reviewed",
+    )
+    assert nonnumeric_refused.status is ResidualStatus.REFUSED
+    assert nonnumeric_refused.refusal is not None
+    assert nonnumeric_refused.refusal.reason is RefusalReason.METRIC_DOMAIN
+    assert not any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        for notice in nonnumeric_refused.notices
+    )
+
+
+def _w1_method_unknown_rail_case(
+    rail: Rail,
+) -> tuple[Experiment, Observation, EnginePrediction]:
+    experiment = _unknown_method_experiment()
+    if rail is Rail.VAPOUR:
+        identity, value = F.psat_identity("Na"), Decimal("0.1")
+    elif rail is Rail.MELT_ACTIVITY:
+        identity, value = F.activity_identity(formula="CaO"), Decimal("0.4")
+    elif rail is Rail.THERMOCHEMISTRY:
+        identity = replace(F.o2_identity(), quantity=Quantity.LOG10_KF)
+        value = Decimal("1")
+    elif rail in {Rail.SIO_EVOLUTION, Rail.ALKALI_SHUTTLE}:
+        formula = "SiO" if rail is Rail.SIO_EVOLUTION else "Na"
+        apparatus_input = F.activity_identity()
+        identity = replace(
+            apparatus_input,
+            quantity=Quantity.EVAPORATION_COEFFICIENT_ALPHA,
+            species=Species(formula, Phase.L),
+            subtype=State.of("langmuir_alpha"),
+            per=State.of(PerBasis.DIMENSIONLESS),
+            reference_state=State.not_applicable(
+                "alpha row does not carry activity standard state"
+            ),
+            reservoir=State.of(Species(formula, Phase.G)),
+            sweep_gas=State.of(
+                SweepIdentity(
+                    species="N2",
+                    flow_sccm=State.of(Decimal("1")),
+                    partial_pressure_Pa=State.of(Decimal("1")),
+                )
+            ),
+            exposure=State.of(
+                Exposure(
+                    area_m2=State.of(Decimal("1")),
+                    duration_s=State.of(Decimal("1")),
+                )
+            ),
+        )
+        value = Decimal("0.2")
+    elif rail is Rail.PYROLYSIS_YIELD:
+        identity = replace(
+            F.activity_identity(formula="CaO", component_basis="CaO"),
+            quantity=Quantity.YIELD_FRACTION,
+            per=State.of(PerBasis.INITIAL_MASS),
+            reference_state=State.not_applicable("yield has no reference state"),
+            reservoir=State.of(Species("CaO", Phase.L)),
+            sweep_gas=State.of(
+                SweepIdentity(
+                    species="N2",
+                    flow_sccm=State.of(Decimal("1")),
+                    partial_pressure_Pa=State.of(Decimal("1")),
+                )
+            ),
+            exposure=State.of(
+                Exposure(
+                    area_m2=State.of(Decimal("1")),
+                    duration_s=State.of(Decimal("1")),
+                )
+            ),
+            sample_mass_kg=State.of(Decimal("0.001")),
+        )
+        value = Decimal("0.5")
+    elif rail is Rail.WALL_DEPOSITION:
+        identity, value = F.wall_deposit_identity(), Decimal("0.01")
+    else:  # pragma: no cover - closed test matrix
+        raise AssertionError(f"no W1 method-gate fixture for {rail}")
+
+    reference = F.observation(
+        f"w1-unknown-method-{rail.value}",
+        experiment.experiment_id,
+        identity,
+        value,
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=f"w1-unknown-method-{rail.value}",
+    )
+    return experiment, reference, _predict(value / Decimal("2"), identity)
+
+
+_W1_METHOD_GATED_RAILS = (
+    Rail.VAPOUR,
+    Rail.MELT_ACTIVITY,
+    Rail.THERMOCHEMISTRY,
+    Rail.SIO_EVOLUTION,
+    Rail.PYROLYSIS_YIELD,
+    Rail.WALL_DEPOSITION,
+    Rail.ALKALI_SHUTTLE,
+)
+
+
+@pytest.mark.parametrize("rail", _W1_METHOD_GATED_RAILS)
+def test_unknown_method_prices_residual_with_w1_notice_on_each_gated_rail(
+    rail: Rail,
+) -> None:
+    experiment, reference, prediction = _w1_method_unknown_rail_case(rail)
+    gates = run_validity_gates(experiment, reference)
+    assert gates.passed is False
+    assert gates.reason in {
+        RefusalReason.METHOD_UNKNOWN,
+        RefusalReason.UNDERDETERMINED_APPARATUS,
+    }
+
+    residual, _candidate = _compile(
+        reference, experiment, prediction, review="reviewed"
+    )
+
+    assert residual.rail is rail
+    assert residual.refusal is None
+    assert residual.numeric is not None
+    notices = tuple(
+        item
+        for item in residual.notices
+        if item.kind is NoticeKind.UNVERIFIED_APPARATUS
+    )
+    notice = next(item for item in notices if item.reason.startswith("method_unknown:"))
+    assert "source does not state method" in notice.reason
+    assert notice.authority is Authority.EXTRAPOLATED
+    assert notice.band is None
+
+    expected, reason, _detail = score_mod.populate_numeric(
+        quantity=quantity_token(reference.identity),
+        candidate=prediction.value,
+        reference=reference.value.point,
+        source_relation=residual.source_relation,
+        operation_override=score_mod._residual_metric_operation(
+            quantity_token(reference.identity), reference
+        ),
+    )
+    assert reason is None
+    assert expected is not None
+    assert residual.numeric.value == expected.value
+    assert residual.numeric.operation is expected.operation
+
+
+@pytest.mark.parametrize("rail", _W1_METHOD_GATED_RAILS)
+def test_unknown_method_does_not_price_true_missing_input_on_each_gated_rail(
+    rail: Rail,
+) -> None:
+    experiment, reference, _prediction = _w1_method_unknown_rail_case(rail)
+    reference = replace(
+        reference,
+        observation_id=f"{reference.observation_id}-value-unavailable",
+        value=Value(
+            ValueKind.UNAVAILABLE,
+            unavailable_reason="source has no numeric value",
+        ),
+    )
+    calls: list[Engine] = []
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=_context(F.work(), experiment, reference, review="reviewed"),
+        predict=lambda engine, _observation, **_kwargs: calls.append(engine),
+    )
+
+    assert residual.rail is rail
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.numeric is None
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.METRIC_DOMAIN
+    assert calls == []
+    assert not any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        for notice in residual.notices
+    )
+
+
+def test_uncalibrated_kems_pressure_without_knudsen_calibration_still_refuses() -> None:
+    experiment = F.kems_experiment(kn=Decimal("10"), calibrated=False)
+    identity = F.psat_identity("Na")
+    reference = F.observation(
+        "w1-uncalibrated-kems-pressure",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.1"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+    )
+
+    def must_not_predict(*_args, **_kwargs):
+        pytest.fail("KEMS pressure cannot be recovered without a recorded calibration")
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=_context(F.work(), experiment, reference, review="reviewed"),
+        predict=must_not_predict,
+    )
+
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.numeric is None
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+    assert residual.refusal.detail["primary_check"] == "kems_calibration"
+    assert not any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        for notice in residual.notices
+    )
+
+
+def test_crystalline_unknown_method_coefficient_keeps_numberless_refusal() -> None:
+    experiment = _unknown_method_experiment()
+    identity = F.activity_identity(
+        formula="MnO",
+        T_K=Decimal("1873"),
+        endmember_phase=Phase.CR,
+        component_basis="MnO",
+        composition=Composition(
+            "printed_oxides",
+            (("MnO", Decimal("25")), ("SiO2", Decimal("75"))),
+            AmountBasis.MASS_PERCENT,
+        ),
+    )
+    reference_state = identity.reference_state.value
+    identity = replace(
+        identity,
+        quantity=Quantity.ACTIVITY_COEFFICIENT,
+        reference_state=State.of(
+            replace(
+                reference_state,
+                endmember=replace(
+                    reference_state.endmember,
+                    polymorph=State.unknown("polymorph not stated"),
+                ),
+            )
+        ),
+    )
+    reference = F.observation(
+        "published-mno-coefficient-unknown-method-solid-reference",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.3"),
+        evidence=EvidenceClass.MEASURED_REDUCED,
+        source_id="published-mno-coefficient-work",
+    )
+    prediction = EnginePrediction(
+        engine=Engine.INTERNAL_ANALYTICAL,
+        channel="internal-analytical",
+        execution=Execution(state=ExecutionState.NOT_PROBED),
+        authority=Authority.REFUSED,
+        refusal_reason=RefusalReason.UNSUPPORTED,
+        refusal_detail={"reason": "activity_coefficient_reference_state_mismatch"},
+        identity=identity,
+    )
+
+    residual, _candidate = _compile(
+        reference,
+        experiment,
+        prediction,
+        review="reviewed",
+    )
+
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.UNSUPPORTED
+    assert (
+        residual.refusal.detail["reason"]
+        == "activity_coefficient_reference_state_mismatch"
+    )
+    assert residual.numeric is None
+    assert residual.score_eligible is False
+    assert not any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        for notice in residual.notices
+    )
 
 
 def test_richter_langmuir_alpha_still_fails_exposed_area() -> None:
@@ -5991,18 +6533,41 @@ def test_kems_activity_with_unverified_regime_scores_in_flagged_stratum(
     assert residual.numeric.decision_band is None
     assert residual.score_eligible is False
     assert residual.refusal is None
+    pressure_check = next(
+        check
+        for check in gates.checks
+        if check.name == "in_cell_partial_pressure_sum"
+    )
+    geometry_check = next(
+        check for check in gates.checks if check.name == "geometry_determinants"
+    )
     apparatus_notices = [
         item
         for item in residual.notices
         if item.kind is NoticeKind.UNVERIFIED_APPARATUS
     ]
-    assert any(
-        item.reason.startswith("apparatus_unverified:in_cell_partial_pressure_sum")
+    pressure_notice = next(
+        item
         for item in apparatus_notices
+        if item.reason.startswith("apparatus_unverified:in_cell_partial_pressure_sum")
     )
-    assert any(
-        item.reason == "apparatus_unverified:geometry_determinants"
+    assert pressure_check.detail["reason"] in pressure_notice.reason
+    assert "check_detail=" in pressure_notice.reason
+    pressure_limit = pressure_check.detail["pressure_limit_Pa"]
+    assert f"regime_limit={pressure_limit} Pa" in pressure_notice.reason
+    assert pressure_notice.band == (
+        f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
+    )
+    geometry_notice = next(
+        item
         for item in apparatus_notices
+        if item.reason.startswith("apparatus_unverified:geometry_determinants")
+    )
+    assert "check_detail=" in geometry_notice.reason
+    for missing_fact in geometry_check.detail["missing"]:
+        assert f'"{missing_fact}"' in geometry_notice.reason
+    assert all(
+        item.authority is Authority.EXTRAPOLATED for item in apparatus_notices
     )
     assert FLAGGED_STRATUM_UNVERIFIED_APPARATUS in flagged_strata(
         residual.notices
@@ -6361,11 +6926,17 @@ def test_kems_activity_with_possible_geometry_ranges_stays_flagged(
 @pytest.mark.parametrize(
     "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
 )
-def test_uncalibrated_kems_activity_uses_calibration_not_grounded_stratum(
+def test_uncalibrated_kems_activity_preserves_calibration_stratum(
     quantity: Quantity,
 ) -> None:
+    '''d-460: "Refusal is only for rows no engine can call. Any other unknown
+    (method, pressure, phase, apparatus knob, regime, basis, reference state,
+    source relation, alpha) takes a stated default with a typed flag in the
+    flagged tier; never silent, no default written into an extract."'''
+
     from simulator.battery.score import (
         FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+        FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
         flagged_strata,
     )
 
@@ -6392,15 +6963,56 @@ def test_uncalibrated_kems_activity_uses_calibration_not_grounded_stratum(
     if quantity is Quantity.ACTIVITY_COEFFICIENT:
         assert gates.passed is False
         assert gates.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+        calibration_check = next(
+            check for check in gates.checks if check.name == "kems_calibration"
+        )
+        assert calibration_check.passed is False
+        assert calibration_check.detail["flag"] == "calibration_not_grounded"
         residual, _ = _compile(
             reference,
             experiment,
             _predict(Decimal("0.2"), identity),
             review="reviewed",
         )
-        assert residual.status is ResidualStatus.REFUSED
-        assert residual.refusal is not None
-        assert residual.refusal.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+        assert residual.status is ResidualStatus.NO_BAND
+        assert residual.numeric is not None
+        assert residual.score_eligible is False
+        calibration_notice = next(
+            notice
+            for notice in residual.notices
+            if notice.reason.startswith("calibration_not_grounded:")
+        )
+        assert calibration_notice.reason.startswith(
+            "calibration_not_grounded: original_reason="
+        )
+        assert (
+            "KEMS activity requires a recorded calibration"
+            in calibration_notice.reason
+        )
+        assert "check_detail=" in calibration_notice.reason
+        assert "authority=extrapolated" in calibration_notice.reason
+        assert (
+            "default=engine-native input path on the unchanged row"
+            in calibration_notice.reason
+        )
+        assert calibration_notice.authority is Authority.EXTRAPOLATED
+        apparatus_notice = next(
+            notice
+            for notice in residual.notices
+            if notice.reason.startswith("apparatus_unverified:geometry_determinants")
+        )
+        assert "original_reason=underdetermined_apparatus" in apparatus_notice.reason
+        assert '"calibration"' in apparatus_notice.reason
+        assert '"orifice_area_m2"' in apparatus_notice.reason
+        assert "default=engine-native input path on the unchanged row" in apparatus_notice.reason
+        assert flagged_strata(residual.notices) == (
+            FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+            FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+        )
+        context = _context(F.work(), experiment, reference, review="reviewed")
+        _assert_flagged_residual_is_excluded_from_measured_headline(
+            residual, context, Engine.INTERNAL_ANALYTICAL
+        )
         return
 
     calibration_check = next(
@@ -6424,10 +7036,15 @@ def test_uncalibrated_kems_activity_uses_calibration_not_grounded_stratum(
         for notice in residual.notices
         if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
     )
-    assert notice.reason == (
-        "calibration_not_grounded: No calibration entry has been recorded yet. "
-        "(KEMS activity requires a recorded calibration)"
+    assert notice.reason.startswith(
+        "calibration_not_grounded: original_reason=No calibration entry has been "
+        "recorded yet."
     )
+    assert "KEMS activity requires a recorded calibration" in notice.reason
+    assert "check_detail=" in notice.reason
+    assert "authority=extrapolated" in notice.reason
+    assert "default=engine-native input path on the unchanged row" in notice.reason
+    assert notice.authority is Authority.EXTRAPOLATED
     assert flagged_strata(residual.notices) == (
         FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
     )
@@ -9199,6 +9816,90 @@ def test_flagged_stratum_classifiers_pin_order_and_combined_output() -> None:
             ]
         }
     )
+
+
+def test_chang_derived_value_flag_is_reported_but_excluded_from_unflagged_headline(
+    tmp_path: Path,
+) -> None:
+    from copy import deepcopy
+
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
+        flagged_strata,
+    )
+    from tests.battery.test_migrate import _migrate_real_extract
+
+    name = "chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml"
+    extract_path = Path(__file__).parents[2] / "data/literature/extracts" / name
+    document = yaml.safe_load(extract_path.read_text(encoding="utf-8"))
+    rows = document["species"]["SiO2"]["observations"]
+    chang_row = next(
+        row
+        for row in rows
+        if row["observation_id"] == "chang_derge_1947_t14_0045_1575"
+    )
+    synthetic_row = deepcopy(chang_row)
+    synthetic_row["observation_id"] = "synthetic_flagged_activity"
+    synthetic_row["values"]["flag"] = "synthetic_derived_activity_flag"
+    rows.append(synthetic_row)
+    migrated = _migrate_real_extract(tmp_path, name, extract_doc=document)
+
+    context = ScoreContext(
+        works=migrated.works,
+        experiments=migrated.experiments,
+        observations=migrated.observations,
+        benches=migrated.benches,
+        extract_review={"chang-derge-1947-trans-aime-172-90-cao-sio2-emf": "reviewed"},
+    )
+    cases = (
+        (
+            "chang_derge_1947_t14_0045_1575",
+            "source_flagged_less_reliable: flag=activity_reference_temperature_assumed",
+        ),
+        (
+            "synthetic_flagged_activity",
+            "source_flagged_less_reliable: flag=synthetic_derived_activity_flag",
+        ),
+    )
+    for suffix, expected_reason in cases:
+        reference = next(
+            row
+            for row in migrated.observations.values()
+            if row.observation_id.endswith(f"::{suffix}")
+        )
+        residual, _ = compile_residual(
+            reference, Engine.INTERNAL_ANALYTICAL, context=context
+        )
+        assert any(notice.reason == expected_reason for notice in residual.notices), (
+            expected_reason
+        )
+        assert FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE in flagged_strata(
+            residual.notices
+        )
+        assert residual.status is not ResidualStatus.REFUSED
+        assert residual.numeric is not None
+        unflagged_headline = score_mod._measured_residuals([residual], context)
+        assert residual not in unflagged_headline
+        assert len(unflagged_headline) == 0
+
+
+def test_chang_flag_score_pin_detects_removed_migration_carry_through(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import simulator.battery.migrate as migrate_mod
+
+    monkeypatch.setattr(
+        migrate_mod,
+        "_source_value_flag_notices",
+        lambda *_args, **_kwargs: (),
+    )
+    with pytest.raises(
+        AssertionError,
+        match="source_flagged_less_reliable: flag=activity_reference_temperature_assumed",
+    ):
+        test_chang_derived_value_flag_is_reported_but_excluded_from_unflagged_headline(
+            tmp_path
+        )
 
 
 def test_knudsen_absolute_flux_requires_orifice_area() -> None:
@@ -14700,6 +15401,26 @@ def test_pin_failures_matches_legacy_channel_by_identity() -> None:
     assert failures == []
 
 
+def test_pin_failures_report_definitional_exclusion_explicitly() -> None:
+    residual = replace(
+        _pin_test_residual(Decimal("1")),
+        status=ResidualStatus.EXCLUDED,
+        numeric=None,
+        refusal=None,
+        exclusion=ResidualExclusion(
+            ResidualExclusionKind.DEFINITIONAL_IDENTITY,
+            "element formation is a net-zero identity",
+            "O2(g) -> O2(g)",
+        ),
+    )
+
+    failures = pin_failures([residual], [_pin_test_record("internal-analytical")])
+
+    assert len(failures) == 1
+    assert failures[0]["reason"] == "unexpected_definitional_exclusion"
+    assert failures[0]["live"] == ResidualStatus.EXCLUDED.value
+
+
 def test_pin_and_legacy_bucket_share_residual_status_tokens() -> None:
     from simulator.battery.enums import residual_status_token
     from simulator.battery.pins import _pin_live_comparison
@@ -14710,7 +15431,7 @@ def test_pin_and_legacy_bucket_share_residual_status_tokens() -> None:
     assert residual_status_token("unknown") is None
     assert _legacy_bucket({"status": "typed-refusal"}) == "refused"
     assert _legacy_bucket({"status": "failed-to-run"}) == "refused"
-    assert _legacy_bucket({"status": "unknown"}) == "excluded"
+    assert _legacy_bucket({"status": "unknown"}) == "no_band"
     live = _pin_live_comparison(
         {
             "reference_id": "reference",
@@ -15999,7 +16720,7 @@ def test_battery_report_only_streams_residual_jsonl(
     assert (battery / "score-summary.json").is_file()
     report = (battery / "score-report.md").read_text(encoding="utf-8")
     assert "## NASA-9 fit comparison stratum" in report
-    assert "| internal-analytical | cp | 2 | 1 | 1 |" in report
+    assert "| internal-analytical | cp | 2 | 1 | 0 | 1 |" in report
     assert "`unsupported`" in report and '"reason":"fit-unavailable"' in report
     summary = json.loads((battery / "score-summary.json").read_text(encoding="utf-8"))
     assert all("n_eligible_references" not in row for row in summary["records"])
@@ -16106,7 +16827,7 @@ def test_battery_normal_report_includes_fit_comparison_stratum(
         encoding="utf-8"
     )
     assert "## NASA-9 fit comparison stratum" in report
-    assert "| internal-analytical | cp | 1 | 1 | 0 |" in report
+    assert "| internal-analytical | cp | 1 | 1 | 0 | 0 |" in report
     residual_rows = score_mod.load_residuals_jsonl(
         output_directory / "residuals.jsonl"
     )

@@ -322,8 +322,56 @@ observations:
       print MoO2; apparent source error preserved. Raw I_MoO3+, I_MoO2+, numerical K_o10 and cross-sections are not published.
     inputs:
     - ostrovski-2000-cao-tio2-sio2::ostrovski_2000_oxygen_raw_inputs_not_published
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000114'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000114'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
@@ -468,6 +516,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000283'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000283'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s1_sio_isothermal
@@ -611,6 +714,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000046300000000000006'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000046300000000000006'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s2_o_calculated
@@ -761,8 +919,56 @@ observations:
       print MoO2; apparent source error preserved. Raw I_MoO3+, I_MoO2+, numerical K_o10 and cross-sections are not published.
     inputs:
     - ostrovski-2000-cao-tio2-sio2::ostrovski_2000_oxygen_raw_inputs_not_published
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000171'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000171'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
@@ -907,6 +1113,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000069'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000069'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s2_sio_isothermal
@@ -1050,6 +1311,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000701'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000701'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s3_o_calculated
@@ -1200,8 +1516,56 @@ observations:
       print MoO2; apparent source error preserved. Raw I_MoO3+, I_MoO2+, numerical K_o10 and cross-sections are not published.
     inputs:
     - ostrovski-2000-cao-tio2-sio2::ostrovski_2000_oxygen_raw_inputs_not_published
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000026'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000026'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
@@ -1346,6 +1710,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000878'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000878'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s3_sio_isothermal
@@ -1489,6 +1908,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000083'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000083'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s4_o_calculated
@@ -1639,8 +2113,56 @@ observations:
       print MoO2; apparent source error preserved. Raw I_MoO3+, I_MoO2+, numerical K_o10 and cross-sections are not published.
     inputs:
     - ostrovski-2000-cao-tio2-sio2::ostrovski_2000_oxygen_raw_inputs_not_published
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000010400000000000001'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000010400000000000001'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
@@ -1785,6 +2307,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000299'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000299'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s4_sio_isothermal
@@ -1928,6 +2505,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000036800000000000003'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000036800000000000003'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s5_o_calculated
@@ -2078,8 +2710,56 @@ observations:
       print MoO2; apparent source error preserved. Raw I_MoO3+, I_MoO2+, numerical K_o10 and cross-sections are not published.
     inputs:
     - ostrovski-2000-cao-tio2-sio2::ostrovski_2000_oxygen_raw_inputs_not_published
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000194'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000194'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
@@ -2224,6 +2904,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000716'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000716'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s5_sio_isothermal
@@ -2367,6 +3102,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000005370000000000001'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000005370000000000001'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s6_o_calculated
@@ -2517,8 +3307,56 @@ observations:
       print MoO2; apparent source error preserved. Raw I_MoO3+, I_MoO2+, numerical K_o10 and cross-sections are not published.
     inputs:
     - ostrovski-2000-cao-tio2-sio2::ostrovski_2000_oxygen_raw_inputs_not_published
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000211'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000211'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
@@ -2663,6 +3501,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000014900000000000001'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000014900000000000001'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s6_sio_isothermal
@@ -2806,6 +3699,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000102'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000102'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s7_o_calculated
@@ -2956,8 +3904,56 @@ observations:
       print MoO2; apparent source error preserved. Raw I_MoO3+, I_MoO2+, numerical K_o10 and cross-sections are not published.
     inputs:
     - ostrovski-2000-cao-tio2-sio2::ostrovski_2000_oxygen_raw_inputs_not_published
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000036700000000000004'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000036700000000000004'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
@@ -3102,6 +4098,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000027700000000000002'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000027700000000000002'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table3_s7_sio_isothermal
@@ -3245,6 +4296,61 @@ observations:
         pdf_page_index: 6
         table: '3'
         section: Table 3
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:ostrovski-2000-cao-tio2-sio2
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000183'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000183'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 7
+                published_page: 351
+                pdf_page_index: 6
+                table: '3'
+                section: Table 3
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 7
+          published_page: 351
+          pdf_page_index: 6
+          table: '3'
+          section: Table 3
+    output_unit: Pa
+    references: []
   provenance:
     printed_phase: gas over CaO-TiO2-SiO2 sample
 - observation_id: ostrovski-2000-cao-tio2-sio2::ostrovski_2000_table4_binary_s2_quoted

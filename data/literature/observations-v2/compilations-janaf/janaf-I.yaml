@@ -896,7 +896,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-001.yaml
         record: I-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-001
@@ -1447,7 +1453,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-001.yaml
         record: I-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-001
@@ -1998,7 +2010,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-001.yaml
         record: I-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-001
@@ -3246,7 +3264,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-002.yaml
         record: I-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-002
@@ -3789,7 +3813,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-002.yaml
         record: I-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-002
@@ -4334,7 +4364,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-002.yaml
         record: I-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-002
@@ -5576,7 +5612,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-003.yaml
         record: I-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-003
@@ -6119,7 +6161,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-003.yaml
         record: I-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-003
@@ -6664,7 +6712,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-003.yaml
         record: I-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-003
@@ -7652,7 +7706,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-004
@@ -8344,7 +8403,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-004
@@ -9034,7 +9098,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-004
@@ -10285,7 +10354,12 @@ observations:
           rows 8 and 11 bracket series T; K-001 (ref), transition rows 8 and 17 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-005.yaml
         record: I-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-005
@@ -10992,7 +11066,12 @@ observations:
           rows 8 and 11 bracket series T; K-001 (ref), transition rows 8 and 17 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-005.yaml
         record: I-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-005
@@ -11697,7 +11776,12 @@ observations:
           rows 8 and 11 bracket series T; K-001 (ref), transition rows 8 and 17 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-005.yaml
         record: I-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-005
@@ -13632,7 +13716,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-006
@@ -14504,7 +14593,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-006
@@ -15376,7 +15470,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-006
@@ -16687,7 +16786,13 @@ observations:
           rows 8 and 11 bracket series T; K-001 (ref), transition rows 8 and 17 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-007.yaml
         record: I-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-007
@@ -17291,7 +17396,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=K; transition_K=336.350; |T-Ttrans|=13.650 K; within 25 K
+    origin: I-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-007
@@ -17636,7 +17746,13 @@ observations:
           rows 8 and 11 bracket series T; K-001 (ref), transition rows 8 and 17 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-007.yaml
         record: I-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-007
@@ -18240,7 +18356,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=K; transition_K=336.350; |T-Ttrans|=13.650 K; within 25 K
+    origin: I-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-007
@@ -18585,7 +18706,13 @@ observations:
           rows 8 and 11 bracket series T; K-001 (ref), transition rows 8 and 17 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-007.yaml
         record: I-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-007
@@ -19189,7 +19316,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=K; transition_K=336.350; |T-Ttrans|=13.650 K; within 25 K
+    origin: I-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-007
@@ -19964,7 +20096,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-008
@@ -20148,7 +20285,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-008
@@ -20664,7 +20806,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-008
@@ -20848,7 +20995,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-008
@@ -21364,7 +21516,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-008
@@ -21548,7 +21705,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-008
@@ -22519,7 +22681,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-009
@@ -22708,7 +22875,12 @@ observations:
           row 11 brackets lower series T; Li-001 (ref), transition rows 11 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-009.yaml
         record: I-009
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-009
@@ -23221,7 +23393,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-009
@@ -23408,7 +23585,12 @@ observations:
           row 11 brackets lower series T; Li-001 (ref), transition rows 11 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-009.yaml
         record: I-009
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-009
@@ -23921,7 +24103,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-009
@@ -24110,7 +24297,12 @@ observations:
           row 11 brackets lower series T; Li-001 (ref), transition rows 11 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-009.yaml
         record: I-009
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-009 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-009
@@ -25497,7 +25689,12 @@ observations:
           row 11 brackets lower series T; Li-001 (ref), transition rows 11 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-010.yaml
         record: I-010
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-010
@@ -25846,7 +26043,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-010
@@ -26367,7 +26569,12 @@ observations:
           row 11 brackets lower series T; Li-001 (ref), transition rows 11 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-010.yaml
         record: I-010
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-010
@@ -26716,7 +26923,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-010
@@ -27237,7 +27449,12 @@ observations:
           row 11 brackets lower series T; Li-001 (ref), transition rows 11 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-010.yaml
         record: I-010
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-010
@@ -27586,7 +27803,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-010 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-010
@@ -28884,7 +29106,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K; element=Li; transition_K=453.690; |T-Ttrans|=3.690 K; within 25 K
+    origin: I-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-011
@@ -29073,7 +29301,12 @@ observations:
           row 11 brackets lower series T; Li-001 (ref), transition rows 11 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-011.yaml
         record: I-011
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-011
@@ -29668,7 +29901,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K; element=Li; transition_K=453.690; |T-Ttrans|=3.690 K; within 25 K
+    origin: I-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-011
@@ -29857,7 +30096,12 @@ observations:
           row 11 brackets lower series T; Li-001 (ref), transition rows 11 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-011.yaml
         record: I-011
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-011
@@ -30452,7 +30696,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K; element=Li; transition_K=453.690; |T-Ttrans|=3.690 K; within 25 K
+    origin: I-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-011
@@ -30641,7 +30891,12 @@ observations:
           row 11 brackets lower series T; Li-001 (ref), transition rows 11 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-011.yaml
         record: I-011
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-011 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-011
@@ -31933,7 +32188,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-012
@@ -32535,7 +32796,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-012
@@ -32877,7 +33143,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-012
@@ -33479,7 +33751,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-012
@@ -33821,7 +34098,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-012
@@ -34423,7 +34706,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-012 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-012
@@ -35462,7 +35750,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-013
@@ -35669,7 +35963,12 @@ observations:
           row 11 brackets lower series T; Mo-001 (ref), transition rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-013.yaml
         record: I-013
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: I-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-013
@@ -36406,7 +36705,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-013
@@ -36613,7 +36918,12 @@ observations:
           row 11 brackets lower series T; Mo-001 (ref), transition rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-013.yaml
         record: I-013
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: I-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-013
@@ -37350,7 +37660,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-013
@@ -37557,7 +37873,12 @@ observations:
           row 11 brackets lower series T; Mo-001 (ref), transition rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-013.yaml
         record: I-013
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: I-013 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-013
@@ -39035,6 +39356,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-014
@@ -39774,6 +40101,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-014
@@ -40513,6 +40846,12 @@ observations:
     origin: O-029 (O) reference-element table
     authority: convention
     certification: fetch the JANAF 4th ed. printed page for the table
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-014 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-014
@@ -41633,7 +41972,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-015
@@ -42325,7 +42669,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-015
@@ -43015,7 +43364,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-015 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-015
@@ -44288,7 +44642,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-016
@@ -45002,7 +45361,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-016
@@ -45714,7 +46078,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-016 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-016
@@ -47798,7 +48167,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-017
@@ -48680,7 +49054,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-017
@@ -49562,7 +49941,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-017 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-017
@@ -50868,7 +51252,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-018
@@ -51061,7 +51451,12 @@ observations:
           row 11 brackets lower series T; Pb-001 (ref), transition rows 11 and 27 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-018.yaml
         record: I-018
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: I-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-018
@@ -51470,7 +51865,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-018
@@ -51812,7 +52212,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-018
@@ -52005,7 +52411,12 @@ observations:
           row 11 brackets lower series T; Pb-001 (ref), transition rows 11 and 27 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-018.yaml
         record: I-018
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: I-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-018
@@ -52414,7 +52825,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-018
@@ -52756,7 +53172,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-018
@@ -52949,7 +53371,12 @@ observations:
           row 11 brackets lower series T; Pb-001 (ref), transition rows 11 and 27 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-018.yaml
         record: I-018
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: I-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-018
@@ -53358,7 +53785,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-018 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-018
@@ -54397,7 +54829,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-019
@@ -54600,7 +55038,13 @@ observations:
           row 11 brackets lower series T; Si-001 (ref), transition rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-019.yaml
         record: I-019
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: I-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-019
@@ -55341,7 +55785,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-019
@@ -55544,7 +55994,13 @@ observations:
           row 11 brackets lower series T; Si-001 (ref), transition rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-019.yaml
         record: I-019
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: I-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-019
@@ -56285,7 +56741,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-019
@@ -56488,7 +56950,13 @@ observations:
           row 11 brackets lower series T; Si-001 (ref), transition rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-019.yaml
         record: I-019
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: I-019 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-019
@@ -57931,7 +58399,13 @@ observations:
           rows 8 and 11 bracket series T; Sr-001 (ref), transition row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-020.yaml
         record: I-020
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-020
@@ -58530,7 +59004,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/I-020.yaml
         record: I-020
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: I-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-020
@@ -58703,7 +59182,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-020.yaml
         record: I-020
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-020
@@ -59046,7 +59530,13 @@ observations:
           rows 8 and 11 bracket series T; Sr-001 (ref), transition row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-020.yaml
         record: I-020
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-020
@@ -59645,7 +60135,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/I-020.yaml
         record: I-020
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: I-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-020
@@ -59818,7 +60313,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-020.yaml
         record: I-020
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-020
@@ -60161,7 +60661,13 @@ observations:
           rows 8 and 11 bracket series T; Sr-001 (ref), transition row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-020.yaml
         record: I-020
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-020
@@ -60760,7 +61266,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/I-020.yaml
         record: I-020
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: I-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-020
@@ -60933,7 +61444,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-020.yaml
         record: I-020
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-020 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-020
@@ -61973,7 +62489,13 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-021.yaml
         record: I-021
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-021
@@ -63088,7 +63610,13 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-021.yaml
         record: I-021
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-021
@@ -64203,7 +64731,13 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-021.yaml
         record: I-021
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-021 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-021
@@ -66015,7 +66549,13 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-022.yaml
         record: I-022
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-022
@@ -66200,7 +66740,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-022.yaml
         record: I-022
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: I-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-022
@@ -66417,7 +66962,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-022.yaml
         record: I-022
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: I-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-022
@@ -67130,7 +67680,13 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-022.yaml
         record: I-022
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-022
@@ -67315,7 +67871,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-022.yaml
         record: I-022
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: I-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-022
@@ -67532,7 +68093,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-022.yaml
         record: I-022
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: I-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-022
@@ -68245,7 +68811,13 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-022.yaml
         record: I-022
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-022
@@ -68430,7 +69002,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-022.yaml
         record: I-022
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: I-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-022
@@ -68647,7 +69224,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-022.yaml
         record: I-022
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: I-022 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-022
@@ -70638,7 +71220,12 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-023.yaml
         record: I-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-023
@@ -71187,7 +71774,12 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-023.yaml
         record: I-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-023
@@ -71736,7 +72328,12 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-023.yaml
         record: I-023
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-023 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-023
@@ -72840,7 +73437,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-024
@@ -73271,7 +73874,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=457.666; |T-Ttrans|=7.666 K; within 25 K
+    origin: I-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-024
@@ -73704,7 +74312,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-024 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-024
@@ -74628,7 +75242,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-025.yaml
         record: I-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-025
@@ -75071,7 +75691,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-025.yaml
         record: I-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-025
@@ -75512,7 +76138,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-025.yaml
         record: I-025
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-025 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-025
@@ -76760,7 +77392,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-026.yaml
         record: I-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-026
@@ -77215,7 +77853,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-026.yaml
         record: I-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-026
@@ -77668,7 +78312,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-026.yaml
         record: I-026
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-026 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-026
@@ -78925,7 +79575,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-027.yaml
         record: I-027
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-027
@@ -79476,7 +80132,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-027.yaml
         record: I-027
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-027
@@ -80027,7 +80689,13 @@ observations:
           rows 8 and 11 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-027.yaml
         record: I-027
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-027 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-027
@@ -81298,7 +81966,13 @@ observations:
           rows 8 and 11 bracket series T; K-001 (ref), transition rows 8 and 17 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-028.yaml
         record: I-028
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-028
@@ -81902,7 +82576,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=K; transition_K=336.350; |T-Ttrans|=13.650 K; within 25 K
+    origin: I-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-028
@@ -82247,7 +82926,13 @@ observations:
           rows 8 and 11 bracket series T; K-001 (ref), transition rows 8 and 17 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-028.yaml
         record: I-028
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-028
@@ -82851,7 +83536,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=K; transition_K=336.350; |T-Ttrans|=13.650 K; within 25 K
+    origin: I-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-028
@@ -83196,7 +83886,13 @@ observations:
           rows 8 and 11 bracket series T; K-001 (ref), transition rows 8 and 17 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-028.yaml
         record: I-028
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-028
@@ -83800,7 +84496,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=K; transition_K=336.350; |T-Ttrans|=13.650 K; within 25 K
+    origin: I-028 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-028
@@ -84837,7 +85538,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K; element=Li; transition_K=453.690; |T-Ttrans|=3.690 K; within 25 K
+    origin: I-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-029
@@ -85026,7 +85733,12 @@ observations:
           row 11 brackets lower series T; Li-001 (ref), transition rows 11 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-029.yaml
         record: I-029
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-029
@@ -85621,7 +86333,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K; element=Li; transition_K=453.690; |T-Ttrans|=3.690 K; within 25 K
+    origin: I-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-029
@@ -85810,7 +86528,12 @@ observations:
           row 11 brackets lower series T; Li-001 (ref), transition rows 11 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-029.yaml
         record: I-029
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-029
@@ -86405,7 +87128,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K; element=Li; transition_K=453.690; |T-Ttrans|=3.690 K; within 25 K
+    origin: I-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-029
@@ -86594,7 +87323,12 @@ observations:
           row 11 brackets lower series T; Li-001 (ref), transition rows 11 and 25 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-029.yaml
         record: I-029
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Li; transition_K=1620.120; |T-Ttrans|=20.120 K; within 25 K
+    origin: I-029 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-029
@@ -87570,7 +88304,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-030 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-030
@@ -88076,7 +88815,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-030 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-030
@@ -88414,7 +89158,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-030 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-030
@@ -88918,7 +89667,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-030 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-030
@@ -89256,7 +90010,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-030 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-030
@@ -89762,7 +90521,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-030 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-030
@@ -90623,7 +91387,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-031
@@ -91145,7 +91914,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-031
@@ -91487,7 +92261,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-031
@@ -92007,7 +92786,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-031
@@ -92349,7 +93133,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-031
@@ -92871,7 +93660,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-031 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-031
@@ -94486,7 +95280,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-032
@@ -94661,7 +95460,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-032
@@ -95353,7 +96157,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-032
@@ -95528,7 +96337,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-032
@@ -96220,7 +97034,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-032
@@ -96395,7 +97214,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-032 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-032
@@ -97528,7 +98352,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-033 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-033
@@ -98130,7 +98960,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-033 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-033
@@ -98472,7 +99307,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-033 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-033
@@ -99074,7 +99915,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-033 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-033
@@ -99416,7 +100262,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-033 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-033
@@ -100018,7 +100870,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mg; transition_K=923.000; |T-Ttrans|=23.000 K; within 25 K
+    origin: I-033 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-033
@@ -100749,7 +101606,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-034 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-034
@@ -101261,7 +102123,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-034 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-034
@@ -101773,7 +102640,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-034 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-034
@@ -102986,7 +103858,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-035 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-035
@@ -103193,7 +104071,12 @@ observations:
           row 11 brackets lower series T; Mo-001 (ref), transition rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-035.yaml
         record: I-035
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: I-035 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-035
@@ -103930,7 +104813,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-035 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-035
@@ -104137,7 +105026,12 @@ observations:
           row 11 brackets lower series T; Mo-001 (ref), transition rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-035.yaml
         record: I-035
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: I-035 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-035
@@ -104874,7 +105768,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-035 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-035
@@ -105081,7 +105981,12 @@ observations:
           row 11 brackets lower series T; Mo-001 (ref), transition rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-035.yaml
         record: I-035
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: I-035 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-035
@@ -106187,7 +107092,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-036 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-036
@@ -106523,7 +107433,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-036 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-036
@@ -106867,7 +107782,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-036 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-036
@@ -107201,7 +108121,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-036 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-036
@@ -107545,7 +108470,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-036 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-036
@@ -107881,7 +108811,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-036 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-036
@@ -108716,7 +109651,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-037 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-037
@@ -109066,7 +110006,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-037 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-037
@@ -109408,7 +110353,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-037 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-037
@@ -109756,7 +110706,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-037 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-037
@@ -110098,7 +111053,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-037 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-037
@@ -110448,7 +111408,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-037 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-037
@@ -111881,7 +112846,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-038 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-038
@@ -112049,7 +113019,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-038 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-038
@@ -112576,7 +113551,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-038 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-038
@@ -112744,7 +113724,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-038 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-038
@@ -113271,7 +114256,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-038 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-038
@@ -113439,7 +114429,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-038 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-038
@@ -114575,7 +115570,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-039 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-039
@@ -114768,7 +115769,12 @@ observations:
           row 11 brackets lower series T; Pb-001 (ref), transition rows 11 and 27 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-039.yaml
         record: I-039
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: I-039 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-039
@@ -115177,7 +116183,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-039 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-039
@@ -115519,7 +116530,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-039 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-039
@@ -115712,7 +116729,12 @@ observations:
           row 11 brackets lower series T; Pb-001 (ref), transition rows 11 and 27 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-039.yaml
         record: I-039
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: I-039 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-039
@@ -116121,7 +117143,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-039 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-039
@@ -116463,7 +117490,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-039 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-039
@@ -116656,7 +117689,12 @@ observations:
           row 11 brackets lower series T; Pb-001 (ref), transition rows 11 and 27 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-039.yaml
         record: I-039
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: I-039 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-039
@@ -117065,7 +118103,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-039 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-039
@@ -118104,7 +119147,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-040 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-040
@@ -118307,7 +119356,13 @@ observations:
           row 11 brackets lower series T; Si-001 (ref), transition rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-040.yaml
         record: I-040
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: I-040 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-040
@@ -119048,7 +120103,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-040 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-040
@@ -119251,7 +120312,13 @@ observations:
           row 11 brackets lower series T; Si-001 (ref), transition rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-040.yaml
         record: I-040
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: I-040 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-040
@@ -119992,7 +121059,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-040 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-040
@@ -120195,7 +121268,13 @@ observations:
           row 11 brackets lower series T; Si-001 (ref), transition rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-040.yaml
         record: I-040
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: I-040 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-040
@@ -121331,7 +122410,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-041 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-041
@@ -121833,7 +122917,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-041 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-041
@@ -122169,7 +123258,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-041 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-041
@@ -122669,7 +123763,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-041 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-041
@@ -123005,7 +124104,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-041 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-041
@@ -123507,7 +124611,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-041 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-041
@@ -124400,7 +125509,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-042 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-042
@@ -124922,7 +126036,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: I-042 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-042
@@ -125092,7 +126211,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-042 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-042
@@ -125426,7 +126550,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-042 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-042
@@ -125946,7 +127075,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: I-042 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-042
@@ -126116,7 +127250,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-042 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-042
@@ -126450,7 +127589,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-042 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-042
@@ -126972,7 +128116,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: I-042 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-042
@@ -127142,7 +128291,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-042 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-042
@@ -128819,7 +129973,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/I-043.yaml
         record: I-043
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: I-043 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-043
@@ -128982,7 +130141,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-043 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-043
@@ -129151,7 +130315,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-043 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-043
@@ -129857,7 +131026,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/I-043.yaml
         record: I-043
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: I-043 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-043
@@ -130020,7 +131194,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-043 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-043
@@ -130189,7 +131368,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-043 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-043
@@ -130895,7 +132079,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/I-043.yaml
         record: I-043
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: I-043 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-043
@@ -131058,7 +132247,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-043 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-043
@@ -131227,7 +132421,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-043 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-043
@@ -132365,7 +133564,13 @@ observations:
           rows 8 and 11 bracket series T; Sr-001 (ref), transition row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-044.yaml
         record: I-044
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-044 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-044
@@ -132964,7 +134169,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/I-044.yaml
         record: I-044
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: I-044 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-044
@@ -133137,7 +134347,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-044.yaml
         record: I-044
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-044 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-044
@@ -133480,7 +134695,13 @@ observations:
           rows 8 and 11 bracket series T; Sr-001 (ref), transition row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-044.yaml
         record: I-044
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-044 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-044
@@ -134079,7 +135300,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/I-044.yaml
         record: I-044
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: I-044 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-044
@@ -134252,7 +135478,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-044.yaml
         record: I-044
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-044 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-044
@@ -134595,7 +135826,13 @@ observations:
           rows 8 and 11 bracket series T; Sr-001 (ref), transition row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-044.yaml
         record: I-044
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-044 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-044
@@ -135194,7 +136431,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/I-044.yaml
         record: I-044
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: I-044 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-044
@@ -135367,7 +136609,12 @@ observations:
           row 11 brackets lower series T; Sr-001 (ref), transition row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-044.yaml
         record: I-044
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: I-044 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-044
@@ -136106,7 +137353,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-045 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-045
@@ -136948,7 +138200,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-045 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-045
@@ -137790,7 +139047,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-045 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-045
@@ -139338,7 +140600,13 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-046.yaml
         record: I-046
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-046 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-046
@@ -140453,7 +141721,13 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-046.yaml
         record: I-046
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-046 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-046
@@ -141568,7 +142842,13 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-046.yaml
         record: I-046
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-046 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-046
@@ -143055,7 +144335,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-047 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-047
@@ -143727,7 +145012,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-047 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-047
@@ -144397,7 +145687,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-047 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-047
@@ -145600,7 +146895,12 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-048.yaml
         record: I-048
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-048 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-048
@@ -146293,7 +147593,12 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-048.yaml
         record: I-048
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-048 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-048
@@ -146984,7 +148289,12 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-048.yaml
         record: I-048
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-048 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-048
@@ -148852,7 +150162,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-049 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-049
@@ -149707,7 +151022,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-049 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-049
@@ -150562,7 +151882,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-049 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-049
@@ -151863,7 +153188,13 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-050.yaml
         record: I-050
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-050 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-050
@@ -152048,7 +153379,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-050.yaml
         record: I-050
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: I-050 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-050
@@ -152265,7 +153601,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-050.yaml
         record: I-050
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: I-050 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-050
@@ -152978,7 +154319,13 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-050.yaml
         record: I-050
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-050 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-050
@@ -153163,7 +154510,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-050.yaml
         record: I-050
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: I-050 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-050
@@ -153380,7 +154732,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-050.yaml
         record: I-050
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: I-050 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-050
@@ -154093,7 +155450,13 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-050.yaml
         record: I-050
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-050 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-050
@@ -154278,7 +155641,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-050.yaml
         record: I-050
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: I-050 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-050
@@ -154495,7 +155863,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-050.yaml
         record: I-050
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: I-050 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-050
@@ -155548,7 +156921,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-051 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-051
@@ -156062,7 +157440,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-051 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-051
@@ -156576,7 +157959,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-051 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-051
@@ -157787,7 +159175,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-052 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-052
@@ -157994,7 +159388,12 @@ observations:
           row 11 brackets lower series T; Mo-001 (ref), transition rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-052.yaml
         record: I-052
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: I-052 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-052
@@ -158731,7 +160130,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-052 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-052
@@ -158938,7 +160343,12 @@ observations:
           row 11 brackets lower series T; Mo-001 (ref), transition rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-052.yaml
         record: I-052
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: I-052 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-052
@@ -159675,7 +161085,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-052 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-052
@@ -159882,7 +161298,12 @@ observations:
           row 11 brackets lower series T; Mo-001 (ref), transition rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-052.yaml
         record: I-052
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: I-052 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-052
@@ -161316,7 +162737,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-053 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-053
@@ -161519,7 +162946,13 @@ observations:
           row 11 brackets lower series T; Si-001 (ref), transition rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-053.yaml
         record: I-053
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: I-053 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-053
@@ -162260,7 +163693,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-053 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-053
@@ -162463,7 +163902,13 @@ observations:
           row 11 brackets lower series T; Si-001 (ref), transition rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-053.yaml
         record: I-053
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: I-053 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-053
@@ -163204,7 +164649,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-053 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-053
@@ -163407,7 +164858,13 @@ observations:
           row 11 brackets lower series T; Si-001 (ref), transition rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-053.yaml
         record: I-053
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: I-053 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-053
@@ -164519,7 +165976,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-054 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-054
@@ -165191,7 +166653,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-054 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-054
@@ -165863,7 +167330,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-054 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-054
@@ -167241,7 +168713,13 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-055.yaml
         record: I-055
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-055 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-055
@@ -168356,7 +169834,13 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-055.yaml
         record: I-055
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-055 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-055
@@ -169471,7 +170955,13 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-055.yaml
         record: I-055
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-055 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-055
@@ -171000,7 +172490,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-056 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-056
@@ -171688,7 +173183,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-056 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-056
@@ -172376,7 +173876,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-056 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-056
@@ -173768,7 +175273,13 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-057.yaml
         record: I-057
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-057
@@ -173953,7 +175464,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-057.yaml
         record: I-057
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: I-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-057
@@ -174170,7 +175686,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-057.yaml
         record: I-057
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: I-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-057
@@ -174883,7 +176404,13 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-057.yaml
         record: I-057
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-057
@@ -175068,7 +176595,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-057.yaml
         record: I-057
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: I-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-057
@@ -175285,7 +176817,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-057.yaml
         record: I-057
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: I-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-057
@@ -175998,7 +177535,13 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-057.yaml
         record: I-057
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-057
@@ -176183,7 +177726,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-057.yaml
         record: I-057
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: I-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-057
@@ -176400,7 +177948,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-057.yaml
         record: I-057
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: I-057 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-057
@@ -177429,7 +178982,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-058 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-058
@@ -177935,7 +179493,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-058 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-058
@@ -178441,7 +180004,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-058 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-058
@@ -179644,7 +181212,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-059 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-059
@@ -179851,7 +181425,12 @@ observations:
           row 11 brackets lower series T; Mo-001 (ref), transition rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-059.yaml
         record: I-059
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: I-059 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-059
@@ -180588,7 +182167,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-059 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-059
@@ -180795,7 +182380,12 @@ observations:
           row 11 brackets lower series T; Mo-001 (ref), transition rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-059.yaml
         record: I-059
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: I-059 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-059
@@ -181532,7 +183122,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-059 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-059
@@ -181739,7 +183335,12 @@ observations:
           row 11 brackets lower series T; Mo-001 (ref), transition rows 33 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-059.yaml
         record: I-059
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Mo; transition_K=2896.000; |T-Ttrans|=4.000 K; within 25 K
+    origin: I-059 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-059
@@ -183173,7 +184774,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-060 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-060
@@ -183366,7 +184973,12 @@ observations:
           row 11 brackets lower series T; Pb-001 (ref), transition rows 11 and 27 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-060.yaml
         record: I-060
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: I-060 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-060
@@ -183775,7 +185387,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-060 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-060
@@ -184117,7 +185734,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-060 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-060
@@ -184310,7 +185933,12 @@ observations:
           row 11 brackets lower series T; Pb-001 (ref), transition rows 11 and 27 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-060.yaml
         record: I-060
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: I-060 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-060
@@ -184719,7 +186347,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-060 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-060
@@ -185061,7 +186694,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-060 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-060
@@ -185254,7 +186893,12 @@ observations:
           row 11 brackets lower series T; Pb-001 (ref), transition rows 11 and 27 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-060.yaml
         record: I-060
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=2019.022; |T-Ttrans|=19.022 K; within 25 K
+    origin: I-060 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-060
@@ -185663,7 +187307,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Pb; transition_K=600.600; |T-Ttrans|=0.600 K; within 25 K
+    origin: I-060 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-060
@@ -186326,7 +187975,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-061 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-061
@@ -187168,7 +188822,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-061 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-061
@@ -188116,7 +189775,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-062 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-062
@@ -188946,7 +190610,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-062 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-062
@@ -190187,7 +191856,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-063 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-063
@@ -190687,7 +192361,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-063 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-063
@@ -191187,7 +192866,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-063 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-063
@@ -192485,7 +194169,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-064 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-064
@@ -192688,7 +194378,13 @@ observations:
           row 11 brackets lower series T; Si-001 (ref), transition rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-064.yaml
         record: I-064
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: I-064 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-064
@@ -193429,7 +195125,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-064 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-064
@@ -193632,7 +195334,13 @@ observations:
           row 11 brackets lower series T; Si-001 (ref), transition rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-064.yaml
         record: I-064
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: I-064 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-064
@@ -194373,7 +196081,13 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-064 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-064
@@ -194576,7 +196290,13 @@ observations:
           row 11 brackets lower series T; Si-001 (ref), transition rows 21 and 42 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-064.yaml
         record: I-064
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Si; transition_K=1685.000; |T-Ttrans|=15.000 K; within 25 K; element=Si; transition_K=3504.616;
+      |T-Ttrans|=4.616 K; within 25 K
+    origin: I-064 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-064
@@ -196050,7 +197770,12 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-065.yaml
         record: I-065
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-065 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-065
@@ -196739,7 +198464,12 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-065.yaml
         record: I-065
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-065 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-065
@@ -197426,7 +199156,12 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-065.yaml
         record: I-065
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-065 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-065
@@ -198705,7 +200440,12 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-066.yaml
         record: I-066
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-066 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-066
@@ -199388,7 +201128,12 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-066.yaml
         record: I-066
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-066 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-066
@@ -200069,7 +201814,12 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-066.yaml
         record: I-066
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-066 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-066
@@ -201896,7 +203646,12 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-067.yaml
         record: I-067
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-067 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-067
@@ -202585,7 +204340,12 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-067.yaml
         record: I-067
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-067 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-067
@@ -203274,7 +205034,12 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-067.yaml
         record: I-067
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-067 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-067
@@ -204855,7 +206620,13 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-068.yaml
         record: I-068
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-068 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-068
@@ -205970,7 +207741,13 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-068.yaml
         record: I-068
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-068 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-068
@@ -207085,7 +208862,13 @@ observations:
           rows 8 and 11 bracket series T; Ti-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-068.yaml
         record: I-068
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-068 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-068
@@ -208554,7 +210337,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-069 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-069
@@ -209062,7 +210850,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-069 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-069
@@ -209570,7 +211363,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K
+    origin: I-069 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-069
@@ -210782,7 +212580,13 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-070.yaml
         record: I-070
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-070 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-070
@@ -210967,7 +212771,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-070.yaml
         record: I-070
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: I-070 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-070
@@ -211184,7 +212993,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-070.yaml
         record: I-070
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: I-070 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-070
@@ -211897,7 +213711,13 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-070.yaml
         record: I-070
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-070 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-070
@@ -212082,7 +213902,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-070.yaml
         record: I-070
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: I-070 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-070
@@ -212299,7 +214124,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-070.yaml
         record: I-070
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: I-070 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-070
@@ -213012,7 +214842,13 @@ observations:
           rows 8 and 11 bracket series T; Zr-001 (ref), transition row 16 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/I-070.yaml
         record: I-070
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=I; transition_K=386.750; |T-Ttrans|=13.250 K; within 25 K; element=I; transition_K=457.666;
+      |T-Ttrans|=7.666 K; within 25 K
+    origin: I-070 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-070
@@ -213197,7 +215033,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-070.yaml
         record: I-070
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: I-070 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-070
@@ -213414,7 +215255,12 @@ observations:
           row 11 brackets lower series T; Zr-001 (ref), transition rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/I-070.yaml
         record: I-070
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: I-070 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: I-070

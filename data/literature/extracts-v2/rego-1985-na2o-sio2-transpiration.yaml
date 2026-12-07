@@ -581,8 +581,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_01_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00224'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00224'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -1165,8 +1209,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_02_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0024'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0024'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -1749,8 +1837,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_03_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00382'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00382'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -2333,8 +2465,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_04_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00631'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00631'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -2917,8 +3093,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_05_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00704'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00704'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -3501,8 +3721,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_06_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0102'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0102'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -4085,8 +4349,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_07_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0101'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0101'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -4669,8 +4977,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_08_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0144'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0144'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -5253,8 +5605,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_09_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0201'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0201'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -5837,8 +6233,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_10_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0152'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0152'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -6421,8 +6861,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_11_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0243'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0243'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -7005,8 +7489,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_12_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0201'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0201'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -7589,8 +8117,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_13_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0411'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0411'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -8173,8 +8745,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_14_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0429'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0429'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -8757,8 +9373,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_15_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0724'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0724'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -9341,8 +10001,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_16_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0139'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0139'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -9925,8 +10629,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_17_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0123'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0123'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -10509,8 +11257,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_18_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0115'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0115'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -11093,8 +11885,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_19_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0134'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0134'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -11677,8 +12513,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_20_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0164'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0164'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -12261,8 +13141,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_21_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0139'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0139'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -12845,8 +13769,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_22_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0236'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0236'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -13429,8 +14397,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_23_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.026'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.026'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -14013,8 +15025,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_24_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0249'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0249'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -14597,8 +15653,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_25_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0333'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0333'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -15181,8 +16281,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_26_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0262'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0262'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -15765,8 +16909,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_27_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0348'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0348'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -16349,8 +17537,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_28_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0533'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0533'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -16933,8 +18165,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_29_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.06'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.06'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -17517,8 +18793,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_30_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0618'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0618'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
@@ -18101,8 +19421,52 @@ observations:
       row total; identity:Pa'
     inputs:
     - rego-1985-na2o-sio2-transpiration::rego_1985_table1_run_31_inputs
-    parameters: []
-    output_unit: atm
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0926'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0926'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 1
+                published_page: 313
+                pdf_page_index: 0
+                equation: '4'
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 1
+          published_page: 313
+          pdf_page_index: 0
+          equation: '4'
+    output_unit: Pa
     references: []
   provenance:
     printed_phase: gas

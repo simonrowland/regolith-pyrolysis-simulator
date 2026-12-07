@@ -7,12 +7,18 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 import simulator.battery.score as score_module
-from simulator.battery.enums import Engine, Quantity, RefusalReason
+from simulator.battery.enums import Engine, NoticeKind, Quantity
 from simulator.battery.migrate import LITERATURE, Migrator
 from simulator.battery.residue import ResidueInventoryRefusal, _mass_loss_sourced_alphas
-from simulator.battery.score import predict_with_engine, quantity_token
+from simulator.battery.score import (
+    FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+    flagged_strata,
+    predict_with_engine,
+    quantity_token,
+)
 
 
 @pytest.fixture
@@ -77,11 +83,9 @@ def test_fit_domain_includes_1500C_and_labels_extrapolation(
 @pytest.mark.parametrize("local_id,document_present", [("cai-r-7", True), ("cai-r-11", False)])
 def test_absent_or_inapplicable_fits_keep_d204(fig3_source, local_id, document_present):
     experiment = SimpleNamespace(experiment_id=f"work::experiment::{local_id}")
-    with pytest.raises(ResidueInventoryRefusal) as failure:
-        _mass_loss_sourced_alphas(
-            experiment, fig3_source if document_present else {}, 2073.15
-        )
-    assert failure.value.reason == "evaporation_coefficients_not_sourced"
+    assert _mass_loss_sourced_alphas(
+        experiment, fig3_source if document_present else {}, 2073.15
+    ) == {}
 
 
 
@@ -339,14 +343,157 @@ def r11_inputs():
     return row, replace(experiment, thermal_schedule=schedule)
 
 
+@pytest.fixture
+def zhang_alpha_inputs():
+    path = LITERATURE / "extracts/zhang-2021-acsesc-si.yaml"
+    migrator = Migrator()
+    migrator._migrate_extract(path)
+    migrator.finalize()
+    rows = {
+        row.observation_id.rsplit("::", 1)[-1]: row
+        for row in migrator.result.observations.values()
+        if row.source_id == "zhang-2021-acsesc-si"
+    }
+    row_1400 = rows["zhang_si_table_s1_bas1400c15m_mass_loss"]
+    row_1200 = rows["zhang_si_table_s1_bas1200c1h_mass_loss"]
+    return (
+        row_1400,
+        row_1200,
+        migrator.result.experiments[row_1400.experiment_id],
+        yaml.safe_load(path.read_text()),
+    )
+
+
+@pytest.mark.engine_cache_off
+def test_zhang_point_alpha_and_unity_default_reach_integrator_flagged(
+    monkeypatch, zhang_alpha_inputs,
+):
+    import sys
+    from types import ModuleType
+
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery
+
+    row_1400, row_1200, experiment, source_document = zhang_alpha_inputs
+    original_load_yaml = score_module.load_yaml
+    monkeypatch.setattr(score_module, "load_yaml", lambda path: (
+        deepcopy(source_document)
+        if path.name == "zhang-2021-acsesc-si.yaml" else original_load_yaml(path)
+    ))
+    package = ModuleType("openimcc")
+    package.load_gas_datapack = lambda: object()
+    monkeypatch.setitem(sys.modules, "openimcc", package)
+    monkeypatch.setattr(
+        binary_pot_battery,
+        "_openimcc_gas_channels_and_omission_notices",
+        lambda *_: ((
+            ("Na", ("Na2O", 1.0, -0.5)),
+            ("Fe", ("FeO", 1.0, -0.5)),
+            ("O2", (None, 0.0, 1.0)),
+        ), ()),
+    )
+    monkeypatch.setattr(residue, "_initial_oxide_wt_percent", lambda _: {
+        "Na2O": 50.0, "FeO": 50.0,
+    })
+    monkeypatch.setattr(residue, "_make_residue_pressure_model", lambda *_args, **_kwargs: (
+        lambda *_pressure_args: {}
+    ))
+    integration_channels = []
+
+    def integrate(inventory, channels, *_args, **_kwargs):
+        integration_channels.append({channel.species: channel for channel in channels})
+        return SimpleNamespace(
+            refusal=None,
+            inventory_mol=dict(inventory),
+            evaporated_mol={channel.species: 0.0 for channel in channels},
+        )
+
+    monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", integrate)
+    monkeypatch.setattr(residue, "_mass_loss_thermal_segments", lambda _experiment, temp, duration: (
+        temp, 0.0, ((temp, duration),),
+    ))
+
+    def assert_run(row, expected_na):
+        prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+        assert prediction.value is not None, prediction.refusal_detail
+        channels = integration_channels[-1]
+        assert channels["Na"].alpha == expected_na
+        disclosure = prediction.refusal_detail["alpha_by_channel"]
+        by_channel = {item["channel"]: item for item in disclosure}
+        assert by_channel["Na"]["alpha_assumed"] is False
+        assert by_channel["Na"]["locator"]["table"] == "4"
+        assert by_channel["Na"]["quote"] in {"0.14 ± 0.03", "0.08 ± 0.02"}
+        fe = by_channel["Fe"]
+        assert channels["Fe"].alpha == 1.0
+        assert fe["alpha_value"] == 1.0
+        assert fe["alpha_assumed"] is True
+        assert fe["alpha_source"] == "assumed evaporation alpha=1.0; not measured"
+        assert any(
+            notice.kind is NoticeKind.FALLBACK
+            and "mass_loss_area_self_similarity" in notice.reason
+            and "final_area_not_printed" in notice.reason
+            for notice in prediction.notices
+        )
+        assert any(
+            notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+            and "channel=Fe" in notice.reason
+            for notice in prediction.notices
+        )
+        assert FLAGGED_STRATUM_UNVERIFIED_APPARATUS in flagged_strata(prediction.notices)
+        return prediction
+
+    assert_run(row_1400, 0.14)
+    assert_run(row_1200, 0.08)
+
+    original_alpha_resolver = residue._mass_loss_sourced_alphas
+
+    def wrong_temperature_point(experiment_arg, document, temperature_K):
+        if temperature_K == 1473.15:
+            point = original_alpha_resolver(experiment_arg, document, 1673.15)["Na"]
+            return {"Na": point}
+        return original_alpha_resolver(experiment_arg, document, temperature_K)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(residue, "_mass_loss_sourced_alphas", wrong_temperature_point)
+        with pytest.raises(AssertionError):
+            assert_run(row_1200, 0.08)
+
+    original_prediction = residue._predict_mass_loss_fraction_after_duration
+
+    def dropped_alpha_flag(*args, **kwargs):
+        prediction = original_prediction(*args, **kwargs)
+        return replace(
+            prediction,
+            engine_flags=tuple(
+                flag for flag in prediction.engine_flags
+                if not flag.startswith("mass_loss_alpha_assumed_unity:")
+            ),
+        )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            residue, "_predict_mass_loss_fraction_after_duration", dropped_alpha_flag,
+        )
+        with pytest.raises(AssertionError):
+            assert_run(row_1400, 0.14)
+
+
 def test_r11_area_shape_and_documented_schedule(fig3_source, r11_inputs):
-    from simulator.battery.residue import _mass_loss_area_inputs, _mass_loss_thermal_segments
+    from simulator.battery.residue import (
+        _duration_seconds_with_source,
+        _mass_loss_area_inputs,
+        _mass_loss_thermal_segments,
+    )
 
     row, experiment = r11_inputs
     assert _mass_loss_area_inputs(experiment, row, fig3_source) == pytest.approx(
         (0.0000913, 0.0000800, 0.10)
     )
-    maximum, duration, segments = _mass_loss_thermal_segments(experiment, 2073.15)
+    total_duration_s, _source = _duration_seconds_with_source(experiment, row)
+    assert total_duration_s == 5400.0
+    maximum, duration, segments = _mass_loss_thermal_segments(
+        experiment, 2073.15, total_duration_s
+    )
     assert (maximum, duration) == (1173.15, 3600.0)
     assert sum(seconds for _, seconds in segments) == pytest.approx(9300.0)
     assert (1673.15, 1200.0) in segments
@@ -368,21 +515,21 @@ def test_bound_above_one_percent_refuses_and_names_channels(uncertainty):
     from simulator.battery.residue import _mass_loss_bound_gate
 
     with pytest.raises(ResidueInventoryRefusal) as failure:
-        _mass_loss_bound_gate(0.011, 1.0, uncertainty, channels=("Ca",), preheat_bound_kg=0.001)
-    assert failure.value.reason == "alpha_not_sourced"
+        _mass_loss_bound_gate(0.011, 1.0, uncertainty, preheat_bound_kg=0.011)
+    assert failure.value.reason == "preheat_bound_not_negligible"
     detail = json.loads(failure.value.detail)
     assert detail["bound_fraction"] == 0.011
-    assert detail["unsourced_channels"] == ["Ca"]
+    assert detail["preheat_bound_kg"] == 0.011
 
 
 def test_missing_bulk_uncertainty_drops_only_that_clause():
     from simulator.battery.residue import _mass_loss_bound_gate
 
-    result = _mass_loss_bound_gate(0.01, 1.0, None, channels=("Al",), preheat_bound_kg=0)
+    result = _mass_loss_bound_gate(0.01, 1.0, None, preheat_bound_kg=0.01)
     assert result["bound_fraction"] == 0.01
     assert result["uncertainty_clause"] == "bulk mass-loss uncertainty not stated by source"
     with pytest.raises(ResidueInventoryRefusal):
-        _mass_loss_bound_gate(0.005, 1.0, 0.004, channels=("Al",), preheat_bound_kg=0)
+        _mass_loss_bound_gate(0.005, 1.0, 0.004, preheat_bound_kg=0.005)
 
 
 def test_r11_hand_computed_hkl_and_shrinking_area(fig3_source, r11_inputs):
@@ -493,20 +640,118 @@ def test_sourced_r11_integrates_schedule_and_exposes_bounds(
                for p in prescribed_pressure_engine["pressures"])
 
 
+@pytest.mark.engine_cache_off
+def test_parentless_oxygen_keeps_fully_sourced_mass_loss_unflagged(
+    r11_inputs, prescribed_pressure_engine, monkeypatch,
+):
+    import simulator.battery.residue as residue
+
+    row, experiment = r11_inputs
+    # The fixture supplies sourced Mg and parentless O2; use the Mg fit's
+    # printed in-domain temperature without ramp or preheat segments.
+    monkeypatch.setattr(residue, "_mass_loss_thermal_segments", lambda _exp, temp, duration: (
+        temp, 0.0, ((temp, duration),),
+    ))
+    original_prediction = residue._predict_mass_loss_fraction_after_duration
+    engine_results = []
+
+    def capture_prediction(*args, **kwargs):
+        result = original_prediction(*args, **kwargs)
+        engine_results.append(result)
+        return result
+
+    monkeypatch.setattr(
+        residue, "_predict_mass_loss_fraction_after_duration", capture_prediction,
+    )
+
+    def assert_oxygen_is_coproduct(prediction):
+        assert prediction.value is not None, prediction.refusal_detail
+        assert flagged_strata(prediction.notices) == ()
+        oxygen = next(
+            record for record in prediction.refusal_detail["alpha_by_channel"]
+            if record["channel"] == "O2"
+        )
+        assert oxygen["alpha_value"] == 1.0
+        assert oxygen["alpha_assumed"] is False
+        assert oxygen["alpha_source"] == (
+            "declared unity oxygen escape; stoichiometric coproduct"
+        )
+        assert not any(
+            notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+            and "channel=O2" in notice.reason
+            for notice in prediction.notices
+        )
+        assert any(
+            notice.kind is NoticeKind.FALLBACK
+            and notice.reason.startswith("mass_loss_oxygen_escape_assumption:")
+            for notice in prediction.notices
+        )
+
+    prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+    assert_oxygen_is_coproduct(prediction)
+    assumed = json.loads(engine_results[-1].engine_metadata[
+        "alpha_assumed_contributions"
+    ])
+    assert "O2" not in assumed["channels"]
+
+    def reclassify_oxygen_as_unsourced(*args, **kwargs):
+        result = original_prediction(*args, **kwargs)
+        metadata = dict(result.engine_metadata)
+        records = json.loads(metadata["alpha_by_channel"])
+        oxygen = next(record for record in records if record["channel"] == "O2")
+        oxygen["alpha_assumed"] = True
+        oxygen["alpha_source"] = "assumed evaporation alpha=1.0; not measured"
+        metadata["alpha_by_channel"] = json.dumps(records, sort_keys=True)
+        assumed = json.loads(metadata["alpha_assumed_contributions"])
+        assumed["channels"]["O2"] = {
+            "contribution_kg": 0.0,
+            "fraction_of_point": 0.0,
+        }
+        metadata["alpha_assumed_contributions"] = json.dumps(assumed, sort_keys=True)
+        flags = set(result.engine_flags)
+        flags.add("mass_loss_alpha_assumed_unity:O2")
+        return replace(
+            result,
+            engine_flags=tuple(sorted(flags)),
+            engine_metadata=metadata,
+        )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            residue,
+            "_predict_mass_loss_fraction_after_duration",
+            reclassify_oxygen_as_unsourced,
+        )
+        mutated = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+        with pytest.raises(AssertionError):
+            assert_oxygen_is_coproduct(mutated)
+
+
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
 def test_full_prediction_refuses_non_negligible_unsourced_channel(
-    r11_inputs, prescribed_pressure_engine,
+    r11_inputs, prescribed_pressure_engine, monkeypatch,
 ):
+    import simulator.battery.residue as residue
+
     row, experiment = r11_inputs
     prescribed_pressure_engine["unsourced_ca"] = True
+    monkeypatch.setattr(residue, "_mass_loss_thermal_segments", lambda _exp, temp, duration: (
+        temp, 0.0, ((temp, duration),),
+    ))
     prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
-    assert prediction.value is None
-    assert prediction.refusal_reason is RefusalReason.UNDERDETERMINED_APPARATUS
-    assert prediction.refusal_detail["reason"] == "alpha_not_sourced"
-    detail = json.loads(prediction.refusal_detail["detail"])
-    assert detail["bound_fraction"] > 0.01
-    assert detail["unsourced_channels"] == ["Ca"]
+    assert prediction.value is not None, prediction.refusal_detail
+    ca = next(
+        record for record in prediction.refusal_detail["alpha_by_channel"]
+        if record["channel"] == "Ca"
+    )
+    assert ca["alpha_value"] == 1.0
+    assert ca["alpha_assumed"] is True
+    assert any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS and "channel=Ca" in notice.reason
+        for notice in prediction.notices
+    )
+    assert FLAGGED_STRATUM_UNVERIFIED_APPARATUS in flagged_strata(prediction.notices)
 
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
@@ -562,23 +807,23 @@ def test_inventory_ceiling_is_shared_across_steps_segments_preheat_and_gases(
             "openimcc", experiment, temperature_K=2073.15,
             source_document=fig3_source, observation=row,
         )
-    assert failure.value.reason == "alpha_not_sourced"
+    assert failure.value.reason == "preheat_bound_not_negligible"
     bound = json.loads(failure.value.detail)
-    assert integrations == [("sphere_constant", 2, 120.0),
-                            ("sphere_shrinking", 2, 120.0), ("sphere_shrinking", 2, 120.0)]
+    assert integrations == [("sphere_constant", 2, 120.0)]
     assert bound["bound_kg"] == pytest.approx(ceiling, rel=1e-14, abs=0.0)
     assert bound["inventory_capped_channels"] == list(gases)
     cap = bound["inventory_bound_kg_by_parent"]["CaO"]
-    assert cap["uncapped_bound_kg"] == pytest.approx(6 * len(gases) * ceiling, rel=1e-14, abs=0.0)
+    assert cap["uncapped_bound_kg"] == pytest.approx(2 * len(gases) * ceiling, rel=1e-14, abs=0.0)
     assert cap["ceiling_kg"] == cap["applied_bound_kg"] == ceiling
-    assert 0.0 < bound["preheat_bound_kg"] < ceiling
-    assert bound["bound_kg"] == pytest.approx(
-        sum(bound["unsourced_bound_kg_by_channel"].values()) + bound["preheat_bound_kg"],
-        rel=1e-14, abs=0.0,
-    )
+    assert bound["preheat_bound_kg"] == pytest.approx(ceiling)
+    assert sum(bound["preheat_bound_kg_by_channel"].values()) == pytest.approx(ceiling)
 
 
-def test_real_r11_corner_bounds_reach_gate(fig3_source, r11_inputs, monkeypatch):
+def test_real_r11_corner_bounds_reach_gate(
+    fig3_source, r11_inputs, monkeypatch
+):
+    import simulator.battery.residue as residue
+
     pytest.importorskip("openimcc")
     row, experiment = r11_inputs
     original = score_module.load_yaml
@@ -586,16 +831,87 @@ def test_real_r11_corner_bounds_reach_gate(fig3_source, r11_inputs, monkeypatch)
         deepcopy(fig3_source) if path.name == "kems-010-richter-2007.yaml" else original(path)
     ))
     prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
-    assert prediction.refusal_detail["reason"] == "alpha_not_sourced", prediction.refusal_detail
-    bound = json.loads(prediction.refusal_detail["detail"])
+    assert prediction.value is not None, prediction
+    bound_notice = next(
+        notice for notice in prediction.notices
+        if notice.reason.startswith("mass_loss_bound:")
+    )
+    bound = json.loads(bound_notice.reason.removeprefix("mass_loss_bound:"))
+    assert 0 < bound["bound_fraction"] <= 0.01
     assert bound["point_loss_kg"] > 0.0
-    assert bound["bound_fraction"] > 0.01
     assert bound["corner_ordering_verified"]
     assert bound["corner_steps"] > 0
-    assert bound["unsourced_bound_kg_by_channel"]["AlO2"] > 0.0
-    assert bound["inventory_bound_kg_by_parent"] == {}
+    assert bound["preheat_bound_kg_by_channel"]["AlO2"] > 0.0
     assert bound["preheat_bound_kg"] > 0.0
     assert bound["joint_arm_loss_kg_non_gating"] is not None
+
+    def alpha_assumption_disclosures(row_prediction):
+        alpha_notices = [
+            notice for notice in row_prediction.notices
+            if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+            and notice.reason.startswith("apparatus_unverified:evaporation_alpha_assumed_unity;")
+        ]
+        assert alpha_notices
+        assert FLAGGED_STRATUM_UNVERIFIED_APPARATUS in flagged_strata(row_prediction.notices)
+        assert all("; disclosure=" in notice.reason for notice in alpha_notices)
+        return [
+            json.loads(notice.reason.split("; disclosure=", 1)[1])
+            for notice in alpha_notices
+        ]
+
+    disclosures = alpha_assumption_disclosures(prediction)
+    alpha_loss = disclosures[0]["total_assumed_alpha_contribution_kg"]
+    alpha_fraction = disclosures[0]["total_assumed_alpha_fraction_of_point"]
+    one_sided_range = disclosures[0]["one_sided_range_kg"]
+    # Premise: this field sums parent-oxide mass attributed to channels using
+    # assumed alpha=1 on the actual point trajectory; the independent corner
+    # and preheat rectangle are excluded. Algebra: C = Σ(n_evap × mol oxide /
+    # mol gas × kg oxide/mol), and the one-sided interval is [L-C, L]. Units
+    # are mol × kg/mol = kg. The Studio receipt gives L=7.426127593303316e-5 kg
+    # and C=2.3355563984650746e-6 kg, so C/L≈3.145%; [L-C,L]≈[7.19257e-5,
+    # 7.42613e-5] kg. This is below the old 2.54355e-6 kg independent corner.
+    # rel=1e-10 allows binary64 summation roundoff while distinguishing those
+    # physically different quantities by over 8%.
+    expected_point_loss_kg = 7.426127593303316e-5
+    expected_alpha_loss_kg = 2.3355563984650746e-6
+    assert bound["point_loss_kg"] == pytest.approx(expected_point_loss_kg, rel=1e-10)
+    assert alpha_loss == pytest.approx(expected_alpha_loss_kg, rel=1e-10)
+    assert alpha_fraction == pytest.approx(
+        expected_alpha_loss_kg / expected_point_loss_kg, rel=1e-10
+    )
+    assert sum(disclosure["channel_contribution_kg"] for disclosure in disclosures) == pytest.approx(
+        alpha_loss
+    )
+    assert all(
+        disclosure["channel_fraction_of_point"]
+        == pytest.approx(disclosure["channel_contribution_kg"] / bound["point_loss_kg"])
+        for disclosure in disclosures
+    )
+    assert one_sided_range[1] == pytest.approx(bound["point_loss_kg"])
+    assert one_sided_range[0] == pytest.approx(bound["point_loss_kg"] - alpha_loss)
+    assert all(
+        disclosure["total_assumed_alpha_contribution_kg"] == pytest.approx(alpha_loss)
+        and disclosure["total_assumed_alpha_fraction_of_point"] == pytest.approx(alpha_fraction)
+        and disclosure["one_sided_range_kg"] == pytest.approx(one_sided_range)
+        for disclosure in disclosures
+    )
+
+    original_prediction = residue._predict_mass_loss_fraction_after_duration
+
+    def dropped_alpha_contribution(*args, **kwargs):
+        result = original_prediction(*args, **kwargs)
+        metadata = dict(result.engine_metadata)
+        metadata.pop("alpha_assumed_contributions", None)
+        return replace(result, engine_metadata=metadata)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            residue, "_predict_mass_loss_fraction_after_duration", dropped_alpha_contribution,
+        )
+        mutated_prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+        assert mutated_prediction.value is not None, mutated_prediction.refusal_detail
+        with pytest.raises(AssertionError):
+            alpha_assumption_disclosures(mutated_prediction)
 
 
 def test_pressure_ceiling_uses_net_flux_and_preserves_equilibrium_guard(fig3_source):
@@ -630,7 +946,7 @@ def test_non_negligible_preheat_is_not_mislabelled_missing_alpha():
     from simulator.battery.residue import _mass_loss_bound_gate
 
     with pytest.raises(ResidueInventoryRefusal) as failure:
-        _mass_loss_bound_gate(0.02, 1.0, None, channels=(), preheat_bound_kg=0.02)
+        _mass_loss_bound_gate(0.02, 1.0, None, preheat_bound_kg=0.02)
     assert failure.value.reason == "preheat_bound_not_negligible"
 
 
@@ -693,19 +1009,20 @@ def test_small_unsourced_bound_passes_without_entering_point_loss(
     small_bound = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
     assert sourced_only.value is not None, sourced_only.refusal_detail
     assert small_bound.value is not None, small_bound.refusal_detail
-    assert small_bound.value == sourced_only.value
+    assert FLAGGED_STRATUM_UNVERIFIED_APPARATUS in flagged_strata(small_bound.notices)
     bound = json.loads(next(n.reason.removeprefix("mass_loss_bound:") for n in small_bound.notices
                             if n.reason.startswith("mass_loss_bound:")))
     assert bound["point_loss_kg"] == pytest.approx(float(small_bound.value) * 0.0001904)
-    assert bound["unsourced_channels"] == ["Ca"]
-    ca_bound = bound["unsourced_bound_kg_by_channel"]["Ca"]
-    assert ca_bound > 0.0
+    ca = next(
+        record for record in small_bound.refusal_detail["alpha_by_channel"]
+        if record["channel"] == "Ca"
+    )
+    assert ca["alpha_assumed"] is True
+    assert ca["alpha_value"] == 1.0
     assert bound["corner_ordering_verified"]
     assert bound["corner_steps"] > 0
     assert bound["joint_arm_loss_kg_non_gating"] is not None
-    assert bound["bound_kg"] == pytest.approx(ca_bound + bound["preheat_bound_kg"])
-    assert bound["bound_fraction"] == pytest.approx(bound["bound_kg"] / bound["point_loss_kg"])
-    assert 0 < bound["bound_fraction"] <= 0.01
+    assert bound["bound_kg"] == pytest.approx(bound["preheat_bound_kg"])
 
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
@@ -740,13 +1057,13 @@ def test_positive_bound_with_zero_point_loss_refuses():
     from simulator.battery.residue import _mass_loss_bound_gate
 
     with pytest.raises(ResidueInventoryRefusal) as failure:
-        _mass_loss_bound_gate(1e-9, 0.0, None, channels=("Ca",), preheat_bound_kg=0)
+        _mass_loss_bound_gate(1e-9, 0.0, None, preheat_bound_kg=1e-9)
     detail = json.loads(failure.value.detail)
-    assert failure.value.reason == "alpha_not_sourced"
+    assert failure.value.reason == "preheat_bound_not_negligible"
     assert detail["point_loss_kg"] == 0.0
     assert detail["bound_fraction"] is None
     assert detail["fraction_clause_passed"] is False
-    assert _mass_loss_bound_gate(0, 0, None, channels=(), preheat_bound_kg=0)["bound_fraction"] == 0
+    assert _mass_loss_bound_gate(0, 0, None, preheat_bound_kg=0)["bound_fraction"] == 0
 
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.

@@ -9,6 +9,7 @@ the hex must not change.
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 
 from simulator.physical_constants import (
     BOLTZMANN,
@@ -84,6 +85,13 @@ def test_ten_significant_figure_gas_constant_is_not_the_leaf() -> None:
     assert spelling.hex() == "0x1.0a1013e883fc4p+3"
     assert ((spelling - GAS_CONSTANT) / GAS_CONSTANT).hex() == "-0x1.443b51e1184f0p-36"
     assert spelling != GAS_CONSTANT
+
+
+def test_nasa_cea_gas_constant_keeps_its_published_scale() -> None:
+    from simulator import physical_constants
+
+    assert physical_constants.NASA_CEA_R_J_MOL_K == Decimal("8.314510")
+    assert physical_constants.NASA_CEA_R_J_MOL_K != Decimal(str(GAS_CONSTANT))
 
 
 def test_cell_oxide_buffer_expression_bits() -> None:

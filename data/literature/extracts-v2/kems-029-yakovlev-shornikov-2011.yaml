@@ -21272,11 +21272,59 @@ observations:
         pdf_page_index: 1
         paragraph: the partial pressure value of SiO is rather high (~10^-6 bar)
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity); identity.reference_state=ideal-gas
-      SiO(g) at 1 bar from source-declared partial pressure
+    relation: bar_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity);
+      identity.reference_state=ideal-gas SiO(g) at 1 bar from source-declared partial pressure
     inputs:
     - pdf:kems-029-yakovlev-shornikov-2011
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000001'
+        locator:
+          published_page: 2
+          pdf_page_index: 1
+          paragraph: the partial pressure value of SiO is rather high (~10^-6 bar) and it is approximately equal to partial
+            pressures of Ca and Al
+          note: Vestnik NZ6104 3-page PDF, page 2
+        inference:
+          relation: bar_to_Pa
+          inputs:
+          - P_Pa = P_bar × 1e5
+          - original_unit=bar
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000001'
+              locator:
+                published_page: 2
+                pdf_page_index: 1
+                paragraph: the partial pressure value of SiO is rather high (~10^-6 bar) and it is approximately equal to
+                  partial pressures of Ca and Al
+                note: Vestnik NZ6104 3-page PDF, page 2
+          - - factor
+            - state:
+                tag: value
+                value: '100000'
+              locator:
+                published_page: 2
+                pdf_page_index: 1
+                paragraph: the partial pressure value of SiO is rather high (~10^-6 bar) and it is approximately equal to
+                  partial pressures of Ca and Al
+                note: Vestnik NZ6104 3-page PDF, page 2
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '100000'
+        locator:
+          published_page: 2
+          pdf_page_index: 1
+          paragraph: the partial pressure value of SiO is rather high (~10^-6 bar) and it is approximately equal to partial
+            pressures of Ca and Al
+          note: Vestnik NZ6104 3-page PDF, page 2
     output_unit: Pa
     references: []
   provenance:

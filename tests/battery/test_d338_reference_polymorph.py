@@ -13,6 +13,7 @@ from pathlib import Path
 
 import simulator.reference_data.janaf as janaf_owner
 from simulator.battery.enums import (
+    Authority,
     Engine,
     EvidenceClass,
     Phase,
@@ -26,11 +27,14 @@ from simulator.battery.generators.janaf import (
     janaf_fusion_energy,
     janaf_solid_stability_transitions,
 )
+from simulator.battery.generators.bench import _reference_labels
 from simulator.battery.identity import Identity, quantity_token
 from simulator.battery.records import State, phase_token
 from simulator.battery.score import (
     FEO1_5_OUTSIDE_HEMATITE_FIELD_REASON,
+    FLAGGED_STRATUM_REFERENCE_PHASE_NEAR_MELTING,
     FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED,
+    REFERENCE_PHASE_NEAR_MELTING_REASON,
     REFERENCE_POLYMORPH_INFERENCE_MARGIN_K,
     REFERENCE_POLYMORPH_INFERRED_REASON,
     REFERENCE_POLYMORPH_NEAR_TRANSITION_REASON,
@@ -108,6 +112,57 @@ def _inference(comparison):
         if item.reason.startswith(f"{REFERENCE_POLYMORPH_INFERRED_REASON}:")
     )
     return notice, json.loads(notice.reason.split(":", 1)[1])
+
+
+def _condensed_inference(comparison):
+    notice = next(
+        item
+        for item in comparison.notices
+        if item.reason.startswith(f"{REFERENCE_POLYMORPH_INFERRED_REASON}:")
+        and json.loads(item.reason.split(":", 1)[1]).get("axis") == "condensed_phase"
+    )
+    return notice, json.loads(notice.reason.split(":", 1)[1])
+
+
+def _near_melting(comparison):
+    return next(
+        (
+            item
+            for item in comparison.notices
+            if item.reason.startswith(f"{REFERENCE_PHASE_NEAR_MELTING_REASON}:")
+        ),
+        None,
+    )
+
+
+_MIGRATED: dict[str, dict] = {}
+
+
+def _observations(filename: str) -> dict:
+    cached = _MIGRATED.get(filename)
+    if cached is None:
+        migrator = migrate_one_extract(ROOT, EXTRACTS / filename, index={}, aliases={})
+        cached = migrator.result.observations
+        _MIGRATED[filename] = cached
+    return cached
+
+
+def _printed_activity(filename: str, marker: str, point: str):
+    rows = [
+        observation
+        for observation in _observations(filename).values()
+        if marker in observation.observation_id
+        and observation.value.point == Decimal(point)
+    ]
+    assert len(rows) == 1, [observation.observation_id for observation in rows]
+    return rows[0]
+
+
+def _at_temperature(observation, temperature: Decimal):
+    return replace(
+        observation,
+        identity=replace(observation.identity, temperature_K=State.of(temperature)),
+    )
 
 
 def _table_sizing(formula: str, temperature: Decimal) -> tuple[object, str]:
@@ -538,3 +593,329 @@ def test_inferred_polymorph_is_a_flagged_stratum_for_magemin() -> None:
     )
     assert lime.value.point == Decimal("0.3")
     assert lime.identity.reference_state.value.endmember.phase.value is Phase.CR
+
+
+def _score(observation):
+    return fusion_comparison_reference(observation, engine=Engine.OPENIMCC)
+
+
+def test_unprinted_pure_oxide_infers_solid_or_liquid_at_T() -> None:
+    """The printed phase stays unknown. The scorer names the stable one.
+
+    Al2O3 at 2000 K is solid in the JANAF pair (accepted melting point
+    2327 K). FeO at 1873.15 K is liquid wüstite. Na2O at 1673 K is liquid
+    on the Na-012/Na-013 pair. MnO has no JANAF pair, so the bridge is the
+    cited dH_fus*(1-T/Tm) and the notice says dCp_fus is neglected.
+    """
+
+    alumina = _printed_activity(
+        "shornikov-2008-redox-oxide-evaporation.yaml",
+        "shornikov_2008_t2_al2o3_activity",
+        "0.0119",
+    )
+    assert phase_token(alumina.identity.reference_state.value.endmember) is None
+    compared = _score(alumina)
+    polymorph_notice, polymorph = _inference(compared)
+    assert "axis" not in polymorph
+    assert polymorph["phase"] == "corundum"
+    assert polymorph["table_id"] == "Al-096"
+    assert polymorph["comparison_table_id"] == "Al-097"
+    notice, detail = _condensed_inference(compared)
+    assert notice.authority is Authority.CERTIFIED
+    assert detail["phase"] == "solid"
+    assert detail["table_id"] == "Al-096"
+    assert detail["comparison_phase"] == "liquid"
+    assert detail["comparison_table_id"] == "Al-100"
+    assert detail["accepted_melting_temperature_K"] == "2327"
+    fusion = janaf_owner._janaf_fusion_energy_for_pair(
+        "Al2O3", "Al-096", "Al-100", Decimal("2000.0")
+    )
+    assert detail["sizing_dex"] == str(
+        abs(fusion.delta_g_fus_kJ_per_mol * Decimal(1000))
+        / janaf_owner._janaf_rt_ln_10_j_per_mol_K(Decimal("2000.0"))
+    )
+    assert compared.value.point != alumina.value.point
+    assert compared.identity.reference_state.value.endmember.phase.value is Phase.L
+    assert any(
+        item.reason.startswith("reference_converted_via_fusion;")
+        for item in compared.notices
+    )
+    assert _near_melting(compared) is None
+    assert FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED in flagged_strata(
+        compared.notices
+    )
+    assert phase_token(alumina.identity.reference_state.value.endmember) is None
+    assert polymorph_notice.reason.startswith(
+        f"{REFERENCE_POLYMORPH_INFERRED_REASON}:"
+    )
+
+    feo = _printed_activity(
+        "di-donato-granati-2000.yaml",
+        "di_donato_2000_t2_slag1_r1",
+        "0.015",
+    )
+    compared = _score(feo)
+    notice, detail = _condensed_inference(compared)
+    assert detail["phase"] == "liquid"
+    assert detail["phase_name"] == "wüstite"
+    assert detail["table_id"] == "Fe-019"
+    assert detail["comparison_table_id"] == "Fe-018"
+    assert detail["sizing_dex"] == "0"
+    assert compared.value.point == feo.value.point
+    assert compared.identity.reference_state.value.endmember.phase.value is Phase.L
+    assert notice.authority is Authority.CERTIFIED
+    assert not any(
+        item.reason.startswith(f"{REFERENCE_POLYMORPH_INFERRED_REASON}:")
+        and "corundum" in item.reason
+        for item in compared.notices
+    )
+
+    na2o = _printed_activity(
+        "beerkens-2003-sulfate-decomposition-na2o-activity.yaml",
+        "beerkens_2003_float_glass_activity_at_1673K",
+        "1.7E-8",
+    )
+    compared = _score(na2o)
+    _notice, detail = _condensed_inference(compared)
+    assert detail["phase"] == "liquid"
+    assert detail["table_id"] == "Na-013"
+    assert detail["comparison_table_id"] == "Na-012"
+    assert detail["sizing_dex"] == "0"
+    assert compared.value.point == na2o.value.point
+    assert _near_melting(compared) is None
+
+    mno = _printed_activity(
+        "di-donato-granati-2000.yaml",
+        "di_donato_2000_t4_slag1_r1",
+        "0.034",
+    )
+    compared = _score(mno)
+    notice, detail = _condensed_inference(compared)
+    assert detail["phase"] == "solid"
+    assert detail["table_id"] == "BU-2745"
+    assert detail["comparison_table_id"] == "BU-2746"
+    assert detail["dCp_fus"] == "neglected"
+    assert detail["fusion_estimate"] == "dH_fus*(1-T/Tm)"
+    assert detail["source"] == "cited_fusion_enthalpy"
+    assert notice.authority is Authority.BRIDGE
+    assert Decimal(detail["converted_activity_liquid"]) == compared.value.point
+    assert compared.value.point != mno.value.point
+    assert compared.identity.reference_state.value.endmember.phase.value is Phase.L
+    assert not any(
+        item.reason.startswith("reference_converted_via_fusion;")
+        for item in compared.notices
+    )
+    assert phase_token(mno.identity.reference_state.value.endmember) is None
+
+
+def _burcat_mno_enthalpy_J_per_mol(melting_K: Decimal) -> Decimal:
+    """NASA-7 H/R at Tm from the cited Burcat coefficients, times the CEA R.
+
+    Written here, not read from ``_cited_fusion_enthalpy_J_per_mol``.
+    """
+
+    solid = (
+        Decimal("1.35627103E+01"),
+        Decimal("-2.23122322E-02"),
+        Decimal("2.45011706E-05"),
+        Decimal("-1.09793320E-08"),
+        Decimal("1.74986515E-12"),
+        Decimal("-5.02522690E+04"),
+        Decimal("-6.60188273E+01"),
+    )
+    liquid = (
+        Decimal("-2.63748329E+01"),
+        Decimal("5.81346781E-02"),
+        Decimal("-3.75984688E-05"),
+        Decimal("1.07961809E-08"),
+        Decimal("-1.16134596E-12"),
+        Decimal("-2.88800210E+04"),
+        Decimal("1.56912584E+02"),
+    )
+
+    def enthalpy_over_r(coefficients: tuple[Decimal, ...]) -> Decimal:
+        a1, a2, a3, a4, a5, a6, _a7 = coefficients
+        temperature = melting_K
+        return (
+            a1 * temperature
+            + a2 * temperature**2 / 2
+            + a3 * temperature**3 / 3
+            + a4 * temperature**4 / 4
+            + a5 * temperature**5 / 5
+            + a6
+        )
+
+    return (enthalpy_over_r(liquid) - enthalpy_over_r(solid)) * Decimal(
+        "8.314510"
+    )
+
+
+def test_liquid_activity_conversion_sign_pins_mno_magnitude() -> None:
+    """Flipping exp(-dG/RT) to exp(+dG/RT) makes this red.
+
+    Di Donato MnO ``di_donato_2000_t4_slag1_r1`` is recomputed from the
+    Burcat coefficients, ``_janaf_fusion_gibbs_kJ_per_mol``, and
+    a_s*exp(-dG/RT). The notice field is not the expected value.
+    """
+
+    mno = _printed_activity(
+        "di-donato-granati-2000.yaml",
+        "di_donato_2000_t4_slag1_r1",
+        "0.034",
+    )
+    assert mno.identity.temperature_K.is_value
+    temperature = mno.identity.temperature_K.value
+    assert temperature == Decimal("1873.15")
+    melting_K = Decimal("2115")
+    delta_h_J = _burcat_mno_enthalpy_J_per_mol(melting_K)
+    delta_g_J = janaf_owner._janaf_fusion_gibbs_kJ_per_mol(
+        delta_h_J / Decimal(1000),
+        temperature,
+        melting_K,
+    ) * Decimal(1000)
+    solid_activity = Decimal("0.034")
+    expected = solid_activity * (
+        -delta_g_J / (janaf_owner.JANAF_R_J_MOL_K * temperature)
+    ).exp()
+    assert expected == Decimal("0.02462590395650434246336402397")
+    assert expected < solid_activity
+    compared = _score(mno)
+    assert compared.value.point == expected
+    assert compared.value.point < solid_activity
+
+
+def test_enthalpy_estimate_near_melting_names_the_cited_marker() -> None:
+    """Burcat 2115 K is not a crossing of the scorer thermo table.
+
+    Ten kelvin under that marker still infers the solid. The notice is
+    BRIDGE and names Burcat. The JANAF path stays CERTIFIED; that sentence
+    is pinned on the Shornikov SiO2 row in the margin test.
+    """
+
+    mno = _printed_activity(
+        "di-donato-granati-2000.yaml",
+        "di_donato_2000_t4_slag1_r1",
+        "0.034",
+    )
+    edged = _score(_at_temperature(mno, Decimal("2105")))
+    near = _near_melting(edged)
+    assert near is not None
+    assert near.authority is Authority.BRIDGE
+    assert near.certification is not None
+    assert "Burcat" in near.certification
+    assert "2115" in near.certification
+    assert "scorer thermo table" not in near.certification
+    _notice, detail = _condensed_inference(edged)
+    assert detail["phase"] == "solid"
+    assert detail["axis"] == "condensed_phase"
+
+
+def test_within_25k_of_melting_flags_and_still_infers() -> None:
+    """Deleting the margin comparison makes this red.
+
+    Shornikov 2008 SiO2 at 2000 K is a real liquid inside the margin.
+    Shults 1994 SiO2 at 1983 K is a real solid inside the margin. The
+    same Shornikov identity, moved onto the crossing plus or minus the
+    margin, keeps the flag; one millikelvin further out drops it. The
+    row is still inferred. This is not the polymorph near-transition
+    refusal.
+    """
+
+    silica = _printed_activity(
+        "shornikov-2008-redox-oxide-evaporation.yaml",
+        "shornikov_2008_t2_sio2_activity",
+        "0.152",
+    )
+    compared = _score(silica)
+    near = _near_melting(compared)
+    assert near is not None
+    assert near.authority is Authority.CERTIFIED
+    assert (
+        near.certification == "melting crossing of the scorer thermo table at T"
+    )
+    _notice, detail = _condensed_inference(compared)
+    assert detail["phase"] == "liquid"
+    assert detail["table_id"] == "O-038"
+    assert detail["comparison_table_id"] == "O-035"
+    assert detail["sizing_dex"] == "0"
+    assert compared.value.point == silica.value.point
+    assert compared.identity.reference_state.value.endmember.phase.value is Phase.L
+    assert FLAGGED_STRATUM_REFERENCE_PHASE_NEAR_MELTING in flagged_strata(
+        compared.notices
+    )
+    assert not any(
+        item.reason == REFERENCE_POLYMORPH_NEAR_TRANSITION_REASON
+        for item in compared.notices
+    )
+    crossing = Decimal(detail["melting_temperature_K"])
+    margin = REFERENCE_POLYMORPH_INFERENCE_MARGIN_K
+    for temperature in (crossing - margin, crossing + margin):
+        edged = _score(_at_temperature(silica, temperature))
+        assert _near_melting(edged) is not None
+        _edge_notice, edge = _condensed_inference(edged)
+        assert edge["phase"] == ("solid" if temperature < crossing else "liquid")
+    for temperature in (
+        crossing - margin - Decimal("0.001"),
+        crossing + margin + Decimal("0.001"),
+    ):
+        outside = _score(_at_temperature(silica, temperature))
+        assert _near_melting(outside) is None
+        _outside_notice, outside_detail = _condensed_inference(outside)
+        assert outside_detail["axis"] == "condensed_phase"
+
+    shults = _printed_activity(
+        "shults-1994-mullite-evaporation.yaml",
+        "shults_1994_t6_sio2_activity_1983k",
+        "0.18",
+    )
+    compared = _score(shults)
+    _polymorph_notice, polymorph = _inference(compared)
+    assert set(polymorph) == _SIO2_NOTICE_KEYS
+    assert polymorph["phase"] == "cristobalite_high"
+    assert polymorph["table_id"] == "O-035"
+    near = _near_melting(compared)
+    assert near is not None
+    _notice, detail = _condensed_inference(compared)
+    assert detail["phase"] == "solid"
+    assert detail["table_id"] == "O-035"
+    assert detail["comparison_table_id"] == "O-038"
+    assert compared.value.point != shults.value.point
+    assert any(
+        item.reason.startswith("reference_converted_via_fusion;")
+        for item in compared.notices
+    )
+    assert phase_token(shults.identity.reference_state.value.endmember) is None
+
+
+def test_removing_the_pure_component_basis_returns_phase_unknown() -> None:
+    """The inference is the pure-component basis. Without it the row is unchanged."""
+
+    alumina = _printed_activity(
+        "shornikov-2008-redox-oxide-evaporation.yaml",
+        "shornikov_2008_t2_al2o3_activity",
+        "0.0119",
+    )
+    inferred = _score(alumina)
+    _notice, detail = _condensed_inference(inferred)
+    assert detail["phase"] == "solid"
+    state = alumina.identity.reference_state.value
+    mutated_state = replace(state, component_basis="not-this-oxide")
+    mutated = replace(
+        alumina,
+        identity=replace(
+            alumina.identity, reference_state=State.of(mutated_state)
+        ),
+    )
+    compared = _score(mutated)
+    assert compared is mutated
+    assert compared.value.point == alumina.value.point
+    assert phase_token(compared.identity.reference_state.value.endmember) is None
+    assert not any(
+        item.reason.startswith(f"{REFERENCE_POLYMORPH_INFERRED_REASON}:")
+        for item in compared.notices
+    )
+    label, _reported = _reference_labels(
+        compared.identity.reference_state.value,
+        "raoultian_pure_liquid_endmember",
+    )
+    assert "phase_unknown" in label

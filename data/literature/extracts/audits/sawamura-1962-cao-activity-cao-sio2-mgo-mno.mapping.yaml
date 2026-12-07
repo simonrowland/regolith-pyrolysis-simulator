@@ -1,0 +1,30 @@
+source_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno
+method: Page render plus MinerU table text. The seed CSV is a checklist. Disagreements are resolved by
+  the page.
+printed_tables:
+- label: '1'
+  pdf_page: 2
+  published_page: 9
+  row_count: 18
+  destination: joined analyses
+  scope: CaO-SiO2-Al2O3
+- label: '2'
+  pdf_page: 2
+  published_page: 9
+  row_count: 18
+  destination: joined analyses
+  scope: CaO-SiO2-MgO; the 1.3 row is printed as a second sample 37 and has no EMF
+- label: '3'
+  pdf_page: 2
+  published_page: 9
+  row_count: 18
+  destination: joined analyses
+  scope: CaO-SiO2-MnO
+- label: '4'
+  pdf_page: 2
+  published_page: 9
+  row_count: 42
+  destination: CaO context EMF
+  scope: numeric cells only; 12 dashes excluded
+audit: Every seed value column is a converted activity. The page prints the EMF. Those 42 disagreements
+  are the conversion, not a different EMF.

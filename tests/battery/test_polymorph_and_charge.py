@@ -499,6 +499,13 @@ def test_named_polymorph_tokens_require_their_mineral_formula() -> None:
     )
     assert diopside.polymorph.is_value
     assert diopside.polymorph.value is Polymorph.DIOPSIDE
+    graphite = Species("C", Phase.CR, State.of(Polymorph.GRAPHITE))
+    assert graphite.polymorph.value is Polymorph.GRAPHITE
+    diamond = Species("C", Phase.CR, State.of(Polymorph.DIAMOND))
+    assert diamond.polymorph.value is Polymorph.DIAMOND
+    off_carbon = Species("SiO2", Phase.CR, State.of(Polymorph.DIAMOND))
+    assert off_carbon.polymorph.is_unknown
+    assert "SiO2" in (off_carbon.polymorph.reason or "")
 
 
 def test_neutral_charge_is_zero_value_not_unknown() -> None:
@@ -548,6 +555,36 @@ def test_species_migration_is_byte_identical() -> None:
     assert "not-a-real-form" in (migrated.polymorph.reason or "")
     assert unrecognised_polymorph_spelling(migrated.polymorph.reason) == "not-a-real-form"
     assert to_plain(migrate_species_payload(to_plain(migrated))) == to_plain(migrated)  # type: ignore[arg-type]
+    printed_diamond = {
+        "formula": "C",
+        "phase": {"tag": "value", "value": "cr"},
+        "polymorph": {
+            "tag": "unknown",
+            "reason": (
+                "name_as_published/phase 'Diamond' is not a closed Polymorph token"
+            ),
+        },
+    }
+    promoted = migrate_species_payload(printed_diamond)
+    assert promoted.polymorph is not None
+    assert promoted.polymorph.is_value
+    assert promoted.polymorph.value is Polymorph.DIAMOND
+    promoted_plain = to_plain(promoted)
+    assert to_plain(migrate_species_payload(promoted_plain)) == promoted_plain  # type: ignore[arg-type]
+    printed_graphite = {
+        "formula": "C",
+        "phase": {"tag": "value", "value": "cr"},
+        "polymorph": {
+            "tag": "unknown",
+            "reason": (
+                "name_as_published/phase 'Graphite' is not a closed Polymorph token"
+            ),
+        },
+    }
+    stayed = migrate_species_payload(printed_graphite)
+    assert stayed.polymorph is not None
+    assert stayed.polymorph.is_unknown
+    assert to_plain(migrate_species_payload(to_plain(stayed))) == to_plain(stayed)  # type: ignore[arg-type]
 
 
 def test_unrecognised_polymorph_degrades_rather_than_raises() -> None:

@@ -21,6 +21,18 @@ extraction:
 review_status: draft
 corrections: []
 fidelity_samples:
+- path: species.P4O10.observations[ohara_1987_p4o10_sat_janaf_1643k].values.reservoir_as_printed
+  value: P4O10(s)
+  reviewed_by: w1204pureres
+  reviewed_on: '2026-12-04'
+  locator:
+    page: 2
+    published_page: 1338
+    pdf_page_index: 1
+    section: '2.2'
+    note: The standard pressure is P4O10(g) in equilibrium with P4O10(s).
+    source_path: text/kems-058-ohara-1987/pdftotext-layout.txt
+    source_sha256: 4cff492ed38a70f24e75259c6862b32ceeda76ad88f3c6fe1c19d635d4f9bea8
 - path: species.P2O5.observations[ohara_1987_table1_ion_current_ratios_1643k].values.rows[0].I_P2_over_I_Fe_x1e2
   value: 1.33
   locator:
@@ -3924,6 +3936,11 @@ species:
       units: atm as published
       values:
         quantity: p_sat
+        reservoir_formula: P4O10
+        reservoir:
+          formula: P4O10
+          phase: {tag: value, value: cr}
+        reservoir_as_printed: P4O10(s)
         method_class: model_derived
         evidence_class: model_derived
         derivation:
