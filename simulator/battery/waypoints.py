@@ -2356,49 +2356,66 @@ def oxygen_condition(
     # extrapolation notice. The bound is method_class calculated, never printed:
     # pO2 [bar] <= P_total [Pa] / 100000 Pa/bar, so log10(fO2/bar) <= log10(...).
     # Sanity: P_total=1e-4 Pa=1e-9 bar gives log10(fO2/bar) <= -9.
-    # A qualifying total-pressure record can be run pressure, a row point
-    # condition, or the identity pressure. Apparatus ultimate vacuum is
-    # deliberately absent from pressure_boundary and cannot create this route.
+    # A qualifying total-pressure record must be the prediction-selected
+    # system pressure. A tighter identity ceiling may cap that same selected
+    # pressure; an unselected run or row record cannot create this route.
     vacuum_evidence = _is_vacuum_study(experiment, bench, observation)
     pressure_evidence = _printed_prediction_total_pressure_evidence_pa(
         observation.identity if observation is not None else None,
         observation,
         experiment,
     )
-    qualifying_vacuum_pressures = []
-    for source, candidate, pressure in pressure_evidence:
-        upper_pa = _printed_total_pressure_upper_bound_pa(pressure)
-        if (
-            upper_pa is not None
-            and 0 <= upper_pa <= _VACUUM_PRESSURE_THRESHOLD_PA
-        ):
-            qualifying_vacuum_pressures.append(
-                (source, candidate, pressure, upper_pa)
-            )
-    non_identity_pressures = [
-        item
-        for item in qualifying_vacuum_pressures
-        if item[0] != "observation.identity.total_pressure_Pa"
-    ]
-    selected_pressure = (
-        min(non_identity_pressures, key=lambda item: item[3])
-        if non_identity_pressures
-        else None
+    prediction_pressure = _prediction_pressure_waypoint(
+        pressure_boundary(experiment, bench, observation), experiment.method
     )
-    identity_pressure = next(
-        (
-            item
-            for item in qualifying_vacuum_pressures
-            if item[0] == "observation.identity.total_pressure_Pa"
-        ),
-        None,
-    )
-    if identity_pressure is not None and (
-        selected_pressure is None or identity_pressure[3] < selected_pressure[3]
-    ):
-        selected_pressure = identity_pressure
+    selected_pressure = None
+    if vacuum_evidence and prediction_pressure is not None:
+        selected_source = (
+            prediction_pressure.inputs[0] if prediction_pressure.inputs else None
+        )
+        selected_evidence = next(
+            (
+                (source, candidate, pressure)
+                for source, candidate, pressure in pressure_evidence
+                if source == selected_source
+            ),
+            None,
+        )
+        if selected_evidence is not None:
+            pressure_source, located_pressure, pressure = selected_evidence
+            upper_pa = _printed_total_pressure_upper_bound_pa(pressure)
+            if (
+                upper_pa is not None
+                and 0 <= upper_pa <= _VACUUM_PRESSURE_THRESHOLD_PA
+            ):
+                selected_pressure = (
+                    pressure_source,
+                    located_pressure,
+                    pressure,
+                    upper_pa,
+                )
+                identity_pressure = next(
+                    (
+                        item
+                        for item in pressure_evidence
+                        if item[0] == "observation.identity.total_pressure_Pa"
+                    ),
+                    None,
+                )
+                if identity_pressure is not None:
+                    identity_source, identity_located, identity_value = identity_pressure
+                    identity_upper_pa = _printed_total_pressure_upper_bound_pa(
+                        identity_value
+                    )
+                    if identity_upper_pa is not None and identity_upper_pa < upper_pa:
+                        selected_pressure = (
+                            identity_source,
+                            identity_located,
+                            identity_value,
+                            identity_upper_pa,
+                        )
 
-    if vacuum_evidence and selected_pressure is not None:
+    if selected_pressure is not None:
         pressure_source, located_pressure, pressure, upper_pa = selected_pressure
         locator = getattr(located_pressure, "locator", None)
         locator_text = repr(locator) if locator is not None else pressure_source

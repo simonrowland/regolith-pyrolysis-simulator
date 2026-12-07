@@ -121,7 +121,7 @@ def test_fifty_observation_masses_never_collapse_and_are_derived():
     assert float(points[0]) == pytest.approx(1e-6 / .040304, rel=1e-4)
 
 
-def test_uncontrolled_oxygen_refuses_every_engine():
+def test_knudsen_sample_pressure_supplies_flagged_oxygen_bound_to_every_engine():
     experiment, bench, observation = case(oxygen=False)
     # DP-010: this fixture is explicitly Knudsen at 1 Pa, so assert the
     # flagged total-pressure upper bound reaches every engine consumer.
@@ -256,7 +256,9 @@ def test_converted_printed_run_vacuum_supplies_oxygen_bound():
     assert selected.value.point == pytest.approx(Decimal("-6.8750969798670607"))
 
 
-def test_mutation_dropping_run_pressure_breaks_vacuum_bound(monkeypatch):
+def test_mutation_selecting_unselected_run_pressure_breaks_vacuum_ceiling_pin(
+    monkeypatch,
+):
     from simulator.battery import waypoints
 
     experiment, bench, observation = case(oxygen=False, pressure="1e-4")
@@ -268,28 +270,42 @@ def test_mutation_dropping_run_pressure_breaks_vacuum_bound(monkeypatch):
             "total_pressure_Pa": f.located(Decimal("100000")),
         },
     )
-    selected = oxygen_condition(experiment, bench, observation).selected
-    assert selected is not None
-    assert selected.route == "vacuum_total_pressure_upper_bound"
-    assert selected.inputs[0] == "experiment.pressure_environment.total_pressure_Pa"
+    system_pressure = waypoints._prediction_pressure_waypoint(
+        waypoints.pressure_boundary(experiment, bench, observation), experiment.method
+    )
+    assert system_pressure is not None
+    assert system_pressure.route == "observation_total_pressure_Pa"
+    assert system_pressure.value.point == Decimal("100000")
+    assert oxygen_condition(experiment, bench, observation).selected is None
 
-    def old_row_only_pressure_evidence(identity, row, _experiment):
-        return waypoints._printed_total_pressure_evidence_pa(identity, None, row)
+    def mutation_selects_unselected_run_pressure(result, _method):
+        return next(route for route in result.routes if route.route == "printed_run_pressure")
 
     with monkeypatch.context() as mutation:
         mutation.setattr(
-            waypoints,
-            "_printed_prediction_total_pressure_evidence_pa",
-            old_row_only_pressure_evidence,
+            waypoints, "_prediction_pressure_waypoint", mutation_selects_unselected_run_pressure
         )
         with pytest.raises(AssertionError):
-            selected = oxygen_condition(experiment, bench, observation).selected
-            assert (
-                selected is not None
-                and selected.route == "vacuum_total_pressure_upper_bound"
-                and selected.inputs[0]
-                == "experiment.pressure_environment.total_pressure_Pa"
-            )
+            assert oxygen_condition(experiment, bench, observation).selected is None
+
+
+def test_identity_pressure_caps_only_the_selected_vacuum_sample_pressure():
+    experiment, bench, observation = case(oxygen=False, pressure="1")
+    experiment = _as_langmuir(experiment)
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            total_pressure_Pa=f.located(Value.point_of("0.5")),
+        ),
+    )
+
+    selected = oxygen_condition(experiment, bench, observation).selected
+
+    assert selected is not None
+    assert selected.route == "vacuum_total_pressure_upper_bound"
+    assert selected.inputs[0] == "observation.identity.total_pressure_Pa"
+    assert selected.value.point == pytest.approx(Decimal("-5.301029995663981"))
 
 
 def test_approximate_printed_run_vacuum_stays_approximate():
