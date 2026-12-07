@@ -37,6 +37,7 @@ from simulator.battery.records import (
     Value,
 )
 from simulator.battery.residue import (
+    _RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH,
     _duration_seconds_with_source,
     _initial_oxide_wt_percent,
     _mass_loss_schedule_preset,
@@ -154,6 +155,90 @@ def mass_loss_rows():
         experiments[markova.experiment_id],
         richter_r14,
         experiments[richter_r14.experiment_id],
+    )
+
+
+def test_richter_r11_residue_rail_routes_the_printed_endpoint(monkeypatch) -> None:
+    from simulator.battery.enums import Authority, ExecutionState, Rail
+    from simulator.battery.records import Execution
+    from simulator.battery.score import EnginePrediction, point_magnitude, score_store
+
+    source_id = "kems-010-richter-2007"
+    context = load_score_context(sources=(source_id,))
+    reference = next(
+        row
+        for row in context.observations.values()
+        if row.source_id == source_id
+        and quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and row.identity.species.formula == "MgO"
+        and "r-11::t=2073.15" in row.observation_id.lower()
+    )
+    assert point_magnitude(reference.value) == Decimal("9.16")
+    endpoint = {
+        "MgO": 9.16,
+        "SiO2": 32.36,
+        "Al2O3": 26.78,
+        "CaO": 31.70,
+    }
+    intervals = {
+        formula: {
+            "point": value,
+            "lower": value,
+            "upper": value,
+            "width": 0.0,
+            "relative_width": 0.0,
+            "max_relative_width": _RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH,
+            "comparable": True,
+            "unit": "oxide_wt_percent",
+        }
+        for formula, value in endpoint.items()
+    }
+
+    def existing_mass_loss_path(engine, identity, channel, sources, _experiment, _row):
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=ExecutionState.PRODUCED),
+            value=Decimal("0.2"),
+            authority=Authority.BRIDGE,
+            coefficient_sources=tuple(sources),
+            identity=identity,
+            refusal_detail={
+                    "residue_identity_conditions": {
+                        "total_pressure_Pa": "0.1",
+                        "fO2_consumed": False,
+                    },
+                "loss_interval": {
+                    "lower": 0.4,
+                    "upper": 0.5,
+                    "width": 0.1,
+                    "comparable": True,
+                },
+                "trajectory": [
+                    {
+                        "residue_wt_pct": endpoint,
+                        "residue_wt_pct_intervals": intervals,
+                    }
+                ]
+            },
+        )
+
+    monkeypatch.setattr(
+        score_module, "_predict_mass_loss_with_residue", existing_mass_loss_path
+    )
+    residuals, candidates = score_store(
+        context, engines=(Engine.OPENIMCC,), rail=Rail.RESIDUE_COMPOSITION
+    )
+    routed = next(row for row in residuals if row.reference == reference.observation_id)
+
+    # Rendered Table 1, physical p.6 / published p.5549 / R-11: residue oxides
+    # sum to 100 wt%, so the routed score consumes the printed MgO wt% directly.
+    assert routed.numeric is not None, f"Richter residue refusal: {routed.refusal!r}"
+    assert routed.numeric.value == Decimal("0")
+    assert point_magnitude(candidates[routed.candidate].value) == Decimal("9.16")
+    assert any(
+        notice.reason.startswith("richter_free_evaporation_fO2_not_used:")
+        for notice in routed.notices
     )
 
 
@@ -526,6 +611,16 @@ def test_richter_rows_disclose_unsourced_evaporation_coefficients(
     prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
 
     _assert_bounded_schedule_after_unity_alpha(prediction, unity_alpha_records)
+    endpoint = prediction.refusal_detail["trajectory"][-1]
+    intervals = endpoint["residue_wt_pct_intervals"]
+    for formula, point in endpoint["residue_wt_pct"].items():
+        interval = intervals[formula]
+        assert interval["point"] == point
+        assert interval["width"] == interval["upper"] - interval["lower"]
+    missing = prediction.refusal_detail["not_modelled"].get("initial_mass_kg", {})
+    for formula, initial_mass_kg in missing.items():
+        assert initial_mass_kg > 0.0
+        assert intervals[formula]["lower"] == 0.0
 
 
 @pytest.mark.parametrize(

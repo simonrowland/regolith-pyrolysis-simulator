@@ -636,7 +636,7 @@ def test_endpoint_only_integrator_mutation_is_caught_by_trajectory_contract(
 
 
 def test_residue_two_channel_hkl_and_parent_stoichiometric_anchors() -> None:
-    from simulator.battery.residue import integrate_residue_inventory
+    from simulator.battery.residue import _formula_terms, integrate_residue_inventory
 
     temperature_K = 2073.0
     duration_s = 100.0
@@ -674,6 +674,18 @@ def test_residue_two_channel_hkl_and_parent_stoichiometric_anchors() -> None:
         starting["FeO"] - expected_fe_mol, rel=1.0e-12
     )
     assert result.evaporated_mol["O2"] == pytest.approx(expected_fe_mol / 2.0, rel=1.0e-12)
+    initial_mass_kg = starting["FeO"] * _formula_terms("FeO")[1]
+    final_residue_mass_kg = math.fsum(
+        amount * _formula_terms(oxide)[1]
+        for oxide, amount in result.residue_mol.items()
+    )
+    evaporated_mass_kg = math.fsum(
+        amount * _formula_terms(gas)[1]
+        for gas, amount in result.evaporated_mol.items()
+    )
+    assert final_residue_mass_kg + evaporated_mass_kg == pytest.approx(
+        initial_mass_kg, rel=1.0e-12, abs=1.0e-18
+    )
     _assert_residue_atoms_close(
         starting, dict(result.residue_mol), dict(result.evaporated_mol)
     )

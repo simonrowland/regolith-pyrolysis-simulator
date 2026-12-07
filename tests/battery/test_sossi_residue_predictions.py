@@ -8,7 +8,10 @@ import pytest
 import yaml
 
 from simulator.battery.residue import (
+    _RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH,
+    _SOSSI_TRACE_PARENTS,
     _SOSSI_GEOMETRIES,
+    _formula_terms,
     _sossi_geometry_areas,
     _sossi_initial_inventory,
 )
@@ -18,15 +21,19 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "data/literature/extracts/kems-012-sossi-2019.yaml"
 
 
-def test_sossi_start_inventory_contains_table1_host_and_starting_trace() -> None:
-    source = yaml.safe_load(SOURCE.read_text())
-    experiment = source["experiments"][0]
-    starting_trace_ppm = {
+def _starting_trace_ppm(source: dict) -> dict[str, float]:
+    return {
         element: source["species"][element]["observations"][0]["values"][
             "starting_measured_ppm"
         ]
-        for element in ("Mn", "Ti")
+        for element in _SOSSI_TRACE_PARENTS
     }
+
+
+def test_sossi_start_inventory_contains_table1_host_and_starting_trace() -> None:
+    source = yaml.safe_load(SOURCE.read_text())
+    experiment = source["experiments"][0]
+    starting_trace_ppm = _starting_trace_ppm(source)
     inventory, sample_mass_kg, inventory_mass_kg = _sossi_initial_inventory(
         experiment, starting_trace_ppm
     )
@@ -40,10 +47,21 @@ def test_sossi_start_inventory_contains_table1_host_and_starting_trace() -> None
         "CaO",
         "MnO",
         "TiO2",
+        "Gd2O3",
+        "La2O3",
+        "Sc2O3",
+        "V2O3",
+        "Yb2O3",
+        "ZrO2",
     } <= set(inventory)
     assert inventory["MnO"] > 0.0
     assert inventory["TiO2"] > 0.0
     assert inventory_mass_kg > 0.0
+    major_mass_kg = math.fsum(
+        inventory[oxide] * _formula_terms(oxide)[1]
+        for oxide in experiment["sample"]["printed_composition"]["state"]["value"]
+    )
+    assert major_mass_kg / sample_mass_kg == pytest.approx(0.9975)
     assert experiment["sample"]["printed_composition"]["locator"]["table"] == "1"
     assert experiment["sample"]["printed_composition"]["state"]["value"] == {
         "SiO2": 40.6,
@@ -52,6 +70,42 @@ def test_sossi_start_inventory_contains_table1_host_and_starting_trace() -> None
         "FeO": 16.26,
         "CaO": 16.82,
     }
+
+
+def test_sossi_trace_oxide_choice_preserves_element_ppm_mass(monkeypatch) -> None:
+    import simulator.battery.residue as residue
+
+    source = yaml.safe_load(SOURCE.read_text())
+    experiment = source["experiments"][0]
+    starting_trace = _starting_trace_ppm(source)
+    v2o3_inventory, _, v2o3_bulk_kg = residue._sossi_initial_inventory(
+        experiment, starting_trace
+    )
+    monkeypatch.setitem(_SOSSI_TRACE_PARENTS, "V", "V2O5")
+    v2o5_inventory, _, v2o5_bulk_kg = residue._sossi_initial_inventory(
+        experiment, starting_trace
+    )
+
+    # Table 1 reports V=1024.6 ppm by elemental mass on a 25 mg charge basis.
+    # V2O3 -> V2O5 adds one O atom per V atom, so Δm/m_charge is
+    # w_V * M_O/M_V = 1024.6e-6 * 16.00/50.94. The cation inventory and
+    # source-basis elemental ppm remain fixed; the added oxide oxygen changes
+    # only the reconstructed bulk mass and the residue-concentration denominator.
+    v_atoms_v2o3 = 2.0 * v2o3_inventory["V2O3"]
+    v_atoms_v2o5 = 2.0 * v2o5_inventory["V2O5"]
+    assert v_atoms_v2o3 == pytest.approx(v_atoms_v2o5, rel=1.0e-14)
+    assert v_atoms_v2o3 * residue._formula_terms("V")[1] / 25.0e-6 * 1.0e6 == pytest.approx(
+        starting_trace["V"], rel=1.0e-14
+    )
+    assert v_atoms_v2o5 * residue._formula_terms("V")[1] / 25.0e-6 * 1.0e6 == pytest.approx(
+        starting_trace["V"], rel=1.0e-14
+    )
+    expected_relative_oxygen_mass = starting_trace["V"] * 1.0e-6 * (
+        residue._formula_terms("O")[1] / residue._formula_terms("V")[1]
+    )
+    assert (v2o5_bulk_kg - v2o3_bulk_kg) / 25.0e-6 == pytest.approx(
+        expected_relative_oxygen_mass, rel=1.0e-12
+    )
 
 
 def test_sossi_geometry_is_declared_from_bead_mass_without_residue_inputs() -> None:
@@ -94,12 +148,7 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     source = yaml.safe_load(SOURCE.read_text())
     experiment = source["experiments"][0]
     experiment_id = experiment["experiment_id"]
-    starting_trace = {
-        element: source["species"][element]["observations"][0]["values"][
-            "starting_measured_ppm"
-        ]
-        for element in ("Mn", "Ti")
-    }
+    starting_trace = _starting_trace_ppm(source)
     initial_inventory, _, _ = residue._sossi_initial_inventory(
         experiment, starting_trace
     )
@@ -152,6 +201,13 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     assert prediction.provenance["engine_binding_identity"] == expected_identity
     assert "gas_pack_digest" not in prediction.provenance
     assert "liquid_pack_digest" not in prediction.provenance
+    initial_parents = set(prediction.provenance["initial_inventory_mol"])
+    channel_parents = {
+        row["parent_oxide"] for row in prediction.provenance["alpha_by_channel"]
+    }
+    not_modelled_parents = set(prediction.provenance["not_modelled_oxides"])
+    assert channel_parents | not_modelled_parents == initial_parents
+    assert channel_parents.isdisjoint(not_modelled_parents)
     assert evaluated_compositions
     assert all("MnO" not in composition for composition in evaluated_compositions)
     mno_inputs = [activities for activities in gas_activity_inputs if "MnO" in activities]
@@ -178,12 +234,7 @@ def test_sossi_ti_only_cohort_still_evaluates_gas(monkeypatch) -> None:
     source = yaml.safe_load(SOURCE.read_text())
     experiment = source["experiments"][0]
     experiment_id = experiment["experiment_id"]
-    starting_trace = {
-        element: source["species"][element]["observations"][0]["values"][
-            "starting_measured_ppm"
-        ]
-        for element in ("Mn", "Ti")
-    }
+    starting_trace = _starting_trace_ppm(source)
     original_channels = battery._openimcc_gas_channels_and_omission_notices
     selected: list[str] = []
 
@@ -213,7 +264,10 @@ def test_sossi_ti_only_cohort_still_evaluates_gas(monkeypatch) -> None:
     def isolated(_evaluate, **_kwargs):
         return SimpleNamespace(to_hot=lambda: {"fixture": True})
 
+    integrated_inputs = []
+
     def no_evaporation(inventory, *_args, **_kwargs):
+        integrated_inputs.append(dict(inventory))
         return SimpleNamespace(
             residue_mol=dict(inventory), buffer_oxygen_exchange_mol=0.0
         )
@@ -243,6 +297,23 @@ def test_sossi_ti_only_cohort_still_evaluates_gas(monkeypatch) -> None:
     assert prediction.provenance.get("run_refusal") is None
     assert "Mn" in prediction.channel_missing_elements
     assert prediction.primary_element_ppm["Ti"] > 0.0
+    assert integrated_inputs and all("MnO" in row for row in integrated_inputs)
+    missing = prediction.provenance["not_modelled"]["Mn"]
+    assert missing["oxide"] == "MnO"
+    assert missing["reason"] == "no_evaporation_channel_for_parent_oxide"
+    assert missing["retention_default"] == "retained_at_initial_mass"
+    assert missing["activity_effect"] == "second_order_response_to_unknown_retention_not_modelled"
+    assert missing["initial_mass_kg"] > 0.0
+    interval = prediction.provenance["element_ppm_intervals"]["Mn"]
+    assert interval["point"] == prediction.primary_element_ppm["Mn"]
+    assert interval["lower"] == 0.0
+    assert interval["upper"] >= interval["point"]
+    assert interval["width"] == interval["upper"] - interval["lower"]
+    assert interval["relative_width"] == pytest.approx(
+        interval["width"] / interval["point"]
+    )
+    assert interval["max_relative_width"] == _RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH
+    assert interval["comparable"] is False
 
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
@@ -256,12 +327,7 @@ def test_sossi_openimcc_timeout_is_typed_and_later_runs_continue(
 
     source = yaml.safe_load(SOURCE.read_text())
     experiments = source["experiments"][:2]
-    starting_trace = {
-        element: source["species"][element]["observations"][0]["values"][
-            "starting_measured_ppm"
-        ]
-        for element in ("Mn", "Ti")
-    }
+    starting_trace = _starting_trace_ppm(source)
     experiment_ids = {experiment["experiment_id"] for experiment in experiments}
     monkeypatch.setattr(
         openimcc_bridge, "DEFAULT_BACKEND_PACK_NAME", "published-core"
@@ -311,12 +377,7 @@ def test_sossi_worker_start_failure_after_residue_scoring_worker(
     )
     source = yaml.safe_load(SOURCE.read_text())
     experiment = source["experiments"][0]
-    starting_trace = {
-        element: source["species"][element]["observations"][0]["values"][
-            "starting_measured_ppm"
-        ]
-        for element in ("Mn", "Ti")
-    }
+    starting_trace = _starting_trace_ppm(source)
     experiment_id = experiment["experiment_id"]
 
     residue._predict_sossi_residue_cohort(
@@ -378,12 +439,7 @@ def _assert_sossi_worker_start_failure_recorded(
     )
     source = yaml.safe_load(SOURCE.read_text())
     experiment = source["experiments"][0]
-    starting_trace = {
-        element: source["species"][element]["observations"][0]["values"][
-            "starting_measured_ppm"
-        ]
-        for element in ("Mn", "Ti")
-    }
+    starting_trace = _starting_trace_ppm(source)
     experiment_id = experiment["experiment_id"]
 
     prediction = residue._predict_sossi_residue_cohort(
@@ -402,16 +458,20 @@ def _assert_sossi_worker_start_failure_recorded(
     assert residue._OPENIMCC_EVALUATION_WORKER is None
 
 
-def test_sossi_scorer_projects_mn_and_types_unsupported_elements(monkeypatch) -> None:
+def test_sossi_scorer_projects_channelled_and_missing_elements(monkeypatch) -> None:
+    from dataclasses import replace
+    from decimal import Decimal
+
     from simulator.battery.enums import (
         Engine,
         MetricOperation,
         NoticeKind,
-        RefusalReason,
+        ResidualStatus,
     )
     from simulator.battery.score import (
         _residue_prediction_cache_entry,
         _sossi_residue_prediction,
+        compile_residual,
         load_score_context,
         metric_operation_for_identity,
         point_magnitude,
@@ -434,18 +494,52 @@ def test_sossi_scorer_projects_mn_and_types_unsupported_elements(monkeypatch) ->
         and row.identity.species.formula in {"Mn", "Gd"}
     ]
     manganese = next(row for row in rows if row.identity.species.formula == "Mn")
-    gadolinium = next(row for row in rows if row.identity.species.formula == "Gd")
+    gadolinium = next(
+        row
+        for row in rows
+        if row.identity.species.formula == "Gd"
+        and row.experiment_id.lower().endswith("2m-15-07-16c")
+    )
     expected_run = manganese.experiment_id.rsplit("::", 1)[-1]
 
     def fake_cohort(experiments, *_args, **_kwargs):
         return tuple(
             SimpleNamespace(
                 experiment_id=item["experiment_id"],
-                primary_element_ppm={"Mn": 900.0, "Ti": 450.0},
-                sensitivity_band_ppm={"Mn": (800.0, 1000.0), "Ti": (400.0, 500.0)},
-                channel_missing_elements=(),
+                primary_element_ppm={"Mn": 900.0, "Ti": 450.0, "Gd": 1060.6},
+                sensitivity_band_ppm={
+                    "Mn": (800.0, 1000.0),
+                    "Ti": (400.0, 500.0),
+                    "Gd": (1059.0, 1062.0),
+                },
+                channel_missing_elements=("Gd",),
                 provenance={
                     "integration": {"primary": {"status": "converged"}},
+                    "element_ppm_intervals": {
+                        "Gd": {
+                            "point": 1060.6,
+                            "lower": 0.0,
+                            "upper": 1062.0,
+                            "width": 1062.0,
+                            "relative_width": 1.0013,
+                            "max_relative_width": _RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH,
+                            "comparable": False,
+                        }
+                    },
+                    "not_modelled": {
+                        "Gd": {
+                            "oxide": "Gd2O3",
+                            "initial_mass_kg": 1.0e-12,
+                            "initial_wt_pct": 0.004,
+                            "initial_mol_pct": 0.0001,
+                        }
+                    },
+                    "trace_oxide_assumptions": {
+                        "Gd": {
+                            "oxide": "Gd2O3",
+                            "flag": "trace_oxide_valence_default",
+                        }
+                    },
                     "melt_activity_extensions": {
                         "MnO": {
                             "reason": "MnO is outside the IMCC-SF04 melt-activity domain",
@@ -463,7 +557,7 @@ def test_sossi_scorer_projects_mn_and_types_unsupported_elements(monkeypatch) ->
     prediction = _sossi_residue_prediction(
         context, manganese, Engine.OPENIMCC, cache
     )
-    refusal = _sossi_residue_prediction(
+    gadolinium_prediction = _sossi_residue_prediction(
         context, gadolinium, Engine.OPENIMCC, cache
     )
 
@@ -489,8 +583,112 @@ def test_sossi_scorer_projects_mn_and_types_unsupported_elements(monkeypatch) ->
         for notice in prediction.notices
     )
     assert metric_operation_for_identity(manganese.identity) is MetricOperation.DEX
-    assert refusal.refusal_reason is RefusalReason.OUTSIDE_SUPPORTED_SPECIES
-    assert refusal.refusal_detail["reason"] == "channel_missing"
+    # Rendered Table 2, physical p.54, run 2M-15-07-16c, Gd column.
+    assert point_magnitude(gadolinium.value) == pytest.approx(1276.0)
+    assert gadolinium_prediction.execution.state.value == "produced"
+    assert gadolinium_prediction.value == Decimal("1060.6")
+    assert gadolinium_prediction.refusal_detail["residue_interval"]["comparable"] is False
+    assert any(
+        notice.reason == "sossi_trace_element_not_modelled"
+        for notice in gadolinium_prediction.notices
+    )
+    assert any(
+        notice.reason == "trace_oxide_valence_default"
+        for notice in gadolinium_prediction.notices
+    )
+    side_by_side, _candidate = compile_residual(
+        gadolinium,
+        Engine.OPENIMCC,
+        context=context,
+        prediction=gadolinium_prediction,
+    )
+    assert side_by_side.status is ResidualStatus.NO_BAND
+    assert side_by_side.numeric is not None
+    assert side_by_side.numeric.decision_band is None
+    measured_ppm = point_magnitude(gadolinium.value)
+    assert measured_ppm is not None
+    comparable_detail = dict(gadolinium_prediction.refusal_detail)
+    comparable_detail["residue_interval"] = {
+        "point": float(measured_ppm),
+        "lower": float(measured_ppm),
+        "upper": float(measured_ppm),
+        "width": 0.0,
+        "relative_width": 0.0,
+        "comparable": True,
+        "unit": "ppm",
+    }
+    comparable_prediction = replace(
+        gadolinium_prediction,
+        value=Decimal("1"),
+        refusal_detail=comparable_detail,
+    )
+    scored_interval, _candidate = compile_residual(
+        gadolinium,
+        Engine.OPENIMCC,
+        context=context,
+        prediction=comparable_prediction,
+    )
+    assert scored_interval.numeric is not None
+    assert scored_interval.numeric.value == Decimal("0")
+
+
+def test_sossi_old_missing_element_refusal_mutation_fails_the_prediction_pin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery.enums import Engine, Quantity
+    from simulator.battery.score import (
+        load_score_context,
+        point_magnitude,
+        quantity_token,
+    )
+    import simulator.battery.score as score_module
+    import simulator.battery.residue as residue
+
+    context = load_score_context(sources=("kems-012-sossi-2019",))
+    gadolinium = next(
+        row
+        for row in context.observations.values()
+        if row.source_id == "kems-012-sossi-2019"
+        and row.admission.status.value == "admitted"
+        and quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and point_magnitude(row.value) is not None
+        and row.identity.species.formula == "Gd"
+    )
+
+    # Restoring the old Mn/Ti-only owner table must make the real scorer's
+    # species guard refuse this row, so the produced-prediction pin must fail.
+    monkeypatch.setattr(residue, "_SOSSI_TRACE_PARENTS", {"Mn": "MnO", "Ti": "TiO2"})
+    mutated = score_module._sossi_residue_prediction(
+        context, gadolinium, Engine.OPENIMCC, {}
+    )
+    assert mutated.execution.state.value == "unsupported"
+    with pytest.raises(AssertionError):
+        assert mutated.execution.state.value == "produced"
+
+
+def test_sossi_missing_channel_zero_mutation_fails_the_element_ppm_pin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.residue as residue
+
+    source = yaml.safe_load(SOURCE.read_text())
+    inventory, _sample_mass_kg, _bulk_mass_kg = residue._sossi_initial_inventory(
+        source["experiments"][0], _starting_trace_ppm(source)
+    )
+    original_project = residue._sossi_project_element_ppm
+
+    def book_missing_as_zero(inventory_mol, buffer_exchange_mol, elements):
+        result = original_project(inventory_mol, buffer_exchange_mol, elements)
+        if "Mn" in result:
+            result["Mn"] = 0.0
+        return result
+
+    # This mutation is equivalent to deleting the retained MnO parent before
+    # projection. The production pin for a no-channel element must reject 0.0.
+    monkeypatch.setattr(residue, "_sossi_project_element_ppm", book_missing_as_zero)
+    mutated = residue._sossi_project_element_ppm(inventory, 0.0, ("Mn",))
+    with pytest.raises(AssertionError):
+        assert mutated["Mn"] > 0.0
 
 
 def test_mixed_hashimoto_and_sossi_score_keep_separate_engine_cohorts(

@@ -96,7 +96,7 @@ from simulator.battery.source_declarations import (
     compilation_formation_basis_reason,
     compilation_formation_pressure,
 )
-from simulator.source_ids import SOSSI_FEGLEY_SOURCE_ID
+from simulator.source_ids import RICHTER_CAI_SOURCE_ID, SOSSI_FEGLEY_SOURCE_ID
 from simulator.battery.oxygen_identity import (
     _AIR_O2_MOLE_FRACTION,
     _ATM_BAR,
@@ -27521,7 +27521,7 @@ class Migrator:
     @staticmethod
     def _richter_table1_sample_inputs(doc: Mapping[str, Any]) -> Mapping[str, Any]:
         """Lift Richter Table 1's run-specific mass and starting area to experiments."""
-        if doc.get("source_id") != "kems-010-richter-2007":
+        if doc.get("source_id") != RICHTER_CAI_SOURCE_ID:
             return doc
         samples: dict[str, tuple[Decimal, Decimal, Mapping[str, Any]]] = {}
         species = doc.get("species") or {}
