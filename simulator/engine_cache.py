@@ -460,7 +460,7 @@ def cacheable_refusal(result) -> bool:
 
 ENGINE_CHEMISTRY_VERSION = {
     "openimcc": 1,
-    "internal-analytical": 3,
+    "internal-analytical": 5,
     "vaporock": 1,
     "magemin": 4,
     "alphamelts": 4,
@@ -486,6 +486,7 @@ ENGINE_CHEMISTRY_VERSION = {
 # magemin v4: 2026-11-18 MAGEMin pin unchanged, b265 e7fbd4c052 onto b-1244 71806e046 - positive SiO2 outside [30, 80] wt% is predicted and flagged; Fe-free cells leave fO2 indeterminate
 # alphamelts v4: 2026-11-18 alphaMELTS binary pin unchanged, b265 e7fbd4c052 onto b-1244 71806e046 - subfloor oxygen extrapolation notice and freeze-gate cooling path
 # thermoengine v4: 2026-11-18 ThermoEngine pin unchanged, b265 e7fbd4c052 onto b-1244 71806e046 - same subfloor oxygen extrapolation notice
+# internal-analytical v5: 2026-12-06 b-1338 implicit carrier balance (overhead headspace partial is the quasi-steady carrier denominator, not the lagged previous-hour partial) and unknown wall pO2 when the O2 snapshot key is absent at a zero setpoint
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]

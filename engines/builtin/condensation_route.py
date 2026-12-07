@@ -910,11 +910,15 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         diagnostics_by_account = {}
         for account in products_by_account:
             reaction_legs = tuple(diagnostic_legs_by_account.get(account, ()))
-            notices = tuple(dict.fromkeys(
-                notice
-                for leg in reaction_legs
-                for notice in leg["notices"]
-            ))
+            # A zero-release leg notice is the crown row, which is not
+            # hashable. First-seen order matches dict.fromkeys for the
+            # string notices this account already publishes.
+            unique_notices: list[Any] = []
+            for leg in reaction_legs:
+                for notice in leg["notices"]:
+                    if notice not in unique_notices:
+                        unique_notices.append(notice)
+            notices = tuple(unique_notices)
             diagnostics_by_account[account] = {
                 "mechanism": "wall_saturation_winner",
                 "status": "wall_reaction_booking",

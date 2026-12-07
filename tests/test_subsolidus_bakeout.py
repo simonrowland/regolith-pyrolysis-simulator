@@ -703,6 +703,11 @@ def test_joint_release_stays_within_pipe_capacity():
     sim._apply_c0_bakeout = _bakeout
     sim._apply_analytic_evaporation_depletion = lambda flux: flux
     sim.step()
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
     pump_admitted = 2.0 * scale
     decision = [
         call for call in transport_calls
@@ -758,13 +763,53 @@ def test_joint_release_stays_within_pipe_capacity():
         p_downstream_bar=downstream,
         effective_transport_capacity=held,
     )
-    headspace = sim._melt_headspace_composition_mbar
+    headspace = dict(sim._melt_headspace_composition_mbar)
     assert set(headspace) >= {"Fe", "SO2", "O2"}
     assert headspace["SO2"] > 0.0
     assert headspace["O2"] > 0.0
-    assert sum(headspace.values()) == pytest.approx(
-        combined_state["vapor_pressure_mbar"]
+
+    # The surface owner solves p_i=p_sink,i+q_i/C_i(P). The Poiseuille
+    # capacity estimate reaches its 1 Pa allowed-pressure floor at pipe
+    # capacity; the species-balance vector below is independently derived from
+    # the committed molar rates and the pipe conductances.
+    published_surface_partials_Pa = sim._surface_backpressure_vector_for_flux(
+        combined
     )
+    surface_balance = sim._surface_backpressure_diagnostic
+    # Premise: q_i=C_i(p_i-p_sink,i), where q_i is mol/s and C_i is
+    # mol/(s Pa). Convert each committed kg/h rate by dividing by M_i [kg/mol]
+    # and 3600 s/h, then solve p_i=p_sink,i+q_i/C_i. The ratio q_i/C_i is Pa;
+    # as q_i->0 the pressure tends to its sink. Sum these independent species
+    # pressures to pin the closed-form total, including Fe, SO2, and O2.
+    expected_surface_partials_Pa = {}
+    for species, rate_kg_hr in combined.species_kg_hr.items():
+        if rate_kg_hr <= 0.0:
+            continue
+        q_mol_s = rate_kg_hr / _molar(species) / 3600.0
+        escape_C = surface_balance["conductance_mol_s_Pa"][species]
+        sink_Pa = surface_balance["sink_pressures_Pa"][species]
+        expected_surface_partials_Pa[species] = sink_Pa + q_mol_s / escape_C
+    closed_form_surface_pressure_Pa = sum(
+        expected_surface_partials_Pa.values()
+    )
+    assert closed_form_surface_pressure_Pa == pytest.approx(
+        0.33469198, abs=5e-9
+    )
+    assert published_surface_partials_Pa == pytest.approx(
+        expected_surface_partials_Pa, abs=5e-9
+    )
+    expected_headspace = {
+        species: pressure / 100.0
+        for species, pressure in expected_surface_partials_Pa.items()
+        if pressure > 0.0
+    }
+    assert headspace == pytest.approx(expected_headspace)
+    surface_pressure_mbar = sum(headspace.values())
+    assert surface_pressure_mbar == pytest.approx(
+        sum(expected_surface_partials_Pa.values()) / 100.0
+    )
+    assert surface_pressure_mbar < combined_state["vapor_pressure_mbar"]
+    assert combined_state["vapor_pressure_mbar"] == pytest.approx(0.01)
     assert combined_state["vapor_pressure_mbar"] != pytest.approx(
         ordinary_state["vapor_pressure_mbar"]
     )

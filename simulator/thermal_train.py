@@ -1276,7 +1276,7 @@ def knudsen_anchor(
         "basis": basis,
         "lambda_m": result.lambda_m,
         "Kn": result.knudsen_number,
-        "regime": result.regime,
+        "regime": result.regime.value,
         "threshold": selected_threshold,
         "threshold_interpretation": "minimum_Kn_for_rarefaction",
         "rarefaction_threshold_met": result.knudsen_number >= selected_threshold,
