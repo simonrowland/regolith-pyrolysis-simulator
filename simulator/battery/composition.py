@@ -43,9 +43,11 @@ def parse_species_formula(formula: str) -> tuple[tuple[str, float], ...] | None:
     if "." in formula:
         from simulator.accounting.formulas import (
             _is_integer_compound_adduct,
+            _strip_formula_phase_suffix,
             atoms_parse_formula_else_janaf,
         )
 
+        formula = _strip_formula_phase_suffix(formula)
         if _is_integer_compound_adduct(formula):
             return atoms_parse_formula_else_janaf(formula)
     return formula_composition(formula)

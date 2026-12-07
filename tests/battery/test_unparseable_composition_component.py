@@ -22,13 +22,14 @@ from simulator.battery.enums import (
     AmountBasis,
     Engine,
     EvidenceClass,
+    Phase,
     Quantity,
     Rail,
     RefusalReason,
     ResidualStatus,
 )
 from simulator.battery.fo2_ladder import _weight_percent
-from simulator.battery.records import Composition, State
+from simulator.battery.records import Composition, Species, State
 from simulator.battery.score import (
     ScoreContext,
     _oxide_element_inventory,
@@ -204,6 +205,49 @@ def test_ascii_dot_adduct_mutation_probe_detects_parser_regression(
         _assert_ascii_dot_compound_adducts_parse(
             composition_mod.parse_species_formula
         )
+
+
+_PHASE_SUFFIXED_FORMULA_CASES = (
+    (
+        "ZnSO4.6H2O(cr)",
+        Phase.CR,
+        (("H", 12.0), ("O", 10.0), ("S", 1.0), ("Zn", 1.0)),
+    ),
+    (
+        "Al2O3.3H2O(s)",
+        Phase.CR,
+        (("Al", 2.0), ("H", 6.0), ("O", 6.0)),
+    ),
+    ("NbC.98(cr)", Phase.CR, (("C", 0.98), ("Nb", 1.0))),
+)
+
+
+def _assert_phase_suffixed_formula_parsers_agree() -> None:
+    from simulator.battery.composition import parse_species_formula as composition_parse
+    from simulator.battery.score import parse_species_formula as score_parse
+
+    for formula, phase, expected in _PHASE_SUFFIXED_FORMULA_CASES:
+        composition_atoms = composition_parse(formula)
+        score_atoms = score_parse(formula, species=Species(formula, phase))
+        assert composition_atoms == expected
+        assert score_atoms == expected
+        assert composition_atoms == score_atoms
+
+
+def test_phase_suffix_is_removed_before_adduct_decision() -> None:
+    _assert_phase_suffixed_formula_parsers_agree()
+
+
+def test_phase_suffix_adduct_mutation_probe_detects_order_regression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.accounting.formulas as formulas_mod
+
+    monkeypatch.setattr(
+        formulas_mod, "_strip_formula_phase_suffix", lambda formula: formula
+    )
+    with pytest.raises(AssertionError):
+        _assert_phase_suffixed_formula_parsers_agree()
 
 
 def test_decimal_subscript_is_one_species_and_hydrate_dot_still_splits() -> None:
