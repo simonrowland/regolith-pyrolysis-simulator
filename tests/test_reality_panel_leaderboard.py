@@ -2104,6 +2104,17 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
         "comparison_key": comparison_key,
         "comparison_channel": "nasa9_fit:internal-analytical",
     }
+    excluded_key = (
+        f"{public_id}::{Quantity.DELTA_FG.value}::{Rail.THERMOCHEMISTRY.value}::"
+        f"{Engine.INTERNAL_ANALYTICAL.value}"
+    )
+    excluded_comparison = {
+        "reference_id": public_id,
+        "comparison_key": excluded_key,
+        "comparison_channel": "nasa9_fit:internal-analytical",
+        "quantity": Quantity.DELTA_FG.value,
+        "status": ResidualStatus.EXCLUDED.value,
+    }
     refusal_sentinel_label = "SYNTHETIC-REFUSAL-SOURCE-LABEL"
     refusal_sentinel_number = "987654.321098"
     unresolved_refusal = {
@@ -2138,6 +2149,7 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
         unresolved_numeric,
         fit_unavailable_refusal,
         unresolved_refusal,
+        excluded_comparison,
     )
     stamp = {
         "kind": "battery_store_stamp",
@@ -2152,6 +2164,33 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     battery = tmp_path / "data" / "battery"
     battery.mkdir(parents=True)
     (battery / "migration-report.md").write_text("fixture\n", encoding="utf-8")
+    pins = (
+        PinBandRecord(
+            key=excluded_key,
+            expected_outcome=ResidualStatus.EXCLUDED.value,
+            evidence="synthetic definitional exclusion",
+            centre=Decimal("1"),
+            metric_operation=MetricOperation.ABSOLUTE.value,
+            metric_unit="dimensionless",
+            pin_band_value=Decimal("0.1"),
+            pin_band_unit="dimensionless",
+        ),
+        PinBandRecord(
+            key=excluded_key,
+            expected_outcome=ResidualStatus.MATCH.value,
+            evidence="synthetic numeric expectation",
+            centre=Decimal("1"),
+            metric_operation=MetricOperation.ABSOLUTE.value,
+            metric_unit="dimensionless",
+            pin_band_value=Decimal("0.1"),
+            pin_band_unit="dimensionless",
+        ),
+    )
+    pins_path = battery / "pins.yaml"
+    pins_path.write_text(
+        json.dumps({"pin_band_records": [pin_to_plain(pin) for pin in pins]}),
+        encoding="utf-8",
+    )
     import subprocess
 
     subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
@@ -2216,6 +2255,20 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
                     "reference": comparison_key,
                     "status": ResidualStatus.REFUSED.value,
                     "candidate_request": {"engine": Engine.INTERNAL_ANALYTICAL.value},
+                }
+            ).encode("utf-8")
+        )
+        _stream.append_payload_line(
+            json.dumps(
+                {
+                    "key": excluded_key,
+                    "reference": public_id,
+                    "rail": Rail.THERMOCHEMISTRY.value,
+                    "status": ResidualStatus.EXCLUDED.value,
+                    "candidate_request": {
+                        "quantity": Quantity.DELTA_FG.value,
+                        "engine": Engine.INTERNAL_ANALYTICAL.value,
+                    },
                 }
             ).encode("utf-8")
         )
@@ -2323,7 +2376,14 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
             "outcome": "refused",
             "refusal_reason": RefusalReason.UNSUPPORTED.value,
         },
+        excluded_comparison,
     )
+    excluded_sidecar_row = next(
+        row for row in saved_comparisons if row.get("comparison_key") == excluded_key
+    )
+    assert excluded_sidecar_row["status"] == ResidualStatus.EXCLUDED.value
+    assert "refusal_reason" not in excluded_sidecar_row
+    assert "value" not in excluded_sidecar_row
 
     assert battery_score.main(
         [
@@ -2335,7 +2395,10 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
         ]
     ) == 0
     report_only = (battery / "score-report.md").read_text(encoding="utf-8")
-    totals_line = "| internal-analytical | delta_fG | 3 | 1 | 0 | 2 |"
+    report_only_summary = json.loads(
+        (battery / "score-summary.json").read_text(encoding="utf-8")
+    )
+    totals_line = "| internal-analytical | delta_fG | 4 | 1 | 1 | 2 |"
     refusal_line = (
         '| internal-analytical | delta_fG | `unsupported` | 2 | `{}` |'
     )
@@ -2349,6 +2412,19 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     assert typed_detail_line not in report_only
     assert totals_line in normal_report, "normal report omitted aggregate counts"
     assert totals_line in report_only, "report-only omitted aggregate counts"
+    stratum_rows = [
+        line.strip()
+        for line in report_only.splitlines()
+        if line.startswith("| internal-analytical | delta_fG |")
+    ]
+    assert stratum_rows == [totals_line]
+    stratum_definitional = int(stratum_rows[0].split("|")[5].strip())
+    headline_definitional = sum(
+        int(row.get("n_definitional") or 0)
+        for row in report_only_summary["records"]
+    )
+    assert stratum_definitional == headline_definitional == 1
+    assert "pin_failures=1" in capsys.readouterr().out
     assert not any(
         sentinel in normal_report + report_only + normal_summary
         for sentinel in (refusal_sentinel_label, refusal_sentinel_number)
@@ -2361,8 +2437,6 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
         "_load_reality_panel_observation_index",
         lambda _root: (catalog, reality_panel._observation_source_index(catalog)),
     )
-    pins_path = battery / "pins.yaml"
-    pins_path.write_text("pin_band_records: []\n", encoding="utf-8")
     assert checker.main(
         [
             "--residuals",
@@ -2372,8 +2446,22 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
             "--pins",
             str(pins_path),
         ]
-    ) == 0
+    ) == 1
     checker_output = capsys.readouterr().out
+    assert "pins_total=2" in checker_output
+    assert "unmatched=1" in checker_output
+    reloaded_residuals = score_module.load_residuals_jsonl(battery / "residuals.jsonl")
+    pin_inputs = {
+        "compilation_comparisons": saved_comparisons,
+        "observations": catalog,
+        "catalog": catalog,
+        "resolver": identity_inputs_seen[1].resolver,
+    }
+    assert pin_failures(reloaded_residuals, pins[:1], **pin_inputs) == []
+    numeric_pin_failures = pin_failures(reloaded_residuals, pins[1:], **pin_inputs)
+    assert len(numeric_pin_failures) == 1
+    assert numeric_pin_failures[0]["key"] == excluded_key
+    assert numeric_pin_failures[0]["reason"] == "unexpected_definitional_exclusion"
     assert not any(
         sentinel in checker_output + comparison_path.read_text(encoding="utf-8")
         for sentinel in (refusal_sentinel_label, refusal_sentinel_number)

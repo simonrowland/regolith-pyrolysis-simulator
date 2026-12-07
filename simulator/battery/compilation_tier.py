@@ -5633,6 +5633,8 @@ def nasa9_fit_outcome(row: object) -> tuple[str, str | None]:
     """Return the one status and refusal code used by comparison projections."""
 
     status = nasa9_fit_status(row)
+    if status is ResidualStatus.EXCLUDED:
+        return status.value, None
     value = row.get("value") if isinstance(row, Mapping) else None
     try:
         finite_value = (
