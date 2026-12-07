@@ -93,7 +93,7 @@ def test_gas_film_length_changes_mass_loss_prediction() -> None:
     assert 0.0 < long_length < short_length
 
 
-def test_existing_provider_call_default_matches_explicit_pipe_length() -> None:
+def test_existing_provider_call_default_matches_explicit_none() -> None:
     inputs = {
         "species": "Mg",
         "P_eq_pa": 1000.0,
@@ -107,8 +107,8 @@ def test_existing_provider_call_default_matches_explicit_pipe_length() -> None:
         "gas_resistance_enabled": True,
     }
     omitted = _series_resistance_evaporation_flux_kg_m2_s(**inputs)
-    explicit = _series_resistance_evaporation_flux_kg_m2_s(
-        **inputs, gas_film_length_m=0.12
+    explicit_none = _series_resistance_evaporation_flux_kg_m2_s(
+        **inputs, gas_film_length_m=None
     )
 
-    assert omitted.flux_kg_s_m2 == explicit.flux_kg_s_m2
+    assert omitted.flux_kg_s_m2 == explicit_none.flux_kg_s_m2
