@@ -2966,14 +2966,14 @@ class OverheadGasModel:
     def _surface_balance_term(
         *,
         conductance_mol_s_Pa: float,
-        escape_mol_s_Pa: float,
+        escape_mol_s_Pa: float | None,
         sink_Pa: float,
         equilibrium_Pa: float,
         equilibrium_ref_Pa: float,
         exponent: float,
         oxygen_partial_Pa: float,
         flow_mol_s: float,
-    ) -> dict[str, float]:
+    ) -> dict[str, float | None]:
         """Pack the closed-form operands from the evaluation that set ``q``.
 
         Duct and carrier both store these keys. The diagnostic identity
@@ -4113,9 +4113,11 @@ class OverheadGasModel:
         oxygen_partial_Pa: float,
         area_m2: float,
         reference_film_pressure_Pa: float,
-    ) -> tuple[dict[str, float], float, dict[str, dict[str, float]]]:
+    ) -> tuple[
+        dict[str, float], float, dict[str, dict[str, float | None]]
+    ]:
         flows: dict[str, float] = {}
-        terms: dict[str, dict[str, float]] = {}
+        terms: dict[str, dict[str, float | None]] = {}
         for record in records:
             species = str(record['species'])
             conductance = self._surface_species_conductance_mol_s_Pa(
@@ -4136,27 +4138,32 @@ class OverheadGasModel:
             # with C = S/P, which is q = K P_eq S / (S + K P) at p_sink=0.
             # Units: K and C are mol/(s·Pa), q is mol/s. Limits: S→∞
             # (C→∞) gives q→K P_eq, the film-limited Hertz-Knudsen rate
-            # with the gas film still inside K. S→0 gives q→0. K→0 or
-            # P_eq→0 also gives q→0. A non-positive denominator has no
-            # mole fraction, so q and C are both zero.
-            if (
-                conductance <= 0.0
-                or equilibrium_Pa <= 0.0
-                or denominator_mol_s <= 0.0
-            ):
-                flow = 0.0
-                escape = (
+            # with the gas film still inside K. At S=0,P>0, q→0. At
+            # S=P=0 the formula is 0/0 and its limit is path-dependent:
+            # choose q=0 for the no-carrier, closed-headspace boundary,
+            # consistent with S→0 at fixed P>0. The distinct P→0 limit
+            # with S>0 is q→K P_eq (open vacuum vent) and is handled
+            # below. C=S/P is undefined at S=P=0, so keep it unknown.
+            if total_pressure_Pa > 0.0:
+                escape: float | None = (
                     denominator_mol_s / total_pressure_Pa
-                    if total_pressure_Pa > 0.0 and denominator_mol_s > 0.0
+                    if denominator_mol_s > 0.0
                     else 0.0
                 )
+            elif denominator_mol_s > 0.0:
+                escape = math.inf
+            else:
+                escape = None
+            if conductance <= 0.0 or equilibrium_Pa <= 0.0:
+                flow = 0.0
+            elif denominator_mol_s <= 0.0:
+                flow = 0.0
             elif math.isinf(conductance):
                 raise OverheadConfigurationError(
                     'carrier balance has no finite flow at zero surface resistance'
                 )
             elif total_pressure_Pa <= 0.0:
                 flow = conductance * equilibrium_Pa
-                escape = math.inf
             else:
                 flow = (
                     conductance
@@ -4198,7 +4205,9 @@ class OverheadGasModel:
     ) -> dict[str, Any]:
         def _flows(
             denominator_mol_s: float,
-        ) -> tuple[dict[str, float], float, dict[str, dict[str, float]]]:
+        ) -> tuple[
+            dict[str, float], float, dict[str, dict[str, float | None]]
+        ]:
             return self._carrier_flows_at_denominator(
                 records,
                 denominator_mol_s=denominator_mol_s,

@@ -91,6 +91,50 @@ def _gas_train_sim(mass_kg=100.0):
     return sim
 
 
+def test_carrier_balance_zero_pressure_zero_flow_uses_closed_limit():
+    sim = _gas_train_sim()
+    record = {
+        "species": "Na",
+        "r_interface": 1.0,
+        "r_melt": 0.0,
+        "r_gas": 0.0,
+        "molar_mass_kg_mol": MOLAR_MASS["Na"] / 1000.0,
+        "p_eq_ref_Pa": 1.0,
+        "p_o2_exponent": 0.0,
+        "p_o2_ref_Pa": 1.0,
+        "nu_o2": 0.0,
+    }
+    solve_args = {
+        "records": [record],
+        "oxygen_partial_Pa": 0.0,
+        "area_m2": 1.0,
+        "reference_film_pressure_Pa": 1.0,
+    }
+
+    closed_flows, _, closed_terms = (
+        sim.overhead_model._carrier_flows_at_denominator(
+            denominator_mol_s=0.0,
+            total_pressure_Pa=0.0,
+            **solve_args,
+        )
+    )
+    assert closed_flows["Na"] == 0.0
+    assert closed_terms["Na"]["q_mol_s"] == 0.0
+    assert closed_terms["Na"]["C_mol_s_Pa"] is None
+
+    vacuum_flows, _, vacuum_terms = (
+        sim.overhead_model._carrier_flows_at_denominator(
+            denominator_mol_s=1.0,
+            total_pressure_Pa=0.0,
+            **solve_args,
+        )
+    )
+    assert vacuum_flows["Na"] == pytest.approx(
+        vacuum_terms["Na"]["K_mol_s_Pa"]
+    )
+    assert math.isinf(vacuum_terms["Na"]["C_mol_s_Pa"])
+
+
 def _sio_train_sim():
     backend = InternalAnalyticalBackend()
     backend.initialize({})
