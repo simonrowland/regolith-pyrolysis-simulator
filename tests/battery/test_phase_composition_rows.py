@@ -1206,7 +1206,7 @@ def test_mutation_dropping_converted_pressure_breaks_printed_point_pin(
         "sio2-mutated-unit-converted-pressure"
     )
     monkeypatch.setattr(
-        waypoints, "_printed_total_pressure_values_pa", lambda *_args: ()
+        waypoints, "_printed_total_pressure_evidence_pa", lambda *_args: ()
     )
 
     mutated = _phase_total_pressure_input(
@@ -1251,14 +1251,14 @@ def test_mutation_dropping_large_vacuum_bound_breaks_bound_pressure_pin(
     import simulator.battery.waypoints as waypoints
 
     experiment, bench, observation = _vacuum_upper_bound_phase_case()
-    original = waypoints._printed_total_pressure_values_pa
+    original = waypoints._printed_total_pressure_evidence_pa
     monkeypatch.setattr(
         waypoints,
-        "_printed_total_pressure_values_pa",
+        "_printed_total_pressure_evidence_pa",
         lambda *args: tuple(
-            value
-            for value in original(*args)
-            if value.kind is ValueKind.POINT
+            evidence
+            for evidence in original(*args)
+            if evidence[2].kind is ValueKind.POINT
         ),
     )
 
