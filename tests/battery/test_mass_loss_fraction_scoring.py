@@ -887,7 +887,7 @@ def test_richter_rep5_table1_inputs_migrate_to_sample_mass_and_area() -> None:
     assert Decimal(exposed_area) == Decimal("0.0000913")
 
 
-def test_richter_row_without_geometry_packet_uses_located_source_area(mass_loss_rows) -> None:
+def test_richter_row_without_geometry_packet_uses_located_sample_area(mass_loss_rows) -> None:
     richter, experiment, _markova, _markova_experiment, _r14, _r14_experiment = (
         mass_loss_rows
     )
@@ -904,8 +904,12 @@ def test_richter_row_without_geometry_packet_uses_located_source_area(mass_loss_
         experiment=missing_geometry,
     )
 
-    assert prediction.refusal_reason is RefusalReason.UNDERDETERMINED_APPARATUS
-    assert prediction.refusal_detail["reason"] == "preheat_bound_not_negligible"
+    assert prediction.refusal_reason is None
+    assert prediction.value is not None
+    assert not any(
+        "apparatus_unverified:exposed_area_m2" in notice.reason
+        for notice in prediction.notices
+    )
 
 
 def test_engine_without_residue_capability_refuses_with_engine_name(mass_loss_rows) -> None:
