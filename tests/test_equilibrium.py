@@ -588,13 +588,13 @@ def test_liquid_feo_domain_floor_fallback_and_unresolved_gate():
     host = _gate_host(fallback)
     floor_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
     at_floor = PyrolysisSimulator.liquid_feo_domain_at(host, floor_C + 273.15)
-    assert at_floor.below_liquidus is None
+    assert at_floor.below_liquidus is True
     assert at_floor.liquidus_T_C == floor_C
     assert at_floor.solidus_T_C == floor_C
     assert at_floor.source == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     assert fallback.source == "none:liquidus_unavailable"
     above = PyrolysisSimulator.liquid_feo_domain_at(host, floor_C + 273.15 + 0.1)
-    assert above.below_liquidus is None
+    assert above.below_liquidus is False
 
     missing = PyrolysisSimulator.liquid_feo_domain_at(
         _gate_host(None),
@@ -843,7 +843,7 @@ def test_load_batch_drops_a_retained_liquid_feo_curve():
     )
     assert isinstance(second, _MeltRedoxLiquidusFloorFallback)
     at_1300 = PyrolysisSimulator.liquid_feo_domain_at(sim, 1300.0 + 273.15)
-    assert at_1300.below_liquidus is None
+    assert at_1300.below_liquidus is False
     assert at_1300.source == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     assert at_1300.liquidus_T_C == float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
 

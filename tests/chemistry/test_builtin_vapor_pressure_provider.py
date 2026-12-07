@@ -2839,25 +2839,28 @@ def test_compiled_source_activity_floor_is_reported_without_changing_pressure(
     out_of_band_notice = out_of_band.diagnostic[
         "extrapolated_beyond_valid_range_K"
     ]["AlO"]
-    assert out_of_band_notice["reason"] == (
-        "oxide_vapor_pressure_out_of_validated_range"
-    )
-    assert tuple(out_of_band_notice["certified_band"]["temperature_K"]) == (
-        1400.0,
-        2273.15,
-    )
+    expected_out_of_band_notice = {
+        "temperature_K": out_of_band_temperature,
+        "valid_range_K": (1400.0, 2273.15),
+        "authority_level": "extrapolated",
+        "certified_band": {"temperature_K": (1400.0, 2273.15)},
+        "reason": "oxide_vapor_pressure_out_of_validated_range",
+    }
+    assert out_of_band_notice == expected_out_of_band_notice
     out_of_band_provenance = out_of_band.diagnostic[
         "vapor_pressure_numerator_provenance"
     ]["AlO"]
     floor_items = out_of_band_provenance["source_activity_floor_notice"]
-    assert isinstance(floor_items, list)
-    assert floor_items[0]["reason"] == (
-        vapor_pressure_module.COMPILED_SOURCE_ACTIVITY_FLOOR_REASON
-    )
+    threshold = vapor_pressure_module.COMPILED_SOURCE_ACTIVITY_FLOOR
+    expected_floor_items = [{
+        "authority_level": "extrapolated",
+        "reason": vapor_pressure_module.COMPILED_SOURCE_ACTIVITY_FLOOR_REASON,
+        "certified_band": {"source_activity": (threshold, 1.0)},
+        "source_activity_used": 1.0e-310,
+    }]
+    assert floor_items == expected_floor_items
     published_out = out_of_band_provenance["extrapolation_notice"]
-    assert isinstance(published_out, list)
-    assert out_of_band_notice in published_out
-    assert floor_items[0] in published_out
+    assert published_out == [expected_out_of_band_notice, *expected_floor_items]
 
     in_band_temperature = 1836.58
     activity["value"] = 1.0e-310

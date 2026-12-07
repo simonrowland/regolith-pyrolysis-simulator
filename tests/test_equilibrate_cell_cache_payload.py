@@ -195,6 +195,9 @@ def test_hot_cell_version_record_is_interned_once(tmp_path, monkeypatch) -> None
         wall_s=0.0, cpu_s=0.0, hostname="test",
         vapor_pressure_backend_status_reason=version,
     )
+    legacy = cell.to_engine_cache_value()
+    legacy[11][3] = "fallback"
+    legacy_hot, _ = engine_cache.pack_hot(legacy)
     for temperature in (1700.0, 1800.0):
         engine_cache.cached_engine_call(
             cell.engine,
@@ -213,6 +216,7 @@ def test_hot_cell_version_record_is_interned_once(tmp_path, monkeypatch) -> None
         )
     assert len(rows) == 2
     assert rows[0] == rows[1]
+    assert len(rows[0][0]) == len(legacy_hot) + 1
     assert set(restored) == {"_engine_cache_value", "law_disclosures"}
     assert restored["law_disclosures"] is None
     assert restored["_engine_cache_value"] == cell.to_engine_cache_value()

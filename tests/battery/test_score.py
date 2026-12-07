@@ -11372,7 +11372,7 @@ def test_battery_hero_deck_uses_solved_oxygen_balance_notice() -> None:
     assert redox["oxygen_source"] == "openimcc_oxygen_balance_condition_only"
     assert redox["oxygen_kind"] == "fo2_oxygen_balance_effusion_solved"
     assert float(redox["x_value"]).hex() == float(expected_delta_iw).hex()
-    assert Decimal(str(redox["fO2_Pa"])) == pO2_bar * Decimal(str(PA_PER_BAR))
+    assert Decimal(str(redox["fO2_Pa"])) == pO2_bar * Decimal("1e5")
     assert evolution["oxygen_mode"] == "solved"
     assert evolution["oxygen_source"] == redox["oxygen_source"]
     assert evolution["oxygen_kind"] == redox["oxygen_kind"]

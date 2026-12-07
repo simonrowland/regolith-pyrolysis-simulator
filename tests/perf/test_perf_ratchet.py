@@ -482,20 +482,6 @@ def test_perf_ratchet_guards_call_volume_and_cpu_cost() -> None:
     assert baseline["collapse_factor"] == pytest.approx(10.0)
     assert baseline["protocol"] == protocol_metadata()
     assert set(baseline["stages"]) == set(STAGE_NAMES)
-    unbaselined_stages = {
-        stage
-        for stage, values in baseline["stages"].items()
-        if values.get("status") == "needs_rebaseline"
-    }
-    assert unbaselined_stages <= {bench.OPTIMIZER_STAGE_NAME}
-    if bench.OPTIMIZER_STAGE_NAME in unbaselined_stages:
-        assert baseline["stages"][bench.OPTIMIZER_STAGE_NAME] == {
-            "status": "needs_rebaseline",
-            "reason": bench.OPTIMIZER_REBASELINE_REASON,
-        }
-    rated_stages = tuple(
-        stage for stage in STAGE_NAMES if stage not in unbaselined_stages
-    )
 
     current_machine = detect_machine_class()
     if current_machine != baseline["machine_class"]:
@@ -506,10 +492,12 @@ def test_perf_ratchet_guards_call_volume_and_cpu_cost() -> None:
         )
 
     bench.require_measurement_power_state()
-    measurements = measure_all(stage_names=rated_stages)
-    assert set(measurements) == set(rated_stages)
+    measurements = measure_all()
+    _assert_optimizer_stage_measurement(
+        measurements[bench.OPTIMIZER_STAGE_NAME]
+    )
 
-    for stage in rated_stages:
+    for stage in STAGE_NAMES:
         measured = measurements[stage]
         _assert_stage_ratchet_acceptance(stage, measured, baseline)
 

@@ -313,17 +313,10 @@ def test_merge_equal_severity_carriers_preserves_source_extrapolation_notices(
     assert merged.wall_deposit_sticking_authority["authoritative_for_resinter"] is False
     extra = merged.wall_deposit_sticking_authority["vapour_carrier_authority_by_species"]["Mg"]["extra"]
     published = extra["extrapolation_notice"]
-    assert isinstance(published, (list, tuple))
-    assert len(published) == len(expected)
-    assert all(
-        notice["reason"] == "outside source band"
-        and tuple(notice["valid_range_K"]) == (701.0, 1361.0)
-        and notice["authority_level"] == "extrapolated"
-        for notice in published
+    assert isinstance(published, list)
+    assert sorted(published, key=lambda item: item["temperature_K"]) == sorted(
+        expected, key=lambda item: item["temperature_K"],
     )
-    assert {notice["temperature_K"] for notice in published} == {
-        notice["temperature_K"] for notice in expected
-    }
     repeated, _ = merge_run_snapshot(merged, snapshots[1])
     repeated_extra = repeated.wall_deposit_sticking_authority["vapour_carrier_authority_by_species"]["Mg"]["extra"]
     assert list(repeated_extra["extrapolation_notice"]) == list(published)
