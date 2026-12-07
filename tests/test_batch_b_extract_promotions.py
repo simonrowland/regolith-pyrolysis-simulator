@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 
 from simulator.battery.migrate import wt_pct_to_mole_fraction
+from simulator.battery.records import INITIAL_CHARGE_ONLY_PROXY_FLAG
 from tests.battery.factories import migrate_one_extract
 from tools.validate_literature_extracts import validate_extract_document
 
@@ -289,7 +290,10 @@ def test_gaillard_2003_migrates_printed_activity_cells() -> None:
     assert run7_fe2o3.point_conditions["delta_NNO"].locator is not None
     run2_feo = _table4_row(table4_rows, "gaillard_2003_table4_run2_a_feo", "2/1")
     run3_feo = _table4_row(table4_rows, "gaillard_2003_table4_run3_a_feo", "3/1")
-    assert run2_feo.identity.composition.is_unknown
+    for observation in (run2_feo, run3_feo):
+        composition = observation.identity.composition
+        assert composition is not None and composition.is_value
+        assert composition.value.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
     assert run2_feo.point_conditions["H2O_EMPA"].state.value == Decimal("5.21")
     assert run2_feo.point_conditions["H2O_EMPA"].locator is not None
     assert run2_feo.point_conditions["printed_composition"].state.value[
@@ -297,7 +301,6 @@ def test_gaillard_2003_migrates_printed_activity_cells() -> None:
     ] == Decimal("8.84")
     assert run2_feo.point_conditions["printed_composition"].locator is not None
     # Sample 3/1 prints H2O_wt_pct 3.03 and analytical H2O EMPA 3.25.
-    assert run3_feo.identity.composition.is_unknown
     assert run3_feo.point_conditions["H2O_EMPA"].state.value == Decimal("3.25")
     located_water = Counter()
     for observation in table4_rows:
