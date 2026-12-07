@@ -506,7 +506,12 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
             temperature_K=float(tachibana_row.identity.temperature_K.value),
             observation=tachibana_row,
         )
-    assert row_refusal.value.reason == "residue_method_unsupported"
+    assert row_refusal.value.reason == "internal_analytical_invalid_composition"
+    assert "V2O5" in row_refusal.value.detail
+    assert row_refusal.value.provenance["method_assumption"].startswith(
+        "mass_loss_method_assumption: experiment.method is absent; "
+        "default=langmuir_free_evaporation"
+    )
     with pytest.raises(ResidueInventoryRefusal) as other_h2_refusal:
         predict_mass_loss_fraction(
             "internal-analytical",
@@ -514,15 +519,14 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
             temperature_K=float(tachibana_row.identity.temperature_K.value),
             observation=replace(tachibana_row, source_id="other-h2-work"),
         )
-    assert other_h2_refusal.value.reason == "residue_method_unsupported"
-    assert row_refusal.value.provenance == {
-        "duration_s": 28800.0,
-        "duration_source": duration_source,
-        "duration_locator": {
-            "published_page": 721,
-            "pdf_page_index": 8,
-            "table": "3",
-        },
+    assert other_h2_refusal.value.reason == "internal_analytical_invalid_composition"
+    assert "V2O5" in other_h2_refusal.value.detail
+    assert row_refusal.value.provenance["duration_s"] == 28800.0
+    assert row_refusal.value.provenance["duration_source"] == duration_source
+    assert row_refusal.value.provenance["duration_locator"] == {
+        "published_page": 721,
+        "pdf_page_index": 8,
+        "table": "3",
     }
 
     fraction_rows = {
@@ -552,7 +556,8 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
                 temperature_K=float(temperature.value),
                 observation=observation,
             )
-        assert refusal.value.reason == "residue_method_unsupported"
+        assert refusal.value.reason == "internal_analytical_invalid_composition"
+        assert "V2O5" in refusal.value.detail
 
     expected_composition = wt_pct_to_mole_fraction(
         {
