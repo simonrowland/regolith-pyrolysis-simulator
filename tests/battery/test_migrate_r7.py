@@ -1106,8 +1106,11 @@ def _b2131_formation_observation_serialization(tmp_path):
 
 
 def test_b2131_formation_gibbs_migration_serialization_is_pinned(tmp_path):
-    count, digest = _b2131_formation_observation_serialization(tmp_path)
-    pytest.fail(f"t2060_payload={count}:{digest}")
+    # Image-pinned formula headings add five formation-Gibbs observations.
+    assert _b2131_formation_observation_serialization(tmp_path) == (
+        950,
+        "fae960004820b2c1ff835189c4fb0f14ebfa6ab53780992f03452f0b073b4891",
+    )
 
 
 @pytest.mark.parametrize(
