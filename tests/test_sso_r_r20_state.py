@@ -1623,15 +1623,19 @@ def test_c3_na_cr_ti_source_term_scales_each_target_oxide() -> None:
 
 
 def test_c3_na_ferric_only_full_reduction_has_nonzero_source_term() -> None:
-    setpoints = _load_yaml("setpoints.yaml")
-    setpoints.setdefault("chemistry_kernel", {})["allow_fallback_vapor"] = True
-    setpoints["chemistry_kernel"]["allow_unmeasured_alpha_fallback"] = True
-    sim = _create_test_owned_simulator(
-        InternalAnalyticalBackend(),
-        setpoints,
-        _load_yaml("feedstocks.yaml"),
-        _load_yaml("vapor_pressures.yaml"),
+    sim = _make_custom_feedstock_sim(
+        {
+            "ferric_only": {
+                "label": "Ferric only",
+                "composition_wt_pct": {"Fe2O3": 100.0},
+            }
+        },
+        "ferric_only",
     )
+    ferric_mol = sim.atom_ledger.mol_by_account("process.cleaned_melt")[
+        "Fe2O3"
+    ]
+    assert ferric_mol > 0.0
     formula_mass_kg_per_mol = {
         species: resolve_species_formula(
             species, sim.species_formula_registry
@@ -1643,33 +1647,31 @@ def test_c3_na_ferric_only_full_reduction_has_nonzero_source_term() -> None:
         debits=(
             MaterialLot(
                 "process.cleaned_melt",
-                {"Fe2O3": formula_mass_kg_per_mol["Fe2O3"]},
+                {"Fe2O3": ferric_mol * formula_mass_kg_per_mol["Fe2O3"]},
             ),
             MaterialLot(
                 "process.reagent_inventory",
-                {"Na": 6.0 * formula_mass_kg_per_mol["Na"]},
+                {"Na": 6.0 * ferric_mol * formula_mass_kg_per_mol["Na"]},
             ),
         ),
         credits=(
             MaterialLot(
                 "process.cleaned_melt",
-                {"Na2O": 3.0 * formula_mass_kg_per_mol["Na2O"]},
+                {
+                    "Na2O": 3.0
+                    * ferric_mol
+                    * formula_mass_kg_per_mol["Na2O"]
+                },
             ),
             MaterialLot(
                 "process.metal_phase",
-                {"Fe": 2.0 * formula_mass_kg_per_mol["Fe"]},
+                {"Fe": 2.0 * ferric_mol * formula_mass_kg_per_mol["Fe"]},
             ),
         ),
     )
     sim.atom_ledger.load_external_mol(
-        "process.cleaned_melt",
-        {"Fe2O3": 1.0},
-        source="ferric-only reservoir source test",
-        material_origin="feedstock",
-    )
-    sim.atom_ledger.load_external_mol(
         "process.reagent_inventory",
-        {"Na": 7.0},
+        {"Na": 7.0 * ferric_mol},
         source="excess sodium reservoir source test",
         material_origin="reagent",
     )
@@ -1688,7 +1690,7 @@ def test_c3_na_ferric_only_full_reduction_has_nonzero_source_term() -> None:
     sim.atom_ledger.apply(transition)
     assert sim.atom_ledger.mol_by_account("process.reagent_inventory")[
         "Na"
-    ] == pytest.approx(1.0)
+    ] == pytest.approx(ferric_mol)
     assert sim.atom_ledger.mol_by_account("process.cleaned_melt").get(
         "Fe2O3", 0.0
     ) == pytest.approx(0.0)
@@ -1706,10 +1708,10 @@ def test_c3_na_ferric_only_full_reduction_has_nonzero_source_term() -> None:
 
     assert sim._redox_source_breakdown_diagnostic()[
         "terms_mol_o2_equiv_by_label"
-    ][label] == pytest.approx(-1.5)
+    ][label] / ferric_mol == pytest.approx(-1.5)
     assert sim.melt.oxygen_reservoir.redox_source_terms_mol_o2_equiv[
         label
-    ] == pytest.approx(-1.5)
+    ] / ferric_mol == pytest.approx(-1.5)
 
 
 def test_c3_na_hour_record_carries_ferric_suppression_notice() -> None:
