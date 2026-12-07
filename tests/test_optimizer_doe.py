@@ -5,6 +5,7 @@ from dataclasses import replace
 import hashlib
 import json
 import math
+import warnings
 
 import pytest
 
@@ -535,11 +536,15 @@ def test_missing_scipy_warns_and_selects_dependency_free_sampler(
         ModuleNotFoundError("No module named 'scipy'", name="scipy"),
     )
 
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        assert doe_module._scipy_sobol_available() is False
+    assert recorded == []
+
     with pytest.warns(
         RuntimeWarning,
-        match="SciPy is not installed; using the dependency-free-lhc sampler",
+        match="SciPy is not installed; selecting the dependency-free-lhc sampler",
     ):
-        assert doe_module._scipy_sobol_available() is False
         assert doe_module.active_sampler_name() == DEPENDENCY_FREE_LHC_SAMPLER
 
 
@@ -576,6 +581,49 @@ def test_scipy_import_broad_catch_mutation_is_detected(
         match="broken SciPy import was treated as an unavailable sampler",
     ):
         _assert_broken_scipy_import_propagates()
+
+
+def _assert_missing_scipy_submodule_propagates():
+    try:
+        doe_module._scipy_sobol_available()
+    except ModuleNotFoundError as exc:
+        assert exc.name == "scipy.stats"
+        return
+    raise AssertionError("missing SciPy submodule was treated as an unavailable sampler")
+
+
+def test_missing_scipy_submodule_propagates(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_scipy_import(
+        monkeypatch,
+        ModuleNotFoundError("No module named 'scipy.stats'", name="scipy.stats"),
+    )
+
+    _assert_missing_scipy_submodule_propagates()
+
+
+def test_scipy_submodule_broad_catch_mutation_is_detected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_scipy_import(
+        monkeypatch,
+        ModuleNotFoundError("No module named 'scipy.stats'", name="scipy.stats"),
+    )
+
+    def broad_module_not_found_mutant():
+        try:
+            from scipy.stats import qmc  # noqa: F401
+        except ModuleNotFoundError:
+            return False
+        return True
+
+    monkeypatch.setattr(
+        doe_module, "_scipy_sobol_available", broad_module_not_found_mutant
+    )
+    with pytest.raises(
+        AssertionError,
+        match="missing SciPy submodule was treated as an unavailable sampler",
+    ):
+        _assert_missing_scipy_submodule_propagates()
 
 
 def test_dependency_free_lhc_canonical_json_vector_is_pinned() -> None:
