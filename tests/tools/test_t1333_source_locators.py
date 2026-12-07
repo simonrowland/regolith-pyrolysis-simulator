@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, DecimalException
+from decimal import Decimal, DecimalException, InvalidOperation
 import os
 import re
 import subprocess
@@ -342,28 +342,30 @@ def test_locator_citation_requires_the_cited_anchor() -> None:
 
 def test_ma_table_cell_citation_uses_the_record_decimal_grammar(monkeypatch) -> None:
     locator, cited_text, printed_value = _ma_grouped_cell_citation()
-    assert _citation_matches(locator, cited_text, [printed_value]) is True
-
     expected_value = records._decimal_from_scalar(printed_value)
-    different_value = expected_value + Decimal(1)
-    with monkeypatch.context() as mutation:
-        mutation.setattr(
-            sys.modules[__name__],
-            "_cited_html_cell",
-            lambda *_args, **_kwargs: (
-                str(different_value), (), None, False, str(different_value)
-            ),
-        )
-        assert _citation_matches(locator, cited_text, [printed_value]) is False
+    assert _citation_matches(locator, cited_text, [expected_value]) is True
+    assert _citation_matches(locator, cited_text, ["1 694"]) is False
 
     with monkeypatch.context() as mutation:
-        mutation.setattr(
-            records,
-            "_decimal_from_scalar",
-            lambda value: Decimal(str(value)),
-        )
-        with pytest.raises(AssertionError):
-            assert _citation_matches(locator, cited_text, [expected_value]) is True
+        def reject_grouped_scalar(value):
+            if value == printed_value:
+                raise InvalidOperation("grouped scalar rejected by mutation probe")
+            return Decimal(str(value))
+
+        mutation.setattr(records, "_decimal_from_scalar", reject_grouped_scalar)
+        assert _citation_matches(locator, cited_text, [expected_value]) is False
+
+
+def test_table_string_cell_citation_requires_exact_addressed_cell() -> None:
+    cited_text = (
+        "<table><tr><td>S1</td><td>Liquid</td></tr>"
+        "<tr><td>S2</td><td>CaO</td></tr></table>"
+    )
+    locator = {"table": "2", "table_row": 1, "table_column": 1}
+    assert _citation_matches(locator, cited_text, ["S1"]) is True
+    assert _citation_matches(locator, cited_text, ["S1 sample"]) is False
+    wrong_address = {**locator, "table_row": 2, "table_column": 2}
+    assert _citation_matches(wrong_address, cited_text, ["S1"]) is False
 
 
 def test_extract_discovery_matches_migrator() -> None:
