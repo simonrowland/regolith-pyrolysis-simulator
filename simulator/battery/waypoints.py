@@ -2357,9 +2357,9 @@ def oxygen_condition(
     # extrapolation notice. The bound is method_class calculated, never printed:
     # pO2 [bar] <= P_total [Pa] / 100000 Pa/bar, so log10(fO2/bar) <= log10(...).
     # Sanity: P_total=1e-4 Pa=1e-9 bar gives log10(fO2/bar) <= -9.
-    # A qualifying total-pressure record must be the prediction-selected
-    # system pressure. A tighter identity ceiling may cap that same selected
-    # pressure; an unselected run or row record cannot create this route.
+    # A vacuum ceiling route requires a prediction-selected system pressure.
+    # A tighter identity pressure may cap that pressure; an unselected run or
+    # row record cannot create this route.
     vacuum_evidence = _is_vacuum_study(experiment, bench, observation)
     pressure_evidence = _printed_prediction_total_pressure_evidence_pa(
         observation.identity if observation is not None else None,
@@ -2385,10 +2385,7 @@ def oxygen_condition(
         if selected_evidence is not None:
             pressure_source, located_pressure, pressure = selected_evidence
             upper_pa = _printed_total_pressure_upper_bound_pa(pressure)
-            if (
-                upper_pa is not None
-                and 0 <= upper_pa <= _VACUUM_PRESSURE_THRESHOLD_PA
-            ):
+            if upper_pa is not None and upper_pa >= 0:
                 selected_pressure = (
                     pressure_source,
                     located_pressure,
@@ -2415,6 +2412,8 @@ def oxygen_condition(
                             identity_value,
                             identity_upper_pa,
                         )
+                if selected_pressure[3] > _VACUUM_PRESSURE_THRESHOLD_PA:
+                    selected_pressure = None
 
     if selected_pressure is not None:
         pressure_source, located_pressure, pressure, upper_pa = selected_pressure

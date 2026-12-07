@@ -182,7 +182,7 @@ def test_langmuir_method_and_subpascal_pressure_block_ambient_air() -> None:
         method=State.of(MethodToken.TABULATION),
         pressure_environment=replace(
             experiment.pressure_environment,
-            total_pressure_Pa=Located(State.unknown("not printed")),
+            total_pressure_Pa=F.located(Decimal("100000")),
         ),
     )
     low_pressure_observation = replace(
@@ -349,7 +349,7 @@ def test_mutation_ignoring_identity_pressure_fails_commanded_po2_cap(
         method=State.of(MethodToken.TABULATION),
         pressure_environment=replace(
             experiment.pressure_environment,
-            total_pressure_Pa=Located(State.unknown("not printed")),
+            total_pressure_Pa=F.located(Decimal("100000")),
         ),
     )
     total_pressure_pa = Decimal("1e-6")
@@ -566,7 +566,7 @@ def test_vacuum_ceiling_is_flagged_as_a_stated_default(quantity: Quantity) -> No
         method=State.of(MethodToken.TABULATION),
         pressure_environment=replace(
             experiment.pressure_environment,
-            total_pressure_Pa=Located(State.unknown("not printed")),
+            total_pressure_Pa=F.located(Decimal("100000")),
         ),
     )
     observation = replace(
@@ -858,7 +858,14 @@ def test_non_vacuum_activity_uses_stated_ambient_air_fO2() -> None:
 
 def test_vacuum_pressure_rung_precedes_ambient_air() -> None:
     experiment, bench, observation = _feo_case()
-    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    experiment = replace(
+        experiment,
+        method=State.of(MethodToken.TABULATION),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=F.located(Decimal("100000")),
+        ),
+    )
     observation = replace(
         observation,
         identity=replace(

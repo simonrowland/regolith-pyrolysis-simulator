@@ -289,23 +289,44 @@ def test_mutation_selecting_unselected_run_pressure_breaks_vacuum_ceiling_pin(
             assert oxygen_condition(experiment, bench, observation).selected is None
 
 
-def test_identity_pressure_caps_only_the_selected_vacuum_sample_pressure():
-    experiment, bench, observation = case(oxygen=False, pressure="1")
+def test_mutation_dropping_identity_pressure_breaks_selected_system_cap(monkeypatch):
+    from simulator.battery import waypoints
+
+    experiment, bench, observation = case(oxygen=False, pressure="100000")
     experiment = _as_langmuir(experiment)
     observation = replace(
         observation,
         identity=replace(
             observation.identity,
-            total_pressure_Pa=f.located(Value.point_of("0.5")),
+            total_pressure_Pa=State.of(Decimal("0.5")),
         ),
     )
 
-    selected = oxygen_condition(experiment, bench, observation).selected
+    def assert_identity_cap():
+        selected = oxygen_condition(experiment, bench, observation).selected
+        assert selected is not None
+        assert selected.route == "vacuum_total_pressure_upper_bound"
+        assert selected.inputs[0] == "observation.identity.total_pressure_Pa"
+        assert selected.value.point == pytest.approx(Decimal("-5.301029995663981"))
 
-    assert selected is not None
-    assert selected.route == "vacuum_total_pressure_upper_bound"
-    assert selected.inputs[0] == "observation.identity.total_pressure_Pa"
-    assert selected.value.point == pytest.approx(Decimal("-5.301029995663981"))
+    assert_identity_cap()
+    original = waypoints._printed_prediction_total_pressure_evidence_pa
+
+    def mutation_drops_identity(identity, row, run):
+        return tuple(
+            evidence
+            for evidence in original(identity, row, run)
+            if evidence[0] != "observation.identity.total_pressure_Pa"
+        )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            waypoints,
+            "_printed_prediction_total_pressure_evidence_pa",
+            mutation_drops_identity,
+        )
+        with pytest.raises(AssertionError):
+            assert_identity_cap()
 
 
 def test_approximate_printed_run_vacuum_stays_approximate():
