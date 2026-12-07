@@ -1014,18 +1014,11 @@ def _thermo_domain_extension_notice(
     error: Exception, evaluator_band: tuple[float, float]
 ) -> dict[str, Any]:
     reason = str(error)
-    match = re.search(r"outside domain \[([^,]+), ([^\]]+)\] K", reason)
-    certified_band = evaluator_band
-    if match is not None:
-        try:
-            certified_band = (float(match.group(1)), float(match.group(2)))
-        except ValueError:
-            pass
     return {
         "reason": reason,
         "authority_level": "extrapolated",
         "certified_band": {
-            "temperature_K": [float(certified_band[0]), float(certified_band[1])]
+            "temperature_K": [float(evaluator_band[0]), float(evaluator_band[1])]
         },
         "continuation": "reciprocal_T_tangent",
     }

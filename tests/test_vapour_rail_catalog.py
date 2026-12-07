@@ -4730,9 +4730,11 @@ def test_composite_constituent_domain_uses_flagged_continuation(species_id, temp
     assert notice["authority_level"] == "extrapolated"
     band = re.search(r"outside domain \[([^,]+), ([^\]]+)\] K", notice["reason"])
     assert band is not None
+    # The constituent fit interval explains the refusal. Certification stays
+    # on the compiled pressure evaluator's declared band (d-270).
     assert notice["certified_band"]["temperature_K"] == [
-        float(band.group(1)),
-        float(band.group(2)),
+        float(evaluator.valid_temperature_K[0]),
+        float(evaluator.valid_temperature_K[1]),
     ]
 
 
