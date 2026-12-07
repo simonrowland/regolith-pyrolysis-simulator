@@ -8548,9 +8548,14 @@ def test_unverified_kems_value_scores_flagged_without_printed_in_cell_pressures(
         "original_reason=incomplete printed species coverage; pressure sum is only a lower bound"
         in notice.reason
     )
-    assert "authority=extrapolated" in notice.reason
+    assert notice.reason.count("original_reason=") == 1
     pressure_limit = pressure_check.detail["pressure_limit_Pa"]
-    assert f"regime_limit={pressure_limit} Pa" in notice.reason
+    assert (
+        "; authority=extrapolated; default=engine-native input path on the unchanged row; "
+        "flag=regime_unverified: source claims molecular-flow Knudsen effusion; "
+        "regime_default=authors' molecular-flow Knudsen claim; "
+        f"regime_limit={pressure_limit} Pa"
+    ) in notice.reason
     assert notice.authority is Authority.EXTRAPOLATED
     assert notice.band == (
         f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
