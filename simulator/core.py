@@ -17324,6 +17324,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         capacity_overlay = {}
         cap_proofs = {}
         cap_proof_kwargs = {}
+        capacity_refusal_to_raise = None
         if evaporation_campaign:
             try:
                 inspect.getattr_static(equilibrium, 'vapor_pressures_Pa')
@@ -17339,6 +17340,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     CapacityCouplingRefusalError,
                     CapacityShadowRefusal,
                 )
+                from simulator.evaporation import EvaporationFluxRefusal
 
                 from simulator.thermal_train import FiniteCapacity
 
@@ -17353,9 +17355,51 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                             self, '_vapour_batch_hour_availability', None
                         )
                     )
-                    capacity_result = (
-                        self._compute_capacity_coupling_shadow(equilibrium)
+                    try:
+                        capacity_result = (
+                            self._compute_capacity_coupling_shadow(equilibrium)
+                        )
+                    except EvaporationFluxRefusal:
+                        # A failed capacity solve must not skip the live
+                        # path's closure publication. Resolve its state here
+                        # without dispatching or committing a second flux.
+                        self._resolve_evaporation_batch_flux_state(
+                            equilibrium,
+                            temperature_K=(
+                                float(self.melt.temperature_C)
+                                + CELSIUS_TO_KELVIN_OFFSET
+                            ),
+                        )
+                        raise
+                    capacity_availability_after = getattr(
+                        self, '_vapour_batch_hour_availability', None
                     )
+                    restarted_after = (
+                        set(
+                            capacity_availability_after.get(
+                                'restarted_unavailable_species', ()
+                            ) or ()
+                        )
+                        if isinstance(capacity_availability_after, Mapping)
+                        else set()
+                    )
+                    unavailable_after = (
+                        capacity_availability_after.get(
+                            'unavailable_by_species', {}
+                        )
+                        if isinstance(capacity_availability_after, Mapping)
+                        else {}
+                    )
+                    late_stoichiometry_unavailable = {
+                        str(species): str(reason)
+                        for species, reason in (
+                            unavailable_after.items()
+                            if isinstance(unavailable_after, Mapping)
+                            else ()
+                        )
+                        if str(species) in restarted_after
+                        and reason == 'missing_evaporation_stoichiometry'
+                    }
                     capacity_bound_notice = getattr(
                         self, '_last_capacity_solve_exclusion_notice', None
                     )
@@ -17377,22 +17421,119 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     } if isinstance(cap_forces, Mapping) else {}
                     if cap_proofs:
                         cap_proof_kwargs['cap_proven_zero_proofs'] = cap_proofs
+                    unsupported_capacity_refusal = (
+                        isinstance(capacity_result, CapacityShadowRefusal)
+                        and capacity_result.reason
+                        != _VAPOUR_BATCH_NO_DEBITING_PRESSURE_OUTCOME
+                    )
+                    if unsupported_capacity_refusal:
+                        capacity_refusal_to_raise = capacity_result
+                    supported_no_debit_refusal = (
+                        isinstance(capacity_result, CapacityShadowRefusal)
+                        and capacity_result.reason
+                        == _VAPOUR_BATCH_NO_DEBITING_PRESSURE_OUTCOME
+                    )
+                    if supported_no_debit_refusal and not late_stoichiometry_unavailable:
+                        pass
+                    elif (
+                        late_stoichiometry_unavailable
+                        and isinstance(capacity_availability_after, Mapping)
+                    ):
+                        previous = (
+                            capacity_availability_before
+                            if isinstance(capacity_availability_before, Mapping)
+                            else {}
+                        )
+                        live_availability = copy.deepcopy(
+                            capacity_availability_after
+                        )
+                        previous_unavailable = previous.get(
+                            'unavailable_by_species', {}
+                        )
+                        live_unavailable = {
+                            str(species): str(reason)
+                            for species, reason in (
+                                unavailable_after.items()
+                                if isinstance(unavailable_after, Mapping)
+                                else ()
+                            )
+                            if str(species) not in restarted_after
+                        }
+                        live_unavailable.update(
+                            late_stoichiometry_unavailable
+                        )
+                        live_availability['unavailable_by_species'] = {
+                            **(
+                                previous_unavailable
+                                if isinstance(previous_unavailable, Mapping)
+                                else {}
+                            ),
+                            **live_unavailable,
+                        }
+                        previous_restarted = set(
+                            previous.get('restarted_unavailable_species', ())
+                            or ()
+                        )
+                        live_availability['restarted_unavailable_species'] = (
+                            tuple(sorted(
+                                previous_restarted
+                                | set(late_stoichiometry_unavailable)
+                            ))
+                        )
+                        live_availability['late_unavailability_restart_used'] = (
+                            bool(
+                                previous.get('late_unavailability_restart_used')
+                                or late_stoichiometry_unavailable
+                            )
+                        )
+                        members = live_availability.get('member_species', ())
+                        if isinstance(members, (tuple, list, set, frozenset)):
+                            live_availability['admitted_member_species'] = tuple(
+                                sorted(
+                                    str(species)
+                                    for species in members
+                                    if str(species)
+                                    not in live_availability[
+                                        'unavailable_by_species'
+                                    ]
+                                )
+                            )
+                        live_availability['restarted_typed_refusals'] = (
+                            copy.deepcopy(
+                                previous.get('restarted_typed_refusals', {})
+                                or {}
+                            )
+                        )
+                        previous_eligibility = previous.get(
+                            'transport_eligibility_by_species', {}
+                        )
+                        live_eligibility = (
+                            dict(previous_eligibility)
+                            if isinstance(previous_eligibility, Mapping)
+                            else {}
+                        )
+                        capacity_eligibility = capacity_availability_after.get(
+                            'transport_eligibility_by_species', {}
+                        )
+                        if isinstance(capacity_eligibility, Mapping):
+                            live_eligibility.update({
+                                str(species): decision
+                                for species, decision in capacity_eligibility.items()
+                                if str(species) not in restarted_after
+                            })
+                        live_availability[
+                            'transport_eligibility_by_species'
+                        ] = live_eligibility
+                        self._vapour_batch_hour_availability = live_availability
+                    elif had_capacity_availability:
+                        self._vapour_batch_hour_availability = (
+                            capacity_availability_before
+                        )
+                    elif hasattr(self, '_vapour_batch_hour_availability'):
+                        del self._vapour_batch_hour_availability
                     if isinstance(capacity_result, CapacityShadowRefusal):
-                        if (
-                            capacity_result.reason
-                            != _VAPOUR_BATCH_NO_DEBITING_PRESSURE_OUTCOME
-                        ):
-                            raise CapacityCouplingRefusalError(capacity_result)
                         # Capacity needs a debiting pressure result, while
                         # the live calculation has its own continuation rules.
-                        if had_capacity_availability:
-                            self._vapour_batch_hour_availability = (
-                                capacity_availability_before
-                            )
-                        elif hasattr(
-                            self, '_vapour_batch_hour_availability'
-                        ):
-                            del self._vapour_batch_hour_availability
                         capacity_result = None
             if capacity_result is not None:
                 live_raw_flux = self._calculate_evaporation(
@@ -17451,6 +17592,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     equilibrium,
                     **cap_proof_kwargs,
                 )
+                if capacity_refusal_to_raise is not None:
+                    raise CapacityCouplingRefusalError(
+                        capacity_refusal_to_raise
+                    )
                 evap_flux = self._apply_analytic_evaporation_depletion(
                     evap_flux
                 )

@@ -3630,8 +3630,13 @@ class EvaporationMixin:
         langmuir_surface = None
         failed_root_diagnostic = None
         initial_closure_outcome = None
+        availability = _current_vapour_batch_hour_availability(self)
+        has_unavailability = (
+            isinstance(availability, Mapping)
+            and bool(availability.get('unavailable_by_species'))
+        )
         for _pass in range(max(1, len(active_species))):
-            if not active_species:
+            if not active_species and not has_unavailability:
                 break
             current_publication = {
                 species: pressure
