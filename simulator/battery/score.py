@@ -12161,15 +12161,14 @@ def _phase_total_pressure_input(
 
     from simulator.battery.waypoints import (
         _is_vacuum_study,
-        _preferred_printed_total_pressure_point_or_upper_bound_pa,
-        _printed_prediction_total_pressure_values_pa,
+        _prediction_pressure_selection,
     )
 
-    pressure_values = _printed_prediction_total_pressure_values_pa(
-        identity, observation, experiment
+    _, preferred_pressure, pressure_evidence = _prediction_pressure_selection(
+        identity, observation, experiment, bench
     )
-    preferred_pressure = (
-        _preferred_printed_total_pressure_point_or_upper_bound_pa(pressure_values)
+    pressure_values = tuple(
+        value for _source, _candidate, value in pressure_evidence
     )
     printed_point_pa = (
         preferred_pressure.point

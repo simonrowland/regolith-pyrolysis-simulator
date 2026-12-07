@@ -1892,6 +1892,40 @@ def _prediction_pressure_waypoint(
     return selected
 
 
+def _prediction_pressure_selection(
+    identity: object | None,
+    observation: Observation | None,
+    experiment: Experiment | None,
+    bench: Bench | None,
+) -> tuple[
+    Waypoint | None,
+    Value | None,
+    tuple[tuple[str, object, Value], ...],
+]:
+    """Share the prediction-selected system point with pressure consumers.
+
+    If prediction selection has a point, that is the engine pressure. When it
+    selects only a bound or no waypoint, retain the printed-point-before-bound
+    fallback used by phase pressure and the ambient-air fO2 rung.
+    """
+
+    selected = None
+    if experiment is not None and bench is not None:
+        selected = _prediction_pressure_waypoint(
+            pressure_boundary(experiment, bench, observation), experiment.method
+        )
+    evidence = _printed_prediction_total_pressure_evidence_pa(
+        identity, observation, experiment
+    )
+    values = tuple(value for _source, _candidate, value in evidence)
+    pressure = (
+        selected.value
+        if selected is not None and selected.value.kind is ValueKind.POINT
+        else _preferred_printed_total_pressure_point_or_upper_bound_pa(values)
+    )
+    return selected, pressure, evidence
+
+
 def effective_escape_area(experiment: Experiment, bench: Bench) -> WaypointResult:
     del experiment
     routes: list[Waypoint] = []
@@ -2363,13 +2397,11 @@ def oxygen_condition(
     # A vacuum ceiling route comes only from the prediction-selected system
     # pressure, so the engine and Dalton ceiling name the same record.
     vacuum_evidence = _is_vacuum_study(experiment, bench, observation)
-    pressure_evidence = _printed_prediction_total_pressure_evidence_pa(
+    prediction_pressure, _, pressure_evidence = _prediction_pressure_selection(
         observation.identity if observation is not None else None,
         observation,
         experiment,
-    )
-    prediction_pressure = _prediction_pressure_waypoint(
-        pressure_boundary(experiment, bench, observation), experiment.method
+        bench,
     )
     selected_pressure = None
     if vacuum_evidence and prediction_pressure is not None:

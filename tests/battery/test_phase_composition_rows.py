@@ -890,6 +890,29 @@ def _vacuum_upper_bound_phase_case():
     return experiment, bench, observation
 
 
+def _vacuum_phase_system_pressure_case(
+    identity_pressure_pa: Decimal,
+    system_pressure_pa: Decimal,
+    *,
+    fO2_pa: Decimal | None = None,
+):
+    experiment, bench, observation = _vacuum_text_phase_case()
+    identity = replace(
+        observation.identity,
+        total_pressure_Pa=State.of(identity_pressure_pa),
+        fO2_Pa=None if fO2_pa is None else State.of(fO2_pa),
+    )
+    observation = replace(
+        observation,
+        identity=identity,
+        point_conditions={
+            **(observation.point_conditions or {}),
+            "total_pressure_Pa": F.located(system_pressure_pa),
+        },
+    )
+    return experiment, bench, observation
+
+
 def _dex(candidate: Decimal, reference: Decimal) -> Decimal:
     produced = compute_metric(MetricOperation.DEX, candidate, reference)
     assert produced is not None
@@ -1243,6 +1266,105 @@ def test_vacuum_upper_bound_above_one_pa_is_the_flagged_engine_pressure() -> Non
     assert "printed vacuum total-pressure upper bound=100 Pa" in notice.reason
     assert "default=printed vacuum total-pressure upper bound=100 Pa=0.001 bar" in notice.reason
     assert notice.authority is Authority.EXTRAPOLATED
+
+
+@pytest.mark.parametrize(
+    ("identity_pressure_pa", "system_pressure_pa", "fO2_pa"),
+    (
+        ("5e-5", "1e-4", None),
+        ("0.5", "100000", "5e-6"),
+    ),
+)
+def test_phase_pressure_uses_prediction_selected_point_and_caps_commanded_po2(
+    identity_pressure_pa: str,
+    system_pressure_pa: str,
+    fO2_pa: str | None,
+) -> None:
+    from simulator.battery.fo2_ladder import resolve_row_fo2
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    identity_pressure = Decimal(identity_pressure_pa)
+    system_pressure = Decimal(system_pressure_pa)
+    experiment, bench, observation = _vacuum_phase_system_pressure_case(
+        identity_pressure,
+        system_pressure,
+        fO2_pa=None if fO2_pa is None else Decimal(fO2_pa),
+    )
+
+    phase_pressure = _phase_total_pressure_input(
+        observation.identity,
+        observation,
+        experiment,
+        bench,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+    resolved_fo2 = resolve_row_fo2(
+        experiment,
+        bench,
+        observation,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+
+    assert phase_pressure is not None
+    assert phase_pressure[0] * BAR_PA_DECIMAL == system_pressure
+    assert phase_pressure[1].total_pressure_Pa is not None
+    assert phase_pressure[1].total_pressure_Pa.value == system_pressure
+    assert resolved_fo2 is not None
+    commanded_po2_bar = (
+        Decimal(str(resolved_fo2.po2_bar))
+        if resolved_fo2.po2_bar is not None
+        else Decimal(str(math.pow(10.0, resolved_fo2.log10_fO2_bar)))
+    )
+    assert commanded_po2_bar * BAR_PA_DECIMAL <= phase_pressure[0] * BAR_PA_DECIMAL
+
+
+@pytest.mark.parametrize(
+    ("identity_pressure_pa", "system_pressure_pa", "fO2_pa"),
+    (
+        ("5e-5", "1e-4", None),
+        ("0.5", "100000", "5e-6"),
+    ),
+)
+def test_mutation_identity_first_pressure_breaks_phase_pressure_pin(
+    monkeypatch: pytest.MonkeyPatch,
+    identity_pressure_pa: str,
+    system_pressure_pa: str,
+    fO2_pa: str | None,
+) -> None:
+    import simulator.battery.waypoints as waypoints
+    from simulator.battery.waypoints import Waypoint, WaypointAuthority
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    identity_pressure = Decimal(identity_pressure_pa)
+    system_pressure = Decimal(system_pressure_pa)
+    experiment, bench, observation = _vacuum_phase_system_pressure_case(
+        identity_pressure,
+        system_pressure,
+        fO2_pa=None if fO2_pa is None else Decimal(fO2_pa),
+    )
+
+    def identity_first(_boundary, _method):
+        return Waypoint(
+            "pressure_boundary",
+            Value.point_of(identity_pressure),
+            "identity_total_pressure_Pa",
+            WaypointAuthority.PRINTED,
+            ("observation.identity.total_pressure_Pa",),
+        )
+
+    monkeypatch.setattr(waypoints, "_prediction_pressure_waypoint", identity_first)
+    mutated = _phase_total_pressure_input(
+        observation.identity,
+        observation,
+        experiment,
+        bench,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+
+    assert mutated is not None
+    assert mutated[0] * BAR_PA_DECIMAL == identity_pressure
+    with pytest.raises(AssertionError):
+        assert mutated[0] * BAR_PA_DECIMAL == system_pressure
 
 
 def test_mutation_dropping_large_vacuum_bound_breaks_bound_pressure_pin(

@@ -479,15 +479,8 @@ def resolve_row_fo2(
         if not _waypoints._is_vacuum_study(
             experiment, bench, observation, oxygen=oxygen
         ):
-            pressure_values = (
-                _waypoints._printed_prediction_total_pressure_values_pa(
-                    identity, observation, experiment
-                )
-            )
-            selected_pressure = (
-                _waypoints._preferred_printed_total_pressure_point_or_upper_bound_pa(
-                    pressure_values
-                )
+            _, selected_pressure, _ = _waypoints._prediction_pressure_selection(
+                identity, observation, experiment, bench
             )
             total_pressure_pa = (
                 None

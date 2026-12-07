@@ -162,6 +162,24 @@ def _feo_case(**kwargs):
     )
 
 
+def _ambient_pressure_pair_case():
+    experiment, bench, observation = _feo_case()
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    identity = replace(
+        observation.identity,
+        total_pressure_Pa=State.of(Decimal("100000")),
+    )
+    observation = replace(
+        observation,
+        identity=identity,
+        point_conditions={
+            **(observation.point_conditions or {}),
+            "total_pressure_Pa": F.located(Decimal("10000")),
+        },
+    )
+    return experiment, bench, observation
+
+
 def test_langmuir_method_and_subpascal_pressure_block_ambient_air() -> None:
     experiment, bench, observation = _feo_case()
     langmuir_experiment = replace(
@@ -456,6 +474,70 @@ def test_ambient_air_uses_dalton_scaled_printed_total_pressure() -> None:
     po2_pa = Decimal(str(resolved.po2_bar)) * BAR_PA_DECIMAL
     assert po2_pa / total_pressure_pa == oxygen_fraction
     assert po2_pa <= total_pressure_pa
+
+
+def test_ambient_air_uses_prediction_selected_system_pressure() -> None:
+    import simulator.battery.waypoints as waypoints
+    from simulator.battery.oxygen_identity import _atmosphere_kind
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    experiment, bench, observation = _ambient_pressure_pair_case()
+    assert not is_vacuum_study(experiment, bench, observation)
+    selected = waypoints._prediction_pressure_waypoint(
+        waypoints.pressure_boundary(experiment, bench, observation),
+        experiment.method,
+    )
+    assert selected is not None
+    assert selected.value.point == Decimal("10000")
+
+    resolved = resolve_row_fo2(
+        experiment, bench, observation, quantity=Quantity.ACTIVITY
+    )
+    assert resolved is not None
+    assert resolved.route == "ambient_air_default"
+    assert resolved.po2_bar is not None
+    atmosphere = _atmosphere_kind("air at 1 atm")
+    assert atmosphere is not None
+    _name, oxygen_fraction, _pressure_bar = atmosphere
+    commanded_po2_pa = Decimal(str(resolved.po2_bar)) * BAR_PA_DECIMAL
+    assert commanded_po2_pa == oxygen_fraction * Decimal("10000")
+    assert commanded_po2_pa <= selected.value.point
+
+
+def test_mutation_identity_first_pressure_breaks_ambient_system_pressure_pin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.waypoints as waypoints
+    from simulator.battery.oxygen_identity import _atmosphere_kind
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    experiment, bench, observation = _ambient_pressure_pair_case()
+    identity_pressure = observation.identity.total_pressure_Pa.value
+
+    def identity_first(_boundary, _method):
+        return Waypoint(
+            "pressure_boundary",
+            Value.point_of(identity_pressure),
+            "identity_total_pressure_Pa",
+            WaypointAuthority.PRINTED,
+            ("observation.identity.total_pressure_Pa",),
+        )
+
+    monkeypatch.setattr(waypoints, "_prediction_pressure_waypoint", identity_first)
+    resolved = resolve_row_fo2(
+        experiment, bench, observation, quantity=Quantity.ACTIVITY
+    )
+
+    assert resolved is not None
+    assert resolved.route == "ambient_air_default"
+    assert resolved.po2_bar is not None
+    atmosphere = _atmosphere_kind("air at 1 atm")
+    assert atmosphere is not None
+    _name, oxygen_fraction, _pressure_bar = atmosphere
+    mutated_po2_pa = Decimal(str(resolved.po2_bar)) * BAR_PA_DECIMAL
+    assert mutated_po2_pa == oxygen_fraction * identity_pressure
+    with pytest.raises(AssertionError):
+        assert mutated_po2_pa <= Decimal("10000")
 
 
 def test_phase_total_pressure_prefers_printed_point_to_row_upper_bound() -> None:
