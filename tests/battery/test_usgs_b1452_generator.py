@@ -870,10 +870,11 @@ def test_b1452_anorthite_glass_uses_the_glass_phase_and_cannot_bind_anorthite() 
     for observation in observations:
         assert observation.identity.species.phase.value is Phase.GLASS
         assert observation.identity.species.polymorph.is_not_applicable
-        assert _resolve_symbol(Engine.THERMOENGINE, observation.identity) == (
-            None,
-            "pure-phase-is-crystal-only",
-        )
+        decision = _resolve_symbol(Engine.THERMOENGINE, observation.identity)
+        assert decision.phase is Phase.GLASS
+        assert decision.defaulted is False
+        assert decision.symbol is None
+        assert decision.reason == "pure-phase-is-crystal-only"
 
 
 def test_b1452_nepheline_segment_below_printed_transition_keeps_nepheline_binding() -> None:
