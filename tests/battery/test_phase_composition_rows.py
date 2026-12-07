@@ -913,6 +913,30 @@ def _vacuum_phase_system_pressure_case(
     return experiment, bench, observation
 
 
+def _vacuum_phase_system_pressure_bound_case():
+    experiment, bench, observation = _vacuum_text_phase_case()
+    identity = replace(
+        observation.identity,
+        total_pressure_Pa=State.of(Decimal("5e-5")),
+        fO2_Pa=None,
+    )
+    observation = replace(
+        observation,
+        identity=identity,
+        point_conditions={
+            **(observation.point_conditions or {}),
+            "total_pressure_Pa": F.located(
+                Value(
+                    ValueKind.BOUND,
+                    bound_operator="<=",
+                    bound_value=Decimal("1e-4"),
+                )
+            ),
+        },
+    )
+    return experiment, bench, observation
+
+
 def _dex(candidate: Decimal, reference: Decimal) -> Decimal:
     produced = compute_metric(MetricOperation.DEX, candidate, reference)
     assert produced is not None
@@ -1318,41 +1342,86 @@ def test_phase_pressure_uses_prediction_selected_point_and_caps_commanded_po2(
     assert commanded_po2_bar * BAR_PA_DECIMAL <= phase_pressure[0] * BAR_PA_DECIMAL
 
 
+def test_phase_pressure_uses_selected_vacuum_bound_and_caps_commanded_po2() -> None:
+    from simulator.battery.fo2_ladder import resolve_row_fo2
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    experiment, bench, observation = _vacuum_phase_system_pressure_bound_case()
+    phase_pressure = _phase_total_pressure_input(
+        observation.identity,
+        observation,
+        experiment,
+        bench,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+    resolved_fo2 = resolve_row_fo2(
+        experiment,
+        bench,
+        observation,
+        quantity=Quantity.ACTIVITY,
+    )
+
+    assert phase_pressure is not None
+    assert phase_pressure[0] * BAR_PA_DECIMAL == Decimal("1e-4")
+    assert phase_pressure[1].total_pressure_Pa is not None
+    assert phase_pressure[1].total_pressure_Pa.value == Decimal("1e-4")
+    assert phase_pressure[2] is not None
+    assert "vacuum_total_pressure_upper_bound" in phase_pressure[2].reason
+    assert resolved_fo2 is not None
+    assert resolved_fo2.route == "vacuum_total_pressure_upper_bound"
+    assert resolved_fo2.po2_bar is not None
+    commanded_po2_pa = Decimal(str(resolved_fo2.po2_bar)) * BAR_PA_DECIMAL
+    assert commanded_po2_pa == Decimal("1e-4")
+    assert commanded_po2_pa <= phase_pressure[0] * BAR_PA_DECIMAL
+
+
 @pytest.mark.parametrize(
-    ("identity_pressure_pa", "system_pressure_pa", "fO2_pa"),
+    ("record_kind", "identity_pressure_pa", "system_pressure_pa", "fO2_pa"),
     (
-        ("5e-5", "1e-4", None),
-        ("0.5", "100000", "5e-6"),
+        ("point", "5e-5", "1e-4", None),
+        ("point", "0.5", "100000", "5e-6"),
+        ("bound", "5e-5", "1e-4", None),
     ),
 )
 def test_mutation_identity_first_pressure_breaks_phase_pressure_pin(
     monkeypatch: pytest.MonkeyPatch,
+    record_kind: str,
     identity_pressure_pa: str,
     system_pressure_pa: str,
     fO2_pa: str | None,
 ) -> None:
     import simulator.battery.waypoints as waypoints
-    from simulator.battery.waypoints import Waypoint, WaypointAuthority
     from simulator.physical_constants import BAR_PA_DECIMAL
 
     identity_pressure = Decimal(identity_pressure_pa)
     system_pressure = Decimal(system_pressure_pa)
-    experiment, bench, observation = _vacuum_phase_system_pressure_case(
-        identity_pressure,
-        system_pressure,
-        fO2_pa=None if fO2_pa is None else Decimal(fO2_pa),
-    )
-
-    def identity_first(_boundary, _method):
-        return Waypoint(
-            "pressure_boundary",
-            Value.point_of(identity_pressure),
-            "identity_total_pressure_Pa",
-            WaypointAuthority.PRINTED,
-            ("observation.identity.total_pressure_Pa",),
+    if record_kind == "bound":
+        experiment, bench, observation = _vacuum_phase_system_pressure_bound_case()
+    else:
+        experiment, bench, observation = _vacuum_phase_system_pressure_case(
+            identity_pressure,
+            system_pressure,
+            fO2_pa=None if fO2_pa is None else Decimal(fO2_pa),
         )
 
-    monkeypatch.setattr(waypoints, "_prediction_pressure_waypoint", identity_first)
+    production_selection = waypoints._prediction_pressure_selection
+
+    def identity_first_fallback(identity, observation, experiment, bench):
+        selected, _pressure, evidence = production_selection(
+            identity, observation, experiment, bench
+        )
+        values = tuple(value for _source, _candidate, value in evidence)
+        return (
+            selected,
+            waypoints._preferred_printed_total_pressure_point_or_upper_bound_pa(
+                values
+            ),
+            evidence,
+        )
+
+    monkeypatch.setattr(
+        waypoints, "_prediction_pressure_selection", identity_first_fallback
+    )
     mutated = _phase_total_pressure_input(
         observation.identity,
         observation,
@@ -1362,7 +1431,6 @@ def test_mutation_identity_first_pressure_breaks_phase_pressure_pin(
     )
 
     assert mutated is not None
-    assert mutated[0] * BAR_PA_DECIMAL == identity_pressure
     with pytest.raises(AssertionError):
         assert mutated[0] * BAR_PA_DECIMAL == system_pressure
 

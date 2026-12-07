@@ -416,21 +416,6 @@ def _printed_prediction_total_pressure_evidence_pa(
     return values
 
 
-def _printed_prediction_total_pressure_values_pa(
-    identity: object | None,
-    observation: Observation | None,
-    experiment: Experiment | None,
-) -> tuple[Value, ...]:
-    """Return printed total-pressure evidence admissible for a prediction."""
-
-    return tuple(
-        value
-        for _source, _candidate, value in _printed_prediction_total_pressure_evidence_pa(
-            identity, observation, experiment
-        )
-    )
-
-
 def _preferred_printed_total_pressure_point_or_upper_bound_pa(
     values: tuple[Value, ...],
 ) -> Value | None:
@@ -467,6 +452,36 @@ def _printed_total_pressure_upper_bound_pa(pressure: Value | None) -> Decimal | 
     ):
         return pressure.bound_value
     return None
+
+
+def _selected_vacuum_pressure_ceiling(
+    selected: Waypoint | None,
+    evidence: tuple[tuple[str, object, Value], ...],
+) -> tuple[str, object, Value, Decimal] | None:
+    """Find a selected pressure record that meets the vacuum-ceiling rule."""
+
+    if selected is None or not selected.inputs:
+        return None
+    selected_source = selected.inputs[0]
+    selected_evidence = next(
+        (
+            (source, candidate, pressure)
+            for source, candidate, pressure in evidence
+            if source == selected_source
+        ),
+        None,
+    )
+    if selected_evidence is None:
+        return None
+    source, candidate, pressure = selected_evidence
+    upper_pa = _printed_total_pressure_upper_bound_pa(pressure)
+    if (
+        upper_pa is None
+        or upper_pa < 0
+        or upper_pa > _VACUUM_PRESSURE_THRESHOLD_PA
+    ):
+        return None
+    return source, candidate, pressure, upper_pa
 
 
 def _has_unnegated_vacuum_text(
@@ -1902,11 +1917,11 @@ def _prediction_pressure_selection(
     Value | None,
     tuple[tuple[str, object, Value], ...],
 ]:
-    """Share the prediction-selected system point with pressure consumers.
+    """Share the selected system pressure with phase and oxygen consumers.
 
-    If prediction selection has a point, that is the engine pressure. When it
-    selects only a bound or no waypoint, retain the printed-point-before-bound
-    fallback used by phase pressure and the ambient-air fO2 rung.
+    A selected point is the engine pressure. For a selected vacuum ceiling,
+    use at least its bound unless a printed point is above it; otherwise retain
+    the printed-point-before-bound fallback.
     """
 
     selected = None
@@ -1918,11 +1933,36 @@ def _prediction_pressure_selection(
         identity, observation, experiment
     )
     values = tuple(value for _source, _candidate, value in evidence)
-    pressure = (
-        selected.value
-        if selected is not None and selected.value.kind is ValueKind.POINT
-        else _preferred_printed_total_pressure_point_or_upper_bound_pa(values)
-    )
+    if selected is not None and selected.value.kind is ValueKind.POINT:
+        pressure = selected.value
+    else:
+        preferred = _preferred_printed_total_pressure_point_or_upper_bound_pa(values)
+        selected_ceiling = (
+            _selected_vacuum_pressure_ceiling(selected, evidence)
+            if (
+                selected is not None
+                and selected.value.kind is ValueKind.BOUND
+                and _is_vacuum_study(experiment, bench, observation)
+            )
+            else None
+        )
+        if selected_ceiling is None:
+            pressure = preferred
+        else:
+            selected_bound_pa = selected_ceiling[3]
+            preferred_point_pa = (
+                nominal_pressure_pa(preferred)
+                if preferred is not None and preferred.kind is ValueKind.POINT
+                else None
+            )
+            if preferred_point_pa is not None and preferred_point_pa > selected_bound_pa:
+                pressure = preferred
+            else:
+                # Dalton requires pO2 <= P_total. With only an admitted upper
+                # bound, the ceiling can equal that bound, so the phase total
+                # must be at least it. Sanity: a <=1e-4 Pa ceiling commands
+                # pO2=1e-4 Pa; an unselected 5e-5 Pa identity point cannot cap it.
+                pressure = selected.value
     return selected, pressure, evidence
 
 
@@ -2403,32 +2443,11 @@ def oxygen_condition(
         experiment,
         bench,
     )
-    selected_pressure = None
-    if vacuum_evidence and prediction_pressure is not None:
-        selected_source = (
-            prediction_pressure.inputs[0] if prediction_pressure.inputs else None
-        )
-        selected_evidence = next(
-            (
-                (source, candidate, pressure)
-                for source, candidate, pressure in pressure_evidence
-                if source == selected_source
-            ),
-            None,
-        )
-        if selected_evidence is not None:
-            pressure_source, located_pressure, pressure = selected_evidence
-            upper_pa = _printed_total_pressure_upper_bound_pa(pressure)
-            if (
-                upper_pa is not None
-                and 0 <= upper_pa <= _VACUUM_PRESSURE_THRESHOLD_PA
-            ):
-                selected_pressure = (
-                    pressure_source,
-                    located_pressure,
-                    pressure,
-                    upper_pa,
-                )
+    selected_pressure = (
+        _selected_vacuum_pressure_ceiling(prediction_pressure, pressure_evidence)
+        if vacuum_evidence
+        else None
+    )
 
     if selected_pressure is not None:
         pressure_source, located_pressure, pressure, upper_pa = selected_pressure

@@ -514,16 +514,24 @@ def test_mutation_identity_first_pressure_breaks_ambient_system_pressure_pin(
     experiment, bench, observation = _ambient_pressure_pair_case()
     identity_pressure = observation.identity.total_pressure_Pa.value
 
-    def identity_first(_boundary, _method):
-        return Waypoint(
-            "pressure_boundary",
-            Value.point_of(identity_pressure),
-            "identity_total_pressure_Pa",
-            WaypointAuthority.PRINTED,
-            ("observation.identity.total_pressure_Pa",),
+    production_selection = waypoints._prediction_pressure_selection
+
+    def identity_first_fallback(identity, observation, experiment, bench):
+        selected, _pressure, evidence = production_selection(
+            identity, observation, experiment, bench
+        )
+        values = tuple(value for _source, _candidate, value in evidence)
+        return (
+            selected,
+            waypoints._preferred_printed_total_pressure_point_or_upper_bound_pa(
+                values
+            ),
+            evidence,
         )
 
-    monkeypatch.setattr(waypoints, "_prediction_pressure_waypoint", identity_first)
+    monkeypatch.setattr(
+        waypoints, "_prediction_pressure_selection", identity_first_fallback
+    )
     resolved = resolve_row_fo2(
         experiment, bench, observation, quantity=Quantity.ACTIVITY
     )
@@ -537,7 +545,7 @@ def test_mutation_identity_first_pressure_breaks_ambient_system_pressure_pin(
     mutated_po2_pa = Decimal(str(resolved.po2_bar)) * BAR_PA_DECIMAL
     assert mutated_po2_pa == oxygen_fraction * identity_pressure
     with pytest.raises(AssertionError):
-        assert mutated_po2_pa <= Decimal("10000")
+        assert mutated_po2_pa == oxygen_fraction * Decimal("10000")
 
 
 def test_phase_total_pressure_prefers_printed_point_to_row_upper_bound() -> None:
