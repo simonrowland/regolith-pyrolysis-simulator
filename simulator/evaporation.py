@@ -1639,12 +1639,52 @@ def _append_vapour_batch_unresolved_notice(
         notices.append(notice)
 
 
+def _zero_channel_is_valid(
+    species: str,
+    flux_overlay: Mapping[str, Any],
+    headspace_partials_Pa: Mapping[str, float] | None,
+) -> bool:
+    forces = flux_overlay.get('net_driving_force_by_species', {})
+    if isinstance(forces, Mapping) and str(species) in forces:
+        proof = forces.get(str(species))
+        if not isinstance(proof, Mapping) or not isinstance(
+            headspace_partials_Pa, Mapping
+        ):
+            return False
+        if proof.get('driving_force_sign') != 'non_positive':
+            return False
+        try:
+            drive = float(proof.get('driving_force_Pa'))
+            proof_partial = float(
+                proof.get('headspace_partial_pressure_Pa')
+            )
+            current_partial = float(
+                headspace_partials_Pa.get(str(species), math.nan)
+            )
+        except (TypeError, ValueError, OverflowError):
+            return False
+        return (
+            math.isfinite(drive)
+            and drive <= 0.0
+            and math.isfinite(proof_partial)
+            and math.isfinite(current_partial)
+            and current_partial >= 0.0
+            and proof_partial == current_partial
+        )
+    sources = flux_overlay.get('selected_pressure_source_by_species', {})
+    return (
+        isinstance(sources, Mapping)
+        and sources.get(str(species)) == 'zero_by_physics'
+    )
+
+
 def _provider_resolved_flux_species(
     diagnostic: Mapping[str, Any],
     flux_overlay: Mapping[str, Any] | None = None,
     *,
     provider_status: Any,
     projected_supply_kg_hr: Mapping[str, Any] | None = None,
+    headspace_partials_Pa: Mapping[str, float] | None = None,
 ) -> frozenset[str]:
     """Return ok-response rates and independent selector zero proofs."""
     supply = (
@@ -1673,6 +1713,11 @@ def _provider_resolved_flux_species(
             for species, state in channel_states.items()
             if state == 'zero_by_physics'
             and str(species) not in unavailable_species
+            and _zero_channel_is_valid(
+                str(species),
+                flux_overlay or {},
+                headspace_partials_Pa,
+            )
         )
     return frozenset(resolved)
 
@@ -2043,6 +2088,7 @@ def _capacity_provider_trial_decision(
     fe_residual_kg_hr: float | None,
     cleaned_melt_kg: Mapping[str, float],
     available_o2_kg: float,
+    headspace_partials_Pa: Mapping[str, float] | None = None,
     provider_warnings: Iterable[str] = (),
 ) -> _CapacityProviderTrialDecision:
     """Own post-dispatch availability, resolved evidence, bound, and refusal."""
@@ -2066,6 +2112,7 @@ def _capacity_provider_trial_decision(
         overlay,
         provider_status=status,
         projected_supply_kg_hr=supply_rates,
+        headspace_partials_Pa=headspace_partials_Pa,
     )
     unavailable = _record_unavailable_provider_flux_channels(
         host,
@@ -2109,6 +2156,7 @@ def _capacity_provider_trial_decision(
             capacity_unavailable_by_species=capacity_unavailable,
             include_unresolved_notices=bool(capacity_unavailable),
             capacity_solve=True,
+            headspace_partials_Pa=headspace_partials_Pa,
         )
         refusal = outcome.refusal
         final_resolved = outcome.resolved_species
@@ -2664,33 +2712,81 @@ class EvaporationMixin:
             selector_overlay if selector_overlay is not None else overlay
         )
         pressures = flux_pressures if isinstance(flux_pressures, Mapping) else {}
+        if headspace_partials_Pa is None:
+            closure_context = getattr(
+                self, '_langmuir_flux_closure_context', None
+            )
+            if isinstance(closure_context, Mapping):
+                stored_partials = closure_context.get('film_partials_Pa')
+                if isinstance(stored_partials, Mapping):
+                    headspace_partials_Pa = stored_partials
+        channel_states = dict(overlay.get('batch_channel_states', {}) or {})
+        refusal_codes = dict(
+            overlay.get('batch_channel_refusal_codes', {}) or {}
+        )
+        overlay_for_proofs = dict(overlay)
+        overlay_for_proofs['batch_channel_states'] = channel_states
+        zero_species = {
+            str(species)
+            for species, state in channel_states.items()
+            if state == 'zero_by_physics'
+        }
+        resolved_zero_species = {
+            species
+            for species in zero_species
+            if _zero_channel_is_valid(
+                species, overlay_for_proofs, headspace_partials_Pa
+            )
+        }
+        invalid_zero_species = zero_species - resolved_zero_species
+        if invalid_zero_species:
+            forces = dict(
+                overlay.get('net_driving_force_by_species', {}) or {}
+            )
+            for species in invalid_zero_species:
+                # A stale cap proof is only a candidate; reopen the carrier
+                # before the caller decides whether to dispatch it.
+                channel_states[species] = 'eligible'
+                forces.pop(species, None)
+            overlay['batch_channel_states'] = channel_states
+            overlay['net_driving_force_by_species'] = forces
+        refusal_codes = {
+            species: code
+            for species, code in refusal_codes.items()
+            if channel_states.get(str(species)) == 'refusal'
+        }
+        if refusal_codes:
+            overlay['batch_channel_refusal_codes'] = refusal_codes
+        else:
+            overlay.pop('batch_channel_refusal_codes', None)
         requested = (
             frozenset(str(species) for species in requested_species_ids)
             if requested_species_ids is not None
             else None
         )
         requested_species_ids = requested
-        resolved_species = (
-            frozenset(str(species) for species in resolved_provider_species)
-            if resolved_provider_species is not None
-            else _provider_resolved_flux_species(
+        if resolved_provider_species is not None:
+            resolved_species = frozenset(
+                {
+                    str(species)
+                    for species in resolved_provider_species
+                } - zero_species | resolved_zero_species
+            )
+        else:
+            resolved_species = _provider_resolved_flux_species(
                 provider_diagnostic or {},
                 overlay,
                 provider_status=provider_diagnostic.get('status')
                 if isinstance(provider_diagnostic, Mapping)
                 else None,
+                headspace_partials_Pa=headspace_partials_Pa,
             )
-        )
         notices = [
             notice
             for notice in overlay.get('notices', ()) or ()
             if isinstance(notice, Mapping)
             and notice.get('kind') == 'vapour_batch_unresolved'
         ]
-        channel_states = dict(overlay.get('batch_channel_states', {}) or {})
-        refusal_codes = dict(
-            overlay.get('batch_channel_refusal_codes', {}) or {}
-        )
         if capacity_unavailable_by_species is None and capacity_solve:
             capacity_unavailable_by_species = (
                 _capacity_unavailable_species_from_notices(
@@ -2716,6 +2812,14 @@ class EvaporationMixin:
                 for notice in notices
                 if notice.get('species') is not None
             }
+        unresolved_invalid_zero_species = (
+            invalid_zero_species
+            & (
+                requested
+                if requested is not None
+                else invalid_zero_species
+            )
+        ) - set(resolved_species) - set(unavailable_species)
         dispatchable_species = frozenset(
             str(species)
             for species, pressure in pressures.items()
@@ -2748,41 +2852,6 @@ class EvaporationMixin:
             'vapour_batch_flux_overlay': overlay,
             'provider_zero_reason': provider_zero_reason,
         }
-        driving_forces = evidence['net_driving_force_by_species']
-        resolved_zero_species: set[str] = set()
-        if isinstance(driving_forces, Mapping):
-            for species, state in channel_states.items():
-                species_id = str(species)
-                force = driving_forces.get(species_id)
-                if (
-                    state != 'zero_by_physics'
-                    or not isinstance(force, Mapping)
-                    or force.get('driving_force_sign') != 'non_positive'
-                ):
-                    continue
-                try:
-                    drive = float(force.get('driving_force_Pa'))
-                except (TypeError, ValueError):
-                    continue
-                if not math.isfinite(drive) or drive > 0.0:
-                    continue
-                if headspace_partials_Pa is not None:
-                    try:
-                        proof_partial = float(
-                            force.get('headspace_partial_pressure_Pa')
-                        )
-                        trial_partial = float(
-                            headspace_partials_Pa.get(species_id, math.nan)
-                        )
-                    except (TypeError, ValueError):
-                        continue
-                    if (
-                        not math.isfinite(proof_partial)
-                        or not math.isfinite(trial_partial)
-                        or proof_partial != trial_partial
-                    ):
-                        continue
-                resolved_zero_species.add(species_id)
         resolved_zero_evidence = (
             frozenset(resolved_zero_species)
             if capacity_solve
@@ -2911,7 +2980,11 @@ class EvaporationMixin:
                     None,
                     resolved_zero_evidence,
                 )
-            if not include_unresolved_notices and not notices:
+            if (
+                not include_unresolved_notices
+                and not notices
+                and not unresolved_invalid_zero_species
+            ):
                 return _VapourBatchResolutionOutcome(
                     resolved_species,
                     None,
@@ -2919,7 +2992,11 @@ class EvaporationMixin:
                     None,
                     resolved_zero_evidence,
                 )
-        if not error and resolved_species:
+        if (
+            not error
+            and resolved_species
+            and not unresolved_invalid_zero_species
+        ):
             return _VapourBatchResolutionOutcome(
                 resolved_species,
                 'resolved_species',
@@ -2954,6 +3031,7 @@ class EvaporationMixin:
         if (
             not error
             and not no_resolving_channel
+            and not unresolved_invalid_zero_species
             and not positive_langmuir_drive
             and not failed_surface_closure
         ):
@@ -2976,6 +3054,7 @@ class EvaporationMixin:
                 )
             )
             and not failed_surface_closure
+            and not unresolved_invalid_zero_species
         ):
             return _VapourBatchResolutionOutcome(
                 resolved_species,
@@ -2990,6 +3069,7 @@ class EvaporationMixin:
         if (
             capacity_solve
             and not error
+            and not unresolved_invalid_zero_species
             and not empty_requested_without_zero
             and (
                 not unavailable_species
@@ -4354,6 +4434,15 @@ class EvaporationMixin:
         root_closed = (
             isinstance(context, Mapping) and bool(context.get("root_closed"))
         )
+        if (
+            isinstance(context, Mapping)
+            and "film_partials_Pa" in context
+            and "film_pressure_Pa" in context
+        ):
+            partials = dict(context["film_partials_Pa"])
+            for species in vapor_pressures:
+                partials.setdefault(species, 0.0)
+            return partials, float(context["film_pressure_Pa"])
         if root_closed or overhead_partials_override_Pa is not None:
             if (
                 not isinstance(context, Mapping)
@@ -4383,6 +4472,182 @@ class EvaporationMixin:
             partials.setdefault(species, 0.0)
         _cleaned, pressure = EvaporationMixin._langmuir_film(self, partials)
         return partials, pressure
+
+    def _snapshot_step_capacity_availability(self) -> tuple[bool, Any]:
+        """Capture the current hour's availability before the capacity solve."""
+        return (
+            hasattr(self, '_vapour_batch_hour_availability'),
+            copy.deepcopy(
+                getattr(self, '_vapour_batch_hour_availability', None)
+            ),
+        )
+
+    def _reconcile_step_capacity_availability(
+        self,
+        capacity_result: Any,
+        snapshot: tuple[bool, Any],
+    ) -> tuple[dict[str, dict[str, Any]], Any, Any]:
+        """Reconcile capacity availability and preserve validated zero proofs."""
+        from simulator.capacity_coupling import CapacityShadowRefusal
+
+        had_capacity_availability, capacity_availability_before = snapshot
+        capacity_availability_after = getattr(
+            self, '_vapour_batch_hour_availability', None
+        )
+        restarted_after = (
+            set(
+                capacity_availability_after.get(
+                    'restarted_unavailable_species', ()
+                ) or ()
+            )
+            if isinstance(capacity_availability_after, Mapping)
+            else set()
+        )
+        unavailable_after = (
+            capacity_availability_after.get('unavailable_by_species', {})
+            if isinstance(capacity_availability_after, Mapping)
+            else {}
+        )
+        restarted_unavailable = {
+            str(species): str(reason)
+            for species, reason in (
+                unavailable_after.items()
+                if isinstance(unavailable_after, Mapping)
+                else ()
+            )
+            if str(species) in restarted_after
+        }
+        capacity_bound_notice = getattr(
+            self, '_last_capacity_solve_exclusion_notice', None
+        )
+        capacity_overlay = getattr(
+            self, '_last_vapour_batch_flux_overlay', {}
+        ) or {}
+        cap_states = capacity_overlay.get('batch_channel_states', {})
+        cap_forces = capacity_overlay.get(
+            'net_driving_force_by_species', {}
+        )
+        cap_proofs = (
+            {
+                str(species): dict(force)
+                for species, force in cap_forces.items()
+                if isinstance(cap_states, Mapping)
+                and cap_states.get(str(species)) == 'zero_by_physics'
+                and isinstance(force, Mapping)
+            }
+            if isinstance(cap_forces, Mapping)
+            else {}
+        )
+        unsupported_capacity_refusal = (
+            isinstance(capacity_result, CapacityShadowRefusal)
+            and capacity_result.reason
+            != _VAPOUR_BATCH_NO_DEBITING_PRESSURE_OUTCOME
+        )
+        capacity_refusal_to_raise = (
+            capacity_result if unsupported_capacity_refusal else None
+        )
+        supported_no_debit_refusal = (
+            isinstance(capacity_result, CapacityShadowRefusal)
+            and capacity_result.reason
+            == _VAPOUR_BATCH_NO_DEBITING_PRESSURE_OUTCOME
+        )
+        if supported_no_debit_refusal and not restarted_unavailable:
+            pass
+        elif (
+            restarted_unavailable
+            and isinstance(capacity_availability_after, Mapping)
+        ):
+            previous = (
+                capacity_availability_before
+                if isinstance(capacity_availability_before, Mapping)
+                else {}
+            )
+            live_availability = copy.deepcopy(capacity_availability_after)
+            previous_unavailable = previous.get('unavailable_by_species', {})
+            live_unavailable = {
+                str(species): str(reason)
+                for species, reason in (
+                    unavailable_after.items()
+                    if isinstance(unavailable_after, Mapping)
+                    else ()
+                )
+                if str(species) not in restarted_after
+            }
+            live_unavailable.update(restarted_unavailable)
+            live_availability['unavailable_by_species'] = {
+                **(
+                    previous_unavailable
+                    if isinstance(previous_unavailable, Mapping)
+                    else {}
+                ),
+                **live_unavailable,
+            }
+            previous_restarted = set(
+                previous.get('restarted_unavailable_species', ()) or ()
+            )
+            live_availability['restarted_unavailable_species'] = tuple(
+                sorted(
+                    previous_restarted
+                    | set(restarted_unavailable)
+                )
+            )
+            live_availability['late_unavailability_restart_used'] = bool(
+                previous.get('late_unavailability_restart_used')
+                or restarted_unavailable
+            )
+            members = live_availability.get('member_species', ())
+            if isinstance(members, (tuple, list, set, frozenset)):
+                live_availability['admitted_member_species'] = tuple(
+                    sorted(
+                        str(species)
+                        for species in members
+                        if str(species)
+                        not in live_availability['unavailable_by_species']
+                    )
+                )
+            live_typed_refusals = copy.deepcopy(
+                previous.get('restarted_typed_refusals', {}) or {}
+            )
+            capacity_typed_refusals = capacity_availability_after.get(
+                'restarted_typed_refusals', {}
+            )
+            if not isinstance(capacity_typed_refusals, Mapping):
+                capacity_typed_refusals = {}
+            for species in restarted_unavailable:
+                refusal = capacity_typed_refusals.get(species)
+                if isinstance(refusal, Mapping):
+                    live_typed_refusals[species] = copy.deepcopy(dict(refusal))
+            live_availability['restarted_typed_refusals'] = (
+                live_typed_refusals
+            )
+            previous_eligibility = previous.get(
+                'transport_eligibility_by_species', {}
+            )
+            live_eligibility = (
+                dict(previous_eligibility)
+                if isinstance(previous_eligibility, Mapping)
+                else {}
+            )
+            capacity_eligibility = capacity_availability_after.get(
+                'transport_eligibility_by_species', {}
+            )
+            if isinstance(capacity_eligibility, Mapping):
+                live_eligibility.update({
+                    str(species): decision
+                    for species, decision in capacity_eligibility.items()
+                    if str(species) not in restarted_after
+                })
+            live_availability['transport_eligibility_by_species'] = (
+                live_eligibility
+            )
+            self._vapour_batch_hour_availability = live_availability
+        elif had_capacity_availability:
+            self._vapour_batch_hour_availability = (
+                capacity_availability_before
+            )
+        elif hasattr(self, '_vapour_batch_hour_availability'):
+            del self._vapour_batch_hour_availability
+        return cap_proofs, capacity_bound_notice, capacity_refusal_to_raise
 
     def _calculate_evaporation(
         self,
@@ -4531,6 +4796,28 @@ class EvaporationMixin:
             overhead_partials_Pa=overhead_partials_override_Pa,
             interpolated_provenance=interpolated_provenance,
         )
+        closure_context = getattr(
+            self, '_langmuir_flux_closure_context', None
+        )
+        current_headspace_partials = (
+            closure_context.get('film_partials_Pa')
+            if isinstance(closure_context, Mapping)
+            else None
+        )
+        if not isinstance(current_headspace_partials, Mapping):
+            if isinstance(overhead_partials_override_Pa, Mapping):
+                current_headspace_partials = dict(
+                    overhead_partials_override_Pa
+                )
+            else:
+                current_headspace_partials = (
+                    EvaporationMixin._langmuir_headspace_partials_Pa(
+                        self, vapor_pressures
+                    )
+                )
+            current_headspace_partials, _ = EvaporationMixin._langmuir_film(
+                self, current_headspace_partials
+            )
         if isinstance(cap_proven_zero_proofs, Mapping) and cap_proven_zero_proofs:
             states = dict(
                 flux_overlay_report.get('batch_channel_states', {}) or {}
@@ -4545,8 +4832,20 @@ class EvaporationMixin:
                 if not isinstance(proof, Mapping):
                     continue
                 species_id = str(species)
-                states[species_id] = 'zero_by_physics'
-                forces[species_id] = dict(proof)
+                if _zero_channel_is_valid(
+                    species_id,
+                    {
+                        'net_driving_force_by_species': {
+                            species_id: proof,
+                        },
+                    },
+                    current_headspace_partials,
+                ):
+                    states[species_id] = 'zero_by_physics'
+                    forces[species_id] = dict(proof)
+                else:
+                    states[species_id] = 'eligible'
+                    forces.pop(species_id, None)
                 refusal_codes.pop(species_id, None)
             flux_overlay_report['batch_channel_states'] = states
             flux_overlay_report['net_driving_force_by_species'] = forces
@@ -4656,6 +4955,7 @@ class EvaporationMixin:
                 equilibrium_zero_reason=equilibrium_zero_reason,
                 effective_pressure_zero_reason=effective_pressure_zero_reason,
                 surface_closure_failures=surface_closure_failures,
+                headspace_partials_Pa=current_headspace_partials,
             )
         capacity_bound = None
         if (
@@ -5001,6 +5301,7 @@ class EvaporationMixin:
             diagnostic,
             flux_overlay_report,
             provider_status=provider_status,
+            headspace_partials_Pa=current_headspace_partials,
         )
         _record_unavailable_provider_flux_channels(
             self,
@@ -5039,6 +5340,7 @@ class EvaporationMixin:
             equilibrium_zero_reason=equilibrium_zero_reason,
             effective_pressure_zero_reason=effective_pressure_zero_reason,
             surface_closure_failures=surface_closure_failures,
+            headspace_partials_Pa=current_headspace_partials,
         )
         if final_provider_outcome.refusal is not None:
             refusal_diagnostic = {
@@ -7921,20 +8223,73 @@ class EvaporationMixin:
         )
         transport_pO2_bar = vapor_pressure_diagnostic.get('pO2_bar')
         if transport_pO2_bar is None:
+            transport_pO2_bar = getattr(
+                self, '_evaluated_transport_pO2_bar', None
+            )
+        if transport_pO2_bar is None:
+            transport_owner = getattr(
+                self, '_vapor_pressure_dispatch_pO2_bar', None
+            )
+            if callable(transport_owner):
+                transport_pO2_bar = transport_owner()
+        if transport_pO2_bar is None:
             transport_pO2_bar = getattr(equilibrium, 'pO2_bar', None)
         source_reaction_fO2_bar = vapor_pressure_diagnostic.get(
             'source_reaction_fO2_bar'
         )
+        source_reaction_fO2_log10 = vapor_pressure_diagnostic.get(
+            'source_reaction_fO2_log10'
+        )
+        source_reaction_fO2_invalid = False
         if source_reaction_fO2_bar is not None:
             try:
                 source_reaction_fO2_bar = float(source_reaction_fO2_bar)
             except (TypeError, ValueError):
                 source_reaction_fO2_bar = None
+                source_reaction_fO2_invalid = True
             if source_reaction_fO2_bar is not None and (
                 not math.isfinite(source_reaction_fO2_bar)
                 or source_reaction_fO2_bar <= 0.0
             ):
                 source_reaction_fO2_bar = None
+                source_reaction_fO2_invalid = True
+        if source_reaction_fO2_bar is None and not source_reaction_fO2_invalid:
+            if source_reaction_fO2_log10 is not None:
+                try:
+                    source_reaction_fO2_log10 = float(
+                        source_reaction_fO2_log10
+                    )
+                    source_reaction_fO2_bar = 10.0 ** (
+                        source_reaction_fO2_log10
+                    )
+                except (TypeError, ValueError, OverflowError):
+                    source_reaction_fO2_bar = None
+                    source_reaction_fO2_invalid = True
+                if source_reaction_fO2_bar is not None and (
+                    not math.isfinite(source_reaction_fO2_log10)
+                    or not math.isfinite(source_reaction_fO2_bar)
+                    or source_reaction_fO2_bar <= 0.0
+                ):
+                    source_reaction_fO2_bar = None
+                    source_reaction_fO2_invalid = True
+            else:
+                source_reaction_fO2_log10 = float(
+                    self._current_melt_redox_fO2_log()
+                )
+                try:
+                    source_reaction_fO2_bar = 10.0 ** (
+                        source_reaction_fO2_log10
+                    )
+                except OverflowError:
+                    source_reaction_fO2_bar = None
+                    source_reaction_fO2_invalid = True
+                if source_reaction_fO2_bar is not None and (
+                    not math.isfinite(source_reaction_fO2_log10)
+                    or not math.isfinite(source_reaction_fO2_bar)
+                    or source_reaction_fO2_bar <= 0.0
+                ):
+                    source_reaction_fO2_bar = None
+                    source_reaction_fO2_invalid = True
         total_pressure_Pa = None
         try:
             total_pressure_Pa = float(
@@ -8094,12 +8449,7 @@ class EvaporationMixin:
                     else None
                 ),
                 source_reaction_fO2_bar=source_reaction_fO2_bar,
-                source_reaction_fO2_log10=(
-                    float(vapor_pressure_diagnostic["source_reaction_fO2_log10"])
-                    if vapor_pressure_diagnostic.get("source_reaction_fO2_log10")
-                    is not None
-                    else None
-                ),
+                source_reaction_fO2_log10=source_reaction_fO2_log10,
                 source_reaction_activity_pressure_bar=(
                     float(
                         vapor_pressure_diagnostic[
@@ -8382,7 +8732,7 @@ class EvaporationMixin:
         if overlay is not None:
             raw_forces = overlay.pop('net_driving_force_by_species', {})
             if isinstance(raw_forces, Mapping):
-                previous_forces = raw_forces
+                previous_forces = dict(raw_forces)
             raw_states = overlay.get('batch_channel_states', {})
             raw_refusal_codes = overlay.get(
                 'batch_channel_refusal_codes', {}
@@ -8395,6 +8745,21 @@ class EvaporationMixin:
                 for species, state in states.items()
                 if state == 'zero_by_physics'
             }
+            for species_id in tuple(previous_zero_species):
+                if _zero_channel_is_valid(
+                    species_id,
+                    {
+                        'net_driving_force_by_species': previous_forces,
+                        'selected_pressure_source_by_species': overlay.get(
+                            'selected_pressure_source_by_species', {}
+                        ),
+                    },
+                    overhead_partials_Pa,
+                ):
+                    continue
+                states[species_id] = 'eligible'
+                previous_zero_species.discard(species_id)
+                previous_forces.pop(species_id, None)
             refusal_codes = (
                 dict(raw_refusal_codes)
                 if isinstance(raw_refusal_codes, Mapping)

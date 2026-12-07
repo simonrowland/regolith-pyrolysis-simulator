@@ -38,15 +38,18 @@ from simulator.backend_names import (
 )
 from simulator.vapour_rail.calibration import _RAW_VAPOROCK_SOURCE_LABELS
 from simulator.chemistry.melt_activity import (
+    melt_oxide_activity,
     melt_oxide_activity_coefficient,
     single_cation_mole_fractions,
 )
 from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.vapour_rail.activity import (
     ActivityInputDeclaration,
+    ActivityRefusalCode,
     ActivityVerdictKind,
     CondensedPhaseActivityProvider,
     SourceReactionActivity,
+    STATUS_BEARING_NOT_POINT,
     StandardStateIdentity,
     _fingerprint_float,
     _is_nonfinite_number,
@@ -1384,6 +1387,82 @@ def refusal_closure(
                         reported_activity_provenance=reported_provenance,
                     )
                 )
+                if (
+                    source_reaction_activity.verdict
+                    is ActivityVerdictKind.REFUSAL
+                    and source_reaction_activity.refusal_code
+                    is ActivityRefusalCode.MISSING_EVIDENCE
+                    and reported_activity is None
+                    and not declaration.compound_bearing
+                    and not declaration.require_assemblage_match
+                ):
+                    activity_coefficient = melt_oxide_activity_coefficient(
+                        declaration.component_id
+                    )
+                    parent_oxide = (
+                        activity_coefficient.parent_oxide
+                        if activity_coefficient is not None
+                        else getattr(compiled, "parent_oxide", None)
+                    )
+                    if parent_oxide:
+                        try:
+                            computed_activity = melt_oxide_activity(
+                                str(parent_oxide),
+                                _account_mols(
+                                    ledger_snapshot, rule.source_account
+                                ),
+                                temperature_K=float(state.temperature_K),
+                            )
+                        except (TypeError, ValueError, OverflowError):
+                            computed_activity = None
+                        if (
+                            computed_activity is not None
+                            and math.isfinite(float(computed_activity.activity))
+                            and float(computed_activity.activity) > 0.0
+                        ):
+                            activity_provenance = (
+                                computed_activity.provenance()
+                            )
+                            source_reaction_activity = replace(
+                                source_reaction_activity,
+                                value=float(computed_activity.activity),
+                                verdict=(
+                                    ActivityVerdictKind.STATUS_BEARING_VALUE
+                                ),
+                                bound_direction=None,
+                                reason=(
+                                    "computed_melt_oxide_activity_default"
+                                ),
+                                provider="melt_oxide_activity",
+                                authority=False,
+                                report_label=STATUS_BEARING_NOT_POINT,
+                                refusal_code=None,
+                                detail=(
+                                    "computed from the declared parent-oxide "
+                                    "inventory with the shipped melt-activity "
+                                    "model; status-bearing and non-authoritative"
+                                ),
+                                derivation={
+                                    "premise": (
+                                        "missing provider activity may use "
+                                        "the declared free parent-oxide "
+                                        "activity model"
+                                    ),
+                                    "algebra": "a = gamma_eff * X_single_cation",
+                                    "units": (
+                                        "gamma, mole fraction, and activity "
+                                        "are dimensionless"
+                                    ),
+                                    "default_applied": True,
+                                    "parent_oxide": str(parent_oxide),
+                                    "melt_oxide_activity_provenance": (
+                                        activity_provenance
+                                    ),
+                                },
+                                evidence_tier=(
+                                    computed_activity.evidence_tier
+                                ),
+                            )
                 if source_reaction_activity.verdict is ActivityVerdictKind.REFUSAL:
                     refusal_code = (
                         source_reaction_activity.refusal_code.value
