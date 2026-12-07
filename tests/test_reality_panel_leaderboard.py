@@ -3893,15 +3893,24 @@ def test_held_out_temperature_pin_checks_residual_head_after_public_locator(
         ),
     ),
 )
+@pytest.mark.parametrize(
+    "key_form",
+    (
+        pytest.param("compilation", id="compilation-comparison-key"),
+        pytest.param("residual", id="residual-key"),
+    ),
+)
 def test_compilation_pin_uses_reference_field_for_held_out_classification(
-    monkeypatch, independent_reference: str
+    monkeypatch, independent_reference: str, key_form: str
 ) -> None:
     from simulator.battery import reality_panel
     from simulator.battery.pins import _pin_exact_reference_identities
     from simulator.battery.score_report import _pin_failure_report_lines
 
     compilation_key = (
-        f"{independent_reference}::delta_fG::thermochemistry::nasa_cea_9"
+        f"synthetic-compilation::{independent_reference}::nasa_cea_9::delta_fG_kJ_mol"
+        if key_form == "compilation"
+        else f"{independent_reference}::delta_fG::thermochemistry::nasa_cea_9"
     )
     pin = PinBandRecord(
         key=compilation_key,
@@ -3936,8 +3945,16 @@ def test_compilation_pin_uses_reference_field_for_held_out_classification(
     )
 
 
+@pytest.mark.parametrize(
+    "key_form",
+    (
+        pytest.param("compilation", id="compilation-comparison-key"),
+        pytest.param("residual", id="residual-key"),
+    ),
+)
 def test_compilation_pin_with_public_locator_checks_store_registry_interpretations(
-    tmp_path: Path, monkeypatch, fresh_default_panel_identity_resolver, capsys
+    tmp_path: Path, monkeypatch, fresh_default_panel_identity_resolver, capsys,
+    key_form: str,
 ) -> None:
     from simulator.battery import migrate, reality_panel
     from simulator.battery.score_report import _pin_failure_report_lines
@@ -3954,7 +3971,9 @@ def test_compilation_pin_with_public_locator_checks_store_registry_interpretatio
     )
     public_reference = "synthetic-public-observation"
     compilation_key = (
-        f"{independent_reference}::delta_fG::thermochemistry::nasa_cea_9"
+        f"synthetic-compilation::{independent_reference}::nasa_cea_9::delta_fG_kJ_mol"
+        if key_form == "compilation"
+        else f"{independent_reference}::delta_fG::thermochemistry::nasa_cea_9"
     )
     root = tmp_path / "production-store"
     _write_complete_synthetic_panel_store(
@@ -4021,8 +4040,15 @@ def test_compilation_pin_with_public_locator_checks_store_registry_interpretatio
     assert capsys.readouterr().out == ""
 
 
+@pytest.mark.parametrize(
+    "key_form",
+    (
+        pytest.param("compilation", id="compilation-comparison-key"),
+        pytest.param("residual", id="residual-key"),
+    ),
+)
 def test_pin_secondary_interpretation_holds_out_public_primary_pin(
-    monkeypatch, capsys
+    monkeypatch, capsys, key_form: str
 ) -> None:
     from simulator.battery import reality_panel
     from simulator.battery.pins import (
@@ -4036,7 +4062,9 @@ def test_pin_secondary_interpretation_holds_out_public_primary_pin(
     )
     secondary_reference = "synthetic-independent-record"
     compilation_key = (
-        f"{primary_reference}::delta_fG::thermochemistry::nasa_cea_9"
+        f"synthetic-compilation::{primary_reference}::nasa_cea_9::delta_fG_kJ_mol"
+        if key_form == "compilation"
+        else f"{primary_reference}::delta_fG::thermochemistry::nasa_cea_9"
     )
     observations = {
         primary_reference: SimpleNamespace(
@@ -4118,8 +4146,16 @@ def test_pin_secondary_interpretation_holds_out_public_primary_pin(
     assert capsys.readouterr().out == ""
 
 
+@pytest.mark.parametrize(
+    "key_form",
+    (
+        pytest.param("compilation", id="compilation-comparison-key"),
+        pytest.param("residual", id="residual-key"),
+    ),
+)
 def test_pin_secondary_interpretation_uses_store_registry_and_withholds_live_rows(
-    tmp_path: Path, monkeypatch, fresh_default_panel_identity_resolver, capsys
+    tmp_path: Path, monkeypatch, fresh_default_panel_identity_resolver, capsys,
+    key_form: str,
 ) -> None:
     from simulator.battery import migrate, reality_panel
     from simulator.battery.pins import _pin_exact_reference_identities
@@ -4139,7 +4175,9 @@ def test_pin_secondary_interpretation_uses_store_registry_and_withholds_live_row
         f"{public_source}::synthetic-independent-record::T=1800"
     )
     compilation_key = (
-        f"{primary_reference}::delta_fG::thermochemistry::nasa_cea_9"
+        f"synthetic-compilation::{primary_reference}::nasa_cea_9::delta_fG_kJ_mol"
+        if key_form == "compilation"
+        else f"{primary_reference}::delta_fG::thermochemistry::nasa_cea_9"
     )
     root = tmp_path / "production-store"
     _write_complete_synthetic_panel_store(
@@ -4215,6 +4253,227 @@ def test_pin_secondary_interpretation_uses_store_registry_and_withholds_live_row
         )
     )
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
+    "key_form",
+    (
+        pytest.param("plain-residual", id="plain-residual"),
+        pytest.param("legacy-temperature-residual", id="legacy-temperature"),
+        pytest.param("series-point-residual", id="series-point"),
+        pytest.param("compilation-legacy-reference", id="compilation-legacy"),
+        pytest.param(
+            "compilation-series-point-reference", id="compilation-series-point"
+        ),
+    ),
+)
+@pytest.mark.parametrize(
+    "held_out_interpretation",
+    (
+        pytest.param("complete-value", id="complete-value"),
+        pytest.param("primary-normalized", id="primary-normalized"),
+        pytest.param("secondary-normalized", id="secondary-normalized"),
+        pytest.param("none", id="none"),
+    ),
+)
+@pytest.mark.parametrize(
+    "held_out_method",
+    (
+        pytest.param("registry-hit", id="registry-hit"),
+        pytest.param("held-out-comparison", id="held-out-comparison"),
+        pytest.param("independent-catalog-source", id="independent-catalog-source"),
+    ),
+)
+@pytest.mark.parametrize(
+    "sibling_exact_public",
+    (False, True),
+    ids=("no-sibling", "public-sibling"),
+)
+def test_held_out_precedes_public_identity_resolution_across_key_forms(
+    tmp_path: Path,
+    monkeypatch,
+    fresh_default_panel_identity_resolver,
+    key_form: str,
+    held_out_interpretation: str,
+    held_out_method: str,
+    sibling_exact_public: bool,
+) -> None:
+    from simulator.battery import migrate, reality_panel
+    from simulator.battery.score_report import _pin_failure_report_lines
+
+    source_prefix = "synthetic-record-source"
+    record = "synthetic-record"
+    plain_reference = f"{source_prefix}::{record}"
+    series_reference = f"{source_prefix}::{record}::T=1800:row=1:h=synthetic"
+    legacy_reference = f"{source_prefix}::{record}:T=1800"
+    if key_form == "plain-residual":
+        key = f"{plain_reference}::delta_fG::thermochemistry::nasa_cea_9"
+    elif key_form == "legacy-temperature-residual":
+        key = f"{legacy_reference}::delta_fG::thermochemistry::nasa_cea_9"
+    elif key_form == "series-point-residual":
+        key = f"{series_reference}::delta_fG::thermochemistry::nasa_cea_9"
+    elif key_form == "compilation-legacy-reference":
+        key = f"synthetic-compilation::{legacy_reference}::nasa_cea_9::delta_fG_kJ_mol"
+    else:
+        key = f"synthetic-compilation::{series_reference}::nasa_cea_9::delta_fG_kJ_mol"
+
+    primary = f"{source_prefix}::{record}"
+    targets = {
+        "complete-value": key,
+        "primary-normalized": primary,
+        "secondary-normalized": record,
+    }
+    normalized_identities = reality_panel._normalized_identity_values(key)
+    if key not in normalized_identities:
+        pytest.skip(
+            "key grammar does not retain the complete value as an interpretation"
+        )
+
+    target = targets.get(held_out_interpretation)
+    if held_out_interpretation == "none":
+        target = ""
+    elif target not in normalized_identities:
+        pytest.skip(f"key grammar does not provide {held_out_interpretation}")
+    sibling = next(
+        (
+            identity
+            for identity in (primary, record, key)
+            if identity in normalized_identities and identity != target
+        ),
+        None,
+    )
+    if sibling_exact_public and sibling is None:
+        pytest.skip("key grammar has no sibling interpretation for a public exact hit")
+
+    panel_sources = reality_panel.load_reality_panel()
+    independent_source = next(
+        source.source_id
+        for source in panel_sources
+        if source.exposure_class == "independent"
+    )
+    if held_out_interpretation == "none":
+        store_independent_id = "synthetic-registry-anchor"
+    elif held_out_method == "registry-hit":
+        store_independent_id = target
+    else:
+        store_independent_id = "synthetic-registry-anchor"
+    root = tmp_path / "production-store"
+    _write_complete_synthetic_panel_store(root, store_independent_id)
+    monkeypatch.setattr(migrate, "REPO_ROOT", root)
+    observations = dict(migrate.load_migrated_store(root)[2])
+
+    comparison_rows: tuple[dict[str, str], ...] = ()
+    if held_out_interpretation != "none" and held_out_method == "held-out-comparison":
+        comparison_reference = (
+            "synthetic-comparison-source::synthetic-comparison-record::T=1700"
+        )
+        observations[comparison_reference] = F.observation(
+            comparison_reference,
+            "synthetic-comparison-work::experiment::one",
+            F.psat_identity("Na"),
+            Decimal("1"),
+            source_id=independent_source,
+        )
+        comparison_rows = (
+            {
+                "comparison_key": target,
+                "reference_id": comparison_reference,
+                "quantity": "delta_fG",
+                "comparison_channel": "nasa_cea_9",
+                "status": ResidualStatus.MATCH.value,
+                "value": "0.90",
+                "band": "0.05",
+            },
+        )
+    elif (
+        held_out_interpretation != "none"
+        and held_out_method == "independent-catalog-source"
+    ):
+        if held_out_interpretation == "complete-value":
+            independent_observation_id = target
+        elif held_out_interpretation == "primary-normalized":
+            independent_observation_id = f"{target}::T=1700"
+        else:
+            independent_observation_id = (
+                f"synthetic-independent-point::{target}::T=1700"
+            )
+        observations[independent_observation_id] = F.observation(
+            independent_observation_id,
+            "synthetic-independent-work::experiment::one",
+            F.psat_identity("Na"),
+            Decimal("1"),
+            source_id=independent_source,
+        )
+
+    if sibling_exact_public:
+        assert sibling is not None
+        observations[sibling] = F.observation(
+            sibling,
+            "synthetic-public-work::experiment::one",
+            F.psat_identity("Na"),
+            Decimal("1"),
+            source_id="synthetic-public-source",
+        )
+
+    resolver = _build_identity_resolver(
+        observations,
+        comparison_rows=comparison_rows,
+        identity_index=_observation_source_index(observations),
+    )
+    pin = PinBandRecord(
+        key=key,
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="synthetic cross-product pin",
+        centre=Decimal("0.25"),
+        pin_band_value=Decimal("0.05"),
+    )
+    should_be_held_out = held_out_interpretation != "none"
+    assert (resolver.source_class(pin) == "held-out") is should_be_held_out
+    if held_out_method == "registry-hit" and should_be_held_out:
+        assert target in resolver.independent_identities
+    elif held_out_method == "held-out-comparison" and should_be_held_out:
+        assert target not in resolver.independent_identities
+        assert resolver.comparison_sources[target].source_class == "held-out"
+    elif held_out_method == "independent-catalog-source" and should_be_held_out:
+        assert target not in resolver.independent_identities
+        target_sources = (
+            *resolver.exact_observation_sources.get(target, ()),
+            *resolver.observation_sources.get(target, ()),
+        )
+        assert any(
+            resolver.exposures.get(source_id) == "independent"
+            for source_id in target_sources
+        )
+    elif not should_be_held_out:
+        assert not any(
+            identity in resolver.independent_identities
+            or any(
+                resolver.exposures.get(source_id) == "independent"
+                for source_id in resolver.observation_sources.get(identity, ())
+            )
+            for identity in normalized_identities
+        )
+    if sibling_exact_public:
+        assert sibling is not None
+        assert resolver.exact_observation_sources[sibling] == (
+            "synthetic-public-source",
+        )
+
+    if should_be_held_out:
+        failures = pin_failures(
+            (),
+            (pin,),
+            compilation_comparisons=comparison_rows,
+            observations=observations,
+            catalog=observations,
+            resolver=resolver,
+        )
+        report = "\n".join(_pin_failure_report_lines(failures))
+        assert "held_out_panel_pin" in report
+        assert all(
+            sentinel not in report
+            for sentinel in (key, "0.90", "0.25", "0.05")
+        )
 
 
 def test_residual_pin_interpretation_never_uses_quantity_as_reference() -> None:
