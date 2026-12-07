@@ -3461,6 +3461,84 @@ def test_ellingham_transforms_formation_values_to_printed_standard_pressure() ->
     assert abs((o2_atm_dfg - o2_bar_dfg) - expected_o2_shift) < Decimal("1e-12")
 
 
+@pytest.mark.parametrize(
+    "quantity",
+    (Quantity.DELTA_FG, Quantity.LOG10_KF),
+    ids=("delta-fG", "log10-Kf"),
+)
+def test_ellingham_residual_stamps_source_pressure_and_shifts_real_prediction(
+    quantity: Quantity,
+) -> None:
+    temperature = Decimal("1800")
+    bar_identity = replace(
+        F.cao_identity(
+            Phase.CR,
+            T_K=temperature,
+            metal_phase=Phase.G,
+            per=PerBasis.MOL_SPECIES,
+            p_std=Decimal("100000"),
+        ),
+        quantity=quantity,
+    )
+    unknown_pressure_identity = replace(
+        bar_identity,
+        standard_pressure_Pa=State.unknown("source does not state pressure"),
+    )
+
+    def compile_real_residual(identity, observation_id: str):
+        observation = F.observation(
+            observation_id,
+            "exp-1",
+            identity,
+            Decimal("0"),
+            source_id="pankratz-1984-usbm-b677",
+        )
+        return compile_residual(
+            observation,
+            Engine.INTERNAL_ANALYTICAL,
+            context=_context(observation),
+            comparison_ids=set(),
+        )
+
+    bar_residual, bar_candidate = compile_real_residual(
+        bar_identity, f"b677-{quantity.value}-one-bar"
+    )
+    atm_residual, atm_candidate = compile_real_residual(
+        unknown_pressure_identity, f"b677-{quantity.value}-defaulted-atm"
+    )
+
+    assert bar_candidate is not None
+    assert atm_candidate is not None
+    assert bar_candidate.value.point is not None
+    assert atm_candidate.value.point is not None
+    assert bar_candidate.identity.standard_pressure_Pa.is_value
+    assert bar_candidate.identity.standard_pressure_Pa.value == Decimal("100000")
+    assert atm_candidate.identity.standard_pressure_Pa.is_value
+    assert atm_candidate.identity.standard_pressure_Pa.value == Decimal("101325")
+    assert bar_residual.numeric is not None
+    assert atm_residual.numeric is not None
+    assert any(
+        notice.kind is NoticeKind.STATED_DEFAULT for notice in atm_residual.notices
+    )
+
+    expected_delta_fG = standard_pressure_delta_g_kJ_per_mol(
+        Fraction(-3, 2),
+        temperature,
+        Decimal("100000"),
+        Decimal("101325"),
+    )
+    assert expected_delta_fG.quantize(Decimal("0.0001")) == Decimal("-0.2955")
+    actual_shift = atm_candidate.value.point - bar_candidate.value.point
+    if quantity is Quantity.DELTA_FG:
+        assert abs(actual_shift - expected_delta_fG) < Decimal("1e-12")
+    else:
+        expected_log_k_shift = log10K_from_delta_fG_kJ_mol(
+            expected_delta_fG, temperature
+        )
+        assert expected_log_k_shift.quantize(Decimal("0.00001")) == Decimal("0.00857")
+        assert abs(actual_shift - expected_log_k_shift) < Decimal("1e-12")
+
+
 def test_ellingham_rejects_element_reference_phase_mismatch() -> None:
     condensed = F.cao_identity(
         Phase.CR,
@@ -7347,10 +7425,89 @@ def test_unstated_crystal_pressure_scores_on_census_and_residual(monkeypatch) ->
     )
 
 
+@pytest.mark.parametrize(
+    ("source_id", "expected_pressure", "expected_shift", "expected_basis"),
+    (
+        (
+            "pankratz-1987-usbm-b689",
+            Decimal("100000"),
+            Decimal("0"),
+            "no printed gas-entropy pressure; IUPAC 1982 1 bar fallback",
+        ),
+        (
+            "pankratz-1994-usbm-b696",
+            Decimal("100000"),
+            Decimal("0"),
+            "no printed gas-entropy pressure; IUPAC 1982 1 bar fallback",
+        ),
+        (
+            "pankratz-1984-usbm-b677",
+            Decimal("101325"),
+            Decimal("-0.10944"),
+            "gas-entropy convention",
+        ),
+    ),
+    ids=("b689-iupac-fallback", "b696-iupac-fallback", "b677-printed-atm"),
+)
+def test_gas_entropy_pressure_default_follows_printed_source_rule(
+    source_id: str,
+    expected_pressure: Decimal,
+    expected_shift: Decimal,
+    expected_basis: str,
+) -> None:
+    import json
+
+    from simulator.battery.score import (
+        _identity_equal_decision_notices,
+        _thermochemistry_source_pressure_default,
+    )
+
+    unknown = replace(
+        F.o2_identity(T_K=Decimal("298.15")),
+        quantity=Quantity.S,
+        reaction=State.not_applicable("not a formation quantity"),
+        formation_elements=State.not_applicable("not a formation quantity"),
+        standard_pressure_Pa=State.unknown("source does not state pressure"),
+    )
+    observation = F.observation(
+        f"{source_id}-o2-gas-entropy-unknown-pressure",
+        "exp-1",
+        unknown,
+        Decimal("205.0"),
+        source_id=source_id,
+    )
+
+    default = _thermochemistry_source_pressure_default(observation)
+
+    assert default is not None
+    assert default.pressure_Pa == expected_pressure
+    assert source_id in default.basis
+    assert expected_basis in default.basis
+    shift = ideal_gas_entropy_pressure_shift_J_per_mol_K(
+        bar_to_pa("1"), default.pressure_Pa
+    )
+    assert shift.quantize(Decimal("0.00001")) == expected_shift
+    prediction_identity = thermochemistry_prediction_identity(unknown, default)
+    outcome = identity_equal(unknown, prediction_identity)
+    assert outcome.kind is IdentityEqualKind.EQUAL
+    notices = _identity_equal_decision_notices(
+        outcome.decisions,
+        quantity=Quantity.S,
+        origin=observation.observation_id,
+    )
+    assert len(notices) == 1
+    assert notices[0].kind is NoticeKind.STATED_DEFAULT
+    payload = json.loads(
+        notices[0].reason.removeprefix("d-460 stated default: ")
+    )
+    assert payload["assumed_value"] == f"{expected_pressure} Pa"
+    assert source_id in payload["basis"]
+    assert expected_basis in payload["basis"]
+
+
 def test_unstated_gas_entropy_pressure_defaults_to_source_with_conversion_and_flag() -> None:
     import json
 
-    from simulator.battery.records import Execution
     from simulator.battery.score import (
         FLAGGED_STRATUM_STATED_DEFAULT,
         _identity_equal_decision_notices,
@@ -7407,37 +7564,37 @@ def test_unstated_gas_entropy_pressure_defaults_to_source_with_conversion_and_fl
     }
     assert FLAGGED_STRATUM_STATED_DEFAULT in flagged_strata(notices)
 
-    predictor_pressures = []
-
-    def predict_at_source_pressure(engine, prediction_reference, **_kwargs):
-        prediction_identity = prediction_reference.identity
-        assert prediction_identity.standard_pressure_Pa.is_value
-        predictor_pressures.append(prediction_identity.standard_pressure_Pa.value)
-        return EnginePrediction(
-            engine=engine,
-            channel="nasa_cea_9",
-            execution=Execution(
-                ExecutionState.PRODUCED,
-                "nasa-cea-9:test-gas-entropy:S:T=298.15",
-            ),
-            value=observation.value.point,
-            unit=QUANTITY_UNITS[Quantity.S],
-            authority=Authority.CERTIFIED,
-            coefficient_sources=("nasa-cea-thermo",),
-            lineage_complete=True,
-            identity=prediction_identity,
-        )
-
-    residual, _candidate = compile_residual(
+    one_bar_observation = replace(
+        observation,
+        observation_id="o2-entropy-known-one-bar",
+        identity=replace(
+            unknown,
+            standard_pressure_Pa=State.of(bar_to_pa("1")),
+        ),
+    )
+    one_bar_residual, one_bar_candidate = compile_residual(
+        one_bar_observation,
+        Engine.NASA_CEA_9,
+        context=_context(one_bar_observation),
+        comparison_ids=set(),
+    )
+    residual, candidate = compile_residual(
         observation,
         Engine.NASA_CEA_9,
         context=_context(observation),
-        comparison_ids={observation.observation_id},
-        predict=predict_at_source_pressure,
+        comparison_ids=set(),
     )
-    assert predictor_pressures == [Decimal("101325")]
-    assert residual.refusal is None
-    assert residual.numeric is not None and residual.numeric.value == 0
+    assert one_bar_residual.numeric is not None
+    assert residual.numeric is not None
+    assert one_bar_candidate is not None
+    assert candidate is not None
+    assert one_bar_candidate.value.point is not None
+    assert candidate.value.point is not None
+    actual_entropy_shift = candidate.value.point - one_bar_candidate.value.point
+    assert actual_entropy_shift.quantize(Decimal("0.00001")) == Decimal("-0.10944")
+    assert (
+        residual.numeric.value - one_bar_residual.numeric.value
+    ).quantize(Decimal("0.00001")) == Decimal("-0.10944")
     assert any(
         notice.kind is NoticeKind.STATED_DEFAULT for notice in residual.notices
     )

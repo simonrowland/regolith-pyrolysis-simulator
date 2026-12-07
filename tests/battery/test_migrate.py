@@ -475,6 +475,50 @@ def test_reference_phase_convention_notice_round_trips_and_legacy_notice_stays_v
     assert decoded_legacy.authority is None
     assert decoded_legacy.certification is None
     assert to_plain(decoded_legacy) == legacy
+
+
+def test_residual_stated_default_notice_round_trips_with_legacy_residual() -> None:
+    from simulator.battery.score import residual_to_plain
+
+    default_notice = Notice(
+        kind=NoticeKind.STATED_DEFAULT,
+        affected_quantities=(Quantity.S,),
+        reason=(
+            'd-460 stated default: {"axis":"standard_pressure",'
+            '"assumed_value":"100000 Pa","original_reason":"pressure not printed",'
+            '"basis":"fixture source; IUPAC 1982 1 bar fallback"}'
+        ),
+        origin="fixture-observation",
+    )
+    residual = F.residual(
+        "stated-default-residual",
+        "fixture-reference",
+        candidate="fixture-candidate",
+        status=ResidualStatus.MATCH,
+        notices=(default_notice,),
+    )
+
+    payload = residual_to_plain(residual)
+    assert payload["notices"][0]["kind"] == NoticeKind.STATED_DEFAULT.value
+    assert _notice_from_plain(payload["notices"][0]) == default_notice
+
+    legacy_notice = Notice(
+        kind=NoticeKind.SOURCE_DISAGREEMENT,
+        affected_quantities=(Quantity.S,),
+        reason="legacy residual notice",
+        origin="legacy-source",
+    )
+    legacy_residual = replace(
+        residual,
+        key="legacy-residual-without-stated-default",
+        notices=(legacy_notice,),
+    )
+    legacy_payload = residual_to_plain(legacy_residual)
+    assert all(
+        notice["kind"] != NoticeKind.STATED_DEFAULT.value
+        for notice in legacy_payload["notices"]
+    )
+    assert _notice_from_plain(legacy_payload["notices"][0]) == legacy_notice
 from simulator.battery.records import (
     INITIAL_CHARGE_ONLY_PROXY_FLAG,
     INITIAL_CHARGE_ONLY_PROXY_NOTICE,

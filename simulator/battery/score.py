@@ -488,6 +488,17 @@ def _thermochemistry_source_pressure_default(
                 detail=gas_entropy_pressure.reason
                 or "source's gas-entropy standard pressure",
             )
+        return IdentityStandardPressureDefault(
+            pressure_Pa=PA_PER_BAR_DEC,
+            basis=(
+                f"{source_id or '(unknown source)'} has no printed gas-entropy "
+                "pressure; IUPAC 1982 1 bar fallback"
+            ),
+            detail=(
+                f"{source_id or '(unknown source)'} does not print a pressure for "
+                "the gas entropy state; use the IUPAC 1 bar standard since 1982"
+            ),
+        )
     declaration = SOURCE_DECLARATIONS.get(source_id, {}).get(
         "compilation_formation_pressure"
     )
@@ -20942,6 +20953,29 @@ def _compile_residual_with_lineage(
             prediction,
             selected_engine_identity=True,
         )
+        if (
+            isinstance(candidate.identity, Identity)
+            and candidate.identity.species is not None
+            and compared_candidate.species is not None
+            and phase_token(candidate.identity.species) is Phase.CR
+            and _source_polymorph_is_unspecified(
+                candidate.identity.species.polymorph
+            )
+            and compared_candidate.species.polymorph is not None
+            and compared_candidate.species.polymorph.is_value
+            and compared_candidate.species.polymorph.reason is not None
+        ):
+            candidate = replace(
+                candidate,
+                identity=replace(
+                    candidate.identity,
+                    species=replace(
+                        candidate.identity.species,
+                        polymorph=compared_candidate.species.polymorph,
+                    ),
+                ),
+            )
+            compared_candidate = candidate.identity
         if (
             point_composition_notice is not None
             and _point_composition is not None
