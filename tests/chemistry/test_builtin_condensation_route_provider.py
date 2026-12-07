@@ -2351,6 +2351,114 @@ def test_provider_rolls_back_near_floor_wall_chemistry_to_unchanged_species(
     )
 
 
+def test_booked_wall_oxygen_keeps_surviving_account_when_sibling_rolls_back(
+    vapor_pressure_data, feedstocks_data, setpoints_data
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    species = "CrO2"
+    vapor_mass = resolve_species_formula(
+        species, sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    chromia_mass = resolve_species_formula(
+        "Cr2O3", sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    surviving_account = "process.wall_deposit_segment_stage_0_to_stage_1"
+    rolled_back_account = "process.wall_deposit_segment_stage_1_to_stage_2"
+    surviving_mol = 1.0e-6
+    # This arrival exceeds the 1e-12 kg material floor, but its 0.5 Cr2O3
+    # product does not. The route must restore this parcel as unchanged CrO2.
+    rolled_back_mol = 1.2e-11
+    assert rolled_back_mol * vapor_mass > 1.0e-12
+    assert 0.5 * rolled_back_mol * chromia_mass <= 1.0e-12
+    total_mol = surviving_mol + rolled_back_mol
+    booking = {
+        "baffle_products_mol": {},
+        "baffle_oxygen_debit_mol": 0.0,
+        "baffle_oxygen_credit_mol": 0.0,
+        "wall_products_mol_by_account": {
+            surviving_account: {"Cr2O3": 0.5 * surviving_mol},
+            rolled_back_account: {"Cr2O3": 0.5 * rolled_back_mol},
+        },
+        "wall_oxygen_debit_mol": 0.0,
+        "wall_oxygen_credit_mol": 0.25 * total_mol,
+        "reaction_legs": [
+            {
+                "surface": "wall",
+                "account": surviving_account,
+                "reaction_id": "reductive",
+                "vapour_mol": surviving_mol,
+                "products_mol": {"Cr2O3": 0.5 * surviving_mol},
+                "oxygen_debit_mol": 0.0,
+                "oxygen_credit_mol": 0.25 * surviving_mol,
+            },
+            {
+                "surface": "wall",
+                "account": rolled_back_account,
+                "reaction_id": "reductive",
+                "vapour_mol": rolled_back_mol,
+                "products_mol": {"Cr2O3": 0.5 * rolled_back_mol},
+                "oxygen_debit_mol": 0.0,
+                "oxygen_credit_mol": 0.25 * rolled_back_mol,
+            },
+        ],
+    }
+    result = BuiltinCondensationRouteProvider().dispatch(IntentRequest(
+        intent=ChemistryIntent.CONDENSATION_ROUTE,
+        account_view=ProviderAccountView(
+            accounts={
+                "process.overhead_gas": {species: total_mol},
+                "process.condensation_train": {},
+                surviving_account: {},
+                rolled_back_account: {},
+                "terminal.chromium_condensed_oxide_stored": {},
+            },
+            species_formula_registry=sim.species_formula_registry,
+        ),
+        temperature_C=1100.0,
+        pressure_bar=1e-6,
+        control_inputs={
+            "species": species,
+            "condensed_kg": total_mol * vapor_mass,
+            "sp_data": _species_vapor_data(
+                species, vapor_pressure_data=vapor_pressure_data,
+            ),
+            "wall_deposit_fraction": 1.0,
+            "wall_deposit_account_fractions": {
+                surviving_account: surviving_mol / total_mol,
+                rolled_back_account: rolled_back_mol / total_mol,
+            },
+            "wall_reaction_booking": booking,
+            "dt_hr": 1.0,
+        },
+    ))
+
+    assert result.transition is not None
+    proposal = result.transition
+    assert proposal.credits[surviving_account]["Cr2O3"] == pytest.approx(
+        0.5 * surviving_mol
+    )
+    assert proposal.credits[rolled_back_account][species] == pytest.approx(
+        rolled_back_mol
+    )
+    assert proposal.credits["process.overhead_gas"]["O2"] == pytest.approx(
+        0.25 * surviving_mol
+    )
+    assert proposal.credits["process.overhead_gas"]["O2"] != pytest.approx(
+        0.25 * total_mol
+    )
+    assert result.diagnostic["wall_reaction_diagnostics_by_account"][
+        rolled_back_account
+    ]["materialization_adjustment"] == (
+        "rollback_coupled_reaction_to_unchanged_arrival"
+    )
+    _assert_atom_proof_closed(proposal)
+
+
 @pytest.mark.parametrize(
     "species, substrate_species",
     [("Mg", "SiO2"), ("Fe", "Si")],

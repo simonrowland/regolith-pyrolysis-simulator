@@ -521,12 +521,21 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         if reactive_mol > 0.0:
             debits['process.overhead_gas']['O2'] = oxygen_mol
         if isinstance(booking, Mapping):
-            wall_survived = self._booked_wall_products_survived(booking, wall_plan)
+            surviving_wall_accounts = (
+                self._booked_wall_product_accounts_survived(booking, wall_plan)
+            )
             o2_debit = float(booking.get("baffle_oxygen_debit_mol") or 0.0)
             o2_credit = float(booking.get("baffle_oxygen_credit_mol") or 0.0)
-            if wall_survived:
-                o2_debit += float(booking.get("wall_oxygen_debit_mol") or 0.0)
-                o2_credit += float(booking.get("wall_oxygen_credit_mol") or 0.0)
+            for leg in booking.get("reaction_legs") or ():
+                if (
+                    not isinstance(leg, Mapping)
+                    or str(leg.get("surface") or "") != "wall"
+                    or str(leg.get("account") or "")
+                    not in surviving_wall_accounts
+                ):
+                    continue
+                o2_debit += float(leg.get("oxygen_debit_mol") or 0.0)
+                o2_credit += float(leg.get("oxygen_credit_mol") or 0.0)
             if o2_debit > 0.0:
                 overhead = debits['process.overhead_gas']
                 overhead['O2'] = overhead.get('O2', 0.0) + o2_debit
@@ -827,14 +836,15 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         return data
 
     @staticmethod
-    def _booked_wall_products_survived(
+    def _booked_wall_product_accounts_survived(
         booking: Mapping[str, Any],
         wall_plan: Mapping[str, Any],
-    ) -> bool:
-        """False when materialization replaced the booked wall solids.
+    ) -> frozenset[str]:
+        """Accounts whose wall solids still match the booked reaction.
 
-        The O2 debit belongs to those solids. A rolled-back vapour credit
-        has no oxygen movement.
+        Wall parcels roll back independently when one product is below the
+        materialization floor. Keep the oxygen movement for each account
+        whose products survived, while a rolled-back vapor credit has none.
         """
 
         booked = {
@@ -855,16 +865,19 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 wall_plan.get("product_mol_by_account") or {}
             ).items()
         }
-        if set(booked) != set(surviving):
-            return False
+        survived: set[str] = set()
         for account, products in booked.items():
-            other = surviving[account]
+            other = surviving.get(account)
+            if other is None:
+                continue
             if set(products) != set(other):
-                return False
+                continue
             for product, mol in products.items():
                 if abs(mol - other[product]) > 1.0e-12:
-                    return False
-        return True
+                    break
+            else:
+                survived.add(account)
+        return frozenset(survived)
 
     def _booked_wall_plan(self, booking: Mapping[str, Any]) -> dict[str, Any]:
         """Wall-account products from the same winning reactions as the baffle.
@@ -910,11 +923,15 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         diagnostics_by_account = {}
         for account in products_by_account:
             reaction_legs = tuple(diagnostic_legs_by_account.get(account, ()))
-            notices = tuple(dict.fromkeys(
-                notice
-                for leg in reaction_legs
-                for notice in leg["notices"]
-            ))
+            # A zero-release leg notice is the crown row, which is not
+            # hashable. First-seen order matches dict.fromkeys for the
+            # string notices this account already publishes.
+            unique_notices: list[Any] = []
+            for leg in reaction_legs:
+                for notice in leg["notices"]:
+                    if notice not in unique_notices:
+                        unique_notices.append(notice)
+            notices = tuple(unique_notices)
             diagnostics_by_account[account] = {
                 "mechanism": "wall_saturation_winner",
                 "status": "wall_reaction_booking",

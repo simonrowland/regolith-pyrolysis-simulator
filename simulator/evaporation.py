@@ -11,6 +11,7 @@ from typing import Any, NamedTuple
 
 from simulator.alpha_kinetics import (
     ALPHA_AUTHORITY_STATUS_FIELD,
+    ANALYTICAL_UPPER_BOUND_ALPHA_STATUS,
     PROXY_BRIDGE_ALPHA_STATUS,
     parse_alpha_contract,
 )
@@ -1410,13 +1411,1405 @@ def gate_dispatch_curve_notices(
                 )
     return notices
 
+
+def _crown_vent_rows_at_booked_rate(
+    rows: list[Mapping[str, Any]] | None,
+    *,
+    committed_kg_hr: Mapping[str, float],
+    molar_mass_kg_mol_by_species: Mapping[str, float],
+) -> list[dict[str, Any]]:
+    """Rewrite vent-row mol to the booked 1-hour debit.
+
+    The solve row is ``q_vent * 3600``, the undepleted Langmuir mol.
+    Inventory depletion then commits
+    ``committed / raw = -expm1(-k) / k`` of that rate over the 1-hour
+    tick. The ledger books the committed kilograms. The flag mol is
+    ``committed_kg_hr / M``, so the summed flag is the booked quantity.
+    A species whose commit is 0 keeps the row at mol 0. The solve row
+    itself is left as the balance mol; this rewrite is the hour flag.
+    """
+
+    rewritten: list[dict[str, Any]] = []
+    for row in list(rows or []):
+        if not isinstance(row, Mapping):
+            continue
+        updated = dict(row)
+        species = str(row.get("species") or "")
+        mass = molar_mass_kg_mol_by_species.get(species)
+        try:
+            committed = float(committed_kg_hr.get(species, 0.0) or 0.0)
+            mass_value = float(mass) if mass is not None else 0.0
+        except (TypeError, ValueError):
+            rewritten.append(updated)
+            continue
+        if (
+            math.isfinite(committed)
+            and committed >= 0.0
+            and math.isfinite(mass_value)
+            and mass_value > 0.0
+        ):
+            updated["mol"] = committed / mass_value
+        rewritten.append(updated)
+    return rewritten
+
+
 class EvaporationMixin:
     def _evaporation_bulk_partial_pressure_pa(self, species: str) -> float:
-        """Return upstream melt-headspace backpressure for evaporation."""
+        """Return the current upstream, flux-balanced partial in Pa."""
+
+        surface_partials = getattr(
+            self, '_surface_backpressure_partials_Pa', None
+        )
+        if isinstance(surface_partials, Mapping) and surface_partials:
+            return max(0.0, float(surface_partials.get(species, 0.0) or 0.0))
 
         melt_headspace_partials_mbar = getattr(
             self, '_melt_headspace_composition_mbar', {}) or {}
         return float(melt_headspace_partials_mbar.get(species, 0.0)) * 100.0
+
+    def _surface_backpressure_source_flux(self, flux: EvaporationFlux) -> EvaporationFlux:
+        """Add oxygen coproduct flow to the gas-side balance input.
+
+        EVAPORATION_TRANSITION credits oxide-vapour oxygen to the overhead
+        ledger in the same tick. Balance that mole flow through the surface
+        escape path too; otherwise a later reader can only see its staged
+        ``nRT/V`` inventory. The source projection uses the same stoichiometry
+        owner as the ledger transition (mol/hr × kg/mol = kg/hr).
+        """
+
+        rates = {
+            str(species): max(0.0, float(rate))
+            for species, rate in flux.species_kg_hr.items()
+            if float(rate) > 0.0
+        }
+        source_mol_hr = self._project_evaporation_overhead_source_mol_hr(
+            rates, {}
+        )
+        oxygen_mol_hr = max(0.0, float(source_mol_hr.get('O2', 0.0) or 0.0))
+        if oxygen_mol_hr > 0.0:
+            oxygen_formula = resolve_species_formula(
+                'O2', self.species_formula_registry
+            )
+            rates['O2'] = (
+                oxygen_mol_hr * oxygen_formula.molar_mass_kg_per_mol()
+            )
+        balance_flux = EvaporationFlux(species_kg_hr=rates)
+        balance_flux.update_totals()
+        return balance_flux
+
+    def _surface_backpressure_vector_for_flux(
+        self,
+        flux: EvaporationFlux,
+        *,
+        equilibrium_pressures_Pa: Mapping[str, float] | None = None,
+    ) -> dict[str, float]:
+        """Project a fixed committed flux through the same-step balance."""
+
+        from simulator.overhead import OverheadConfigurationError
+
+        prior = getattr(self, '_surface_backpressure_diagnostic', None)
+        retained_terms = self._copy_closed_form_terms(
+            prior.get('closed_form_terms') if isinstance(prior, Mapping) else None
+        )
+        cover = self.overhead_model.surface_cover_partials_Pa(self.melt)
+        balance_flux = self._surface_backpressure_source_flux(flux)
+        species_ids = tuple(sorted(
+            str(species)
+            for species, rate in balance_flux.species_kg_hr.items()
+            if float(rate or 0.0) > 0.0
+        ))
+        if not species_ids:
+            self._surface_backpressure_partials_Pa = dict(cover)
+            diagnostic = {
+                'partial_pressures_Pa': dict(cover),
+                'committed_flux_balance': True,
+                'balance_flux_kg_hr': {},
+                'residual_Pa': 0.0,
+                'tolerance_Pa': 0.0,
+                'iterations': 0,
+                'status': 'ok',
+            }
+            if retained_terms:
+                diagnostic['closed_form_terms'] = retained_terms
+            self._surface_backpressure_diagnostic = diagnostic
+            return dict(cover)
+        cover_sum_Pa = sum(
+            max(0.0, float(pressure)) for pressure in cover.values()
+        )
+        carrier_gas = self._resolve_condensation_carrier_gas()
+        # Batch P_eq. An explicit map is the solve that is being
+        # republished. Otherwise the closed-form term's reference
+        # pressure is that same batch value. Omitting it would put
+        # the designated-stage sink back and clip the species again.
+        equilibrium_for_call: dict[str, float] = {}
+        if equilibrium_pressures_Pa is None:
+            for species, term in retained_terms.items():
+                raw_equilibrium = term.get('P_eq_ref_Pa', term.get('P_eq_Pa'))
+                try:
+                    equilibrium_value = float(raw_equilibrium)
+                except (TypeError, ValueError):
+                    continue
+                if (
+                    math.isfinite(equilibrium_value)
+                    and equilibrium_value >= 0.0
+                ):
+                    equilibrium_for_call[str(species)] = equilibrium_value
+        else:
+            for species, raw_equilibrium in equilibrium_pressures_Pa.items():
+                try:
+                    equilibrium_value = float(raw_equilibrium)
+                except (TypeError, ValueError):
+                    continue
+                if (
+                    math.isfinite(equilibrium_value)
+                    and equilibrium_value >= 0.0
+                ):
+                    equilibrium_for_call[str(species)] = equilibrium_value
+        prior_mapping = prior if isinstance(prior, Mapping) else {}
+        prior_flags = [
+            str(flag)
+            for flag in list(prior_mapping.get('flags') or [])
+            if isinstance(flag, str)
+        ]
+        vented_rows = [
+            dict(row)
+            for row in list(prior_mapping.get('crown_uncaptured_vented') or [])
+            if isinstance(row, Mapping)
+            and str(row.get('species')) in species_ids
+        ]
+        vented_species = tuple(
+            str(row['species']) for row in vented_rows
+        )
+        fresh_sink_rows: list[dict[str, Any]] = []
+        fresh_peq_rows: list[dict[str, Any]] = []
+        fresh_zero_rows: list[dict[str, Any]] = []
+        fresh_wall_rows: list[dict[str, Any]] = []
+
+        duct_sinks: dict[str, float] = {}
+        # Same committed mol route() reads. One read: the solve below
+        # calls this walk again and must not re-read the ledger.
+        committed_overhead_mol = dict(
+            self.atom_ledger.physical_mol_by_account(
+                "process.overhead_gas"
+            )
+        )
+
+        def _state_at_total(total_pressure_Pa: float):
+            excess_Pa = max(0.0, float(total_pressure_Pa) - cover_sum_Pa)
+            guess = {species_ids[0]: excess_Pa} if excess_Pa > 0.0 else {}
+            kwargs: dict[str, Any] = {}
+            if duct_sinks:
+                # The probe already chose the duct law. Keep later samples
+                # on that law and reuse the sinks it resolved.
+                kwargs['carrier_molar_flow_mol_s'] = 0.0
+                kwargs['sink_pressures_Pa'] = duct_sinks
+            if equilibrium_for_call:
+                kwargs['equilibrium_pressures_Pa'] = equilibrium_for_call
+            if vented_species:
+                kwargs['crown_vented_species'] = vented_species
+            state = self.overhead_model.surface_backpressure_partials(
+                balance_flux,
+                self.melt,
+                self.train,
+                cover_partials_Pa=cover,
+                partial_pressure_guess_Pa=guess,
+                vapor_pressure_data=self.vapor_pressures,
+                species_formula_registry=self.species_formula_registry,
+                species_ids=species_ids,
+                carrier_gas=carrier_gas,
+                committed_overhead_mol=committed_overhead_mol,
+                **kwargs,
+            )
+            if (
+                not duct_sinks
+                and state.get('regime') != 'carrier_balance'
+                and state.get('status') == 'ok'
+            ):
+                # Consume-only at zero face pO2 publishes None. Do not
+                # cache that as a duct sink: the duct law floats every
+                # supplied sink, and None is not a pressure.
+                for species, pressure in dict(
+                    state.get('sink_pressures_Pa') or {}
+                ).items():
+                    if pressure is None:
+                        continue
+                    try:
+                        value = float(pressure)
+                    except (TypeError, ValueError):
+                        continue
+                    if math.isfinite(value) and value >= 0.0:
+                        duct_sinks[str(species)] = value
+                # Later samples pass those sinks and do not rebuild
+                # the stage walk. Keep the rows from this first sample.
+                for row in list(
+                    state.get('sink_stage_differs_from_designated') or []
+                ):
+                    if isinstance(row, Mapping):
+                        fresh_sink_rows.append(dict(row))
+                for row in list(state.get('sink_peq_unavailable') or []):
+                    if isinstance(row, Mapping):
+                        fresh_peq_rows.append(dict(row))
+                for row in list(
+                    state.get('crown_wall_pO2_zero_limit') or []
+                ):
+                    if isinstance(row, Mapping):
+                        fresh_zero_rows.append(dict(row))
+                for row in list(
+                    state.get('sink_wall_pO2_unavailable') or []
+                ):
+                    if isinstance(row, Mapping):
+                        fresh_wall_rows.append(dict(row))
+            return state
+
+        try:
+            state = self.overhead_model.solve_fixed_flux_total_pressure(
+                cover_pressure_Pa=cover_sum_Pa,
+                state_at_total_pressure=_state_at_total,
+            )
+        except OverheadConfigurationError as exc:
+            text = str(exc)
+            if 'surface_backpressure_no_finite_root' in text:
+                reason = 'surface_backpressure_no_finite_root'
+            elif 'surface_backpressure_non_convergence' in text:
+                reason = 'surface_backpressure_non_convergence'
+            elif 'surface_backpressure_closed_line' in text:
+                reason = 'surface_backpressure_closed_line'
+            else:
+                reason = 'surface_backpressure_input_unavailable'
+            raise EvaporationFluxRefusal(
+                reason,
+                {
+                    'reason': reason,
+                    'detail': text,
+                    'evaporation_flux_kg_hr': dict(flux.species_kg_hr),
+                },
+            ) from exc
+        if state.get('status') == 'closed_line':
+            raise EvaporationFluxRefusal(
+                'surface_backpressure_closed_line',
+                {
+                    'reason': 'surface_backpressure_closed_line',
+                    'detail': 'surface species escape conductance is zero',
+                    'surface_backpressure': state,
+                    'evaporation_flux_kg_hr': {},
+                },
+            )
+        if state.get('status') != 'ok':
+            raise EvaporationFluxRefusal(
+                'surface_backpressure_non_convergence',
+                {
+                    'reason': 'surface_backpressure_non_convergence',
+                    'detail': (
+                        'fixed-flux surface balance did not meet its '
+                        'relative bracket tolerance'
+                    ),
+                    'surface_backpressure': state,
+                    'evaporation_flux_kg_hr': dict(flux.species_kg_hr),
+                },
+            )
+        surface_partials = self.overhead_model.surface_balance_full_partials(
+            self.melt,
+            cover,
+            state['partial_pressures_Pa'],
+            carrier_gas=state.get('carrier_gas')
+            or self._resolve_condensation_carrier_gas(),
+            carrier_molar_flow_mol_s=state.get(
+                'carrier_molar_flow_mol_s'
+            ),
+            carrier_partial_pressure_Pa=state.get(
+                'carrier_partial_pressure_Pa'
+            ),
+        )
+        self._surface_backpressure_partials_Pa = surface_partials
+        diagnostic = {
+            **state,
+            'partial_pressures_Pa': dict(surface_partials),
+            'committed_flux_balance': True,
+            'balance_flux_kg_hr': dict(balance_flux.species_kg_hr),
+        }
+        if retained_terms:
+            diagnostic['closed_form_terms'] = retained_terms
+        published_flags = [
+            str(flag)
+            for flag in list(diagnostic.get('flags') or [])
+            if isinstance(flag, str)
+        ]
+        if fresh_sink_rows:
+            diagnostic['sink_stage_differs_from_designated'] = fresh_sink_rows
+            if 'sink_stage_differs_from_designated' not in published_flags:
+                published_flags.append('sink_stage_differs_from_designated')
+        elif str(state.get('regime') or '') not in (
+            'crown_capture',
+            'carrier_balance',
+        ):
+            # The walk did not run (supplied sinks, or no P_eq). Keep
+            # rows already stamped for species still in this flux.
+            stamped_sink_rows = [
+                dict(row)
+                for row in list(
+                    prior_mapping.get('sink_stage_differs_from_designated')
+                    or []
+                )
+                if isinstance(row, Mapping)
+                and str(row.get('species')) in species_ids
+            ]
+            if stamped_sink_rows:
+                diagnostic['sink_stage_differs_from_designated'] = (
+                    stamped_sink_rows
+                )
+                if 'sink_stage_differs_from_designated' not in published_flags:
+                    published_flags.append(
+                        'sink_stage_differs_from_designated'
+                    )
+        if fresh_peq_rows:
+            diagnostic['sink_peq_unavailable'] = fresh_peq_rows
+            if 'sink_peq_unavailable' not in published_flags:
+                published_flags.append('sink_peq_unavailable')
+        elif str(state.get('regime') or '') not in (
+            'crown_capture',
+            'carrier_balance',
+        ):
+            # Same survival as the stage-change rows. A later sample
+            # that already holds the sinks does not rebuild this list.
+            stamped_peq_rows = [
+                dict(row)
+                for row in list(
+                    prior_mapping.get('sink_peq_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+                and str(row.get('species')) in species_ids
+            ]
+            if stamped_peq_rows:
+                diagnostic['sink_peq_unavailable'] = stamped_peq_rows
+                if 'sink_peq_unavailable' not in published_flags:
+                    published_flags.append('sink_peq_unavailable')
+        if fresh_zero_rows:
+            diagnostic['crown_wall_pO2_zero_limit'] = fresh_zero_rows
+            if 'crown_wall_pO2_zero_limit' not in published_flags:
+                published_flags.append('crown_wall_pO2_zero_limit')
+        elif str(state.get('regime') or '') not in (
+            'crown_capture',
+            'carrier_balance',
+        ):
+            # Later duct samples pass the cached sinks and do not
+            # rebuild the zero-limit rows. Keep the first sample.
+            stamped_zero_rows = [
+                dict(row)
+                for row in list(
+                    prior_mapping.get('crown_wall_pO2_zero_limit') or []
+                )
+                if isinstance(row, Mapping)
+                and str(row.get('species')) in species_ids
+            ]
+            if stamped_zero_rows:
+                diagnostic['crown_wall_pO2_zero_limit'] = stamped_zero_rows
+                if 'crown_wall_pO2_zero_limit' not in published_flags:
+                    published_flags.append('crown_wall_pO2_zero_limit')
+        if fresh_wall_rows:
+            diagnostic['sink_wall_pO2_unavailable'] = fresh_wall_rows
+            if 'sink_wall_pO2_unavailable' not in published_flags:
+                published_flags.append('sink_wall_pO2_unavailable')
+        elif str(state.get('regime') or '') not in (
+            'crown_capture',
+            'carrier_balance',
+        ):
+            stamped_wall_rows = [
+                dict(row)
+                for row in list(
+                    prior_mapping.get('sink_wall_pO2_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+                and str(row.get('species')) in species_ids
+            ]
+            if stamped_wall_rows:
+                diagnostic['sink_wall_pO2_unavailable'] = stamped_wall_rows
+                if 'sink_wall_pO2_unavailable' not in published_flags:
+                    published_flags.append('sink_wall_pO2_unavailable')
+        # The fixed-flux samples do not rerun the radiosity clip.
+        # A crown republish keeps the vent rows and the clip flag
+        # for species still in this flux. A duct hour does not.
+        if str(state.get('regime') or '') == 'crown_capture':
+            if vented_rows:
+                diagnostic['crown_uncaptured_vented'] = vented_rows
+                if 'crown_uncaptured_vented' not in published_flags:
+                    published_flags.append('crown_uncaptured_vented')
+            if (
+                'crown_flux_clipped' in prior_flags
+                and 'crown_flux_clipped' not in published_flags
+            ):
+                published_flags.append('crown_flux_clipped')
+        if published_flags != list(diagnostic.get('flags') or []):
+            diagnostic['flags'] = published_flags
+        self._surface_backpressure_diagnostic = diagnostic
+        return surface_partials
+
+    def _surface_backpressure_vector_for_committed_flux(
+        self,
+        flux: EvaporationFlux,
+    ) -> dict[str, float]:
+        """Reuse the published vector only when it closes this exact flux."""
+
+        balance_flux = self._surface_backpressure_source_flux(flux)
+        partials = dict(
+            getattr(self, '_surface_backpressure_partials_Pa', {}) or {}
+        )
+        diagnostic = dict(
+            getattr(self, '_surface_backpressure_diagnostic', {}) or {}
+        )
+        balance_species = {
+            species
+            for species, rate in balance_flux.species_kg_hr.items()
+            if float(rate or 0.0) > 0.0
+        }
+        if (
+            partials
+            and balance_species.issubset(partials)
+            and diagnostic.get('balance_flux_kg_hr')
+            == balance_flux.species_kg_hr
+        ):
+            return partials
+        return self._surface_backpressure_vector_for_flux(flux)
+
+    @staticmethod
+    def _copy_closed_form_terms(raw: Any) -> dict[str, dict[str, float]]:
+        """Copy the nested solve's closed-form operands.
+
+        A later fixed-flux or capacity diagnostic replaces the partial
+        map. This copy is put back on that diagnostic so a reader still
+        sees the K, C, sink and ``P_eq`` that produced the inner flow.
+        """
+
+        if not isinstance(raw, Mapping):
+            return {}
+        copied: dict[str, dict[str, float]] = {}
+        for species, term in raw.items():
+            if not isinstance(term, Mapping):
+                continue
+            fields: dict[str, float] = {}
+            for key, value in term.items():
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    continue
+                try:
+                    number = float(value)
+                except (TypeError, ValueError):
+                    continue
+                if math.isnan(number):
+                    continue
+                fields[str(key)] = number
+            copied[str(species)] = fields
+        return copied
+
+    def _catalog_oxygen_exponent(self, species: str) -> float | None:
+        """Return the catalog oxygen exponent, if it is nonzero.
+
+        Provenance omits ``pO2_exponent``. The legacy catalog view also
+        drops ``pressure_models``, which is where SiO stores ``-0.5``.
+        The compiled hot-train evaluator is the exponent ``evaluate()``
+        already applied at the transport partial. A compiled zero is
+        authoritative: the batch did not scale, so a leftover legacy
+        field must not. A zero provenance exponent copies a nonzero
+        result onto the species record. The nested solve and the
+        published row both read that record.
+        """
+
+        catalog = getattr(self, 'vapour_rail_catalog', None)
+        lookup = getattr(catalog, 'evaluator_for_hot_train', None)
+        if callable(lookup):
+            from simulator.vapour_rail.catalog import CatalogCompileError
+
+            try:
+                evaluator = lookup(str(species))
+            except (CatalogCompileError, AttributeError, TypeError):
+                evaluator = None
+            if evaluator is not None:
+                try:
+                    compiled = float(evaluator.pO2_exponent)
+                except (TypeError, ValueError):
+                    return None
+                if math.isfinite(compiled) and compiled != 0.0:
+                    return compiled
+                return None
+
+        vapors = getattr(self, 'vapor_pressures', None)
+        if not isinstance(vapors, Mapping):
+            return None
+        data = None
+        for section in ('oxide_vapors', 'metals'):
+            block = vapors.get(section)
+            if isinstance(block, Mapping) and species in block:
+                data = block[species]
+                break
+        if not isinstance(data, Mapping):
+            return None
+        candidates = [data.get('pO2_exponent')]
+        models = data.get('pressure_models') or ()
+        if isinstance(models, Mapping):
+            models = (models,)
+        if isinstance(models, (list, tuple)):
+            for model in models:
+                if isinstance(model, Mapping):
+                    candidates.append(model.get('pO2_exponent'))
+        for value in candidates:
+            if value in (None, ''):
+                continue
+            try:
+                exponent = float(value)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(exponent):
+                return exponent
+        return None
+
+    def _stamp_surface_equilibrium_on_flux_diagnostic(
+        self,
+        partials_Pa: Mapping[str, float],
+        species_records: list[Mapping[str, Any]],
+    ) -> None:
+        """Write ``P_eq(pO2_surface)`` onto the flux diagnostic.
+
+        The series row still holds the batch pressure at ``p_ref``. The
+        published value uses the species record the nested solve used,
+        evaluated at the partial oxygen the caller passes, and stores
+        that oxygen (bar) and its exponent on the same row. A zero
+        exponent, including the Ti ceiling, keeps the batch pressure.
+        """
+
+        diagnostic = getattr(self, '_last_evaporation_flux_diagnostic', None)
+        if not isinstance(diagnostic, dict):
+            return
+        series_map = diagnostic.get('evaporation_series_resistance')
+        if not isinstance(series_map, dict):
+            return
+        try:
+            oxygen_Pa = float(partials_Pa.get('O2', 0.0) or 0.0)
+        except (TypeError, ValueError):
+            return
+        for record in species_records:
+            series = series_map.get(record['species'])
+            if not isinstance(series, dict):
+                continue
+            series['P_eq_Pa'] = (
+                self.overhead_model._surface_equilibrium_pressure_Pa(
+                    record,
+                    oxygen_Pa,
+                )
+            )
+            # Same oxygen and exponent the nested law used. pO2_bar is
+            # that partial in bar (Pa / 1e5), so P_eq/P_eq_ref is
+            # (pO2_bar / p_ref_bar)^exponent from the printed row.
+            try:
+                exponent = float(record.get('p_o2_exponent') or 0.0)
+            except (TypeError, ValueError):
+                exponent = 0.0
+            if math.isfinite(exponent):
+                series['pO2_exponent'] = exponent
+            if math.isfinite(oxygen_Pa) and oxygen_Pa > 0.0:
+                series['pO2_bar'] = oxygen_Pa / PA_PER_BAR
+
+    def _calculate_surface_closed_evaporation(self, equilibrium: Any) -> EvaporationFlux:
+        """Evaluate source flux on its same-step upstream surface balance."""
+        from simulator.overhead import OverheadConfigurationError
+
+        calculate = self._calculate_evaporation
+        if getattr(calculate, '__func__', None) is not EvaporationMixin._calculate_evaporation:
+            # A replaced provider in a test seam supplies a fixed source and
+            # has no pressure response to close. Still project its upstream
+            # partials through the sole overhead owner below.
+            flux = self._apply_analytic_evaporation_depletion(calculate(equilibrium))
+            self._surface_backpressure_vector_for_flux(flux)
+            self._surface_backpressure_diagnostic = {
+                **self._surface_backpressure_diagnostic,
+                'residual_Pa': None,
+                'iterations': 0,
+                'test_provider_override': True,
+            }
+            return flux
+
+        equilibrium_pressures = dict(
+            getattr(equilibrium, 'vapor_pressures_Pa', {}) or {}
+        )
+        cover = self.overhead_model.surface_cover_partials_Pa(self.melt)
+
+        def _full_partials(surface_partials: Mapping[str, float]) -> dict[str, float]:
+            return self.overhead_model.surface_balance_full_partials(
+                self.melt,
+                cover,
+                surface_partials,
+                carrier_gas=self._resolve_condensation_carrier_gas(),
+            )
+
+        # Seed the source provider at the declared cover only. This discovers
+        # which species can actually evaporate this tick before requiring
+        # condenser saturation data for them; inactive equilibrium species do
+        # not need a fabricated sink or conductance.
+        seed_raw_flux = self._calculate_evaporation(
+            equilibrium,
+            overhead_partials_override_Pa=_full_partials({}),
+            retain_resolved_batch_state=True,
+        )
+        seed_flux = self._apply_analytic_evaporation_depletion(seed_raw_flux)
+        species_ids = tuple(sorted(
+            str(species)
+            for species, rate in seed_flux.species_kg_hr.items()
+            if float(rate or 0.0) > 0.0
+        ))
+        balance_species_ids = set(species_ids)
+        if self._surface_backpressure_source_flux(seed_flux).species_kg_hr.get(
+            'O2', 0.0
+        ) > 0.0:
+            balance_species_ids.add('O2')
+        balance_species_ids = tuple(sorted(balance_species_ids))
+        if not species_ids:
+            self._surface_backpressure_partials_Pa = dict(cover)
+            self._surface_backpressure_diagnostic = {
+                'partial_pressures_Pa': dict(cover),
+                'committed_flux_balance': True,
+                'residual_Pa': 0.0,
+                'iterations': 1,
+                'status': 'ok',
+                'balance_flux_kg_hr': {},
+                'inactive_source_species': tuple(sorted(
+                    str(species)
+                    for species, pressure in equilibrium_pressures.items()
+                    if float(pressure) > 0.0
+                )),
+            }
+            return seed_flux
+
+        empty = EvaporationFlux()
+        # The batch P_eq, not an oxygen-iterated one. The duct walk
+        # compares cold-end Psat with this value once. A species the
+        # seed did not price is absent from this map. The duct call
+        # then uses the pumped-exhaust sink and flags
+        # sink_peq_unavailable. It does not publish the designated Psat.
+        seed_series = dict(
+            (
+                getattr(self, '_last_evaporation_flux_diagnostic', {}) or {}
+            ).get('evaporation_series_resistance') or {}
+        )
+        equilibrium_for_sink: dict[str, float] = {}
+        for species in species_ids:
+            series = dict(seed_series.get(species) or {})
+            raw_equilibrium = series.get(
+                'P_eq_Pa', equilibrium_pressures.get(species)
+            )
+            try:
+                equilibrium_value = float(raw_equilibrium)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(equilibrium_value) and equilibrium_value >= 0.0:
+                equilibrium_for_sink[str(species)] = equilibrium_value
+        # Same committed mol route() reads. One read for this step:
+        # the conductance samples below reuse it.
+        committed_overhead_mol = dict(
+            self.atom_ledger.physical_mol_by_account(
+                "process.overhead_gas"
+            )
+        )
+        try:
+            initial_state = self.overhead_model.surface_backpressure_partials(
+                empty,
+                self.melt,
+                self.train,
+                cover_partials_Pa=cover,
+                species_ids=balance_species_ids,
+                vapor_pressure_data=self.vapor_pressures,
+                species_formula_registry=self.species_formula_registry,
+                carrier_gas=self._resolve_condensation_carrier_gas(),
+                equilibrium_pressures_Pa=equilibrium_for_sink,
+                committed_overhead_mol=committed_overhead_mol,
+            )
+        except OverheadConfigurationError as exc:
+            raise EvaporationFluxRefusal(
+                'surface_backpressure_input_unavailable',
+                {
+                    'reason': 'surface_backpressure_input_unavailable',
+                    'detail': str(exc),
+                    'evaporation_flux_kg_hr': {},
+                },
+            ) from exc
+        if initial_state['status'] == 'closed_line':
+            raise EvaporationFluxRefusal(
+                'surface_backpressure_closed_line',
+                {
+                    'reason': 'surface_backpressure_closed_line',
+                    'detail': 'surface species escape conductance is zero',
+                    'surface_backpressure': initial_state,
+                    'evaporation_flux_kg_hr': {},
+                },
+            )
+        sinks = dict(initial_state['sink_pressures_Pa'])
+
+        # The provider has resolved the chemistry batch once for this step.
+        # Its per-species resistance terms define the local linear source law.
+        # The nested balance below changes only K(P), P_eq(pO2) and C(P).
+        # Ledger-backed depletion inputs are cached here, so no residual
+        # reads inventory or resolves a second vapour batch.
+        batch_context = getattr(self, '_langmuir_flux_closure_context', None)
+        seed_diagnostic = dict(
+            getattr(self, '_last_evaporation_flux_diagnostic', {}) or {}
+        )
+        series_by_species = dict(
+            seed_diagnostic.get('evaporation_series_resistance', {}) or {}
+        )
+        if (
+            not isinstance(batch_context, Mapping)
+            or 'resolved_batch_flux_state' not in batch_context
+        ):
+            raise EvaporationFluxRefusal(
+                'surface_backpressure_batch_unavailable',
+                {
+                    'reason': 'surface_backpressure_batch_unavailable',
+                    'detail': 'the resolved vapour batch was not retained for the surface solve',
+                    'evaporation_flux_kg_hr': dict(seed_raw_flux.species_kg_hr),
+                },
+            )
+        try:
+            reference_film_pressure_Pa = float(
+                batch_context.get('film_pressure_Pa', 0.0) or 0.0
+            )
+        except (TypeError, ValueError):
+            reference_film_pressure_Pa = math.nan
+        depletion_overridden = (
+            getattr(
+                self._apply_analytic_evaporation_depletion,
+                '__func__',
+                None,
+            )
+            is not EvaporationMixin._apply_analytic_evaporation_depletion
+        )
+        if depletion_overridden:
+            phase_scalar = 1.0
+            cleaned_melt_kg: Mapping[str, float] = {}
+            available_o2_kg = 0.0
+        else:
+            phase_scalar = self._record_phase_context_diagnostic(
+                'evaporation_depletion', scalar_liquid_fraction=1.0
+            )
+            cleaned_melt_kg = self.atom_ledger.kg_by_account(
+                'process.cleaned_melt'
+            )
+            available_o2_kg = float(
+                self.atom_ledger.kg_by_account('process.overhead_gas').get(
+                    'O2', 0.0
+                )
+            )
+
+        def _frozen_depleted_flux(raw_rates: Mapping[str, float]) -> EvaporationFlux:
+            supply_out: dict[str, float] = {}
+            actual_rates = (
+                {
+                    str(species): max(0.0, float(rate))
+                    for species, rate in raw_rates.items()
+                }
+                if depletion_overridden
+                else self._analytic_evaporation_depletion_rates(
+                    raw_rates,
+                    dt_hr=1.0,
+                    phase_scalar=phase_scalar,
+                    cleaned_melt_kg=cleaned_melt_kg,
+                    available_o2_kg=available_o2_kg,
+                    supply_out=supply_out,
+                )
+            )
+            depleted = EvaporationFlux(species_kg_hr=actual_rates)
+            depleted.update_totals()
+            # route() reads this map before the commit-time publish. The
+            # debit map omits a positive rate at or below 1e-12 kg/h, and
+            # the solve never sees a seed species that missed that floor.
+            # The host map still holds that seed rate. Merge host first,
+            # then this balance's supply, and let the debit layer win so
+            # a committed rate is not replaced by the seed.
+            if not depletion_overridden:
+                computed_supply = wall_supply_rates_kg_hr(
+                    getattr(self, "_wall_supply_computed_kg_hr", None),
+                    supply_out,
+                )
+                if computed_supply:
+                    publish_wall_supply_on_flux(
+                        depleted,
+                        computed_supply,
+                        debit_kg_hr=actual_rates,
+                    )
+            return depleted
+
+        def _series_refusal(detail: str) -> EvaporationFluxRefusal:
+            return EvaporationFluxRefusal(
+                'surface_backpressure_series_unavailable',
+                {
+                    'reason': 'surface_backpressure_series_unavailable',
+                    'detail': detail,
+                    'evaporation_flux_kg_hr': dict(seed_raw_flux.species_kg_hr),
+                },
+            )
+
+        provenance_by_species = dict(
+            batch_context.get('provenance_by_species') or {}
+        )
+        species_records: list[dict[str, Any]] = []
+        try:
+            area_m2 = float(self.melt.melt_surface_area_m2)
+        except (TypeError, ValueError):
+            area_m2 = math.nan
+        if not math.isfinite(area_m2) or area_m2 < 0.0:
+            raise EvaporationFluxRefusal(
+                'surface_backpressure_input_unavailable',
+                {
+                    'reason': 'surface_backpressure_input_unavailable',
+                    'detail': 'surface balance requires a nonnegative melt area',
+                    'evaporation_flux_kg_hr': dict(seed_raw_flux.species_kg_hr),
+                },
+            )
+        for species in species_ids:
+            series = dict(series_by_species.get(species, {}) or {})
+            if not series:
+                raise _series_refusal(
+                    f'provider omitted resistance terms for {species}'
+                )
+            try:
+                p_eq_Pa = float(
+                    series.get(
+                        'P_eq_Pa', equilibrium_pressures.get(species, 0.0)
+                    )
+                    or 0.0
+                )
+                r_interface = float(series['r_interface'])
+                r_melt = float(series['r_melt'])
+                r_gas = float(series['r_gas'])
+                molar_mass_kg_mol = resolve_species_formula(
+                    species, self.species_formula_registry
+                ).molar_mass_kg_per_mol()
+            except (KeyError, TypeError, ValueError) as exc:
+                raise _series_refusal(
+                    f'invalid series terms for {species}: {exc}'
+                ) from exc
+            if r_gas > 0.0 and (
+                not math.isfinite(reference_film_pressure_Pa)
+                or reference_film_pressure_Pa <= 0.0
+            ):
+                raise _series_refusal(
+                    f'positive gas resistance for {species} has no reference film pressure'
+                )
+            provenance = dict(provenance_by_species.get(species) or {})
+            try:
+                exponent = float(provenance.get('pO2_exponent') or 0.0)
+            except (TypeError, ValueError):
+                exponent = 0.0
+            if not math.isfinite(exponent):
+                exponent = 0.0
+            try:
+                p_ref_bar = float(provenance.get('pO2_bar') or 0.0)
+            except (TypeError, ValueError):
+                p_ref_bar = 0.0
+            if not math.isfinite(p_ref_bar) or p_ref_bar <= 0.0:
+                p_ref_Pa = 0.0
+            else:
+                p_ref_Pa = p_ref_bar * PA_PER_BAR
+            # One mole per hour of this vapour. The projection's O2 mole
+            # rate is then nu, mol O2 per mol vapour. A negative oxygen
+            # term is consumption, not a coproduct source; the same clip
+            # as the source flux keeps nu at zero in that case.
+            projected = self._project_evaporation_overhead_source_mol_hr(
+                {species: molar_mass_kg_mol}, {}
+            )
+            nu_o2 = max(0.0, float(projected.get('O2', 0.0) or 0.0))
+            # Elemental Ti is the analytical ceiling whose liquid-oxide
+            # exponent is already on the closure provenance. The batch
+            # pressure used the melt fugacity. The duct coproduct partial
+            # is a different coordinate, and (p_duct/p_melt)^-1 drives
+            # that ceiling through the 1e-12 kg/hr floor. Sister TiO does
+            # not carry the exponent here. The 1400 C seed has no Ti
+            # status, so this does not move that head total. Other e=-1
+            # analytical carriers are not this ceiling.
+            batch_kinetic_ceiling = (
+                species == 'Ti'
+                and seed_flux.alpha_authority_status_by_species.get('Ti')
+                == ANALYTICAL_UPPER_BOUND_ALPHA_STATUS
+            )
+            if batch_kinetic_ceiling:
+                # The liquid-oxide exponent is already inside the batch
+                # pressure. Do not copy the catalog exponent onto Ti.
+                exponent = 0.0
+            elif exponent == 0.0:
+                catalog_exponent = self._catalog_oxygen_exponent(species)
+                if catalog_exponent not in (None, 0.0):
+                    exponent = float(catalog_exponent)
+            raw_sink = sinks.get(species, 0.0)
+            if raw_sink is None:
+                # Crown no-capture: consume-only at zero face pO2, or a
+                # wall law that returned +inf. The sink is this species'
+                # surface P_eq, so q_i = 0. None is not a pressure and
+                # is not replaced with 0.
+                sink_Pa = p_eq_Pa
+                sinks[species] = sink_Pa
+            else:
+                sink_Pa = float(raw_sink or 0.0)
+            species_records.append({
+                'species': species,
+                'sink_Pa': sink_Pa,
+                'p_eq_ref_Pa': p_eq_Pa,
+                'p_o2_exponent': exponent,
+                'p_o2_ref_Pa': p_ref_Pa,
+                'r_interface': r_interface,
+                'r_melt': r_melt,
+                'r_gas': r_gas,
+                'molar_mass_kg_mol': molar_mass_kg_mol,
+                'nu_o2': nu_o2,
+                'batch_kinetic_ceiling': batch_kinetic_ceiling,
+            })
+        # The step republishes the oxygen partial after the pipe cap
+        # and the ledger commit. The series row has to follow that
+        # final partial, not the oxygen from the middle of the solve.
+        self._surface_equilibrium_species_records = species_records
+        oxygen_coupled = any(
+            float(record['nu_o2']) > 0.0 for record in species_records
+        )
+        conductance_species = tuple(species_ids)
+        if oxygen_coupled and 'O2' not in conductance_species:
+            conductance_species = tuple(sorted((*conductance_species, 'O2')))
+        cover_sum_Pa = sum(
+            max(0.0, float(pressure)) for pressure in cover.values()
+        )
+        carrier_gas = self._resolve_condensation_carrier_gas()
+        carrier_flow = 0.0
+        if initial_state.get('regime') == 'carrier_balance':
+            carrier_flow = float(
+                initial_state.get('carrier_molar_flow_mol_s') or 0.0
+            )
+
+        def _conductance_at_total(total_pressure_Pa: float) -> dict[str, Any]:
+            excess_Pa = max(0.0, float(total_pressure_Pa) - cover_sum_Pa)
+            anchor = conductance_species[0]
+            guess = {anchor: excess_Pa} if excess_Pa > 0.0 else {}
+            return self.overhead_model.surface_backpressure_partials(
+                EvaporationFlux(),
+                self.melt,
+                self.train,
+                cover_partials_Pa=cover,
+                partial_pressure_guess_Pa=guess,
+                sink_pressures_Pa=sinks,
+                vapor_pressure_data=self.vapor_pressures,
+                species_formula_registry=self.species_formula_registry,
+                species_ids=conductance_species,
+                carrier_gas=carrier_gas,
+                carrier_molar_flow_mol_s=0.0,
+                committed_overhead_mol=committed_overhead_mol,
+            )
+
+        try:
+            solved = self.overhead_model.solve_nested_monotone_surface_balance(
+                cover_pressure_Pa=cover_sum_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+                species=species_records,
+                oxygen_species='O2',
+                oxygen_sink_Pa=float(sinks.get('O2', 0.0) or 0.0),
+                carrier_molar_flow_mol_s=carrier_flow,
+                cover_oxygen_Pa=float(cover.get('O2', 0.0) or 0.0),
+                conductance_at_total_pressure=_conductance_at_total,
+                carrier_gas=(
+                    initial_state.get('carrier_gas') or carrier_gas
+                ),
+            )
+        except OverheadConfigurationError as exc:
+            text = str(exc)
+            if 'surface_backpressure_no_finite_root' in text:
+                reason = 'surface_backpressure_no_finite_root'
+            elif 'surface_backpressure_non_convergence' in text:
+                reason = 'surface_backpressure_non_convergence'
+            elif 'surface_backpressure_closed_line' in text:
+                reason = 'surface_backpressure_closed_line'
+            elif 'series' in text or 'reference film' in text:
+                reason = 'surface_backpressure_series_unavailable'
+            else:
+                reason = 'surface_backpressure_input_unavailable'
+            raise EvaporationFluxRefusal(
+                reason,
+                {
+                    'reason': reason,
+                    'detail': text,
+                    'surface_backpressure': dict(initial_state),
+                    'evaporation_flux_kg_hr': dict(seed_raw_flux.species_kg_hr),
+                },
+            ) from exc
+
+        raw_rates = {
+            str(record['species']): (
+                float(solved['flows_mol_s'].get(record['species'], 0.0) or 0.0)
+                * float(record['molar_mass_kg_mol'])
+                * 3600.0
+            )
+            for record in species_records
+        }
+        flux = _frozen_depleted_flux(raw_rates)
+        floor_kg_hr = _vapour_debit_floor_kg_hr()
+        flux.alpha_authority_status_by_species = {
+            species: status
+            for species, status in (
+                seed_raw_flux.alpha_authority_status_by_species.items()
+            )
+            if float(flux.species_kg_hr.get(species, 0.0) or 0.0) > floor_kg_hr
+        }
+        flux.carrier_authority_by_species = (
+            seed_raw_flux.carrier_authority_by_species
+        )
+        rate_keys = set(raw_rates) | set(flux.species_kg_hr)
+        rates_match = all(
+            float(raw_rates.get(species, 0.0) or 0.0)
+            == float(flux.species_kg_hr.get(species, 0.0) or 0.0)
+            for species in rate_keys
+        )
+        closed_terms = self._copy_closed_form_terms(
+            solved.get('closed_form_terms')
+        )
+        if not rates_match:
+            # Inventory depletion changed the committed flow. The duct or
+            # carrier balance of that flow, not the undepleted Langmuir
+            # rate, is the partial readers must see. The closed-form
+            # operands stay those of the inner flow, so the identity can
+            # tell a depleted commit from the solve.
+            # Stamp the hour findings first. The republish rebuilds
+            # partials and does not rerun the radiosity clip. The duct
+            # walk's rows live on the empty-flux call. Neither is a
+            # degraded-path key.
+            solved_state = dict(solved.get('conductance_state') or {})
+            stamped = dict(
+                getattr(self, '_surface_backpressure_diagnostic', None) or {}
+            )
+            stamped_flags = [
+                str(flag)
+                for flag in list(stamped.get('flags') or [])
+                if isinstance(flag, str)
+            ]
+            for flag in list(solved_state.get('flags') or []):
+                if (
+                    isinstance(flag, str)
+                    and flag in (
+                        'crown_flux_clipped',
+                        'crown_uncaptured_vented',
+                    )
+                    and flag not in stamped_flags
+                ):
+                    stamped_flags.append(flag)
+            vent_rows = [
+                dict(row)
+                for row in list(
+                    solved_state.get('crown_uncaptured_vented') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if vent_rows:
+                # The solve mol is the undepleted Langmuir tick. The
+                # ledger books the depleted commit. The flag reports
+                # that booking: committed kg / M for the 1-hour tick.
+                vent_rows = _crown_vent_rows_at_booked_rate(
+                    vent_rows,
+                    committed_kg_hr=flux.species_kg_hr,
+                    molar_mass_kg_mol_by_species={
+                        str(record['species']): float(
+                            record['molar_mass_kg_mol']
+                        )
+                        for record in species_records
+                    },
+                )
+                stamped['crown_uncaptured_vented'] = vent_rows
+                if 'crown_uncaptured_vented' not in stamped_flags:
+                    stamped_flags.append('crown_uncaptured_vented')
+            sink_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('sink_stage_differs_from_designated')
+                    or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if sink_rows:
+                stamped['sink_stage_differs_from_designated'] = sink_rows
+                if 'sink_stage_differs_from_designated' not in stamped_flags:
+                    stamped_flags.append('sink_stage_differs_from_designated')
+            peq_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('sink_peq_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if peq_rows:
+                stamped['sink_peq_unavailable'] = peq_rows
+                if 'sink_peq_unavailable' not in stamped_flags:
+                    stamped_flags.append('sink_peq_unavailable')
+            zero_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('crown_wall_pO2_zero_limit') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if zero_rows:
+                stamped['crown_wall_pO2_zero_limit'] = zero_rows
+                if 'crown_wall_pO2_zero_limit' not in stamped_flags:
+                    stamped_flags.append('crown_wall_pO2_zero_limit')
+            wall_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('sink_wall_pO2_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if wall_rows:
+                stamped['sink_wall_pO2_unavailable'] = wall_rows
+                if 'sink_wall_pO2_unavailable' not in stamped_flags:
+                    stamped_flags.append('sink_wall_pO2_unavailable')
+            stamped['flags'] = stamped_flags
+            self._surface_backpressure_diagnostic = stamped
+            self._surface_backpressure_vector_for_flux(
+                flux,
+                equilibrium_pressures_Pa={
+                    str(record['species']): float(record['p_eq_ref_Pa'])
+                    for record in species_records
+                },
+            )
+            replaced = {
+                **self._surface_backpressure_diagnostic,
+                'committed_flux_balance': True,
+            }
+            if closed_terms:
+                replaced['closed_form_terms'] = closed_terms
+            self._surface_backpressure_diagnostic = replaced
+            self._stamp_surface_equilibrium_on_flux_diagnostic(
+                self._surface_backpressure_partials_Pa,
+                species_records,
+            )
+            return flux
+
+        full_partials = self.overhead_model.surface_balance_full_partials(
+            self.melt,
+            cover,
+            solved['partial_pressures_Pa'],
+            carrier_gas=solved.get('carrier_gas') or carrier_gas,
+            carrier_molar_flow_mol_s=solved.get('carrier_molar_flow_mol_s'),
+            carrier_partial_pressure_Pa=solved.get(
+                'carrier_partial_pressure_Pa'
+            ),
+        )
+        conductance_state = dict(solved.get('conductance_state') or {})
+        if carrier_flow > 0.0:
+            # The carrier solution has no duct sample. Keep the probe's
+            # flagged throughput and regime on the published diagnostic.
+            conductance_state = {
+                **dict(initial_state),
+                **conductance_state,
+                'regime': 'carrier_balance',
+                'flags': list(initial_state.get('flags') or []),
+                'status': 'ok',
+            }
+        elif initial_state.get('regime') == 'crown_capture':
+            # The published hour is the last callback. Crown sinks and
+            # the extrapolation flag are fixed on the empty-flux call;
+            # union them so a later sample cannot drop the flag.
+            merged_flags = list(dict.fromkeys([
+                *list(initial_state.get('flags') or []),
+                *list(conductance_state.get('flags') or []),
+            ]))
+            merged_limits: list[dict[str, Any]] = []
+            seen_limits: set[tuple[str, str, str]] = set()
+            for source in (initial_state, conductance_state):
+                for row in list(source.get('crown_wall_pO2_zero_limit') or []):
+                    if not isinstance(row, Mapping):
+                        continue
+                    key = (
+                        str(row.get('species')),
+                        str(row.get('reaction_id')),
+                        str(row.get('outcome')),
+                    )
+                    if key in seen_limits:
+                        continue
+                    seen_limits.add(key)
+                    merged_limits.append(dict(row))
+            published_sinks = dict(
+                conductance_state.get('sink_pressures_Pa')
+                or sinks
+            )
+            no_capture = {
+                str(row.get('species'))
+                for row in merged_limits
+                if row.get('outcome') == 'no_capture'
+            }
+            merged_unavailable: list[dict[str, str]] = []
+            seen_unavailable: set[str] = set()
+            for source in (initial_state, conductance_state):
+                for row in list(
+                    source.get('crown_saturation_unavailable') or []
+                ):
+                    if not isinstance(row, Mapping):
+                        continue
+                    species_name = str(row.get('species'))
+                    if species_name in seen_unavailable:
+                        continue
+                    seen_unavailable.add(species_name)
+                    merged_unavailable.append({
+                        'species': species_name,
+                        'detail': str(row.get('detail')),
+                        'outcome': str(row.get('outcome')),
+                    })
+            for record in species_records:
+                species_name = str(record['species'])
+                # None is the no-capture sink (zero-pO2 consume-only, or
+                # a wall law that returned +inf). Publish that species'
+                # surface P_eq so q_i = 0. A refusal is already the
+                # full-capture bound and is left alone.
+                if (
+                    species_name in no_capture
+                    or published_sinks.get(species_name) is None
+                ):
+                    published_sinks[species_name] = float(record['sink_Pa'])
+            conductance_state = {
+                **dict(initial_state),
+                **conductance_state,
+                'regime': 'crown_capture',
+                'flags': merged_flags,
+                'crown_wall_pO2_zero_limit': merged_limits,
+                'crown_saturation_unavailable': merged_unavailable,
+                'sink_pressures_Pa': published_sinks,
+                'sink_extrapolations_by_species': {
+                    **dict(initial_state.get('sink_extrapolations_by_species') or {}),
+                    **dict(
+                        conductance_state.get('sink_extrapolations_by_species')
+                        or {}
+                    ),
+                },
+                'crown_geometry': dict(
+                    conductance_state.get('crown_geometry')
+                    or initial_state.get('crown_geometry')
+                    or {}
+                ),
+                'crown_uncaptured_vented': [
+                    dict(row)
+                    for row in list(
+                        conductance_state.get('crown_uncaptured_vented') or []
+                    )
+                    if isinstance(row, Mapping)
+                ],
+                'status': 'ok',
+            }
+        else:
+            # The last duct callback passes the cached sinks and does
+            # not rebuild the stage walk. The rows belong to the
+            # empty-flux call.
+            sink_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('sink_stage_differs_from_designated')
+                    or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if sink_rows:
+                conductance_state = {
+                    **conductance_state,
+                    'flags': list(dict.fromkeys([
+                        *list(conductance_state.get('flags') or []),
+                        'sink_stage_differs_from_designated',
+                    ])),
+                    'sink_stage_differs_from_designated': sink_rows,
+                }
+            peq_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('sink_peq_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if peq_rows:
+                conductance_state = {
+                    **conductance_state,
+                    'flags': list(dict.fromkeys([
+                        *list(conductance_state.get('flags') or []),
+                        'sink_peq_unavailable',
+                    ])),
+                    'sink_peq_unavailable': peq_rows,
+                }
+            zero_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('crown_wall_pO2_zero_limit') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if zero_rows:
+                conductance_state = {
+                    **conductance_state,
+                    'flags': list(dict.fromkeys([
+                        *list(conductance_state.get('flags') or []),
+                        'crown_wall_pO2_zero_limit',
+                    ])),
+                    'crown_wall_pO2_zero_limit': zero_rows,
+                }
+            wall_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('sink_wall_pO2_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if wall_rows:
+                conductance_state = {
+                    **conductance_state,
+                    'flags': list(dict.fromkeys([
+                        *list(conductance_state.get('flags') or []),
+                        'sink_wall_pO2_unavailable',
+                    ])),
+                    'sink_wall_pO2_unavailable': wall_rows,
+                }
+        booked_vent_rows = _crown_vent_rows_at_booked_rate(
+            [
+                dict(row)
+                for row in list(
+                    conductance_state.get('crown_uncaptured_vented') or []
+                )
+                if isinstance(row, Mapping)
+            ],
+            committed_kg_hr=flux.species_kg_hr,
+            molar_mass_kg_mol_by_species={
+                str(record['species']): float(record['molar_mass_kg_mol'])
+                for record in species_records
+            },
+        )
+        if booked_vent_rows:
+            # Identity case: committed kg / M equals q_vent * 3600.
+            # A depleted commit is smaller. Either way the flag is
+            # the quantity the bleed books.
+            conductance_state['crown_uncaptured_vented'] = booked_vent_rows
+        self._surface_backpressure_partials_Pa = full_partials
+        self._stamp_surface_equilibrium_on_flux_diagnostic(
+            full_partials,
+            species_records,
+        )
+        self._surface_backpressure_diagnostic = {
+            **conductance_state,
+            'partial_pressures_Pa': dict(full_partials),
+            'sink_pressures_Pa': dict(
+                conductance_state.get('sink_pressures_Pa') or sinks
+            ),
+            'residual_Pa': float(solved['residual_Pa']),
+            'tolerance_Pa': float(solved['tolerance_Pa']),
+            'iterations': int(solved['iterations']),
+            'status': 'ok',
+            'committed_flux_balance': True,
+            'balance_flux_kg_hr': dict(
+                self._surface_backpressure_source_flux(flux).species_kg_hr
+            ),
+            'carrier_molar_flow_mol_s': solved.get('carrier_molar_flow_mol_s'),
+            'carrier_partial_pressure_Pa': solved.get(
+                'carrier_partial_pressure_Pa'
+            ),
+            'carrier_gas': solved.get('carrier_gas'),
+        }
+        if closed_terms:
+            self._surface_backpressure_diagnostic['closed_form_terms'] = (
+                closed_terms
+            )
+        return flux
 
     def _langmuir_headspace_partials_Pa(
         self,
@@ -1794,6 +3187,8 @@ class EvaporationMixin:
         *,
         temperature_K: float,
         overhead_partials_Pa: Mapping[str, float] | None = None,
+        resolved_batch_flux_state: tuple | None = None,
+        retain_resolved_batch_state: bool = False,
     ) -> tuple[
         dict[str, float],
         dict[str, Any],
@@ -1828,38 +3223,52 @@ class EvaporationMixin:
         pressures stay the mass-action law; the shadow comparison above
         the closure still checks that provider seam.
         """
-        vapor_pressure_diagnostic = dict(
-            getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
-        )
-        effective_pressure_source = _pre_rg_effective_pressure_source(
-            self.vapor_pressures,
-            equilibrium,
-        )
-        live_vapor_pressures = _evaporation_legacy_shadow_pressure_map(
-            self.vapor_pressures,
-            vapor_pressure_diagnostic,
-        )
-        vapour_batch = self._resolve_evaporation_vapour_batch(
-            equilibrium,
-            temperature_K=temperature_K,
-            effective_pressure_source=effective_pressure_source,
-        )
-        resolve_error = dict(
-            getattr(self, '_last_vapour_batch_resolve_error', {}) or {}
-        )
-        vapor_pressures, flux_overlay_report = flux_pressures_from_batch(
-            vapour_batch,
-            effective_pressure_source=effective_pressure_source,
-            resolution_error=resolve_error or None,
-        )
-        flux_overlay_report.update(
-            compare_live_shadow_to_batch_flux(
-                batch=vapour_batch,
-                live_pressures_Pa=live_vapor_pressures,
-                batch_flux_pressures_Pa=vapor_pressures,
+        if resolved_batch_flux_state is None:
+            vapor_pressure_diagnostic = dict(
+                getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
+            )
+            effective_pressure_source = _pre_rg_effective_pressure_source(
+                self.vapor_pressures,
+                equilibrium,
+            )
+            live_vapor_pressures = _evaporation_legacy_shadow_pressure_map(
+                self.vapor_pressures,
+                vapor_pressure_diagnostic,
+            )
+            vapour_batch = self._resolve_evaporation_vapour_batch(
+                equilibrium,
+                temperature_K=temperature_K,
+                effective_pressure_source=effective_pressure_source,
+            )
+            resolve_error = dict(
+                getattr(self, '_last_vapour_batch_resolve_error', {}) or {}
+            )
+            vapor_pressures, flux_overlay_report = flux_pressures_from_batch(
+                vapour_batch,
+                effective_pressure_source=effective_pressure_source,
                 resolution_error=resolve_error or None,
             )
-        )
+            flux_overlay_report.update(
+                compare_live_shadow_to_batch_flux(
+                    batch=vapour_batch,
+                    live_pressures_Pa=live_vapor_pressures,
+                    batch_flux_pressures_Pa=vapor_pressures,
+                    resolution_error=resolve_error or None,
+                )
+            )
+        else:
+            (
+                vapor_pressures,
+                flux_overlay_report,
+                vapour_batch,
+                resolve_error,
+                vapor_pressure_diagnostic,
+                effective_pressure_source,
+            ) = resolved_batch_flux_state
+            vapor_pressures = dict(vapor_pressures)
+            flux_overlay_report = dict(flux_overlay_report)
+            resolve_error = dict(resolve_error)
+            vapor_pressure_diagnostic = dict(vapor_pressure_diagnostic)
         # Shadow equality is the unadjusted provider seam. The surface
         # balance below is the flux boundary both consumers must share.
         if hasattr(self, "_last_langmuir_surface_oxygen"):
@@ -1936,6 +3345,17 @@ class EvaporationMixin:
             "film_pressure_Pa": film_pressure,
             "root_closed": False,
         }
+        if retain_resolved_batch_state:
+            self._langmuir_flux_closure_context[
+                "resolved_batch_flux_state"
+            ] = (
+                dict(vapor_pressures),
+                dict(flux_overlay_report),
+                vapour_batch,
+                dict(resolve_error),
+                dict(vapor_pressure_diagnostic),
+                effective_pressure_source,
+            )
         langmuir_surface = (
             EvaporationMixin._closed_langmuir_pressures_for_partials(
                 self,
@@ -2033,6 +3453,8 @@ class EvaporationMixin:
         *,
         gate_authority: Any = _RESOLVE_EVAPORATION_GATE_AUTHORITY,
         overhead_partials_override_Pa: Mapping[str, float] | None = None,
+        reuse_resolved_batch_state: bool = False,
+        retain_resolved_batch_state: bool = False,
     ) -> EvaporationFlux:
         """
         Calculate evaporation flux using a series-resistance source.
@@ -2084,6 +3506,7 @@ class EvaporationMixin:
         self._wall_supply_computed_kg_hr = {}
         self._wall_supply_interval_physical_zero = None
         self._last_partial_melt_offgassing_diagnostic = {}
+        self._last_evaporation_flux_pressures_Pa = {}
         if hasattr(self, "_last_langmuir_surface_oxygen"):
             del self._last_langmuir_surface_oxygen
 
@@ -2137,6 +3560,25 @@ class EvaporationMixin:
 
         # VR-11: batch owns channel refusal, eligibility, and active membership.
         # Pre-RG effective values cross only the named typed seam below.
+        resolved_batch_flux_state = None
+        if reuse_resolved_batch_state:
+            closure_context = getattr(
+                self, '_langmuir_flux_closure_context', None
+            )
+            if not isinstance(closure_context, Mapping) or not isinstance(
+                closure_context.get('resolved_batch_flux_state'), tuple
+            ):
+                raise EvaporationFluxRefusal(
+                    'surface_backpressure_batch_unavailable',
+                    {
+                        'reason': 'surface_backpressure_batch_unavailable',
+                        'detail': 'the final surface publication requires its already-resolved vapour batch',
+                        'evaporation_flux_kg_hr': {},
+                    },
+                )
+            resolved_batch_flux_state = closure_context[
+                'resolved_batch_flux_state'
+            ]
         (
             vapor_pressures,
             flux_overlay_report,
@@ -2148,7 +3590,10 @@ class EvaporationMixin:
             equilibrium,
             temperature_K=T_K,
             overhead_partials_Pa=overhead_partials_override_Pa,
+            resolved_batch_flux_state=resolved_batch_flux_state,
+            retain_resolved_batch_state=retain_resolved_batch_state,
         )
+        self._last_evaporation_flux_pressures_Pa = dict(vapor_pressures)
         batch_report = serialize_vapour_batch(vapour_batch)
         if isinstance(batch_report, Mapping):
             channels = batch_report.get('channels_by_species')
@@ -2507,18 +3952,12 @@ class EvaporationMixin:
         )
 
         # Overhead backpressure (Pa)                       [LOOP-1]
-        # Uses the previous hour's upstream melt-headspace/duct partials as
-        # backpressure. ``overhead.composition`` is the physically distinct
-        # post-condensation report, so near-total capture must not erase P_bulk
-        # above the melt. The flux map was already closed on the film stored
-        # by ``_resolve_evaporation_batch_flux_state`` (the override when the
-        # capacity shadow supplies one). The kernel receives that film from
-        # ``_evaporation_publisher_film``. Do not rebuild it from the vapor
-        # map: that drops synthetic O2. Do not solve again here: a second
-        # pass would scale the adjusted pressures as if they were still the
-        # persisted melt-fO2 publication. A different partial vector
-        # re-enters from the stored publication via
-        # ``_reclose_langmuir_pressures``. equilibrium vapor pressures
+        # An explicit same-step upstream vector (surface balance or finite
+        # capacity shadow) closes this flux. ``overhead.composition`` remains
+        # the physically distinct post-condensation report. The provider gets
+        # its complete film, including synthetic O2, from the stored resolver
+        # context; alternate partial vectors re-enter through
+        # ``_reclose_langmuir_pressures`` while equilibrium vapor pressures
         # stay the melt-supported law.
         langmuir_notice = getattr(self, "_last_langmuir_surface_oxygen", None)
         if isinstance(langmuir_notice, dict) and langmuir_notice.get("warning"):
@@ -2626,21 +4065,52 @@ class EvaporationMixin:
                 flux.carrier_authority_by_species[str(species)] = channel
         continuum_notice = diagnostic.get('continuum_extrapolation_notice')
         condensation_model = getattr(self, 'condensation_model', None)
-        if continuum_notice and condensation_model is not None:
+        series_resistance = diagnostic.get('evaporation_series_resistance') or {}
+        if not isinstance(series_resistance, Mapping):
+            series_resistance = {}
+        missing_transport_notices = (
+            missing_transport if isinstance(missing_transport, Mapping) else {}
+        )
+        # A series row or a missing Chapman-Enskog record means a species
+        # ran the evaporation transport. The public map has to exist after
+        # that (d-460). Recording used to wait for continuum_extrapolation_notice,
+        # so an in-domain hour, or an hour whose series rows carried no
+        # per-species notice, left the key off the wall.
+        transport_ran = bool(series_resistance) or bool(missing_transport_notices)
+        if transport_ran and condensation_model is not None:
             from simulator.wall_deposition import _record_wall_pressure_notice
 
-            for species, series in diagnostic.get('evaporation_series_resistance', {}).items():
+            for species, series in series_resistance.items():
+                if not isinstance(series, Mapping):
+                    continue
                 if notice := series.get('continuum_extrapolation_notice'):
                     _record_wall_pressure_notice(
                         condensation_model, 'evaporation_transport_notices_by_species',
                         species, 'evaporation', notice,
                     )
-            for species, notice in diagnostic.get('missing_transport_parameters', {}).items():
+            for species, notice in missing_transport_notices.items():
+                if not isinstance(notice, Mapping):
+                    continue
+                record = dict(notice)
+                if isinstance(continuum_notice, Mapping):
+                    record['temperature_K'] = continuum_notice['gas_temperature_K']
                 _record_wall_pressure_notice(
                     condensation_model, 'evaporation_transport_notices_by_species',
-                    species, 'evaporation', {
-                        **notice, 'temperature_K': continuum_notice['gas_temperature_K'],
-                    },
+                    species, 'evaporation', record,
+                )
+            # b-1338 fold18. Empty map when transport ran and no species
+            # needed a notice: no series row had continuum_extrapolation_notice
+            # and missing_transport_parameters wrote no record. That is the
+            # in-domain / parameter-complete hour. Do not invent a species
+            # notice, and do not treat this empty map as an extrapolation.
+            # A mass probe sets _suppress_wall_pressure_notices and must
+            # not create the key either.
+            if not getattr(
+                condensation_model, '_suppress_wall_pressure_notices', False
+            ):
+                condensation_model.last_sticking_alpha_provenance_notice.setdefault(
+                    'evaporation_transport_notices_by_species',
+                    {},
                 )
         alpha_authority_statuses = dict(
             diagnostic.get('alpha_authority_status_by_species', {}) or {}
@@ -5533,6 +7003,26 @@ class EvaporationMixin:
     ) -> dict[str, float]:
         """Pure frozen-inventory transform from raw HK rates to actual rates.
 
+        Premise: one parent oxide is one well-mixed inventory, and every
+        product that clears the debit floor draws it in proportion to its
+        raw rate. The draw is first order, so the instantaneous product
+        rate is raw * exp(-k t), with k = (sum of that parent's draws,
+        kg/h) / (parent mass, kg).
+
+        Algebra: over a step of dt hours the committed rate is the mean,
+        raw * (-expm1(-k*dt) / (k*dt)). The surface step uses dt = 1 h,
+        so committed/raw = -expm1(-k)/k. The product's share of the parent
+        draw cancels, and every product of that parent gets the same factor.
+
+        Units: k is 1/h, dt is h, the factor is dimensionless, and both
+        rates are kg/h.
+
+        Limit: k = 0 (no draw, or no finite inventory in the empty-inventory
+        branch above) gives factor 1, so the committed rate is the raw rate.
+        A second factor runs only when the product consumes oxygen
+        (O2_per_product_kg < -1e-12). Metals and SiO from oxides produce
+        oxygen, so only this parent factor changes their commit.
+
         ``supply_out``, when passed, receives every input species' computed
         post-depletion rate, including a positive rate at or below the
         debit floor and a zero where parent or oxygen inventory is gone.
@@ -5735,15 +7225,48 @@ class EvaporationMixin:
                 evap_flux,
                 self.melt,
             )
+            surface_partials_mbar = {
+                species: pressure / 100.0
+                for species, pressure in (
+                    self._surface_backpressure_vector_for_flux(
+                        evap_flux
+                    ).items()
+                )
+                if pressure > 0.0
+            }
+            # Same species inlet as the hourly condenser setup. A
+            # commanded cover, including 0.0, is not written onto this
+            # map. That O2 key would select the supplied-full-mixture
+            # branch and ignore committed overhead O2. The known flag
+            # is applied to the committed mol snapshot when the
+            # condenser model is read. This fallback is the configure
+            # that runs when the hour has not already stored one.
+            from simulator.overhead import drop_cover_only_condenser_oxygen_mbar
+
+            drop_cover_only_condenser_oxygen_mbar(
+                surface_partials_mbar,
+                self.melt,
+                {
+                    str(species)
+                    for species, rate in evap_flux.species_kg_hr.items()
+                    if float(rate or 0.0) > 0.0
+                },
+            )
+            # Same split as the hourly condenser setup. The surface
+            # partials are the species inlet only. The chamber total,
+            # max(transport pressure, sum of partials), is what Knudsen
+            # number, regime, and the condenser operating pressure read.
+            # Units mbar. A trace vapour under a 10 mbar command must
+            # not become that total, and the total must not be written
+            # back into a species partial.
+            vapour_partial_sum_mbar = sum(surface_partials_mbar.values())
+            chamber_total_mbar = max(
+                float(transport['pressure_mbar']),
+                vapour_partial_sum_mbar,
+            )
             self.condensation_model.configure_operating_conditions(
-                overhead_pressure_mbar=transport['pressure_mbar'],
-                species_partial_pressures_mbar=(
-                    self.overhead_model.species_partial_pressures(
-                        evap_flux,
-                        transport['vapor_pressure_mbar'],
-                        self.species_formula_registry,
-                    )
-                ),
+                overhead_pressure_mbar=chamber_total_mbar,
+                species_partial_pressures_mbar=surface_partials_mbar,
                 pipe_diameter_m=self.overhead_model.pipe_diameter_m,
                 # Chapman-Enskog diffusion uses bulk-gas temperature; the
                 # separate pipe temperature is a wall/liner condition.
@@ -5757,6 +7280,15 @@ class EvaporationMixin:
                 carrier_gas=self._resolve_condensation_carrier_gas(),
                 campaign_name=str(getattr(self.melt.campaign, 'name', '')),
                 campaign_hour=float(getattr(self.melt, 'campaign_hour', 0.0) or 0.0),
+            )
+            from simulator.condensation import (
+                duct_axial_profile_from_surface_diagnostic,
+            )
+
+            self.condensation_model.duct_axial_partial_profile = (
+                duct_axial_profile_from_surface_diagnostic(
+                    getattr(self, '_surface_backpressure_diagnostic', None)
+                )
             )
         route_result = self.condensation_model.route(
             evap_flux, self.melt)
@@ -6262,6 +7794,25 @@ class EvaporationMixin:
             },
         )
         if kernel_result.transition is None:
+            # A condensed parcel at or below 1e-12 kg is not booked.
+            # The vapour stays in overhead for the typed bleed. Record
+            # the unbooked parcel. Do not invent a retain. Units kg.
+            skipped = dict(kernel_result.diagnostic or {})
+            if skipped.get("reason_skipped") == "below numerical floor":
+                flux_diagnostic = getattr(
+                    self, "_last_evaporation_flux_diagnostic", None
+                )
+                if isinstance(flux_diagnostic, dict):
+                    unbooked = flux_diagnostic.setdefault(
+                        "subfloor_condensation_unbooked", {}
+                    )
+                    if isinstance(unbooked, dict):
+                        unbooked[str(species)] = {
+                            "condensed_kg": float(
+                                skipped.get("retained_holdup_kg", 0.0) or 0.0
+                            ),
+                            "reason_skipped": "below numerical floor",
+                        }
             return 0.0
 
         diagnostic = dict(kernel_result.diagnostic or {})
@@ -6497,6 +8048,30 @@ class EvaporationMixin:
         proposal = kernel_result.transition
         if proposal is None:
             self._chem_no_op_dispatch_count += 1
+            # The parent debit can clear 1e-12 kg while the O2 coproduct
+            # does not. The provider withholds the whole transition so a
+            # partial booking cannot drop that oxygen. The vapour is then
+            # absent from terminal offgas. Record the withheld rate.
+            # Units kg/h. This does not put the species on the debit.
+            skipped = dict(kernel_result.diagnostic or {})
+            if (
+                skipped.get("reason_skipped")
+                == "coupled stoichiometric leg below numerical floor"
+            ):
+                flux_diagnostic = getattr(
+                    self, "_last_evaporation_flux_diagnostic", None
+                )
+                if isinstance(flux_diagnostic, dict):
+                    flagged = flux_diagnostic.setdefault(
+                        "coupled_stoichiometric_leg_floor", {}
+                    )
+                    if isinstance(flagged, dict):
+                        flagged[str(species)] = {
+                            "rate_kg_hr": float(rate_kg_hr),
+                            "subfloor_legs_kg": dict(
+                                skipped.get("subfloor_legs_kg") or {}
+                            ),
+                        }
             return (0.0, None) if return_transition else 0.0
 
         diagnostic = dict(kernel_result.diagnostic or {})

@@ -75,6 +75,7 @@ from simulator.chemistry.kernel import (
 from simulator.chemistry.kernel.dto import ProviderAccountView
 from simulator.core import PyrolysisSimulator
 from simulator.melt_backend.magemin import MAGEMinBackend
+from simulator.overhead import CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
 from simulator.state import (
     MOLAR_MASS,
@@ -3104,6 +3105,10 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     }
     steps = 0
     al2o3_mol_before_c6 = None
+    # The endpoint_met termination does not carry the duct binding.
+    # The surface diagnostic after each C4 step does: flags and
+    # closed_form_terms are the published regime.
+    c4_surface_diagnostics = []
     while not sim.is_complete() and steps < 5000:
         if sim.paused_for_decision:
             decision = sim.pending_decision
@@ -3116,14 +3121,55 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
                 choice = (decision.options or [None])[0]
             sim.apply_decision(decision.decision_type, choice)
             continue
+        phase_at_step = sim.melt.campaign
         sim.step()
+        if phase_at_step == CampaignPhase.C4:
+            diagnostic = sim._surface_backpressure_diagnostic
+            terms = diagnostic.get("closed_form_terms") or {}
+            na_term = terms.get("Na")
+            c4_surface_diagnostics.append({
+                "flags": list(diagnostic.get("flags") or []),
+                "na_term": dict(na_term) if isinstance(na_term, dict) else None,
+            })
         steps += 1
 
     assert sim.is_complete()
     assert (DecisionType.C6_PROCEED, "yes") in sim.record.decisions
     c4_termination = sim.campaign_mgr.last_c4_termination
+    # C4 is routed through the line-of-sight crown (91c50b17b61).
+    # Residual Na at or under the endpoint sets outcome, stop_reason,
+    # and the residual flag together to endpoint_met. The per-hour
+    # crown diagnostic publishes its geometry, uncaptured-vent, and clipped
+    # flux flags. For this clipped species, C is the open crown vent
+    # conductance, C_O2*sqrt(M_O2/M_Na), not a headspace S/P ratio. It is
+    # about 1.18e15 mol/(s Pa), versus K about 9.88e-3, so C >> K and
+    # q=K*C*P_eq/(K+C) is the film-limited open-vent rate.
     assert c4_termination["stop_reason"] == "endpoint_met"
+    assert c4_termination["outcome"] == "endpoint_met"
     assert c4_termination["residual_melt"]["flag"] == "endpoint_met"
+    residual_na_kg = float(c4_termination["residual_melt"]["Na_kg"])
+    endpoint_threshold_kg = (
+        float(c4_termination["na_endpoint_threshold_atom_mol"])
+        * MOLAR_MASS["Na"]
+        / 1000.0
+    )
+    assert residual_na_kg <= endpoint_threshold_kg
+    assert c4_surface_diagnostics
+    for diagnostic in c4_surface_diagnostics:
+        assert diagnostic["flags"] == [
+            "crown_geometry_defaulted",
+            "crown_uncaptured_vented",
+            "crown_flux_clipped",
+        ]
+        na_term = diagnostic["na_term"]
+        assert na_term is not None
+        na_vent_conductance = CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA * math.sqrt(
+            MOLAR_MASS["O2"] / MOLAR_MASS["Na"]
+        )
+        assert float(na_term["C_mol_s_Pa"]) == pytest.approx(
+            na_vent_conductance
+        )
+        assert float(na_term["C_mol_s_Pa"]) > float(na_term["K_mol_s_Pa"])
     fallback = sim._melt_redox_liquidus_gate_fallback_summary()
     assert fallback["engaged"] is True
     assert fallback["total_count"] > 0

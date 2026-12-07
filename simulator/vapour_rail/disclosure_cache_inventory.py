@@ -235,7 +235,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/engine_cache.py:runtime_identity': {
         "path": 'simulator/engine_cache.py',
-        "line": 1574,
+        "line": 1575,
         "kind": 'lru',
         "name": 'runtime_identity',
         "carries_disclosure": False,
@@ -259,15 +259,23 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/engine_cache.py:_MEMORY_CACHE': {
         "path": 'simulator/engine_cache.py',
-        "line": 741,
+        "line": 742,
         "kind": 'store',
         "name": '_MEMORY_CACHE',
         "carries_disclosure": True,
         "how": 'Process LRU keyed by cache path, engine/version/request digest, and readonly mode. Values for every disclosure-carrying engine include measured or unknown law_disclosures, replayed by accept_stored_memo on hits.',
     },
+    'store:simulator/overhead.py:_MG_CROWN_TEMPERATURE_CACHE': {
+        "path": 'simulator/overhead.py',
+        "line": 154,
+        "kind": 'store',
+        "name": '_MG_CROWN_TEMPERATURE_CACHE',
+        "carries_disclosure": False,
+        "how": 'Process-global one-shot cache owned by simulator.overhead._mg_crown_temperature_K; singleton key, populated from mg_crown flowsheet prose or the stated 550 K fallback, and invalidated by process restart. It is not engine chemistry, so it needs no d-218 purge note.',
+    },
     'sqlite:simulator/engine_cache.py:engine_outputs': {
         "path": 'simulator/engine_cache.py',
-        "line": 1771,
+        "line": 1772,
         "kind": 'sqlite',
         "name": 'engine_outputs',
         "carries_disclosure": True,
@@ -275,7 +283,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 3738,
+        "line": 5208,
         "kind": 'attr',
         "name": '_freeze_gate_shared_curve_cache',
         "carries_disclosure": True,
