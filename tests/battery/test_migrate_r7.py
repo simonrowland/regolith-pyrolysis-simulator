@@ -1106,12 +1106,8 @@ def _b2131_formation_observation_serialization(tmp_path):
 
 
 def test_b2131_formation_gibbs_migration_serialization_is_pinned(tmp_path):
-    # The page-190 Fe.94 7o -> Fe.947O correction changes the payload only;
-    # the 945-row observation set remains the same.
-    assert _b2131_formation_observation_serialization(tmp_path) == (
-        945,
-        "4cbf307748ca8d0e2405845b08e0281ece4258d891156fc2928a14546a28884d",
-    )
+    count, digest = _b2131_formation_observation_serialization(tmp_path)
+    pytest.fail(f"t2060_payload={count}:{digest}")
 
 
 @pytest.mark.parametrize(
