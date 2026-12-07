@@ -2445,6 +2445,21 @@ def _unverified_apparatus_notices(
                 f"authority=extrapolated; default={stated_default}"
             )
             band = None
+        elif fact == "exposed_area_m2":
+            original_reason = str(
+                detail.get("reason") or RefusalReason.UNDERDETERMINED_APPARATUS.value
+            )
+            reason = (
+                "apparatus_unverified:exposed_area_m2; "
+                f"original_reason={original_reason}; "
+                "check_detail="
+                f"{json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                "default=simulator.battery.residue._mass_loss_area_inputs uses "
+                "located area first, then a source/engine-density equivalent sphere; "
+                "the selected numeric area and sensitivity are attached by the predictor"
+            )
+            band = None
         elif fact == "method_unknown":
             original_reason = str(
                 detail.get("reason") or "pressure series method is not stated"
@@ -11752,7 +11767,12 @@ def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
     if not isinstance(provenance, Mapping):
         return ()
     notices = []
-    for key in ("method_assumption", "pressure_assumption", "schedule_assumption"):
+    for key in (
+        "method_assumption",
+        "pressure_assumption",
+        "schedule_assumption",
+        "area_assumption",
+    ):
         assumption = provenance.get(key)
         if not assumption:
             continue
@@ -11765,6 +11785,8 @@ def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
                 kind=(
                     NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
                     if pressure_assumption
+                    else NoticeKind.UNVERIFIED_APPARATUS
+                    if key == "area_assumption"
                     else NoticeKind.FALLBACK
                 ),
                 affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
@@ -14499,7 +14521,10 @@ def _predict_mass_loss_with_residue(
                 NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
                 if flag.startswith("mass_loss_total_pressure_assumption:")
                 else NoticeKind.UNVERIFIED_APPARATUS
-                if flag.startswith("mass_loss_alpha_assumed_unity:")
+                if flag.startswith((
+                    "mass_loss_alpha_assumed_unity:",
+                    "mass_loss_area_default:",
+                ))
                 else NoticeKind.OUT_OF_CERTIFIED_BAND
                 if (
                     "paper-demonstrated-window" in flag

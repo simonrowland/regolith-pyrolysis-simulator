@@ -203,6 +203,12 @@ def _missing_apparatus_fact(
         missing_facts = (
             set(missing) if isinstance(missing, (list, tuple, set)) else set()
         )
+        if (
+            allow_missing_geometry
+            and detail.get("quantity") == Quantity.MASS_LOSS_FRACTION.value
+            and missing_facts == {"exposed_area_m2"}
+        ):
+            return "exposed_area_m2"
         geometry_facts = set(KEMS_GEOMETRY_FACTS)
         if (
             allow_calibration
@@ -665,6 +671,18 @@ def underdetermined_apparatus(
         return _pass(checks)
     method = method_state.value
     geometry = None if experiment.apparatus is None else experiment.apparatus.geometry
+    sample_area = (
+        None if experiment.sample is None else experiment.sample.surface_area_m2
+    )
+    located_sample_area = (
+        _finite_positive(sample_area)
+        if sample_area is not None and sample_area.locator is not None
+        else None
+    )
+    exposed_area_available = (
+        (geometry is not None and _finite_positive(geometry.exposed_area_m2) is not None)
+        or located_sample_area is not None
+    )
     missing: list[str] = []
     invalid: tuple[str, ...] = ()
     if _is_kems_calibrated_pressure(method, quantity):
@@ -835,7 +853,7 @@ def underdetermined_apparatus(
         if not calibrated and not calibration_flagged:
             missing.append("calibration")
     if _is_langmuir_pressure_or_alpha(method, quantity):
-        if geometry is None or _finite_positive(geometry.exposed_area_m2) is None:
+        if not exposed_area_available:
             missing.append("exposed_area_m2")
     if _is_kinetic_or_yield(quantity) and method in {
         MethodToken.KNUDSEN_EFFUSION,
@@ -866,9 +884,8 @@ def underdetermined_apparatus(
                 and "orifice_area_m2" not in missing
             ):
                 missing.append("orifice_area_m2")
-        elif geometry is None or (
-            _finite_positive(geometry.exposed_area_m2) is None
-            and _finite_positive(geometry.orifice_area_m2) is None
+        elif not exposed_area_available and (
+            geometry is None or _finite_positive(geometry.orifice_area_m2) is None
         ):
             if method is MethodToken.LANGMUIR_FREE_EVAPORATION:
                 if "exposed_area_m2" not in missing:

@@ -40,9 +40,11 @@ from simulator.battery.records import (
 from simulator.battery.residue import (
     _duration_seconds_with_source,
     _initial_oxide_wt_percent,
+    _mass_loss_area_inputs,
 )
 from simulator.battery.score import (
     FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION,
+    FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
     QUANTITY_METRIC,
     blocking_qualifications,
     compile_residual,
@@ -530,21 +532,18 @@ def test_richter_rows_refuse_unsourced_evaporation_coefficients(
     "source_id",
     ("kems-015-hashimoto-1983", "kems-026-markova-1984"),
 )
-def test_any_source_refuses_unsourced_evaporation_coefficients(
-    mass_loss_rows, source_id
-) -> None:
-    """A Richter row cannot use a different source's area measurements."""
+def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows, source_id) -> None:
+    """A Richter row cannot use another source's changing-area measurements."""
     richter, experiment, *_ = mass_loss_rows
 
-    prediction = predict_with_engine(
-        Engine.OPENIMCC,
+    _initial, _final, uncertainty, area_default = _mass_loss_area_inputs(
+        experiment,
         replace(richter, source_id=source_id),
-        experiment=experiment,
+        {"source_id": source_id, "species": {}},
+        sample_mass_kg=0.0001904,
     )
-
-    assert prediction.value is None
-    assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
-    assert prediction.refusal_detail["reason"] == "sample_area_endpoints_not_stated"
+    assert uncertainty is None
+    assert area_default is None
 
 
 def test_richter_r14_mass_loss_uses_source_declared_initial_glass_not_final_residue(
@@ -665,6 +664,18 @@ def test_mendybaev_func5_keeps_serialization_equivalent_table1_start() -> None:
         abs=0.02,
     )
 
+    source_document = load_yaml(
+        LITERATURE / "extracts" / "mendybaev-2017-fun-cai-lab-evaporation.yaml"
+    )
+    sample_mass_kg = float(experiment.sample.mass_kg.state.value.point)
+    area_default = _mass_loss_area_inputs(
+        experiment, row, source_document, sample_mass_kg=sample_mass_kg
+    )[3]
+    assert area_default is not None
+    assert area_default["basis"] == "geometry_assumed_equivalent_sphere_wire_loop_bead"
+    assert area_default["form_basis"] == "source_printed_sample_surface_form"
+    assert area_default["geometry_direction"] == "point_estimate"
+
     prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
     assert prediction.value is not None or (
         prediction.refusal_reason is not None
@@ -672,6 +683,53 @@ def test_mendybaev_func5_keeps_serialization_equivalent_table1_start() -> None:
         and prediction.refusal_detail.get("reason")
         != "initial_composition_not_stated"
     )
+
+
+def test_mendybaev_func10_scores_with_the_source_verified_area_default() -> None:
+    source = LITERATURE / "extracts" / (
+        "mendybaev-2017-fun-cai-lab-evaporation.yaml"
+    )
+    migrator = Migrator()
+    migrator._migrate_extract(source)
+    migrator.finalize()
+    row = next(
+        row
+        for row in migrator.result.observations.values()
+        if row.source_id == "mendybaev-2017-fun-cai-lab-evaporation"
+        and quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION
+        and row.experiment_id.endswith("::func-10")
+    )
+    experiment = migrator.result.experiments[row.experiment_id]
+    prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+    area_detail = (
+        prediction.refusal_detail.get("area_default")
+        if isinstance(prediction.refusal_detail, dict)
+        else None
+    )
+    if area_detail is None:
+        area_notice = next(
+            notice for notice in prediction.notices
+            if "mass_loss_area_default" in notice.reason
+        )
+        assert "geometry_assumed_equivalent_sphere_wire_loop_bead" in area_notice.reason
+    else:
+        assert area_detail["basis"] == (
+            "geometry_assumed_equivalent_sphere_wire_loop_bead"
+        )
+        assert area_detail["form_basis"] == "source_printed_sample_surface_form"
+        assert area_detail["geometry_direction"] == "point_estimate"
+
+    context = load_score_context(
+        sources=("mendybaev-2017-fun-cai-lab-evaporation",)
+    )
+    scored, _candidate = compile_residual(
+        row,
+        Engine.OPENIMCC,
+        context=context,
+        prediction=prediction,
+        comparison_ids={row.observation_id},
+    )
+    assert FLAGGED_STRATUM_UNVERIFIED_APPARATUS in flagged_strata(scored.notices)
 
 
 @pytest.mark.usefixtures("without_sourced_alpha_context")
@@ -829,7 +887,7 @@ def test_richter_rep5_table1_inputs_migrate_to_sample_mass_and_area() -> None:
     assert Decimal(exposed_area) == Decimal("0.0000913")
 
 
-def test_richter_row_without_exposed_area_refuses(mass_loss_rows) -> None:
+def test_richter_row_without_geometry_packet_uses_located_source_area(mass_loss_rows) -> None:
     richter, experiment, _markova, _markova_experiment, _r14, _r14_experiment = (
         mass_loss_rows
     )
@@ -846,9 +904,8 @@ def test_richter_row_without_exposed_area_refuses(mass_loss_rows) -> None:
         experiment=missing_geometry,
     )
 
-    assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
-    assert prediction.refusal_detail["reason"] == "sample_geometry_not_stated"
-    assert prediction.value is None
+    assert prediction.refusal_reason is RefusalReason.UNDERDETERMINED_APPARATUS
+    assert prediction.refusal_detail["reason"] == "preheat_bound_not_negligible"
 
 
 def test_engine_without_residue_capability_refuses_with_engine_name(mass_loss_rows) -> None:

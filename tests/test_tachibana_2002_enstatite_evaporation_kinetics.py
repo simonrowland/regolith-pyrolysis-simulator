@@ -485,13 +485,14 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         "point_conditions.duration_h (published_page=721, "
         "pdf_page_index=8, table=3)"
     )
-    with pytest.raises(ResidueInventoryRefusal) as area_refusal:
-        _mass_loss_area_inputs(
-            result.experiments[tachibana_row.experiment_id],
-            tachibana_row,
-            {},
-        )
-    assert area_refusal.value.reason == "sample_area_endpoints_not_stated"
+    area_inputs = _mass_loss_area_inputs(
+        result.experiments[tachibana_row.experiment_id],
+        tachibana_row,
+        {},
+        sample_mass_kg=0.0001,
+    )
+    assert area_inputs[0] > 0.0
+    assert area_inputs[3]["geometry_direction"] == "one_sided_lower_bound"
     with pytest.raises(ResidueInventoryRefusal) as row_refusal:
         predict_mass_loss_fraction(
             "internal-analytical",

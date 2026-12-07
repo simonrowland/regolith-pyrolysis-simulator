@@ -1961,14 +1961,198 @@ def _located_row_condition_point(
     return None
 
 
+def _mass_loss_equivalent_sphere_area_m2(
+    sample_mass_kg: float,
+    density_kg_m3: float,
+) -> float:
+    """Area of a sphere with the stated mass and density."""
+    mass = float(sample_mass_kg)
+    density = float(density_kg_m3)
+    if not math.isfinite(mass) or mass <= 0.0:
+        raise ResidueInventoryRefusal("sample_mass_not_stated")
+    if not math.isfinite(density) or density <= 0.0:
+        raise ResidueInventoryRefusal("sample_density_not_stated")
+    # Premise: a levitated bead is a sphere, and for an unshaped powder or
+    # pellet the sphere is the minimum surface area at fixed volume. Algebra:
+    # V=m/rho and A=4*pi*r^2 with V=4*pi*r^3/3 give
+    # A=(36*pi)^(1/3)*(m/rho)^(2/3). Unit check: kg/(kg/m^3)=m^3, then
+    # (m^3)^(2/3)=m^2. Sanity: doubling mass at fixed density multiplies A
+    # by 2^(2/3); a 10% density error changes A by about 7% because A scales
+    # as rho^(-2/3). The sphere is a point estimate for a wire-loop bead and
+    # a one-sided minimum-area bound for powder, pellets, and unknown shapes.
+    return (36.0 * math.pi) ** (1.0 / 3.0) * (mass / density) ** (2.0 / 3.0)
+
+
+def _mass_loss_default_area(
+    experiment: object,
+    observation: object,
+    source: Mapping[str, Any],
+    sample_mass_kg: float,
+) -> dict[str, object]:
+    """Choose and disclose the stated area default after printed geometry fails."""
+    sample = getattr(experiment, "sample", None)
+    form_located = getattr(sample, "form", None)
+    form = (
+        str(form_located.state.value).casefold()
+        if (
+            form_located is not None
+            and form_located.state.is_value
+            and form_located.locator is not None
+        )
+        else ""
+    )
+    form_basis = "migrated_sample_form" if form else None
+    if not form:
+        source_id = source.get("source_id")
+        observation_id = getattr(observation, "observation_id", "")
+        source_matches = bool(
+            source_id and str(observation_id).startswith(f"{source_id}::")
+        )
+        row_name = getattr(getattr(observation, "locator", None), "paragraph", None)
+        located_forms = set()
+        for block in (source.get("species") or {}).values() if source_matches else ():
+            for row in block.get("observations") or ():
+                if not isinstance(row, Mapping):
+                    continue
+                sample_name = row.get("experiment")
+                if (
+                    row_name is not None
+                    and sample_name is not None
+                    and str(sample_name).casefold() != str(row_name).casefold()
+                ):
+                    continue
+                surface = (row.get("equipment") or {}).get("sample_surface_area") or {}
+                value = surface.get("value")
+                locator = surface.get("locator")
+                if (
+                    isinstance(value, Mapping)
+                    and isinstance(locator, Mapping)
+                    and value.get("form")
+                ):
+                    located_forms.add(str(value["form"]).casefold())
+        if len(located_forms) == 1:
+            form = located_forms.pop()
+            form_basis = "source_printed_sample_surface_form"
+    apparatus = getattr(experiment, "apparatus", None)
+    geometry = None if apparatus is None else getattr(apparatus, "geometry", None)
+    dimensions = (
+        {} if geometry is None else getattr(geometry, "cell_internal_dimensions", None) or {}
+    )
+    diameter_m = None
+    diameter_source = None
+    for key in ("inner_diameter_m", "crucible_inner_diameter_m", "diameter_m"):
+        located = dimensions.get(key)
+        if located is None or getattr(located, "locator", None) is None:
+            continue
+        candidate = _located_point(located)
+        if candidate is not None and candidate > 0.0:
+            diameter_m = candidate
+            diameter_source = key
+            break
+
+    density = None
+    density_tier = "not_required_source_printed_diameter"
+    equivalent_sphere_area = None
+    if diameter_m is None:
+        source_density = _located_row_condition_point(
+            observation,
+            (("sample_density_kg_m3", 1.0), ("density_kg_m3", 1.0)),
+        )
+        density_tier = "source_printed_density"
+        if source_density is None:
+            volume = _located_point(getattr(sample, "volume_m3", None))
+            volume_locator = getattr(getattr(sample, "volume_m3", None), "locator", None)
+            mass_locator = getattr(getattr(sample, "mass_kg", None), "locator", None)
+            if (
+                volume is not None and volume > 0.0
+                and volume_locator is not None and mass_locator is not None
+            ):
+                source_density = sample_mass_kg / volume
+                density_tier = "source_printed_mass_over_volume"
+        if source_density is None:
+            from simulator.material_densities import resolve_melt_density_kg_m3
+
+            # OpenIMCC exposes no liquid-density result on this residue path.
+            # If an engine density reaches the resolver, it belongs in this
+            # argument; here its documented fallback is labeled explicitly.
+            density, density_tier = resolve_melt_density_kg_m3(None)
+        else:
+            density = source_density
+        equivalent_sphere_area = _mass_loss_equivalent_sphere_area_m2(
+            sample_mass_kg, density
+        )
+    form_is_powder_or_pellet = "powder" in form or "pellet" in form
+    form_is_wire_loop = "loop" in form or "wire" in form
+    form_is_bead = any(token in form for token in ("droplet", "bead", "levitat"))
+    if diameter_m is not None:
+        # A printed internal diameter gives a free circular surface when a
+        # charge fills that cross-section: A=pi*d^2/4 (m^2). As d tends to
+        # zero the free area tends to zero; reject non-positive diameters.
+        area_m2 = math.pi * diameter_m**2 / 4.0
+        basis = f"source_printed_cell_internal_diameter:{diameter_source}"
+        geometry_direction = "point_estimate"
+    else:
+        assert equivalent_sphere_area is not None
+        area_m2 = equivalent_sphere_area
+        if form_is_wire_loop:
+            basis = "geometry_assumed_equivalent_sphere_wire_loop_bead"
+            geometry_direction = "point_estimate"
+        elif form_is_bead:
+            basis = "geometry_assumed_equivalent_sphere_printed_bead"
+            geometry_direction = "point_estimate"
+        elif form_is_powder_or_pellet:
+            basis = "geometry_assumed_equivalent_sphere_lower_bound_area"
+            geometry_direction = "one_sided_lower_bound"
+        else:
+            basis = "geometry_assumed_equivalent_sphere_shape_unverified"
+            geometry_direction = "one_sided_lower_bound"
+
+    density_areas = (
+        tuple(sorted((
+            _mass_loss_equivalent_sphere_area_m2(sample_mass_kg, density * 0.9),
+            _mass_loss_equivalent_sphere_area_m2(sample_mass_kg, density * 1.1),
+        )))
+        if density is not None else ()
+    )
+    melt_note = (
+        "; if the printed powder/pellet composition melts at a scheduled hold, "
+        "it collapses toward a bead and the area bias narrows; collapse is not modeled"
+        if form_is_powder_or_pellet else ""
+    )
+    return {
+        "area_m2": area_m2,
+        "basis": basis,
+        "original_reason": (
+            "underdetermined_apparatus: missing exposed_area_m2; no located "
+            "row or experiment area is available"
+        ),
+        "density_kg_m3": density,
+        "density_tier": density_tier,
+        "density_sensitivity_kg_m3": (
+            [density * 0.9, density * 1.1] if density is not None else None
+        ),
+        "area_sensitivity_m2": list(density_areas),
+        "geometry_direction": geometry_direction,
+        "form": form or "not_printed",
+        "form_basis": form_basis,
+        "density_sensitivity_is_confidence_interval": False,
+        "melt_collapse_note": melt_note.strip(),
+    }
+
+
 def _mass_loss_area_inputs(
-    experiment: object, observation: object, source: Mapping[str, Any],
-) -> tuple[float, float, float | None]:
+    experiment: object,
+    observation: object,
+    source: Mapping[str, Any],
+    *,
+    sample_mass_kg: float,
+) -> tuple[float, float, float | None, Mapping[str, object] | None]:
     """Use located initial area, validating printed endpoints when available."""
     source_id = source.get("source_id")
     observation_id = getattr(observation, "observation_id", "")
-    if not source_id or not str(observation_id).startswith(f"{source_id}::"):
-        raise ResidueInventoryRefusal("sample_area_endpoints_not_stated")
+    source_matches = bool(
+        source_id and str(observation_id).startswith(f"{source_id}::")
+    )
     # Raw table row locators migrate to the observation paragraph; Experiment
     # Locator has no row field (its raw row is retained only as a note).
     row_name = getattr(getattr(observation, "locator", None), "paragraph", None)
@@ -1977,7 +2161,7 @@ def _mass_loss_area_inputs(
         raise ResidueInventoryRefusal("observed_mass_loss_not_stated")
     observed_loss = float(point)
     matches = set()
-    for block in (source.get("species") or {}).values():
+    for block in (source.get("species") or {}).values() if source_matches else ():
         for row in block.get("observations") or ():
             surface = (row.get("equipment") or {}).get("sample_surface_area") or {}
             samples = surface.get("value")
@@ -2009,9 +2193,30 @@ def _mass_loss_area_inputs(
         initial = _located_row_condition_point(
             observation, _MASS_LOSS_EXPOSED_AREA_FIELDS
         )
+        sample = getattr(experiment, "sample", None)
         if initial is None or initial <= 0.0:
-            raise ResidueInventoryRefusal("sample_area_endpoints_not_stated")
-        return initial, _self_similar_area_m2(initial, 1.0 - observed_loss, 1.0), None
+            apparatus = getattr(experiment, "apparatus", None)
+            geometry = None if apparatus is None else getattr(apparatus, "geometry", None)
+            initial = _located_point(
+                None if geometry is None else getattr(geometry, "exposed_area_m2", None)
+            )
+        if initial is None or initial <= 0.0:
+            sample_area = getattr(sample, "surface_area_m2", None)
+            if sample_area is not None and getattr(sample_area, "locator", None) is not None:
+                initial = _located_point(sample_area)
+        if initial is None or initial <= 0.0:
+            area_default = _mass_loss_default_area(
+                experiment, observation, source, sample_mass_kg
+            )
+            initial = float(area_default["area_m2"])
+        else:
+            area_default = None
+        return (
+            initial,
+            _self_similar_area_m2(initial, 1.0 - observed_loss, 1.0),
+            None,
+            area_default,
+        )
     if len(matches) != 1:
         raise ResidueInventoryRefusal("sample_area_endpoints_not_stated")
     initial, final, relative_uncertainty = matches.pop()
@@ -2022,7 +2227,7 @@ def _mass_loss_area_inputs(
             "self_similar_final_area_m2": predicted_final,
             "relative_area_uncertainty": relative_uncertainty,
         }, sort_keys=True))
-    return initial, final, relative_uncertainty
+    return initial, final, relative_uncertainty, None
 
 
 def _mass_loss_thermal_segments(
@@ -2625,21 +2830,18 @@ def _predict_mass_loss_fraction_after_duration(
         ))
     if sample_mass_kg is None or sample_mass_kg <= 0.0:
         raise ResidueInventoryRefusal("sample_mass_not_stated", "sample.mass_kg point")
-    apparatus = getattr(experiment, "apparatus", None)
-    geometry = None if apparatus is None else getattr(apparatus, "geometry", None)
-    area_m2 = _located_point(
-        None if geometry is None else getattr(geometry, "exposed_area_m2", None)
+    area_inputs = _mass_loss_area_inputs(
+        experiment,
+        observation,
+        source_document or {},
+        sample_mass_kg=sample_mass_kg,
     )
-    if area_m2 is None or area_m2 <= 0.0:
-        # Table S1 gives initial area in mm² (1 mm² = 10^-6 m²);
-        # Table 3 gives it in cm² (1 cm² = 10^-4 m²).
-        area_m2 = _located_row_condition_point(
-            observation, _MASS_LOSS_EXPOSED_AREA_FIELDS
-        )
-    if area_m2 is None or area_m2 <= 0.0:
-        raise ResidueInventoryRefusal(
-            "sample_geometry_not_stated",
-            "apparatus.geometry.exposed_area_m2 point",
+    area_m2, final_area_m2, area_uncertainty, area_default = area_inputs
+    if area_default is not None:
+        provenance["area_default"] = dict(area_default)
+        provenance["area_assumption"] = (
+            "mass_loss_area_default: "
+            + json.dumps(dict(area_default), sort_keys=True)
         )
     _method, method_assumption = _mass_loss_method_for_prediction(
         experiment
@@ -2707,9 +2909,6 @@ def _predict_mass_loss_fraction_after_duration(
     )
     if total_pressure_Pa is None or not math.isfinite(total_pressure_Pa) or total_pressure_Pa < 0:
         raise ResidueInventoryRefusal("total_pressure_not_stated")
-    area_m2, final_area_m2, area_uncertainty = _mass_loss_area_inputs(
-        experiment, observation, source_document or {}
-    )
     preheat_maximum_K, preheat_duration_s, segments = _mass_loss_thermal_segments(
         experiment, float(temperature_K), duration_s
     )
@@ -3020,13 +3219,44 @@ def _predict_mass_loss_fraction_after_duration(
         metadata["alpha_assumed_contributions"] = json.dumps(
             assumed_alpha_disclosure, sort_keys=True
         )
+        mass_loss_fraction = point_loss_kg / sample_mass_kg
+        if area_default is not None:
+            default_record = dict(area_default)
+            default_record["predicted_mass_loss_fraction"] = mass_loss_fraction
+            sensitivity_areas = tuple(
+                float(value) for value in area_default.get("area_sensitivity_m2", ())
+            )
+            if sensitivity_areas:
+                default_record["predicted_mass_loss_fraction_sensitivity"] = [
+                    min(
+                        1.0,
+                        max(0.0, mass_loss_fraction * area / area_m2),
+                    )
+                    for area in sensitivity_areas
+                ]
+                default_record["sensitivity_method"] = (
+                    "kinetic_area_linear_scaling_estimate"
+                )
+            else:
+                default_record["predicted_mass_loss_fraction_sensitivity"] = None
+                default_record["sensitivity_method"] = (
+                    "no_finite_geometry_bracket_source_printed"
+                )
+            area_flag = "mass_loss_area_default: " + json.dumps(
+                default_record, sort_keys=True
+            )
+            flags.add(area_flag)
+            metadata["mass_loss_area_default"] = json.dumps(
+                default_record, sort_keys=True
+            )
+            provenance["area_assumption"] = area_flag
         metadata["duration_s"] = str(duration_s)
         metadata["duration_source"] = duration_source
         payload = omission_payload()
         if payload is not None:
             metadata["below_threshold_omissions"] = payload
         return ResidueMassLossPrediction(
-            mass_loss_fraction=point_loss_kg / sample_mass_kg,
+            mass_loss_fraction=mass_loss_fraction,
             engine_flags=tuple(sorted(flags)), engine_metadata=metadata,
         )
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
