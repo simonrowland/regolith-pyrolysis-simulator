@@ -2393,7 +2393,7 @@ def test_compilation_scoring_defaults_unresolved_nasa_phase_with_typed_flag() ->
     )
     assert phase_notice.stated_default is not None
     assert phase_notice.stated_default.axis == "phase"
-    assert phase_notice.stated_default.assumed_value in {"g", "l", "cr"}
+    assert phase_notice.stated_default.assumed_value == Phase.L.value
     phase_resolution = _resolve_symbol(
         Engine.NASA_CEA_9,
         unknown_phase_identity,
@@ -2404,9 +2404,10 @@ def test_compilation_scoring_defaults_unresolved_nasa_phase_with_typed_flag() ->
         ),
     )
     attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
-    assert phase_notice.stated_default.assumed_value == phase_resolution.phase.value
+    assert phase_resolution.phase is Phase.L
+    assert phase_resolution.symbol == "NG-1523"
     assert phase_notice.stated_default.basis == phase_resolution.basis
-    assert phase_resolution.symbol in attempt.call_evidence
+    assert "NG-1523" in attempt.call_evidence
     from simulator.battery.score import FLAGGED_STRATUM_STATED_DEFAULT
 
     assert FLAGGED_STRATUM_STATED_DEFAULT in flagged_strata(residual.notices)
@@ -9617,53 +9618,87 @@ def test_t2074_legacy_residual_and_v21_observation_notice_round_trip(tmp_path) -
     )
 
 
-def test_t2074_mutation_old_crystal_only_gate_breaks_unknown_phase_pin(monkeypatch) -> None:
+def _assert_t2074_nasa_condensed_allotrope_selections() -> None:
     from simulator.battery import compilation_tier
-    from simulator.battery.records import phase_token
 
-    def old_crystal_only_gate(
-        engine, identity, *, origin="", candidate_phases=(), **kwargs
+    for formula, temperature_K, expected_record_id in (
+        ("C", Decimal("1000"), "NG-2030"),
+        ("SiO2", Decimal("500"), "NG-1862"),
     ):
-        phase = (
-            phase_token(identity.species)
-            if identity.species is not None
-            else None
+        identity = replace(
+            _gas_thermo(formula, Quantity.CP, temperature_K),
+            species=Species(formula, State.unknown("source phase unresolved")),
         )
-        if phase is not Phase.CR:
-            if hasattr(compilation_tier, "_ThermoPhaseResolution"):
-                return compilation_tier._ThermoPhaseResolution(
-                    phase, False, "pure-phase-is-crystal-only"
-                )
-            return None, "pure-phase-is-crystal-only"
-        return _original_resolver(
-            engine,
+        observation = replace(
+            F.observation(
+                f"t2074-{formula}-unknown-phase-cp",
+                "exp-1",
+                identity,
+                Decimal("0"),
+                source_id="t2074-no-phase-window",
+            ),
+            locator=None,
+        )
+        alternatives = compilation_tier._nasa_cea_phase_alternatives(
+            identity.species, temperature_K
+        )
+        decision = compilation_tier._resolve_symbol(
+            Engine.NASA_CEA_9,
             identity,
-            origin=origin,
-            candidate_phases=candidate_phases,
+            temperature_K=temperature_K,
+            alternatives=alternatives,
+        )
+        assert decision.phase is Phase.CR
+        assert decision.defaulted is True
+        assert decision.symbol == expected_record_id, (
+            formula,
+            decision.symbol,
+            expected_record_id,
+        )
+        assert "no runner-up record at T" not in decision.basis
+
+        attempt = compilation_tier.predict_thermo_attempt(
+            Engine.NASA_CEA_9, observation
+        )
+        assert attempt.value is not None
+        assert expected_record_id in attempt.call_evidence
+        assert any(
+            notice.kind is NoticeKind.STATED_DEFAULT
+            and notice.stated_default is not None
+            and notice.stated_default.assumed_value == Phase.CR.value
+            for notice in attempt.notices
         )
 
-    _original_resolver = compilation_tier._resolve_symbol
+
+def test_t2074_nasa_unknown_phase_compares_all_condensed_records() -> None:
+    _assert_t2074_nasa_condensed_allotrope_selections()
+
+
+def test_t2074_mutation_dropped_nasa_labels_breaks_unknown_phase_pins(
+    monkeypatch,
+) -> None:
+    from simulator.battery import compilation_tier
+
+    original_alternatives = compilation_tier._nasa_cea_phase_alternatives
+    by_id = compilation_tier._nasa_cea_9_record_index()[1]
+    old_phase_labels = {"g", "gas", "l", "liquid", "cr", "crystal", "s", "solid"}
+
+    def dropped_label_filter(species, temperature_K):
+        return tuple(
+            alternative
+            for alternative in original_alternatives(species, temperature_K)
+            if alternative.symbol in by_id
+            and str(by_id[alternative.symbol].get("phase", "")).strip().casefold()
+            in old_phase_labels
+        )
+
     monkeypatch.setattr(
-        compilation_tier, "_resolve_symbol", old_crystal_only_gate
+        compilation_tier,
+        "_nasa_cea_phase_alternatives",
+        dropped_label_filter,
     )
-
-    class _Props:
-        formula = "MgO"
-        Cp_J_K_mol = 40.0
-        H_J_mol = 0.0
-        S_J_K_mol = 30.0
-        absences = ()
-        warnings = ()
-
-    observation = _t2074_unknown_phase_cp_observation()
-    attempt = predict_thermo_attempt(
-        Engine.THERMOENGINE,
-        observation,
-        pure_phase=lambda *_args: _Props(),
-    )
-
-    with pytest.raises(AssertionError):
-        _assert_t2074_unknown_phase_cp_resolution(attempt)
+    with pytest.raises(AssertionError, match="NG-2030"):
+        _assert_t2074_nasa_condensed_allotrope_selections()
 
 
 def test_t2074_known_noncrystal_phase_keeps_honest_crystal_only_refusal() -> None:

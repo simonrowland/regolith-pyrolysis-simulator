@@ -1795,19 +1795,7 @@ def _nasa_cea_phase_alternatives(
     by_formula, _by_id, _by_composition = _nasa_cea_9_record_index()
     alternatives: list[_ThermoPhaseAlternative] = []
     for record in by_formula.get(species.formula, ()):
-        phase_text = str(record.get("phase", "")).strip().casefold()
-        phase = {
-            "g": Phase.G,
-            "gas": Phase.G,
-            "l": Phase.L,
-            "liquid": Phase.L,
-            "cr": Phase.CR,
-            "crystal": Phase.CR,
-            "s": Phase.CR,
-            "solid": Phase.CR,
-        }.get(phase_text)
-        if phase is None:
-            continue
+        phase = _nasa_cea_record_phase(record)
         intervals = tuple(
             (as_decimal(interval["T_min_K"]["value"]), as_decimal(interval["T_max_K"]["value"]))
             for interval in record.get("intervals", ())
@@ -1843,6 +1831,17 @@ def _nasa_cea_phase_alternatives(
             )
         )
     return tuple(alternatives)
+
+
+def _nasa_cea_record_phase(record: Mapping[str, object]) -> Phase:
+    """NASA CEA has gas and liquid records; every other record is condensed."""
+
+    phase_text = str(record.get("phase", "")).strip().casefold()
+    if phase_text in {"g", "gas"}:
+        return Phase.G
+    if phase_text in {"l", "liquid"}:
+        return Phase.L
+    return Phase.CR
 
 
 def _nasa_cea_9_record_for_species(
@@ -1914,8 +1913,7 @@ def _nasa_cea_9_record_for_species(
             crystal_records = tuple(
                 record
                 for record in exact_records
-                if str(record.get("phase", "")).strip().casefold()
-                not in {"g", "gas", "l", "liquid"}
+                if _nasa_cea_record_phase(record) is Phase.CR
                 and (
                     record_override_id is None
                     or str(record.get("record_id")) == record_override_id
