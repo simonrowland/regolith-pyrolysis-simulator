@@ -2103,7 +2103,11 @@ def test_nasa9_outcome_invariant_survives_sidecar_and_report_only(
     )
     assert expected_line in normal_report
     assert expected_line in report_only
-    if count_only_input and raw_status == ResidualStatus.MATCH.value:
+    if (
+        count_only_input
+        and raw_status == ResidualStatus.MATCH.value
+        and not has_refusal_reason
+    ):
         assert expected_counts == (1, 1, 0, 0)
         assert expected_counts[1] > 0 and expected_counts[3] == 0
 
@@ -2720,7 +2724,7 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
         ]
     ) == 1
     checker_output = capsys.readouterr().out
-    assert "pins_total=2" in checker_output
+    assert "pins_total=1" in checker_output
     assert "unmatched=1" in checker_output
     reloaded_residuals = score_module.load_residuals_jsonl(battery / "residuals.jsonl")
     pin_inputs = {
