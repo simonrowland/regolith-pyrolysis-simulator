@@ -4,12 +4,12 @@ from pathlib import Path
 
 import yaml
 import pytest
-import simulator.battery.score as score_module
 from simulator.battery.enums import Engine, NoticeKind
 from simulator.battery.migrate import Migrator
 from simulator.battery.residue import (
     ResidueInventoryRefusal,
     _duration_seconds_with_source,
+    _mass_loss_schedule_preset,
     _mass_loss_thermal_segments,
     predict_mass_loss_fraction,
 )
@@ -75,7 +75,7 @@ def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -
             else None
         )
         sample_id = experiment.experiment_id.rsplit("::", 1)[-1]
-        preset = score_module._markova_mass_loss_schedule_preset(
+        preset = _mass_loss_schedule_preset(
             experiment, row, document, temperature_K
         )
         if temperature_K is None:
@@ -149,7 +149,7 @@ def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -
     assert vi_final.identity.temperature_K.is_value
     assert str(vi_final.identity.temperature_K.value) == "2564.15"
     vi_final_experiment = migrator.result.experiments[vi_final.experiment_id]
-    vi_final_preset = score_module._markova_mass_loss_schedule_preset(
+    vi_final_preset = _mass_loss_schedule_preset(
         vi_final_experiment,
         vi_final,
         document,
