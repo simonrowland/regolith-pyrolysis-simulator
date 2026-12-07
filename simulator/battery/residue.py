@@ -2724,10 +2724,44 @@ def predict_knudsen_residue_composition(
         raise
 
 
+def _mass_loss_row_carrier_gas(observation: object | None) -> str | None:
+    """Read a located hold atmosphere when experiment sweep gas is unknown."""
+    point_conditions = getattr(observation, "point_conditions", None)
+    if not isinstance(point_conditions, Mapping):
+        return None
+    located = point_conditions.get("atmosphere")
+    state = getattr(located, "state", None)
+    if (
+        located is None
+        or getattr(located, "locator", None) is None
+        or state is None
+        or not getattr(state, "is_value", False)
+        or not isinstance(getattr(state, "value", None), str)
+    ):
+        return None
+    text = state.value.strip()
+    lowered = text.casefold()
+    for marker in (" as oxidant/carrier gas", " as carrier gas"):
+        boundary = lowered.find(marker)
+        if boundary >= 0:
+            carrier = text[:boundary].strip()
+            text = carrier
+            break
+    carrier = text.strip()
+    return {
+        "air": "air",
+        "oxygen": "O2",
+        "carbon dioxide": "CO2",
+        "argon": "Ar",
+        "nitrogen": "N2",
+    }.get(carrier.casefold(), carrier) or None
+
+
 def _mass_loss_method_for_prediction(
     experiment: object,
     *,
     observation: object | None = None,
+    temperature_K: float | None = None,
     capability_gate_only: bool = False,
 ) -> _MassLossMethodDecision | None:
     """Own mass-loss method-to-regime mapping and its stated defaults."""
@@ -2751,12 +2785,26 @@ def _mass_loss_method_for_prediction(
         if getattr(sweep_state, "is_value", False)
         else sweep_state
     )
+    sweep_components = tuple(getattr(sweep_gas, "components", None) or ())
+    gas_text = getattr(sweep_gas, "species", None)
+    if gas_text is None:
+        component_species = {
+            str(getattr(component, "species", "")) for component in sweep_components
+        }
+        if len(component_species) == 1:
+            gas_text = component_species.pop()
+    row_gas = _mass_loss_row_carrier_gas(observation)
+    row_gas_used = gas_text is None and row_gas is not None
+    if row_gas_used:
+        gas_text = row_gas
     assumption = None
     hydrogen_ambient = False
     if method is None:
-        hydrogen_ambient = getattr(sweep_gas, "species", None) == "H2" or any(
+        hydrogen_ambient = str(gas_text or "").strip().casefold() in {
+            "h2", "hydrogen",
+        } or any(
             getattr(component, "species", None) == "H2"
-            for component in (getattr(sweep_gas, "components", None) or ())
+            for component in sweep_components
         )
         if capability_gate_only:
             return None
@@ -2856,14 +2904,6 @@ def _mass_loss_method_for_prediction(
             "DP-010 ambient-air condition"
         )
 
-    gas_text = getattr(sweep_gas, "species", None)
-    if gas_text is None:
-        components = tuple(getattr(sweep_gas, "components", None) or ())
-        component_species = {
-            str(getattr(component, "species", "")) for component in components
-        }
-        if len(component_species) == 1:
-            gas_text = component_species.pop()
     air_transport = (
         gas_text is None
         or str(gas_text).strip().casefold()
@@ -2888,6 +2928,16 @@ def _mass_loss_method_for_prediction(
         "mass_loss_far_field_species_backpressure_zero_open_purge: "
         "default=0 Pa; basis=flowing open-carrier sink",
     ]
+    if row_gas_used:
+        flags.append(
+            "mass_loss_carrier_from_located_row_atmosphere: "
+            f"carrier={row_gas}; basis=observation.point_conditions.atmosphere"
+        )
+    if gas_text is None:
+        flags.append(
+            "mass_loss_carrier_unprinted_default_air: default=air; "
+            "basis=DP-010 ambient air"
+        )
     if air_transport:
         # Chapman-Enskog D_AB is proportional to
         # sqrt(1/M_v + 1/M_c)/(sigma_AB^2*Omega_D*P). Dry-air mean M=28.97
@@ -2931,6 +2981,53 @@ def _mass_loss_method_for_prediction(
             "mass_loss_ambient_air_redox_default: pO2=0.21*P_total; "
             f"pO2_Pa={0.21 * source_pressure:.17g}; basis=DP-010"
         )
+    if (
+        carrier_gas == "O2"
+        and source_pressure > 0.0
+        and buffered_fO2_log is None
+    ):
+        buffered_fO2_log = math.log10(source_pressure / PA_PER_BAR)
+        flags.append(
+            "mass_loss_oxygen_carrier_redox_default: pO2=P_total; "
+            f"pO2_Pa={source_pressure:.17g}; basis=printed open oxygen carrier"
+        )
+    if carrier_gas == "CO2" and buffered_fO2_log is None:
+        if temperature_K is None or not math.isfinite(temperature_K) or temperature_K <= 0.0:
+            raise ResidueInventoryRefusal(
+                "temperature_not_stated", "CO2 carrier dissociation temperature"
+            )
+        try:
+            from simulator.chemistry.offgas_fo2 import (
+                OffgasFO2Unavailable,
+                co2_dissociation_partials_bar,
+            )
+
+            dissociation = co2_dissociation_partials_bar(
+                float(temperature_K), source_pressure / PA_PER_BAR, 0.0
+            )
+        except OffgasFO2Unavailable as exc:
+            flags.append(
+                "mass_loss_co2_carrier_redox_unbuffered_open_sink: "
+                f"reason={exc}; basis=existing CO2 dissociation owner unavailable"
+            )
+        else:
+            pO2_bar = float(dissociation["p_O2_bar"])
+            if math.isfinite(pO2_bar) and pO2_bar > 0.0:
+                buffered_fO2_log = math.log10(pO2_bar)
+                flags.append(
+                    "mass_loss_co2_carrier_redox_default: "
+                    "basis=simulator.chemistry.offgas_fo2."
+                    "co2_dissociation_partials_bar; "
+                    f"T_K={temperature_K:.17g}; "
+                    f"pCO2_bar={source_pressure / PA_PER_BAR:.17g}; "
+                    f"pO2_bar={pO2_bar:.17g}; "
+                    f"notices={json.dumps(dissociation.get('notices', []), sort_keys=True)}"
+                )
+            else:
+                flags.append(
+                    "mass_loss_co2_carrier_redox_unbuffered_open_sink: "
+                    f"pO2_bar={pO2_bar}; basis=CO2 dissociation result unavailable"
+                )
 
     bridge_flag = (
         "method_bridge_tga_gas_film"
@@ -3041,7 +3138,7 @@ def predict_mass_loss_fraction(
     # A no-method H2 sweep has no engine capability, regardless of row inputs.
     try:
         _mass_loss_method_for_prediction(
-            experiment, capability_gate_only=True
+            experiment, observation=observation, capability_gate_only=True
         )
     except ResidueInventoryRefusal as exc:
         _duration_s, _duration_source, duration_provenance = (
@@ -3084,7 +3181,9 @@ def predict_mass_loss_fraction(
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
         try:
             method_decision = _mass_loss_method_for_prediction(
-                experiment, observation=observation
+                experiment,
+                observation=observation,
+                temperature_K=temperature_K,
             )
             method_assumption = (
                 None if method_decision is None else method_decision.assumption
@@ -3140,7 +3239,9 @@ def _predict_mass_loss_fraction_after_duration(
             + json.dumps(dict(area_default), sort_keys=True)
         )
     method_decision = _mass_loss_method_for_prediction(
-        experiment, observation=observation
+        experiment,
+        observation=observation,
+        temperature_K=temperature_K,
     )
     assert method_decision is not None
     method_assumption = method_decision.assumption

@@ -3,6 +3,7 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import replace
 from decimal import Decimal
+import math
 
 import pytest
 
@@ -41,6 +42,7 @@ from simulator.battery.residue import (
     _duration_seconds_with_source,
     _initial_oxide_wt_percent,
     _mass_loss_area_inputs,
+    _mass_loss_method_for_prediction,
 )
 from simulator.battery.score import (
     FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION,
@@ -170,6 +172,58 @@ def test_unknown_mass_loss_method_uses_flagged_langmuir_default(mass_loss_rows) 
     assert "Hertz-Knudsen" in decision.assumption
     assert "no Clausing factor" in decision.assumption
     assert "no gas film" in decision.assumption
+
+
+def test_yang_tga_bridge_uses_each_located_hold_carrier() -> None:
+    source_id = "yang-teng-seetharaman-2012-vanadium-evaporation"
+    _works, experiments, observations = load_migrated_store(sources=(source_id,))
+    expected = {
+        "yang_2012_results_oxygen_mass_loss_fraction": "O2",
+        "yang_2012_results_air_mass_loss_fraction": "N2",
+        "yang_2012_results_co2_mass_loss_fraction": "CO2",
+    }
+    rows = {
+        row.observation_id.rsplit("::", maxsplit=1)[-1]: row
+        for row in observations.values()
+        if row.source_id == source_id
+        and row.observation_id.rsplit("::", maxsplit=1)[-1] in expected
+    }
+    assert set(rows) == set(expected)
+
+    for observation_id, carrier_gas in expected.items():
+        row = rows[observation_id]
+        experiment = experiments[row.experiment_id]
+        assert not experiment.pressure_environment.sweep_gas.state.is_value
+        decision = _mass_loss_method_for_prediction(
+            experiment,
+            observation=row,
+            temperature_K=1873.0,
+        )
+        assert decision.carrier_gas == carrier_gas
+        assert decision.carrier_pressure_Pa == 101325.0
+        assert decision.species_backpressure_Pa == 0.0
+        assert any(
+            "mass_loss_carrier_from_located_row_atmosphere" in flag
+            for flag in decision.flags
+        )
+
+        if carrier_gas == "O2":
+            expected_log_fO2 = math.log10(101325.0 / 100000.0)
+        elif carrier_gas == "N2":
+            expected_log_fO2 = math.log10(0.21 * 101325.0 / 100000.0)
+            assert any("carrier_air_as_n2_transport" in flag for flag in decision.flags)
+        else:
+            from simulator.chemistry.offgas_fo2 import co2_dissociation_partials_bar
+
+            dissociation = co2_dissociation_partials_bar(
+                1873.0, 101325.0 / 100000.0, 0.0
+            )
+            expected_log_fO2 = math.log10(dissociation["p_O2_bar"])
+            assert any(
+                "co2_dissociation_equilibrium_assumption_unverified" in flag
+                for flag in decision.flags
+            )
+        assert decision.buffered_fO2_log == pytest.approx(expected_log_fO2)
 
 
 def test_knudsen_mass_loss_method_is_not_defaulted_to_langmuir(mass_loss_rows) -> None:

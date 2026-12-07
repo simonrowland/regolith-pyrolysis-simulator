@@ -36,7 +36,9 @@ def test_tga_defaults_to_flagged_open_air_gas_film() -> None:
         math.log10(0.21 * 101325.0 / 100000.0)
     )
     assert "method_bridge_tga_gas_film" in decision.assumption
-    assert "carrier_air_as_n2_transport" in decision.flags
+    assert any(
+        "carrier_air_as_n2_transport" in flag for flag in decision.flags
+    )
     assert "far_field_species_backpressure_zero_open_purge" in decision.flags
 
 
