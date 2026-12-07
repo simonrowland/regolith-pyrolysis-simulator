@@ -324,8 +324,25 @@ def test_unknown_crystal_polymorph_uses_engine_selected_value_with_flag(monkeypa
         unknown,
         species=replace(
             unknown.species,
+            polymorph=replace(
+                State.of(Polymorph.ALPHA),
+                reason=(
+                    f"{identity_module._ENGINE_SELECTED_POLYMORPH_REASON_PREFIX}"
+                    "engine selected table row at T"
+                ),
+            ),
+        ),
+    )
+    unlocated = replace(
+        selected,
+        species=replace(
+            selected.species,
             polymorph=State.of(Polymorph.ALPHA),
         ),
+    )
+    assert (
+        identity_equal(unknown, unlocated).kind
+        is IdentityEqualKind.IDENTITY_UNKNOWN
     )
     outcome = identity_equal(unknown, selected)
     assert outcome.kind is IdentityEqualKind.EQUAL
@@ -338,7 +355,7 @@ def test_unknown_crystal_polymorph_uses_engine_selected_value_with_flag(monkeypa
     assert decision.axis == "polymorph"
     assert decision.assumed_value == "alpha"
     assert decision.original_reason == "source does not state polymorph"
-    assert decision.basis == "engine-selected record at the observation temperature"
+    assert decision.basis == "engine selected table row at T"
 
     from simulator.battery.score import (
         FLAGGED_STRATUM_STATED_DEFAULT,

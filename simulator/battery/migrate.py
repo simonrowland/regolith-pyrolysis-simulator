@@ -16187,6 +16187,8 @@ def fill_identity(
                 )
                 changed = True
         for name in profile.permitted_not_applicable:
+            if name in uncompared_axes:
+                continue
             state = payload.get(name)
             if state is None:
                 payload[name] = State.not_applicable(

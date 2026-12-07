@@ -193,7 +193,19 @@ def test_nasa_cea_9_flags_assumed_gas_entropy_pressure_at_score_time() -> None:
     )
     assert residual.numeric is not None, residual.refusal
     assert residual.status is not ResidualStatus.REFUSED
-    assert flagged_strata(residual.notices) == ("out_of_certified_band",)
+    assert flagged_strata(residual.notices) == (
+        "stated-default",
+        "out_of_certified_band",
+    )
+    stated_default = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.STATED_DEFAULT
+    )
+    assert "synthetic-nasa-cea-score has no printed gas-entropy pressure" in (
+        stated_default.reason
+    )
+    assert "IUPAC 1982 1 bar fallback" in stated_default.reason
 
 
 def test_nasa_cea_9_gas_entropy_still_refuses_nonpositive_pressure() -> None:

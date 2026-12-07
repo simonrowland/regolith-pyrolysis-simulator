@@ -123,6 +123,7 @@ from simulator.battery.identity import (
     IdentityEqualOutcome,
     PA_PER_BAR_DEC,
     THERMOCHEMICAL_CALORIE_J,
+    _ENGINE_SELECTED_POLYMORPH_REASON_PREFIX,
     _AXIS_NAMES,
     identity_equal,
     _identity_equal,
@@ -10447,7 +10448,11 @@ def _comparison_identity(
         updates["species"] = replace(
             identity.species,
             polymorph=replace(
-                State.of(selected_polymorph), reason=selection_basis
+                State.of(selected_polymorph),
+                reason=(
+                    f"{_ENGINE_SELECTED_POLYMORPH_REASON_PREFIX}"
+                    f"{selection_basis}"
+                ),
             ),
         )
     if identity.composition is None or not identity.composition.is_value:

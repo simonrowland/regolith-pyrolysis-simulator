@@ -852,6 +852,9 @@ class IdentityStandardPressureDefault:
 
 
 _STANDARD_PRESSURE_DEFAULT_REASON_PREFIX = "thermochemistry-standard-pressure-default:"
+_ENGINE_SELECTED_POLYMORPH_REASON_PREFIX = (
+    "thermochemistry-engine-selected-polymorph:"
+)
 
 
 @dataclass(frozen=True)
@@ -1940,8 +1943,17 @@ def _species_equal(
             # The left identity is the source; only the located right-hand
             # engine record may resolve its unknown crystal polymorph.
             selected = right_poly_value
-            if selected is not None:
-                selected_state = b.polymorph
+            selected_state = b.polymorph
+            selected_reason = (
+                None if selected_state is None else selected_state.reason
+            )
+            if (
+                selected is not None
+                and selected_reason is not None
+                and selected_reason.startswith(
+                    _ENGINE_SELECTED_POLYMORPH_REASON_PREFIX
+                )
+            ):
                 unknown_state = a.polymorph
                 decisions.append(
                     IdentityEqualDecision(
@@ -1956,12 +1968,9 @@ def _species_equal(
                             else unknown_state.reason
                         )
                         or "source omitted species.polymorph",
-                        basis=(
-                            None
-                            if selected_state is None
-                            else selected_state.reason
-                        )
-                        or "engine-selected record at the observation temperature",
+                        basis=selected_reason[
+                            len(_ENGINE_SELECTED_POLYMORPH_REASON_PREFIX) :
+                        ],
                     )
                 )
             else:

@@ -292,7 +292,18 @@ def test_delta_fH_is_an_additive_formation_quantity() -> None:
     delta_g = Identity(quantity=Quantity.DELTA_FG, species=Species("Al2O3", Phase.CR))
     assert Quantity.DELTA_FH.value == "delta_fH"
     assert QUANTITY_UNITS[Quantity.DELTA_FH] == QUANTITY_UNITS[Quantity.DELTA_FG]
-    assert profile_for(delta_h) == profile_for(delta_g)
+    enthalpy_profile = profile_for(delta_h)
+    gibbs_profile = profile_for(delta_g)
+    assert (
+        enthalpy_profile.required | {"standard_pressure_Pa"}
+        == gibbs_profile.required
+    )
+    assert (
+        enthalpy_profile.permitted_not_applicable - {"standard_pressure_Pa"}
+        == gibbs_profile.permitted_not_applicable
+    )
+    assert "standard_pressure_Pa" in enthalpy_profile.permitted_not_applicable
+    assert "standard_pressure_Pa" in gibbs_profile.required
 
 
 def test_generated_observations_state_the_schema_output_unit() -> None:

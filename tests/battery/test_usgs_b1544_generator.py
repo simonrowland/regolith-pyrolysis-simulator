@@ -22,6 +22,7 @@ from simulator.battery.enums import (
 )
 from simulator.battery.generators import usgs_b1544 as generator
 from simulator.battery.identity import (
+    IdentityDecisionKind,
     identity_equal,
     log10K_from_delta_fG_kJ_mol,
     quantity_token,
@@ -1035,7 +1036,7 @@ def _b1544_quartz_delta_fg(rows: list[dict], token: Polymorph) -> dict:
 
 
 def test_store_identity_gap_vs_janaf_after_polymorph_closure() -> None:
-    """Temperature-matched JANAF series leave only temperature and reference polymorph unknown."""
+    """Nested formation elements resolve by convention; the series T stays unknown."""
 
     b1544_rows = _load_b1544_store_observations()
     corundum = next(
@@ -1097,20 +1098,27 @@ def test_store_identity_gap_vs_janaf_after_polymorph_closure() -> None:
     assert janaf_beta.identity.species.polymorph.value is Polymorph.BETA
     assert b1544_beta.identity.species.polymorph.value is Polymorph.BETA
 
-    remaining_unknown = (
-        "temperature_K",
-        "species.polymorph",
-        "species.polymorph",
-    )
+    remaining_unknown = ("temperature_K",)
     al_gap = identity_equal(janaf_al2o3.identity, b1544_al.identity)
     sio2_alpha_gap = identity_equal(janaf_alpha.identity, b1544_alpha.identity)
     sio2_beta_gap = identity_equal(janaf_beta.identity, b1544_beta.identity)
-    assert al_gap.kind is IdentityEqualKind.IDENTITY_UNKNOWN
-    assert al_gap.fields == remaining_unknown
-    assert sio2_alpha_gap.kind is IdentityEqualKind.IDENTITY_UNKNOWN
-    assert sio2_alpha_gap.fields == remaining_unknown
-    assert sio2_beta_gap.kind is IdentityEqualKind.IDENTITY_UNKNOWN
-    assert sio2_beta_gap.fields == remaining_unknown
+    for gap in (al_gap, sio2_alpha_gap, sio2_beta_gap):
+        assert gap.kind is IdentityEqualKind.IDENTITY_UNKNOWN
+        assert gap.fields == remaining_unknown
+        reference_state_decisions = [
+            decision
+            for decision in gap.decisions
+            if decision.kind is IdentityDecisionKind.REFERENCE_STATE_BY_CONVENTION
+        ]
+        assert reference_state_decisions
+        assert all(
+            decision.assumed_value == "reference state at T"
+            for decision in reference_state_decisions
+        )
+        assert all(
+            "same elemental reference-state convention" in decision.basis
+            for decision in reference_state_decisions
+        )
 
     # JANAF stores a series coordinate rather than an identity temperature; the
     # explicit B1544 points are temperature-matched cells within those series.
