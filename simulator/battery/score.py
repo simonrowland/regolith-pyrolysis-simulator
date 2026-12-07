@@ -20626,10 +20626,14 @@ def _compile_residual_with_lineage(
     reference_phase_resolved = False
     loss_interval = prediction.refusal_detail.get("loss_interval")
     metric_candidate = prediction.value
-    if isinstance(loss_interval, Mapping) and loss_interval["comparable"]:
+    loss_interval_excludes_reference = False
+    if isinstance(loss_interval, Mapping):
         lower = as_decimal(str(loss_interval["lower"]))
         upper = as_decimal(str(loss_interval["upper"]))
-        metric_candidate = min(upper, max(lower, ref_point))
+        if loss_interval["comparable"]:
+            metric_candidate = min(upper, max(lower, ref_point))
+        else:
+            loss_interval_excludes_reference = not lower <= ref_point <= upper
     if implied_alpha:
         numeric, metric_reason, metric_detail = _implied_alpha_numeric(prediction.value)
     else:
@@ -21012,7 +21016,11 @@ def _compile_residual_with_lineage(
         )
         for notice in flagged_notices
     ) or fusion_band_refusal is not None
-    if isinstance(loss_interval, Mapping) and not loss_interval["comparable"]:
+    if (
+        isinstance(loss_interval, Mapping)
+        and not loss_interval["comparable"]
+        and not loss_interval_excludes_reference
+    ):
         has_no_band_flag = True
     if has_no_band_flag:
         numeric = replace(numeric, decision_band=None)
@@ -21024,7 +21032,9 @@ def _compile_residual_with_lineage(
         }[numeric.verdict or "consistent"]
     else:
         status = match_status(numeric)
-    if has_no_band_flag:
+    if loss_interval_excludes_reference:
+        status = ResidualStatus.MISMATCH
+    elif has_no_band_flag:
         status = ResidualStatus.NO_BAND
     if (
         fusion_uncertainty is not None

@@ -723,8 +723,14 @@ def test_richter_rep5_row_uses_unity_alpha_with_printed_pressure(
         comparison_ids={richter.observation_id},
     )
     assert scored.numeric is not None
-    if not prediction.refusal_detail["loss_interval"]["comparable"]:
-        assert scored.status is ResidualStatus.NO_BAND
+    interval = prediction.refusal_detail["loss_interval"]
+    if not interval["comparable"]:
+        expected_status = (
+            ResidualStatus.NO_BAND
+            if interval["lower"] <= float(richter.value.point) <= interval["upper"]
+            else ResidualStatus.MISMATCH
+        )
+        assert scored.status is expected_status
 
 
 @pytest.mark.usefixtures("without_sourced_alpha_context")
@@ -778,8 +784,14 @@ def test_richter_rep5_compiles_bounded_loss(
         comparison_ids={richter.observation_id},
     )
     assert scored.numeric is not None
-    if not prediction.refusal_detail["loss_interval"]["comparable"]:
-        assert scored.status is ResidualStatus.NO_BAND
+    interval = prediction.refusal_detail["loss_interval"]
+    if not interval["comparable"]:
+        expected_status = (
+            ResidualStatus.NO_BAND
+            if interval["lower"] <= float(richter.value.point) <= interval["upper"]
+            else ResidualStatus.MISMATCH
+        )
+        assert scored.status is expected_status
 
 
 def test_richter_rep5_table1_inputs_migrate_to_sample_mass_and_area() -> None:
@@ -1137,3 +1149,83 @@ def test_printed_mass_loss_schedule_anchor(source, row_key, printed, elapsed, re
     trajectory = prediction.refusal_detail["trajectory"]
     assert trajectory[-1]["elapsed_s"] == pytest.approx(elapsed)
     assert trajectory[-1]["mass_loss_fraction"] == pytest.approx(float(prediction.value))
+
+
+def test_excluded_uncomparable_loss_interval_is_mismatch_and_kills_old_rule(
+    fresh_mass_loss_extracts, monkeypatch,
+) -> None:
+    richter_result, _markova_result = fresh_mass_loss_extracts
+    reference = next(
+        row
+        for row in richter_result.observations.values()
+        if quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION
+        and "row=r3-12:" in row.observation_id
+    )
+    experiment = richter_result.experiments[reference.experiment_id]
+    prediction = predict_with_engine(
+        Engine.OPENIMCC,
+        reference,
+        experiment=experiment,
+    )
+    assert prediction.value is not None, prediction.refusal_detail
+    interval = prediction.refusal_detail["loss_interval"]
+    assert interval["comparable"] is False
+    assert interval["lower"] == pytest.approx(0.3745, abs=5e-5)
+    assert interval["upper"] == pytest.approx(1.0)
+    assert reference.value.point == Decimal("0.079")
+    assert interval["lower"] > float(reference.value.point)
+    assert float(prediction.value - reference.value.point) == pytest.approx(
+        0.29552292, abs=5e-5
+    )
+
+    context = load_score_context(sources=("kems-010-richter-2007",))
+
+    def score(candidate_prediction):
+        return compile_residual(
+            reference,
+            Engine.OPENIMCC,
+            context=context,
+            prediction=candidate_prediction,
+            comparison_ids={reference.observation_id},
+        )[0]
+
+    excluded = score(prediction)
+    assert excluded.status is ResidualStatus.MISMATCH
+    assert excluded.numeric is not None
+
+    contained_prediction = replace(
+        prediction,
+        refusal_detail={
+            **prediction.refusal_detail,
+            "loss_interval": {
+                "lower": 0.0,
+                "upper": 1.0,
+                "width": 1.0,
+                "comparable": False,
+            },
+        },
+    )
+    contained = score(contained_prediction)
+    assert contained.status is ResidualStatus.NO_BAND
+    assert contained.numeric is not None
+    assert contained.numeric.decision_band is None
+
+    original_compile = score_module._compile_residual_with_lineage
+
+    def restore_old_rule(reference, engine, **kwargs):
+        residual, candidate = original_compile(reference, engine, **kwargs)
+        old_interval = kwargs["prediction"].refusal_detail["loss_interval"]
+        if not old_interval["comparable"]:
+            residual = replace(residual, status=ResidualStatus.NO_BAND)
+            if residual.numeric is not None:
+                residual = replace(
+                    residual,
+                    numeric=replace(residual.numeric, decision_band=None),
+                )
+        return residual, candidate
+
+    monkeypatch.setattr(
+        score_module, "_compile_residual_with_lineage", restore_old_rule
+    )
+    with pytest.raises(AssertionError):
+        assert score(prediction).status is ResidualStatus.MISMATCH
