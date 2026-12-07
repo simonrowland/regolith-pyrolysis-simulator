@@ -11181,6 +11181,81 @@ def test_citation_text_cache_uses_rewritten_artifact_digest(
     assert indexed[0][0] != indexed[1][0]
 
 
+@pytest.mark.parametrize(
+    ("stored_value", "source_text", "certifies"),
+    [
+        ("１６５０", "１\u2009６５０", False),
+        ("１\u2009６５０", "１\u2009６５０", True),
+    ],
+)
+def test_indexed_fidelity_string_leaf_keeps_digitless_group_boundary(
+    stored_value: str,
+    source_text: str,
+    certifies: bool,
+    tmp_path: Path,
+):
+    """The fidelity gate does not group fullwidth digits as an ASCII number."""
+    artifact = tmp_path / "text" / "paper.txt"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text(source_text, encoding="utf-8")
+
+    doc = _minimal_extract()
+    _strip_scored_conditions(doc)
+    doc["review_status"] = "reviewed"
+    doc["species"]["Fe"]["observations"][0]["values"] = {
+        "alpha": stored_value
+    }
+    sample = doc["fidelity_samples"][0]
+    sample["value"] = stored_value
+    sample["reviewed_by"] = "independent fixture reviewer"
+    sample["reviewed_on"] = "2026-12-06"
+    sample["locator"] = {"source_path": "text/paper.txt", "page": 1}
+
+    warnings = vle.fidelity_source_warnings(doc, artifact_root=tmp_path)
+    source_blind = next(
+        (warning for warning in warnings if warning.kind == "source_blind_pin"),
+        None,
+    )
+    assert (source_blind is None) is certifies
+    if certifies:
+        assert warnings == []
+        assert vle.certify_extract_source_fidelity(doc, artifact_root=tmp_path) == []
+    else:
+        assert source_blind is not None
+        assert source_blind.reason_codes_by_pin == (frozenset({"cited_token_absent"}),)
+        assert any(
+            "source certification refused" in refusal
+            for refusal in vle.certify_extract_source_fidelity(
+                doc, artifact_root=tmp_path
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    ("leaf", "text", "expected"),
+    [
+        ("１６５０", "１\u2009６５０", False),
+        ("１\u2009６５０", "１\u2009６５０", True),
+        ("1650", "1\u2009650", True),
+        ("1100", "1 100", False),
+        ("100", "1 100", True),
+        ("12345", "12\u2009345", True),
+        ("34567", "12\u200934\u2009567", False),
+    ],
+)
+def test_indexed_string_leaf_matches_uncached_digit_group_verdict(
+    leaf: str, text: str, expected: bool
+):
+    """Indexing preserves the uncached matcher across digit-group shapes."""
+    citation_index = vle._CitationTextIndex(text)
+
+    indexed = vle._string_leaf_in_text(leaf, text, citation_index)
+    uncached = vle._string_leaf_in_text(leaf, text)
+
+    assert indexed is uncached
+    assert indexed is expected
+
+
 def test_html_cell_address_is_a_typed_refusal(tmp_path: Path):
     """An address that does not select one cell refuses, including when the
     digits sit in the file.

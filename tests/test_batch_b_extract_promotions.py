@@ -224,13 +224,35 @@ def test_gaillard_2003_migrates_printed_activity_cells() -> None:
         table4_rows, "gaillard_2003_table4_run7_a_fe2o3", "7/2"
     )
     run7_feo = _table4_row(table4_rows, "gaillard_2003_table4_run7_a_feo", "7/1")
+    document = yaml.safe_load(
+        (EXTRACTS / "gaillard-2003-hydrous-silicic-melt-activity.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    source_rows = [
+        (observation["observation_id"], item)
+        for species in document["species"].values()
+        for observation in species["observations"]
+        if "table4" in observation.get("observation_id", "")
+        for item in observation["values"]["series"]
+    ]
+    assert len(source_rows) == 96
     assert run7_fe2o3.value.point == Decimal("0.099")
     assert run7_fe2o3_second.value.point == Decimal("0.102")
     assert run7_feo.value.point == Decimal("0.017")
     assert run7_fe2o3.identity.composition.is_value
     assert run7_fe2o3.identity.reference_state.is_value
+    # Table 5's printed glass analysis (PDF p. 19) lives in
+    # measured_phase_composition_mass_percent; point_conditions.composition is
+    # the Table 2 starting charge.
+    run7_source_point = next(
+        item
+        for parent_id, item in source_rows
+        if parent_id == "gaillard_2003_table4_run7_a_fe2o3"
+        and item["sample"] == "7/1"
+    )
     assert (
-        run7_fe2o3.point_conditions["printed_composition"].state.value["FeO"]
+        run7_source_point["measured_phase_composition_mass_percent"]["FeO"]
         == "3.77"
     )
     assert "H2O_EMPA" not in run7_fe2o3.point_conditions
@@ -270,19 +292,6 @@ def test_gaillard_2003_migrates_printed_activity_cells() -> None:
             for sample, weight, count in _GAILLARD_TABLE4_H2O_EMPA
         }
     )
-    document = yaml.safe_load(
-        (EXTRACTS / "gaillard-2003-hydrous-silicic-melt-activity.yaml").read_text(
-            encoding="utf-8"
-        )
-    )
-    source_rows = [
-        (observation["observation_id"], item)
-        for species in document["species"].values()
-        for observation in species["observations"]
-        if "table4" in observation.get("observation_id", "")
-        for item in observation["values"]["series"]
-    ]
-    assert len(source_rows) == 96
     hydrous_source = 0
     for parent_id, item in source_rows:
         migrated = _table4_row(table4_rows, parent_id, str(item["sample"]))

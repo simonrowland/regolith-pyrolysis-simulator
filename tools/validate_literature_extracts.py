@@ -512,12 +512,13 @@ class _CitationTextIndex:
 
     def __init__(self, text: str):
         self.original_text = text
-        self.folded_text = _fold_digit_groups(_fold_numeric_signs(text))
+        self.sign_folded_text = _fold_numeric_signs(text)
+        self.digit_group_folded_text = _fold_digit_groups(self.sign_folded_text)
         self.token_matches = tuple(
             match
-            for match in _NUMERIC_TOKEN_RE.finditer(self.folded_text)
+            for match in _NUMERIC_TOKEN_RE.finditer(self.digit_group_folded_text)
             if _span_is_complete_printed_value(
-                self.folded_text, match.start(), match.end()
+                self.digit_group_folded_text, match.start(), match.end()
             )
         )
         token_matches: dict[str, list[re.Match[str]]] = {}
@@ -530,6 +531,18 @@ class _CitationTextIndex:
             (match.start(), match.end()): match.group(0)
             for match in self.token_matches
         }
+
+
+def _citation_index_contains_text(
+    citation_index: _CitationTextIndex | None, text: str
+) -> bool:
+    """Whether ``text`` is one of the source forms held by this index."""
+    return citation_index is not None and (
+        text is citation_index.original_text
+        or text is citation_index.digit_group_folded_text
+        or text == citation_index.original_text
+        or text == citation_index.digit_group_folded_text
+    )
 
 
 def _cached_citation_text_index(
@@ -564,12 +577,7 @@ def _citation_token_matches(
     not the coverage membership test: a string that contains a digit is
     a measured leaf even when this list is empty.
     """
-    if citation_index is not None and (
-        text is citation_index.original_text
-        or text is citation_index.folded_text
-        or text == citation_index.original_text
-        or text == citation_index.folded_text
-    ):
+    if _citation_index_contains_text(citation_index, text):
         return citation_index.token_matches
     folded = _fold_digit_groups(_fold_numeric_signs(text))
     return [
@@ -723,13 +731,8 @@ def _printed_value_carried(
     so ``1 100`` is not ``1100``. ``SiO2 100`` is not ``SiO2100``.
     """
     leaf = _fold_digit_groups(_fold_numeric_signs(leaf))
-    if citation_index is not None and (
-        text is citation_index.original_text
-        or text is citation_index.folded_text
-        or text == citation_index.original_text
-        or text == citation_index.folded_text
-    ):
-        text = citation_index.folded_text
+    if _citation_index_contains_text(citation_index, text):
+        text = citation_index.digit_group_folded_text
     else:
         text = _fold_digit_groups(_fold_numeric_signs(text))
     if not leaf:
@@ -3693,12 +3696,7 @@ def _spelling_is_complete_token(
     folded = _fold_numeric_signs(spelling)
     if not _printed_value_carried(folded, text, citation_index):
         return False
-    if citation_index is not None and (
-        text is citation_index.original_text
-        or text is citation_index.folded_text
-        or text == citation_index.original_text
-        or text == citation_index.folded_text
-    ):
+    if _citation_index_contains_text(citation_index, text):
         return folded in citation_index.matches_by_token
     return any(
         match.group(0) == folded
@@ -3726,17 +3724,17 @@ def _string_leaf_in_text(
     aligned with the citation scan.
     """
     leaf = _fold_numeric_signs(leaf)
-    if citation_index is not None and (
-        text is citation_index.original_text
-        or text == citation_index.original_text
-    ):
-        text = citation_index.folded_text
+    indexed_text = _citation_index_contains_text(citation_index, text)
+    if indexed_text:
+        text = citation_index.sign_folded_text
     else:
         text = _fold_numeric_signs(text)
     if not _string_has_ascii_digit(leaf):
         return leaf in text
     leaf = _fold_digit_groups(leaf)
-    if citation_index is None or text is not citation_index.folded_text:
+    if indexed_text:
+        text = citation_index.digit_group_folded_text
+    else:
         text = _fold_digit_groups(text)
     if not _printed_value_carried(leaf, text, citation_index):
         return False
@@ -3747,8 +3745,7 @@ def _string_leaf_in_text(
         return True
     placed = (
         citation_index.token_spans
-        if citation_index is not None
-        and text is citation_index.folded_text
+        if indexed_text
         else {
             (match.start(), match.end()): match.group(0)
             for match in _citation_token_matches(text, citation_index)
