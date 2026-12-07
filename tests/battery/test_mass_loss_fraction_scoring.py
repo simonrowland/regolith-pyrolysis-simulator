@@ -16,6 +16,7 @@ from simulator.battery.enums import (
     Quantity,
     RefusalReason,
     ResidualStatus,
+    SourceRelation,
     ValueKind,
 )
 from simulator.battery.migrate import (
@@ -877,6 +878,111 @@ def test_mass_loss_uses_absolute_fraction_residual() -> None:
     assert QUANTITY_METRIC[Quantity.MASS_LOSS_FRACTION] is MetricOperation.ABSOLUTE
 
 
+def test_mass_loss_interval_residual_uses_printed_bounds() -> None:
+    interval = Value(
+        kind=ValueKind.INTERVAL,
+        interval_low=Decimal("0.20"),
+        interval_high=Decimal("0.30"),
+    )
+    bounds = score_module.mass_loss_interval_bounds(
+        Quantity.MASS_LOSS_FRACTION, interval
+    )
+    assert bounds == (Decimal("0.20"), Decimal("0.30"))
+
+    inside, reason, detail = score_module.populate_numeric(
+        quantity=Quantity.MASS_LOSS_FRACTION,
+        candidate=Decimal("0.21"),
+        reference=bounds[0],
+        source_relation=SourceRelation.INDEPENDENT,
+        reference_interval=bounds,
+    )
+    assert reason is None, detail
+    assert inside is not None
+    assert inside.value == Decimal("0")
+    assert inside.decision_band is not None
+    assert inside.decision_band.value == Decimal("0")
+    assert inside.decision_band.band_basis == "row_printed"
+    assert "[0.20, 0.30]" in inside.decision_band.rule
+    assert score_module.match_status(inside) is ResidualStatus.MATCH
+
+    below, reason, detail = score_module.populate_numeric(
+        quantity=Quantity.MASS_LOSS_FRACTION,
+        candidate=Decimal("0.15"),
+        reference=bounds[0],
+        source_relation=SourceRelation.INDEPENDENT,
+        reference_interval=bounds,
+    )
+    assert reason is None, detail
+    assert below is not None
+    assert below.value == Decimal("-0.05")
+    assert score_module.match_status(below) is ResidualStatus.MISMATCH
+
+
+@pytest.mark.parametrize(
+    ("source_id", "observation_id", "expected_bounds"),
+    (
+        (
+            "kunisada-1986-na-silicate-dephosphorization",
+            "kunisada_1986_na2o_loss_flux_A",
+            (Decimal("0.07"), Decimal("0.12")),
+        ),
+        (
+            "kunisada-1986-na-silicate-dephosphorization",
+            "kunisada_1986_na2o_loss_flux_B",
+            (Decimal("0.08"), Decimal("0.17")),
+        ),
+        (
+            "kunisada-1986-na-silicate-dephosphorization",
+            "kunisada_1986_na2o_loss_flux_C",
+            (Decimal("0.12"), Decimal("0.30")),
+        ),
+        (
+            "kunisada-1986-na-silicate-dephosphorization",
+            "kunisada_1986_na2o_loss_flux_D",
+            (Decimal("0.27"), Decimal("0.44")),
+        ),
+        (
+            "wilkerson-2021-jsc1a-tga-ms-poster",
+            "wilkerson_2021_jsc1a_arh2_750C_2hr_hold_mass_loss",
+            (Decimal("0.0045"), Decimal("0.005")),
+        ),
+    ),
+)
+def test_all_printed_mass_loss_intervals_score_by_containment(
+    source_id: str,
+    observation_id: str,
+    expected_bounds: tuple[Decimal, Decimal],
+) -> None:
+    selected = _extract_mass_loss_selection(source_id, observation_id)
+    bounds = score_module.mass_loss_interval_bounds(
+        Quantity.MASS_LOSS_FRACTION, selected.value
+    )
+    assert bounds == expected_bounds
+
+    for candidate, expected_status, expected_residual in (
+        (bounds[0], ResidualStatus.MATCH, Decimal("0")),
+        (
+            bounds[0] - (bounds[1] - bounds[0]),
+            ResidualStatus.MISMATCH,
+            -(bounds[1] - bounds[0]),
+        ),
+    ):
+        numeric, reason, detail = score_module.populate_numeric(
+            quantity=Quantity.MASS_LOSS_FRACTION,
+            candidate=candidate,
+            reference=bounds[0],
+            source_relation=SourceRelation.INDEPENDENT,
+            reference_interval=bounds,
+        )
+        assert reason is None, detail
+        assert numeric is not None
+        assert numeric.value == expected_residual
+        assert score_module.match_status(numeric) is expected_status
+        assert numeric.decision_band is not None
+        assert numeric.decision_band.value == Decimal("0")
+        assert numeric.decision_band.band_basis == "row_printed"
+
+
 def test_mass_loss_source_values_select_points_and_preserve_printed_range() -> None:
     britt = _extract_mass_loss_selection(
         "britt-2019-asteroid-simulants", "britt_2019_ci_tg_integrated_mass_loss"
@@ -971,7 +1077,7 @@ def test_hashimoto_table5_starting_composition_is_typed_on_each_point() -> None:
         )
 
 
-def test_printed_mass_loss_range_refuses_point_residual() -> None:
+def test_printed_mass_loss_range_refuses_only_for_missing_composition() -> None:
     source_id = "wilkerson-2021-jsc1a-tga-ms-poster"
     observation_id = "wilkerson_2021_jsc1a_arh2_750C_2hr_hold_mass_loss"
     _works, _experiments, observations = load_migrated_store(sources=(source_id,))
@@ -993,10 +1099,38 @@ def test_printed_mass_loss_range_refuses_point_residual() -> None:
     )
 
     assert scored.refusal is not None
-    assert scored.refusal.reason is RefusalReason.METRIC_DOMAIN
-    assert scored.refusal.detail["reason"] == "observed_mass_loss_interval_not_point"
+    assert scored.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
+    assert scored.refusal.detail["reason"] == "initial_composition_not_stated"
 
 
+
+
+def test_kunisada_aggregate_intervals_refuse_for_missing_run_inputs() -> None:
+    source_id = "kunisada-1986-na-silicate-dephosphorization"
+    _works, _experiments, observations = load_migrated_store(
+        sources=(source_id,)
+    )
+    context = load_score_context(sources=(source_id,))
+    interval_rows = [
+        row
+        for row in observations.values()
+        if row.source_id == source_id
+        and quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION
+        and row.value.kind is ValueKind.INTERVAL
+    ]
+
+    assert len(interval_rows) == 4
+    for reference in interval_rows:
+        scored, _candidate = compile_residual(
+            reference,
+            Engine.OPENIMCC,
+            context=context,
+            comparison_ids={reference.observation_id},
+        )
+        assert scored.refusal is not None
+        assert scored.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
+        assert scored.refusal.detail["reason"] == "initial_composition_not_stated"
+        assert scored.refusal.detail["missing_input"] == "sample.initial_composition"
 
 
 def test_pyrolysis_yield_mass_loss_uses_bulk_dispatch(
