@@ -383,7 +383,7 @@ def _compilation_engines_for_scoring(
         source_table_id=(
             observation.locator.table
             if observation.locator is not None
-            and observation.source_id == "nist-janaf-4th"
+            and source_rule_enabled(observation.source_id, "janaf_phase_table_id")
             else None
         ),
     )
@@ -447,7 +447,7 @@ def unrouted_compilation_summary_lines(
                     source_table_id=(
                         point.locator.table
                         if point.locator is not None
-                        and point.source_id == "nist-janaf-4th"
+                        and source_rule_enabled(point.source_id, "janaf_phase_table_id")
                         else None
                     ),
                 )
@@ -5731,7 +5731,7 @@ def predict_thermo_attempt(
             source_phase_table_id=(
                 locator.table
                 if locator is not None
-                and observation.source_id == "nist-janaf-4th"
+                and source_rule_enabled(observation.source_id, "janaf_phase_table_id")
                 else None
             ),
         )
@@ -5749,7 +5749,8 @@ def predict_thermo_attempt(
             origin=origin,
             source_table_id=(
                 locator.table
-                if locator is not None and observation.source_id == "nist-janaf-4th"
+                if locator is not None
+                and source_rule_enabled(observation.source_id, "janaf_phase_table_id")
                 else None
             ),
             invoke_pure_phase=invoke_pure_phase,
