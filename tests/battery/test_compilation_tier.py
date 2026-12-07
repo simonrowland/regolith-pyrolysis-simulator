@@ -3480,6 +3480,14 @@ def test_ellingham_residual_stamps_source_pressure_and_shifts_real_prediction(
         ),
         quantity=quantity,
     )
+    assert bar_identity.species is not None
+    bar_identity = replace(
+        bar_identity,
+        species=replace(
+            bar_identity.species,
+            polymorph=State.unknown("source does not state crystal polymorph"),
+        ),
+    )
     unknown_pressure_identity = replace(
         bar_identity,
         standard_pressure_Pa=State.unknown("source does not state pressure"),
@@ -3515,8 +3523,8 @@ def test_ellingham_residual_stamps_source_pressure_and_shifts_real_prediction(
     assert bar_candidate.identity.standard_pressure_Pa.value == Decimal("100000")
     assert atm_candidate.identity.standard_pressure_Pa.is_value
     assert atm_candidate.identity.standard_pressure_Pa.value == Decimal("101325")
-    assert bar_residual.numeric is not None
-    assert atm_residual.numeric is not None
+    assert bar_residual.numeric is not None, bar_residual.refusal
+    assert atm_residual.numeric is not None, atm_residual.refusal
     assert any(
         notice.kind is NoticeKind.STATED_DEFAULT for notice in atm_residual.notices
     )
@@ -7825,7 +7833,10 @@ def test_unknown_source_pressure_defaults_to_flagged_iupac_bar() -> None:
     default = _thermochemistry_source_pressure_default(observation)
     assert default is not None
     assert default.pressure_Pa == bar_to_pa("1")
-    assert default.basis == "IUPAC_1982_1_bar"
+    assert default.basis == (
+        "unmapped-source has no printed gas-entropy pressure; "
+        "IUPAC 1982 1 bar fallback"
+    )
     outcome = identity_equal(
         identity,
         thermochemistry_prediction_identity(identity, default),
@@ -7833,7 +7844,7 @@ def test_unknown_source_pressure_defaults_to_flagged_iupac_bar() -> None:
     assert outcome.kind is IdentityEqualKind.EQUAL
     assert any(
         decision.kind is IdentityDecisionKind.DEFAULTED
-        and "IUPAC_1982_1_bar" in decision.detail
+        and "IUPAC 1982 1 bar fallback" in decision.detail
         for decision in outcome.decisions
     )
 
