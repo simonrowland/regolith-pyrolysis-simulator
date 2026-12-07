@@ -598,7 +598,9 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         value = state.get("value") or {}
         if state.get("tag") == "value" and value.get("amount_basis") == "mass_percent":
             final_composition_rows[observation_id] = composition
-    assert len(final_composition_rows) == 185
+    # Phase-output rows no longer carry their analyzed final slag as an input;
+    # only unaffected non-phase rows retain this composition condition.
+    assert len(final_composition_rows) == 66
     for observation_id, composition in final_composition_rows.items():
         sample_id = re.search(r"_t[12]_sample_(\d+)_", observation_id).group(1)
         locator = composition["locator"]
@@ -609,10 +611,14 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         assert all(Decimal(amount) != 0 for _, amount in source_components)
         migrated_conditions = to_plain(by_id[observation_id])["point_conditions"]
         migrated_composition = migrated_conditions["composition"]
+        assert migrated_composition["state"]["tag"] == "value"
+        assert (
+            migrated_composition["state"]["value"]["amount_basis"]
+            == "mass_percent"
+        )
+        assert migrated_composition["state"]["value"]["components"] == source_components
         assert migrated_composition["locator"]["page"] == 6
         assert migrated_composition["locator"]["table"] == "1"
-        migrated_components = to_plain(by_id[observation_id])["identity"]["composition"]["value"]["components"]
-        assert all(Decimal(amount) != 0 for _, amount in migrated_components)
     for row in (table1, table2, table3):
         axes = to_plain(row)["identity"]
         assert axes["temperature_K"]["tag"] == "value"
@@ -744,7 +750,13 @@ def test_inoue_final_slag_rows_use_source_initial_slag_not_their_assay() -> None
             for notice in observation.notices
             if notice.band == "open_system_starting_bulk"
         ]
-        assert len(open_system) == 1
+        assert len(open_system) == 1, (
+            source_id,
+            migrator.result.experiments[observation.experiment_id].sample.characterization,
+            composition,
+            observation.point_conditions,
+            observation.notices,
+        )
         if sample_id in {"98", "103", "104"}:
             assert "dash in printed Na-loss column" in open_system[0].reason
             assert "default=no evaporation correction" in open_system[0].reason
@@ -796,6 +808,8 @@ def test_phase_route_sources_have_no_own_target_in_prediction_input() -> None:
                 if values.get("quantity") != "equilibrium_phase_composition":
                     continue
                 measured = values.get("value")
+                if measured is None:
+                    measured = values.get("component_amount")
                 formula = values.get("formula")
                 if measured is None or not formula:
                     continue
@@ -861,7 +875,7 @@ def test_phase_route_sources_have_no_own_target_in_prediction_input() -> None:
         tip_counts = census(yaml.safe_load(path.read_text(encoding="utf-8")))
         results[label] = (base_counts, tip_counts)
 
-    assert results["inoue-sulfur"] == ((214, 161, 161), (214, 0, 0))
+    assert results["inoue-sulfur"] == ((214, 84, 84), (214, 0, 0))
     assert results["inoue-vanadium"] == ((549, 0, 0), (549, 0, 0))
     report = "; ".join(
         f"{label}: base phase/target-field/self-value={before}, "

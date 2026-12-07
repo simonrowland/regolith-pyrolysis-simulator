@@ -9816,7 +9816,17 @@ def _apply_equilibrium_starting_bulk(
         return point_conditions, []
     if _row_printed_composition_unknown(point_conditions):
         return point_conditions, []
-    if _keeps_existing_composition(ident_kwargs.get("composition")):
+    existing_composition = ident_kwargs.get("composition")
+    already_uses_starting_bulk = (
+        isinstance(existing_composition, State)
+        and existing_composition.is_value
+        and isinstance(existing_composition.value, Composition)
+        and existing_composition.value.input_provenance == PRINTED_STARTING_BULK
+    )
+    if (
+        _keeps_existing_composition(existing_composition)
+        and not already_uses_starting_bulk
+    ):
         return point_conditions, []
     composition_for_row = composition
     if not is_proxy_composition_flag(composition.proxy_flag):
