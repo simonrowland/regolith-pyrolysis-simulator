@@ -39,7 +39,10 @@ def test_tga_defaults_to_flagged_open_air_gas_film() -> None:
     assert any(
         "carrier_air_as_n2_transport" in flag for flag in decision.flags
     )
-    assert "far_field_species_backpressure_zero_open_purge" in decision.flags
+    assert any(
+        "mass_loss_far_field_species_backpressure_zero_open_purge" in flag
+        for flag in decision.flags
+    )
 
 
 def test_air_redox_default_uses_the_environment_composition_owner(monkeypatch) -> None:
