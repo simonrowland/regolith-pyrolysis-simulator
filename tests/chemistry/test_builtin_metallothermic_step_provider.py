@@ -37,6 +37,7 @@ import weakref
 from unittest.mock import patch
 
 import copy
+import json
 import math
 from pathlib import Path
 
@@ -54,6 +55,7 @@ from engines.builtin.metallothermic_step import (
     SPENT_REDUCTANT_RESIDUE_ACCOUNT,
     C6_AL_PRODUCT_ACCOUNT,
 )
+from engines.builtin._common import FERRIC_FIRST_METAL_SUPPRESSED_CODE
 from simulator.chemistry.melt_activity import (
     MELT_OXIDE_ACTIVITY_COEFFICIENTS,
 )
@@ -1138,14 +1140,19 @@ def test_c3_na_shuttle_refuses_in_band_tio2_negative_margin(
     assert "ellingham_extrapolated_beyond_fit_range_K" not in result.diagnostic
 
 
-def _c3_na_feo_cleanup_request(sim, *, liquid_fraction, na_kg=12.0):
+def _c3_na_feo_cleanup_request(
+    sim, *, liquid_fraction, na_kg=12.0, fe2o3_mol=0.0,
+):
+    cleaned_melt = {
+        "FeO": 10.0 / (MOLAR_MASS["FeO"] / 1000.0),
+    }
+    if fe2o3_mol > 0.0:
+        cleaned_melt["Fe2O3"] = fe2o3_mol
     return IntentRequest(
         intent=ChemistryIntent.METALLOTHERMIC_STEP,
         account_view=ProviderAccountView(
             accounts={
-                "process.cleaned_melt": {
-                    "FeO": 10.0 / (MOLAR_MASS["FeO"] / 1000.0),
-                },
+                "process.cleaned_melt": cleaned_melt,
                 "process.metal_phase": {},
                 "process.reagent_inventory": {},
             },
@@ -1161,6 +1168,87 @@ def _c3_na_feo_cleanup_request(sim, *, liquid_fraction, na_kg=12.0):
             "dt_hr": 1.0,
         },
     )
+
+
+@pytest.mark.parametrize("family", ["K", "Na"])
+def test_c3_ferric_first_reduction_suppresses_fe0_until_ferric_is_gone(
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+    monkeypatch,
+    family,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    provider = BuiltinMetallothermicStepProvider()
+    if family == "K":
+        monkeypatch.setattr(
+            provider,
+            "_reduction_margin_kj_per_mol_o2",
+            lambda *_args: 1.0,
+        )
+        monkeypatch.setattr(
+            provider,
+            "_ellingham_pair_fit_extrapolations",
+            lambda *_args: {},
+        )
+        request = _c3_k_feo_request(
+            sim,
+            liquid_fraction=1.0,
+            k_kg=0.04,
+            fe2o3_mol=1.0,
+        )
+    else:
+        monkeypatch.setattr(
+            provider,
+            "_na_thermo_priority",
+            lambda targets, *_args: (
+                tuple(targets),
+                {
+                    "priority": tuple(targets),
+                    "deltaG": {target: 0.0 for target in targets},
+                    "margin": {target: 1.0 for target in targets},
+                    "ellingham_extrapolated_beyond_fit_range_K": {},
+                },
+            ),
+        )
+        request = _c3_na_feo_cleanup_request(
+            sim,
+            liquid_fraction=1.0,
+            na_kg=0.03,
+            fe2o3_mol=1.0,
+        )
+
+    result = provider.dispatch(request)
+
+    assert result.status == "ok"
+    assert result.transition is not None
+    ferric_debit = result.transition.debits["process.cleaned_melt"]["Fe2O3"]
+    assert 0.0 < ferric_debit < 1.0
+    assert "process.metal_phase" not in result.transition.credits
+    assert result.diagnostic["oxide_reduced_kg"] == pytest.approx(
+        ferric_debit * MOLAR_MASS["Fe2O3"] / 1000.0,
+        abs=1e-12,
+    )
+    assert result.transition.credits["process.cleaned_melt"]["FeO"] == pytest.approx(
+        2.0 * ferric_debit,
+        abs=1e-12,
+    )
+    assert _atom_check(
+        result.transition,
+        sim.species_formula_registry,
+        tol=1e-12,
+    ) == pytest.approx({"Fe": 0.0, "O": 0.0, "K": 0.0} if family == "K" else {
+        "Fe": 0.0, "O": 0.0, "Na": 0.0,
+    }, abs=1e-12)
+    notice = result.diagnostic["notices"][0]
+    assert notice["type"] == "typed_notice"
+    assert notice["code"] == FERRIC_FIRST_METAL_SUPPRESSED_CODE
+    assert notice["closed_redox_fe0_mol"] == 0.0
 
 
 def test_metallothermic_provider_refuses_nonfinite_temperature(
@@ -1610,14 +1698,19 @@ def test_staged_na_fe_hold_does_not_swallow_interpolation_type_error(
         sim._recompute_staged_na_fe_hold_setpoint()
 
 
-def _c3_k_feo_request(sim, *, liquid_fraction, k_kg=30.0):
+def _c3_k_feo_request(
+    sim, *, liquid_fraction, k_kg=30.0, fe2o3_mol=0.0,
+):
+    cleaned_melt = {
+        "FeO": 10.0 / (MOLAR_MASS["FeO"] / 1000.0),
+    }
+    if fe2o3_mol > 0.0:
+        cleaned_melt["Fe2O3"] = fe2o3_mol
     return IntentRequest(
         intent=ChemistryIntent.METALLOTHERMIC_STEP,
         account_view=ProviderAccountView(
             accounts={
-                "process.cleaned_melt": {
-                    "FeO": 10.0 / (MOLAR_MASS["FeO"] / 1000.0),
-                },
+                "process.cleaned_melt": cleaned_melt,
                 "process.metal_phase": {},
                 "process.reagent_inventory": {},
             },
@@ -1632,6 +1725,89 @@ def _c3_k_feo_request(sim, *, liquid_fraction, k_kg=30.0):
             "dt_hr": 1.0,
         },
     )
+
+
+def _ledger_transition_bytes(result) -> bytes:
+    transition = result.transition
+    return json.dumps(
+        {
+            "debits": {
+                account: dict(species_mol)
+                for account, species_mol in transition.debits.items()
+            },
+            "credits": {
+                account: dict(species_mol)
+                for account, species_mol in transition.credits.items()
+            },
+            "reason": transition.reason,
+            "atom_balance_proof": dict(transition.atom_balance_proof),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+
+@pytest.mark.parametrize(
+    ("family", "green_transition_bytes"),
+    [
+        (
+            "K",
+            b'{"atom_balance_proof":{},"credits":{"process.cleaned_melt":{"K2O":10.874241141081969},"process.metal_phase":{"Fe":10.874241141081969}},"debits":{"process.cleaned_melt":{"FeO":10.874241141081969},"process.reagent_inventory":{"K":21.748482282163938}},"reason":"c3_k_shuttle_fe_reduction"}',
+        ),
+        (
+            "Na",
+            b'{"atom_balance_proof":{},"credits":{"process.cleaned_melt":{"Na2O":15.881817751870233},"process.metal_phase":{"Fe":15.881817751870233}},"debits":{"process.cleaned_melt":{"FeO":15.881817751870233},"process.reagent_inventory":{"Na":31.763635503740467}},"reason":"c3_na_shuttle_reduction"}',
+        ),
+    ],
+)
+def test_fe2o3_absent_c3_transition_matches_green_bytes(
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+    monkeypatch,
+    family,
+    green_transition_bytes,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    provider = BuiltinMetallothermicStepProvider()
+    if family == "K":
+        monkeypatch.setattr(
+            provider,
+            "_reduction_margin_kj_per_mol_o2",
+            lambda *_args: 1.0,
+        )
+        monkeypatch.setattr(
+            provider,
+            "_ellingham_pair_fit_extrapolations",
+            lambda *_args: {},
+        )
+        request = _c3_k_feo_request(sim, liquid_fraction=1.0)
+    else:
+        monkeypatch.setattr(
+            provider,
+            "_na_thermo_priority",
+            lambda targets, *_args: (
+                tuple(targets),
+                {
+                    "priority": tuple(targets),
+                    "deltaG": {target: 0.0 for target in targets},
+                    "margin": {target: 1.0 for target in targets},
+                    "ellingham_extrapolated_beyond_fit_range_K": {},
+                },
+            ),
+        )
+        request = _c3_na_feo_cleanup_request(sim, liquid_fraction=1.0)
+
+    result = provider.dispatch(request)
+
+    assert result.status == "ok"
+    assert result.transition is not None
+    assert _ledger_transition_bytes(result) == green_transition_bytes
 
 
 def test_c3_k_solubility_cap_accounts_for_consumed_feo_mass(

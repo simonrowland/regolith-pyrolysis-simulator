@@ -12363,6 +12363,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 or 0.0
             ),
         )
+        fe2o3_mol = max(
+            0.0,
+            float(
+                self.atom_ledger.mol_by_account('process.cleaned_melt').get(
+                    'Fe2O3', 0.0
+                )
+                or 0.0
+            ),
+        )
         diagnostic: Dict[str, Any] = {
             'status': 'ok',
             'temperature_C': T_C,
@@ -12381,7 +12390,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             diagnostic['reason'] = 'below_ellingham_crossover_T'
             self._last_char_feo_reduction_diagnostic = diagnostic
             return diagnostic
-        if char_mol <= 1e-12 or feo_mol <= 1e-12:
+        if char_mol <= 1e-12 or (feo_mol <= 1e-12 and fe2o3_mol <= 1e-12):
             diagnostic['status'] = 'skipped'
             diagnostic['reason'] = 'no_char_or_feo'
             self._last_char_feo_reduction_diagnostic = diagnostic
@@ -12399,13 +12408,23 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         diagnostic.update({
             'extent_mol': extent,
             'fe_product_mol': extent,
-            'co_product_mol': extent,
+            'co_product_mol': float(
+                diag.get('co_product_mol', extent) or 0.0
+            ),
             'char_c_mol_after': self._solid_char_carbon_mol(),
             'provider_status': result.status,
             'kinetics': diag.get('kinetics'),
             'kinetics_justification': diag.get('kinetics_justification'),
         })
-        if extent > 1e-12:
+        for key in (
+            'ferric_extent_mol',
+            'ferrous_oxide_released_mol',
+            'remaining_fe2o3_mol',
+            'notices',
+        ):
+            if key in diag:
+                diagnostic[key] = diag[key]
+        if result.transition is not None:
             self._project_cleaned_melt_from_atom_ledger()
         self._last_char_feo_reduction_diagnostic = diagnostic
         return diagnostic
