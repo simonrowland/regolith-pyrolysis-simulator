@@ -2975,21 +2975,25 @@ def _mass_loss_method_for_prediction(
             )
         if explicit_fO2_Pa is not None and explicit_fO2_Pa > 0.0:
             buffered_fO2_log = math.log10(explicit_fO2_Pa / PA_PER_BAR)
+    from simulator.environment import cover_gas_partial_pressures
+
     if air_transport and source_pressure > 0.0 and buffered_fO2_log is None:
-        buffered_fO2_log = math.log10(0.21 * source_pressure / PA_PER_BAR)
+        pO2_Pa = cover_gas_partial_pressures("air", source_pressure)["O2"]
+        buffered_fO2_log = math.log10(pO2_Pa / PA_PER_BAR)
         flags.append(
             "mass_loss_ambient_air_redox_default: pO2=0.21*P_total; "
-            f"pO2_Pa={0.21 * source_pressure:.17g}; basis=DP-010"
+            f"pO2_Pa={pO2_Pa:.17g}; basis=DP-010"
         )
     if (
         carrier_gas == "O2"
         and source_pressure > 0.0
         and buffered_fO2_log is None
     ):
-        buffered_fO2_log = math.log10(source_pressure / PA_PER_BAR)
+        pO2_Pa = cover_gas_partial_pressures("O2", source_pressure)["O2"]
+        buffered_fO2_log = math.log10(pO2_Pa / PA_PER_BAR)
         flags.append(
             "mass_loss_oxygen_carrier_redox_default: pO2=P_total; "
-            f"pO2_Pa={source_pressure:.17g}; basis=printed open oxygen carrier"
+            f"pO2_Pa={pO2_Pa:.17g}; basis=printed open oxygen carrier"
         )
     if carrier_gas == "CO2" and buffered_fO2_log is None:
         if temperature_K is None or not math.isfinite(temperature_K) or temperature_K <= 0.0:
