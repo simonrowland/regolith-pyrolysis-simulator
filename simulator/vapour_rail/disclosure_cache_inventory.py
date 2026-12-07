@@ -283,7 +283,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/leaderboard.py:_cached_default_panel_identity_resolver': {
         "path": 'simulator/battery/leaderboard.py',
-        "line": 76,
+        "line": 86,
         "kind": 'lru',
         "name": '_cached_default_panel_identity_resolver',
         "carries_disclosure": False,
@@ -603,7 +603,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/diagnostic_helpers/species_rail_differential.py:_vapor_pressures_payload': {
         "path": 'simulator/diagnostic_helpers/species_rail_differential.py',
-        "line": 1027,
+        "line": 1033,
         "kind": 'lru',
         "name": '_vapor_pressures_payload',
         "carries_disclosure": False,
@@ -611,7 +611,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/diagnostic_helpers/species_rail_differential.py:cea_by_formula': {
         "path": 'simulator/diagnostic_helpers/species_rail_differential.py',
-        "line": 579,
+        "line": 585,
         "kind": 'lru',
         "name": 'cea_by_formula',
         "carries_disclosure": False,
@@ -619,7 +619,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/diagnostic_helpers/species_rail_differential.py:cea_index': {
         "path": 'simulator/diagnostic_helpers/species_rail_differential.py',
-        "line": 544,
+        "line": 550,
         "kind": 'lru',
         "name": 'cea_index',
         "carries_disclosure": False,
@@ -627,7 +627,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/diagnostic_helpers/species_rail_differential.py:vapour_rail_catalog': {
         "path": 'simulator/diagnostic_helpers/species_rail_differential.py',
-        "line": 1032,
+        "line": 1038,
         "kind": 'lru',
         "name": 'vapour_rail_catalog',
         "carries_disclosure": False,
@@ -635,7 +635,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/diagnostic_helpers/species_rail_differential.py:vapour_rail_legacy_view': {
         "path": 'simulator/diagnostic_helpers/species_rail_differential.py',
-        "line": 1041,
+        "line": 1047,
         "kind": 'lru',
         "name": 'vapour_rail_legacy_view',
         "carries_disclosure": False,

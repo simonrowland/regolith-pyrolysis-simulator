@@ -3880,19 +3880,28 @@ def test_held_out_temperature_pin_checks_residual_head_after_public_locator(
     )
 
 
+@pytest.mark.parametrize(
+    "independent_reference",
+    (
+        pytest.param(
+            "synthetic-independent-source::synthetic-record::T=1800",
+            id="series-point",
+        ),
+        pytest.param(
+            "synthetic-independent-source::synthetic-record:T=1800",
+            id="legacy-temperature",
+        ),
+    ),
+)
 def test_compilation_pin_uses_reference_field_for_held_out_classification(
-    monkeypatch,
+    monkeypatch, independent_reference: str
 ) -> None:
     from simulator.battery import reality_panel
     from simulator.battery.pins import _pin_exact_reference_identities
     from simulator.battery.score_report import _pin_failure_report_lines
 
-    independent_reference = (
-        "synthetic-independent-source::synthetic-record::T=1800"
-    )
     compilation_key = (
-        "synthetic-public-compilation::"
-        f"{independent_reference}::nasa_cea_9::delta_fG_kJ_mol"
+        f"{independent_reference}::delta_fG::thermochemistry::nasa_cea_9"
     )
     pin = PinBandRecord(
         key=compilation_key,
@@ -3927,8 +3936,93 @@ def test_compilation_pin_uses_reference_field_for_held_out_classification(
     )
 
 
+def test_compilation_pin_with_public_locator_checks_store_registry_interpretations(
+    tmp_path: Path, monkeypatch, fresh_default_panel_identity_resolver, capsys
+) -> None:
+    from simulator.battery import migrate, reality_panel
+    from simulator.battery.score_report import _pin_failure_report_lines
+
+    panel_sources = reality_panel.load_reality_panel()
+    independent_source = next(
+        source.source_id
+        for source in panel_sources
+        if source.exposure_class == "independent"
+    )
+    public_source = "synthetic-public-source"
+    independent_reference = (
+        f"{independent_source}::synthetic-record::T=1800"
+    )
+    public_reference = "synthetic-public-observation"
+    compilation_key = (
+        f"{independent_reference}::delta_fG::thermochemistry::nasa_cea_9"
+    )
+    root = tmp_path / "production-store"
+    _write_complete_synthetic_panel_store(
+        root,
+        independent_reference,
+        public_locator_record=compilation_key,
+    )
+    monkeypatch.setattr(migrate, "REPO_ROOT", root)
+    observations = migrate.load_migrated_store(root)[2]
+    comparison = {
+        "reference_id": public_reference,
+        "quantity": "delta_fG",
+        "comparison_channel": "nasa_cea_9",
+        "comparison_key": compilation_key,
+        "status": ResidualStatus.MATCH.value,
+        "value": "0.90",
+        "band": "0.05",
+    }
+    resolver = _build_identity_resolver(
+        observations,
+        comparison_rows=(comparison,),
+        identity_index=_observation_source_index(observations),
+    )
+    pin = PinBandRecord(
+        key=compilation_key,
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="synthetic comparison pin",
+        centre=Decimal("0.25"),
+        pin_band_value=Decimal("0.05"),
+    )
+
+    assert resolver.exact_observation_sources[compilation_key] == (public_source,)
+    assert independent_reference in resolver.independent_identities
+    assert resolver.source_class(comparison) == "held-out"
+    assert partition_panel_rows(
+        (comparison,), resolver=resolver, catalog=observations
+    ) == ((), (comparison,))
+    assert resolver.source_class(pin) == "held-out"
+    comparison_details: list[dict[str, str]] = []
+    failures = pin_failures(
+        (),
+        (pin,),
+        compilation_comparisons=(comparison,),
+        observations=observations,
+        catalog=observations,
+        resolver=resolver,
+        comparisons=comparison_details,
+    )
+    report = "\n".join(_pin_failure_report_lines(failures))
+
+    assert comparison_details == []
+    assert "held_out_panel_pin" in report
+    assert all(
+        sentinel not in report
+        for sentinel in (
+            compilation_key,
+            independent_reference,
+            "synthetic-record",
+            "0.90",
+            "0.25",
+            "0.05",
+        )
+    )
+    assert capsys.readouterr().out == ""
+
+
 def test_pin_secondary_interpretation_holds_out_public_primary_pin(
-    monkeypatch,
+    monkeypatch, capsys
 ) -> None:
     from simulator.battery import reality_panel
     from simulator.battery.pins import (
@@ -3942,8 +4036,7 @@ def test_pin_secondary_interpretation_holds_out_public_primary_pin(
     )
     secondary_reference = "synthetic-independent-record"
     compilation_key = (
-        "synthetic-public-compilation::"
-        f"{primary_reference}::nasa_cea_9::delta_fG_kJ_mol"
+        f"{primary_reference}::delta_fG::thermochemistry::nasa_cea_9"
     )
     observations = {
         primary_reference: SimpleNamespace(
@@ -3977,11 +4070,38 @@ def test_pin_secondary_interpretation_holds_out_public_primary_pin(
     ]
     assert secondary_reference in _pin_reference_identities(pin)
     assert resolver.source_class(pin) == "held-out"
+    live_residual = {
+        "key": f"{primary_reference}::delta_fG::thermochemistry::nasa_cea_9",
+        "reference": primary_reference,
+        "status": ResidualStatus.MATCH.value,
+        "numeric": {"value": "0.90"},
+        "candidate_request": {
+            "quantity": "delta_fG",
+            "engine": "nasa_cea_9",
+        },
+    }
+    comparison = {
+        "reference_id": primary_reference,
+        "quantity": "delta_fG",
+        "comparison_channel": "nasa_cea_9",
+        "comparison_key": compilation_key,
+        "status": ResidualStatus.MATCH.value,
+        "value": "0.91",
+        "band": "0.05",
+    }
+    comparison_details: list[dict[str, str]] = []
     failures = pin_failures(
-        (), (pin,), resolver=resolver, observations=observations, catalog=observations
+        (live_residual,),
+        (pin,),
+        compilation_comparisons=(comparison,),
+        resolver=resolver,
+        observations=observations,
+        catalog=observations,
+        comparisons=comparison_details,
     )
     report = "\n".join(_pin_failure_report_lines(failures))
     assert "held_out_panel_pin" in report
+    assert comparison_details == []
     assert all(
         sentinel not in report
         for sentinel in (
@@ -3989,10 +4109,112 @@ def test_pin_secondary_interpretation_holds_out_public_primary_pin(
             primary_reference,
             secondary_reference,
             "1800",
+            "0.90",
+            "0.91",
             "0.25",
             "0.05",
         )
     )
+    assert capsys.readouterr().out == ""
+
+
+def test_pin_secondary_interpretation_uses_store_registry_and_withholds_live_rows(
+    tmp_path: Path, monkeypatch, fresh_default_panel_identity_resolver, capsys
+) -> None:
+    from simulator.battery import migrate, reality_panel
+    from simulator.battery.pins import _pin_exact_reference_identities
+    from simulator.battery.score_report import _pin_failure_report_lines
+
+    panel_sources = reality_panel.load_reality_panel()
+    independent_source = next(
+        source.source_id
+        for source in panel_sources
+        if source.exposure_class == "independent"
+    )
+    public_source = "synthetic-public-source"
+    independent_reference = (
+        f"{independent_source}::synthetic-independent-record::T=1800"
+    )
+    primary_reference = (
+        f"{public_source}::synthetic-independent-record::T=1800"
+    )
+    compilation_key = (
+        f"{primary_reference}::delta_fG::thermochemistry::nasa_cea_9"
+    )
+    root = tmp_path / "production-store"
+    _write_complete_synthetic_panel_store(
+        root,
+        independent_reference,
+        public_observation_id=primary_reference,
+    )
+    monkeypatch.setattr(migrate, "REPO_ROOT", root)
+    observations = migrate.load_migrated_store(root)[2]
+    comparison = {
+        "reference_id": primary_reference,
+        "quantity": "delta_fG",
+        "comparison_channel": "nasa_cea_9",
+        "comparison_key": compilation_key,
+        "status": ResidualStatus.MATCH.value,
+        "value": "0.91",
+        "band": "0.05",
+    }
+    resolver = _build_identity_resolver(
+        observations,
+        comparison_rows=(comparison,),
+        identity_index=_observation_source_index(observations),
+    )
+    pin = PinBandRecord(
+        key=compilation_key,
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="synthetic identity-order pin",
+        centre=Decimal("0.25"),
+        pin_band_value=Decimal("0.05"),
+    )
+    live_residual = {
+        "key": f"{primary_reference}::delta_fG::thermochemistry::nasa_cea_9",
+        "reference": primary_reference,
+        "status": ResidualStatus.MATCH.value,
+        "numeric": {"value": "0.90"},
+        "candidate_request": {
+            "quantity": "delta_fG",
+            "engine": "nasa_cea_9",
+        },
+    }
+
+    assert _pin_exact_reference_identities(pin) == (primary_reference,)
+    assert resolver.exact_observation_sources[primary_reference] == (public_source,)
+    assert resolver.source_class(pin) == "held-out"
+    assert resolver.source_class(live_residual) == "held-out"
+    assert resolver.source_class(comparison) == "held-out"
+    comparison_details: list[dict[str, str]] = []
+    failures = pin_failures(
+        (live_residual,),
+        (pin,),
+        compilation_comparisons=(comparison,),
+        observations=observations,
+        catalog=observations,
+        resolver=resolver,
+        comparisons=comparison_details,
+    )
+    report = "\n".join(_pin_failure_report_lines(failures))
+
+    assert comparison_details == []
+    assert "held_out_panel_pin" in report
+    assert all(
+        sentinel not in report
+        for sentinel in (
+            compilation_key,
+            primary_reference,
+            independent_reference,
+            "synthetic-independent-record",
+            "1800",
+            "0.90",
+            "0.91",
+            "0.25",
+            "0.05",
+        )
+    )
+    assert capsys.readouterr().out == ""
 
 
 def test_residual_pin_interpretation_never_uses_quantity_as_reference() -> None:
@@ -7507,7 +7729,11 @@ def test_default_panel_resolver_reuses_the_comparison_bundle(
 
 
 def _write_complete_synthetic_panel_store(
-    root: Path, independent_observation_id: str
+    root: Path,
+    independent_observation_id: str,
+    *,
+    public_observation_id: str | None = None,
+    public_locator_record: str | None = None,
 ) -> None:
     from simulator.battery import migrate, reality_panel
 
@@ -7544,6 +7770,29 @@ def _write_complete_synthetic_panel_store(
         observations[observation_id] = observation
         experiments_by_work[work_id] = [experiment_id]
         observations_by_source[panel_source.source_id] = [observation_id]
+    if public_observation_id is not None or public_locator_record is not None:
+        public_source = "synthetic-public-source"
+        work_id = "synthetic-public-work"
+        experiment_id = f"{work_id}::experiment::one"
+        observation_id = public_observation_id or "synthetic-public-observation"
+        observation = F.observation(
+            observation_id,
+            experiment_id,
+            F.psat_identity("Na"),
+            Decimal("1"),
+            source_id=public_source,
+        )
+        if public_locator_record is not None:
+            observation = replace(
+                observation, locator=F.loc(record=public_locator_record)
+            )
+        works[work_id] = F.work(work_id)
+        experiments[experiment_id] = F.tabulation_experiment(
+            experiment_id, work_id
+        )
+        observations[observation_id] = observation
+        experiments_by_work[work_id] = [experiment_id]
+        observations_by_source[public_source] = [observation_id]
     migrate.write_outputs(
         migrate.MigrationResult(
             works=works,

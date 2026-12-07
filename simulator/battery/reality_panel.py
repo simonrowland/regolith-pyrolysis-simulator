@@ -814,16 +814,16 @@ class _RealityPanelIdentityResolver:
                     exact_comparison is not None
                     and exact_comparison.source_class != "unresolvable"
                 )
-                matches = [
-                    (value, exact_sources, exact_registry_hit, exact_comparison)
-                ]
-                if (
-                    not exact_sources
-                    and not exact_registry_hit
-                    and not exact_comparison_match
-                ):
-                    matches = []
-                    for identity in _normalized_identity_values(value):
+                exact_identity_resolved = bool(
+                    exact_sources or exact_registry_hit or exact_comparison_match
+                )
+                normalized_matches = []
+                for identity in _normalized_identity_values(value):
+                    if identity == value and exact_identity_resolved:
+                        identity_sources = exact_sources
+                        registry_hit = exact_registry_hit
+                        comparison_resolution = exact_comparison
+                    else:
                         (
                             identity_sources,
                             registry_hit,
@@ -834,23 +834,36 @@ class _RealityPanelIdentityResolver:
                             registry_check=registry_check,
                             normalized_lookup=True,
                         )
-                        if (
-                            identity_sources
-                            or registry_hit
-                            or (
-                                comparison_resolution is not None
-                                and comparison_resolution.source_class == "held-out"
+                    if (
+                        identity_sources
+                        or registry_hit
+                        or (
+                            comparison_resolution is not None
+                            and comparison_resolution.source_class == "held-out"
+                        )
+                    ):
+                        normalized_matches.append(
+                            (
+                                identity,
+                                identity_sources,
+                                registry_hit,
+                                comparison_resolution,
                             )
-                        ):
-                            matches.append(
-                                (
-                                    identity,
-                                    identity_sources,
-                                    registry_hit,
-                                    comparison_resolution,
-                                )
-                            )
+                        )
 
+                matches = (
+                    [
+                        (
+                            value,
+                            exact_sources,
+                            exact_registry_hit,
+                            exact_comparison,
+                        )
+                    ]
+                    if exact_identity_resolved
+                    else normalized_matches
+                )
+                if not exact_identity_resolved:
                     exact_catalog_ids = {
                         identity
                         for identity, _, _, comparison in matches
@@ -871,6 +884,37 @@ class _RealityPanelIdentityResolver:
                                 and match[3].source_class == "held-out"
                             )
                         ]
+
+                if exact_identity_resolved:
+                    for (
+                        _identity,
+                        identity_sources,
+                        identity_registry_hit,
+                        comparison_resolution,
+                    ) in normalized_matches:
+                        independent_sources = tuple(
+                            source_id
+                            for source_id in identity_sources
+                            if self.exposures.get(source_id) == "independent"
+                        )
+                        comparison_held_out = (
+                            comparison_resolution is not None
+                            and comparison_resolution.source_class == "held-out"
+                        )
+                        if (
+                            identity_registry_hit
+                            or comparison_held_out
+                            or independent_sources
+                        ):
+                            registered_held_out = True
+                            if comparison_held_out:
+                                comparison_source_id = (
+                                    comparison_source_id
+                                    or comparison_resolution.source_id
+                                )
+                            for source_id in independent_sources:
+                                if source_id not in sources:
+                                    sources.append(source_id)
 
                 resolved_sources: list[str] = []
                 registry_hit = False
