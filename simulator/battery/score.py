@@ -19669,6 +19669,28 @@ def _compile_residual_with_lineage(
     origin = context.origins.get(reference.observation_id)
     review_status = context.extract_review.get(reference.source_id or "")
     experiment = context.experiments.get(reference.experiment_id)
+    static_equilibrium = (
+        experiment is not None
+        and experiment.method.is_value
+        and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
+    )
+    static_pressure_default_notice = None
+    if (
+        static_equilibrium
+        and isinstance(identity, Identity)
+        and rail in {Rail.MELT_ACTIVITY, Rail.REDOX}
+        and quantity in PHASE_COMPOSITION_QUANTITIES
+        and _printed_total_pressure_bar(identity, reference) is None
+    ):
+        # DP-010: ambient pressure unless the source mentions vacuum. This is
+        # a flagged scoring input; the source observation remains untouched.
+        identity = replace(identity, total_pressure_Pa=State.of(ATM_PA_DECIMAL))
+        reference = replace(reference, identity=identity)
+        static_pressure_default_notice = _assumption_notice(
+            quantity,
+            "total pressure not printed; default=1 atm (101325 Pa; ambient "
+            "unless vacuum is mentioned); flag=static_total_pressure_default",
+        )
     implied_alpha_reference = _implied_alpha_activity_observation(reference)
     gate_reference = implied_alpha_reference or reference
     if experiment is not None:
@@ -19775,6 +19797,11 @@ def _compile_residual_with_lineage(
         approximate_value_notices,
         approximate_pressure_notices,
         geometry_interval_notices,
+        (
+            ()
+            if static_pressure_default_notice is None
+            else (static_pressure_default_notice,)
+        ),
         _quench_notices(reference),
     )
     liquid_sample_domain_notice = (
@@ -19868,6 +19895,64 @@ def _compile_residual_with_lineage(
             exclusions=("duplicate_of",),
         )
 
+    if (
+        static_equilibrium
+        and quantity in MELT_ACTIVITY_QUANTITIES
+        and isinstance(identity, Identity)
+        and quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        and identity.composition is not None
+        and identity.composition.is_unknown
+        and "multiple" in identity.composition.reason.casefold()
+    ):
+        return _refused(
+            RefusalReason.UNSUPPORTED,
+            {
+                "reason": "not_an_observable",
+                "quantity": quantity.value,
+                "input": "single_composition",
+                "detail": identity.composition.reason,
+            },
+            execution=Execution(state=ExecutionState.NOT_PROBED),
+            exclusions=("single_measured_composition", "status_match_or_mismatch"),
+        )
+
+    if (
+        static_equilibrium
+        and quantity is Quantity.ACTIVITY
+        and isinstance(identity, Identity)
+        and _phase_role_value(identity, "phase_role") is PhaseRole.METAL
+    ):
+        missing_inputs: list[str] = []
+        temperature = temperature_of(identity)
+        composition = identity.composition
+        reference_state = identity.reference_state
+        if temperature is None or not temperature.is_finite() or temperature <= 0:
+            missing_inputs.append("temperature_K")
+        if (
+            composition is None
+            or not composition.is_value
+            or not isinstance(composition.value, Composition)
+        ):
+            missing_inputs.append("composition")
+        if (
+            reference_state is None
+            or not reference_state.is_value
+            or not isinstance(reference_state.value, StandardState)
+        ):
+            missing_inputs.append("reference_state")
+        if missing_inputs:
+            return _refused(
+                RefusalReason.IDENTITY_INCOMPLETE,
+                {
+                    "reason": "missing_input",
+                    "quantity": quantity.value,
+                    "phase_role": PhaseRole.METAL.value,
+                    "inputs": missing_inputs,
+                },
+                execution=Execution(state=ExecutionState.NOT_PROBED),
+                exclusions=("temperature_composition_reference_state_present",),
+            )
+
     if _is_quantity_not_predicted(quantity):
         return _refused(
             RefusalReason.UNSUPPORTED,
@@ -19950,10 +20035,13 @@ def _compile_residual_with_lineage(
             execution=Execution(state=ExecutionState.NOT_PROBED),
             exclusions=("status_match_or_mismatch",),
         )
+    static_phase_row = (
+        static_equilibrium
+        and rail in {Rail.MELT_ACTIVITY, Rail.REDOX}
+        and quantity in PHASE_COMPOSITION_QUANTITIES
+    )
     if (
-        experiment is not None
-        and experiment.method.is_value
-        and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
+        static_equilibrium
         and rail is not Rail.VAPOUR
         and not (
             rail is Rail.MELT_ACTIVITY
@@ -19962,6 +20050,7 @@ def _compile_residual_with_lineage(
             and phase_token(identity.species) in {Phase.L, Phase.GLASS}
             and _phase_role_value(identity, "phase_role") is not PhaseRole.METAL
         )
+        and not static_phase_row
     ):
         return _refused(
             RefusalReason.UNSUPPORTED,

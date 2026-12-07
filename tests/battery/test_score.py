@@ -5627,16 +5627,10 @@ def test_static_equilibrium_pressure_sums_valid_reported_components() -> None:
 @pytest.mark.parametrize(
     ("quantity", "formula", "sample_phase", "phase_role"),
     (
-        (
-            Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
-            "SiO2",
-            Phase.L,
-            PhaseRole.SLAG,
-        ),
         (Quantity.ACTIVITY, "Mn", Phase.L, PhaseRole.METAL),
         (Quantity.ACTIVITY, "Cr2O3", Phase.CR, None),
     ),
-    ids=("phase-composition", "metal-activity", "crystalline-oxide-activity"),
+    ids=("metal-activity", "crystalline-oxide-activity"),
 )
 def test_static_equilibrium_non_slag_melt_rows_refuse_before_predictor(
     quantity: Quantity,
@@ -5689,6 +5683,237 @@ def test_static_equilibrium_non_slag_melt_rows_refuse_before_predictor(
     assert residual.refusal.detail["reason"] == (
         "static_equilibrium_method_is_vapour_rail_only"
     )
+
+
+@pytest.mark.parametrize(
+    ("quantity", "formula", "phase_role", "counter_role", "expected_rail"),
+    (
+        (
+            Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+            "SiO2",
+            PhaseRole.SLAG,
+            None,
+            Rail.MELT_ACTIVITY,
+        ),
+        (
+            Quantity.DISTRIBUTION_RATIO,
+            "Mn",
+            PhaseRole.SLAG,
+            PhaseRole.METAL,
+            Rail.REDOX,
+        ),
+    ),
+    ids=("phase-composition", "slag-metal-partition-ratio"),
+)
+def test_static_phase_assemblage_rows_reach_predictor(
+    quantity: Quantity,
+    formula: str,
+    phase_role: PhaseRole,
+    counter_role: PhaseRole | None,
+    expected_rail: Rail,
+) -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    identity = replace(
+        F.activity_identity(formula=formula),
+        quantity=quantity,
+        subtype=(
+            State.of("wt_percent")
+            if quantity is Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+            else State.not_applicable("distribution ratio")
+        ),
+        phase_role=State.of(phase_role),
+        counter_phase_role=(
+            State.not_applicable("not a ratio")
+            if counter_role is None
+            else State.of(counter_role)
+        ),
+    )
+    reference = F.observation(
+        f"static-phase-row-{quantity.value}-{formula}",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        source_id="static-source",
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.5"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+        predict=predict,
+    )
+
+    assert residual.rail is expected_rail
+    assert calls == [Engine.MAGEMIN]
+
+
+@pytest.mark.parametrize(
+    ("quantity", "formula", "reason"),
+    (
+        (
+            Quantity.ACTIVITY_COEFFICIENT,
+            "Cr",
+            "Eq. 24 is a regression over multiple chromium mole fractions below 10^-2.",
+        ),
+        (
+            Quantity.ACTIVITY,
+            "Cr2O3",
+            "Eq. 26 is reduced across multiple Cu-Cr alloy compositions.",
+        ),
+        (
+            Quantity.ACTIVITY,
+            "Cr2O3",
+            "Eq. 27 is reduced across multiple Cu-Cr alloy compositions.",
+        ),
+    ),
+    ids=(
+        "coefficient-regression",
+        "solid-activity-fit-eq26",
+        "solid-activity-fit-eq27",
+    ),
+)
+def test_static_activity_fit_across_compositions_is_not_an_observable(
+    quantity: Quantity, formula: str, reason: str
+) -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    identity = replace(
+        F.activity_identity(formula=formula),
+        quantity=quantity,
+        species=Species(formula, Phase.CR if formula == "Cr2O3" else Phase.L),
+        phase_role=(
+            State.of(PhaseRole.METAL)
+            if quantity is Quantity.ACTIVITY_COEFFICIENT
+            else None
+        ),
+        composition=State.unknown(reason),
+    )
+    reference = F.observation(
+        f"static-fit-{quantity.value}-{formula}",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        source_id="static-source",
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.5"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+        predict=predict,
+    )
+
+    assert calls == []
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.UNSUPPORTED
+    assert residual.refusal.detail["reason"] == "not_an_observable"
+
+
+def test_static_metal_activity_without_inputs_names_missing_inputs() -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    identity = replace(
+        F.activity_identity(formula="Mn"),
+        species=Species("Mn", Phase.L),
+        phase_role=State.of(PhaseRole.METAL),
+        temperature_K=State.unknown("temperature not printed"),
+        composition=State.unknown("alloy composition not printed"),
+        reference_state=State.unknown("activity reference state not stated"),
+    )
+    reference = F.observation(
+        "static-metal-activity-missing-inputs",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        source_id="static-source",
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.5"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+        predict=predict,
+    )
+
+    assert calls == []
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
+    assert residual.refusal.detail == {
+        "reason": "missing_input",
+        "quantity": "activity",
+        "phase_role": "metal",
+        "inputs": ["temperature_K", "composition", "reference_state"],
+    }
+
+
+def test_static_phase_composition_uses_typed_missing_fo2_before_engine_call() -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    identity = replace(
+        F.activity_identity(formula="SiO2"),
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        subtype=State.of("wt_percent"),
+        phase_role=State.of(PhaseRole.SLAG),
+        counter_phase_role=State.not_applicable("not a ratio"),
+        fO2_Pa=State.unknown("only an oxygen-potential range is printed"),
+        total_pressure_Pa=State.unknown("source does not print total pressure"),
+    )
+    reference = F.observation(
+        "static-phase-composition-missing-fo2",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        source_id="static-source",
+    )
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+    )
+
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
+    assert residual.refusal.detail == {"reason": "missing_input", "input": "fO2_Pa"}
+    pressure_notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+    )
+    assert "default=1 atm (101325 Pa" in pressure_notice.reason
+    assert "flag=static_total_pressure_default" in pressure_notice.reason
+    assert reference.identity.total_pressure_Pa.is_unknown
 
 
 def test_rein_chipman_slag_silica_activity_reaches_predictor() -> None:
