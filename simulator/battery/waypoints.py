@@ -9,7 +9,13 @@ from collections.abc import Iterator, Mapping
 
 from simulator.accounting.formulas import resolve_species_formula
 from simulator.battery.decimal_tokens import decimal_token
-from simulator.battery.enums import AmountBasis, MethodToken, Quantity, ValueKind
+from simulator.battery.enums import (
+    AmountBasis,
+    MethodToken,
+    NoticeKind,
+    Quantity,
+    ValueKind,
+)
 from simulator.battery.composition import (
     excluded_component_notice_reason,
     partition_engine_components,
@@ -20,6 +26,7 @@ from simulator.battery.migrate import (
     _COMPOSITION_COMPONENTS_RETAINED_BY_DEFAULT,
     _MASS_PERCENT_MAXIMUM_DROPPED_UNKNOWN,
     _MASS_PERCENT_MAXIMUM_KEPT_SUM,
+    _MASS_PERCENT_MINIMUM_KEPT_SUM,
     _MASS_PERCENT_RENORMALIZE_ABOVE,
     _is_engine_oxide_component,
     _knudsen_effusion_chamber_background_not_for_identity,
@@ -73,7 +80,9 @@ class GapReason(StrEnum):
     OUTSIDE_PRESSURE_REGIME = "outside_pressure_regime"
     SINGLE_SPECIES_CHARGE = "single_species_charge"
     # The row names a reference the engine does not report. Both conventions
-    # are on the gap. Nothing is converted from one to the other.
+    # are on the gap. Admitted solid activities are converted by the JANAF
+    # fusion comparison before this contract. A row that still reaches this
+    # gap has no owned bridge; the missing quantity is on the row side.
     REFERENCE_STATE_MISMATCH = "reference_state_mismatch"
     # Pure-substance engine-reference tabulation. The generator declares
     # derivation.pure_substance_reference; identity.composition is
@@ -804,6 +813,20 @@ def _structured_wt_percent_parameters(
     )
 
 
+def _structured_wt_percent_components(
+    located: Located[Composition],
+) -> dict[str, object]:
+    components: dict[str, object] = {}
+    for name, parameter in _structured_wt_percent_parameters(located):
+        component = name[len("original_") : -len("_wt_pct")]
+        if isinstance(parameter, Located):
+            value = parameter.state.value if parameter.state.is_value else None
+        else:
+            value = parameter
+        components[component] = value
+    return components
+
+
 def _derived_mass_percent_refusal(
     located: Located[Composition],
     point: Mapping[str, object],
@@ -822,14 +845,7 @@ def _derived_mass_percent_refusal(
             if sibling_printed_mass_percent_refused
             else None
         )
-    declared: dict[str, object] = {}
-    for name, parameter in parameters:
-        component = name[len("original_") : -len("_wt_pct")]
-        if isinstance(parameter, Located):
-            value = parameter.state.value if parameter.state.is_value else None
-        else:
-            value = parameter
-        declared[component] = value
+    declared = _structured_wt_percent_components(located)
     _is_mass_percent, refusal = _printed_mass_percent_map_refusal(
         declared, point, reject_dropped_components=True
     )
@@ -1028,6 +1044,12 @@ def normalized_composition(
     )
     point_printed_pairs = _printed_component_pairs(point_printed_map)
     observation_identity = getattr(observation, "identity", None)
+    observation_quantity = (
+        observation_identity.quantity.value
+        if observation_identity is not None
+        and observation_identity.quantity.is_value
+        else None
+    )
     # A component-result row is an observable, not a bulk composition claim.
     # Use the sample charge as green did; the closure guard then checks that
     # actual engine input rather than the single measured oxide.
@@ -1117,6 +1139,31 @@ def normalized_composition(
                     continue
         if field == "initial_composition" and isinstance(raw, Composition):
             refusal = _derived_mass_percent_refusal(located, point)
+            mass_components = _structured_wt_percent_components(located)
+            if (
+                refusal is not None
+                and located.inference is not None
+                and located.inference.relation == "wt_pct_to_mole_fraction"
+                and mass_components
+            ):
+                kept_total = _mass_percent_kept_total(
+                    mass_components, closure_context=point
+                )
+                is_unclosed = (
+                    kept_total < _MASS_PERCENT_MINIMUM_KEPT_SUM
+                    or kept_total > _MASS_PERCENT_MAXIMUM_KEPT_SUM
+                )
+                notices = getattr(observation, "notices", ())
+                matching_unclosed_notice = any(
+                    notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+                    and observation is not None
+                    and notice.origin == observation.observation_id
+                    and observation_quantity in notice.affected_quantities
+                    and notice.original == kept_total
+                    for notice in notices
+                )
+                if is_unclosed and matching_unclosed_notice:
+                    refusal = None
             if (
                 refusal is None
                 and printed_mass_percent_refused
@@ -1790,13 +1837,16 @@ def thermal_path(
 
 def _c_co_pressure_Pa(
     experiment: Experiment, bench: Bench, observation: Observation | None
-) -> tuple[Value, tuple[str, ...]] | None:
+) -> tuple[Value, tuple[str, ...], bool] | None:
     """Printed P_CO in Pa, or total P when the paper states CO is the gas.
 
     Prefer a single-species CO sweep (or a mixture with exactly one printed CO
     component partial pressure). Use total pressure only when the sweep
     explicitly states CO is the sole gas; never invent a mole fraction or pick
     among CO/Ar alternatives.
+
+    The bool is True only for that total-pressure branch. A printed CO
+    partial is False even when its number happens to equal total P.
     """
     sweep = experiment.pressure_environment.sweep_gas
     if sweep.state.is_value and sweep.state.value.alternatives is None:
@@ -1805,6 +1855,7 @@ def _c_co_pressure_Pa(
             return (
                 Value.point_of(gas.partial_pressure_Pa.value),
                 ("experiment.pressure_environment.sweep_gas",),
+                False,
             )
         if gas.components is not None:
             printed_co = [
@@ -1816,6 +1867,7 @@ def _c_co_pressure_Pa(
                 return (
                     Value.point_of(printed_co[0].partial_pressure_Pa.value),
                     ("experiment.pressure_environment.sweep_gas",),
+                    False,
                 )
     if sweep.state.is_value and sweep.state.value.alternatives is None:
         gas = sweep.state.value
@@ -1824,7 +1876,7 @@ def _c_co_pressure_Pa(
                 pressure_boundary(experiment, bench, observation), experiment.method
             )
             if boundary is not None and boundary.value.kind is ValueKind.POINT:
-                return boundary.value, boundary.inputs
+                return boundary.value, boundary.inputs, True
     return None
 
 
@@ -1932,6 +1984,7 @@ def oxygen_condition(
         from simulator.chemistry.graphite_c_co import is_c_co_buffer_token
         from simulator.oxygen_buffers import (
             frost_condensed_buffer_log10_fO2_bar,
+            stated_co_regime_notice,
             _stated_co_pressure_result,
         )
         from benchmarks.buffer_reproduction import PUBLISHED_BUFFERS
@@ -1944,12 +1997,15 @@ def oxygen_condition(
                 temperature = thermal.value
                 if temperature.kind is ValueKind.SERIES and len({t for _, t in temperature.series}) == 1:
                     temperature = Value.point_of(temperature.series[0][1])
-                pressure_value, pressure_inputs = p_co
+                pressure_value, pressure_inputs, used_total_pressure = p_co
                 if temperature.kind is ValueKind.POINT and pressure_value.kind is ValueKind.POINT:
                     T = temperature.point
-                    # Premise: paper states graphite / C–CO buffering and prints
-                    # T and P_CO (or total P when CO is the stated gas); the
-                    # oxygen-buffer owner evaluates the stated-CO JANAF relation.
+                    # Premise: graphite + stated CO. p_CO is the printed CO
+                    # partial, or total P only when CO is the stated gas and
+                    # no partial is printed. Algebra and the 1573.15 K sanity
+                    # check (-16.5895 at 1 atm = 1.01325 bar; not the JO1994
+                    # -9.534) live on log10_fo2_c_co_bar.
+                    # Units: P_bar = Pa / (Pa/bar).
                     nominal_pa = nominal_pressure_pa(pressure_value)
                     if nominal_pa is not None:
                         P_bar = nominal_pa / BAR_PA_DECIMAL
@@ -1963,6 +2019,7 @@ def oxygen_condition(
                             WaypointAuthority.DERIVED,
                             ("experiment.fO2_control.buffer", *thermal.inputs, *pressure_inputs),
                             notice=(
+                                f"{stated_co_regime_notice(used_total_pressure=used_total_pressure)}; "
                                 "implied_pCO2_bar="
                                 f"{c_co_state.p_co2_bar:.12g}; JANAF C-095"
                             ),

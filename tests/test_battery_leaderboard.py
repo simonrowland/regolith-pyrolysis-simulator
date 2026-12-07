@@ -140,6 +140,13 @@ def _patch_archive_catalog(monkeypatch, rows: list[dict[str, object]]) -> None:
     )
 
 
+def test_definitional_exclusion_is_not_a_leaderboard_refusal() -> None:
+    assert leaderboard_module._is_refused_row({"status": ResidualStatus.REFUSED.value})
+    assert not leaderboard_module._is_refused_row(
+        {"status": ResidualStatus.EXCLUDED.value}
+    )
+
+
 def _hero_report() -> dict[str, object]:
     return {
         "run_metadata": {

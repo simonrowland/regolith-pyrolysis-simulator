@@ -23,7 +23,7 @@ from typing import Any, BinaryIO, Iterator
 ROOT = Path(__file__).resolve().parents[2]
 
 from simulator.accounting import UnknownSpeciesError, resolve_species_formula
-from simulator.battery.enums import MetricOperation, NoticeKind
+from simulator.battery.enums import MetricOperation, NoticeKind, ResidualStatus
 from simulator.battery.identity import PA_PER_BAR_DEC
 from simulator.config import load_config_bundle
 from simulator.battery.score import (
@@ -297,7 +297,10 @@ def _row_engine(row: Mapping[str, Any]) -> str:
 
 
 def _is_refused_row(row: Mapping[str, Any]) -> bool:
-    return str(row.get("status") or "").casefold() == "refused"
+    status = str(row.get("status") or "").casefold()
+    if status == ResidualStatus.EXCLUDED.value:
+        return False
+    return status == ResidualStatus.REFUSED.value
 
 
 def _with_refusal_attribution(

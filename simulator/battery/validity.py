@@ -137,6 +137,93 @@ def _pass(checks: list[GateCheck]) -> GateOutcome:
     return GateOutcome(passed=True, checks=tuple(checks))
 
 
+def _require_gate_check(check: object) -> GateCheck:
+    if not isinstance(check, GateCheck) or not isinstance(
+        getattr(check, "passed", None), bool
+    ):
+        raise TypeError("invalid gate check: expected GateCheck with boolean passed")
+    return check
+
+
+def _missing_apparatus_fact(
+    check: GateCheck,
+    *,
+    experiment: Experiment,
+    allow_calibration: bool = False,
+    allow_missing_calibration: bool = False,
+    allow_missing_geometry: bool = False,
+    allow_unknown_method: bool = False,
+) -> str | None:
+    """Name absent apparatus evidence while leaving explicit failures refused."""
+
+    check = _require_gate_check(check)
+    if check.passed:
+        return None
+    detail = check.detail if isinstance(check.detail, Mapping) else {}
+    if (
+        check.name == "method"
+        and allow_unknown_method
+        and experiment.method.is_unknown
+    ):
+        return "method_unknown"
+    if check.name == "background_pressure_stated":
+        return "background_pressure"
+    if check.name == "orifice_knudsen":
+        reason = str(detail.get("reason") or "").casefold()
+        if "unknown" in reason or "not published" in reason or "missing" in reason:
+            return "orifice_knudsen"
+        return None
+    if check.name == "background_pressure":
+        # A stated high or straddling background is an explicit failure.
+        return None
+    if check.name == "kems_calibration":
+        missing = detail.get("missing")
+        calibration = (
+            None
+            if experiment.apparatus is None
+            else experiment.apparatus.calibration
+        )
+        if (
+            allow_missing_calibration
+            and isinstance(missing, (list, tuple, set))
+            and set(missing) == {"calibration"}
+            and not _calibration_standard_is_recorded(calibration)
+        ):
+            return "calibration_not_grounded"
+    if check.name == "in_cell_partial_pressure_sum":
+        # The gate records a lower bound here when it alone proves the cell is
+        # over the limit. That is an explicit regime failure, not absent input.
+        if detail.get("printed_partial_pressure_sum_Pa") is None:
+            return "in_cell_partial_pressure_sum"
+        return None
+    if check.name == "geometry_determinants":
+        missing = detail.get("missing")
+        if detail.get("invalid"):
+            return None
+        missing_facts = (
+            set(missing) if isinstance(missing, (list, tuple, set)) else set()
+        )
+        geometry_facts = set(KEMS_GEOMETRY_FACTS)
+        if (
+            allow_calibration
+            and missing_facts == {"calibration"}
+            and _calibration_record_is_absent(experiment)
+        ):
+            return "calibration_not_grounded"
+        if (
+            allow_missing_geometry
+            and missing_facts & geometry_facts
+            and missing_facts
+            <= geometry_facts | ({"calibration"} if allow_calibration else set())
+            and (
+                "calibration" not in missing_facts
+                or _calibration_record_is_absent(experiment)
+            )
+        ):
+            return "geometry_determinants"
+    return None
+
+
 def _located_decimal(located: Located[Value | Decimal] | None) -> Decimal | None:
     if located is None or not located.state.is_value or located.state.value is None:
         return None
@@ -346,6 +433,22 @@ def _calibration_grounded(calibration: object) -> bool:
     return True
 
 
+def _calibration_standard_is_recorded(calibration: object) -> bool:
+    return isinstance(calibration, Mapping) and any(
+        field in _CALIBRATION_STANDARD_FIELDS
+        and isinstance(located, Located)
+        and located.state.is_value
+        for field, located in calibration.items()
+    )
+
+
+def _calibration_record_is_absent(experiment: Experiment) -> bool:
+    calibration = (
+        None if experiment.apparatus is None else experiment.apparatus.calibration
+    )
+    return not _calibration_standard_is_recorded(calibration)
+
+
 def _calibration_not_grounded_detail(calibration: object) -> dict[str, str] | None:
     if calibration is None or (isinstance(calibration, dict) and not calibration):
         return {
@@ -354,12 +457,7 @@ def _calibration_not_grounded_detail(calibration: object) -> dict[str, str] | No
             "calibration_notice": "No calibration entry has been recorded yet.",
         }
     if isinstance(calibration, dict):
-        printed_standard = any(
-            field in _CALIBRATION_STANDARD_FIELDS
-            and isinstance(located, Located)
-            and located.state.is_value
-            for field, located in calibration.items()
-        )
+        printed_standard = _calibration_standard_is_recorded(calibration)
         for field, located in calibration.items():
             if not isinstance(located, Located) or located.state.is_value:
                 continue
@@ -596,7 +694,7 @@ def underdetermined_apparatus(
                     "reason": None
                     if calibrated
                     else "KEMS pressure requires a recorded calibration",
-                    **(ungrounded_detail if calibration_flagged else {}),
+                    **(ungrounded_detail or {}),
                 },
             )
         )
@@ -730,7 +828,7 @@ def underdetermined_apparatus(
                         "reason": None
                         if calibrated
                         else "KEMS activity requires a recorded calibration",
-                        **(ungrounded_detail if calibration_flagged else {}),
+                        **(ungrounded_detail or {}),
                     },
                 )
             )

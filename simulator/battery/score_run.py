@@ -848,6 +848,8 @@ def _score_failed_shard_residual(
         ResidualStatus,
         quantity_token,
     )
+    if residual.status is ResidualStatus.EXCLUDED:
+        return residual
     detail: dict[str, object] = {
         "reason": "score_shard_failed",
         "engine": engine.value,

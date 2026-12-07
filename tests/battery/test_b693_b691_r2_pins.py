@@ -319,7 +319,7 @@ def test_r2_f2_all_numeric_has_full_engine_rail_grid_and_prints_zero_rows(tmp_pa
         b_lines = _b_section(out["md"][writer]).splitlines()
         assert any(
             line.startswith(
-                "| vapour | internal-analytical | — | 1 | 0 | 1 |"
+                "| vapour | internal-analytical | — | 1 | 0 | 0 | 1 |"
             )
             for line in b_lines
         ), writer

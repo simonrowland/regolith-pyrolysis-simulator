@@ -1792,7 +1792,7 @@ def test_legacy_typed_refusal_stays_refused_in_count_only_fit_report(
             "refusal_reason": "unsupported",
         },
     )
-    assert report.counts == (("synthetic-engine", "delta_fG", 1, 0, 1),)
+    assert report.counts == (("synthetic-engine", "delta_fG", 1, 0, 0, 1),)
     assert report.refusals == (
         (
             "synthetic-engine",
@@ -1877,7 +1877,7 @@ def test_count_only_fit_outcome_requires_a_finite_value(monkeypatch) -> None:
             "refusal_reason": "not_probed",
         },
     )
-    assert report.counts == (("synthetic-engine", "delta_fG", 3, 1, 2),)
+    assert report.counts == (("synthetic-engine", "delta_fG", 3, 1, 0, 2),)
     assert report.refusals == (
         ("synthetic-engine", "delta_fG", "not_probed", "{}", 2),
     )
@@ -2335,7 +2335,7 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
         ]
     ) == 0
     report_only = (battery / "score-report.md").read_text(encoding="utf-8")
-    totals_line = "| internal-analytical | delta_fG | 3 | 1 | 2 |"
+    totals_line = "| internal-analytical | delta_fG | 3 | 1 | 0 | 2 |"
     refusal_line = (
         '| internal-analytical | delta_fG | `unsupported` | 2 | `{}` |'
     )
@@ -6169,7 +6169,8 @@ def test_public_headline_pins_green_infinite_band_width_bytes() -> None:
         b'"decision_strata": [], "engine": "internal-analytical", '
         b'"match_rate": 1.0, "match_rate_label": "band membership", '
         b'"median_abs_dex": "0.25", "median_dex": "0.25", "n": 1, '
-        b'"n_candidates": 1, "n_inside_band": 1, "n_match": 1, '
+        b'"n_candidates": 1, "n_definitional": 0, "n_inside_band": 1, '
+        b'"n_match": 1, '
         b'"n_no_band": 0, "n_refused": 0, "n_score_eligible": 0, '
         b'"n_scored": 1, "rail": "vapour", "rms_dex": "0.25", '
         b'"rms_over_band": "0E-1000026", "tier": "compilation"}'

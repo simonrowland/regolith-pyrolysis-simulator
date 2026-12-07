@@ -2,7 +2,7 @@ schema_version: battery_observations.v2.1
 sources:
 - data/literature/compilations/robie-waldbaum-1968-usgs-b1259/records/b1259-298k-0017-diamond.json
 observations:
-- observation_id: robie-waldbaum-1968-usgs-b1259:b1259-298k-0017-diamond:delta_fG:from_the_elements:T=298.15:col=delta_f_G:name=diamond:v=ce96fcc677
+- observation_id: robie-waldbaum-1968-usgs-b1259:b1259-298k-0017-diamond:delta_fG:from_the_elements:T=298.15:col=delta_f_G:name=diamond:v=ce96fcc677:poly=diamond
   experiment_id: robie-waldbaum-1968-usgs-b1259:b1259-298k-0017-diamond:tabulation
   identity:
     quantity:
@@ -14,9 +14,8 @@ observations:
         tag: value
         value: cr
       polymorph:
-        tag: unknown
-        reason: name_as_published/phase 'Diamond' is not a closed Polymorph token
-        rejection_kind: omitted
+        tag: value
+        value: diamond
       charge:
         tag: value
         value: 0
@@ -42,9 +41,8 @@ observations:
               tag: value
               value: cr
             polymorph:
-              tag: unknown
-              reason: name_as_published/phase 'Diamond' is not a closed Polymorph token
-              rejection_kind: omitted
+              tag: value
+              value: diamond
             charge:
               tag: value
               value: 0
@@ -115,8 +113,21 @@ observations:
     original_method_class: assessed_thermodynamic_functions
     model: assessed_thermodynamic_functions
   admission:
-    status: pending
-    reason: source does not state admission_status
+    status: admitted
+    reason: identity-complete printed cell admitted under the 2026-09-30 compilation ruling
+    decided_by:
+      worker: source-level compilation ruling
+      date: '2026-09-30'
+      evidence:
+        published_page: 11
+        pdf_page_index: 17
+        table: b1259-298k-0017-diamond
+        note: as_published='693'; unit='cal gfw^-1' quoted from Table 1 PDF p. 9 / printed p. 3; captured units_as_published
+          ignored; printed value is the evidence (calories stay as published; SI is derived with thermochemical calorie 4.184
+          J/cal); standard_pressure=1 atm = 101325 Pa from title (298.15 K (25.0 C) and one atmosphere (1.013 bars) pressure);
+          formation_basis=from_the_elements; elemental_reference_state_tables=C=B1259 reference-state table p.35/PDF p.41
+        source_path: data/literature/compilations/robie-waldbaum-1968-usgs-b1259/records/b1259-298k-0017-diamond.json
+        record: b1259-298k-0017-diamond
   notices: []
   source_id: robie-waldbaum-1968-usgs-b1259
   locator:
@@ -148,7 +159,7 @@ observations:
           note: 'Table 1 PDF p. 9 / printed p. 3: ΔHf and ΔGf in cal gfw^-1'
     output_unit: kJ_per_declared_mol_basis
     references: []
-- observation_id: robie-waldbaum-1968-usgs-b1259:b1259-298k-0017-diamond:delta_fH:from_the_elements:T=298.15:col=delta_f_H:name=diamond:v=626acbc24b
+- observation_id: robie-waldbaum-1968-usgs-b1259:b1259-298k-0017-diamond:delta_fH:from_the_elements:T=298.15:col=delta_f_H:name=diamond:v=626acbc24b:poly=diamond
   experiment_id: robie-waldbaum-1968-usgs-b1259:b1259-298k-0017-diamond:tabulation
   identity:
     quantity:
@@ -160,9 +171,8 @@ observations:
         tag: value
         value: cr
       polymorph:
-        tag: unknown
-        reason: name_as_published/phase 'Diamond' is not a closed Polymorph token
-        rejection_kind: omitted
+        tag: value
+        value: diamond
       charge:
         tag: value
         value: 0
@@ -188,9 +198,8 @@ observations:
               tag: value
               value: cr
             polymorph:
-              tag: unknown
-              reason: name_as_published/phase 'Diamond' is not a closed Polymorph token
-              rejection_kind: omitted
+              tag: value
+              value: diamond
             charge:
               tag: value
               value: 0
@@ -261,8 +270,21 @@ observations:
     original_method_class: assessed_thermodynamic_functions
     model: assessed_thermodynamic_functions
   admission:
-    status: pending
-    reason: source does not state admission_status
+    status: admitted
+    reason: identity-complete printed cell admitted under the 2026-09-30 compilation ruling
+    decided_by:
+      worker: source-level compilation ruling
+      date: '2026-09-30'
+      evidence:
+        published_page: 11
+        pdf_page_index: 17
+        table: b1259-298k-0017-diamond
+        note: as_published='453'; unit='cal gfw^-1' quoted from Table 1 PDF p. 9 / printed p. 3; captured units_as_published
+          ignored; printed value is the evidence (calories stay as published; SI is derived with thermochemical calorie 4.184
+          J/cal); standard_pressure=1 atm = 101325 Pa from title (298.15 K (25.0 C) and one atmosphere (1.013 bars) pressure);
+          formation_basis=from_the_elements; elemental_reference_state_tables=C=B1259 reference-state table p.35/PDF p.41
+        source_path: data/literature/compilations/robie-waldbaum-1968-usgs-b1259/records/b1259-298k-0017-diamond.json
+        record: b1259-298k-0017-diamond
   notices: []
   source_id: robie-waldbaum-1968-usgs-b1259
   locator:
@@ -294,7 +316,7 @@ observations:
           note: 'Table 1 PDF p. 9 / printed p. 3: ΔHf and ΔGf in cal gfw^-1'
     output_unit: kJ_per_declared_mol_basis
     references: []
-- observation_id: robie-waldbaum-1968-usgs-b1259:b1259-298k-0017-diamond:log10_Kf:from_the_elements:T=298.15:col=log_Kf:name=diamond:v=34a46f6a40
+- observation_id: robie-waldbaum-1968-usgs-b1259:b1259-298k-0017-diamond:log10_Kf:from_the_elements:T=298.15:col=log_Kf:name=diamond:v=34a46f6a40:poly=diamond
   experiment_id: robie-waldbaum-1968-usgs-b1259:b1259-298k-0017-diamond:tabulation
   identity:
     quantity:
@@ -306,9 +328,8 @@ observations:
         tag: value
         value: cr
       polymorph:
-        tag: unknown
-        reason: name_as_published/phase 'Diamond' is not a closed Polymorph token
-        rejection_kind: omitted
+        tag: value
+        value: diamond
       charge:
         tag: value
         value: 0
@@ -334,9 +355,8 @@ observations:
               tag: value
               value: cr
             polymorph:
-              tag: unknown
-              reason: name_as_published/phase 'Diamond' is not a closed Polymorph token
-              rejection_kind: omitted
+              tag: value
+              value: diamond
             charge:
               tag: value
               value: 0
@@ -407,8 +427,21 @@ observations:
     original_method_class: assessed_thermodynamic_functions
     model: assessed_thermodynamic_functions
   admission:
-    status: pending
-    reason: source does not state admission_status
+    status: admitted
+    reason: identity-complete printed cell admitted under the 2026-09-30 compilation ruling
+    decided_by:
+      worker: source-level compilation ruling
+      date: '2026-09-30'
+      evidence:
+        published_page: 11
+        pdf_page_index: 17
+        table: b1259-298k-0017-diamond
+        note: as_published='-.508'; unit='dimensionless' quoted from Table 1 PDF p. 9 / printed p. 3; captured units_as_published
+          ignored; printed value is the evidence (calories stay as published; SI is derived with thermochemical calorie 4.184
+          J/cal); standard_pressure=1 atm = 101325 Pa from title (298.15 K (25.0 C) and one atmosphere (1.013 bars) pressure);
+          formation_basis=from_the_elements; elemental_reference_state_tables=C=B1259 reference-state table p.35/PDF p.41
+        source_path: data/literature/compilations/robie-waldbaum-1968-usgs-b1259/records/b1259-298k-0017-diamond.json
+        record: b1259-298k-0017-diamond
   notices: []
   source_id: robie-waldbaum-1968-usgs-b1259
   locator:

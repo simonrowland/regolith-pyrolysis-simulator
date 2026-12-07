@@ -85,7 +85,8 @@ def element_retention_report_data(
 
         observation = observations.get(reference_id)
         if (
-            observation is None
+            status == ResidualStatus.EXCLUDED.value
+            or observation is None
             or not isinstance(observation.identity, Identity)
             or quantity_token(observation.identity)
             is not Quantity.ELEMENT_RETENTION_RATIO
@@ -127,9 +128,9 @@ def element_retention_report_data(
 
 
 class Nasa9FitComparisonData(NamedTuple):
-    """Sorted NASA-9 comparison and refusal-code counts for the report."""
+    """Sorted NASA-9 comparison counts prepared for the report formatter."""
 
-    counts: tuple[tuple[str, str, int, int, int], ...]
+    counts: tuple[tuple[str, str, int, int, int, int], ...]
     refusals: tuple[tuple[str, str, str, str, int], ...]
 
 
@@ -275,7 +276,7 @@ def nasa9_fit_comparison_report_data(
 ) -> Nasa9FitComparisonData:
     """Aggregate NASA-9 fit-comparison totals by typed refusal code."""
 
-    counts: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0])
+    counts: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0, 0])
     refusals: dict[tuple[str, str, str, str], int] = defaultdict(int)
     for row in comparisons:
         if not is_nasa9_fit_row(row):
@@ -285,24 +286,33 @@ def nasa9_fit_comparison_report_data(
         count_only_status = _nasa9_fit_count_only_status(row)
         if count_only_status is None:
             outcome, refusal_reason = nasa9_fit_outcome(row)
-            status = residual_status_token(outcome)
+            raw_status = residual_status_token(row.get("status"))
+            status = (
+                raw_status
+                if raw_status is ResidualStatus.EXCLUDED
+                else residual_status_token(outcome)
+            )
         else:
             status = count_only_status
             refusal_reason = row.get("refusal_reason")
         numeric = status is not None and status is not ResidualStatus.REFUSED
         group = counts[(engine, quantity)]
         group[0] += 1
-        group[1 if numeric else 2] += 1
-        if numeric:
+        if status is ResidualStatus.EXCLUDED:
+            group[2] += 1
             continue
+        if numeric:
+            group[1] += 1
+            continue
+        group[3] += 1
         reason = nasa9_fit_refusal_code(refusal_reason)
-        detail = json.dumps(
+        detail_text = json.dumps(
             nasa9_fit_refusal_detail(row.get("refusal_detail")),
             ensure_ascii=False,
             sort_keys=True,
             separators=(",", ":"),
         )
-        refusals[(engine, quantity, reason, detail)] += 1
+        refusals[(engine, quantity, reason, detail_text)] += 1
 
     sorted_counts = tuple(
         (engine, quantity, *group)

@@ -420,12 +420,13 @@ def format_nasa9_fit_comparison_stratum(
         "",
         "Fit comparisons are separate from printed-cell comparisons and measured-tier counts.",
         "",
-        "| engine | quantity | n comparisons | n numeric | n refused |",
-        "|---|---|---:|---:|---:|",
+        "| engine | quantity | n comparisons | n numeric | n definitional | n refused |",
+        "|---|---|---:|---:|---:|---:|",
     ]
-    for engine, quantity, total, numeric, refused in data.counts:
+    for engine, quantity, total, numeric, definitional, refused in data.counts:
         lines.append(
-            f"| {engine} | {quantity} | {total} | {numeric} | {refused} |"
+            f"| {engine} | {quantity} | {total} | {numeric} | "
+            f"{definitional} | {refused} |"
         )
     lines.extend(["", "### Typed refusal diagnostics", ""])
     if not data.refusals:
@@ -604,10 +605,10 @@ def render_legacy_score_report_markdown(
         lines.extend(
             [
                 "| rail | engine | population / source relation | n candidates | "
-                "n refused | n scored | n score eligible | "
+                "n refused | n definitional | n scored | n score eligible | "
                 "n inside band | RMS dex | median dex | median abs dex | band width dex | "
                 "RMS/band | n no band | match rate |",
-                "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+                "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
             ]
         )
         for row in headline_rows:
@@ -619,7 +620,8 @@ def render_legacy_score_report_markdown(
                 f"| {row['rail']} | {row['engine']} | "
                 f"{row.get('population', row.get('source_relation', '—'))} | "
                 f"{row['n_candidates']} | "
-                f"{row['n_refused']} | {row['n']} | {row['n_score_eligible']} | "
+                f"{row['n_refused']} | {row['n_definitional']} | "
+                f"{row['n']} | {row['n_score_eligible']} | "
                 f"{row['n_inside_band']} | {row['rms_dex'] or '—'} | "
                 f"{row['median_dex'] or '—'} | {row['median_abs_dex'] or '—'} | "
                 f"{row['band_width_dex'] or '—'} | {row['rms_over_band'] or '—'} | "
@@ -833,10 +835,10 @@ def render_payload_score_report_markdown(
                 else []
             ),
             "| rail | engine | population / source relation | n candidates | "
-            "n refused | n scored | n score eligible | "
+            "n refused | n definitional | n scored | n score eligible | "
             "n inside band | RMS dex | median dex | median abs dex | band width dex | "
             "RMS/band | n no band | match rate |",
-            "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
     for row in measured_headline_rows:
@@ -851,7 +853,8 @@ def render_payload_score_report_markdown(
             f"| {row['rail']} | {row['engine']} | "
             f"{row.get('population', row.get('source_relation', '—'))} | "
             f"{row['n_candidates']} | "
-            f"{row['n_refused']} | {row['n']} | {row['n_score_eligible']} | "
+            f"{row['n_refused']} | {row['n_definitional']} | "
+            f"{row['n']} | {row['n_score_eligible']} | "
             f"{row['n_inside_band']} | {rms} | {med} | {med_abs} | {band} | {ratio} | "
             f"{row['n_no_band']} | {rate_s} |"
         )

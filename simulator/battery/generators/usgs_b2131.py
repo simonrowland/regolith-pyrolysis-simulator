@@ -44,6 +44,7 @@ from simulator.battery.generators.usgs_b2131_raster import (
 from simulator.battery.migrate import (
     _NO_ADMISSION_STATUS_REASON,
     _defaulted_admission,
+    compilation_formation_windows,
     compilation_source_basis,
     fill_identity,
     make_species,
@@ -54,6 +55,7 @@ from simulator.battery.records import (
     Evidence,
     Located,
     Locator,
+    Notice,
     Observation,
     State,
     Uncertainty,
@@ -309,6 +311,9 @@ def _one_observation(
     note: str,
     relation: str,
     point_temperature: Decimal | None,
+    reaction: State | None = None,
+    formation_elements: State | None = None,
+    notices: tuple[Notice, ...] = (),
 ) -> Observation:
     record_id = str(doc["record_id"])
     species = _species(formula, phase)
@@ -320,6 +325,10 @@ def _one_observation(
         temperature_K=temperature_K,
     )
     known["temperature_K"] = temperature_K
+    if reaction is not None:
+        known["reaction"] = reaction
+    if formation_elements is not None:
+        known["formation_elements"] = formation_elements
     identity = fill_identity(State.of(quantity), species, **known)
     locator = _locator(doc, source_path, note)
     point_conditions = None
@@ -339,7 +348,7 @@ def _one_observation(
             model="compilation",
         ),
         admission=_defaulted_admission(_NO_ADMISSION_STATUS_REASON),
-        notices=(),
+        notices=notices,
         source_id=SOURCE_ID,
         locator=locator,
         read_from=source_path,
@@ -492,21 +501,63 @@ def _generate_ht(doc: Mapping[str, Any]) -> RecordGeneration:
                 ),
             )
         )
-        observations.append(
-            _one_observation(
-                doc=doc,
-                source_path=source_path,
+        formed = ()
+        if points and quantity in {
+            Quantity.DELTA_FH,
+            Quantity.DELTA_FG,
+            Quantity.LOG10_KF,
+        }:
+            formed = compilation_formation_windows(
+                source_id=SOURCE_ID,
                 formula=formula,
+                product=_species(formula, phase),
                 quantity=quantity,
                 value=value,
-                phase=phase,
-                temperature_K=temperature_state,
-                suffix=suffix,
-                note=note,
-                relation=_HT_RELATION,
-                point_temperature=None,
+                temperature_K=None,
+                origin=f"{SOURCE_ID}:{record_id}:{suffix}",
+            ) or ()
+        if not formed:
+            observations.append(
+                _one_observation(
+                    doc=doc,
+                    source_path=source_path,
+                    formula=formula,
+                    quantity=quantity,
+                    value=value,
+                    phase=phase,
+                    temperature_K=temperature_state,
+                    suffix=suffix,
+                    note=note,
+                    relation=_HT_RELATION,
+                    point_temperature=None,
+                )
             )
-        )
+        else:
+            for window in formed:
+                window_suffix = (
+                    suffix if not window.id_suffix else f"{suffix}:{window.id_suffix}"
+                )
+                relation = _HT_RELATION
+                if window.relation_note:
+                    relation = f"{_HT_RELATION}; {window.relation_note}"
+                observations.append(
+                    _one_observation(
+                        doc=doc,
+                        source_path=source_path,
+                        formula=formula,
+                        quantity=quantity,
+                        value=window.value,
+                        phase=phase,
+                        temperature_K=temperature_state,
+                        suffix=window_suffix,
+                        note=note,
+                        relation=relation,
+                        point_temperature=None,
+                        reaction=window.reaction,
+                        formation_elements=window.formation_elements,
+                        notices=window.notices,
+                    )
+                )
     return RecordGeneration(
         observations=tuple(observations),
         report={"record_id": record_id, "windows": len(windows), "observations": len(observations)},
@@ -633,6 +684,30 @@ def _generate_reference(doc: Mapping[str, Any]) -> RecordGeneration:
                     "under the value"
                 ),
             )
+        reaction = None
+        elements = None
+        notices: tuple[Notice, ...] = ()
+        relation = _REFERENCE_RELATION
+        if amount is not None and quantity in {
+            Quantity.DELTA_FH,
+            Quantity.DELTA_FG,
+            Quantity.LOG10_KF,
+        }:
+            formed = compilation_formation_windows(
+                source_id=SOURCE_ID,
+                formula=formula,
+                product=_species(formula, phase),
+                quantity=quantity,
+                value=value,
+                temperature_K=temperature,
+                origin=f"{SOURCE_ID}:{record_id}:{quantity.value}",
+            ) or ()
+            if len(formed) == 1:
+                reaction = formed[0].reaction
+                elements = formed[0].formation_elements
+                notices = formed[0].notices
+                if formed[0].relation_note:
+                    relation = f"{_REFERENCE_RELATION}; {formed[0].relation_note}"
         observation = _one_observation(
             doc=doc,
             source_path=source_path,
@@ -643,8 +718,11 @@ def _generate_reference(doc: Mapping[str, Any]) -> RecordGeneration:
             temperature_K=State.of(temperature),
             suffix=quantity.value,
             note="; ".join(bit for bit in bits if bit),
-            relation=_REFERENCE_RELATION,
+            relation=relation,
             point_temperature=temperature,
+            reaction=reaction,
+            formation_elements=elements,
+            notices=notices,
         )
         if uncertainty_obj.kind is not UncertaintyKind.NONE:
             observation = replace(observation, uncertainty=uncertainty_obj)

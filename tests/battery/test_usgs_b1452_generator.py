@@ -892,7 +892,10 @@ def test_b1452_nepheline_segment_below_printed_transition_keeps_nepheline_bindin
 
 
 def test_b1452_new_polymorph_names_are_formula_scoped() -> None:
-    from simulator.battery.polymorph_dictionary import resolve_formula_polymorph
+    from simulator.battery.polymorph_dictionary import (
+        resolve_formula_polymorph,
+        resolve_printed_label_polymorph,
+    )
 
     assert resolve_formula_polymorph("CaCO3", "aragonite") is Polymorph.ARAGONITE
     assert (
@@ -904,6 +907,15 @@ def test_b1452_new_polymorph_names_are_formula_scoped() -> None:
         is Polymorph.KALIOPHILLITE_HIGH
     )
     assert resolve_formula_polymorph("CaCO3", "high kaliophillite") is None
+    assert resolve_formula_polymorph("C", "diamond") is Polymorph.DIAMOND
+    assert resolve_formula_polymorph("SiO2", "diamond") is None
+    assert resolve_printed_label_polymorph("Graphite") is None
+    assert resolve_printed_label_polymorph("Diamond") is Polymorph.DIAMOND
+    assert (
+        resolve_printed_label_polymorph("Oiaaond 298.15 to 1800 K..")
+        is Polymorph.DIAMOND
+    )
+    assert resolve_printed_label_polymorph("Dlli!OND") is Polymorph.DIAMOND
 
 
 def test_plain_ion_tokens_keep_printed_charge() -> None:

@@ -88,9 +88,13 @@ from simulator.battery.decimal_tokens import decimal_token as _dec_str
 from simulator.battery import schema_gap as sg
 from simulator.battery.source_declarations import (
     B677_SOURCE_ID,
+    B689_SOURCE_ID as _B689_SOURCE_ID,
+    B696_SOURCE_ID as _B696_SOURCE_ID,
     B2131_SOURCE_ID as _B2131_SOURCE_ID,
     KEMS_137_SOURCE_ID as _KEMS_137_SOURCE_ID,
     SOURCE_DECLARATIONS,
+    compilation_formation_basis_reason,
+    compilation_formation_pressure,
 )
 from simulator.source_ids import SOSSI_FEGLEY_SOURCE_ID
 from simulator.battery.oxygen_identity import (
@@ -109,7 +113,9 @@ from simulator.battery.polymorph_dictionary import (
     POLYMORPH_ALIASES,
     is_generic_polymorph_name,
     polymorph_matches_formula,
+    quoted_unclosed_polymorph,
     resolve_formula_polymorph,
+    resolve_printed_label_polymorph,
 )
 from simulator.battery.input_provenance import (
     ANALYSED_MELT_MINUS_SCORED,
@@ -2139,6 +2145,7 @@ class _MassPercentClosureResult:
     dropped_components: tuple[tuple[str, Decimal], ...] = ()
     dropped_mass: Decimal = Decimal("0")
     printed_analysis_total: Decimal | None = None
+    unclosed_printed_oxide_total: Decimal | None = None
 
     def __iter__(self) -> Iterator[Composition | _CompositionRefusal | None]:
         # Preserve the established two-value unpacking at validation callers.
@@ -2903,14 +2910,36 @@ def _species_from_plain(payload: object) -> Species:
     return migrate_species_payload(payload)
 
 
+def _promote_closed_printed_polymorph(
+    formula: str, state: State[Polymorph] | None
+) -> State[Polymorph] | None:
+    """Close a stored unknown whose quoted printed name is now a token.
+
+    The observation id is left as stored. A label that still does not
+    resolve, including printed graphite, stays unknown.
+    """
+
+    if state is None or not state.is_unknown:
+        return state
+    spelling = quoted_unclosed_polymorph(state.reason)
+    if spelling is None:
+        return state
+    token = resolve_printed_label_polymorph(spelling)
+    if token is None or not polymorph_matches_formula(formula, token):
+        return state
+    return State.of(token)
+
+
 def migrate_species_payload(payload: Mapping[str, Any]) -> Species:
     """Lift a stored Species: closed polymorph token + charge axis.
 
     Legacy free-form polymorph strings are aliased to the closed enum when
     they match a known token or printed name. Unrecognised strings become
-    unknown, never a second free-form axis. Charge is read from the stored
-    axis, else from a trailing ``+/-`` on formula, else 0 (neutral as a
-    value). Two consecutive dumps of the result are byte-identical.
+    unknown, never a second free-form axis. A USGS unknown whose reason
+    quotes a printed name that now closes is promoted to that token. Charge
+    is read from the stored axis, else from a trailing ``+/-`` on formula,
+    else 0 (neutral as a value). Two consecutive dumps of the result are
+    byte-identical.
     """
 
     polymorph = payload.get("polymorph")
@@ -2933,10 +2962,11 @@ def migrate_species_payload(payload: Mapping[str, Any]) -> Species:
         charge_state = None
     else:
         charge_state = _state_from_plain(charge_payload, _charge_from_plain)
+    formula = str(payload.get("formula") or "unknown")
     return Species(
-        str(payload.get("formula") or "unknown"),
+        formula,
         _state_from_plain(payload.get("phase"), lambda v: Phase(str(v))),
-        polymorph=polymorph_state,
+        polymorph=_promote_closed_printed_polymorph(formula, polymorph_state),
         charge=charge_state,
     )
 
@@ -5440,6 +5470,12 @@ _PRINTED_COMPOSITION_MAP_KEYS = (
     "oxide_wt_percent",
     "printed_composition",
 )
+_ACTIVITY_COMPOSITION_MASS_MAP = (
+    "_migrate_activity_composition_mass_map"
+)
+_ACTIVITY_COMPOSITION_UNKNOWN_BASIS_MAP = (
+    "_migrate_activity_composition_unknown_basis_map"
+)
 _PRINTED_COMPOSITION_TOTAL_KEYS = frozenset(
     {
         "total",
@@ -5650,6 +5686,75 @@ def _declared_printed_composition_map(payload: object) -> Mapping[str, Any] | No
     ):
         return _printed_composition_map(payload)
     return None
+
+
+def _composition_map_amount_basis(payload: object) -> AmountBasis | None:
+    if not isinstance(payload, Mapping):
+        return None
+    state = payload.get("state")
+    if isinstance(state, Mapping) and state.get("tag") == "value":
+        payload = state.get("value")
+    if not isinstance(payload, Mapping):
+        return None
+    return _enum(AmountBasis, payload.get("amount_basis"))
+
+
+def _feo_activity_composition_context(
+    payload: object,
+    *,
+    quantity: Quantity | None,
+    formula: object,
+) -> object:
+    """Mark only FeO activity rows whose printed map has a known or unknown basis."""
+
+    if (
+        quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        or re.sub(r"\s+", "", str(formula or "")).casefold() != "feo"
+        or not isinstance(payload, Mapping)
+    ):
+        return payload
+    if any(
+        isinstance(payload.get(key), Mapping)
+        for key in ("composition_mol", "composition_mole_fraction")
+    ):
+        return payload
+    explicit_mass_map = any(
+        isinstance(payload.get(key), Mapping)
+        for key in _PRINTED_COMPOSITION_MAP_KEYS
+        if key != "printed_composition"
+    ) or _composition_map_amount_basis(payload) is AmountBasis.MASS_PERCENT
+    if not explicit_mass_map:
+        point_conditions = payload.get("point_conditions")
+        printed = (
+            point_conditions.get("printed_composition")
+            if isinstance(point_conditions, Mapping)
+            else payload.get("printed_composition")
+        )
+        printed_map = _printed_composition_map(printed)
+        if printed_map is not None:
+            explicit_mass_map = (
+                _composition_map_amount_basis(printed)
+                is AmountBasis.MASS_PERCENT
+            )
+            if not explicit_mass_map and isinstance(printed, Mapping):
+                locator = printed.get("locator")
+                note = (
+                    locator.get("note")
+                    if isinstance(locator, Mapping)
+                    else None
+                )
+                explicit_mass_map = (
+                    isinstance(note, str)
+                    and "oxide weights" in note.casefold()
+                )
+            if not explicit_mass_map:
+                return {
+                    **payload,
+                    _ACTIVITY_COMPOSITION_UNKNOWN_BASIS_MAP: True,
+                }
+    if explicit_mass_map:
+        return {**payload, _ACTIVITY_COMPOSITION_MASS_MAP: True}
+    return payload
 
 
 def _is_printed_chemical_component_name(name: str) -> bool:
@@ -6018,6 +6123,24 @@ def _mass_percent_composition_derivation(
                 )
             ),
         )
+    if (
+        component_vocabulary == "oxide"
+        and derivation is not None
+        and closure_result.unclosed_printed_oxide_total is not None
+    ):
+        unclosed_total = closure_result.unclosed_printed_oxide_total
+        derivation = replace(
+            derivation,
+            inputs=tuple(
+                dict.fromkeys(
+                    (
+                        *derivation.inputs,
+                        "unclosed printed oxide total S="
+                        f"{unclosed_total} wt%; normalized listed oxides only",
+                    )
+                )
+            ),
+        )
     dropped = dict(closure_result.dropped_components)
     dropped_mass = closure_result.dropped_mass
     if (
@@ -6110,6 +6233,85 @@ def _mass_percent_renormalization_notice(
         origin=origin,
         band="95-102 wt% kept oxide total",
         original=kept_total,
+    )
+
+
+def _unclosed_mass_percent_notice(
+    point_conditions: Mapping[str, object] | None,
+    *,
+    quantity: Quantity | None,
+    origin: str,
+) -> Notice | None:
+    located = (point_conditions or {}).get("composition")
+    if (
+        not isinstance(quantity, Quantity)
+        or not isinstance(located, Located)
+        or not located.state.is_value
+        or located.inference is None
+    ):
+        return None
+    prefix = "unclosed printed oxide total S="
+    kept_total = next(
+        (
+            _as_dec_or_none(item.split(prefix, 1)[1].split(" wt%", 1)[0])
+            for item in located.inference.inputs
+            if item.startswith(prefix)
+        ),
+        None,
+    )
+    if kept_total is None:
+        return None
+    return _hold_reason_notice(
+        "out_of_certified_band: unclosed printed oxide mass-percent total="
+        f"{kept_total} wt%; mole fractions normalize listed oxides only",
+        quantity=quantity,
+        origin=origin,
+        band=(
+            f"{_MASS_PERCENT_MINIMUM_KEPT_SUM}-"
+            f"{_MASS_PERCENT_MAXIMUM_KEPT_SUM} wt% kept oxide total"
+        ),
+        original=kept_total,
+    )
+
+
+def _feo_activity_omitted_volatile_notices(
+    *payloads: object,
+    quantity: Quantity | None,
+    formula: object,
+    origin: str,
+) -> tuple[Notice, ...]:
+    """Flag printed closure volatiles omitted from FeO activity mole maps."""
+
+    if (
+        quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        or re.sub(r"\s+", "", str(formula or "")).casefold() != "feo"
+        or not any(
+            isinstance(payload, Mapping)
+            and payload.get(_ACTIVITY_COMPOSITION_MASS_MAP) is True
+            for payload in payloads
+        )
+    ):
+        return ()
+    return tuple(
+        Notice(
+            kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+            affected_quantities=(quantity,),
+            reason=(
+                "d-460 stated default: printed closure volatile "
+                f"{component}={amount} wt% is omitted; mole fractions cover "
+                "listed oxides only"
+            ),
+            origin=origin,
+            band=(
+                "omitted printed closure volatile; mole fractions cover "
+                "listed oxides only"
+            ),
+            original=amount,
+        )
+        for component, amount in _printed_volatile_mass_percent(
+            *payloads
+        ).items()
+        if amount != 0
     )
 
 
@@ -6652,6 +6854,9 @@ def _mole_fraction_from_wt_percent_components(
     if unidentified:
         raise ValueError(unidentified_component_refusal(unidentified))
 
+    # For weights in g per 100 g, w_i/M_i has units mol; dividing by the sum
+    # gives x_i = (w_i/M_i)/Σ(w_j/M_j), a dimensionless mole fraction. Pure
+    # FeO gives one mole over one mole, so x_FeO = 1.
     moles: dict[str, Decimal] = {}
     total = Decimal("0")
     for oxide, weight in wt.items():
@@ -7104,6 +7309,21 @@ def _wt_percent_conversion_or_refusal(
     declared_component_map: Mapping[str, Any] | None = None,
     component_vocabulary: Literal["oxide", "elemental"] = "oxide",
 ) -> _MassPercentClosureResult:
+    if (
+        isinstance(closure_context, Mapping)
+        and closure_context.get(_ACTIVITY_COMPOSITION_UNKNOWN_BASIS_MAP)
+    ):
+        return _MassPercentClosureResult(
+            None,
+            _CompositionRefusal(
+                "composition basis is not stated (wt% vs mol% unknown)"
+            ),
+        )
+    allow_unclosed_activity_mass = (
+        isinstance(closure_context, Mapping)
+        and closure_context.get(_ACTIVITY_COMPOSITION_MASS_MAP) is True
+    )
+    unclosed_printed_oxide_total: Decimal | None = None
     try:
         retain_phase_chloride = _phase_assay_retains_chloride(closure_context)
         declared_maps = [declared_component_map]
@@ -7421,6 +7641,28 @@ def _wt_percent_conversion_or_refusal(
             ),
             None,
         )
+        if (
+            allow_unclosed_activity_mass
+            and sum(
+                source == _M1_ONLY_CLOSURE_CONTRIBUTOR
+                for source, _reason in diagnostics
+            )
+            == 1
+            and m1_reason == closure_error
+            and closure_error is not None
+            and closure_error.startswith(
+                (
+                    "mass-percent composition is a partial analysis:",
+                    "mass-percent composition exceeds the accepted kept-sum limit:",
+                )
+            )
+        ):
+            # Explicit oxide weights still define a relative composition when
+            # the printed analysis is open. Predict from listed oxides and
+            # carry the out-of-band total as a typed notice; do not infer the
+            # missing mass or relax any other closure diagnostic.
+            unclosed_printed_oxide_total = kept_total
+            m1_reason = None
         if green_reason is not None:
             return _MassPercentClosureResult(
                 None,
@@ -7474,6 +7716,7 @@ def _wt_percent_conversion_or_refusal(
             dropped_components=tuple(dropped.items()),
             dropped_mass=dropped_mass,
             printed_analysis_total=printed_analysis_total,
+            unclosed_printed_oxide_total=unclosed_printed_oxide_total,
         )
     except (ArithmeticError, ValueError) as exc:
         return _MassPercentClosureResult(
@@ -10839,6 +11082,37 @@ def _mapping_flag(node: object, names: frozenset[str]) -> str | None:
             if found is not None:
                 return found
     return None
+
+
+def _source_value_flag_notices(
+    values: Mapping[str, Any], *, quantity: Quantity | None, origin: str
+) -> tuple[Notice, ...]:
+    """Keep value-level extract qualifications on the existing notice path."""
+
+    if not isinstance(quantity, Quantity):
+        return ()
+    flags: list[str] = []
+    raw_value_flag = values.get("flag")
+    if isinstance(raw_value_flag, str) and raw_value_flag.strip():
+        flags.append(f"flag={raw_value_flag.strip()}")
+    table3_flag = values.get("table3_flag")
+    fit_status = values.get("fit_status_as_printed")
+    if (
+        isinstance(table3_flag, str)
+        and table3_flag.strip()
+        and isinstance(fit_status, str)
+        and fit_status.startswith("excluded from authors’ fit")
+    ):
+        flags.append(f"table3_flag={table3_flag.strip()}")
+    return tuple(
+        Notice(
+            kind=NoticeKind.SOURCE_DISAGREEMENT,
+            affected_quantities=(quantity,),
+            reason=f"source_flagged_less_reliable: {flag}",
+            origin=origin,
+        )
+        for flag in dict.fromkeys(flags)
+    )
 
 
 def _mapping_key(node: object, names: frozenset[str]) -> str | None:
@@ -14839,22 +15113,216 @@ def _pressure_reservoir_from_payload(
     raw: object,
     parent_formula: str | None,
     phase: Phase | None,
+    *,
+    temperature_K: Decimal | None = None,
+    source_context: Mapping[str, Any] | None = None,
 ) -> State[Species] | None:
+    formula = parent_formula
+    raw_phase: object = None
+    raw_polymorph: object = None
     if isinstance(raw, Mapping):
-        try:
-            if raw.get("tag") is not None:
-                return _state_from_plain(raw, _species_from_plain)
-            if raw.get("formula") is not None:
-                return State.of(_species_from_plain(raw))
-        except (KeyError, TypeError, ValueError):
-            return State.unknown("source condensed reservoir is not decodable")
-    if raw not in (None, ""):
+        if raw.get("tag") is not None:
+            try:
+                stored = _state_from_plain(raw, _species_from_plain)
+            except (KeyError, TypeError, ValueError):
+                return State.unknown("source condensed reservoir is not decodable")
+            if stored.is_value and stored.value is not None:
+                species = stored.value
+                if (
+                    species.phase.is_value
+                    and species.phase.value is Phase.CR
+                    and species.polymorph is None
+                ):
+                    species = replace(
+                        species,
+                        polymorph=State.unknown(
+                            "source does not state polymorph",
+                            rejection_kind=PolymorphRejectionKind.OMITTED,
+                        ),
+                    )
+                return State.of(species)
+            return stored
+        formula = _extract_formula_token(raw.get("formula")) or formula
+        raw_phase = raw.get("phase")
+        raw_polymorph = raw.get("polymorph")
+    elif raw not in (None, ""):
         token = _extract_formula_token(raw)
-        if token is not None and phase is not None:
-            return State.of(make_species(token, phase))
-    if parent_formula is not None and phase is not None:
-        return State.of(make_species(parent_formula, phase))
+        formula = token or formula
+    if formula is None:
+        return None
+
+    phase_state: State[Phase] | None = None
+    if raw_phase not in (None, ""):
+        try:
+            phase_state = _state_from_plain(raw_phase, lambda value: Phase(str(value)))
+        except (TypeError, ValueError):
+            return State.unknown("source condensed reservoir phase is not decodable")
+    elif phase is not None:
+        phase_state = State.of(phase)
+    else:
+        phase_state = _stable_condensed_phase_at_temperature(
+            formula,
+            temperature_K,
+            source_context=source_context,
+        )
+    polymorph_state: State[Polymorph] | None = None
+    if raw_polymorph not in (None, ""):
+        try:
+            polymorph_state = _polymorph_state_from_plain(raw_polymorph)
+        except (TypeError, ValueError):
+            return State.unknown("source reservoir polymorph is not decodable")
+    return State.of(make_species(formula, phase_state, polymorph_state))
+
+
+@lru_cache(maxsize=32)
+def _janaf_melting_point(formula: str) -> tuple[Decimal, str] | None:
+    """Read a printed solid-to-liquid transition from the checked JANAF manifest."""
+
+    from simulator.reference_data.janaf import load_manifest
+
+    entries = load_manifest().get("entries")
+    if not isinstance(entries, list):
+        return None
+    transitions: dict[Decimal, str] = {}
+    for entry in entries:
+        if (
+            not isinstance(entry, Mapping)
+            or entry.get("formula_normalised") != formula
+            or entry.get("phase") != "cr"
+        ):
+            continue
+        for issue in entry.get("parse_ambiguities") or ():
+            if not isinstance(issue, Mapping):
+                continue
+            raw_line = str(issue.get("raw_line") or "")
+            if "LIQUID" not in raw_line.upper():
+                continue
+            match = re.match(r"\s*(\d+(?:\.\d+)?)\s", raw_line)
+            if match is None:
+                continue
+            temperature = Decimal(match.group(1))
+            transitions[temperature] = (
+                f"NIST-JANAF 4th table {entry.get('table_id')}: {raw_line.strip()}"
+            )
+    if len(transitions) != 1:
+        return None
+    return next(iter(transitions.items()))
+
+
+def _stable_condensed_phase_at_temperature(
+    formula: str,
+    temperature_K: Decimal | None,
+    *,
+    source_context: Mapping[str, Any] | None,
+) -> State[Phase]:
+    """Apply d-460 to an unprinted phase using this source's or JANAF's Tm."""
+
+    melting_points = (source_context or {}).get("melting_points_by_formula", {})
+    candidates = melting_points.get(formula, ()) if isinstance(melting_points, Mapping) else ()
+    distinct: dict[Decimal, str] = {}
+    for candidate in candidates:
+        if not isinstance(candidate, Mapping):
+            continue
+        value = _as_dec_or_none(candidate.get("temperature_K"))
+        if value is None:
+            continue
+        locator = candidate.get("locator")
+        citation = (
+            f"this source observation {candidate.get('observation_id')}"
+            + (f" at {locator}" if locator else "")
+            + (f": {candidate.get('quote')}" if candidate.get("quote") else "")
+        )
+        distinct[value] = citation
+    if len(distinct) == 1:
+        melting_point_K, citation = next(iter(distinct.items()))
+    elif not distinct:
+        janaf = _janaf_melting_point(formula)
+        if janaf is None:
+            reason = (
+                "d-460 stated default: phase not printed; stable condensed phase "
+                f"at T unresolved because melting_point_K is missing for {formula}"
+            )
+            return State.unknown(reason)
+        melting_point_K, citation = janaf
+    else:
+        reason = (
+            "d-460 stated default: phase not printed; stable condensed phase "
+            f"at T unresolved because source has conflicting melting points for {formula}"
+        )
+        return State.unknown(reason)
+    if temperature_K is None or temperature_K <= 0:
+        return State.unknown(
+            "d-460 stated default: phase not printed; stable condensed phase "
+            f"at T unresolved because temperature_K is missing for {formula}; {citation}"
+        )
+    phase = Phase.CR if temperature_K < melting_point_K else Phase.L
+    near = abs(temperature_K - melting_point_K) <= Decimal("25")
+    reason = (
+        "d-460 stated default: phase not printed; chose "
+        f"{phase.value} as stable condensed phase at T; "
+        f"T={temperature_K} K; melting_point_K={melting_point_K} K from {citation}"
+    )
+    if near:
+        reason += "; reference_phase_near_melting"
+    return State(StateTag.VALUE, value=phase, reason=reason)
+
+
+def _pressure_observation_temperature_K(
+    obs: Mapping[str, Any], values: Mapping[str, Any]
+) -> Decimal | None:
+    for payload in (values, obs):
+        for key in ("T_K", "temperature_K"):
+            value = _as_dec_or_none(payload.get(key))
+            if value is not None:
+                return value
+    points = values.get("points")
+    if isinstance(points, (list, tuple)):
+        for point in points:
+            if not isinstance(point, Mapping):
+                continue
+            value = _as_dec_or_none(point.get("T_K"))
+            if value is not None:
+                return value
+            celsius = _as_dec_or_none(point.get("T_C"))
+            if celsius is not None:
+                return celsius_to_kelvin(celsius)
+    conditions = obs.get("point_conditions")
+    if isinstance(conditions, Mapping):
+        temperature = conditions.get("temperature_K")
+        if isinstance(temperature, Mapping):
+            state = temperature.get("state")
+            if isinstance(state, Mapping):
+                value = state.get("value")
+                if isinstance(value, Mapping):
+                    return _as_dec_or_none(value.get("point"))
+                return _as_dec_or_none(value)
     return None
+
+
+def _reservoir_phase_default_notice(
+    reservoir: object, quantity: Quantity | None, observation_id: str
+) -> Notice | None:
+    if not isinstance(reservoir, State) or not reservoir.is_value or quantity is None:
+        return None
+    species = reservoir.value
+    if not isinstance(species, Species):
+        return None
+    phase = species.phase
+    if not isinstance(phase, State) or not (phase.reason or "").startswith(
+        "d-460 stated default:"
+    ):
+        return None
+    return Notice(
+        kind=(
+            NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
+            if phase.is_value
+            else NoticeKind.INPUT_OMITTED
+        ),
+        affected_quantities=(quantity,),
+        reason=f"reservoir phase omitted from source; {phase.reason}",
+        origin=observation_id,
+        authority=Authority.CONVENTION,
+    )
 
 
 def _pressure_numeric_with_unit(
@@ -15048,6 +15516,7 @@ def _pressure_identity_context(
     context: dict[str, Any] = {
         "standard_states": [],
         "condensed_forms": [],
+        "melting_points_by_formula": {},
         "reactions": [],
         "validity_flags": [],
         "source_text": _extract_text(
@@ -15066,6 +15535,20 @@ def _pressure_identity_context(
         validity_flags = values.get("validity_flags")
         if isinstance(validity_flags, Mapping):
             context["validity_flags"].append(validity_flags)
+        if values.get("property_kind") == "melting_point":
+            melting_point = _as_dec_or_none(values.get("temperature_K"))
+            if melting_point is not None:
+                candidates = context["melting_points_by_formula"].setdefault(
+                    str(formula), []
+                )
+                candidates.append(
+                    {
+                        "temperature_K": melting_point,
+                        "observation_id": obs.get("observation_id"),
+                        "quote": values.get("quote_as_printed"),
+                        "locator": obs.get("locator"),
+                    }
+                )
         quantity, _reason = map_quantity(
             obs.get("type"), values, units=obs.get("units"), row=obs
         )
@@ -15206,14 +15689,48 @@ def _partial_pressure_identity_fields(
         )
 
     raw_reservoir = _pressure_payload_value(obs, values, "reservoir")
-    reservoir = _pressure_reservoir_from_payload(raw_reservoir, parent_formula, phase)
+    printed_reservoir = _pressure_payload_value(
+        obs, values, "reservoir_as_printed"
+    )
+    if raw_reservoir is None and printed_reservoir not in (None, ""):
+        printed_formula = (
+            _reference_formula_token(str(printed_reservoir).strip("[]() \t"))
+            if isinstance(printed_reservoir, str)
+            else None
+        )
+        raw_reservoir = (
+            {"formula": parent_formula or printed_formula}
+            if parent_formula or printed_formula
+            else None
+        )
+    reservoir = _pressure_reservoir_from_payload(
+        raw_reservoir,
+        parent_formula,
+        phase,
+        temperature_K=_pressure_observation_temperature_K(obs, values),
+        source_context=source_context,
+    )
     if reservoir is not None:
         known["reservoir"] = reservoir
         if reservoir.is_value and reservoir.value is not None:
-            provenance.append(
-                "identity.reservoir=source condensed parent "
-                f"{reservoir.value.formula}({reservoir.value.phase.value})"
-            )
+            phase = reservoir.value.phase
+            if (phase.reason or "").startswith("d-460 stated default:"):
+                if phase.is_value:
+                    provenance.append(
+                        "identity.reservoir=source-stated parent formula "
+                        f"{reservoir.value.formula}; phase={phase.value.value} "
+                        "defaulted under d-460"
+                    )
+                else:
+                    provenance.append(
+                        "identity.reservoir=source-stated parent formula "
+                        f"{reservoir.value.formula}"
+                    )
+            else:
+                provenance.append(
+                    "identity.reservoir=source condensed parent "
+                    f"{reservoir.value.formula}({phase.value})"
+                )
     else:
         known["reservoir"] = State.unknown(_PRESSURE_IDENTITY_UNKNOWN["reservoir"])
 
@@ -16527,7 +17044,9 @@ def _convert_compilation_amount(
             return None
         return amount, "as_published"
     token = re.sub(r"\s+", "", str(unit).lower()).replace("·", "")
-    token = token.replace(".", "").replace("deg-", "deg").replace("_", "")
+    token = token.replace(".", "")
+    token = re.sub(r"deg-(?=[a-z])", "deg", token)
+    token = token.replace("_", "")
     if quantity in FUSION_QUANTITIES:
         token = token.split(";", 1)[0]
     if (
@@ -16556,6 +17075,7 @@ def _convert_compilation_amount(
             "cal15mol−1°c−1",
             "cal15mol−1c−1",
             "cal15mol−1k−1",
+            "cal15/mol/c",
         }:
             return amount * CALORIE_15_C_J, "calorie_15C_to_J_exact"
         if heat and token in {
@@ -16583,7 +17103,7 @@ def _convert_compilation_amount(
             }
             or (
                 quantity is Quantity.ENTROPY_OF_FUSION
-                and token == "jpermolk"
+                and token in {"jpermolk", "j/(molk)"}
             )
         ):
             return amount, "identity:J_per_mol_K"
@@ -16602,6 +17122,7 @@ def _convert_compilation_amount(
         if energy and token in {
             "cal15mole−1",
             "cal15mol−1",
+            "cal15/mol",
         }:
             return (
                 amount * CALORIE_15_C_J / Decimal("1000"),
@@ -24531,15 +25052,6 @@ _B677_GAS_BASIS_REASON = (
     "increment between T and 298.15 K. Table units are cal/mol·K and kcal/mol "
     "of the substance, not per mole of O2."
 )
-_B677_FORMATION_BASIS_REASON = (
-    "pankratz-1984-usbm-b677-p001-p040.md:175-179 prints Δ as formation from "
-    "the elements in their standard stable states; the MgO(c) example is "
-    "Mg(c)+0.5 O2(g)=MgO(c), one mole of MgO, not per mole of O2. :677 the "
-    "standard state is the pure stable element or compound at 1 atm, and for "
-    "gases an ideally behaving gas at 1 atm. :130 1 atm = 101325 pascals; "
-    ":137 mol = gram formula weight. The element phase changes with temperature "
-    "and the extracted table prints only the product, so the reaction stays unmapped."
-)
 # Kelley, K. K., and King, E. G., 1961, Contributions to the data on
 # theoretical metallurgy, XIV, USBM Bulletin 592.
 _B592_CP_BASIS_REASON = (
@@ -24553,24 +25065,723 @@ _B592_ENTROPY_BASIS_REASON = (
     "kelley-king-1961-usbm-b592-p101-p120.md:263 heads table 6 "
     "\"Entropies at 298.15° K., cal./deg.-mole\"."
 )
-# Robie, R. A., and Hemingway, B. S., 1995, Thermodynamic properties of
-# minerals and related substances, USGS Bulletin 2131. pdftotext-layout.txt.
-_B2131_FORMATION_BASIS_REASON = (
-    "robie-hemingway-1995-usgs-b2131 pdftotext-layout.txt:167-169 prints mol "
-    "as identical with the gram formula weight. :170-171 prints "
-    "\"One bar = 1OS Pascals\" and the standard atmosphere equal to "
-    "101325 Pascals. :187-188 the Gibbs energy of formation from the elements "
-    "in their reference states is in J per mol, and Kr is the equilibrium "
-    "constant of formation. :313-315 the reference states for ΔfG and log Kr "
-    "are the elements in their standard states at 1 bar. :332-333 the "
-    "reference pressure adopted for these tables is 1 bar, that is 1OS Pascals. "
-    "The extracted phase is prose and the table prints no element reaction, "
-    "so reaction stays unmapped."
+# Pankratz, L. B., 1987, Thermodynamic Properties of Sulfides, USBM Bulletin
+# 689, p001-p040 line 81; and Pankratz, L. B., 1994, Thermodynamic Properties
+# of Carbides, Nitrides, and Other Selected Substances, USBM Bulletin 696,
+# p001-p040 line 97. Both say gas standard state is at unit fugacity, but
+# neither prints its pressure. Their atmosphere definitions (B689 line 47,
+# B696 line 57) do not assign that pressure to the gas state.
+# Hastie and Bonnell, NBSIR 80-2169, Appendix E. The source says all
+# thermodynamic functions are referenced to JANAF (1971) standard-state
+# conditions; the second-edition JANAF standard pressure was 1 atm.
+_HASTIE_JANAF_1971_GAS_ENTROPY_PRESSURE_REASON = (
+    "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry "
+    "pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state "
+    "conditions; "
+    "JANAF (1971) uses the older 1 atm standard pressure."
+)
+# NBS Technical Note 270-8: pp. 8-9, pdftotext-layout.txt lines 335-336,
+# defines the gas standard state at unit fugacity; line 387 prints one standard
+# atmosphere as 101325 Pa.
+_NBS_1981_GAS_ENTROPY_PRESSURE_REASON = (
+    "nbs-1981-tn270-8-alkali-thermochemistry "
+    "pdftotext-layout.txt:335-336,387 "
+    "defines gas standard states at unit fugacity and one atmosphere as "
+    "101325 pascals."
+)
+_B2131_GAS_ENTROPY_PRESSURE_REASON = (
+    "robie-hemingway-1995-usgs-b2131 pdftotext-layout.txt:340-341 prints "
+    "the reference pressure adopted for these tables as 1 bar (100000 Pa)."
+)
+_COMPILATION_FORMATION_QUANTITIES = frozenset(
+    {Quantity.DELTA_FH, Quantity.DELTA_FG, Quantity.LOG10_KF}
+)
+_COMPILATION_FORMATION_SOURCES = frozenset(
+    {B677_SOURCE_ID, _B689_SOURCE_ID, _B696_SOURCE_ID, _B2131_SOURCE_ID}
 )
 
 
 def _cited_state(value: Any, reason: str) -> State:
     return State(StateTag.VALUE, value=value, reason=reason)
+
+
+def _printed_gas_entropy_pressure(
+    source_id: str,
+    phase: State,
+    quantity: Quantity,
+) -> State | None:
+    """Pressure basis printed or fixed by the cited compilation convention."""
+
+    if (
+        quantity is not Quantity.S
+        or not phase.is_value
+        or phase.value is not Phase.G
+    ):
+        return None
+    pressure_basis = {
+        "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry": (
+            atm_to_pa(1),
+            _HASTIE_JANAF_1971_GAS_ENTROPY_PRESSURE_REASON,
+        ),
+        "nbs-1981-tn270-8-alkali-thermochemistry": (
+            atm_to_pa(1),
+            _NBS_1981_GAS_ENTROPY_PRESSURE_REASON,
+        ),
+        "kelley-king-1961-usbm-b592": (
+            atm_to_pa(1),
+            _B592_ENTROPY_BASIS_REASON,
+        ),
+        "pankratz-1984-usbm-b677": (
+            atm_to_pa(1),
+            _B677_GAS_BASIS_REASON,
+        ),
+        "robie-hemingway-1995-usgs-b2131": (
+            bar_to_pa(1),
+            _B2131_GAS_ENTROPY_PRESSURE_REASON,
+        ),
+    }.get(source_id)
+    if pressure_basis is None:
+        return None
+    pressure, reason = pressure_basis
+    return _cited_state(pressure, reason)
+
+
+@dataclass(frozen=True)
+class _B677ElementSchedule:
+    element: str
+    formula: str
+    atom_count: Fraction
+    phases: tuple[Phase, ...]
+    transitions_K: tuple[Decimal, ...]
+    lower_K: Decimal
+    upper_K: Decimal
+    table_id: str
+    name: str
+
+
+@dataclass(frozen=True)
+class _SourceElementReactant:
+    species: Species | None
+    atom_count: Fraction | None
+    transitions_K: tuple[Decimal, ...]
+    note: str
+    unresolved: bool
+
+
+@dataclass(frozen=True)
+class CompilationFormation:
+    """From-the-elements reaction at one printed temperature."""
+
+    reaction: State[Reaction]
+    formation_elements: State[tuple[tuple[str, Species], ...]]
+    stated_default: bool
+    transitions_K: tuple[tuple[str, Decimal], ...]
+    note: str
+    pressure_Pa: Decimal
+    pressure_basis: str
+    pressure_shift_refusals: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class CompilationFormationWindow:
+    """One temperature span whose element reference reaction does not change."""
+
+    value: Value
+    reaction: State[Reaction]
+    formation_elements: State[tuple[tuple[str, Species], ...]]
+    notices: tuple[Notice, ...]
+    id_suffix: str
+    per: State[PerBasis]
+    standard_pressure_Pa: State[Decimal]
+    relation_note: str
+
+
+def _compilation_cited_pressure_Pa(source_id: str) -> Decimal:
+    pressure_Pa, _pressure_basis = compilation_formation_pressure(source_id)
+    return pressure_Pa
+
+
+def _compilation_pressure_basis(source_id: str) -> str:
+    pressure_Pa, pressure_basis = compilation_formation_pressure(source_id)
+    return f"{pressure_basis} = {pressure_Pa} Pa"
+
+
+def _b677_closed_formula(formula: str) -> str | None:
+    """Bulletin 677 formula token, repairing a leading 0 that is a printed O."""
+
+    from simulator.reference_data.janaf import formula_composition
+
+    text = str(formula or "").strip()
+    if text.startswith("0") and (len(text) == 1 or text[1:].isdigit()):
+        text = "O" + text[1:]
+    if formula_composition(text) is None:
+        return None
+    return text
+
+
+def _b677_phase_tokens(phase_text: str) -> tuple[Phase, ...] | None:
+    """Heading phase list. ``1`` is the printed OCR of ``l`` inside this list."""
+
+    text = str(phase_text or "").strip()
+    if not (text.startswith("(") and text.endswith(")")):
+        return None
+    if "/" in text:
+        return None
+    tokens: list[Phase] = []
+    for part in text[1:-1].split(","):
+        token = part.strip().lower()
+        if token in {"c", "cr", "s", "alpha", "beta"}:
+            tokens.append(Phase.CR)
+        elif token in {"l", "1", "liq"}:
+            tokens.append(Phase.L)
+        elif token in {"g", "gas"}:
+            tokens.append(Phase.G)
+        else:
+            return None
+    if not tokens:
+        return None
+    return tuple(tokens)
+
+
+def _b677_note_transitions(
+    record: Mapping[str, Any],
+) -> tuple[tuple[str, Decimal], ...]:
+    notes = record.get("post_table_note_block") or {}
+    printed: list[tuple[str, Decimal]] = []
+    if isinstance(notes, Mapping):
+        for item in notes.get("transitions") or []:
+            if isinstance(item, Mapping) and item.get("temperature_K") is not None:
+                printed.append(
+                    (str(item.get("kind") or "").lower(), Decimal(str(item["temperature_K"])))
+                )
+    return tuple(printed)
+
+
+def _b677_duplicate_temperatures(record: Mapping[str, Any]) -> tuple[Decimal, ...]:
+    counts: dict[Decimal, int] = defaultdict(int)
+    for row in record.get("rows") or []:
+        if not isinstance(row, Mapping):
+            continue
+        cells = row.get("cells")
+        if not isinstance(cells, list) or not cells or not isinstance(cells[0], Mapping):
+            continue
+        value = cells[0].get("value")
+        if value is None:
+            continue
+        counts[Decimal(str(value))] += 1
+    return tuple(sorted(temperature for temperature, count in counts.items() if count >= 2))
+
+
+def _b677_boundaries(
+    phases: tuple[Phase, ...], record: Mapping[str, Any]
+) -> tuple[Decimal, ...] | None:
+    """Temperatures that separate the heading's phase tokens, in order.
+
+    A heading ``(c,l,g)`` has two boundaries: melting, then boiling. Extra
+    crystal-crystal notes stay inside the crystal token. A heading with one
+    token is that phase at every printed T when it has no notes, or when
+    every note lies outside the printed temperatures (a melting point past
+    the last row does not open a second phase). A note inside that range
+    is not guessed.
+    """
+
+    notes = _b677_note_transitions(record)
+    need = len(phases) - 1
+    if need == 0:
+        if not notes:
+            return ()
+        bounds = _b677_row_bounds(record)
+        if bounds is None:
+            return None
+        lower, upper = bounds
+        if all(
+            temperature < lower or temperature > upper
+            for _kind, temperature in notes
+        ):
+            return ()
+        return None
+    melting = [temperature for kind, temperature in notes if kind == "melting"]
+    boiling = [
+        temperature
+        for kind, temperature in notes
+        if kind in {"boiling", "sublimation"}
+    ]
+    if (
+        phases[-1] is Phase.G
+        and Phase.L in phases
+        and len(melting) == 1
+        and len(boiling) == 1
+        and need == 2
+    ):
+        return tuple(sorted((melting[0], boiling[0])))
+    if phases[-1] is Phase.G and len(boiling) == 1 and need == 1:
+        return (boiling[0],)
+    if phases == (Phase.CR, Phase.L) and len(melting) == 1 and need == 1:
+        return (melting[0],)
+    if len(notes) == need:
+        return tuple(sorted(temperature for _kind, temperature in notes))
+    duplicates = _b677_duplicate_temperatures(record)
+    if len(duplicates) == need:
+        return duplicates
+    return None
+
+
+def _b677_row_bounds(record: Mapping[str, Any]) -> tuple[Decimal, Decimal] | None:
+    temperatures: list[Decimal] = []
+    for row in record.get("rows") or []:
+        if not isinstance(row, Mapping):
+            continue
+        cells = row.get("cells")
+        if not isinstance(cells, list) or not cells or not isinstance(cells[0], Mapping):
+            continue
+        value = cells[0].get("value")
+        if value is None:
+            continue
+        temperatures.append(Decimal(str(value)))
+    if not temperatures:
+        return None
+    return min(temperatures), max(temperatures)
+
+
+def _b677_element_schedules() -> dict[str, _B677ElementSchedule]:
+    """Element reference tables Bulletin 677 prints, one per element.
+
+    A gas-only table whose name says ideal is the companion thermochemistry,
+    not the reference schedule. Carbon uses the table named graphite. Two
+    remaining non-ideal tables, or a heading whose phase tokens do not match
+    its transition count, are not guessed.
+    """
+
+    loaded = getattr(_b677_element_schedules, "by_element", None)
+    if loaded is not None:
+        return loaded
+    import json
+
+    from simulator.reference_data.janaf import ELEMENT_SYMBOLS, formula_composition
+    from simulator.reference_data.pankratz_1984_usbm_b677_loader import (
+        COMPILATION_ROOT,
+        load_manifest,
+    )
+
+    grouped: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for entry in load_manifest(COMPILATION_ROOT)["entries"]:
+        if entry.get("toc_section") != "elements":
+            continue
+        formula = _b677_closed_formula(str(entry.get("formula") or ""))
+        if formula is None:
+            continue
+        composition = formula_composition(formula)
+        if composition is None or len(composition) != 1:
+            continue
+        element_symbol = composition[0][0]
+        if element_symbol not in ELEMENT_SYMBOLS:
+            continue
+        grouped[element_symbol].append(entry)
+
+    schedules: dict[str, _B677ElementSchedule] = {}
+    for element, entries in grouped.items():
+        non_ideal = [
+            entry
+            for entry in entries
+            if "ideal" not in str(entry.get("name_as_published") or "").lower()
+        ]
+        if not non_ideal:
+            continue
+        graphite = [
+            entry
+            for entry in non_ideal
+            if "graphite" in str(entry.get("name_as_published") or "").lower()
+        ]
+        if len(graphite) == 1:
+            chosen = graphite[0]
+        elif len(non_ideal) == 1:
+            chosen = non_ideal[0]
+        else:
+            continue
+        record = json.loads(
+            (COMPILATION_ROOT / str(chosen["path"])).read_text(encoding="utf-8")
+        )
+        formula = _b677_closed_formula(str(chosen.get("formula") or ""))
+        phases = _b677_phase_tokens(
+            str(chosen.get("phase") or record.get("phase_as_published") or "")
+        )
+        transitions = None if phases is None else _b677_boundaries(phases, record)
+        bounds = _b677_row_bounds(record)
+        if formula is None or phases is None or transitions is None or bounds is None:
+            continue
+        if len(transitions) != len(phases) - 1:
+            continue
+        composition = formula_composition(formula)
+        assert composition is not None and len(composition) == 1
+        schedules[element] = _B677ElementSchedule(
+            element=element,
+            formula=formula,
+            atom_count=Fraction(str(composition[0][1])),
+            phases=phases,
+            transitions_K=transitions,
+            lower_K=bounds[0],
+            upper_K=bounds[1],
+            table_id=str(chosen["record_id"]),
+            name=str(chosen.get("name_as_published") or ""),
+        )
+    _b677_element_schedules.by_element = schedules
+    return schedules
+
+
+def _b677_element_reactant(
+    element: str, temperature: Decimal
+) -> _SourceElementReactant | None:
+    """Printed B677 reference phase. None means this element has no usable table."""
+
+    schedule = _b677_element_schedules().get(element)
+    if schedule is None:
+        return None
+    if temperature < schedule.lower_K or temperature > schedule.upper_K:
+        return None
+    if any(temperature == transition for transition in schedule.transitions_K):
+        return _SourceElementReactant(
+            species=None,
+            atom_count=None,
+            transitions_K=schedule.transitions_K,
+            note=(
+                f"B677 {schedule.table_id} transition is exact at {temperature} K; "
+                "both phases apply"
+            ),
+            unresolved=True,
+        )
+    index = sum(transition < temperature for transition in schedule.transitions_K)
+    phase = schedule.phases[index]
+    polymorph = None
+    if phase is Phase.CR:
+        if "graphite" in schedule.name.lower():
+            polymorph = State.of(Polymorph.GRAPHITE)
+        else:
+            polymorph = State.unknown(
+                f"B677 {schedule.table_id} prints a crystal phase and does not "
+                "name a polymorph"
+            )
+    return _SourceElementReactant(
+        species=make_species(schedule.formula, State.of(phase), polymorph),
+        atom_count=schedule.atom_count,
+        transitions_K=schedule.transitions_K,
+        note=(
+            f"B677 {schedule.table_id} {schedule.formula} "
+            f"phase {phase.value} at {temperature} K"
+        ),
+        unresolved=False,
+    )
+
+
+def formation_reaction_from_element_reactants(
+    product: Species,
+    reactants: Sequence[tuple[str, Species, Fraction, Fraction]],
+) -> tuple[Reaction, tuple[tuple[str, Species], ...]]:
+    """One coefficient owner for a from-the-elements reaction.
+
+    Each reactant is ``(element, reference species, atoms in the product,
+    atoms in one reference formula)``. The reference coefficient is
+    ``-(product atoms) / (reference atoms)``. Callers choose the reference
+    species. JANAF, Bulletin 1259, and the compilation formation rows all
+    use this function; none of them keeps its own copy of the division.
+    """
+
+    terms = [ReactionTerm(product, Fraction(1))]
+    elements: list[tuple[str, Species]] = []
+    for element, species, amount, atom_count in reactants:
+        elements.append((element, species))
+        terms.append(ReactionTerm(species, -amount / atom_count))
+    return Reaction(tuple(terms)), tuple(elements)
+
+
+# Pankratz 1984 USBM B677, source/mineru/pankratz-1984-usbm-b677-p001-p040.md:177-179:
+# "In contrast, for all the compounds containing S, Se, and Te, the standard
+# enthalpies and Gibbs energies of formation were calculated by using the
+# diatomic gaseous species in their standard states as one of the reactants,
+# whether these gaseous species are stable or not at unit fugacity. E.g.,
+# ΔHf°298 in the table for Cu2S(c) refers to
+# 0.5 S2(g) + 2 Cu(c) = Cu2S(c)".
+# The diatomic's own table (product formula S2, Se2, or Te2) is the opposite
+# reaction and keeps the stable condensed element from the printed element table.
+_B677_DIATOMIC_REFERENCE_GAS = {"S": "S2", "Se": "Se2", "Te": "Te2"}
+
+
+def _b677_product_is_diatomic_gas(formula: str, element: str) -> bool:
+    if element not in _B677_DIATOMIC_REFERENCE_GAS:
+        return False
+    from simulator.reference_data.janaf import formula_composition
+
+    composition = formula_composition(formula)
+    if composition is None or len(composition) != 1 or composition[0][0] != element:
+        return False
+    return Fraction(str(composition[0][1])) == 2
+
+
+def _b677_diatomic_gas_reactant(element: str) -> _SourceElementReactant:
+    """S2(g), Se2(g), or Te2(g) at every T. See the quote above this helper."""
+
+    formula = _B677_DIATOMIC_REFERENCE_GAS[element]
+    return _SourceElementReactant(
+        species=make_species(formula, State.of(Phase.G)),
+        atom_count=Fraction(2),
+        transitions_K=(),
+        note=(
+            "B677 p001-p040.md:177-179 "
+            f"{formula}(g) is the formation reference for compounds containing "
+            f"{element}, at every T, whether or not that gas is stable"
+        ),
+        unresolved=False,
+    )
+
+
+def _b677_formation_reactant(
+    element: str, product_formula: str, temperature: Decimal
+) -> _SourceElementReactant | None:
+    """B677 reference reactant. Diatomic gas for S, Se, and Te compounds."""
+
+    if (
+        element in _B677_DIATOMIC_REFERENCE_GAS
+        and not _b677_product_is_diatomic_gas(product_formula, element)
+    ):
+        return _b677_diatomic_gas_reactant(element)
+    return _b677_element_reactant(element, temperature)
+
+
+def compilation_formation_at_temperature(
+    source_id: str,
+    formula: str,
+    product: Species,
+    temperature: Decimal,
+) -> CompilationFormation | None:
+    """From-the-elements reaction for one compilation formation row.
+
+    Bulletin 677 uses its own element tables. Compounds that contain S, Se,
+    or Te use the printed diatomic gas instead. Every other source in
+    ``_COMPILATION_FORMATION_SOURCES`` uses the JANAF schedule at the
+    source's cited pressure. None means this source is not in that set.
+    """
+
+    if source_id not in _COMPILATION_FORMATION_SOURCES:
+        return None
+    from simulator.battery.generators.janaf import _element_reference_state
+    from simulator.reference_data.janaf import formula_composition
+
+    pressure = _compilation_cited_pressure_Pa(source_id)
+    pressure_basis = _compilation_pressure_basis(source_id)
+    composition = formula_composition(formula)
+    if composition is None:
+        reason = f"formula {formula!r} has no parsed formation composition"
+        return CompilationFormation(
+            State.unknown(reason),
+            State.unknown(reason),
+            False,
+            (),
+            reason,
+            pressure,
+            pressure_basis,
+        )
+    reactants: list[tuple[str, Species, Fraction, Fraction]] = []
+    transitions: list[tuple[str, Decimal]] = []
+    notes: list[str] = []
+    unknown: list[str] = []
+    refusals: list[str] = []
+    stated_default = False
+    for element, amount in composition:
+        reactant_rule = SOURCE_DECLARATIONS.get(source_id, {}).get(
+            "formation_reactant_resolver"
+        )
+        reactant = (
+            reactant_rule.value(element, formula, temperature)
+            if reactant_rule is not None
+            else None
+        )
+        if reactant is not None and reactant.unresolved:
+            unknown.append(reactant.note)
+            transitions.extend(
+                (element, transition_K) for transition_K in reactant.transitions_K
+            )
+            continue
+        if reactant is not None and reactant.species is not None and reactant.atom_count is not None:
+            species = reactant.species
+            atom_count = reactant.atom_count
+            notes.append(reactant.note)
+            transitions.extend(
+                (element, transition_K) for transition_K in reactant.transitions_K
+            )
+        else:
+            stated_default = True
+            reference = _element_reference_state(element, temperature, pressure)
+            transitions.extend(
+                (element, transition_K)
+                for transition_K in reference.transition_temperatures_K
+            )
+            notes.append(reference.note)
+            refusals.extend(reference.pressure_shift_refusals)
+            if not reference.species.is_value or reference.atom_count is None:
+                unknown.append(reference.species.reason or reference.note)
+                continue
+            species = reference.species.value
+            atom_count = reference.atom_count
+        reactants.append((element, species, Fraction(str(amount)), atom_count))
+    note = "; ".join(notes)
+    shift_refusals = tuple(dict.fromkeys(refusals))
+    if unknown:
+        reason = "; ".join(unknown)
+        return CompilationFormation(
+            State.unknown(reason),
+            State.unknown(reason),
+            stated_default,
+            tuple(transitions),
+            reason,
+            pressure,
+            pressure_basis,
+            shift_refusals,
+        )
+    reaction, formation_elements = formation_reaction_from_element_reactants(
+        product, reactants
+    )
+    return CompilationFormation(
+        State.of(reaction),
+        State.of(formation_elements),
+        stated_default,
+        tuple(transitions),
+        note,
+        pressure,
+        pressure_basis,
+        shift_refusals,
+    )
+
+
+def _formation_window_notices(
+    formed: CompilationFormation,
+    temperatures: Sequence[Decimal],
+    quantity: Quantity,
+    origin: str,
+) -> tuple[Notice, ...]:
+    if not formed.reaction.is_value:
+        return ()
+    from simulator.battery.generators.janaf import _near_reference_transition_reason
+
+    notices: list[Notice] = []
+    if formed.stated_default:
+        reason = (
+            "element_reference_schedule=stated_default_janaf; "
+            f"pressure_basis={formed.pressure_basis}"
+        )
+        if formed.pressure_shift_refusals:
+            reason += "; " + "; ".join(formed.pressure_shift_refusals)
+        notices.append(
+            Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(quantity,),
+                reason=reason,
+                origin=origin,
+            )
+        )
+    near = _near_reference_transition_reason(temperatures, formed.transitions_K)
+    if near is not None:
+        notices.append(
+            Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(quantity,),
+                reason=near,
+                origin=origin,
+            )
+        )
+    return tuple(notices)
+
+
+# A printed series keeps the observation id it had before a reference
+# schedule was attached. The series cell resolves a reference that changes
+# with temperature; a new formation-ref id would break store joins.
+_REFERENCE_CHANGES_INSIDE_SERIES = (
+    "element reference reaction changes inside this series"
+)
+
+
+def compilation_formation_windows(
+    *,
+    source_id: str,
+    formula: str,
+    product: Species,
+    quantity: Quantity,
+    value: Value,
+    temperature_K: Decimal | None,
+    origin: str,
+) -> tuple[CompilationFormationWindow, ...] | None:
+    """One window for a printed formation series, reusing its Value.
+
+    Unknown reactions share one key, so a reason that names an exact
+    transition does not split the series. When the reaction itself changes
+    with temperature, the window reaction is unknown and names
+    ``_REFERENCE_CHANGES_INSIDE_SERIES``. The series cell resolves that
+    temperature. The returned value is the caller's Value, not a new one.
+    """
+
+    if (
+        source_id not in _COMPILATION_FORMATION_SOURCES
+        or quantity not in _COMPILATION_FORMATION_QUANTITIES
+    ):
+        return None
+    if value.kind is ValueKind.SERIES and value.series:
+        points = list(value.series)
+    elif (
+        value.kind is ValueKind.POINT
+        and value.point is not None
+        and temperature_K is not None
+    ):
+        points = [(temperature_K, value.point)]
+    else:
+        return None
+    groups: list[tuple[object, CompilationFormation]] = []
+    for temperature, _amount in points:
+        formed = compilation_formation_at_temperature(
+            source_id, formula, product, temperature
+        )
+        if formed is None:
+            return None
+        if formed.reaction.is_value and formed.reaction.value is not None:
+            key: object = tuple(
+                (term.species, term.coefficient) for term in formed.reaction.value.terms
+            )
+        else:
+            key = ("unknown",)
+        if not groups or groups[-1][0] != key:
+            groups.append((key, formed))
+    reason = compilation_formation_basis_reason(source_id)
+    per = _cited_state(PerBasis.MOL_SPECIES, reason)
+    pressure_state = _cited_state(_compilation_cited_pressure_Pa(source_id), reason)
+    temperatures = tuple(point[0] for point in points)
+    if len(groups) == 1:
+        formed = groups[0][1]
+        reaction = formed.reaction
+        elements = formed.formation_elements
+        notices = _formation_window_notices(formed, temperatures, quantity, origin)
+        relation = formed.note
+        if formed.stated_default:
+            relation = (
+                "element_reference_schedule=stated_default_janaf; "
+                f"pressure_basis={formed.pressure_basis}"
+            )
+            if formed.pressure_shift_refusals:
+                relation += "; " + "; ".join(formed.pressure_shift_refusals)
+            relation += f"; {formed.note}"
+    else:
+        reaction = State.unknown(_REFERENCE_CHANGES_INSIDE_SERIES)
+        elements = State.unknown(_REFERENCE_CHANGES_INSIDE_SERIES)
+        notices = ()
+        relation = _REFERENCE_CHANGES_INSIDE_SERIES
+    return (
+        CompilationFormationWindow(
+            value=value,
+            reaction=reaction,
+            formation_elements=elements,
+            notices=notices,
+            id_suffix="",
+            per=per,
+            standard_pressure_Pa=pressure_state,
+            relation_note=relation,
+        ),
+    )
 
 
 def _basis_temperatures(
@@ -24608,6 +25819,15 @@ def _b677_gas_basis(
     species_name = _gas_catalog_name(formula, phase)
     if species_name is None or not temperatures_K:
         return {}
+    if quantity is Quantity.S:
+        pressure = _printed_gas_entropy_pressure(
+            "pankratz-1984-usbm-b677", phase, quantity
+        )
+        assert pressure is not None
+        return {
+            "per": _cited_state(PerBasis.MOL_SPECIES, _B677_GAS_BASIS_REASON),
+            "standard_pressure_Pa": pressure,
+        }
     from simulator.battery.compilation_tier import vaporock_gas_has_one_coefficient_row
 
     if not vaporock_gas_has_one_coefficient_row(species_name, temperatures_K):
@@ -24634,41 +25854,45 @@ def _b592_gas_basis(
     species_name = _gas_catalog_name(formula, phase)
     if species_name is None or not temperatures_K:
         return {}
+    if quantity is Quantity.S:
+        pressure = _printed_gas_entropy_pressure(
+            "kelley-king-1961-usbm-b592", phase, quantity
+        )
+        assert pressure is not None
+        return {
+            "per": _cited_state(PerBasis.MOL_SPECIES, _B592_ENTROPY_BASIS_REASON),
+            "standard_pressure_Pa": pressure,
+        }
     from simulator.battery.compilation_tier import vaporock_gas_has_one_coefficient_row
 
     if not vaporock_gas_has_one_coefficient_row(species_name, temperatures_K):
         return {}
-    if quantity is Quantity.S:
-        return {
-            "per": _cited_state(PerBasis.MOL_SPECIES, _B592_ENTROPY_BASIS_REASON),
-            "standard_pressure_Pa": _cited_state(atm_to_pa(1), _B592_ENTROPY_BASIS_REASON),
-        }
     return {"per": _cited_state(PerBasis.MOL_SPECIES, _B592_CP_BASIS_REASON)}
 
 
 def _b2131_formation_basis(formula: str) -> dict[str, State]:
-    """ΔfG and log10 Kf per mole of an Ellingham oxide product, at 1 bar."""
+    """Formation columns are per mole of formula at the cited 1 bar."""
 
-    from simulator.battery.compilation_tier import formula_is_ellingham_oxide_product
-
-    if not formula_is_ellingham_oxide_product(formula):
-        return {}
+    del formula
+    reason = compilation_formation_basis_reason(_B2131_SOURCE_ID)
     return {
-        "per": _cited_state(PerBasis.MOL_SPECIES, _B2131_FORMATION_BASIS_REASON),
-        "standard_pressure_Pa": _cited_state(bar_to_pa(1), _B2131_FORMATION_BASIS_REASON),
+        "per": _cited_state(PerBasis.MOL_SPECIES, reason),
+        "standard_pressure_Pa": _cited_state(
+            _compilation_cited_pressure_Pa(_B2131_SOURCE_ID), reason
+        ),
     }
 
 
 def _b677_formation_basis(formula: str) -> dict[str, State]:
-    """Mol-species at 1 atm for an Ellingham oxide product. No invented reaction."""
+    """Formation columns are per mole of formula at the cited 1 atm."""
 
-    from simulator.battery.compilation_tier import formula_is_ellingham_oxide_product
-
-    if not formula_is_ellingham_oxide_product(formula):
-        return {}
+    del formula
+    reason = compilation_formation_basis_reason(B677_SOURCE_ID)
     return {
-        "per": _cited_state(PerBasis.MOL_SPECIES, _B677_FORMATION_BASIS_REASON),
-        "standard_pressure_Pa": _cited_state(atm_to_pa(1), _B677_FORMATION_BASIS_REASON),
+        "per": _cited_state(PerBasis.MOL_SPECIES, reason),
+        "standard_pressure_Pa": _cited_state(
+            _compilation_cited_pressure_Pa(B677_SOURCE_ID), reason
+        ),
     }
 
 
@@ -24690,14 +25914,15 @@ def compilation_source_basis(
     protocol = None if basis_protocol is None else basis_protocol.value
     if protocol == "b677" and quantity in _B677_GAS_QUANTITIES:
         return _b677_gas_basis(formula, phase, quantity, temperatures)
-    if protocol == "b677" and quantity is Quantity.DELTA_FG:
+    if protocol == "b677" and quantity in _COMPILATION_FORMATION_QUANTITIES:
         return _b677_formation_basis(formula)
     if protocol == "b592" and quantity in _B592_GAS_QUANTITIES:
         return _b592_gas_basis(formula, phase, quantity, temperatures)
-    if protocol == "b2131" and quantity in (
-        Quantity.LOG10_KF,
-        Quantity.DELTA_FG,
-    ):
+    if protocol == "b2131" and quantity is Quantity.S:
+        pressure = _printed_gas_entropy_pressure(source_id, phase, quantity)
+        if pressure is not None:
+            return {"standard_pressure_Pa": pressure}
+    if protocol == "b2131" and quantity in _COMPILATION_FORMATION_QUANTITIES:
         return _b2131_formation_basis(formula)
     return {}
 
@@ -25365,6 +26590,8 @@ class Migrator:
         quantity: Quantity | None = None,
         species_formula: str | None = None,
         source_values: Mapping[str, Any] | None = None,
+        source_observation: Mapping[str, Any] | None = None,
+        source_context: Mapping[str, Any] | None = None,
         source_provenance: Mapping[str, Any] | None = None,
         point_values: Mapping[str, Any] | None = None,
     ) -> tuple[dict[str, Any], tuple[str, ...]]:
@@ -25383,10 +26610,48 @@ class Migrator:
         """
 
         experiment = self.result.experiments.get(experiment_id)
-        if experiment is None:
-            return {}, ()
         known: dict[str, Any] = {}
         provenance: list[str] = []
+        source_row = source_observation or {}
+        source_data = source_values or {}
+        if (
+            quantity
+            in {
+                Quantity.P_PARTIAL,
+                Quantity.P_SAT,
+                Quantity.EVAPORATION_COEFFICIENT_ALPHA,
+            }
+            and species_formula is not None
+        ):
+            raw_reservoir = _pressure_payload_value(
+                source_row, source_data, "reservoir"
+            )
+            parent_formula = _pressure_parent_formula(source_row, source_data)
+            if raw_reservoir is None and _pressure_payload_value(
+                source_row, source_data, "reservoir_as_printed"
+            ) not in (None, ""):
+                raw_reservoir = {"formula": parent_formula} if parent_formula else None
+            reservoir = _pressure_reservoir_from_payload(
+                raw_reservoir,
+                parent_formula,
+                None,
+                temperature_K=_pressure_observation_temperature_K(
+                    source_row, source_data
+                ),
+                source_context=source_context,
+            )
+            if reservoir is not None:
+                known["reservoir"] = reservoir
+                if reservoir.is_value and reservoir.value is not None:
+                    provenance.append(
+                        "identity.reservoir=source condensed reservoir payload "
+                        f"{reservoir.value.formula}"
+                    )
+        if experiment is None:
+            return known, tuple(provenance)
+        existing = dict(existing)
+        if "reservoir" in known:
+            existing.setdefault("reservoir", known["reservoir"])
 
         def has_pure_component_composition(state: State[Any] | None) -> bool:
             return (
@@ -26872,6 +28137,11 @@ class Migrator:
         obs_type = obs.get("type") if isinstance(obs.get("type"), str) else None
         quantity, q_reason, declared_schema_gap = sg.map_quantity(map_quantity, source_id, raw_obs_id, values, context, obs)
         q_token = quantity.value if quantity.is_value else None
+        composition_closure_context = _feo_activity_composition_context(
+            composition_closure_context,
+            quantity=q_token,
+            formula=formula,
+        )
         identity_profile_uses_composition = _composition_axis_is_required(
             q_token,
             values.get("basis")
@@ -26994,6 +28264,9 @@ class Migrator:
             obs.get("locator"), fallback=f"extract:{source_id}:{obs_id}"
         )
         assert locator is not None
+        # The printed unit stays on the uncertainty and the point's conversion
+        # trail. Appending it to the locator note changes locator identity for
+        # every row that already compared equal.
         if q_reason:
             self.result.add_queue(
                 work.work_id,
@@ -27497,6 +28770,13 @@ class Migrator:
             AXIS_STANDARD_PRESSURE_PA, None, standard_pressure_values
         )
         p_std = p_sel.amount if p_sel.available else None
+        printed_entropy_pressure: State | None = None
+        if p_std is None:
+            printed_entropy_pressure = _printed_gas_entropy_pressure(
+                source_id, phase, q_token
+            )
+            if printed_entropy_pressure is not None:
+                p_std = printed_entropy_pressure.value
         if p_std is not None:
             measured.gibbs_reference_pressures += 1
             if p_std == PA_PER_BAR_DEC:
@@ -27828,9 +29108,9 @@ class Migrator:
         value_conversion: Derivation | None = None
         if (
             q_token in {
+                Quantity.P_PARTIAL,
                 Quantity.DENSITY,
                 Quantity.MASS_LOSS_AREAL_DENSITY,
-                Quantity.DENSITY,
                 Quantity.FUGACITY,
                 Quantity.H_MINUS_H298,
                 Quantity.EVOLVED_GAS_YIELD,
@@ -27998,7 +29278,11 @@ class Migrator:
         ):
             ident_kwargs["temperature_K"] = State.unknown(t_sel.reason)
         if p_std is not None:
-            ident_kwargs["standard_pressure_Pa"] = State.of(p_std)
+            ident_kwargs["standard_pressure_Pa"] = (
+                printed_entropy_pressure
+                if printed_entropy_pressure is not None
+                else State.of(p_std)
+            )
         if (
             q_token is Quantity.DELTA_FG
             and t_known is None
@@ -28222,6 +29506,15 @@ class Migrator:
             if method.is_value
             else (experiment.method if experiment is not None else method)
         )
+        if (
+            q_token in MELT_ACTIVITY_QUANTITIES
+            and effective_method.is_value
+            and effective_method.value is MethodToken.STATIC_EQUILIBRIUM
+        ):
+            # Preserve the existing source phase_label for static activity rows.
+            activity_phase_role = _phase_role_token(values.get("phase_label"))
+            if activity_phase_role is not None:
+                ident_kwargs["phase_role"] = State.of(activity_phase_role)
         validity_notices: list[Notice] = []
         if (
             q_token is Quantity.P_SAT
@@ -28998,12 +30291,36 @@ class Migrator:
             quantity=q_token,
             species_formula=species.formula,
             source_values=values if isinstance(values, Mapping) else None,
+            source_observation=obs,
+            source_context=source_context,
             source_provenance=(
                 obs.get("provenance")
                 if isinstance(obs.get("provenance"), Mapping)
                 else None
             ),
         )
+        source_reservoir = experiment_identity.get("reservoir")
+        if (
+            q_token
+            in {
+                Quantity.P_PARTIAL,
+                Quantity.P_SAT,
+                Quantity.EVAPORATION_COEFFICIENT_ALPHA,
+            }
+            and isinstance(source_reservoir, State)
+            and source_reservoir.is_value
+            and (
+                "reservoir" not in ident_kwargs
+                or (
+                    isinstance(ident_kwargs["reservoir"], State)
+                    and ident_kwargs["reservoir"].is_unknown
+                )
+            )
+        ):
+            # The profile merge below may omit axes that the profile does not
+            # compare. A printed condensed reservoir is still part of this
+            # observation's identity and must reach the validator and scorer.
+            ident_kwargs["reservoir"] = source_reservoir
         pressure_for_oxygen = ident_kwargs.get("total_pressure_Pa")
         existing_pressure = pressure_for_oxygen
         pressure_can_fill = existing_pressure is None or (
@@ -29272,6 +30589,63 @@ class Migrator:
                 mixture_binding,
                 context.get("phase_analysis_parent_ids"),
             )
+        activity_mass_map = (
+            isinstance(composition_closure_context, Mapping)
+            and composition_closure_context.get(
+                _ACTIVITY_COMPOSITION_MASS_MAP
+            )
+            is True
+        )
+        current_point_composition = (point_conditions or {}).get("composition")
+        current_point_value = (
+            current_point_composition.state.value
+            if isinstance(current_point_composition, Located)
+            and current_point_composition.state.is_value
+            else None
+        )
+        current_point_is_mole_map = (
+            isinstance(current_point_value, Composition)
+            and current_point_value.amount_basis
+            in {AmountBasis.MOLE_FRACTION, AmountBasis.MOL_INVENTORY}
+        )
+        if (
+            activity_mass_map
+            and q_token in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+            and row_oxide_map
+            and not composition_role_refusal
+            and composition_role_error is None
+            and not current_point_is_mole_map
+        ):
+            closure_result = _wt_percent_conversion_or_refusal(
+                row_oxide_map,
+                closure_context=composition_closure_context,
+                declared_component_map=_named_printed_composition_map(
+                    composition_closure_context
+                ),
+            )
+            converted_point_state = _wt_percent_conversion_state(
+                row_oxide_map,
+                closure_context=composition_closure_context,
+                declared_component_map=_named_printed_composition_map(
+                    composition_closure_context
+                ),
+                closure_result=closure_result,
+            )
+            if converted_point_state.is_value:
+                converted_point_locator = projected_oxide_locator or locator
+                point_conditions = {
+                    **(point_conditions or {}),
+                    "composition": Located(
+                        converted_point_state,
+                        locator=converted_point_locator,
+                        inference=_mass_percent_composition_derivation(
+                            row_oxide_map,
+                            converted_point_locator,
+                            closure_result=closure_result,
+                            admitted=True,
+                        ),
+                    ),
+                }
         _finalize_input_provenance(
             ident_kwargs,
             quantity=q_token if isinstance(q_token, Quantity) else None,
@@ -29993,6 +31367,9 @@ class Migrator:
         observation_notices.extend(
             _notice_from_plain(notice) for notice in (obs.get("notices") or ())
         )
+        observation_notices.extend(
+            _source_value_flag_notices(values, quantity=q_token, origin=obs_id)
+        )
         if ambient_pressure_notice is not None:
             observation_notices.append(ambient_pressure_notice)
         if obs.get("standard_pressure") == "not_printed":
@@ -30058,6 +31435,22 @@ class Migrator:
         )
         if renormalization_notice is not None:
             observation_notices.append(renormalization_notice)
+        unclosed_notice = _unclosed_mass_percent_notice(
+            point_conditions,
+            quantity=q_token,
+            origin=obs_id,
+        )
+        if unclosed_notice is not None:
+            observation_notices.append(unclosed_notice)
+        if value_sel is not None and value_sel.available:
+            observation_notices.extend(
+                _feo_activity_omitted_volatile_notices(
+                    composition_closure_context,
+                    quantity=q_token,
+                    formula=formula,
+                    origin=obs_id,
+                )
+            )
         projection_notice = _composition_projection_notice(
             (point_conditions or {}).get("composition"),
             quantity=(q_token if isinstance(q_token, Quantity) else None),
@@ -30207,6 +31600,13 @@ class Migrator:
                 obs=obs if isinstance(obs, Mapping) else None,
                 species=identity.species,
             )
+        phase_default_notice = _reservoir_phase_default_notice(
+            ident_kwargs.get("reservoir"),
+            q_token if isinstance(q_token, Quantity) else None,
+            obs_id,
+        )
+        if phase_default_notice is not None:
+            observation_notices.append(phase_default_notice)
         observation = Observation(
             observation_id=obs_id,
             experiment_id=experiment_id,
@@ -30646,6 +32046,26 @@ class Migrator:
                 # row is the sample bulk and owns closure and identity.
                 point_composition_context = parent_values
                 point_declared_component_map = parent_printed_map
+            point_composition_context = _feo_activity_composition_context(
+                point_composition_context,
+                quantity=q_for_species,
+                formula=species.formula,
+            )
+            activity_basis_unknown = (
+                isinstance(point_composition_context, Mapping)
+                and point_composition_context.get(
+                    _ACTIVITY_COMPOSITION_UNKNOWN_BASIS_MAP
+                )
+                is True
+            )
+            if activity_basis_unknown:
+                basis_reason = (
+                    "composition basis is not stated (wt% vs mol% unknown)"
+                )
+                point_composition_refusal.append(basis_reason)
+                point_composition_refusal_classifications.append(
+                    _CompositionRefusal(basis_reason)
+                )
             sample = raw_item.get("sample") or raw_item.get("id")
             sample_label = _sample_label_formula_candidate(
                 parent_formula=species.formula,
@@ -30670,7 +32090,7 @@ class Migrator:
                 )
             ):
                 point_composition_axis_required = True
-            if not point_composition_axis_required:
+            if not point_composition_axis_required or activity_basis_unknown:
                 point_oxide_map = None
             elif row_bound_redox_composition:
                 point_oxide_map = _oxide_map_from_mapping(
@@ -30711,7 +32131,7 @@ class Migrator:
                         else None
                     ),
                     declared_map=point_map_declared,
-                    closure_context=raw_item,
+                    closure_context=point_composition_context,
                     preserve_printed_map_on_refusal=True,
                 )
             if q_for_species is Quantity.MASS_LOSS_FRACTION:
@@ -31101,7 +32521,7 @@ class Migrator:
         if q_token_point is Quantity.P_PARTIAL and point_oxide_map:
             ident_kwargs["composition"] = _wt_percent_conversion_state(
                 point_oxide_map,
-                closure_context=raw_item,
+                closure_context=point_composition_context,
                 declared_component_map=_named_printed_composition_map(raw_item),
             )
         elif (
@@ -31120,7 +32540,7 @@ class Migrator:
             # example Guo Table 5's printed mole fractions) authoritative.
             ident_kwargs["composition"] = _wt_percent_conversion_state(
                 point_oxide_map,
-                closure_context=raw_item,
+                closure_context=point_composition_context,
                 declared_component_map=_named_printed_composition_map(raw_item),
             )
         elif (
@@ -31133,7 +32553,7 @@ class Migrator:
             # identity target when no parent identity composition is available.
             ident_kwargs["composition"] = _wt_percent_conversion_state(
                 point_oxide_map,
-                closure_context=raw_item,
+                closure_context=point_composition_context,
                 declared_component_map=_named_printed_composition_map(raw_item),
             )
         elif (
@@ -32142,7 +33562,18 @@ class Migrator:
                 ),
             }
         elif (
-            source_id == "liu-2023-chromium-oxide-activity"
+            (
+                source_id == "liu-2023-chromium-oxide-activity"
+                or (
+                    isinstance(point_composition_context, Mapping)
+                    and point_composition_context.get(
+                        _ACTIVITY_COMPOSITION_MASS_MAP
+                    )
+                    is True
+                )
+            )
+            and q_token_point
+            in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
             and point_oxide_map
             and identity.composition is not None
             and identity.composition.is_value
@@ -32293,6 +33724,12 @@ class Migrator:
             if oxygen_applied and refreshed_oxygen.state.is_value:
                 identity = replace(identity, fO2_Pa=refreshed_oxygen.state)
         child_notices = list(notices)
+        if isinstance(raw_item, Mapping):
+            child_notices.extend(
+                _source_value_flag_notices(
+                    raw_item, quantity=q_token_point, origin=point_id
+                )
+            )
         if gas_volume_bases and isinstance(q_token_point, Quantity):
             child_notices.append(
                 Notice(
@@ -32367,6 +33804,28 @@ class Migrator:
         )
         if renormalization_notice is not None:
             child_notices.append(renormalization_notice)
+        unclosed_notice = _unclosed_mass_percent_notice(
+            notice_point_conditions,
+            quantity=q_token_point,
+            origin=point_id,
+        )
+        if unclosed_notice is not None:
+            child_notices.append(unclosed_notice)
+        if value_sel is not None and value_sel.available:
+            child_notices.extend(
+                _feo_activity_omitted_volatile_notices(
+                    raw_item,
+                    point_composition_context,
+                    parent_values,
+                    quantity=q_token_point,
+                    formula=(
+                        identity.species.formula
+                        if identity.species is not None
+                        else None
+                    ),
+                    origin=point_id,
+                )
+            )
         projection_notice = _composition_projection_notice(
             notice_composition_located,
             quantity=(
@@ -32484,6 +33943,13 @@ class Migrator:
                 from_fallback=oxygen_decision_fallback,
             )
         )
+        phase_default_notice = _reservoir_phase_default_notice(
+            identity.reservoir,
+            q_token_point if isinstance(q_token_point, Quantity) else None,
+            point_id,
+        )
+        if phase_default_notice is not None:
+            child_notices.append(phase_default_notice)
         observation = Observation(
             observation_id=point_id,
             experiment_id=experiment_id,
@@ -32617,6 +34083,7 @@ class Migrator:
         derivation: Derivation | None = None,
         per: PerBasis | State[PerBasis] | None = None,
         reaction: Reaction | State[Reaction] | None = None,
+        formation_elements: State[tuple[tuple[str, Species], ...]] | None = None,
         notices: tuple[Notice, ...] = (),
         value_reason: str | None = None,
     ) -> Observation:
@@ -32639,6 +34106,8 @@ class Migrator:
             ident_kwargs["reaction"] = (
                 reaction if isinstance(reaction, State) else State.of(reaction)
             )
+        if formation_elements is not None:
+            ident_kwargs["formation_elements"] = formation_elements
         q_for_comp = (
             quantity
             if isinstance(quantity, Quantity)
@@ -33595,7 +35064,7 @@ class Migrator:
                 self._lift_janaf_from_generator(work, source_id, rel, count, doc)
                 return
         if _is_usgs_b1544_record(path, doc):
-            self._lift_b1544_from_generator(work, source_id, rel, count, doc)
+            self._lift_b1544_from_generator(work, rel, count, doc)
             return
         if _is_usgs_b1452_record(path, doc):
             self._lift_b1452_from_generator(work, source_id, rel, count, doc)
@@ -33721,44 +35190,94 @@ class Migrator:
                 else:
                     enthalpy_subtype = None
                     enthalpy_per = None
-                self._generic_obs(
-                    work=work,
+                product = make_species(formula, phase)
+                origin = f"{source_id}:{record_id}:{suffix}"
+                formation_windows = compilation_formation_windows(
                     source_id=source_id,
-                    source_key=rel,
-                    observation_id=f"{source_id}:{record_id}:{suffix}",
-                    locator=locator,
-                    quantity=State.of(series.quantity),
-                    species=make_species(formula, phase),
+                    formula=formula,
+                    product=product,
+                    quantity=series.quantity,
                     value=series.value,
-                    evidence=evidence,
-                    temperature_K=series.temperature_K,
-                    standard_pressure_Pa=basis.get("standard_pressure_Pa", p_std),
-                    per=basis.get(
+                    temperature_K=None,
+                    origin=origin,
+                )
+                if not formation_windows:
+                    formation_windows = (None,)
+                for window_index, window in enumerate(formation_windows):
+                    window_suffix = suffix
+                    window_locator = locator
+                    window_value = series.value
+                    window_reaction = None
+                    window_elements = None
+                    window_notices: tuple[Notice, ...] = ()
+                    window_pressure = basis.get("standard_pressure_Pa", p_std)
+                    window_per = basis.get(
                         "per",
                         enthalpy_per
                         if enthalpy_per is not None
                         else molar_series_per.get(series.quantity),
-                    ),
-                    subtype=basis.get("subtype", enthalpy_subtype),
-                    method=State.of(MethodToken.TABULATION),
-                    derivation=_compilation_conversion_derivation(
-                        series.unit_trail,
-                        None,
-                        locator,
-                        read_from,
-                    ),
-                    notices=(
-                        Notice(
-                            kind=NoticeKind.DERIVATION_USES_COMPILATION,
-                            affected_quantities=(series.quantity,),
-                            reason=series_notice_reason,
-                            origin=f"{source_id}:{record_id}:{suffix}",
-                            source=rel,
-                        ),
                     )
-                    if index == 0 and series_notice_reason is not None
-                    else (),
-                )
+                    if window is not None:
+                        if window.id_suffix:
+                            window_suffix = f"{suffix}:{window.id_suffix}"
+                        window_value = window.value
+                        window_reaction = window.reaction
+                        window_elements = window.formation_elements
+                        window_notices = window.notices
+                        if "standard_pressure_Pa" not in basis:
+                            window_pressure = window.standard_pressure_Pa
+                        if "per" not in basis and enthalpy_per is None:
+                            window_per = window.per
+                        if window.relation_note:
+                            note = locator.note
+                            window_locator = replace(
+                                locator,
+                                note=(
+                                    window.relation_note
+                                    if not note
+                                    else f"{note}; {window.relation_note}"
+                                ),
+                            )
+                    census_notice = (
+                        (
+                            Notice(
+                                kind=NoticeKind.DERIVATION_USES_COMPILATION,
+                                affected_quantities=(series.quantity,),
+                                reason=series_notice_reason,
+                                origin=origin,
+                                source=rel,
+                            ),
+                        )
+                        if index == 0
+                        and window_index == 0
+                        and series_notice_reason is not None
+                        else ()
+                    )
+                    self._generic_obs(
+                        work=work,
+                        source_id=source_id,
+                        source_key=rel,
+                        observation_id=f"{source_id}:{record_id}:{window_suffix}",
+                        locator=window_locator,
+                        quantity=State.of(series.quantity),
+                        species=product,
+                        value=window_value,
+                        evidence=evidence,
+                        temperature_K=series.temperature_K,
+                        standard_pressure_Pa=window_pressure,
+                        per=window_per,
+                        subtype=basis.get("subtype", enthalpy_subtype),
+                        method=State.of(MethodToken.TABULATION),
+                        derivation=_compilation_conversion_derivation(
+                            series.unit_trail,
+                            None,
+                            locator,
+                            read_from,
+                        ),
+                        reaction=window_reaction,
+                        formation_elements=window_elements,
+                        notices=census_notice + window_notices,
+                    )
             for column, numeric_count in _printed_column_counts(doc).items():
                 if (
                     numeric_count
@@ -33837,26 +35356,73 @@ class Migrator:
                             upper_K=window.upper_K,
                         )
                     )
-                self._generic_obs(
-                    work=work,
-                    source_id=source_id,
-                    source_key=rel,
-                    observation_id=window_id,
-                    locator=locator,
-                    quantity=State.of(Quantity.DELTA_FG),
-                    species=make_species(formula, window_phase),
-                    value=window_value,
-                    evidence=evidence,
-                    temperature_K=window_temperature,
-                    standard_pressure_Pa=p_std,
-                    method=State.of(MethodToken.TABULATION),
-                    derivation=_compilation_conversion_derivation(
-                        window.unit_trail,
-                        None,
-                        locator,
-                        choose_read_from(work, locator),
-                    ),
+                product = make_species(formula, window_phase)
+                point_temperature = (
+                    window.points[0][0] if unbound_single_point else None
                 )
+                reaction_windows = compilation_formation_windows(
+                    source_id=source_id,
+                    formula=formula,
+                    product=product,
+                    quantity=Quantity.DELTA_FG,
+                    value=window_value,
+                    temperature_K=point_temperature,
+                    origin=window_id,
+                )
+                if not reaction_windows:
+                    reaction_windows = (None,)
+                for reaction_window in reaction_windows:
+                    reaction_id = window_id
+                    reaction_locator = locator
+                    reaction_value = window_value
+                    reaction = None
+                    elements = None
+                    reaction_notices: tuple[Notice, ...] = ()
+                    reaction_pressure = p_std
+                    reaction_per = None
+                    if reaction_window is not None:
+                        if reaction_window.id_suffix:
+                            reaction_id = f"{window_id}:{reaction_window.id_suffix}"
+                        reaction_value = reaction_window.value
+                        reaction = reaction_window.reaction
+                        elements = reaction_window.formation_elements
+                        reaction_notices = reaction_window.notices
+                        reaction_pressure = reaction_window.standard_pressure_Pa
+                        reaction_per = reaction_window.per
+                        if reaction_window.relation_note:
+                            note = locator.note
+                            reaction_locator = replace(
+                                locator,
+                                note=(
+                                    reaction_window.relation_note
+                                    if not note
+                                    else f"{note}; {reaction_window.relation_note}"
+                                ),
+                            )
+                    self._generic_obs(
+                        work=work,
+                        source_id=source_id,
+                        source_key=rel,
+                        observation_id=reaction_id,
+                        locator=reaction_locator,
+                        quantity=State.of(Quantity.DELTA_FG),
+                        species=product,
+                        value=reaction_value,
+                        evidence=evidence,
+                        temperature_K=window_temperature,
+                        standard_pressure_Pa=reaction_pressure,
+                        per=reaction_per,
+                        method=State.of(MethodToken.TABULATION),
+                        derivation=_compilation_conversion_derivation(
+                            window.unit_trail,
+                            None,
+                            locator,
+                            choose_read_from(work, locator),
+                        ),
+                        reaction=reaction,
+                        formation_elements=elements,
+                        notices=reaction_notices,
+                    )
             return
         if series_items:
             sel = select_declared_source(
@@ -33900,36 +35466,86 @@ class Migrator:
                 value=value,
                 temperature_K=t if isinstance(t, State) else None,
             )
-        self._generic_obs(
-            work=work,
-            source_id=source_id,
-            source_key=rel,
-            observation_id=f"{source_id}:{record_id}",
-            locator=locator,
-            quantity=quantity,
-            species=make_species(formula, phase),
-            value=value,
-            evidence=evidence,
-            temperature_K=t,
-            standard_pressure_Pa=basis.get("standard_pressure_Pa", p_std),
-            per=basis.get(
+        product = make_species(formula, phase)
+        point_temperature = t.value if isinstance(t, State) and t.is_value else None
+        formation_windows = (
+            compilation_formation_windows(
+                source_id=source_id,
+                formula=formula,
+                product=product,
+                quantity=quantity_value,
+                value=value,
+                temperature_K=point_temperature,
+                origin=f"{source_id}:{record_id}",
+            )
+            if quantity_value is not None
+            else None
+        )
+        if not formation_windows:
+            formation_windows = (None,)
+        for window in formation_windows:
+            observation_id = f"{source_id}:{record_id}"
+            window_locator = locator
+            window_value = value
+            window_reaction = None
+            window_elements = None
+            window_notices: tuple[Notice, ...] = ()
+            window_pressure = basis.get("standard_pressure_Pa", p_std)
+            window_per = basis.get(
                 "per",
                 molar_series_per.get(quantity.value) if quantity.is_value else None,
-            ),
-            subtype=basis.get("subtype"),
-            method=State.of(MethodToken.TABULATION),
-            derivation=_compilation_conversion_derivation(
-                sel.unit_trail,
-                original_value,
-                locator,
-                read_from,
-            ),
-            value_reason=(
-                "mapped compilation series retained; table-level scalar value is not selected"
-                if series_summary and value.kind is ValueKind.UNAVAILABLE
-                else None
-            ),
-        )
+            )
+            if window is not None:
+                if window.id_suffix:
+                    observation_id = f"{observation_id}:{window.id_suffix}"
+                window_value = window.value
+                window_reaction = window.reaction
+                window_elements = window.formation_elements
+                window_notices = window.notices
+                if "standard_pressure_Pa" not in basis:
+                    window_pressure = window.standard_pressure_Pa
+                if "per" not in basis:
+                    window_per = window.per
+                if window.relation_note:
+                    note = locator.note
+                    window_locator = replace(
+                        locator,
+                        note=(
+                            window.relation_note
+                            if not note
+                            else f"{note}; {window.relation_note}"
+                        ),
+                    )
+            self._generic_obs(
+                work=work,
+                source_id=source_id,
+                source_key=rel,
+                observation_id=observation_id,
+                locator=window_locator,
+                quantity=quantity,
+                species=product,
+                value=window_value,
+                evidence=evidence,
+                temperature_K=t,
+                standard_pressure_Pa=window_pressure,
+                per=window_per,
+                subtype=basis.get("subtype"),
+                method=State.of(MethodToken.TABULATION),
+                derivation=_compilation_conversion_derivation(
+                    sel.unit_trail,
+                    original_value,
+                    locator,
+                    read_from,
+                ),
+                reaction=window_reaction,
+                formation_elements=window_elements,
+                notices=window_notices,
+                value_reason=(
+                    "mapped compilation series retained; table-level scalar value is not selected"
+                    if series_summary and value.kind is ValueKind.UNAVAILABLE
+                    else None
+                ),
+            )
 
     def _lift_janaf_from_generator(
         self,
@@ -34018,7 +35634,6 @@ class Migrator:
     def _lift_b1544_from_generator(
         self,
         work: Work,
-        source_id: str,
         rel: str,
         count: SourceCount,
         doc: Mapping[str, Any],
@@ -35010,6 +36625,21 @@ def migration_queue_document(
     }
 
 
+def _observation_store_document(
+    sources: Iterable[str], observations: Iterable[Observation]
+) -> dict[str, object]:
+    return {
+        "schema_version": "battery_observations.v2.1",
+        "sources": sorted(set(sources)),
+        "observations": [
+            to_plain(observation)
+            for observation in sorted(
+                observations, key=lambda item: item.observation_id
+            )
+        ],
+    }
+
+
 def write_outputs(result: MigrationResult, root: Path | None = None) -> None:
     root = root or REPO_ROOT
     if result.queue_work_counts is None:
@@ -35141,13 +36771,7 @@ def write_outputs(result: MigrationResult, root: Path | None = None) -> None:
             ):
                 child.rmdir()
     for _, (dest, observations, sources) in sorted(family_groups.items()):
-        payload = {
-            "schema_version": "battery_observations.v2.1",
-            "sources": sorted(set(sources)),
-            "observations": [
-                to_plain(o) for o in sorted(observations, key=lambda x: x.observation_id)
-            ],
-        }
+        payload = _observation_store_document(sources, observations)
         dump_yaml(payload, dest)
 
     # A zero-observation extract is absent from family_groups. Its previous
