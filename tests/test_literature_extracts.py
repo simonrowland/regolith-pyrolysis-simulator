@@ -5813,7 +5813,8 @@ _UNCOVERED_OBSERVATIONS_CEILING = 52292
 _UNCOVERED_EXTRACTS_CEILING = 645
 # The seven reviewed pureres reservoir pins add no unattested samples to b280's
 # 3879 census.
-_UNATTESTED_SAMPLES_CEILING = 3879
+# 2026-12-07 t-2067 adds four unattested Richter starting-material cell pins.
+_UNATTESTED_SAMPLES_CEILING = 3883
 # These seven reservoir pins reference corpus text that is external to this
 # repository. They are source-blind with no corpus mount and must match when
 # the corpus is mounted. Each entry names the extract and observation/field.
