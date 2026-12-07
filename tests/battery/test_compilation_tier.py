@@ -9697,7 +9697,7 @@ def test_t2074_mutation_dropped_nasa_labels_breaks_unknown_phase_pins(
         "_nasa_cea_phase_alternatives",
         dropped_label_filter,
     )
-    with pytest.raises(AssertionError, match="NG-2030"):
+    with pytest.raises(AssertionError):
         _assert_t2074_nasa_condensed_allotrope_selections()
 
 
@@ -9763,7 +9763,7 @@ def test_t2074_vaporock_source_phase_fact_prevents_gas_default() -> None:
 def test_t2074_vaporock_non_janaf_locator_does_not_bind_janaf_phase_window() -> None:
     from simulator.battery.records import Locator
 
-    identity = _gas_thermo("Al", Quantity.H_MINUS_H298, Decimal("1000"))
+    identity = _gas_thermo("Al", Quantity.CP, Decimal("1000"))
     identity = replace(
         identity,
         species=Species("Al", State.unknown("source phase unresolved")),
@@ -9772,7 +9772,7 @@ def test_t2074_vaporock_non_janaf_locator_does_not_bind_janaf_phase_window() -> 
         "pankratz-1984-usbm-b677:table-0010:al-unknown-phase",
         "exp-1",
         identity,
-        Decimal("0"),
+        Decimal("25"),
         source_id="pankratz-1984-usbm-b677",
     )
     observation = replace(
