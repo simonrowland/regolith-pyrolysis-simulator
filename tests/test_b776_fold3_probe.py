@@ -104,6 +104,18 @@ def test_b776_fold3_diagnostic_probe(tmp_path):
                 "hour": int(sim.melt.hour),
                 "campaign_hour": int(sim.melt.campaign_hour),
                 "temperature_C": float(sim.melt.temperature_C),
+                "pressure_mbar": float(sim.melt.p_total_mbar),
+                "fO2_log": float(sim._current_melt_redox_fO2_log()),
+                "cleaned_melt_mol": dict(
+                    sim.atom_ledger.mol_by_account("process.cleaned_melt")
+                ),
+                "shared_curve_cache_size": len(
+                    getattr(sim, "_freeze_gate_shared_curve_cache", {}) or {}
+                ),
+                "local_curve_memo_size": len(
+                    getattr(sim, "_freeze_gate_liquid_fraction_curve_memo", {})
+                    or {}
+                ),
                 "FeO_mol": mol(sim, "process.cleaned_melt", "FeO"),
                 "Fe2O3_mol": mol(sim, "process.cleaned_melt", "Fe2O3"),
                 "Fe0_mol": mol(sim, "process.metal_phase", "Fe"),
@@ -171,6 +183,32 @@ def test_b776_fold3_diagnostic_probe(tmp_path):
         )
         sim = state["session"].simulator
         offgas = sim.atom_ledger.project_account_kg("terminal.offgas")
+        from simulator.accounting.formulas import resolve_species_formula
+
+        cr_formula = resolve_species_formula("Cr", sim.species_formula_registry)
+        cr_molar_mass = cr_formula.molar_mass_kg_per_mol()
+        cr_species_kg_by_account = {}
+        cr_equiv_kg_by_account = {}
+        for account, species_kg in sim.atom_ledger.kg_by_account().items():
+            cr_species = {
+                species: float(kg)
+                for species, kg in species_kg.items()
+                if "Cr" in str(species) and float(kg) != 0.0
+            }
+            if not cr_species:
+                continue
+            cr_species_kg_by_account[str(account)] = cr_species
+            cr_equiv_kg_by_account[str(account)] = sum(
+                float(kg)
+                * resolve_species_formula(
+                    str(species), sim.species_formula_registry
+                ).atom_moles(1.0).get("Cr", 0.0)
+                * cr_molar_mass
+                / resolve_species_formula(
+                    str(species), sim.species_formula_registry
+                ).molar_mass_kg_per_mol()
+                for species, kg in cr_species.items()
+            )
         report["headless_web"] = {
             "sid": sid,
             "terminal_offgas_kg": {
@@ -185,6 +223,9 @@ def test_b776_fold3_diagnostic_probe(tmp_path):
                 completion["terminal_rump_by_species"].get("Cr2O3", 0.0)
                 or 0.0
             ) - serial_green_rump_kg,
+            "Cr_species_kg_by_account": cr_species_kg_by_account,
+            "Cr_equiv_kg_by_account": cr_equiv_kg_by_account,
+            "total_Cr_equiv_kg": sum(cr_equiv_kg_by_account.values()),
         }
     except Exception as exc:  # Preserve partial probe data in the failure log.
         report["headless_web"] = {"error": f"{type(exc).__name__}: {exc}"}
