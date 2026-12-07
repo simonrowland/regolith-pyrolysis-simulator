@@ -3555,7 +3555,6 @@ def _pure_phase_rows(engine: Engine) -> tuple[tuple[str, str, str | None], ...] 
 def _source_phase_window(
     identity: Identity,
     *,
-    origin: str,
     source_table_id: str | None,
     temperature_K: Decimal | None,
 ) -> tuple[Phase, str] | None:
@@ -3588,13 +3587,6 @@ def _source_phase_window(
                     f"source_reason={reason}"
                 )
     table_id = source_table_id
-    if table_id is None:
-        match = (
-            re.search(r"(?:^|:)([A-Z][a-z]?-[0-9]{3})(?=:|$)", origin)
-            if origin.startswith("nist-janaf-4th:")
-            else None
-        )
-        table_id = None if match is None else match.group(1)
     if table_id is None:
         return None
     try:
@@ -3643,7 +3635,6 @@ def _resolve_symbol(
     if phase is None:
         source_window = _source_phase_window(
             identity,
-            origin=origin,
             source_table_id=source_table_id,
             temperature_K=temperature_K,
         )
@@ -3750,7 +3741,9 @@ def _resolve_symbol(
                     "dT≈dG/|S°_runner_up-S°_selected|="
                     f"{format(crossover_distance, 'f')} K"
                 )
-            if len(tied) > 1:
+            if len(tied) > 1 and all(
+                item.lower_temperature_K is not None for item in tied
+            ):
                 basis += "; exact G° tie: source phase window, else lower-temperature phase"
             return _ThermoPhaseResolution(
                 chosen.phase,
@@ -5085,7 +5078,10 @@ def _vaporock_gas_attempt(
         identity,
         origin=origin,
         source_table_id=(
-            None if observation.locator is None else observation.locator.table
+            observation.locator.table
+            if observation.locator is not None
+            and source_rule_enabled(observation.source_id, "janaf_phase_table_id")
+            else None
         ),
         temperature_K=temperature_K,
     )

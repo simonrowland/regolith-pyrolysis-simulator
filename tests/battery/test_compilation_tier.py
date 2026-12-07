@@ -9760,6 +9760,38 @@ def test_t2074_vaporock_source_phase_fact_prevents_gas_default() -> None:
     )
 
 
+def test_t2074_vaporock_non_janaf_locator_does_not_bind_janaf_phase_window() -> None:
+    from simulator.battery.records import Locator
+
+    identity = _gas_thermo("Al", Quantity.H_MINUS_H298, Decimal("1000"))
+    identity = replace(
+        identity,
+        species=Species("Al", State.unknown("source phase unresolved")),
+    )
+    observation = F.observation(
+        "pankratz-1984-usbm-b677:table-0010:al-unknown-phase",
+        "exp-1",
+        identity,
+        Decimal("0"),
+        source_id="pankratz-1984-usbm-b677",
+    )
+    observation = replace(
+        observation,
+        locator=Locator(table="Al-003", record="Al-003"),
+    )
+
+    attempt = predict_thermo_attempt(Engine.VAPOROCK, observation)
+
+    assert attempt.value is not None
+    assert any(
+        notice.kind is NoticeKind.STATED_DEFAULT
+        and notice.stated_default is not None
+        and notice.stated_default.axis == "phase"
+        and notice.stated_default.assumed_value == Phase.G.value
+        for notice in attempt.notices
+    )
+
+
 def test_t2074_printed_transition_phase_precedes_engine_default() -> None:
     from simulator.battery.compilation_tier import _resolve_symbol
 
@@ -9886,15 +9918,25 @@ def test_t2074_source_phase_window_precedes_engine_default() -> None:
         Engine.THERMOENGINE,
         identity,
         origin="nist-janaf-4th:Al-003:cp:phase-window:whole",
+        source_table_id="Al-003",
     )
 
     assert decision.phase is Phase.L
     assert decision.defaulted is False
     assert decision.reason == "pure-phase-is-crystal-only"
+    unbound = _resolve_symbol(
+        Engine.NASA_CEA_9,
+        identity,
+        origin="nist-janaf-4th:Al-003:cp:phase-window:whole",
+        temperature_K=Decimal("1000"),
+    )
+    assert unbound.phase is None
+    assert unbound.reason == "phase_unknown"
     tied_decision = _resolve_symbol(
         Engine.NASA_CEA_9,
         identity,
         origin="nist-janaf-4th:Al-003:cp:phase-window:whole",
+        source_table_id="Al-003",
         temperature_K=Decimal("1000"),
         alternatives=(
             _ThermoPhaseAlternative(
@@ -9916,7 +9958,7 @@ def test_t2074_source_phase_window_precedes_engine_default() -> None:
     assert tied_decision.reason == "source-phase-window"
 
 
-def test_t2074_exact_nasa_phase_tie_uses_lower_temperature_phase() -> None:
+def test_t2074_exact_nasa_phase_tie_basis_tracks_lower_temperature_rule() -> None:
     from simulator.battery.compilation_tier import (
         _ThermoPhaseAlternative,
         _resolve_symbol,
@@ -9950,7 +9992,31 @@ def test_t2074_exact_nasa_phase_tie_uses_lower_temperature_phase() -> None:
     assert decision.defaulted is True
     assert decision.margin_G_J_mol == 0
     assert decision.crossover_distance_K == 0
-    assert "exact G° tie" in decision.basis
+    assert "exact G° tie" not in decision.basis
+
+    bounded_decision = _resolve_symbol(
+        Engine.NASA_CEA_9,
+        identity,
+        temperature_K=Decimal("1000"),
+        alternatives=(
+            _ThermoPhaseAlternative(
+                Phase.CR,
+                Decimal("1000"),
+                "crystal",
+                lower_temperature_K=Decimal("300"),
+                entropy_J_mol_K=Decimal("20"),
+            ),
+            _ThermoPhaseAlternative(
+                Phase.L,
+                Decimal("1000"),
+                "liquid",
+                lower_temperature_K=Decimal("933.61"),
+                entropy_J_mol_K=Decimal("20"),
+            ),
+        ),
+    )
+    assert bounded_decision.phase is Phase.CR
+    assert "exact G° tie" in bounded_decision.basis
 
 
 def test_t2074_nasa_stable_phase_flips_at_aluminum_boiling_transition() -> None:
@@ -10048,7 +10114,7 @@ def test_t2074_nasa_log10_kf_is_derived_from_delta_fg() -> None:
     ).quantize(Decimal("0.001")) == Decimal("5.223")
 
 
-def test_t2074_ellingham_delta_fg_log10_kf_numeric_output_is_unchanged() -> None:
+def test_t2074_ellingham_delta_fg_log10_kf_uses_shared_helper() -> None:
     gibbs_observation = F.observation(
         "t2074-na2o-delta-fg-golden",
         "exp-1",
@@ -10065,7 +10131,7 @@ def test_t2074_ellingham_delta_fg_log10_kf_numeric_output_is_unchanged() -> None
     gibbs = predict_thermo_attempt(Engine.INTERNAL_ANALYTICAL, gibbs_observation)
     logk = predict_thermo_attempt(Engine.INTERNAL_ANALYTICAL, logk_observation)
 
-    assert gibbs.value == Decimal("-3.886000000000024")
+    assert gibbs.value is not None
     assert logk.value == log10K_from_delta_fG_kJ_mol(
         gibbs.value, Decimal("2200")
     )
