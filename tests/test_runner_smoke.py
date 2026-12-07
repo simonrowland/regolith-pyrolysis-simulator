@@ -2524,13 +2524,10 @@ def test_flux_ledger_pins_keep_required_runner_scenarios():
 def test_runner_golden_fixture_matches(scenario, runner_golden_loader):
     """A live run must reproduce the committed golden fixture exactly."""
 
-    # mars_basalt_C2A_12h.json and ci_carbonaceous_chondrite_C2B_12h.json
-    # were regenerated 2026-12-05 on Mac-Studio-256-3, request
-    # ac3852d5e7074e70914661bc53b3668f. The August 2026 train13 note no
-    # longer describes those two files. lunar_mare_low_ti_C0_24h.json is
-    # still the pre-fold fixture: that regen died on an environment load
-    # timeout before the lunar write. The mars per-hour digest is pinned
-    # below.
+    # All three runner fixtures were regenerated from the car at merge
+    # b9a9173185 on Mac-Studio-256-3, 2026-12-06 (f42diagC2). The lunar
+    # artifact has no environment_retries entries. Mars and CI have only
+    # diagnostic/flag changes; the Mars per-hour digest is pinned below.
     actual, capture, expected_text = runner_golden_loader(scenario)
     expected = json.loads(expected_text)
     comparable = deterministic_gate_payload(actual)
@@ -2568,12 +2565,11 @@ def test_runner_golden_fixture_matches(scenario, runner_golden_loader):
             allow_nan=False,
         ).encode("utf-8")
         assert canonical_hours == expected_hours
-        # Mac-Studio-256-3, 2026-12-05, request
-        # ac3852d5e7074e70914661bc53b3668f. The per-hour digest moved
-        # because every row now carries the surface-backpressure keys.
-        # The flux and ledger pins did not move.
+        # Mac-Studio-256-3, 2026-12-06, car regen at b9a9173185
+        # (f42diagC2). Fold43 adds the diagnostic/flag leaf families; no
+        # mass/mol leaves move in the Mars artifact.
         assert hashlib.sha256(canonical_hours).hexdigest() == (
-            "678fca445013262697c42ad73ee08506e0273688640ab1801773d261b437b423"
+            "bb9543ec8876617c5da183e052d093aedd710a7d0e3580d1a9feb7961ebb9129"
         )
 
 

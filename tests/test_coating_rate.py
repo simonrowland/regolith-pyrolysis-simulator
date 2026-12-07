@@ -698,10 +698,9 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # (total_count 0).
         # b-1338 fold15. The condenser operating pressure is the chamber
         # total, so the wall total is no longer the vapour-partial sum.
-        # Digests: green 40d9f252b545ebbaac0a695359406133e02368cd06b0180a0de5b3ee8ead7698,
-        # 5bda 046797bac5742c7eaf5d935fae0d930fb44c6be84660b3879a9822ea6fef2b49,
-        # this tip 0254a8c5bb801bdfa6d58da9832f108efc9c3b5c7d3b341d1384cd13f1bd623b.
-        "0254a8c5bb801bdfa6d58da9832f108efc9c3b5c7d3b341d1384cd13f1bd623b"
+        # fold43: car regen at b9a9173185 on Mac-Studio-256-3 (f42diagC2).
+        # NEW_SHA256 282ffe7f8dde9a3d0d6c5b9b8a821ff6f1db7a4ca64c50d3d285466927f3a7aa.
+        "282ffe7f8dde9a3d0d6c5b9b8a821ff6f1db7a4ca64c50d3d285466927f3a7aa"
     )
 
 
