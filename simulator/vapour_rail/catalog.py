@@ -2089,8 +2089,7 @@ def compile_vapour_rail_catalog(
     ``load_u0_manifest``.
     """
 
-    if not isinstance(payload, Mapping):
-        raise CatalogCompileError("vapour catalog root must be a mapping")
+    payload = _mapping(payload, "vapour catalog root")
     if u0_manifest is not None and not isinstance(u0_manifest, Mapping):
         raise CatalogCompileError("u0_manifest must be a mapping when provided")
 
@@ -2370,8 +2369,7 @@ def vapor_pressure_legacy_view(
     (no per-call deepcopy) so owner-projected hot paths stay O(1).
     """
 
-    if not isinstance(payload, Mapping):
-        return {}
+    payload = _mapping(payload, "vapour catalog root")
     if payload.get("schema_version") == SCHEMA_VERSION and "families" in payload:
         # Payload content key (not full compile identity) keys this memo.
         # Owner may pass a precomputed key to skip the walk on warm hits.
@@ -2704,13 +2702,12 @@ def _compile_source_reaction_activity(
         if isinstance(reaction_id_raw, str) and reaction_id_raw.strip()
         else None
     )
-    if (
-        evaluator is not None
-        and evaluator.evaluator_family == "standard_reaction_term"
-        and "activity_exponent" not in model
+    if evaluator is not None and "activity_exponent" not in model and (
+        evaluator.evaluator_family == "standard_reaction_term" or
+        model.get("activity_semantics") == "source_reaction_activity"
     ):
         raise CatalogCompileError(
-            f"{species_id}: standard_reaction_term requires explicit "
+            f"{species_id}: {evaluator.evaluator_family} requires explicit "
             "activity_exponent; implicit a=1 is forbidden"
         )
     activity_semantics = model.get("activity_semantics")

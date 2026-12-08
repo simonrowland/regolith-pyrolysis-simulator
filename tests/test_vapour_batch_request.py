@@ -59,6 +59,7 @@ from simulator.vapour_rail.request import (
     REFUSAL_ABSENT_SOURCE_ATOM,
     REFUSAL_ACTIVITY_LOWER_BOUND_NOT_UPPER,
     REFUSAL_INAPPLICABLE_PREDICATE,
+    REFUSAL_MISSING_CHANNEL_CONTRACT,
     REFUSAL_MISSING_OUTCOME_STATE,
     REFUSAL_NO_COMPLETE_BUNDLE_SOURCE,
     REFUSAL_NO_ADMITTED_SOURCE,
@@ -4486,3 +4487,22 @@ def test_declared_domain_continuation_rejects_invalid_temperature(temperature):
     catalog = compile_vapour_rail_catalog(_yaml("vapor_pressures.yaml"))
     with pytest.raises(DomainPolicyError, match="finite and positive"):
         declared_domain_transition(catalog.species["MnO_gas"], temperature)
+
+
+@pytest.mark.parametrize(
+    "catalog_species",
+    [pytest.param(None, id="missing"), pytest.param({}, id="empty")],
+)
+def test_empty_catalog_is_not_an_empty_request_closure(catalog_species: Any):
+    state = VapourResolveState(temperature_K=1800.0)
+    with pytest.raises(
+        VapourRequestConstructionError,
+        match=REFUSAL_MISSING_CHANNEL_CONTRACT,
+    ):
+        refusal_closure(
+            requested=frozenset(),
+            rules=(),
+            ledger_snapshot={},
+            state=state,
+            catalog_species=catalog_species,
+        )

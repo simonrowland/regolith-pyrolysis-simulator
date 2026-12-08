@@ -1216,8 +1216,17 @@ def refusal_closure(
             f"requested species lack compiler request rules: {missing_rules}"
         )
 
+    catalog_species_missing = (
+        not isinstance(catalog_species, Mapping) or not catalog_species
+    )
+    if catalog_species_missing and not requested:
+        raise VapourRequestConstructionError(
+            f"{REFUSAL_MISSING_CHANNEL_CONTRACT}: catalog species payload is missing"
+        )
+
     candidates_map = dict(provider_candidates_by_species or {})
-    catalog_species = catalog_species or {}
+    if catalog_species_missing:
+        catalog_species = {}
     activity_provider = activity_provider or CondensedPhaseActivityProvider()
     state_identity_error: str | None = None
     try:
