@@ -108,7 +108,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -0.68*; AD + En; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_en_r01::T=1673.15:h=e8911c511b79
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -433,7 +438,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -1.0†; AD + En; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_en_r02::T=1673.15:h=a58dd6c49b95
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -758,7 +768,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -1.5†; AD + En; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_en_r03::T=1673.15:h=7d7f83abae98
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -1083,7 +1098,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -2.0†; AD + En; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_en_r04::T=1673.15:h=f80f4476c687
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -2058,7 +2078,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -5.0; AD + En; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=†† samples containing Cr-spinel'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_en_r08::T=1673.15:h=e9a55662e469
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -7593,7 +7618,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -0.68*; AD + Fo; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_fo_r01::T=1673.15:h=c866abbb5ced
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -7918,7 +7948,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -1.0†; AD + Fo; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_fo_r02::T=1673.15:h=acbb6a938b55
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -8243,7 +8278,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -1.5†; AD + Fo; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_fo_r03::T=1673.15:h=99cc3cdf57c1
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -8568,7 +8608,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -2.0†; AD + Fo; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_fo_r04::T=1673.15:h=5afc82310494
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -8893,7 +8938,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -3.0‡; AD + Fo; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=†† samples containing Cr-spinel'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_fo_r06::T=1673.15:h=2dd06ea1d5f9
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -9218,7 +9268,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -4.0; AD + Fo; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=†† samples containing Cr-spinel'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_fo_r07::T=1673.15:h=4c8a1a3c5601
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -9543,7 +9598,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -6.0; AD + Fo; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=†† samples containing Cr-spinel'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_fo_r09::T=1673.15:h=f19022736b33
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -9868,7 +9928,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -6.5; AD + Fo; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=†† samples containing Cr-spinel'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_fo_r10::T=1673.15:h=e3663d0bc692
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -14314,7 +14379,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -0.68*; AD + Qz; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_qz_r01::T=1673.15:h=75ac8c0e5d25
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -14639,7 +14709,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -1.0†; AD + Qz; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_qz_r02::T=1673.15:h=710b20d32581
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -14964,7 +15039,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -1.5†; AD + Qz; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_qz_r03::T=1673.15:h=d3524f469fc6
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -15289,7 +15369,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -2.0†; AD + Qz; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_qz_r04::T=1673.15:h=28f454b9e1ab
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -16914,7 +16999,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -7.0; AD + Qz; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=†† samples containing Cr-spinel'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_qz_r11::T=1673.15:h=0d6f3a8d3638
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -21474,7 +21564,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -0.68*; AD; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_r01::T=1673.15:h=060692e77de3
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -21799,7 +21894,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -1.0†; AD; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_r02::T=1673.15:h=d37ee6575c8b
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -22124,7 +22224,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -1.5†; AD; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_r03::T=1673.15:h=88bfefe79d5f
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -22449,7 +22554,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -2.0†; AD; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_r04::T=1673.15:h=d84ba5fdbe9a
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -23099,7 +23209,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -4.0; AD; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=†† samples containing Cr-spinel'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_r07::T=1673.15:h=a75189082a20
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -23424,7 +23539,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -5.0; AD; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=†† samples containing Cr-spinel'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_r08::T=1673.15:h=8cb55e3691b4
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -28523,6 +28643,11 @@ observations:
         table: '3'
         record: Table 3 row -0.68*; AD + Rt (10%); Cr2+/SumCr cell
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_rt10_r01::T=1673.15:h=5957a79077ac
   - kind: source_value_outside_physical_range
     affected_quantities:
     - valence_ratio
@@ -31661,6 +31786,11 @@ observations:
         table: '3'
         record: Table 3 row -1.0†; AD + Rt (20%); Cr2+/SumCr cell
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_rt20_r02::T=1673.15:h=e4cf35ec3cc9
   - kind: source_value_outside_physical_range
     affected_quantities:
     - valence_ratio
@@ -32015,6 +32145,11 @@ observations:
         table: '3'
         record: Table 3 row -1.5†; AD + Rt (20%); Cr2+/SumCr cell
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_rt20_r03::T=1673.15:h=1764ea72329a
   - kind: source_value_outside_physical_range
     affected_quantities:
     - valence_ratio
@@ -32369,6 +32504,11 @@ observations:
         table: '3'
         record: Table 3 row -2.0†; AD + Rt (20%); Cr2+/SumCr cell
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_rt20_r04::T=1673.15:h=5f278a05b00b
   - kind: source_value_outside_physical_range
     affected_quantities:
     - valence_ratio
@@ -32723,6 +32863,11 @@ observations:
         table: '3'
         record: Table 3 row 〃† (second measurement); AD + Rt (20%); Cr2+/SumCr cell
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_rt20_r05_rep2::T=1673.15:h=2e90a19957d9
   - kind: source_value_outside_physical_range
     affected_quantities:
     - valence_ratio
@@ -36212,7 +36357,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -0.68*; AD + Wo; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_wo_r01::T=1673.15:h=18b82da73cb0
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -36537,7 +36687,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -1.0†; AD + Wo; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_wo_r02::T=1673.15:h=c6735c00efc4
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -36862,7 +37017,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -1.5†; AD + Wo; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_wo_r03::T=1673.15:h=ac199c1d0ef9
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794
@@ -37187,7 +37347,12 @@ observations:
         pdf_page_index: 5
         table: '3'
         record: Table 3 row -2.0†; AD + Wo; Cr2+/SumCr cell
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - valence_ratio
+    reason: 'source_flagged_less_reliable: table3_flag=** samples containing Cr6+'
+    origin: berry-oneill-2004-chromium-xanes::berry_2004_table3_ad_wo_r04::T=1673.15:h=6130204455e6
   source_id: berry-oneill-2004-chromium-xanes
   locator:
     published_page: 794

@@ -43,6 +43,7 @@ from simulator.battery.waypoints import (
     g1,
     g2,
     g3,
+    _is_vacuum_study,
     normalized_composition,
     oxygen_condition,
     pressure_boundary,
@@ -419,6 +420,41 @@ def test_thermal_setpoint_route_and_uncontrolled_oxygen_flag() -> None:
     oxygen = oxygen_condition(experiment, _bench())
     assert oxygen.selected is None
     assert "fO2_log" in oxygen.absence.missing
+
+
+def test_vacuum_pressure_waypoint_uses_low_printed_pressure_without_note() -> None:
+    experiment = factories.tabulation_experiment(total_P=Decimal("1e-6"))
+    observation = factories.observation(
+        "low-pressure-no-note",
+        experiment.experiment_id,
+        factories.activity_identity(total_P=Decimal("1e-6")),
+        Decimal("1"),
+    )
+
+    assert _is_vacuum_study(experiment, _bench(), observation)
+    condition = oxygen_condition(experiment, _bench(), observation)
+    assert any(
+        route.route == "vacuum_total_pressure_upper_bound"
+        for route in condition.routes
+    )
+
+
+def test_negated_pump_text_is_not_a_vacuum_waypoint() -> None:
+    experiment = factories.tabulation_experiment(total_P=Decimal("100000"))
+    observation = factories.observation(
+        "not-pumped",
+        experiment.experiment_id,
+        factories.activity_identity(total_P=Decimal("100000")),
+        Decimal("1"),
+    )
+    bench = replace(_bench(), pumping_type=factories.located("not pumped"))
+
+    assert not _is_vacuum_study(experiment, bench, observation)
+    condition = oxygen_condition(experiment, bench, observation)
+    assert all(
+        route.route != "vacuum_total_pressure_upper_bound"
+        for route in condition.routes
+    )
 
 
 def _sweep_gas_experiment(gas: SweepGas):
@@ -1976,7 +2012,11 @@ def test_oxygen_condition_graphite_c_co_is_derived_never_printed() -> None:
     assert float(result.selected.value.point) == pytest.approx(
         -17.109615057437, abs=1e-12
     )
-    assert result.selected.notice == "implied_pCO2_bar=0.000873271731674; JANAF C-095"
+    assert result.selected.notice == (
+        "regime=stated_pCO_partial; reaction=C(gr)+1/2O2=CO; "
+        "not_JO1994_CCO_fit; "
+        "implied_pCO2_bar=0.000873271731674; JANAF C-095"
+    )
 
 
 def test_ts1985_table2_co_atmosphere_survives_migration(tmp_path) -> None:
@@ -2016,6 +2056,9 @@ def test_ts1985_table2_co_atmosphere_survives_migration(tmp_path) -> None:
         assert result.selected is not None
         assert result.selected.route == "graphite_c_co_buffer"
         assert result.selected.authority is WaypointAuthority.DERIVED
+        assert result.selected.notice is not None
+        assert "regime=stated_pCO_partial" in result.selected.notice
+        assert "stated_pCO_equals_total_P" not in result.selected.notice
 
     anchor = observations["ts1985::ts1985_sio2_gibbs_duhem_1200C_X0500"]
     table2 = observations["ts1985::ts1985_na2o_table2_X0p50_T1200C"]
@@ -2033,6 +2076,9 @@ def test_ts1985_table2_co_atmosphere_survives_migration(tmp_path) -> None:
     assert result.selected is not None
     assert result.selected.route == "graphite_c_co_buffer"
     assert result.selected.authority is WaypointAuthority.DERIVED
+    assert result.selected.notice is not None
+    assert "regime=stated_pCO_partial" in result.selected.notice
+    assert "stated_pCO_equals_total_P" not in result.selected.notice
     table2_experiment = experiments[table2.experiment_id]
     table2_result = oxygen_condition(
         table2_experiment, benches[table2_experiment.bench_id], table2
@@ -2091,6 +2137,12 @@ def test_oxygen_condition_c_co_uses_total_p_when_co_is_the_stated_gas() -> None:
     assert float(result.selected.value.point) == pytest.approx(
         -17.701868157294, abs=1e-12
     )
+    assert result.selected.notice is not None
+    assert result.selected.notice.startswith(
+        "regime=stated_pCO_equals_total_P; reaction=C(gr)+1/2O2=CO; "
+        "not_JO1994_CCO_fit; "
+    )
+    assert "regime=stated_pCO_partial" not in result.selected.notice
 
 
 def test_oxygen_condition_c_co_refuses_total_p_for_non_co_sweep() -> None:

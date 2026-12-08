@@ -6,12 +6,15 @@ from collections.abc import Mapping
 
 from simulator.battery.consumer_inputs import ConsumerInputs, REQUIREMENTS
 from simulator.battery.enums import (
+    BenchIdentityBasis,
     Fo2Mode,
     Phase,
     ReferenceStateConvention,
     ValueKind,
 )
 from simulator.battery.records import (
+    Bench,
+    BenchIdentity,
     StandardState,
     Value,
     phase_token,
@@ -291,6 +294,21 @@ def _reference_matches(
     return _engine_reports_formula(engine, state.endmember.formula)
 
 
+_DILUTE_REFERENCE_CONVENTIONS = frozenset({
+    ReferenceStateConvention.HENRIAN_SOLID,
+    ReferenceStateConvention.HENRIAN_LIQUID,
+    ReferenceStateConvention.HYPOTHETICAL_1WT_PCT,
+})
+
+
+def _janaf_fusion_formulas() -> frozenset[str]:
+    """Formulas the JANAF fusion owner can bridge. Same table the scorer uses."""
+
+    from simulator.reference_data.janaf import _FUSION_TABLES
+
+    return frozenset(_FUSION_TABLES)
+
+
 def _reference_labels(state: StandardState, reported: str) -> tuple[str, str]:
     phase = phase_token(state.endmember)
     phase_name = phase.value if phase is not None else "phase_unknown"
@@ -301,9 +319,187 @@ def _reference_labels(state: StandardState, reported: str) -> tuple[str, str]:
     )
 
 
-def _reference_gap(state: StandardState, reported: str) -> ReadinessGap:
-    row, engine = _reference_labels(state, reported)
-    return ReadinessGap("reference_state", GapReason.REFERENCE_STATE_MISMATCH, (row, engine))
+def _fusion_bridge_block(observation, engine: str | None) -> str | None:
+    """Gate from the fusion owner, or None when that owner would convert.
+
+    The token is ``_fusion_comparison_bridge_block``. This readiness path
+    does not keep a second copy of those conditions.
+    """
+
+    if observation is None:
+        return "no_observation"
+    from simulator.battery.enums import Engine
+    from simulator.battery.score import _fusion_comparison_bridge_block
+
+    parsed = None
+    if engine is not None:
+        try:
+            parsed = Engine(engine)
+        except ValueError:
+            parsed = None
+    return _fusion_comparison_bridge_block(observation, engine=parsed)
+
+
+def _fusion_block_clause(block: str, state: StandardState, observation) -> str:
+    """Name the gate that stopped the fusion owner, in the owner's order."""
+
+    formula = state.endmember.formula
+    if block == "not_activity":
+        from simulator.battery.enums import Quantity
+        from simulator.battery.identity import quantity_token
+
+        quantity = None
+        identity = getattr(observation, "identity", None)
+        if identity is not None:
+            quantity = quantity_token(identity)
+        if quantity is Quantity.ACTIVITY_COEFFICIENT:
+            return (
+                "fusion bridge converts activities only; "
+                "no owned solid-to-liquid coefficient conversion"
+            )
+        if quantity is None:
+            return (
+                "fusion bridge converts activities only; "
+                "no owned solid-to-liquid conversion of an unstated quantity"
+            )
+        return (
+            "fusion bridge converts activities only; "
+            f"no owned solid-to-liquid {quantity.value} conversion"
+        )
+    if block == "basis":
+        return (
+            "fusion bridge requires component_basis equal to the formula; "
+            f"basis {state.component_basis} is not {formula}"
+        )
+    if block == "species":
+        species = "unknown"
+        identity = getattr(observation, "identity", None)
+        if identity is not None and identity.species is not None:
+            species = identity.species.formula
+        return (
+            "fusion bridge requires the measured species to be the formula; "
+            f"species {species} is not {formula}"
+        )
+    if block == "point":
+        return (
+            "fusion bridge converts a positive activity point only; "
+            "no owned conversion of a non-positive point"
+        )
+    if block == "not_admitted":
+        return "fusion bridge converts admitted activities only"
+    if block == "phase":
+        return (
+            "fusion bridge converts a crystal reference or a MAGEMin native "
+            "liquid; this phase blocks it"
+        )
+    if block == "convention":
+        return "fusion bridge converts a Raoultian pure-endmember reference only"
+    if block == "rejected_polymorph":
+        return "fusion bridge does not convert a rejected source polymorph"
+    if block == "not_identity":
+        return "fusion bridge converts an identity activity only"
+    if block == "no_reference_state":
+        return "fusion bridge requires a printed standard-state reference"
+    if block == "temkin":
+        return "no owned Temkin-reference conversion"
+    if block == "no_observation":
+        return (
+            "fusion bridge gates were not read; this request has no observation"
+        )
+    if block == "magemin_native":
+        return f"no MAGEMin native melt activity for {formula}"
+    return "no owned reference-state conversion"
+
+
+def _unconverted_reference_clause(
+    state: StandardState,
+    reported: str,
+    *,
+    observation=None,
+    engine: str | None = None,
+) -> str:
+    """Name the quantity this contract does not own.
+
+    Premise: under d-460 a pure-substance reference difference is a conversion
+    only when the project already owns the bridge. Admitted solid activities
+    of a formula in the JANAF fusion tables are converted before this
+    contract by ``fusion_comparison_reference``. Algebra:
+    a_liquid = a_solid * exp(-ΔG_fus / RT), ΔG_fus = G_liquid - G_solid.
+    The sign is minus when the measured reference is the solid and the
+    engine reports the liquid; the reverse bridge is exp(+ΔG_fus / RT).
+    Units: ΔG_fus is J/mol and R is 8.31441 J/(mol·K), so the exponent is
+    dimensionless and the activity stays dimensionless. Sanity: ΔG_fus is
+    0 at the JANAF crossing, so the factor is 1. This gap does not multiply
+    by that factor again. A row that still reaches it was not converted,
+    and the clause names the missing quantity. The ownership sentence is
+    emitted only when ``_fusion_comparison_bridge_block`` is None: that is
+    the row the fusion owner would convert. Any other token names that gate.
+    """
+
+    formula = state.endmember.formula
+    phase = phase_token(state.endmember)
+    if state.convention in _DILUTE_REFERENCE_CONVENTIONS:
+        return f"missing infinite-dilution activity coefficient for {formula}"
+    if state.convention is ReferenceStateConvention.TEMKIN:
+        return "no owned Temkin-reference conversion"
+    if state.convention is ReferenceStateConvention.CONDENSED_ELEMENT_REFERENCE:
+        return "no owned condensed-element reference conversion"
+    if phase is None:
+        # The fusion owner infers an unprinted pure-component phase. Name
+        # that owner when its gate would convert the row. Every other
+        # unknown phase keeps the missing-phase clause.
+        if observation is not None:
+            block = _fusion_bridge_block(observation, engine)
+            if block is None:
+                return (
+                    "JANAF fusion comparison owns this unprinted reference "
+                    "and was not applied"
+                )
+        return "missing source reference phase"
+    owned_fusion = (
+        state.convention is ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
+        and formula in _janaf_fusion_formulas()
+    )
+    if phase is Phase.CR:
+        if owned_fusion:
+            block = _fusion_bridge_block(observation, engine)
+            if block is None:
+                return (
+                    "JANAF fusion comparison owns this solid reference "
+                    "and was not applied"
+                )
+            return _fusion_block_clause(block, state, observation)
+        return f"missing JANAF fusion table pair for {formula}"
+    if phase is Phase.G:
+        return "no owned conversion from a gas reference"
+    if phase is Phase.L and reported.startswith("typed-"):
+        return f"no owned map from {formula} onto a reported endmember"
+    if phase is Phase.L and owned_fusion and reported == "raoultian_native_crystal_activity":
+        block = _fusion_bridge_block(observation, engine)
+        if block is None:
+            return "liquid-to-crystal JANAF fusion comparison was not applied"
+        return _fusion_block_clause(block, state, observation)
+    if phase is Phase.L:
+        return f"no owned conversion onto {reported}"
+    return "no owned reference-state conversion"
+
+
+def _reference_gap(
+    state: StandardState,
+    reported: str,
+    *,
+    observation=None,
+    engine: str | None = None,
+) -> ReadinessGap:
+    row, engine_side = _reference_labels(state, reported)
+    clause = _unconverted_reference_clause(
+        state, reported, observation=observation, engine=engine,
+    )
+    return ReadinessGap(
+        "reference_state",
+        GapReason.REFERENCE_STATE_MISMATCH,
+        (f"{row}; {clause}", engine_side),
+    )
 
 
 def _melt_composition(inputs: ConsumerInputs) -> WaypointResult:
@@ -516,6 +712,7 @@ def melt_activity_requests(
             metal_saturation_activity_refusal,
             resolve_row_fo2,
         )
+        from simulator.battery.identity import quantity_token
 
         metal_refusal = metal_saturation_activity_refusal(experiment, observation)
         if fo2_mode is Fo2Mode.SHARED_LADDER or metal_refusal is not None:
@@ -526,6 +723,11 @@ def melt_activity_requests(
                 composition_moles=moles,
                 temperature_K=temperature_K,
                 oxygen=inputs.waypoints["oxygen_condition"],
+                quantity=(
+                    quantity_token(observation.identity)
+                    if observation is not None
+                    else None
+                ),
             )
             if fo2_mode is Fo2Mode.SHARED_LADDER:
                 resolved = ladder_candidate
@@ -567,7 +769,9 @@ def melt_activity_requests(
                 results.append(_not_applicable(
                     provenance,
                     engine,
-                    (_reference_gap(state, engine_side),),
+                    (_reference_gap(
+                        state, engine_side, observation=observation, engine=engine,
+                    ),),
                 ))
                 continue
             results.append(_not_applicable(provenance, engine))
@@ -609,12 +813,16 @@ def melt_activity_requests(
             matches, engine_side = _reference_matches(state, reported_activity, engine)
         if not matches:
             # Henrian, 1 wt%, a pure solid, a gas endmember, an unadmitted
-            # single-cation basis, or an endmember formula this engine does not report.
-            # Name both sides. Do not convert.
+            # single-cation basis, or an endmember formula this engine does
+            # not report. Name both sides. The fusion owner converts admitted
+            # solid activities before this contract; a row still here has no
+            # owned bridge, and the gap names the missing quantity.
             results.append(_not_applicable(
                 provenance,
                 engine,
-                (_reference_gap(state, engine_side),),
+                (_reference_gap(
+                    state, engine_side, observation=observation, engine=engine,
+                ),),
             ))
             continue
         if engine_status is not ReadinessStatus.READY:
@@ -627,7 +835,8 @@ def melt_activity_requests(
                 "reference_state",
                 GapReason.REFERENCE_STATE_MISMATCH,
                 (
-                    f"species:{inputs.measured_species}",
+                    f"species:{inputs.measured_species}; "
+                    "no owned stoichiometry map onto the endmember",
                     f"endmember:{state.endmember.formula}",
                 ),
             )
@@ -672,14 +881,23 @@ def melt_activity_requests(
                 payload["fO2_borrowed"] = shared.borrowed
                 if shared.po2_bar is not None:
                     payload["fO2_bar"] = shared.po2_bar
+                if shared.defaulted:
+                    payload["fO2_defaulted"] = True
+                    payload["fO2_notice"] = shared.notice
                 routes["fO2_log"] = {
                     "waypoint": "fo2_ladder",
-                    "authority": "assumed" if shared.borrowed else "derived",
+                    "authority": (
+                        "extrapolated"
+                        if shared.defaulted
+                        else "assumed" if shared.borrowed else "derived"
+                    ),
                     "tier": shared.tier,
                     "route": shared.route,
                     "borrowed": shared.borrowed,
                     "because": list(redox),
                 }
+                if shared.defaulted:
+                    routes["fO2_log"]["notice"] = payload["fO2_notice"]
             results.append(GeneratedInput(readiness, payload, {**provenance, "output_routes": routes}))
         except UnsupportedValue as exc:
             results.append(_refused(readiness, provenance, str(exc)))
@@ -700,15 +918,42 @@ def activity_request_for_engine(
     analytical activity calculation. PO2_ENGINE_DEFAULT is not an oxygen input.
     """
 
-    from simulator.battery.consumer_inputs import collect_consumer_inputs
-    from simulator.battery.enums import BenchIdentityBasis
-    from simulator.battery.records import Bench, BenchIdentity
-
     bench = Bench(
         getattr(experiment, "bench_id", None) or observation.observation_id or "melt-activity",
         getattr(experiment, "work_id", None) or observation.source_id or "melt-activity",
         BenchIdentity(BenchIdentityBasis.DESCRIBED_IN_THIS_WORK),
     )
+    return _activity_request_for_engine_with_bench(
+        experiment,
+        observation,
+        engine,
+        bench=bench,
+        fo2_mode=fo2_mode,
+    )
+
+
+def _activity_request_for_engine_with_bench(
+    experiment,
+    observation,
+    engine: str,
+    *,
+    bench: Bench | None,
+    fo2_mode: Fo2Mode = Fo2Mode.SHARED_LADDER,
+) -> GeneratedInput | None:
+    """Select one generated request while retaining the caller's bench evidence."""
+
+    from simulator.battery.consumer_inputs import collect_consumer_inputs
+
+    if bench is None:
+        bench = Bench(
+            getattr(experiment, "bench_id", None)
+            or observation.observation_id
+            or "melt-activity",
+            getattr(experiment, "work_id", None)
+            or observation.source_id
+            or "melt-activity",
+            BenchIdentity(BenchIdentityBasis.DESCRIBED_IN_THIS_WORK),
+        )
     for item in melt_activity_requests(
         collect_consumer_inputs(experiment, bench, observation),
         experiment=experiment,

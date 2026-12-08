@@ -66,9 +66,14 @@ _RESIDUAL_SHA256_BEFORE_STANDARD_STEP = {
 # measured_reduced, refusal method_class_applicability_unknown. Chain Ban-ya
 # Fe_tO (t-1802 Eq. 23 / d-432) does not move this row: cf2a0c7fe and
 # f96f7cace serialize the same bytes.
+# W1 intentionally applies the apparatus-evidence disclosure to MELT_ACTIVITY
+# as well as vapour rows; test_w1203w1score.py pins that activity-rail case.
+# Distin is an admitted FeO(l) activity measurement whose levitation method is
+# not a closed method token, so its serialized extrapolated-authority notice
+# belongs in this line's pin even though the closed-redox prediction is stable.
 # sha before d-443: 6ca537f3aebbf954650edbfa6a1c2cac43c4daef05def1348711beccf0123a9a
 _DISTIN_1880_RESIDUAL_SHA256 = (
-    "1afb5a6feb9b8910c54d307bbc93cb7bece1d2a94b6d94f2ac2be98636a7c842"
+    "3ab147dae0083f05e2653dccfbdd9944fc774307a30139959d62ffd98cb91b01"
 )
 _DISTIN_1880_RESIDUAL_DEX = Decimal("-0.10057837869175247")
 

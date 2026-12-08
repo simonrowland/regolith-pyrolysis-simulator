@@ -1,0 +1,66 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: dbd8f540a8a51d3df59510df46c1cc8630bf360ebdf2ddec531d3bd4b31e0603
+  citation: Kay, D. A. R. (1960). The thermodynamic properties of silica in slag systems. PhD thesis, University of Glasgow.
+  source_ids:
+  - kay-1960-silica-slag-systems-thesis
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+    files:
+    - asset_id: pdf:kay-1960-silica-slag-systems-thesis
+      role: pdf
+      path: raw/kay-1960-silica-slag-systems-thesis/kay-1960-silica-slag-systems-thesis.pdf
+      sha256:
+        tag: value
+        value: b875f3e44fd24e1133ba7a112865b14825c0f90bb03c222e9886fa38c9318ed9
+    - asset_id: pdftotext:kay-1960-silica-slag-systems-thesis
+      role: pdftotext
+      path: text/kay-1960-silica-slag-systems-thesis
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: unknown:kay-1960-silica-slag-systems-thesis
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+experiments:
+- experiment_id: dbd8f540a8a51d3df59510df46c1cc8630bf360ebdf2ddec531d3bd4b31e0603::experiment::kay_1960_slag_gas_equilibrium
+  kind: literature
+  method:
+    tag: value
+    value: static_equilibrium
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: dbd8f540a8a51d3df59510df46c1cc8630bf360ebdf2ddec531d3bd4b31e0603
+  locator:
+    page: 8
+    published_page: 3
+    pdf_page_index: 7
+    section: Introduction
+    note: Printed thesis page 3. Equation (2b) on PDF page 41 (printed page 28) writes SiO2(beta crist.) for the pSiO+pCO
+      equilibrium; the activity sentence itself names cristobalite without a high/low label.

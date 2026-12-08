@@ -21,6 +21,8 @@ GAS_CONSTANT = 8.31446261815324  # J/(mol K); R = N_A k_B.
 # Decimal of that float via str(), so a second digit spelling cannot drift.
 # Equal to Decimal("8.31446261815324"). Not the 6-sig or 10-sig floats.
 GAS_CONSTANT_DECIMAL = Decimal(str(GAS_CONSTANT))
+# NASA/TP-2002-211556 scales NASA-7 H/R with its fitted R, not CODATA GAS_CONSTANT.
+NASA_CEA_R_J_MOL_K = Decimal("8.314510")
 FARADAY = 96485.33212  # C/mol; F = N_A e.
 AVOGADRO = 6.02214076e23  # 1/mol; exact by SI definition.
 BOLTZMANN = 1.380649e-23  # J/K; exact by SI definition.
@@ -104,6 +106,7 @@ __all__ = (
     "MBAR_PER_BAR",
     "MELT_DISSOCIATION_PO2_MAX_BAR",
     "MELT_DISSOCIATION_PO2_MIN_BAR",
+    "NASA_CEA_R_J_MOL_K",
     "PA_PER_BAR",
     "PA_PER_MBAR",
     "PLANCK",

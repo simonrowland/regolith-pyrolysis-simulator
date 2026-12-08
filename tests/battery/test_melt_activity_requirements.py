@@ -5,8 +5,8 @@ point temperature, and a reference state that matches the engine. For melt
 activity, oxygen is required when the composition or measured species holds
 a multivalent element. That oxygen is one fO2 from the row ladder, the same
 value on every engine. Other quantities follow their identity input profile.
-Pressure is not an input, and a missing required input is refused rather than
-defaulted.
+Pressure is not an activity input. Missing composition or temperature is a
+typed gap; missing fO2 follows the shared ladder and its stated default.
 """
 
 from dataclasses import replace
@@ -19,12 +19,14 @@ from simulator.battery.consumer_inputs import REQUIREMENTS, collect_consumer_inp
 from simulator.battery.enums import (
     AmountBasis,
     BenchIdentityBasis,
+    MethodToken,
     Phase,
     Quantity,
     ReferenceStateConvention,
     ValueKind,
 )
 from simulator.battery.generators import melt_activity_requests
+from simulator.battery.generators.bench import _engine_reports_formula
 from simulator.battery.identity import Identity, profile_for
 from simulator.battery.migrate import fill_identity
 from simulator.battery.records import (
@@ -71,6 +73,225 @@ def test_fill_identity_retains_known_uncompared_activity_axes() -> None:
     assert "total_pressure_Pa" not in profile_for(identity).required
     assert identity.fO2_Pa == oxygen
     assert identity.total_pressure_Pa == pressure
+
+
+@pytest.mark.parametrize(
+    ("extract_name", "quantity", "observation_id_part"),
+    (
+        (
+            "basu-2008-feo-steelmaking.yaml",
+            Quantity.ACTIVITY,
+            "basu_2008_tii_s01_a_feo_1873k",
+        ),
+        (
+            "li-2005-na-al-phosphate-fe-activities.yaml",
+            Quantity.ACTIVITY_COEFFICIENT,
+            "li_2005_table_1_feo_activity_coefficient",
+        ),
+        (
+            "gaillard-2003-hydrous-silicic-melt-activity.yaml",
+            Quantity.ACTIVITY,
+            "gaillard_2003_table4_run2_a_feo",
+        ),
+        (
+            "oneill-2002-feo-activity-coefficients-cmas.yaml",
+            Quantity.ACTIVITY_COEFFICIENT,
+            "oneill_2002_table7_feo",
+        ),
+    ),
+    ids=("basu", "li", "gaillard", "oneill"),
+)
+def test_real_feo_activity_compositions_reach_openimcc(
+    extract_name: str, quantity: Quantity, observation_id_part: str
+) -> None:
+    """Kill mutation: remove the FeO activity wt%-to-mole conversion."""
+
+    from pathlib import Path
+
+    from simulator.battery.enums import Engine, ExecutionState, NoticeKind
+    from simulator.battery.generators.bench import activity_request_for_engine
+    from simulator.battery.migrate import oxide_molar_mass
+    from simulator.battery.score import flagged_strata, predict_with_engine
+    from tests.battery.factories import migrate_one_extract
+
+    root = Path(__file__).resolve().parents[2]
+    extract = root / "data" / "literature" / "extracts" / extract_name
+    migrator = migrate_one_extract(root, extract, index=None, aliases={})
+    migrator.finalize()
+    candidates = [
+        row
+        for row in migrator.result.observations.values()
+        if row.source_id == extract.stem
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value is quantity
+        and row.identity.species.formula == "FeO"
+        and observation_id_part in row.observation_id
+    ]
+    assert candidates, extract_name
+    observation = candidates[0]
+    if extract.stem == "gaillard-2003-hydrous-silicic-melt-activity":
+        observation = next(
+            row for row in candidates if ":row=2/1:" in row.observation_id
+        )
+    experiment = migrator.result.experiments[observation.experiment_id]
+    request = activity_request_for_engine(
+        experiment, observation, Engine.OPENIMCC.value
+    )
+
+    assert request is not None, extract_name
+    if extract.stem == "basu-2008-feo-steelmaking":
+        joint_gap = next(
+            (
+                gap
+                for gap in request.readiness.gaps
+                if gap.waypoint == "metal_saturation_condition"
+            ),
+            None,
+        )
+        assert joint_gap is not None, extract_name
+        assert not any(
+            gap.waypoint in {"composition", "normalized_composition"}
+            for gap in request.readiness.gaps
+        ), extract_name
+        assert any(
+            "fO2 and a_FeO must be solved jointly from bulk composition" in reason
+            for reason in joint_gap.missing
+        )
+
+        # The OpenIMCC closed redox owner solves a_FeO and fO2 from the row's
+        # bulk composition and the stated Fe-metal-saturation condition.
+        prediction = predict_with_engine(
+            Engine.OPENIMCC, observation, experiment=experiment
+        )
+        assert prediction.execution.state is ExecutionState.PRODUCED
+        assert (
+            prediction.execution.call_evidence
+            == "openimcc.redox.evaluate_redox:closed_fe_metal_saturation"
+        )
+        assert prediction.identity is not None
+        assert prediction.identity.fO2_Pa is not None
+        assert prediction.identity.fO2_Pa.is_value
+        assert prediction.requested_composition is not None
+        assert prediction.requested_composition.is_value
+        requested_composition = prediction.requested_composition.value.as_map()
+
+        printed_wt_pct = {
+            "CaO": Decimal("51.63"),
+            "SiO2": Decimal("16.88"),
+            "FeO": Decimal("17.53"),
+            "MgO": Decimal("4.49"),
+            "P2O5": Decimal("3.65"),
+        }
+        unnormalized_moles = {
+            oxide: amount / oxide_molar_mass(oxide)
+            for oxide, amount in printed_wt_pct.items()
+        }
+        total_moles = sum(unnormalized_moles.values(), Decimal("0"))
+        expected_mole_fractions = {
+            oxide: amount / total_moles
+            for oxide, amount in unnormalized_moles.items()
+        }
+        assert expected_mole_fractions["FeO"] == Decimal(
+            "0.1541614656272997301077782643"
+        )
+        assert requested_composition == expected_mole_fractions
+        assert any(
+            notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+            and "d-460 stated default" in notice.reason
+            and "solved jointly" in notice.reason
+            for notice in prediction.notices
+        )
+        assert "out_of_certified_band" in flagged_strata(prediction.notices)
+        return
+
+    assert request.readiness.status is ReadinessStatus.READY, extract_name
+    assert request.payload is not None, extract_name
+    composition_mol = request.payload["composition_mol"]
+    assert len(composition_mol) > 1, extract_name
+    assert sum(composition_mol.values()) == pytest.approx(1.0), extract_name
+
+    if extract.stem == "gaillard-2003-hydrous-silicic-melt-activity":
+        sample_31 = next(
+            row
+            for row in migrator.result.observations.values()
+            if row.source_id == extract.stem
+            and "gaillard_2003_table4_run3_a_feo" in row.observation_id
+            and ":row=3/1:" in row.observation_id
+        )
+        for row, water in (
+            (observation, Decimal("5.21")),
+            (sample_31, Decimal("3.03")),
+        ):
+            notice = next(
+                (
+                    item
+                    for item in row.notices
+                    if item.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+                    and f"H2O={water} wt%" in item.reason
+                    and "mole fractions cover listed oxides only"
+                    in item.reason
+                ),
+                None,
+            )
+            assert notice is not None
+            assert notice.original == water
+            assert notice.band == (
+                "omitted printed closure volatile; mole fractions cover "
+                "listed oxides only"
+            )
+            assert "out_of_certified_band" in flagged_strata(row.notices)
+
+
+def test_unclosed_wt_percent_waypoint_requires_matching_out_of_band_notice() -> None:
+    from pathlib import Path
+
+    from simulator.battery.enums import NoticeKind
+    from tests.battery.factories import migrate_one_extract
+
+    root = Path(__file__).resolve().parents[2]
+    extract = root / "data" / "literature" / "extracts" / "basu-2008-feo-steelmaking.yaml"
+    migrator = migrate_one_extract(root, extract, index=None, aliases={})
+    migrator.finalize()
+    observation = next(
+        row
+        for row in migrator.result.observations.values()
+        if row.source_id == extract.stem
+        and "basu_2008_tii_s01_a_feo_1873k" in row.observation_id
+    )
+    experiment = migrator.result.experiments[observation.experiment_id]
+    bench = Bench(
+        getattr(experiment, "bench_id", None) or observation.observation_id,
+        getattr(experiment, "work_id", None) or observation.source_id,
+        BenchIdentity(BenchIdentityBasis.DESCRIBED_IN_THIS_WORK),
+    )
+
+    def matching_unclosed_notice(notice) -> bool:
+        return (
+            notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+            and notice.origin == observation.observation_id
+            and notice.original == Decimal("94.18")
+        )
+
+    with_notice = collect_consumer_inputs(
+        experiment, bench, observation
+    ).waypoints["normalized_composition"]
+    assert with_notice.selected is not None
+    assert any(matching_unclosed_notice(notice) for notice in observation.notices)
+
+    without_notice = replace(
+        observation,
+        notices=tuple(
+            notice
+            for notice in observation.notices
+            if not matching_unclosed_notice(notice)
+        ),
+    )
+    refused = collect_consumer_inputs(
+        experiment, bench, without_notice
+    ).waypoints["normalized_composition"]
+    assert refused.selected is None
+    assert refused.absence is not None
+    assert refused.absence.reason is GapReason.UNSUPPORTED_PRINT_FORM
 
 
 def test_nonfinite_activity_pressure_stays_required() -> None:
@@ -206,13 +427,15 @@ def test_predict_with_engine_forwards_intrinsic_fo2_mode_to_activity_contract(
     seen_modes: list[Fo2Mode] = []
 
     def activity_request_for_engine(
-        _experiment, _observation, _engine, *, fo2_mode
+        _experiment, _observation, _engine, *, bench, fo2_mode
     ):
         seen_modes.append(fo2_mode)
         return None
 
     monkeypatch.setattr(
-        bench_module, "activity_request_for_engine", activity_request_for_engine
+        bench_module,
+        "_activity_request_for_engine_with_bench",
+        activity_request_for_engine,
     )
 
     for handles in ({}, None):
@@ -469,6 +692,69 @@ def test_iron_without_oxygen_is_a_typed_refusal():
     )
 
 
+def test_non_vacuum_iron_without_oxygen_uses_flagged_ambient_default():
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_STATED_DEFAULT_FO2,
+        _payload_fo2_notice,
+        flagged_strata,
+    )
+
+    experiment, bench, observation = _case(
+        composition=_composition(("FeO", "0.2"), ("SiO2", "0.8")),
+        formula="SiO2",
+    )
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+
+    results = _melt(experiment, bench, observation)
+    comparable = [item for item in results if item.readiness.engine != "magemin"]
+
+    assert all(item.readiness.status is ReadinessStatus.READY for item in comparable)
+    assert all(item.payload is not None for item in comparable)
+    assert all(item.payload["fO2_route"] == "ambient_air_default" for item in comparable)
+    assert all(item.payload["fO2_borrowed"] is False for item in comparable)
+    for item in comparable:
+        default_flag = next(
+            flag
+            for flag in item.readiness.flags
+            if flag["flag_id"] == "fO2_log"
+        )
+        assert default_flag["authority"] == "extrapolated"
+        assert "original_reason=" in default_flag["notice"]
+        assert "default=ambient air at 1 atm" in default_flag["notice"]
+        notice = _payload_fo2_notice(Quantity.ACTIVITY, item.payload)
+        assert notice is not None
+        assert notice.kind.value == "fallback"
+        assert notice.authority.value == "extrapolated"
+        assert FLAGGED_STRATUM_STATED_DEFAULT_FO2 in flagged_strata((notice,))
+
+
+def test_pump_text_without_vacuum_bound_blocks_ambient_fO2():
+    experiment, bench, observation = _case(
+        composition=_composition(("FeO", "0.2"), ("SiO2", "0.8")),
+        formula="SiO2",
+    )
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    bench = replace(
+        bench,
+        pumping_type=f.located(
+            "mechanical vacuum pump", page=1, section="apparatus"
+        ),
+    )
+
+    results = _melt(experiment, bench, observation)
+    comparable = [item for item in results if item.readiness.engine != "magemin"]
+
+    assert all(item.payload is not None for item in comparable)
+    assert all(
+        item.payload["fO2_route"] == "intrinsic_melt_fO2"
+        for item in comparable
+    )
+    assert all(
+        item.payload["fO2_route"] != "ambient_air_default"
+        for item in comparable
+    )
+
+
 def test_iron_with_point_oxygen_is_ready():
     experiment, bench, observation = _case(
         composition=_composition(("FeO", "0.2"), ("SiO2", "0.8")),
@@ -501,9 +787,15 @@ def test_zero_iron_does_not_demand_oxygen():
     assert "fO2_log" not in results[0].payload
 
 
-def test_missing_composition_is_refused_and_not_defaulted():
+@pytest.mark.parametrize(
+    "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
+)
+def test_missing_composition_is_refused_and_not_defaulted(quantity):
     experiment, bench, observation = _case(
-        composition=None, identity_composition=None, formula="SiO2",
+        composition=None,
+        identity_composition=None,
+        formula="SiO2",
+        quantity=quantity,
     )
     # _case copies composition into the identity. Pass unknown on both sides.
     observation = replace(
@@ -515,9 +807,22 @@ def test_missing_composition_is_refused_and_not_defaulted():
     )
     results = _melt(experiment, bench, observation)
     assert all(item.payload is None for item in results)
-    assert all(
-        item.readiness.status is ReadinessStatus.GAP
-        for item in results if item.readiness.engine != "magemin"
+    status_by_engine = {
+        item.readiness.engine: item.readiness.status for item in results
+    }
+    assert status_by_engine["alphamelts"] is ReadinessStatus.GAP
+    assert status_by_engine["thermoengine"] is ReadinessStatus.GAP
+    assert status_by_engine["internal-analytical"] is (
+        ReadinessStatus.GAP
+        if quantity is Quantity.ACTIVITY
+        else ReadinessStatus.NOT_APPLICABLE
+    )
+    assert status_by_engine["magemin"] is ReadinessStatus.NOT_APPLICABLE
+    openimcc_matches, _reason = _engine_reports_formula("openimcc", "SiO2")
+    assert status_by_engine["openimcc"] is (
+        ReadinessStatus.GAP
+        if openimcc_matches
+        else ReadinessStatus.NOT_APPLICABLE
     )
     assert results[0].readiness.gaps[0].waypoint == "normalized_composition"
     assert results[0].readiness.gaps[0].reason is GapReason.MISSING_EVIDENCE
@@ -730,6 +1035,219 @@ def test_mismatched_reference_state_is_refused(convention, phase, basis, formula
     imcc = next(item for item in results if item.readiness.engine == "openimcc")
     assert imcc.payload is None
     assert imcc.readiness.gaps[0].missing[1] == "raoultian_pure_liquid_oxide_parent"
+
+
+_FUSION_OWNS = "JANAF fusion comparison owns this solid reference and was not applied"
+_FUSION_LIQUID_OWNS = "liquid-to-crystal JANAF fusion comparison was not applied"
+_FUSION_COEFFICIENT = (
+    "fusion bridge converts activities only; "
+    "no owned solid-to-liquid coefficient conversion"
+)
+
+
+def test_reference_mismatch_names_the_missing_quantity():
+    """A refused reference names the bridge the project does not own.
+
+    The engine side stays the short reported convention. The row side keeps
+    the convention prefix and appends the missing quantity.
+
+    The coefficient, oxide-basis, and species-mismatch rows are the
+    gate-removal mutation. Drop the fusion bridge-block check and each of
+    them receives the ownership sentence, and ``fusion_comparison_reference``
+    stops returning the same observation.
+    """
+
+    def _clause(convention, phase, formula, basis="oxide"):
+        experiment, bench, observation = _case(
+            composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+            oxygen=Decimal("-9"),
+            formula=formula,
+            basis=basis,
+            phase=phase,
+            convention=convention,
+        )
+        results = _melt(experiment, bench, observation)
+        gap = results[0].readiness.gaps[0]
+        assert gap.reason is GapReason.REFERENCE_STATE_MISMATCH
+        assert gap.missing[0].startswith(convention.value)
+        assert gap.missing[1] == "raoultian_pure_liquid_endmember"
+        return gap.missing[0]
+
+    henrian = _clause(ReferenceStateConvention.HENRIAN_LIQUID, Phase.L, "Na2O")
+    assert "missing infinite-dilution activity coefficient for Na2O" in henrian
+    one_weight = _clause(
+        ReferenceStateConvention.HYPOTHETICAL_1WT_PCT, Phase.L, "Na2O"
+    )
+    assert "missing infinite-dilution activity coefficient for Na2O" in one_weight
+    solid = _clause(ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.CR, "Na2O")
+    assert (
+        "fusion bridge requires component_basis equal to the formula; "
+        "basis oxide is not Na2O"
+    ) in solid
+    assert "missing JANAF fusion table pair for Na2O" not in solid
+    # K2O has crystal table K-012 and no liquid table, so it is outside the
+    # JANAF fusion pair map. The missing-pair sentence stays on this row.
+    unpaired = _clause(
+        ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.CR, "K2O"
+    )
+    assert "missing JANAF fusion table pair for K2O" in unpaired
+    owned = _clause(
+        ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.CR, "SiO2", "SiO2"
+    )
+    assert _FUSION_OWNS in owned
+    assert "missing JANAF fusion table pair" not in owned
+    gas = _clause(ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.G, "K")
+    assert "no owned conversion from a gas reference" in gas
+
+    experiment, bench, observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        formula="Na2O",
+    )
+    unphased = StandardState(
+        ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER,
+        Species("Na2O", State.unknown("source does not state the reference phase")),
+        "oxide",
+        Decimal("1"),
+    )
+    observation = replace(
+        observation,
+        identity=replace(observation.identity, reference_state=State.of(unphased)),
+    )
+    gap = _melt(experiment, bench, observation)[0].readiness.gaps[0]
+    assert gap.missing[0].startswith("raoultian_pure_endmember")
+    assert "missing source reference phase" in gap.missing[0]
+    assert gap.missing[1] == "raoultian_pure_liquid_endmember"
+
+    def _blocked(clause, *, quantity=Quantity.ACTIVITY, basis="SiO2", species_formula=None, point=None, phase=Phase.CR):
+        experiment, bench, observation = _case(
+            composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+            oxygen=Decimal("-9"),
+            formula="SiO2",
+            basis=basis,
+            phase=phase,
+            species_formula=species_formula,
+            quantity=quantity,
+        )
+        if point is not None:
+            observation = replace(observation, value=Value.point_of(point))
+        results = _melt(experiment, bench, observation)
+        gaps = [
+            item.readiness.gaps[0]
+            for item in results
+            if item.readiness.gaps
+            and item.readiness.gaps[0].waypoint == "reference_state"
+        ]
+        assert gaps
+        for gap in gaps:
+            assert gap.reason is GapReason.REFERENCE_STATE_MISMATCH
+            assert _FUSION_OWNS not in gap.missing[0]
+            assert _FUSION_LIQUID_OWNS not in gap.missing[0]
+            assert clause in gap.missing[0]
+            assert gap.missing[0].startswith("raoultian_pure_endmember")
+        assert results[0].readiness.gaps[0].missing[1] == "raoultian_pure_liquid_endmember"
+        from simulator.battery.enums import Engine
+        from simulator.battery.score import fusion_comparison_reference
+
+        unchanged = fusion_comparison_reference(observation, engine=Engine.ALPHAMELTS)
+        assert unchanged is observation
+        return results
+
+    _blocked(_FUSION_COEFFICIENT, quantity=Quantity.ACTIVITY_COEFFICIENT)
+    _blocked(
+        "fusion bridge requires component_basis equal to the formula; "
+        "basis oxide is not SiO2",
+        basis="oxide",
+    )
+    _blocked(
+        "fusion bridge requires the measured species to be the formula; "
+        "species Al2O3 is not SiO2",
+        species_formula="Al2O3",
+    )
+    _blocked(
+        "fusion bridge converts a positive activity point only; "
+        "no owned conversion of a non-positive point",
+        point=Decimal("0"),
+    )
+
+    liquid_experiment, liquid_bench, liquid_observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        formula="SiO2",
+        basis="oxide",
+        phase=Phase.L,
+    )
+    liquid = _by_engine(_melt(liquid_experiment, liquid_bench, liquid_observation))
+    magemin_gap = liquid["magemin"].readiness.gaps[0]
+    assert magemin_gap.missing[1] == "raoultian_native_crystal_activity"
+    assert _FUSION_LIQUID_OWNS not in magemin_gap.missing[0]
+    assert _FUSION_OWNS not in magemin_gap.missing[0]
+    assert (
+        "fusion bridge requires component_basis equal to the formula; "
+        "basis oxide is not SiO2"
+    ) in magemin_gap.missing[0]
+    from simulator.battery.enums import Engine
+    from simulator.battery.score import fusion_comparison_reference
+
+    assert (
+        fusion_comparison_reference(liquid_observation, engine=Engine.MAGEMIN)
+        is liquid_observation
+    )
+
+    cao_experiment, cao_bench, cao_observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        formula="CaO",
+        basis="CaO",
+        phase=Phase.CR,
+    )
+    cao = _by_engine(_melt(cao_experiment, cao_bench, cao_observation))
+    cao_gap = cao["magemin"].readiness.gaps[0]
+    assert cao_gap.reason is GapReason.REFERENCE_STATE_MISMATCH
+    assert cao_gap.missing[0].startswith("raoultian_pure_endmember:cr:CaO:CaO")
+    assert cao_gap.missing[1] == "raoultian_native_crystal_activity"
+    assert _FUSION_OWNS not in cao_gap.missing[0]
+    assert _FUSION_LIQUID_OWNS not in cao_gap.missing[0]
+    assert "no MAGEMin native melt activity for CaO" in cao_gap.missing[0]
+    assert (
+        fusion_comparison_reference(cao_observation, engine=Engine.MAGEMIN)
+        is cao_observation
+    )
+
+
+def test_magemin_omitted_dimer_keeps_the_squared_crystal():
+    """An omitted AlO1.5 or CrO1.5 solid squares onto the dimer and stays a crystal.
+
+    MAGEMin has no native melt activity for Al2O3 or Cr2O3. The rewritten
+    formula is absent, so the owner returns that squared crystal. Indexing
+    the native table with the rewritten formula raises KeyError.
+    """
+
+    from simulator.battery.enums import Engine
+    from simulator.battery.score import (
+        REFERENCE_POLYMORPH_INFERRED_REASON,
+        fusion_comparison_reference,
+    )
+    from tests.battery.test_d338_reference_polymorph import _omitted_solid
+
+    rows = (
+        ("AlO1.5", "0.0253", Decimal("0.00064009")),
+        ("CrO1.5", "0.2", Decimal("0.04")),
+    )
+    for formula, printed, squared in rows:
+        reference = _omitted_solid(
+            formula, Decimal("1873"), "polymorph not named", point=printed,
+        )
+        comparison = fusion_comparison_reference(reference, engine=Engine.MAGEMIN)
+        assert comparison.value.point == squared
+        assert (
+            comparison.identity.reference_state.value.endmember.phase.value
+            is Phase.CR
+        )
+        assert any(
+            notice.reason.startswith(f"{REFERENCE_POLYMORPH_INFERRED_REASON}:")
+            for notice in comparison.notices
+        )
 
 
 def test_accepted_reference_is_named_on_the_payload():
@@ -1246,10 +1764,14 @@ def test_coefficient_without_a_gamma_map_is_refused(monkeypatch):
     assert prediction.refusal_detail["reason"] == "engine_reported_activity_not_coefficient"
 
 
-def test_temperature_interval_is_refused():
+@pytest.mark.parametrize(
+    "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
+)
+def test_temperature_interval_is_refused(quantity):
     experiment, bench, observation = _case(
         composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
         temperature=Value(ValueKind.INTERVAL, interval_low=Decimal("1400"), interval_high=Decimal("1500")),
+        quantity=quantity,
         formula="SiO2",
     )
     results = _melt(experiment, bench, observation)

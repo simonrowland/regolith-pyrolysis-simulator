@@ -24,7 +24,7 @@ import time
 import warnings
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
-from decimal import Decimal, InvalidOperation, ROUND_FLOOR
+from decimal import Decimal, InvalidOperation, ROUND_FLOOR, localcontext
 from fractions import Fraction
 from functools import lru_cache, partial
 from pathlib import Path
@@ -100,6 +100,7 @@ from simulator.battery.enums import (
     Rail,
     RefusalReason,
     ResidualStatus,
+    residual_status_bucket,
     SourceRelation,
     UncertaintyKind,
     ValenceDenominatorKind,
@@ -110,6 +111,7 @@ from simulator.battery.enums import (
     refuse_proprietary_engine_use,
 )
 from simulator.battery.identity import (
+    Exposure,
     Identity,
     SweepIdentity,
     ValenceBasis,
@@ -157,6 +159,8 @@ from simulator.battery.input_provenance import (
 )
 from simulator.physical_constants import (
     ATM_PA_DECIMAL,
+    BAR_PA_DECIMAL,
+    CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT,
     GAS_CONSTANT_DECIMAL,
     PA_PER_BAR,
@@ -169,6 +173,7 @@ from simulator.battery.migrate import (
     REPO_ROOT,
     _COMPOSITION_COMPONENTS,
     _COMPOSITION_COMPONENTS_RETAINED_BY_DEFAULT,
+    _CONVERSION_META,
     FERRIC_FRACTION_RELATION,
     canonicalize_rail,
     iter_observation_store_paths,
@@ -189,6 +194,7 @@ from simulator.battery.migrate import (
     _phase_for_sample_description,
     _phase_for_recorded_vapour_sample,
     _hold_reason_notice,
+    _REFERENCE_CHANGES_INSIDE_SERIES,
     _STANDARD_PRESSURE_UNPRINTED_REASON,
     _standard_pressure_ambiguity_uncertainty,
     phase_for_sample_form,
@@ -199,10 +205,14 @@ from simulator.battery.migrate import (
     ALPHA_GAS_SYSTEM_H2,
     HK_RATIO_ALPHA_DEFINITION,
     evaporation_alpha_family_key,
+    wt_pct_to_mole_fraction,
 )
 from simulator.battery.redox_fields import FERRIC_FRACTION_FIELDS
 from simulator.battery.method_class_bands import select_method_class_band
 from simulator.battery.records import (
+    Admission,
+    Apparatus,
+    ApparatusGeometry,
     composition_proxy_notice,
     INITIAL_CHARGE_ONLY_PROXY_FLAG,
     INITIAL_CHARGE_ONLY_PROXY_NOTICE,
@@ -217,9 +227,11 @@ from simulator.battery.records import (
     Execution,
     Experiment,
     Located,
+    Locator,
     Notice,
     Observation,
     Residual,
+    ResidualExclusion,
     ResidualNumeric,
     ResidualRefusal,
     State,
@@ -236,6 +248,8 @@ from simulator.battery.records import (
     polymorph_token,
     Species,
     StandardState,
+    ThermalSchedule,
+    ThermalSetpoint,
     union_notices,
 )
 from simulator.battery.score_report import (
@@ -330,7 +344,8 @@ from simulator.battery.validate import (
 from simulator.battery.validity import (
     GateCheck,
     GateOutcome,
-    KEMS_GEOMETRY_FACTS,
+    _missing_apparatus_fact,
+    _require_gate_check,
     _calibration_grounded,
     _partial_pressure_observations_by_experiment,
     apparatus_geometry_interval_notice,
@@ -622,14 +637,29 @@ FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION = "reference_converted_via_fusion
 FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED = (
     "reference_polymorph_inferred_stable_phase"
 )
+# d-491. Proximity of an unprinted solid/liquid choice to the melting
+# crossing. A flag, not a refusal: dG_fus/(RT ln 10) goes to 0 at Tm, so
+# the mis-pick has no size there. Distinct from the polymorph near-transition
+# refusal, which stays a refusal and does not include melting.
+FLAGGED_STRATUM_REFERENCE_PHASE_NEAR_MELTING = "reference_phase_near_melting"
+FLAGGED_STRATUM_CEA_SPECIES_IDENTITY = "nasa-cea-species-identity-inferred"
 FLAGGED_STRATUM_FIGURE_ONLY = "figure_only"
 FLAGGED_STRATUM_APPROXIMATE_VALUE = "approximate-printed-value"
 FLAGGED_STRATUM_APPROXIMATE_PRESSURE = "approximate-pressure"
 FLAGGED_STRATUM_REACTIVE_CELL_NOT_MODELLED = "reactive-cell-not-modelled"
 FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED = "liquidus-position-contested"
+FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE = "stated-default-condensed-phase"
 FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND = "out_of_certified_band"
 FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN = "out_of_gamma_domain"
 FLAGGED_STRATUM_QUENCH_ALTERED = "quench_altered"
+FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION = "mass_loss_assumption"
+# d-492. The notice kind stays ENGINE_MODEL_CAVEAT; these reason tokens are
+# the strata, so a stated JANAF element reference or a point within 25 K of
+# a reference transition leaves the compilation clean tier.
+FLAGGED_STRATUM_STATED_DEFAULT_JANAF = "stated_default_janaf"
+FLAGGED_STRATUM_STATED_DEFAULT_FO2 = "stated-default-fo2"
+FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE = "stated-default-total-pressure"
+FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION = "near_reference_transition"
 
 
 @dataclass(frozen=True)
@@ -650,6 +680,7 @@ class EnginePrediction:
     refusal_detail: Mapping[str, object] = field(default_factory=dict)
     identity: Identity | None = None
     version: str | None = None
+    exclusion: ResidualExclusion | None = None
 
 
 @dataclass(frozen=True)
@@ -876,7 +907,7 @@ def _static_refusal_summary_key(
     request = residual.candidate_request
     refusal = residual.refusal
     if (
-        residual.status is not ResidualStatus.REFUSED
+        residual_status_bucket(residual.status) != "refused"
         or request is None
         or refusal is None
         or residual.execution.call_evidence is not None
@@ -1066,6 +1097,19 @@ class _PrintedBandResolution:
     notice: Notice | None = None
     standard_uncertainty_dex: Decimal | None = None
     two_sigma_band: DecisionBand | None = None
+
+
+_PRESSURE_UNCERTAINTY_QUANTITIES = frozenset({
+    Quantity.P_SAT, Quantity.P_PARTIAL, Quantity.P_REFERENCE, Quantity.FUGACITY,
+})
+_THERMOCHEMICAL_UNCERTAINTY_QUANTITIES = frozenset({
+    Quantity.DELTA_FG, Quantity.DELTA_FH, Quantity.H_MINUS_H298,
+    Quantity.CP, Quantity.S, Quantity.PARTIAL_MOLAR_ENTHALPY,
+}) | FUSION_QUANTITIES
+_CONVERTED_PRINTED_UNIT_QUANTITIES = (
+    _PRESSURE_UNCERTAINTY_QUANTITIES
+    | _THERMOCHEMICAL_UNCERTAINTY_QUANTITIES
+)
 
 
 @dataclass(frozen=True)
@@ -2146,77 +2190,6 @@ def _initial_charge_composition_notice(reference: Observation) -> Notice | None:
     )
 
 
-def _require_gate_check(check: object) -> GateCheck:
-    if not isinstance(check, GateCheck) or not isinstance(
-        getattr(check, "passed", None), bool
-    ):
-        raise TypeError("invalid gate check: expected GateCheck with boolean passed")
-    return check
-
-
-def _missing_apparatus_fact(
-    check: GateCheck,
-    *,
-    allow_calibration: bool,
-    allow_missing_calibration: bool = False,
-    allow_missing_geometry: bool = False,
-    allow_unknown_method: bool,
-) -> str | None:
-    check = _require_gate_check(check)
-    name = check.name
-    detail = check.detail
-    if not isinstance(detail, Mapping):
-        detail = {}
-    if (
-        name == "method"
-        and not check.passed
-        and allow_unknown_method
-    ):
-        return "method_unknown"
-    if name == "background_pressure_stated" and not check.passed:
-        return "background_pressure"
-    if name == "orifice_knudsen" and not check.passed:
-        reason = str(detail.get("reason") or "").casefold()
-        if "unknown" in reason or "not published" in reason or "missing" in reason:
-            return "orifice_knudsen"
-        return None
-    if name == "background_pressure" and not check.passed:
-        # A stated high or straddling background is an explicit invalid input,
-        # not an unverified apparatus fact.
-        return None
-    if (
-        name == "kems_calibration"
-        and allow_missing_calibration
-        and not check.passed
-    ):
-        missing = detail.get("missing")
-        if isinstance(missing, (list, tuple, set)) and set(missing) == {"calibration"}:
-            return "calibration"
-    if name == "in_cell_partial_pressure_sum" and not check.passed:
-        if detail.get("printed_partial_pressure_sum_Pa") is None:
-            return "in_cell_partial_pressure_sum"
-        return None
-    if name == "geometry_determinants":
-        missing = detail.get("missing")
-        if detail.get("invalid"):
-            return None
-        if (
-            allow_calibration
-            and isinstance(missing, (list, tuple, set))
-            and set(missing) == {"calibration"}
-        ):
-            return "calibration"
-        missing_geometry = set(KEMS_GEOMETRY_FACTS)
-        if (
-            allow_missing_geometry
-            and isinstance(missing, (list, tuple, set))
-            and bool(missing)
-            and set(missing) <= missing_geometry
-        ):
-            return "geometry_determinants"
-    return None
-
-
 def _has_calibration_not_grounded(checks: Iterable[GateCheck]) -> bool:
     for candidate in checks:
         check = _require_gate_check(candidate)
@@ -2235,7 +2208,7 @@ def _unverified_apparatus_notices(
     experiment: Experiment | None,
     gates: GateOutcome,
 ) -> tuple[Notice, ...]:
-    """Return apparatus notices for KEMS rows."""
+    """Flag missing apparatus evidence on rows assigned to a scoring rail."""
 
     if experiment is None:
         return ()
@@ -2247,6 +2220,9 @@ def _unverified_apparatus_notices(
         return ()
     if reference.admission.status is not AdmissionStatus.ADMITTED:
         return ()
+    formula = identity.species.formula if identity.species is not None else ""
+    predict_and_flag = rail_for_quantity(quantity, species_formula=formula) is not None
+
     author_reported_pressure = (
         experiment.method.is_value
         and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
@@ -2279,18 +2255,20 @@ def _unverified_apparatus_notices(
         and reference.evidence.class_.is_value
         and reference.evidence.class_.value is EvidenceClass.FIGURE_ONLY
     )
-    unknown_method_activity = (
+    quoted_activity = (
+        reference.evidence.class_.is_value
+        and reference.evidence.class_.value is EvidenceClass.QUOTED_ATTRIBUTED
+    )
+    unknown_method_melt_activity = (
         experiment.method.is_unknown
-        and gates.reason is RefusalReason.METHOD_UNKNOWN
-        and quantity is Quantity.ACTIVITY
-        and author_reported_activity
+        and quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        and (author_reported_activity or quoted_activity)
         and typed_condensed_reference
     )
-    if not unknown_method_activity and (
-        not experiment.method.is_value
-        or experiment.method.value is not MethodToken.KNUDSEN_EFFUSION
-    ):
-        return ()
+    legacy_method_allowed = unknown_method_melt_activity or (
+        experiment.method.is_value
+        and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+    )
     kems_activity = (
         experiment.method.is_value
         and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
@@ -2301,12 +2279,6 @@ def _unverified_apparatus_notices(
         and quantity is Quantity.ACTIVITY
         and author_reported_activity
         and comparison_method_cell_constant_cancels(reference.provenance)
-    )
-    measured_pressure = (
-        quantity in {Quantity.P_SAT, Quantity.P_PARTIAL}
-        and author_reported_pressure
-        and reference.evidence.class_.is_value
-        and reference.evidence.class_.value in MEASURED_EVIDENCE
     )
     calibration_flagged_partial_pressure = (
         quantity is Quantity.P_PARTIAL
@@ -2323,16 +2295,24 @@ def _unverified_apparatus_notices(
         and author_reported_activity
         and _has_calibration_not_grounded(gates.checks)
     )
-    if not (
+    measured_pressure = (
+        quantity in {Quantity.P_SAT, Quantity.P_PARTIAL}
+        and author_reported_pressure
+        and reference.evidence.class_.is_value
+        and reference.evidence.class_.value in MEASURED_EVIDENCE
+    )
+    legacy_admission = (
         measured_pressure
         or figure_only_partial_pressure
         or kems_activity
         or comparison_activity
-        or unknown_method_activity
+        or unknown_method_melt_activity
         or calibration_flagged_partial_pressure
         or calibration_flagged_activity
-    ):
+    )
+    if not predict_and_flag and (not legacy_method_allowed or not legacy_admission):
         return ()
+
     allow_calibration = (
         author_reported_pressure
         or kems_activity
@@ -2349,7 +2329,11 @@ def _unverified_apparatus_notices(
             detail = {}
         if check.passed:
             if (
-                (allow_calibration or calibration_flagged_partial_pressure)
+                (
+                    predict_and_flag
+                    or allow_calibration
+                    or calibration_flagged_partial_pressure
+                )
                 and _has_calibration_not_grounded((check,))
             ):
                 missing["calibration_not_grounded"] = detail
@@ -2362,81 +2346,137 @@ def _unverified_apparatus_notices(
             continue
         fact = _missing_apparatus_fact(
             check,
+            experiment=experiment,
             allow_calibration=allow_calibration,
             allow_missing_calibration=kems_activity,
-            allow_missing_geometry=kems_activity,
-            allow_unknown_method=unknown_method_activity,
+            allow_missing_geometry=predict_and_flag or kems_activity,
+            allow_unknown_method=(
+                predict_and_flag and quantity is not Quantity.ACTIVITY_COEFFICIENT
+            )
+            or unknown_method_melt_activity,
         )
         if fact is None:
             return ()
         missing[fact] = detail
+        if fact == "calibration_not_grounded":
+            notice_text = detail.get("calibration_notice")
+            if isinstance(notice_text, str):
+                calibration_notice = notice_text
+            reason = detail.get("reason")
+            if isinstance(reason, str):
+                calibration_reason = reason
+    if unknown_method_melt_activity and "method_unknown" not in missing:
+        missing["method_unknown"] = {
+            "reason": "source does not state method",
+            "method_reason": experiment.method.reason,
+        }
     if not missing:
         return ()
     notices: list[Notice] = []
-    for fact in sorted(missing):
+    apparatus_missing = set(missing) - {"calibration_not_grounded"}
+    stated_default = (
+        "engine-native input path on the unchanged row; no method, apparatus, "
+        "or regime value is inferred"
+    )
+    if "calibration_not_grounded" in missing:
+        calibration_detail = missing["calibration_not_grounded"]
+        original_reason = calibration_notice or "Calibration is not grounded."
+        if calibration_reason:
+            original_reason += f" ({calibration_reason})"
+        notices.append(
+            Notice(
+                kind=NoticeKind.UNVERIFIED_APPARATUS,
+                affected_quantities=(quantity,),
+                reason=(
+                    f"calibration_not_grounded: original_reason={original_reason}; "
+                    "check_detail="
+                    f"{json.dumps(calibration_detail, sort_keys=True, default=str)}; "
+                    "authority=extrapolated; "
+                    f"default={stated_default}"
+                ),
+                origin=reference.observation_id,
+                authority=Authority.EXTRAPOLATED,
+            )
+        )
+
+    for fact in sorted(apparatus_missing):
         detail = missing[fact]
         if fact == "in_cell_partial_pressure_sum":
             pressure_detail = detail.get("pressure_sum_detail")
             if isinstance(pressure_detail, Mapping):
                 detail = pressure_detail
             original_reason = str(
-                detail.get("reason") or "printed in-cell pressure sum is unavailable"
+                detail.get("reason")
+                or "printed in-cell pressure sum is unavailable"
             )
             pressure_limit = detail.get("pressure_limit_Pa")
             limit_basis = detail.get("limit_basis")
             limit_source = detail.get("limit_source")
             regime_limit = (
-                f"{pressure_limit} Pa"
-                if pressure_limit is not None
-                else "unavailable"
+                f"{pressure_limit} Pa" if pressure_limit is not None else "unavailable"
             )
             limit_detail = "; ".join(
                 str(value) for value in (limit_source, limit_basis) if value
             )
             if limit_detail:
                 regime_limit += f" ({limit_detail})"
-            notices.append(
-                Notice(
-                    kind=NoticeKind.UNVERIFIED_APPARATUS,
-                    affected_quantities=(quantity,),
-                    reason=(
-                        f"apparatus_unverified:{fact}; original_reason={original_reason}; "
-                        "authority=extrapolated; "
-                        f"regime_limit={regime_limit}"
-                    ),
-                    origin=reference.observation_id,
-                    band=(
-                        f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
-                        if pressure_limit is not None
-                        else "free-molecular in-cell pressure limit unavailable"
-                    ),
-                    authority=Authority.EXTRAPOLATED,
-                )
-            )
-            continue
-        if fact == "calibration_not_grounded":
             reason = (
-                f"calibration_not_grounded: "
-                f"{calibration_notice or 'Calibration is not grounded.'}"
-                + (f" ({calibration_reason})" if calibration_reason else "")
+                "apparatus_unverified:in_cell_partial_pressure_sum; "
+                f"original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                f"regime_limit={regime_limit}; default={stated_default}"
             )
-        elif fact == "method_unknown" and unknown_method_activity:
+            band = (
+                f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
+                if pressure_limit is not None
+                else "free-molecular in-cell pressure limit unavailable"
+            )
+        elif fact == "method_unknown" and unknown_method_melt_activity:
+            published_quantity = (
+                "activity coefficient"
+                if quantity is Quantity.ACTIVITY_COEFFICIENT
+                else "activity"
+            )
+            original_reason = (
+                f"published {published_quantity} has a typed condensed reference "
+                "but its experiment method is not stated"
+            )
             reason = (
-                "method_unknown: published activity has a typed condensed "
-                "reference but its experiment method is not stated"
+                f"method_unknown: original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                f"authority=extrapolated; default={stated_default}"
             )
+            band = None
         elif fact == "method_unknown":
-            reason = "method_unknown: " + str(
+            original_reason = str(
                 detail.get("reason") or "pressure series method is not stated"
             )
+            reason = (
+                f"method_unknown: original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                f"authority=extrapolated; default={stated_default}"
+            )
+            band = None
         else:
-            reason = f"apparatus_unverified:{fact}"
+            original_reason = str(
+                detail.get("reason")
+                or ("unknown" if gates.reason is None else gates.reason.value)
+            )
+            reason = (
+                f"apparatus_unverified:{fact}; original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                f"authority=extrapolated; default={stated_default}"
+            )
+            band = None
         notices.append(
             Notice(
                 kind=NoticeKind.UNVERIFIED_APPARATUS,
                 affected_quantities=(quantity,),
                 reason=reason,
                 origin=reference.observation_id,
+                band=band,
+                authority=Authority.EXTRAPOLATED,
             )
         )
     return tuple(notices)
@@ -2535,7 +2575,43 @@ def _cell_apparatus_inference_notices(
 
 
 def flagged_strata(notices: Sequence[Notice]) -> tuple[str, ...]:
-    return _classify_flagged_notice_facts(_flagged_notice_facts(notices))
+    strata = _classify_flagged_notice_facts(_flagged_notice_facts(notices))
+    if _has_mass_loss_assumption_notice(notices):
+        return (*strata, FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION)
+    return strata
+
+
+def _has_mass_loss_assumption_notice(
+    notices: Sequence[Notice | Mapping[str, object]],
+) -> bool:
+    for notice in notices:
+        if isinstance(notice, Notice):
+            kind = notice.kind.value
+            reason = notice.reason
+            quantities = tuple(
+                quantity.value for quantity in notice.affected_quantities
+            )
+        else:
+            kind = str(notice.get("kind") or "")
+            reason = notice.get("reason")
+            quantities = tuple(
+                str(quantity)
+                for quantity in (notice.get("affected_quantities") or ())
+            )
+        if Quantity.MASS_LOSS_FRACTION.value not in quantities:
+            continue
+        if kind == NoticeKind.PRESSURE_PROVENANCE_UNKNOWN.value:
+            return True
+        if (
+            kind == NoticeKind.FALLBACK.value
+            and isinstance(reason, str)
+            and reason.startswith((
+                "mass_loss_method_assumption:",
+                "mass_loss_schedule_assumption:",
+            ))
+        ):
+            return True
+    return False
 
 
 def _uses_defaulted_janaf_conversion_sigma(marker: object) -> bool:
@@ -2593,6 +2669,15 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_BINARY_COMPLEMENT_COMPOSITION)
     if NoticeKind.COMPOSITION_OXIDE_FROM_ELEMENT_MASS_PERCENT.value in kinds:
         strata.append(FLAGGED_STRATUM_OXIDE_FROM_ELEMENT_MASS_PERCENT_COMPOSITION)
+    if kinds.intersection(
+        {
+            NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION.value,
+            NoticeKind.ISOMER_MISMATCH.value,
+            NoticeKind.ISOMER_SELECTED_BY_FORMULA_ORDER.value,
+            NoticeKind.ISOMER_DEFAULT_GROUND_STATE.value,
+        }
+    ):
+        strata.append(FLAGGED_STRATUM_CEA_SPECIES_IDENTITY)
     if any(
         _is_source_internally_inconsistent(kind, reason)
         for kind, reason, _band in notices
@@ -2615,6 +2700,12 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED)
     if any(
         isinstance(reason, str)
+        and reason.startswith(f"{FLAGGED_STRATUM_REFERENCE_PHASE_NEAR_MELTING}:")
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_REFERENCE_PHASE_NEAR_MELTING)
+    if any(
+        isinstance(reason, str)
         and reason.startswith(
             f"{FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE}:"
         )
@@ -2635,12 +2726,35 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_REACTIVE_CELL_NOT_MODELLED)
     if NoticeKind.LIQUIDUS_POSITION_CONTESTED.value in kinds:
         strata.append(FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED)
+    if NoticeKind.STATED_DEFAULT_CONDENSED_PHASE.value in kinds:
+        strata.append(FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE)
     if NoticeKind.OUT_OF_CERTIFIED_BAND.value in kinds:
         strata.append(FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND)
     if NoticeKind.OUT_OF_GAMMA_DOMAIN.value in kinds:
         strata.append(FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN)
     if NoticeKind.QUENCH_ALTERED.value in kinds:
         strata.append(FLAGGED_STRATUM_QUENCH_ALTERED)
+    if any(
+        isinstance(reason, str)
+        and "element_reference_schedule=stated_default_janaf" in reason
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_STATED_DEFAULT_JANAF)
+    if any(
+        isinstance(reason, str) and "stated_default_fo2:" in reason
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_STATED_DEFAULT_FO2)
+    if any(
+        isinstance(reason, str) and "stated_default_total_pressure:" in reason
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE)
+    if any(
+        isinstance(reason, str) and "near_reference_transition" in reason
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION)
     return tuple(strata)
 
 
@@ -2834,8 +2948,12 @@ def _source_polymorph_is_rejected(source_polymorph: State | None) -> bool:
 # below it is still that solid. SiO2 at 1973 K is about 21 K under the JANAF
 # cristobalite/liquid crossing and is still beta-cristobalite; putting melting
 # inside this window would refuse that printed solid.
+# One margin. Polymorph inference refuses inside it (solid-solid only).
+# An unprinted solid/liquid choice reuses it as reference_phase_near_melting
+# and still infers. Do not copy a second 25 K constant.
 REFERENCE_POLYMORPH_INFERENCE_MARGIN_K = Decimal(25)
 REFERENCE_POLYMORPH_INFERRED_REASON = FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED
+REFERENCE_PHASE_NEAR_MELTING_REASON = FLAGGED_STRATUM_REFERENCE_PHASE_NEAR_MELTING
 REFERENCE_SOLID_INFERRED_REASON = "reference_solid_inferred"
 REFERENCE_POLYMORPH_NEAR_TRANSITION_REASON = (
     "reference_polymorph_near_phase_transition"
@@ -4912,6 +5030,645 @@ def _iron_saturated_feo_comparison(
     )
 
 
+def _unprinted_pure_condensed_reference(endmember: Species) -> bool:
+    """Pure-component reference whose phase the source left unprinted.
+
+    The gate is the typed reference, not a source id. A Raoultian pure
+    endmember whose phase is unknown is the d-460 stated default: the pure
+    component at the experiment T in the state stable at T. A printed phase
+    is not this record. Quench, metastable, and a source that names both
+    condensed phases as alternatives stay unresolved.
+    """
+
+    phase = endmember.phase
+    if not isinstance(phase, State) or not phase.is_unknown:
+        return False
+    reason = phase.reason or ""
+    if _polymorph_reason_states_quench_or_metastable(reason):
+        return False
+    folded = reason.casefold()
+    if "more than one phase" in folded:
+        return False
+    if "both a solid and a liquid" in folded or "both solid and liquid" in folded:
+        return False
+    return True
+
+
+def _condensed_phase_payload(
+    *,
+    phase: str,
+    table_id: str,
+    comparison_phase: str,
+    comparison_table_id: str,
+    sizing_dex: str,
+    melting_K: Decimal,
+    temperature_K: Decimal,
+    extra: Mapping[str, object] | None = None,
+) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "axis": "condensed_phase",
+        "comparison_phase": comparison_phase,
+        "comparison_table_id": comparison_table_id,
+        "melting_temperature_K": str(melting_K),
+        "phase": phase,
+        "sizing_dex": sizing_dex,
+        "table_id": table_id,
+        "temperature_K": str(temperature_K),
+    }
+    if extra:
+        payload.update(extra)
+    return payload
+
+
+def _condensed_phase_inference_notice(
+    reference: Observation,
+    payload: Mapping[str, object],
+    *,
+    band: str,
+    authority: Authority,
+    certification: str,
+) -> Notice:
+    # Same reason prefix as the polymorph inference, so one flagged stratum
+    # covers both. ``axis`` separates this solid/liquid choice from a
+    # polymorph choice. A renamed kind would split that stratum and would
+    # change the polymorph payload the existing pins require to be exact.
+    return _reference_polymorph_notice(
+        reference,
+        kind=NoticeKind.DERIVATION_USES_COMPILATION,
+        reason=(
+            f"{REFERENCE_POLYMORPH_INFERRED_REASON}:"
+            + json.dumps(payload, sort_keys=True)
+        ),
+        band=band,
+        authority=authority,
+        certification=certification,
+    )
+
+
+def _near_melting_notice(
+    reference: Observation,
+    *,
+    temperature_K: Decimal,
+    melting_K: Decimal,
+    phase: str,
+    authority: Authority,
+    certification: str,
+) -> Notice:
+    distance_K = abs(temperature_K - melting_K)
+    payload = {
+        "distance_K": str(distance_K),
+        "margin_K": str(REFERENCE_POLYMORPH_INFERENCE_MARGIN_K),
+        "melting_temperature_K": str(melting_K),
+        "phase": phase,
+        "temperature_K": str(temperature_K),
+    }
+    return _reference_polymorph_notice(
+        reference,
+        kind=NoticeKind.DERIVATION_USES_COMPILATION,
+        reason=(
+            f"{REFERENCE_PHASE_NEAR_MELTING_REASON}:"
+            + json.dumps(payload, sort_keys=True)
+        ),
+        band=(
+            f"T={temperature_K} K is within "
+            f"{REFERENCE_POLYMORPH_INFERENCE_MARGIN_K} K of the melting "
+            f"crossing at {melting_K} K; inferred {phase}"
+        ),
+        authority=authority,
+        certification=certification,
+    )
+
+
+def _dex_from_delta_g_J(delta_g_J: Decimal, temperature_K: Decimal) -> str:
+    return str(
+        abs(delta_g_J) / janaf_owner._janaf_rt_ln_10_j_per_mol_K(temperature_K)
+    )
+
+
+def _liquid_activity_from_solid(
+    solid_activity: Decimal,
+    delta_g_J_per_mol: Decimal,
+    temperature_K: Decimal,
+    *,
+    added_ln_activity: Decimal = Decimal(0),
+) -> Decimal:
+    """a_l = a_s * exp(-ΔG/RT).
+
+    For the same chemical potential, mu = G° + RT ln(a) gives
+    a_l = a_s*exp(-DeltaG/RT), where DeltaG=G_l-G_s per mole of oxide.
+    J/mol over J/(mol K)*K is dimensionless, and DeltaG=0 at the crossing
+    leaves the activity unchanged. In log10 units,
+    log10(a_l/a_s) = -DeltaG/(RT ln(10)); JANAF reports DeltaG in kJ/mol,
+    so multiply by 1000 and use R=8.31441 J/(mol*K). For CaO,
+    JANAF interpolation gives DeltaG_fus=33.80370 and 32.59870 kJ/mol at
+    1823 and 1873 K, hence shifts -0.96857 and -0.90911 dex. Sanity check:
+    DeltaH_fus(1-T/Tm), with the JANAF crossing Tm=3200 K, gives 34.208 and
+    32.966 kJ/mol at those temperatures.
+
+    ``added_ln_activity`` is the tridymite-to-cristobalite ln(a) term. It is
+    zero when that step does not apply, and it stays inside this same exp.
+    """
+
+    return solid_activity * (
+        -delta_g_J_per_mol / janaf_owner._janaf_rt_j_per_mol_K(temperature_K)
+        + added_ln_activity
+    ).exp()
+
+
+@dataclass(frozen=True)
+class _UnprintedCondensedDecision:
+    """Working reference after an unprinted solid/liquid inference.
+
+    ``continue_fusion`` means the stable phase is a solid with a JANAF pair,
+    so the existing fusion bridge still has to shift the value. The pending
+    notice is attached only after that bridge accepts the row. A polymorph
+    refusal must not claim the condensed inference succeeded.
+    """
+
+    reference: Observation
+    pending_notice: Notice | None = None
+    continue_fusion: bool = False
+
+
+def _retag_reference_phase(
+    reference: Observation,
+    identity: Identity,
+    standard_state: StandardState,
+    *,
+    phase: Phase,
+    polymorph: State | None,
+) -> tuple[Observation, Identity, StandardState]:
+    endmember = replace(standard_state.endmember, phase=phase, polymorph=polymorph)
+    updated_state = replace(standard_state, endmember=endmember)
+    updated_identity = replace(identity, reference_state=State.of(updated_state))
+    updated = replace(reference, identity=updated_identity)
+    return updated, updated_identity, updated_state
+
+
+def _fusion_table_covers(table_id: str, temperature_K: Decimal) -> bool:
+    from simulator.reference_data.janaf import _fusion_table_points
+
+    points, _digest = _fusion_table_points(table_id)
+    return points[0][0] <= temperature_K <= points[-1][0]
+
+
+def _decide_unprinted_condensed_phase(
+    reference: Observation,
+    identity: Identity,
+    standard_state: StandardState,
+    formula: str,
+    temperature_K: Decimal,
+) -> _UnprintedCondensedDecision | None:
+    """Infer solid versus liquid for an unprinted pure-component reference.
+
+    Stability is the minimum formation G at T in the thermo table this scorer
+    already uses. On a JANAF pair that is one crystal/liquid Gibbs crossing:
+    liquid when G_liquid <= G_crystal, which is T >= crossing, and solid
+    below it. Sizing is |G_liquid - G_solid| / (R T ln 10) in dex. Units:
+    kJ/mol * 1000 J/kJ / ((J/(mol·K)) * K) = dimensionless dex. A liquid
+    match shifts nothing, so its size is 0. "not sized" is not used here:
+    the other condensed phase is the comparison.
+
+    Where JANAF 4th has no liquid table, dG_fus(T) = dH_fus * (1 - T/Tm)
+    from the cited compilation (dCp_fus = 0). a_liquid = a_solid *
+    exp(-dG_fus/RT). Below Tm, dG_fus > 0, so the liquid-referenced activity
+    is smaller. The notice says dCp_fus is neglected. Dex size is
+    dG_fus / (R T ln 10) with the scorer's JANAF R.
+
+    Sanity: Al2O3 at 2000 K is solid (accepted melting point 2327 K, table
+    crossing about 2326.5 K), and |2000 - 2327| is outside 25 K. SiO2 at
+    2000 K is liquid (accepted melting point 1996 K, high-cristobalite
+    crossing about 1994.5 K). |2000 K - crossing| is inside 25 K, so the
+    row is flagged reference_phase_near_melting and still inferred. That
+    flag is not a refusal. The polymorph 25 K refusal is a different fact
+    and is unchanged.
+
+    Returns None when this owner has neither a JANAF pair nor a cited
+    estimate. The row stays as printed.
+    """
+
+    from simulator.reference_data.janaf import (
+        _ACCEPTED_MELTING_K,
+        janaf_fusion_energy,
+    )
+    from simulator.battery.generators.janaf import (
+        JANAFFusionPolymorphUnavailable,
+        _janaf_stable_crystal_set,
+    )
+
+    def with_notices(row: Observation, notices: tuple[Notice, ...]) -> Observation:
+        return replace(row, notices=union_notices(row.notices, notices))
+
+    if (
+        formula in janaf_owner._FUSION_ENTHALPY_ESTIMATES
+        and formula not in _ACCEPTED_MELTING_K
+    ):
+        return _estimate_unprinted_condensed_phase(
+            reference, identity, standard_state, formula, temperature_K
+        )
+    if formula not in _ACCEPTED_MELTING_K:
+        return None
+
+    accepted_K = _ACCEPTED_MELTING_K[formula]
+    try:
+        probe = janaf_fusion_energy(formula, accepted_K)
+    except ValueError as exc:
+        notice = Notice(
+            kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
+            affected_quantities=(Quantity.ACTIVITY,),
+            reason=f"fusion conversion missing input for {formula}: {exc}",
+            origin=reference.observation_id,
+            band=f"JANAF fusion data for {formula}: {exc}",
+        )
+        return _UnprintedCondensedDecision(with_notices(reference, (notice,)))
+
+    crossing_K = probe.melting_temperature_K
+    phase = "liquid" if temperature_K >= crossing_K else "solid"
+    near = (
+        abs(temperature_K - crossing_K) <= REFERENCE_POLYMORPH_INFERENCE_MARGIN_K
+    )
+    extra: dict[str, object] = {
+        "accepted_melting_temperature_K": str(probe.accepted_melting_temperature_K),
+    }
+    if formula == "FeO":
+        # Di Donato's pure FeO is wüstite. Name the JANAF pair in the flag.
+        extra["phase_name"] = "wüstite"
+    notices: list[Notice] = []
+    if near:
+        notices.append(
+            _near_melting_notice(
+                reference,
+                temperature_K=temperature_K,
+                melting_K=crossing_K,
+                phase=phase,
+                authority=Authority.CERTIFIED,
+                certification=(
+                    "melting crossing of the scorer thermo table at T"
+                ),
+            )
+        )
+
+    if phase == "liquid":
+        if not _fusion_table_covers(probe.liquid_table, temperature_K):
+            notice = Notice(
+                kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
+                affected_quantities=(Quantity.ACTIVITY,),
+                reason=(
+                    f"fusion conversion missing input for {formula}: "
+                    f"{temperature_K} K is outside JANAF liquid table "
+                    f"{probe.liquid_table}"
+                ),
+                origin=reference.observation_id,
+                band=(
+                    f"JANAF {probe.liquid_table} does not cover {temperature_K} K"
+                ),
+            )
+            return _UnprintedCondensedDecision(
+                with_notices(reference, tuple(notices) + (notice,))
+            )
+        payload = _condensed_phase_payload(
+            phase="liquid",
+            table_id=probe.liquid_table,
+            comparison_phase="solid",
+            comparison_table_id=probe.crystal_table,
+            sizing_dex="0",
+            melting_K=crossing_K,
+            temperature_K=temperature_K,
+            extra=extra,
+        )
+        notices.append(
+            _condensed_phase_inference_notice(
+                reference,
+                payload,
+                band=(
+                    f"stable liquid at T={temperature_K} K; "
+                    f"JANAF {probe.crystal_table}/{probe.liquid_table}; "
+                    f"crossing {crossing_K} K"
+                ),
+                authority=Authority.CERTIFIED,
+                certification=(
+                    "NIST-JANAF crystal and liquid formation Gibbs energies "
+                    "compared at T"
+                ),
+            )
+        )
+        retagged, _identity, _state = _retag_reference_phase(
+            reference,
+            identity,
+            standard_state,
+            phase=Phase.L,
+            polymorph=None,
+        )
+        return _UnprintedCondensedDecision(with_notices(retagged, tuple(notices)))
+
+    if not (
+        _fusion_table_covers(probe.crystal_table, temperature_K)
+        and _fusion_table_covers(probe.liquid_table, temperature_K)
+    ):
+        notice = Notice(
+            kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
+            affected_quantities=(Quantity.ACTIVITY,),
+            reason=(
+                f"fusion conversion missing input for {formula}: "
+                f"{temperature_K} K is outside the JANAF solid/liquid overlap"
+            ),
+            origin=reference.observation_id,
+            band=f"JANAF fusion overlap for {formula} does not cover {temperature_K} K",
+        )
+        return _UnprintedCondensedDecision(
+            with_notices(reference, tuple(notices) + (notice,))
+        )
+    try:
+        stability = _janaf_stable_crystal_set(formula, temperature_K)
+    except JANAFFusionPolymorphUnavailable:
+        polymorph = None
+        try:
+            fusion = janaf_fusion_energy(formula, temperature_K)
+        except ValueError as exc:
+            notice = Notice(
+                kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
+                affected_quantities=(Quantity.ACTIVITY,),
+                reason=f"fusion conversion missing input for {formula}: {exc}",
+                origin=reference.observation_id,
+                band=f"JANAF fusion data for {formula}: {exc}",
+            )
+            return _UnprintedCondensedDecision(
+                with_notices(reference, tuple(notices) + (notice,))
+            )
+    else:
+        existing = standard_state.endmember.polymorph
+        if existing is not None and _source_polymorph_is_unspecified(existing):
+            polymorph = existing
+        else:
+            polymorph = State.unknown(
+                "source does not state polymorph",
+                rejection_kind=PolymorphRejectionKind.OMITTED,
+            )
+        # Size the gap on the crystal the polymorph owner will actually fuse,
+        # which is the lowest-G crystal, not always the default pair.
+        from simulator.reference_data.janaf import (
+            _FUSION_TABLES,
+            _janaf_fusion_energy_for_pair,
+        )
+
+        try:
+            _default_solid, liquid_table = _FUSION_TABLES[formula]
+            fusion = _janaf_fusion_energy_for_pair(
+                formula,
+                stability.selected.table_id,
+                liquid_table,
+                temperature_K,
+            )
+        except (KeyError, ValueError) as exc:
+            notice = Notice(
+                kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
+                affected_quantities=(Quantity.ACTIVITY,),
+                reason=f"fusion conversion missing input for {formula}: {exc}",
+                origin=reference.observation_id,
+                band=f"JANAF fusion data for {formula}: {exc}",
+            )
+            return _UnprintedCondensedDecision(
+                with_notices(reference, tuple(notices) + (notice,))
+            )
+    sizing_dex = _dex_from_delta_g_J(
+        fusion.delta_g_fus_kJ_per_mol * Decimal(1000), temperature_K
+    )
+    payload = _condensed_phase_payload(
+        phase="solid",
+        table_id=fusion.crystal_table,
+        comparison_phase="liquid",
+        comparison_table_id=fusion.liquid_table,
+        sizing_dex=sizing_dex,
+        melting_K=crossing_K,
+        temperature_K=temperature_K,
+        extra=extra,
+    )
+    pending = _condensed_phase_inference_notice(
+        reference,
+        payload,
+        band=(
+            f"stable solid at T={temperature_K} K; "
+            f"JANAF {fusion.crystal_table}/{fusion.liquid_table}; "
+            f"crossing {crossing_K} K"
+        ),
+        authority=Authority.CERTIFIED,
+        certification=(
+            "NIST-JANAF crystal and liquid formation Gibbs energies compared at T"
+        ),
+    )
+    retagged, _identity, _state = _retag_reference_phase(
+        reference,
+        identity,
+        standard_state,
+        phase=Phase.CR,
+        polymorph=polymorph,
+    )
+    return _UnprintedCondensedDecision(
+        with_notices(retagged, tuple(notices)),
+        pending_notice=pending,
+        continue_fusion=True,
+    )
+
+
+def _estimate_unprinted_condensed_phase(
+    reference: Observation,
+    identity: Identity,
+    standard_state: StandardState,
+    formula: str,
+    temperature_K: Decimal,
+) -> _UnprintedCondensedDecision:
+    """Solid/liquid choice from a cited dH_fus when JANAF has no pair."""
+
+    estimate = janaf_owner._FUSION_ENTHALPY_ESTIMATES[formula]
+    melting_K = estimate.melting_K
+    phase = "liquid" if temperature_K >= melting_K else "solid"
+    near = abs(temperature_K - melting_K) <= REFERENCE_POLYMORPH_INFERENCE_MARGIN_K
+    extra = {
+        "citation": estimate.citation,
+        "dCp_fus": "neglected",
+        "fusion_estimate": "dH_fus*(1-T/Tm)",
+        "source": "cited_fusion_enthalpy",
+    }
+    notices: list[Notice] = []
+    if near:
+        notices.append(
+            _near_melting_notice(
+                reference,
+                temperature_K=temperature_K,
+                melting_K=melting_K,
+                phase=phase,
+                authority=Authority.BRIDGE,
+                certification=estimate.citation,
+            )
+        )
+    if phase == "liquid":
+        payload = _condensed_phase_payload(
+            phase="liquid",
+            table_id=estimate.liquid_id,
+            comparison_phase="solid",
+            comparison_table_id=estimate.solid_id,
+            sizing_dex="0",
+            melting_K=melting_K,
+            temperature_K=temperature_K,
+            extra=extra,
+        )
+        notices.append(
+            _condensed_phase_inference_notice(
+                reference,
+                payload,
+                band=(
+                    f"stable liquid at T={temperature_K} K; "
+                    f"{estimate.citation}; dCp_fus neglected"
+                ),
+                authority=Authority.BRIDGE,
+                certification=estimate.citation,
+            )
+        )
+        retagged, _identity, _state = _retag_reference_phase(
+            reference, identity, standard_state, phase=Phase.L, polymorph=None
+        )
+        return _UnprintedCondensedDecision(
+            replace(retagged, notices=union_notices(retagged.notices, tuple(notices)))
+        )
+
+    # The Gibbs owner returns kJ/mol. The activity helper takes J/mol.
+    delta_g_J = janaf_owner._janaf_fusion_gibbs_kJ_per_mol(
+        estimate.delta_h_fus_J_per_mol / Decimal(1000),
+        temperature_K,
+        melting_K,
+    ) * Decimal(1000)
+    assert reference.value.point is not None
+    converted = _liquid_activity_from_solid(
+        reference.value.point, delta_g_J, temperature_K
+    )
+    sizing_dex = _dex_from_delta_g_J(delta_g_J, temperature_K)
+    extra = {
+        **extra,
+        "DeltaG_fus_J_per_mol": str(delta_g_J),
+        "converted_activity_liquid": str(converted),
+        "delta_h_fus_J_per_mol": str(estimate.delta_h_fus_J_per_mol),
+        "source_activity_solid": str(reference.value.point),
+    }
+    payload = _condensed_phase_payload(
+        phase="solid",
+        table_id=estimate.solid_id,
+        comparison_phase="liquid",
+        comparison_table_id=estimate.liquid_id,
+        sizing_dex=sizing_dex,
+        melting_K=melting_K,
+        temperature_K=temperature_K,
+        extra=extra,
+    )
+    notices.append(
+        _condensed_phase_inference_notice(
+            reference,
+            payload,
+            band=(
+                f"stable solid at T={temperature_K} K; "
+                f"{estimate.citation}; dCp_fus neglected"
+            ),
+            authority=Authority.BRIDGE,
+            certification=estimate.citation,
+        )
+    )
+    retagged, _identity, _state = _retag_reference_phase(
+        reference, identity, standard_state, phase=Phase.L, polymorph=None
+    )
+    return _UnprintedCondensedDecision(
+        replace(
+            retagged,
+            value=replace(reference.value, point=converted),
+            evidence=replace(
+                reference.evidence,
+                class_=State.unknown(
+                    "activity converted from a solid to liquid reference "
+                    "with dH_fus*(1-T/Tm); dCp_fus neglected"
+                ),
+            ),
+            notices=union_notices(retagged.notices, tuple(notices)),
+        )
+    )
+
+def _fusion_comparison_bridge_block(
+    reference: Observation, *, engine: Engine | None = None
+) -> str | None:
+    """First gate that makes the fusion owner return this row unchanged.
+
+    ``_fusion_comparison_reference_with_verdict`` calls this for the silent
+    structural returns (admission, quantity, reference state, Temkin, species,
+    component basis, convention, phase, point, rejected polymorph) and for a
+    MAGEMin crystal whose formula has no native melt activity. None means
+    those gates passed. A readiness clause that names this owner calls this
+    same function, so the two cannot drift. Later missing-input notices stay
+    in the owner; they are not these gates. The verdict still lets a
+    temperature notice and an omitted-polymorph refusal run before the
+    MAGEMin native return. After a rewrite that return is membership of the
+    rewritten formula, not this token: the printed species no longer matches.
+    """
+
+    identity = reference.identity
+    if reference.admission.status is not AdmissionStatus.ADMITTED:
+        return "not_admitted"
+    if not isinstance(identity, Identity):
+        return "not_identity"
+    if quantity_token(identity) is not Quantity.ACTIVITY:
+        return "not_activity"
+    if (
+        identity.reference_state is None
+        or not identity.reference_state.is_value
+        or not isinstance(identity.reference_state.value, StandardState)
+    ):
+        return "no_reference_state"
+    standard_state = identity.reference_state.value
+    if standard_state.convention is ReferenceStateConvention.TEMKIN:
+        return "temkin"
+    formula = standard_state.endmember.formula
+    species = identity.species
+    if species is None or species.formula != formula:
+        return "species"
+    if standard_state.component_basis != formula:
+        return "basis"
+    if (
+        standard_state.convention
+        is not ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
+    ):
+        return "convention"
+    observed_reference_phase = phase_token(standard_state.endmember)
+    magemin_native_formula = False
+    if engine is Engine.MAGEMIN:
+        from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
+
+        magemin_native_formula = formula in MAGEMIN_NATIVE_MELT_ACTIVITIES
+    # An unprinted pure-component phase is not this gate. The owner infers
+    # the condensed phase stable at T. A printed phase other than crystal,
+    # and an unknown phase the source left quench, metastable, or ambiguous,
+    # still blocks.
+    if not (
+        observed_reference_phase is Phase.CR
+        or _unprinted_pure_condensed_reference(standard_state.endmember)
+        or (
+            engine is Engine.MAGEMIN
+            and magemin_native_formula
+            and observed_reference_phase is Phase.L
+        )
+    ):
+        return "phase"
+    if (
+        reference.value.kind is not ValueKind.POINT
+        or reference.value.point is None
+        or reference.value.point <= 0
+    ):
+        return "point"
+    if _source_polymorph_is_rejected(standard_state.endmember.polymorph):
+        return "rejected_polymorph"
+    # Crystal formulas outside MAGEMIN_NATIVE_MELT_ACTIVITIES (CaO, FeO,
+    # Cr2O3, TiO2, SiO2(II), Al2O3) are returned unchanged. MgO and SiO2
+    # are the native pair and are not this gate.
+    if engine is Engine.MAGEMIN and not magemin_native_formula:
+        return "magemin_native"
+    return None
+
+
 def fusion_comparison_reference(
     reference: Observation, *, engine: Engine | None = None
 ) -> Observation:
@@ -4974,17 +5731,12 @@ def _fusion_comparison_reference_with_verdict(
                 ),
                 None,
             )
-    if (
-        reference.admission.status is not AdmissionStatus.ADMITTED
-        or not isinstance(identity, Identity)
-        or quantity_token(identity) is not Quantity.ACTIVITY
-        or identity.reference_state is None
-        or not identity.reference_state.is_value
-        or not isinstance(identity.reference_state.value, StandardState)
-    ):
-        return reference, None
-    standard_state = identity.reference_state.value
-    if standard_state.convention is ReferenceStateConvention.TEMKIN:
+    # Same gates the readiness clause reads. Temkin still attaches its notice.
+    # A magemin_native token does not return here: the temperature notice and
+    # the omitted-polymorph refusal still come first. The MAGEMin return after
+    # that rewrite is a membership test, not this token.
+    block = _fusion_comparison_bridge_block(reference, engine=engine)
+    if block == "temkin":
         # Only the iron-saturated Fe(1-x)O(l) shape above has an owner path.
         notice = Notice(
             kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
@@ -5003,6 +5755,9 @@ def _fusion_comparison_reference_with_verdict(
             ),
             None,
         )
+    if block is not None and block != "magemin_native":
+        return reference, None
+    standard_state = identity.reference_state.value
     formula = standard_state.endmember.formula
     observed_reference_phase = phase_token(standard_state.endmember)
     magemin_native_reference = any(
@@ -5011,31 +5766,6 @@ def _fusion_comparison_reference_with_verdict(
         )
         for notice in reference.notices
     )
-    magemin_native_formula = False
-    if engine is Engine.MAGEMIN:
-        from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
-
-        magemin_native_formula = formula in MAGEMIN_NATIVE_MELT_ACTIVITIES
-    if (
-        identity.species.formula != formula
-        or standard_state.component_basis != formula
-        or standard_state.convention is not ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
-        or (
-            observed_reference_phase is not Phase.CR
-            and not (
-                engine is Engine.MAGEMIN
-                and magemin_native_formula
-                and observed_reference_phase is Phase.L
-            )
-        )
-        or reference.value.kind is not ValueKind.POINT
-        or reference.value.point is None
-        or reference.value.point <= 0
-    ):
-        return reference, None
-
-    if _source_polymorph_is_rejected(standard_state.endmember.polymorph):
-        return reference, None
 
     if engine is not None:
         from simulator.battery.waypoints import MELT_ACTIVITY_ENGINES
@@ -5093,6 +5823,33 @@ def _fusion_comparison_reference_with_verdict(
         _janaf_stable_crystal_set,
     )
 
+    # d-460 / d-491: an unprinted pure-component reference takes the condensed
+    # phase stable at T. The record stays as printed. A stable liquid matches
+    # the liquid endmember with no value shift. A stable solid continues into
+    # the fusion bridge below. Within 25 K of the melting crossing the row is
+    # flagged and still inferred.
+    pending_condensed_notice: Notice | None = None
+    if _unprinted_pure_condensed_reference(standard_state.endmember):
+        decided = _decide_unprinted_condensed_phase(
+            reference, identity, standard_state, formula, temperature_K
+        )
+        if decided is None:
+            return reference, None
+        if not decided.continue_fusion:
+            return decided.reference, None
+        reference = decided.reference
+        pending_condensed_notice = decided.pending_notice
+        identity = reference.identity
+        assert (
+            isinstance(identity, Identity)
+            and identity.reference_state is not None
+            and identity.reference_state.is_value
+            and isinstance(identity.reference_state.value, StandardState)
+        )
+        standard_state = identity.reference_state.value
+        formula = standard_state.endmember.formula
+        observed_reference_phase = phase_token(standard_state.endmember)
+
     # d-338: a printed pure solid that names no polymorph takes the JANAF
     # crystal stable at T. polymorph is None is not that record — the
     # melt-activity benchmark's pure-solid identity never set the axis, and
@@ -5122,11 +5879,24 @@ def _fusion_comparison_reference_with_verdict(
         standard_state = identity.reference_state.value
         formula = standard_state.endmember.formula
 
+    if pending_condensed_notice is not None:
+        # The polymorph refusal above returned without this notice. Reaching
+        # here means the solid inference stands and the fusion bridge may run.
+        reference = replace(
+            reference,
+            notices=union_notices(
+                reference.notices, (pending_condensed_notice,)
+            ),
+        )
+
     magemin_target_polymorph: Polymorph | None = None
     magemin_source_polymorph: Polymorph | None = None
     if engine is Engine.MAGEMIN:
         from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
 
+        # AlO1.5 and CrO1.5 rewrite to Al2O3 and Cr2O3 while species stays
+        # on the printed formula. The block token is then "species", so it
+        # is not the native-absence test. Membership is.
         native = MAGEMIN_NATIVE_MELT_ACTIVITIES.get(formula)
         if native is None:
             return reference, None
@@ -5523,21 +6293,13 @@ def _fusion_comparison_reference_with_verdict(
                 None,
             )
 
-    # For the same chemical potential, mu = G° + RT ln(a) gives
-    # a_l = a_s*exp(-DeltaG/RT), where DeltaG=G_l-G_s per mole of oxide.
-    # J/mol over J/(mol K)*K is dimensionless, and DeltaG=0 at the crossing
-    # leaves the activity unchanged. In log10 units,
-    # log10(a_l/a_s) = -DeltaG/(RT ln(10)); JANAF reports DeltaG in kJ/mol,
-    # so multiply by 1000 and use R=8.31441 J/(mol*K). For CaO,
-    # JANAF interpolation gives DeltaG_fus=33.80370 and 32.59870 kJ/mol at
-    # 1823 and 1873 K, hence shifts -0.96857 and -0.90911 dex. Sanity check:
-    # DeltaH_fus(1-T/Tm), with the JANAF crossing Tm=3200 K, gives 34.208 and
-    # 32.966 kJ/mol at those temperatures.
-    converted_activity = reference.value.point * (
-        -delta_g_fus_J_per_mol
-        / janaf_owner._janaf_rt_j_per_mol_K(temperature_K)
-        + tridymite_offset_dex * Decimal(10).ln()
-    ).exp()
+    assert reference.value.point is not None
+    converted_activity = _liquid_activity_from_solid(
+        reference.value.point,
+        delta_g_fus_J_per_mol,
+        temperature_K,
+        added_ln_activity=tridymite_offset_dex * Decimal(10).ln(),
+    )
     if fusion.liquid_status == "natural":
         fusion_distance = (
             f"distance_above_JANAF_Tm={temperature_K - fusion.crossing_K} K"
@@ -6275,7 +7037,11 @@ def _decision_band_kind(
     } else "other"
 
 
-_UNCERTAINTY_NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+# Atomic so the fraction and the exponent stay with the number. A trailing
+# ".0" or the "e-6" in "0.04e-6" must not be given back to a "$" suffix.
+_UNCERTAINTY_NUMBER = (
+    r"[+-]?(?>(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?)"
+)
 # "Row-specific uncertainties are not printed" is a denial, not a width.
 # Up to six words may sit between the noun and "not printed".
 _UNCERTAINTY_NOT_PRINTED_RE = re.compile(
@@ -6300,13 +7066,39 @@ def _is_log10_activity_standard_deviation(text: str) -> bool:
     return _LOG10_ACTIVITY_STANDARD_DEVIATION_RE.search(text) is not None
 
 
-def _uncertainty_original(uncertainty: Uncertainty) -> str:
+def _uncertainty_original(
+    uncertainty: Uncertainty, *, inferred_unit: str | None = None
+) -> str:
     value = uncertainty.verbatim
     if value is None:
         value = uncertainty.value
     if isinstance(value, Mapping):
-        return json.dumps(to_plain(value), ensure_ascii=False, sort_keys=True)
-    return str(value)
+        plain = dict(to_plain(value))
+        has_unit = any(
+            str(key).casefold() in {"unit", "units", "basis_unit"}
+            and isinstance(unit_value, str)
+            and unit_value.strip()
+            for key, unit_value in plain.items()
+        )
+        if not has_unit and isinstance(plain.get("basis"), str):
+            basis = plain["basis"].strip().casefold().replace("_", " ")
+            basis_unit = _explicit_uncertainty_unit(plain["basis"])
+            has_unit = bool(
+                inferred_unit
+                and basis not in {"absolute", "as published"}
+                and basis_unit is not None
+                and basis_unit.casefold() == inferred_unit.casefold()
+            )
+        if inferred_unit and not has_unit:
+            plain["unit"] = inferred_unit
+        return json.dumps(plain, ensure_ascii=False, sort_keys=True)
+    original = str(value)
+    if (
+        inferred_unit
+        and inferred_unit.casefold() not in original.casefold()
+    ):
+        return f"{original} (inferred unit={json.dumps(inferred_unit)})"
+    return original
 
 
 def _uncertainty_scope_covers_cell(uncertainty: Uncertainty, observation: object) -> bool:
@@ -6401,10 +7193,21 @@ def _mapping_uncertainty_value(
     return None, None
 
 
-def _mapping_uncertainty_unit(mapping: Mapping[str, object]) -> str | None:
-    for key, value in mapping.items():
-        if str(key).casefold() in {"unit", "units", "basis_unit"} and isinstance(value, str):
-            return value
+def _mapping_uncertainty_unit(
+    mapping: Mapping[str, object], *, include_basis: bool = False
+) -> str | None:
+    if not include_basis:
+        for key, value in mapping.items():
+            if (
+                str(key).casefold() in {"unit", "units", "basis_unit"}
+                and isinstance(value, str)
+            ):
+                return value
+        return None
+    for field in ("unit", "units", "basis_unit", "basis"):
+        for key, value in mapping.items():
+            if str(key).casefold() == field and isinstance(value, str):
+                return value
     return None
 
 
@@ -6438,16 +7241,27 @@ def _uncertainty_scalar_from_text(raw: str) -> str | None:
 def _printed_uncertainty_source(
     uncertainty: Uncertainty,
     *,
+    quantity: Quantity,
     exact_fields: Sequence[str] = (),
 ) -> tuple[Decimal | tuple[Decimal, Decimal] | None, str, str | None]:
     raw = uncertainty.verbatim
     basis = uncertainty.basis or ""
-    unit = (
-        "dex" if "dex" in basis.casefold()
-        else "fraction" if basis.casefold() in {"relative", "fraction"}
-        else None
-    )
     value: object | None = uncertainty.value
+    has_typed_value = value is not None
+    converted_quantity = quantity in _CONVERTED_PRINTED_UNIT_QUANTITIES
+    unit = (
+        (
+            "dex" if "dex" in basis.casefold()
+            else "fraction" if basis.casefold() in {"relative", "fraction"}
+            else basis
+        )
+        if converted_quantity and has_typed_value
+        else (
+            "dex" if "dex" in basis.casefold()
+            else "fraction" if basis.casefold() in {"relative", "fraction"}
+            else None
+        )
+    )
     shape = "scalar"
     if isinstance(value, tuple):
         shape = "range"
@@ -6459,7 +7273,9 @@ def _printed_uncertainty_source(
             shape = "range"
         elif mapped_unit is not None:
             unit = unit or mapped_unit
-        unit = unit or _mapping_uncertainty_unit(raw)
+        unit = unit or _mapping_uncertainty_unit(
+            raw, include_basis=converted_quantity
+        )
     elif value is None and isinstance(raw, str):
         match = _UNCERTAINTY_RANGE_RE.search(raw) or _UNCERTAINTY_PAIR_RE.search(raw)
         if match is not None:
@@ -6467,8 +7283,12 @@ def _printed_uncertainty_source(
             shape = "range"
         else:
             value = _uncertainty_scalar_from_text(raw)
-    if isinstance(raw, Mapping):
-        unit = unit or _mapping_uncertainty_unit(raw)
+    if isinstance(raw, Mapping) and (
+        not has_typed_value or not converted_quantity
+    ):
+        unit = unit or _mapping_uncertainty_unit(
+            raw, include_basis=converted_quantity
+        )
     if unit is None and isinstance(raw, str):
         raw_values = value if isinstance(value, (tuple, list)) else (value,)
         reported: set[Decimal] = set()
@@ -6504,6 +7324,72 @@ def _printed_uncertainty_source(
     if not parsed.is_finite():
         return None, shape, unit
     return parsed, shape, unit
+
+
+def _point_conversion_metadata(
+    derivation: Derivation,
+    *,
+    expected_unit: str | None = None,
+) -> tuple[tuple[Decimal, str, str, str] | None, bool]:
+    """Return a registered conversion attached to this point's derivation."""
+
+    def direct(candidate: object | None) -> tuple[
+        tuple[Decimal, str, str, str] | None, bool
+    ]:
+        if candidate is None:
+            return None, False
+        relation = getattr(candidate, "relation", None) or ""
+        relation_key = relation.partition(";")[0].strip()
+        metadata = _CONVERSION_META.get(relation_key)
+        claims_conversion = "_to_" in relation_key
+        if metadata is not None:
+            output_unit = getattr(candidate, "output_unit", "")
+            if metadata[2].casefold() == str(output_unit).casefold():
+                return metadata, True
+            return None, True
+        return None, claims_conversion
+
+    conversion, claims_conversion = direct(derivation)
+    if conversion is not None:
+        return conversion, True
+
+    # The original and conversion parameters are the only located parameters
+    # that describe how this point was stored; calibration inputs are separate.
+    parameters = getattr(derivation, "parameters", ())
+    for name, value in parameters:
+        if name in {"original", "conversion"}:
+            inference = getattr(value, "inference", None)
+            if inference is not None:
+                conversion, parameter_claims_conversion = direct(inference)
+                if conversion is not None:
+                    return conversion, True
+                claims_conversion = (
+                    claims_conversion or parameter_claims_conversion
+                )
+    if claims_conversion:
+        return None, True
+    output_unit = str(getattr(derivation, "output_unit", "") or "").strip()
+    point_relation = str(getattr(derivation, "relation", "") or "")
+    point_relation = point_relation.partition(";")[0].strip().casefold()
+    if (
+        expected_unit
+        and output_unit
+        and output_unit.casefold() != expected_unit.casefold()
+        and (
+            output_unit.casefold() == "as_published"
+            or (
+                point_relation.startswith("identity:")
+                and expected_unit.casefold().endswith(
+                    "_per_declared_mol_basis"
+                )
+            )
+        )
+    ):
+        # as_published has no recoverable scale; an identity relation may also
+        # canonicalize a declared basis without a numeric factor. Neither label
+        # is itself the width unit.
+        return None, True
+    return None, False
 
 
 def _temperature_envelope_value(
@@ -6560,6 +7446,114 @@ def _temperature_envelope_value(
     }, True
 
 
+def _explicit_uncertainty_unit(raw_unit: str | None) -> str | None:
+    if raw_unit is None:
+        return None
+    if raw_unit.strip().casefold() in {"relative", "fraction"}:
+        return "fraction"
+    # Leave unit tokens intact for the existing quantity-specific converters.
+    without_annotation = re.sub(
+        r"\s*\([^)]*(?:as printed|confidence[_\s]+level)[^)]*\)\s*$",
+        " ",
+        raw_unit,
+        flags=re.IGNORECASE,
+    )
+    if without_annotation.strip().casefold() in {"relative", "fraction"}:
+        return "fraction"
+    unit = re.sub(
+        r"\b(?:95\s*%?\s*(?:ci|confidence[_\s]+interval)|(?:ci|confidence[_\s]+interval)\s*95\s*%?|ci|confidence[_\s]+interval|(?:one|[12])[\s_-]*(?:sigma|σ)|sigma|standard[_\s]+(?:error|deviation)|relative|range|limits?|maximum[_\s]+(?:error|deviation)|as[_\s]+printed|confidence[_\s]+level)\b",
+        " ",
+        without_annotation,
+        flags=re.IGNORECASE,
+    )
+    unit = re.sub(r"\\(?:mathrm|text)\s*\{([^{}]+)\}", r"\1", unit)
+    unit = re.sub(r"\(\s*\)|\[\s*\]|\{\s*\}", " ", unit)
+    # Strip wrapping punctuation, not the parentheses inside J/(mol K).
+    unit = unit.strip(" ,;:[]{}$")
+    while (
+        len(unit) >= 2
+        and unit[0] == "("
+        and unit[-1] == ")"
+        and unit.count("(") == 1
+    ):
+        unit = unit[1:-1].strip(" ,;:[]{}$")
+    return re.sub(r"\s+", " ", unit) or None
+
+
+def _suffix_is_printed_unit(unit: str | None) -> bool:
+    """True when the text after a complete width number is a unit token.
+
+    ``furlong`` and ``kPa`` are tokens. A leftover number (``.0``) or prose
+    that still contains a number (``on 1.37e-6``) is not a printed unit.
+    """
+
+    if not isinstance(unit, str):
+        return False
+    text = unit.strip()
+    if not text or re.fullmatch(_UNCERTAINTY_NUMBER, text):
+        return False
+    if re.search(r"(?:^|\s)" + _UNCERTAINTY_NUMBER + r"(?!\w)", text):
+        return False
+    return True
+
+
+def _column_header_unit(header: str) -> str | None:
+    """Unit after the last comma of a column header, latex included."""
+
+    if "," not in header:
+        return None
+    text = re.sub(r"\\(?:mathrm|text)\s*\{([^{}]+)\}", r"\1", header)
+    unit = text.rsplit(",", 1)[-1].strip(" $")
+    unit = re.sub(r"\s+", " ", unit).strip()
+    return unit or None
+
+
+def _located_uncertainty_units(
+    observation: Observation | None,
+) -> tuple[str, ...]:
+    if observation is None:
+        return ()
+    locator = getattr(observation, "locator", None)
+    note = getattr(locator, "note", None)
+    units: list[str] = []
+    if not isinstance(note, str):
+        note = ""
+    for match in re.finditer(r"\bunit=['\"]([^'\"]+)['\"]", note):
+        units.append(match.group(1).strip())
+    printed_units = re.search(
+        r"\bprinted_units=(.*?)(?=;\s*[A-Za-z_][\w-]*=|$)",
+        note,
+    )
+    if printed_units is not None:
+        units.extend(
+            unit.strip()
+            for unit in re.split(r"\s*[;|]\s*", printed_units.group(1))
+            if unit.strip()
+        )
+    # Zaitsev Table 6 puts the inherited sigma on each child point, but the
+    # located point note prints its value as "... = 223.2 kJ/mol". Preserve
+    # that printed width scale; the derivation's identity output is not evidence.
+    printed_enthalpy_unit = re.search(
+        r"\bprinted\b[^;]*?\b(kJ\s*/\s*mol)\b", note, re.IGNORECASE
+    )
+    if printed_enthalpy_unit is not None:
+        units.append(re.sub(r"\s+", "", printed_enthalpy_unit.group(1)))
+    # A structured column_header and the migrated column_header= note are
+    # the same fact. The unit is the text after the last comma.
+    header_texts: list[str] = []
+    structured_header = getattr(locator, "column_header", None)
+    if isinstance(structured_header, str) and structured_header.strip():
+        header_texts.append(structured_header)
+    header_match = re.search(r"\bcolumn_header=([^;]+)", note)
+    if header_match is not None:
+        header_texts.append(header_match.group(1))
+    for header_text in header_texts:
+        header_unit = _column_header_unit(header_text)
+        if header_unit:
+            units.append(header_unit)
+    return tuple(unit for unit in units if unit)
+
+
 def _uncertainty_unit(
     quantity: Quantity,
     uncertainty: Uncertainty,
@@ -6567,40 +7561,182 @@ def _uncertainty_unit(
     mapped_unit: str | None,
     source_value: Decimal | tuple[Decimal, Decimal],
     raw_text: str,
-) -> str:
-    if mapped_unit:
-        return mapped_unit
-    unit_texts = [raw_text]
-    if isinstance(uncertainty.verbatim, Mapping):
-        unit_texts = [
-            str(value)
-            for key, value in uncertainty.verbatim.items()
-            if key not in {"confidence_level", "locator", "parent", "k"}
-            and isinstance(value, str)
-        ] or [raw_text]
-    basis = uncertainty.basis or ""
-    if basis:
-        basis = basis.replace("_", " ")
-        unit_basis = re.sub(
-            r"\b(?:95\s*%?\s*(?:ci|confidence interval)|[12]\s*-?\s*sigma|standard error|standard deviation|range|limits?|maximum error|maximum deviation)\b",
-            " ",
-            basis,
-            flags=re.IGNORECASE,
-        ).strip(" ,;()")
-        if unit_basis and unit_basis.casefold() not in {"relative", "fraction"}:
-            return unit_basis
-        if basis.casefold() in {"relative", "fraction"}:
-            return basis
-    source_values = (
-        set(source_value)
-        if isinstance(source_value, tuple)
-        else {source_value}
-    )
-    if isinstance(source_value, tuple):
+) -> str | None:
+    basis = (uncertainty.basis or "").strip().casefold().replace("_", " ")
+    if basis == "relative percent":
+        # A relative percent is dimension-free and remains a percent width.
+        return "%"
+    if basis in {"relative", "fraction"}:
+        return "fraction"
+
+    def stored_point_unit() -> str | None:
+        if quantity in {
+            Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+            Quantity.RESIDUE_COMPONENT_COMPOSITION,
+        }:
+            identity = getattr(observation, "identity", None)
+            identity = (
+                identity
+                if isinstance(identity, Identity)
+                else None
+            )
+            subtype = None if identity is None else identity.subtype
+            if isinstance(subtype, State) and subtype.is_value:
+                return str(subtype.value)
+            return None
+        unit = QUANTITY_UNITS[quantity]
+        return None if unit == "subtype_defined" else unit
+
+    if quantity not in _CONVERTED_PRINTED_UNIT_QUANTITIES:
+
+        def same_dimension_unit(unit_text: str) -> str | None:
+            unit = _explicit_uncertainty_unit(unit_text)
+            if unit is None:
+                return None
+            normalized_unit = re.sub(
+                r"[\s_-]+", " ", unit.casefold()
+            ).strip()
+            expected_unit = QUANTITY_UNITS[quantity]
+            if expected_unit == "dimensionless" and re.search(
+                r"\b(?:dimensionless|fraction|ratio|activity|mole fraction|average oxidation state)\b",
+                normalized_unit,
+            ):
+                # This is the located point's scale, so it is an absolute
+                # dimensionless width, not the relative_percent mapping above.
+                return expected_unit
+            if expected_unit == "per_mil" and re.search(
+                r"(?:\bper\s*mil\b|\bpermil\b|‰)", normalized_unit
+            ):
+                return expected_unit
+            converted, _converted_unit = _convert_uncertainty_width(
+                quantity,
+                Decimal(1),
+                unit,
+                source_observation=observation,
+            )
+            return unit if converted is not None else None
+
+        if mapped_unit:
+            normalized_mapped_unit = (
+                mapped_unit.strip().casefold().replace("_", " ")
+            )
+            if normalized_mapped_unit in {"fraction", "relative"}:
+                return mapped_unit
+            if normalized_mapped_unit not in {"absolute", "as published"}:
+                return same_dimension_unit(mapped_unit) or mapped_unit
+
+        # Numeric-only mappings carry no separate width-unit evidence. Resolve
+        # them directly from the point so large stores avoid suffix parsing for
+        # every cell. A real point conversion supplies its registered input
+        # unit; an unconverted point keeps its stored unit.
+        raw = uncertainty.verbatim
+        normalized_basis = basis
+        if (
+            mapped_unit is None
+            or mapped_unit.strip().casefold().replace("_", " ")
+            in ("absolute", "as published")
+        ) and normalized_basis in ("", "absolute", "as published"):
+            numeric_mapping = isinstance(raw, Mapping)
+            if numeric_mapping:
+                for key, value in raw.items():
+                    name = str(key).casefold()
+                    if name in (
+                        "confidence_level", "confidence", "locator", "parent", "k"
+                    ):
+                        continue
+                    if (
+                        name == "basis"
+                        and isinstance(value, str)
+                        and value.strip().casefold().replace("_", " ")
+                        in ("absolute", "as published")
+                    ):
+                        continue
+                    if name not in (
+                        "sigma", "value", "amount", "error_value",
+                        "uncertainty_value", "uncertainty", "error",
+                        "standard_error", "standard_deviation", "width",
+                    ) or not (
+                        value is None
+                        or (
+                            isinstance(value, str)
+                            and _UNCERTAINTY_SCALAR_RE.fullmatch(value.strip())
+                            is not None
+                        )
+                        or (
+                            isinstance(value, (int, Decimal))
+                            and not isinstance(value, bool)
+                        )
+                    ):
+                        numeric_mapping = False
+                        break
+            if numeric_mapping and not _located_uncertainty_units(observation):
+                conversion, claims_conversion = (
+                    _point_conversion_metadata(observation.derivation)
+                    if observation is not None
+                    and observation.derivation is not None
+                    else (None, False)
+                )
+                if conversion is not None:
+                    return conversion[3]
+                if claims_conversion:
+                    return None
+                return stored_point_unit()
+
+        unit_texts = [raw_text]
+        if isinstance(uncertainty.verbatim, Mapping):
+            unit_texts = [
+                str(value)
+                for key, value in uncertainty.verbatim.items()
+                if key not in {"confidence_level", "locator", "parent", "k"}
+                and isinstance(value, str)
+            ] or [raw_text]
+        basis = uncertainty.basis or ""
+        if basis:
+            basis = basis.replace("_", " ")
+            unit_basis = re.sub(
+                r"\b(?:95\s*%?\s*(?:ci|confidence interval)|(?:one|two|[12])\s*-?\s*(?:sigma|σ)|standard error|standard deviation|absolute|as[_\s]+published|range|limits?|maximum error|maximum deviation)\b",
+                " ",
+                basis,
+                flags=re.IGNORECASE,
+            ).strip(" ,;()")
+            if unit_basis and unit_basis.casefold() not in {"relative", "fraction"}:
+                return unit_basis
+            if basis.casefold() in {"relative", "fraction"}:
+                return basis
+        source_values = (
+            set(source_value)
+            if isinstance(source_value, tuple)
+            else {source_value}
+        )
+        if isinstance(source_value, tuple):
+            for text in unit_texts:
+                range_match = _UNCERTAINTY_RANGE_RE.search(text) or _UNCERTAINTY_PAIR_RE.search(text)
+                if range_match is not None:
+                    unit = text[range_match.end() :].strip().strip(" ,;[]()")
+                    unit = re.sub(
+                        r"\s*\(?\s*(?:95\s*%?\s*(?:ci|confidence interval)|[12]\s*-?\s*(?:sigma|σ)|range|limits?|maximum error|maximum deviation)\s*\)?\s*$",
+                        "",
+                        unit,
+                        flags=re.IGNORECASE,
+                    ).strip()
+                    if unit and re.search(r"[A-Za-z°µμ%]", unit):
+                        return unit
+        suffix_re = re.compile(r"(" + _UNCERTAINTY_NUMBER + r")\s*([^\d\s].*)$")
         for text in unit_texts:
-            range_match = _UNCERTAINTY_RANGE_RE.search(text) or _UNCERTAINTY_PAIR_RE.search(text)
-            if range_match is not None:
-                unit = text[range_match.end() :].strip().strip(" ,;[]()")
+            unit_source = re.sub(
+                r"\s*\([^)]*(?:as printed|confidence level)[^)]*\)\s*$",
+                "",
+                text,
+                flags=re.IGNORECASE,
+            )
+            for suffix in reversed(tuple(suffix_re.finditer(unit_source))):
+                try:
+                    suffix_value = abs(as_decimal(suffix.group(1)))
+                except (TypeError, ValueError, ArithmeticError, InvalidOperation):
+                    continue
+                if suffix_value not in source_values:
+                    continue
+                unit = suffix.group(2).strip().strip(" ,;[]()")
                 unit = re.sub(
                     r"\s*\(?\s*(?:95\s*%?\s*(?:ci|confidence interval)|[12]\s*-?\s*(?:sigma|σ)|range|limits?|maximum error|maximum deviation)\s*\)?\s*$",
                     "",
@@ -6609,39 +7745,267 @@ def _uncertainty_unit(
                 ).strip()
                 if unit and re.search(r"[A-Za-z°µμ%]", unit):
                     return unit
-    suffix_re = re.compile(r"(" + _UNCERTAINTY_NUMBER + r")\s*([^\d\s].*)$")
-    for text in unit_texts:
-        unit_source = re.sub(
-            r"\s*\([^)]*(?:as printed|confidence level)[^)]*\)\s*$",
-            "",
-            text,
-            flags=re.IGNORECASE,
+        if observation is not None and observation.derivation is not None:
+            conversion, claims_conversion = _point_conversion_metadata(
+                observation.derivation
+            )
+        else:
+            conversion, claims_conversion = None, False
+        located_units = _located_uncertainty_units(observation)
+        if conversion is not None:
+            _width, point_unit = _convert_uncertainty_width(
+                quantity,
+                Decimal(1),
+                conversion[3],
+                source_observation=observation,
+            )
+            if point_unit is None:
+                return None
+            for located_unit in located_units:
+                width_unit = _explicit_uncertainty_unit(located_unit)
+                if width_unit is None:
+                    continue
+                _located_width, located_target = _convert_uncertainty_width(
+                    quantity,
+                    Decimal(1),
+                    width_unit,
+                    source_observation=observation,
+                )
+                if located_target != point_unit:
+                    return None
+            return conversion[3]
+        if claims_conversion:
+            output_unit = (
+                None
+                if observation is None or observation.derivation is None
+                else _explicit_uncertainty_unit(
+                    observation.derivation.output_unit
+                )
+            )
+            output_token = (
+                None
+                if output_unit is None
+                else re.sub(r"\s+", "", output_unit).casefold()
+            )
+            for located_unit in located_units:
+                unit = _explicit_uncertainty_unit(located_unit)
+                if unit is None or (
+                    output_token is not None
+                    and re.sub(r"\s+", "", unit).casefold() == output_token
+                ):
+                    continue
+                mapped = same_dimension_unit(unit)
+                if mapped is not None:
+                    return unit
+            return None
+        for located_unit in located_units:
+            mapped = same_dimension_unit(located_unit)
+            if mapped is not None:
+                return mapped
+        if located_units:
+            # A located but incompatible unit is evidence of a conflict, not
+            # permission to substitute the point's stored unit.
+            return None
+        # No conversion occurred, so the absolute ± has the point's stored
+        # unit. Composition points carry that scale in their subtype.
+        return stored_point_unit()
+
+    # Converted quantities use explicit width evidence first, then the scored
+    # point's own real conversion trail. Other derivation outputs are unrelated.
+    raw = uncertainty.verbatim
+
+    def has_supported_conversion(unit: str) -> bool:
+        converted_width, _converted_unit = _convert_uncertainty_width(
+            quantity,
+            Decimal(1),
+            unit,
+            source_observation=observation,
         )
-        for suffix in reversed(tuple(suffix_re.finditer(unit_source))):
+        return converted_width is not None
+
+    unit = _explicit_uncertainty_unit(mapped_unit)
+    if unit is not None and has_supported_conversion(unit):
+        return unit
+
+    if isinstance(raw, str):
+        unit_texts = (raw,)
+    elif isinstance(raw, Mapping):
+        unit_texts = tuple(
+            value
+            for key, value in raw.items()
+            if isinstance(value, str)
+            and str(key).casefold()
+            not in {"unit", "units", "basis", "basis_unit", "confidence_level", "locator", "parent", "k"}
+        )
+    else:
+        unit_texts = ()
+
+    suffix_re = re.compile(r"(" + _UNCERTAINTY_NUMBER + r")\s*([^\d\s].*)$")
+    # An explicit token glued to the printed width ("1 furlong") is evidence.
+    # A failed conversion must refuse as unmapped, not fall through to Pa.
+    unsupported_explicit_unit: str | None = None
+    for text in unit_texts:
+        if isinstance(source_value, tuple):
+            range_match = _UNCERTAINTY_RANGE_RE.search(text) or _UNCERTAINTY_PAIR_RE.search(text)
+            if range_match is None:
+                continue
             try:
-                suffix_value = abs(as_decimal(suffix.group(1)))
+                raw_range = (as_decimal(range_match.group(1)), as_decimal(range_match.group(2)))
             except (TypeError, ValueError, ArithmeticError, InvalidOperation):
                 continue
-            if suffix_value not in source_values:
+            if raw_range != source_value:
                 continue
-            unit = suffix.group(2).strip().strip(" ,;[]()")
-            unit = re.sub(
-                r"\s*\(?\s*(?:95\s*%?\s*(?:ci|confidence interval)|[12]\s*-?\s*(?:sigma|σ)|range|limits?|maximum error|maximum deviation)\s*\)?\s*$",
-                "",
-                unit,
-                flags=re.IGNORECASE,
-            ).strip()
-            if unit and re.search(r"[A-Za-z°µμ%]", unit):
+            unit = _explicit_uncertainty_unit(text[range_match.end() :])
+            if not _suffix_is_printed_unit(unit):
+                continue
+            if has_supported_conversion(unit):
                 return unit
-    if observation is not None:
-        locator = observation.locator
-        note = None if locator is None else locator.note
-        unit_match = None if note is None else re.search(r"\bunit=['\"]([^'\"]+)['\"]", note)
-        if unit_match is not None:
-            return unit_match.group(1)
-        if observation.derivation is not None:
-            return observation.derivation.output_unit
-    return QUANTITY_UNITS[quantity]
+            unsupported_explicit_unit = unit
+            continue
+
+        for match in reversed(tuple(suffix_re.finditer(text))):
+            try:
+                value = abs(as_decimal(match.group(1)))
+            except (TypeError, ValueError, ArithmeticError, InvalidOperation):
+                continue
+            if value == source_value:
+                unit = _explicit_uncertainty_unit(match.group(2))
+                if not _suffix_is_printed_unit(unit):
+                    continue
+                if has_supported_conversion(unit):
+                    return unit
+                unsupported_explicit_unit = unit
+
+    located_units = _located_uncertainty_units(observation)
+    if observation is not None and observation.derivation is not None:
+        point_conversion, claims_conversion = _point_conversion_metadata(
+            observation.derivation,
+            expected_unit=QUANTITY_UNITS[quantity],
+        )
+    else:
+        point_conversion, claims_conversion = None, False
+    if located_units:
+        if point_conversion is not None:
+            if uncertainty.kind is UncertaintyKind.PRINTED:
+                point_unit = _explicit_uncertainty_unit(point_conversion[3])
+                _point_width, point_width_unit = _convert_uncertainty_width(
+                    quantity,
+                    Decimal(1),
+                    point_unit or "",
+                    source_observation=observation,
+                )
+                if _point_width is not None and point_width_unit is not None:
+                    for located_unit in located_units:
+                        width_unit = _explicit_uncertainty_unit(located_unit)
+                        if width_unit is None:
+                            continue
+                        converted_width, converted_width_unit = (
+                            _convert_uncertainty_width(
+                                quantity,
+                                Decimal(1),
+                                width_unit,
+                                source_observation=observation,
+                            )
+                        )
+                        if (
+                            converted_width is None
+                            or converted_width_unit != point_width_unit
+                        ):
+                            return None
+                        # ± shares the printed point unit. The conversion
+                        # metadata identifies that unit even when a locator
+                        # also names the canonical output unit.
+                        return point_unit
+                return None
+        else:
+            # With no conversion, a located cell unit is the point's stored
+            # unit. Validate it through the quantity's existing converter.
+            if claims_conversion:
+                output_unit = (
+                    None
+                    if observation is None or observation.derivation is None
+                    else _explicit_uncertainty_unit(
+                        observation.derivation.output_unit
+                    )
+                )
+                identity_output_unit = (
+                    observation is not None
+                    and observation.derivation is not None
+                    and str(observation.derivation.relation or "")
+                    .partition(";")[0]
+                    .strip()
+                    .casefold()
+                    .startswith("identity:")
+                )
+                output_token = (
+                    None
+                    if output_unit is None
+                    else re.sub(r"\s+", "", output_unit).casefold()
+                )
+                candidate_units = tuple(
+                    located_unit
+                    for located_unit in located_units
+                    if (unit := _explicit_uncertainty_unit(located_unit))
+                    is not None
+                    and (
+                        output_token is None
+                        or identity_output_unit
+                        or re.sub(r"\s+", "", unit).casefold()
+                        != output_token
+                    )
+                )
+            else:
+                candidate_units = located_units
+            for located_unit in candidate_units:
+                width_unit = _explicit_uncertainty_unit(located_unit)
+                if width_unit is not None and has_supported_conversion(width_unit):
+                    return width_unit
+            return None
+
+    if unsupported_explicit_unit is not None:
+        return unsupported_explicit_unit
+    if point_conversion is not None:
+        # For a printed ± in unit u, if the point used factor k from u to the
+        # canonical unit, convert the width by the same ±·k. With no point
+        # conversion k = 1. Shornikov 2005 sanity: ± in atm × 101325 Pa/atm.
+        return point_conversion[3]
+    if claims_conversion:
+        derivation = (
+            None
+            if observation is None
+            else observation.derivation
+        )
+        relation = (
+            ""
+            if derivation is None
+            else str(derivation.relation or "")
+            .partition(";")[0]
+            .strip()
+            .casefold()
+        )
+        output_unit = (
+            None
+            if derivation is None
+            else _explicit_uncertainty_unit(derivation.output_unit)
+        )
+        if relation.startswith("identity:") and output_unit is not None:
+            # An identity label such as kJ/mol can name the printed and
+            # canonical declared-mol basis without changing its scale. Admit
+            # it only when the shared converter proves k=1 to the stored unit;
+            # registered or unrecoverable non-identity conversions still refuse.
+            identity_width, identity_unit = _convert_uncertainty_width(
+                quantity,
+                Decimal(1),
+                output_unit,
+                source_observation=observation,
+            )
+            if (
+                identity_width == Decimal(1)
+                and identity_unit == stored_point_unit()
+            ):
+                return output_unit
+        return None
+    return stored_point_unit()
 
 
 def _convert_uncertainty_width(
@@ -6658,9 +8022,13 @@ def _convert_uncertainty_width(
         Quantity.RESIDUE_COMPONENT_COMPOSITION,
     }:
         identity = (
-            source_observation.identity
-            if source_observation is not None
-            and isinstance(source_observation.identity, Identity)
+            None
+            if source_observation is None
+            else getattr(source_observation, "identity", None)
+        )
+        identity = (
+            identity
+            if isinstance(identity, Identity)
             else None
         )
         subtype_state = None if identity is None else identity.subtype
@@ -6677,7 +8045,13 @@ def _convert_uncertainty_width(
         # A series point inherits its unit from the parent column and carries
         # that parent id; its subtype supplies the same explicit scale. Sanity:
         # a 0.17 wt% width stays 0.17 mass_percent, never 0.0017.
-        mass_percent_subtypes = {"wt_percent", "oxide_wt_percent", "mass_percent"}
+        mass_percent_subtypes = {
+            "wt_percent",
+            "oxide_wt_percent",
+            "mass_percent",
+            "wt% element",
+            "wt% oxide",
+        }
         mole_percent_subtypes = {"mole_percent", "mol_percent"}
         declared_scale = (
             "mass_percent"
@@ -6688,7 +8062,8 @@ def _convert_uncertainty_width(
         )
         mass_percent_units = {
             "wt%", "wt.%", "wt_percent", "mass%", "masspercent",
-            "mass_percent", "mass-percent",
+            "mass_percent", "mass-percent", "oxide_wt_percent",
+            "wt%element", "wt%oxide",
         }
         mole_percent_units = {
             "mol%", "mol.%", "molpct", "mole%", "molepercent",
@@ -6703,6 +8078,18 @@ def _convert_uncertainty_width(
             if declared_scale != source_scale:
                 return None, expected
             return width, source_scale
+        if unit in {"molefraction", "molefractions", "mole_fraction"}:
+            if subtype != "mole_fraction":
+                return None, expected
+            return width, "mole_fraction"
+        if unit in {"ppm", "ppm_mass", "element_ppm_by_mass", "ppmelement"}:
+            if subtype not in {
+                "ppm_mass",
+                "element_ppm_by_mass",
+                "ppm element",
+            }:
+                return None, expected
+            return width, "ppm"
         raw_uncertainty = (
             None
             if source_observation is None
@@ -6728,7 +8115,16 @@ def _convert_uncertainty_width(
         return width / Decimal(100), "fraction"
     if unit == "dex":
         return width, "dex"
-    if quantity in {Quantity.P_SAT, Quantity.P_PARTIAL, Quantity.P_REFERENCE, Quantity.FUGACITY}:
+    if quantity in _PRESSURE_UNCERTAINTY_QUANTITIES and unit.startswith("log10"):
+        # Premise: a printed width δ in log10(p) is already a distance in the
+        # scorer's DEX metric. Algebra: p_high/p = 10**δ and p_low/p = 10**-δ,
+        # so the symmetric log-ratio bound is max(|log10(10**δ)|,
+        # |log10(10**-δ)|) = δ. Unit check: log10(p / 1 atm) is dimensionless,
+        # so this width is dex, not Pa. For the known δ=0.04 example the bound
+        # is 0.04 dex (pressure factors 1.0965 and 0.9120), before confidence
+        # scaling; converting 0.04 to Pa and dividing by p is incorrect.
+        return width, "dex"
+    if quantity in _PRESSURE_UNCERTAINTY_QUANTITIES:
         converted, _ = convert_pressure_to_pa(width, source_unit)
         return converted, expected
     if quantity is Quantity.TRANSITION_TEMPERATURE and unit in {"c", "°c", "degc", "kelvin", "k"}:
@@ -6736,10 +8132,7 @@ def _convert_uncertainty_width(
     if quantity is Quantity.MASS_LOSS_AREAL_DENSITY:
         converted, _ = convert_areal_mass_to_kg_per_m2(width, source_unit)
         return converted, expected
-    if quantity in {
-        Quantity.DELTA_FG, Quantity.DELTA_FH, Quantity.H_MINUS_H298,
-        Quantity.CP, Quantity.S,
-    }:
+    if quantity in _THERMOCHEMICAL_UNCERTAINTY_QUANTITIES:
         converted = _convert_compilation_amount(width, quantity, source_unit)
         return (None, expected) if converted is None else (converted[0], expected)
     return None, expected
@@ -6764,6 +8157,13 @@ def _metric_uncertainty_width(
     else:
         if reference == 0:
             return None
+        # Shornikov 2005 Table 1 prints geo_01 as (1.37 ± 0.04)×10^-6 atm.
+        # The absolute half-width and point share atm, so their units cancel:
+        # f = (0.04×10^-6 atm)/(1.37×10^-6 atm) = 0.04/1.37 (dimensionless).
+        # Treating the unstated ± as 1σ, the independent dex width is
+        # max(|log10(1+f)|, |log10(1-f)|); multiplying by
+        # NORMAL_95_TICKET_MULTIPLIER gives the pinned band
+        # Decimal("0.02522263185077339405614332175").
         fraction = abs(amount) / abs(reference)
     if operation is MetricOperation.RELATIVE:
         return fraction
@@ -6885,6 +8285,10 @@ def _stated_printed_confidence_level(
         confidence_level = raw.get("confidence_level", "not_stated")
         if confidence_level != "not_stated":
             return str(confidence_level)
+        if str(raw.get("k", "")).strip() == "2":
+            return "two_sigma"
+        # A bare sigma key is the extractor's width slot, not a printed
+        # coverage statement. k=2 above is stated; prose is handled below.
     return _textual_printed_confidence_level(uncertainty)
 
 
@@ -6940,6 +8344,32 @@ def _confidence_level_notice(
 
 def _has_printed_plus_minus(uncertainty: Uncertainty) -> bool:
     return re.search(r"(?:±|\+/-|\\pm)", _uncertainty_original(uncertainty)) is not None
+
+
+def _locator_value_printed_plus_minus(
+    observation: Observation | None,
+) -> bool:
+    """True when the locator transcribes this cell as ``value printed as … ± …``.
+
+    Series children store the width as a bare sigma. Shornikov 1994 Table 2
+    keeps the printed plus-minus in that clause. Other plus-minus glyphs in a
+    note (a liquidus, a different column) are not this cell's coverage.
+    """
+
+    if observation is None:
+        return False
+    locator = getattr(observation, "locator", None)
+    note = getattr(locator, "note", None)
+    if not isinstance(note, str):
+        return False
+    return (
+        re.search(
+            r"value printed as [^;]*?(?:±|\+/-|\\pm)",
+            note,
+            re.IGNORECASE,
+        )
+        is not None
+    )
 
 
 def _verbatim_denies_printed_uncertainty(uncertainty: Uncertainty) -> bool:
@@ -7234,7 +8664,7 @@ def _printed_uncertainty_band(
                 exact_fields.append(str(subtype.value))
     exact_fields.append(quantity.value)
     source_value, shape, mapped_unit = _printed_uncertainty_source(
-        uncertainty, exact_fields=exact_fields
+        uncertainty, quantity=quantity, exact_fields=exact_fields
     )
     envelope_value, envelope_refusal, is_temperature_envelope = (
         _temperature_envelope_value(uncertainty, source_observation)
@@ -7262,9 +8692,25 @@ def _printed_uncertainty_band(
         "dex"
         if log10_activity_sigma
         else _uncertainty_unit(
-            quantity, uncertainty, source_observation, mapped_unit, source_value, raw_text
+            quantity,
+            uncertainty,
+            source_observation,
+            mapped_unit,
+            source_value,
+            raw_text,
         )
     )
+    if source_unit is None:
+        return _PrintedBandResolution(
+            refusal={
+                "reason": "printed_uncertainty_source_unit_missing",
+                "quantity": quantity.value,
+                "missing_field": (
+                    "uncertainty unit or observation.derivation.relation"
+                ),
+                "original": raw_text,
+            }
+        )
     if confidence_level in {"two_sigma", "ci95"}:
         kind = "printed_2sigma"
     elif confidence_level == "one_sigma":
@@ -7282,7 +8728,9 @@ def _printed_uncertainty_band(
     if confidence_level == "not_stated":
         if shape == "range" or kind == "printed_range":
             kind = "printed_range"
-        elif _has_printed_plus_minus(uncertainty):
+        elif _has_printed_plus_minus(uncertainty) or _locator_value_printed_plus_minus(
+            source_observation
+        ):
             confidence_level = "one_sigma"
             kind = "printed_1sigma"
         else:
@@ -7420,7 +8868,10 @@ def _printed_uncertainty_band(
         if converted_unit in {"mass_percent", "mole_percent"}
         else QUANTITY_UNITS[quantity]
     )
-    rule = f"{kind}: source-printed uncertainty; original={raw_text}"
+    disclosure_original = _uncertainty_original(
+        uncertainty, inferred_unit=source_unit
+    )
+    rule = f"{kind}: source-printed uncertainty; original={disclosure_original}"
     notice = _confidence_level_notice(
         quantity,
         uncertainty,
@@ -7644,6 +9095,20 @@ def _source_band_catalog(
         alignment_template: dict[str, object] | None = None
         alignment_profile: object | None = None
         template_identity: Identity | None = None
+        # Formation alignment includes the reaction. A series whose element
+        # reference changes with temperature must file each cell under that
+        # cell's reaction; a temperature stamp of the first cell hides the
+        # later key from the scorer's own-cell lookup.
+        parent_identity = parent.identity
+        parent_reaction = (
+            parent_identity.reaction if isinstance(parent_identity, Identity) else None
+        )
+        reaction_changes = (
+            isinstance(parent_reaction, State)
+            and parent_reaction.is_unknown
+            and bool(parent_reaction.reason)
+            and _REFERENCE_CHANGES_INSIDE_SERIES in parent_reaction.reason
+        )
         slots = _compilation_series_slots(parent, origin)
         if slots is None:
             for cell in _iter_compilation_series_cells(parent, origin):
@@ -7670,7 +9135,7 @@ def _source_band_catalog(
         for temperature, magnitude, occurrence in slots:
             if not magnitude.is_finite():
                 continue
-            if alignment_template is None:
+            if reaction_changes or alignment_template is None:
                 cell = _series_point_cell(parent, temperature, magnitude, occurrence)
                 if not isinstance(cell.identity, Identity):
                     continue
@@ -7679,10 +9144,11 @@ def _source_band_catalog(
                 key_doc = _source_alignment_group_key(cell, tier=tier)
                 if key_doc is None:
                     continue
-                alignment_template = key_doc
-                alignment_profile = profile_for(cell.identity)
-                template_identity = cell.identity
                 recorded_identity = cell.identity
+                if not reaction_changes:
+                    alignment_template = key_doc
+                    alignment_profile = profile_for(cell.identity)
+                    template_identity = cell.identity
             else:
                 assert template_identity is not None
                 key_doc = dict(alignment_template)
@@ -8290,6 +9756,7 @@ def _activity_request_or_contract_refusal(
     experiment: Experiment,
     observation: Observation,
     identity: Identity,
+    bench: Bench | None,
     channel: str,
     sources: tuple[str, ...],
     fo2_mode: Fo2Mode = Fo2Mode.SHARED_LADDER,
@@ -8301,10 +9768,16 @@ def _activity_request_or_contract_refusal(
     ``run_validity_gates`` does not read that composition.
     """
 
-    from simulator.battery.generators.bench import activity_request_for_engine
+    from simulator.battery.generators.bench import (
+        _activity_request_for_engine_with_bench,
+    )
 
-    generated = activity_request_for_engine(
-        experiment, observation, engine.value, fo2_mode=fo2_mode
+    generated = _activity_request_for_engine_with_bench(
+        experiment,
+        observation,
+        engine.value,
+        bench=bench,
+        fo2_mode=fo2_mode,
     )
     if generated is not None and generated.payload is not None:
         return generated, None
@@ -8773,6 +10246,139 @@ def paired_quench_diagnostics(
     )
 
 
+def _axis_resolved(state: object) -> bool:
+    return state is not None and bool(
+        getattr(state, "is_value", False) or getattr(state, "is_not_applicable", False)
+    )
+
+
+def _langmuir_comparison_identity(
+    identity: Identity, prediction: EnginePrediction
+) -> Identity:
+    """Use the preset's resolved run coordinate when the row left it unknown.
+
+    The free-evaporation integrator consumes mass, duration and total
+    pressure. A migrated residue row can leave those axes unknown while the
+    preset has a printed value or the scorer's named pressure default.
+    Comparison copies only an unresolved axis, and only from this prediction.
+    A printed value on the row is left as it is.
+    """
+
+    evidence = prediction.execution.call_evidence or ""
+    if ":langmuir:" not in evidence:
+        return identity
+    if quantity_token(identity) is not Quantity.RESIDUE_COMPONENT_COMPOSITION:
+        return identity
+    predicted = prediction.identity
+    if not isinstance(predicted, Identity):
+        return identity
+    updates: dict[str, State] = {}
+    for name in ("sample_mass_kg", "total_pressure_Pa", "fO2_Pa"):
+        current = getattr(identity, name)
+        used = getattr(predicted, name)
+        if not _axis_resolved(current) and _axis_resolved(used):
+            updates[name] = used
+    current_exposure = identity.exposure
+    duration_resolved = (
+        current_exposure is not None
+        and current_exposure.is_value
+        and isinstance(current_exposure.value, Exposure)
+        and _axis_resolved(current_exposure.value.duration_s)
+    )
+    predicted_exposure = predicted.exposure
+    if (
+        not duration_resolved
+        and predicted_exposure is not None
+        and predicted_exposure.is_value
+        and isinstance(predicted_exposure.value, Exposure)
+        and _axis_resolved(predicted_exposure.value.duration_s)
+    ):
+        updates["exposure"] = predicted_exposure
+    if not updates:
+        return identity
+    return replace(identity, **updates)
+
+
+def _langmuir_prediction_identity(
+    reference: Observation,
+    *,
+    mass_kg: Decimal,
+    pressure_pa: Decimal,
+    duration_s: Decimal,
+) -> Identity:
+    """Identity of the coordinate the integrator actually ran.
+
+    Unknown fO2 stays not applicable: this route does not parse a buffer
+    label into pascals, and the integrator keeps its congruent oxygen balance.
+    """
+
+    identity = reference.identity
+    if not isinstance(identity, Identity):
+        raise TypeError("langmuir residue prediction requires an identity")
+    updates: dict[str, State] = {}
+    if not _axis_resolved(identity.sample_mass_kg):
+        updates["sample_mass_kg"] = State.of(mass_kg)
+    if not _axis_resolved(identity.total_pressure_Pa):
+        updates["total_pressure_Pa"] = State.of(pressure_pa)
+    if not _axis_resolved(identity.fO2_Pa):
+        updates["fO2_Pa"] = State.not_applicable(
+            "langmuir residue route does not take located fO2_Pa; "
+            "a printed buffer stays on the observation notice; "
+            "the integrator keeps congruent oxygen balance"
+        )
+    exposure_state = identity.exposure
+    current = (
+        exposure_state.value
+        if exposure_state is not None
+        and exposure_state.is_value
+        and isinstance(exposure_state.value, Exposure)
+        else None
+    )
+    duration_state = None if current is None else current.duration_s
+    if not _axis_resolved(duration_state):
+        area_state = None if current is None else current.area_m2
+        if not isinstance(area_state, State):
+            area_state = State.unknown(
+                "source has no located exposed area for this run"
+            )
+        updates["exposure"] = State.of(
+            Exposure(
+                area_m2=area_state,
+                duration_s=State.of(duration_s),
+                schedule=None if current is None else current.schedule,
+            )
+        )
+    if not updates:
+        return identity
+    return replace(identity, **updates)
+
+
+def _langmuir_evaluated_pressure_pa(
+    experiment: Experiment, observation: Observation
+) -> Decimal:
+    """Pressure the integrator evaluates, via the same owners it calls."""
+
+    located = experiment.pressure_environment.total_pressure_Pa
+    if _pressure_is_usable(located):
+        value = located.state.value
+        if isinstance(value, Value) and value.kind is ValueKind.POINT and value.point is not None:
+            return value.point
+        if isinstance(value, Value) and value.bound_value is not None:
+            return value.bound_value
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        _DEFAULT_PRESSURE_BAR,
+    )
+
+    _bar, _notice, invalid = total_pressure_bar_for_score(
+        observation.identity, Quantity.MASS_LOSS_FRACTION
+    )
+    if invalid is not None:
+        from simulator.battery.residue import ResidueInventoryRefusal
+
+        raise ResidueInventoryRefusal(invalid)
+    return Decimal(str(_DEFAULT_PRESSURE_BAR)) * PA_PER_BAR_DEC
+
+
 def _comparison_identity(
     identity: Identity,
     reference: Observation,
@@ -8789,6 +10395,7 @@ def _comparison_identity(
     Oxygen selection never supplies total pressure.
     """
 
+    identity = _langmuir_comparison_identity(identity, prediction)
     solved_oxygen_balance = has_own_engine_solved_oxygen_balance(
         prediction.engine, prediction.notices
     )
@@ -8906,8 +10513,10 @@ def _selected_shared_ladder_oxygen(
             or notice.fo2_mode is not Fo2Mode.SHARED_LADDER
         ):
             continue
+        # Segments before route= are regime text. The capture stays the
+        # route id, including a route that itself contains semicolons.
         match = re.fullmatch(
-            r"fo2_tier=(\d+);(?: physics_rung=(\d+):[^;]+;)? route=(.+)",
+            r"fo2_tier=(\d+);(?: physics_rung=(\d+):[^;]+;)?(?: [^;]*;)*? route=(.+)",
             notice.reason,
         )
         if match is None:
@@ -9576,12 +11185,14 @@ def _distin_has_fe_metal_saturation(
     )
 
 
-def _predict_distin_closed_feo_activity(
+def _predict_closed_fe_metal_saturated_feo_activity(
     engine: Engine,
     observation: Observation,
     identity: Identity,
     channel: str,
     sources: tuple[str, ...],
+    *,
+    refusal_prefix: str,
 ) -> EnginePrediction:
     def refused(reason: RefusalReason, detail: Mapping[str, object]) -> EnginePrediction:
         return EnginePrediction(
@@ -9599,14 +11210,14 @@ def _predict_distin_closed_feo_activity(
     if composition_state is None or not composition_state.is_value:
         return refused(
             RefusalReason.IDENTITY_INCOMPLETE,
-            {"reason": "distin_closed_redox_composition_missing"},
+            {"reason": f"{refusal_prefix}_composition_missing"},
         )
     composition = composition_state.value
     if composition.amount_basis is not AmountBasis.MOLE_FRACTION:
         return refused(
             RefusalReason.IDENTITY_INCOMPLETE,
             {
-                "reason": "distin_closed_redox_composition_basis_unsupported",
+                "reason": f"{refusal_prefix}_composition_basis_unsupported",
                 "amount_basis": composition.amount_basis.value,
             },
         )
@@ -9614,7 +11225,7 @@ def _predict_distin_closed_feo_activity(
     if temperature_K is None:
         return refused(
             RefusalReason.IDENTITY_UNKNOWN,
-            {"reason": "distin_closed_redox_temperature_missing"},
+            {"reason": f"{refusal_prefix}_temperature_missing"},
         )
     from simulator.accounting.exceptions import UnparseableCompositionComponent
 
@@ -9634,10 +11245,10 @@ def _predict_distin_closed_feo_activity(
     if inventory.get("Fe", 0.0) <= 0.0:
         return refused(
             RefusalReason.IDENTITY_INCOMPLETE,
-            {"reason": "distin_closed_redox_total_iron_missing"},
+            {"reason": f"{refusal_prefix}_total_iron_missing"},
         )
-    # The +1 mol reference excess is tested against the +0.5/+1/+2 mol
-    # engine-level invariance for the Distin 1880 C row.
+    # A reference excess establishes the coexisting Fe-metal phase for the
+    # closed redox solve; it is not added to the reported oxide composition.
     inventory["Fe"] = inventory.get("Fe", 0.0) + 1.0
     try:
         import openimcc
@@ -10287,6 +11898,37 @@ def total_pressure_bar_for_score(
     return float(_DEFAULT_PRESSURE_BAR), notice, None
 
 
+def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
+    if not isinstance(provenance, Mapping):
+        return ()
+    notices = []
+    for key in ("method_assumption", "pressure_assumption", "schedule_assumption"):
+        assumption = provenance.get(key)
+        if not assumption:
+            continue
+        pressure_assumption = key == "pressure_assumption"
+        reason = str(assumption)
+        if pressure_assumption:
+            reason = reason.removeprefix("mass_loss_total_pressure_assumption: ")
+        notices.append(
+            Notice(
+                kind=(
+                    NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+                    if pressure_assumption
+                    else NoticeKind.FALLBACK
+                ),
+                affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
+                reason=reason,
+                origin=(
+                    "score:predict_with_engine"
+                    if pressure_assumption
+                    else "score:mass_loss_assumption"
+                ),
+            )
+        )
+    return tuple(notices)
+
+
 _IMPLIED_ALPHA_SCORING_KIND = "implied_alpha_from_alpha_times_Gamma"
 _IMPLIED_ALPHA_LOW = Decimal("0.07")
 _IMPLIED_ALPHA_HIGH = Decimal("0.3")
@@ -10465,6 +12107,12 @@ def _payload_fo2_notice(quantity: Quantity, payload: Mapping) -> Notice | None:
             str(payload.get("fO2_route") or ""),
             bool(payload.get("fO2_borrowed")),
             None if bar is None else float(bar),
+            notice=(
+                str(payload["fO2_notice"])
+                if isinstance(payload.get("fO2_notice"), str)
+                else None
+            ),
+            defaulted=bool(payload.get("fO2_defaulted")),
         ),
     )
 
@@ -10499,6 +12147,216 @@ def _prediction_identity_with_fo2(
         identity,
         fO2_Pa=State.of(Decimal(str(po2_bar)) * PA_PER_BAR_DEC),
     )
+
+
+def _phase_total_pressure_input(
+    identity: Identity,
+    observation: Observation,
+    experiment: Experiment | None,
+    bench: Bench | None,
+    *,
+    quantity: Quantity,
+) -> tuple[Decimal, Identity, Notice | None] | None:
+    """Resolve pressure for a condensed phase prediction, flagging defaults."""
+
+    from simulator.battery.waypoints import (
+        _is_vacuum_study,
+        _prediction_pressure_selection,
+    )
+
+    _, preferred_pressure, pressure_evidence = _prediction_pressure_selection(
+        identity, observation, experiment, bench
+    )
+    pressure_values = tuple(
+        value for _source, _candidate, value in pressure_evidence
+    )
+    printed_point_pa = (
+        preferred_pressure.point
+        if preferred_pressure is not None
+        and preferred_pressure.kind is ValueKind.POINT
+        else None
+    )
+    if printed_point_pa is not None:
+        identity_pressure_pa = (
+            nominal_pressure_pa(identity.total_pressure_Pa)
+            if identity.total_pressure_Pa is not None
+            else None
+        )
+        pressure_identity = (
+            identity
+            if identity_pressure_pa == printed_point_pa
+            else replace(
+                identity,
+                total_pressure_Pa=State.of(printed_point_pa),
+            )
+        )
+        return printed_point_pa / PA_PER_BAR_DEC, pressure_identity, None
+
+    printed_upper_bound_pa = (
+        preferred_pressure.bound_value
+        if preferred_pressure is not None
+        and preferred_pressure.kind is ValueKind.BOUND
+        else None
+    )
+    printed_bound_pa = next(
+        (
+            value.bound_value
+            for value in pressure_values
+            if value.kind is ValueKind.BOUND and value.bound_value is not None
+        ),
+        None,
+    )
+    vacuum = _is_vacuum_study(experiment, bench, observation)
+    pressure_bar: Decimal | None = None
+    original_reason: str
+    default_text: str
+    if printed_upper_bound_pa is not None:
+        pressure_pa = printed_upper_bound_pa
+        pressure_bar = pressure_pa / PA_PER_BAR_DEC
+        study_kind = "vacuum" if vacuum else "non-vacuum"
+        bound_route = (
+            "vacuum_total_pressure_upper_bound"
+            if vacuum
+            else "printed_total_pressure_upper_bound"
+        )
+        original_reason = (
+            f"{study_kind} study has a printed total-pressure upper bound; "
+            "using the bound as the condensed-phase engine point "
+            f"({bound_route})"
+        )
+        pressure_label = "vacuum " if vacuum else ""
+        default_text = (
+            f"printed {pressure_label}total-pressure upper bound={pressure_pa} Pa="
+            f"{pressure_bar} bar; bound, not a measurement"
+        )
+    if pressure_bar is None:
+        # DP-010: “we live on Earth”, so a study with no vacuum evidence uses
+        # 1 atm = 101325 Pa; P_bar = P_Pa / (100000 Pa/bar) = 1.01325 bar.
+        # A vacuum study uses its printed upper bound above; without one,
+        # condensed-phase equilibrium uses the reference 1 bar.
+        # Its PV term is dG = dV*dP: 1e-5 m3/mol * 1e5 Pa = 1 J/mol, far below
+        # RT ~= 1.4e4 J/mol at 1700 K. This default is not for vapour pressures.
+        if vacuum:
+            pressure_pa = BAR_PA_DECIMAL
+            original_reason = (
+                "vacuum study; no printed total-pressure point or bound; "
+                "condensed-phase default"
+                if printed_bound_pa is None
+                else (
+                    "vacuum study; printed total-pressure bound="
+                    f"{printed_bound_pa} Pa is not an admissible upper bound; "
+                    "condensed-phase default"
+                )
+            )
+            default_text = "1 bar = 100000 Pa"
+        else:
+            pressure_pa = ATM_PA_DECIMAL
+            original_reason = (
+                "no vacuum evidence; no printed total-pressure point or bound; "
+                "ambient Earth-pressure default"
+                if printed_bound_pa is None
+                else "no vacuum evidence; ambient Earth-pressure default"
+            )
+            if printed_bound_pa is not None:
+                original_reason += (
+                    f"; printed total-pressure bound={printed_bound_pa} Pa "
+                    "does not identify an admitted call point"
+                )
+            default_text = "1 atm = 101325 Pa = 1.01325 bar"
+        pressure_bar = pressure_pa / PA_PER_BAR_DEC
+
+    notice = Notice(
+        kind=NoticeKind.FALLBACK,
+        affected_quantities=(quantity,),
+        reason=(
+            "stated_default_total_pressure: "
+            "defaulted_fields=total_pressure_Pa; "
+            f"original_reason={original_reason}; "
+            "authority=extrapolated; "
+            f"default={default_text}"
+        ),
+        origin=observation.observation_id,
+        authority=Authority.EXTRAPOLATED,
+    )
+    pressure_identity = replace(
+        identity,
+        total_pressure_Pa=State.of(pressure_bar * PA_PER_BAR_DEC),
+    )
+    return pressure_bar, pressure_identity, notice
+
+
+def _phase_fo2_input(
+    identity: Identity,
+    observation: Observation,
+    experiment: Experiment | None,
+    bench: Bench | None,
+    *,
+    quantity: Quantity,
+    temperature_K: float,
+) -> tuple[float, Identity, Notice | None] | None:
+    """Translate the shared ladder decision for the phase assemblage engine."""
+
+    from simulator.battery.fo2_ladder import fo2_tier_notice, resolve_row_fo2
+
+    composition_state = identity.composition
+    composition = (
+        composition_state.value
+        if composition_state is not None
+        and composition_state.is_value
+        and isinstance(composition_state.value, Composition)
+        else None
+    )
+    resolved = resolve_row_fo2(
+        experiment,
+        bench,
+        observation,
+        composition=composition,
+        temperature_K=temperature_K,
+        quantity=quantity,
+    )
+    if resolved is None or resolved.closure:
+        return None
+    fo2_log = resolved.log10_fO2_bar
+    preserve_existing = resolved.route == "identity_fO2_Pa"
+    same_printed_pressure = False
+    if resolved.route == "observation_fO2_Pa_to_log_fO2":
+        identity_pressure = identity.fO2_Pa
+        source_pressure = printed_source_pressure(observation)
+        same_printed_pressure = bool(
+            identity_pressure is not None
+            and identity_pressure.is_value
+            and identity_pressure.value is not None
+            and source_pressure is not None
+            and identity_pressure.value == source_pressure
+        )
+        preserve_existing = same_printed_pressure
+    if resolved.route == "identity_fO2_Pa" or same_printed_pressure:
+        # Preserve the phase scorer's prior Decimal-to-log conversion for a
+        # printed pressure while letting the ladder decide whether it is usable.
+        printed_log = _printed_fo2_log10_bar(identity)
+        if printed_log is not None:
+            fo2_log = printed_log
+    if not math.isfinite(fo2_log):
+        return None
+    po2_bar = resolved.po2_bar
+    if po2_bar is None:
+        po2_bar = 10.0 ** fo2_log
+    prediction_identity = _prediction_identity_with_fo2(
+        identity,
+        po2_bar,
+        preserve_existing=preserve_existing,
+    )
+    notice = (
+        None
+        if resolved.route
+        in {
+            "identity_fO2_Pa",
+            "observation_fO2_log",
+            "observation_fO2_Pa_to_log_fO2",
+        }
+        else fo2_tier_notice(quantity, resolved)
+    )
+    return fo2_log, prediction_identity, notice
 
 
 def _oxygen_input_request(
@@ -11464,22 +13322,6 @@ def _phase_role_value(identity: Identity, name: str) -> PhaseRole | None:
     return None
 
 
-def _printed_total_pressure_bar(
-    identity: Identity, observation: Observation
-) -> Decimal | None:
-    state = identity.total_pressure_Pa
-    if state is not None and state.is_value and state.value is not None:
-        pa = nominal_pressure_pa(state)
-    else:
-        located = (observation.point_conditions or {}).get("total_pressure_Pa")
-        if located is None or located.inference is not None or not located.state.is_value:
-            return None
-        pa = nominal_pressure_pa(located)
-    if pa is None or not pa.is_finite() or pa <= 0:
-        return None
-    return pa / PA_PER_BAR_DEC
-
-
 def _printed_fo2_log10_bar(identity: Identity) -> float | None:
     state = identity.fO2_Pa
     if state is None or not state.is_value or state.value is None:
@@ -11935,6 +13777,8 @@ def _predict_element_mass_fraction_phase(
     quantity: Quantity | None,
     role: PhaseRole,
     handles: Mapping[str, object] | None,
+    experiment: Experiment | None,
+    bench: Bench | None,
     refused: Callable[..., EnginePrediction],
 ) -> EnginePrediction:
     """Score one printed element. The engine sees FeO_T or the ferric split.
@@ -11998,14 +13842,23 @@ def _predict_element_mass_fraction_phase(
             execution=ExecutionState.NOT_PROBED,
             notices=notices,
         )
-    pressure_bar = _printed_total_pressure_bar(identity, observation)
-    if pressure_bar is None:
+    pressure_input = _phase_total_pressure_input(
+        identity,
+        observation,
+        experiment,
+        bench,
+        quantity=quantity,
+    )
+    if pressure_input is None:
         return refused(
             RefusalReason.IDENTITY_INCOMPLETE,
             {"reason": "missing_input", "input": "total_pressure_Pa"},
             execution=ExecutionState.NOT_PROBED,
             notices=notices,
         )
+    pressure_bar, prediction_identity, pressure_notice = pressure_input
+    if pressure_notice is not None:
+        notices = union_notices(notices, (pressure_notice,))
 
     redox_mode: str | None = None
     fo2_log: float | None = None
@@ -12015,14 +13868,24 @@ def _predict_element_mass_fraction_phase(
         weights = decision.ferric_split_wt_percent or ()
         redox_mode = REDOX_MODE_NOT_AN_INPUT
     elif decision.redox_kind == "conditions":
-        fo2_log = _printed_fo2_log10_bar(identity)
-        if fo2_log is None:
+        fo2_input = _phase_fo2_input(
+            prediction_identity,
+            observation,
+            experiment,
+            bench,
+            quantity=quantity,
+            temperature_K=float(temperature),
+        )
+        if fo2_input is None:
             return refused(
                 RefusalReason.IDENTITY_INCOMPLETE,
                 {"reason": "missing_input", "input": "fO2_Pa"},
                 execution=ExecutionState.NOT_PROBED,
                 notices=notices,
             )
+        fo2_log, prediction_identity, fo2_notice = fo2_input
+        if fo2_notice is not None:
+            notices = union_notices(notices, (fo2_notice,))
         weights = _feo_t_wt_percent(decision)
     else:
         from simulator.melt_backend.base import REDOX_MODE_NOT_AN_INPUT
@@ -12121,7 +13984,7 @@ def _predict_element_mass_fraction_phase(
         notices=notices,
         coefficient_sources=sources,
         lineage_complete=False,
-        identity=identity,
+        identity=prediction_identity,
     )
 
 
@@ -12194,6 +14057,7 @@ def _predict_phase_row(
     phase_siblings: Mapping[str, Decimal] | None = None,
     phase_sibling_refusal: str | None = None,
     experiment: Experiment | None = None,
+    bench: Bench | None = None,
 ) -> EnginePrediction:
     """One printed component, or one printed L_X, from an assemblage."""
 
@@ -12269,6 +14133,8 @@ def _predict_phase_row(
             quantity=quantity,
             role=role,
             handles=handles,
+            experiment=experiment,
+            bench=bench,
             refused=refused,
         )
     identity, gate_refusal, gate_detail, rewrite = _gate_input_composition(
@@ -12411,22 +14277,41 @@ def _predict_phase_row(
             name: float(Decimal(100) * amount / kept_total)
             for name, amount in kept
         }
-    fo2_log = _printed_fo2_log10_bar(identity)
-    if fo2_log is None:
-        return refused(
-            RefusalReason.IDENTITY_INCOMPLETE,
-            {"reason": "missing_input", "input": "fO2_Pa"},
-            execution=ExecutionState.NOT_PROBED,
-            notices=exclusion_notices,
-        )
-    pressure_bar = _printed_total_pressure_bar(identity, observation)
-    if pressure_bar is None:
+    pressure_input = _phase_total_pressure_input(
+        identity,
+        observation,
+        experiment,
+        bench,
+        quantity=quantity,
+    )
+    if pressure_input is None:
         return refused(
             RefusalReason.IDENTITY_INCOMPLETE,
             {"reason": "missing_input", "input": "total_pressure_Pa"},
             execution=ExecutionState.NOT_PROBED,
             notices=exclusion_notices,
         )
+    pressure_bar, prediction_identity, pressure_notice = pressure_input
+    if pressure_notice is not None:
+        exclusion_notices = union_notices(exclusion_notices, (pressure_notice,))
+    fo2_input = _phase_fo2_input(
+        prediction_identity,
+        observation,
+        experiment,
+        bench,
+        quantity=quantity,
+        temperature_K=float(temperature),
+    )
+    if fo2_input is None:
+        return refused(
+            RefusalReason.IDENTITY_INCOMPLETE,
+            {"reason": "missing_input", "input": "fO2_Pa"},
+            execution=ExecutionState.NOT_PROBED,
+            notices=exclusion_notices,
+        )
+    fo2_log, prediction_identity, fo2_notice = fo2_input
+    if fo2_notice is not None:
+        exclusion_notices = union_notices(exclusion_notices, (fo2_notice,))
     anion_pa: Decimal | None = None
     law: _CapacityLaw | None = None
     if solute is not None:
@@ -12631,7 +14516,7 @@ def _predict_phase_row(
         predicted = Decimal(str(amount)) / Decimal(str(counter_amount))
     elif solute is not None:
         assert anion_pa is not None and law is not None
-        p_o2_pa = as_decimal(identity.fO2_Pa.value)
+        p_o2_pa = as_decimal(prediction_identity.fO2_Pa.value)
         predicted = _log10_printed_capacity(
             Decimal(str(amount)), p_o2_pa, anion_pa, law
         )
@@ -12661,8 +14546,185 @@ def _predict_phase_row(
         notices=notices,
         coefficient_sources=sources,
         lineage_complete=False,
-        identity=identity,
+        identity=prediction_identity,
     )
+
+
+def _residue_exception_provenance(exc: object) -> dict[str, object]:
+    provenance = getattr(exc, "provenance", None)
+    return dict(provenance) if isinstance(provenance, Mapping) else {}
+
+
+def _markova_mass_loss_schedule_preset(
+    experiment: Experiment | None,
+    observation: Observation,
+    source_document: Mapping[str, Any],
+    temperature_K: float | None,
+) -> Experiment | None:
+    """Build the Markova step schedule from its table grid for this row."""
+    if (
+        observation.source_id != "kems-026-markova-1984"
+        or experiment is None
+        or temperature_K is None
+    ):
+        return experiment
+
+    sample_id = str(experiment.experiment_id).rsplit("::", 1)[-1]
+    if sample_id not in {"V", "VI"}:
+        return experiment
+
+    method_context = next(
+        (
+            context
+            for block in (source_document.get("species") or {}).values()
+            if isinstance(block, Mapping)
+            for context in block.get("context", ()) or ()
+            if isinstance(context, Mapping)
+            if context.get("observation_id")
+            == "markova_1984_kems_method_stepwise_heating"
+        ),
+        None,
+    )
+    method_values = None if method_context is None else method_context.get("values")
+    step_duration_min = (
+        method_values.get("step_duration_min")
+        if isinstance(method_values, Mapping)
+        else None
+    )
+    if not isinstance(step_duration_min, (int, float)) or step_duration_min <= 0:
+        return experiment
+
+    table = next(
+        (
+            row
+            for block in (source_document.get("species") or {}).values()
+            if isinstance(block, Mapping)
+            for row in block.get("observations", ()) or ()
+            if isinstance(row, Mapping)
+            and row.get("observation_id", "").startswith(
+                "markova_1984_table2_residual_melt_"
+            )
+            and isinstance(row.get("values"), Mapping)
+            and row["values"].get("composition_id") == sample_id
+        ),
+        None,
+    )
+    if table is None:
+        return experiment
+
+    series = table["values"].get("series") or ()
+    # The T=0 row is the initial charge, not a run temperature or a hold.
+    printed_steps = [
+        row
+        for row in series
+        if isinstance(row, Mapping)
+        and isinstance(row.get("T_C"), (int, float))
+        and float(row["T_C"]) > 0.0
+        and isinstance(row.get("mass_loss_pct"), (int, float))
+    ]
+    target_C = float(temperature_K) - CELSIUS_TO_KELVIN_OFFSET
+    target_index = next(
+        (
+            index
+            for index, row in enumerate(printed_steps)
+            if math.isclose(float(row["T_C"]), target_C, abs_tol=0.01)
+        ),
+        None,
+    )
+    if target_index is None:
+        return experiment
+    printed_steps = printed_steps[: target_index + 1]
+    if any(
+        float(right["T_C"]) <= float(left["T_C"])
+        for left, right in zip(printed_steps, printed_steps[1:])
+    ):
+        return experiment
+
+    # Premise: each inferred Table 2 temperature is held for the printed 15 min.
+    # Algebra: t_total = Σ(15 min per step) = n × 15 min; each interval uses its listed T.
+    # Unit check: n × min × 60 s/min leaves seconds.
+    # Sanity value: the final VI grid has 11 holds, so t_total = 165 min = 9900 s.
+    step_duration_s = float(step_duration_min) * 60.0
+    duration_locator_raw = method_context.get("locator", {})
+    duration_locator = (
+        Locator(**{
+            key: duration_locator_raw[key]
+            for key in (
+                "page", "published_page", "pdf_page_index", "table", "paragraph",
+                "section", "note",
+            )
+            if duration_locator_raw.get(key) is not None
+        })
+        if isinstance(duration_locator_raw, Mapping)
+        else None
+    )
+    setpoints = []
+    for row in printed_steps:
+        locator_raw = row.get("locator")
+        locator = (
+            Locator(**{
+                key: locator_raw[key]
+                for key in (
+                    "page", "published_page", "pdf_page_index", "table",
+                    "note",
+                )
+                if locator_raw.get(key) is not None
+            })
+            if isinstance(locator_raw, Mapping)
+            else None
+        )
+        setpoints.append(
+            ThermalSetpoint(
+                temperature_K=Located(
+                    State.of(
+                        Value(
+                            ValueKind.POINT,
+                            point=Decimal(
+                                str(
+                                    float(row["T_C"])
+                                    + CELSIUS_TO_KELVIN_OFFSET
+                                )
+                            ),
+                        )
+                    ),
+                    locator,
+                ),
+                hold_duration_s=Located(
+                    State.of(
+                        Value(ValueKind.POINT, point=Decimal(str(step_duration_s)))
+                    ),
+                    duration_locator,
+                ),
+            )
+        )
+    total_duration_s = step_duration_s * len(setpoints)
+    existing_schedule = experiment.thermal_schedule or ThermalSchedule()
+    existing_method = existing_schedule.method
+    original_method = (
+        str(existing_method.state.value)
+        if existing_method is not None and existing_method.state.is_value
+        else "stepwise heating"
+    )
+    schedule_assumption = (
+        "mass_loss_schedule_assumption: scoring preset: Markova 1984 step schedule; "
+        "stated assumption: "
+        "15-minute holds at each nonzero printed Table 2 temperature through this row, "
+        "in table order; step set inferred from the table T grid"
+    )
+    schedule = replace(
+        existing_schedule,
+        method=Located(
+            State.of(f"{original_method}; {schedule_assumption}"),
+            None if existing_method is None else existing_method.locator,
+        ),
+        setpoints_and_holds=tuple(setpoints),
+        total_duration_s=Located(
+            State.of(
+                Value(ValueKind.POINT, point=Decimal(str(total_duration_s)))
+            )
+        ),
+    )
+    return replace(experiment, thermal_schedule=schedule)
 
 
 def _predict_mass_loss_with_residue(
@@ -12715,6 +14777,12 @@ def _predict_mass_loss_with_residue(
     )
     source_document = load_yaml(source_path) if source_path.is_file() else {}
     temperature = temperature_of(identity)
+    experiment = _markova_mass_loss_schedule_preset(
+        experiment,
+        observation,
+        source_document,
+        None if temperature is None else float(temperature),
+    )
     try:
         result = predict_mass_loss_fraction(
             engine.value,
@@ -12725,35 +14793,17 @@ def _predict_mass_loss_with_residue(
         )
     except ResidueInventoryRefusal as exc:
         reason = exc.reason
-        if reason in {
-            "engine_capability_unsupported", "residue_method_unsupported",
-        }:
-            refusal = RefusalReason.UNSUPPORTED
-            execution = ExecutionState.UNSUPPORTED
-        elif reason.endswith("_not_stated"):
-            refusal = RefusalReason.IDENTITY_INCOMPLETE
-            execution = ExecutionState.NOT_PROBED
-        elif reason == "openimcc_not_importable":
-            refusal = RefusalReason.OPENIMCC_NOT_IMPORTABLE
-            execution = ExecutionState.ATTEMPTED_UNAVAILABLE
-        elif reason == "initial_composition_invalid":
-            refusal = RefusalReason.METRIC_DOMAIN
-            execution = ExecutionState.NOT_PROBED
-        elif reason in {
-            "evaporation_coefficients_not_sourced", "alpha_not_sourced",
-            "area_shape_not_self_similar", "preheat_bound_not_negligible",
-        }:
-            refusal = RefusalReason.UNDERDETERMINED_APPARATUS
-            execution = ExecutionState.NOT_PROBED
-        else:
-            refusal = RefusalReason.ATTEMPTED_UNAVAILABLE
-            execution = ExecutionState.ATTEMPTED_UNAVAILABLE
+        refusal, execution = _residue_reason_classification(reason)
         detail: dict[str, object] = {"reason": reason, "detail": exc.detail}
+        detail.update(_residue_exception_provenance(exc))
         if reason.endswith("_not_stated"):
             detail["missing_input"] = exc.detail
-        elif reason in {"evaporation_coefficients_not_sourced", "alpha_not_sourced"}:
-            detail["missing_input"] = Quantity.EVAPORATION_COEFFICIENT_ALPHA
-        if refusal is RefusalReason.UNSUPPORTED:
+        # Capability text belongs to the capability refusals. The shared
+        # table also uses UNSUPPORTED for an unclassified integrator string,
+        # and that string is not an engine capability.
+        if execution is ExecutionState.UNSUPPORTED and reason in {
+            "engine_capability_unsupported", "residue_method_unsupported",
+        }:
             detail.update({"engine": engine.value, "capability": exc.detail})
         payload = getattr(exc, "below_threshold_omissions", None)
         if isinstance(payload, str) and payload:
@@ -12766,7 +14816,8 @@ def _predict_mass_loss_with_residue(
             lineage_complete=False,
             refusal_reason=refusal,
             refusal_detail=detail,
-            notices=omission_notices(payload),
+            notices=omission_notices(payload)
+            + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
     except ResidueEngineNonconvergence as exc:
@@ -12775,6 +14826,7 @@ def _predict_mass_loss_with_residue(
             "engine": engine.value,
             "detail": exc.detail,
         }
+        detail.update(_residue_exception_provenance(exc))
         payload = getattr(exc, "below_threshold_omissions", None)
         if isinstance(payload, str) and payload:
             detail["below_threshold_omissions"] = payload
@@ -12786,19 +14838,66 @@ def _predict_mass_loss_with_residue(
             lineage_complete=False,
             refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
             refusal_detail=detail,
-            notices=omission_notices(payload),
+            notices=omission_notices(payload)
+            + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
 
+    alpha_assumed_contributions = json.loads(
+        result.engine_metadata.get("alpha_assumed_contributions", "{}")
+    )
+
+    def alpha_assumed_notice_reason(flag: str) -> str:
+        channel = flag.removeprefix("mass_loss_alpha_assumed_unity:")
+        reason = (
+            "apparatus_unverified:evaporation_alpha_assumed_unity; "
+            f"channel={channel}; alpha=1.0; assumed evaporation alpha=1.0; not measured"
+        )
+        by_channel = alpha_assumed_contributions.get("channels", {})
+        channel_result = by_channel.get(channel) if isinstance(by_channel, Mapping) else None
+        if not isinstance(channel_result, Mapping):
+            return reason
+        disclosure = {
+            "channel_contribution_kg": channel_result.get("contribution_kg"),
+            "channel_fraction_of_point": channel_result.get("fraction_of_point"),
+            "total_assumed_alpha_contribution_kg": alpha_assumed_contributions.get(
+                "total_contribution_kg"
+            ),
+            "total_assumed_alpha_fraction_of_point": alpha_assumed_contributions.get(
+                "fraction_of_point"
+            ),
+            "one_sided_range_kg": alpha_assumed_contributions.get("one_sided_range_kg"),
+        }
+        return f"{reason}; disclosure={json.dumps(disclosure, sort_keys=True)}"
+
     notices = tuple(
         Notice(
-            kind=(NoticeKind.OUT_OF_CERTIFIED_BAND if (
-                "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
-                or flag.startswith("alpha_extrapolated:")
-            ) else NoticeKind.FALLBACK),
+            kind=(
+                NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+                if flag.startswith("mass_loss_total_pressure_assumption:")
+                else NoticeKind.UNVERIFIED_APPARATUS
+                if flag.startswith("mass_loss_alpha_assumed_unity:")
+                else NoticeKind.OUT_OF_CERTIFIED_BAND
+                if (
+                    "paper-demonstrated-window" in flag
+                    or flag == "openimcc_extrapolated"
+                    or flag.startswith("alpha_extrapolated:")
+                )
+                else NoticeKind.FALLBACK
+            ),
             affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
-            reason=flag,
-            origin=f"engine:{engine.value}",
+            reason=(
+                alpha_assumed_notice_reason(flag)
+                if flag.startswith("mass_loss_alpha_assumed_unity:")
+                else flag.removeprefix("mass_loss_total_pressure_assumption: ")
+                if flag.startswith("mass_loss_total_pressure_assumption:")
+                else flag
+            ),
+            origin=(
+                "score:predict_with_engine"
+                if flag.startswith("mass_loss_total_pressure_assumption:")
+                else f"engine:{engine.value}"
+            ),
         )
         for flag in result.engine_flags
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
@@ -12819,9 +14918,16 @@ def _predict_mass_loss_with_residue(
         coefficient_sources=(*sources, *json.loads(result.engine_metadata.get("alpha_sources", "[]"))),
         lineage_complete=False,
         identity=identity,
+        refusal_detail={
+            "duration_s": result.engine_metadata.get("duration_s"),
+            "duration_source": result.engine_metadata.get("duration_source"),
+            "alpha_by_channel": json.loads(
+                result.engine_metadata.get("alpha_by_channel", "[]")
+            ),
+        },
         version=(
             "method_class=calculated_residue_integrator; "
-            "sourced_alpha; bounded_unsourced_channels_and_preheat; self_similar_printed_area"
+            "sourced_and_assumed_alpha; bounded_preheat; self_similar_printed_area"
         ),
     )
 
@@ -13485,18 +15591,40 @@ def _wall_areal_rate_from_existing_flux(
     mass_flux = Decimal(str(molar_flux)) * Decimal(str(molar_mass))
     p_bulk = fraction * pressure
     p_sat = _finite_diagnostic_decimal(diagnostic.get("wall_saturation_pressure_pa"))
-    notices: tuple[Notice, ...] = ()
+    notices: list[Notice] = []
+    authority = Authority.BRIDGE
+    pressure_notice = diagnostic.get("wall_saturation_pressure_notice")
+    if (
+        isinstance(pressure_notice, Mapping)
+        and pressure_notice.get("authority_level") == "extrapolated"
+    ):
+        valid_range = pressure_notice["valid_range_K"]
+        band = f"[{valid_range[0]:g}, {valid_range[1]:g}] K"
+        notices.append(
+            Notice(
+                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                affected_quantities=(Quantity.WALL_DEPOSIT_AREAL_RATE,),
+                reason=(
+                    f"{pressure_notice['reason']}; authority_level=extrapolated; "
+                    f"certified_band_K={band}"
+                ),
+                origin=observation.observation_id,
+                band=band,
+                authority=Authority.EXTRAPOLATED,
+            )
+        )
+        authority = Authority.EXTRAPOLATED
     # Strictly below saturation. Equality is equilibrium, and a zero from
     # alpha_s == 0 never writes p_sat, so it does not take this notice.
     if p_sat is not None and p_bulk < p_sat:
         mass_flux = Decimal(0)
-        notices = (
+        notices.append(
             Notice(
                 kind=NoticeKind.UNDERSATURATED_WALL_NET_EVAPORATION,
                 affected_quantities=(Quantity.WALL_DEPOSIT_AREAL_RATE,),
                 reason=f"p_bulk_Pa={p_bulk}; p_sat_T_wall_Pa={p_sat}",
                 origin=observation.observation_id,
-            ),
+            )
         )
     elif mass_flux < 0:
         mass_flux = Decimal(0)
@@ -13506,8 +15634,8 @@ def _wall_areal_rate_from_existing_flux(
         execution=Execution(state=ExecutionState.PRODUCED),
         value=mass_flux,
         unit=QUANTITY_UNITS[Quantity.WALL_DEPOSIT_AREAL_RATE],
-        authority=Authority.BRIDGE,
-        notices=notices,
+        authority=authority,
+        notices=tuple(notices),
         coefficient_sources=sources,
         lineage_complete=False,
         identity=identity,
@@ -13524,9 +15652,8 @@ def _wall_deposition_quantity_prediction(
 ) -> EnginePrediction | None:
     """Dew point and areal wall flux. Other quantities fall through.
 
-    Gas thermo is checked before any temperature or pipe diameter is read.
-    A Na2SO4 dew point also needs NaOH, its equilibrium partner. An areal
-    rate checks only the depositing species.
+    A Na2SO4 dew point also needs NaOH, its equilibrium partner. Areal rates
+    validate their required flux inputs before the flux owner resolves P_sat.
     """
 
     formula = identity.species.formula if identity.species is not None else ""
@@ -13546,9 +15673,6 @@ def _wall_deposition_quantity_prediction(
         return _gas_thermo_refusal(engine, identity, channel, sources, partners)
     if quantity is not Quantity.WALL_DEPOSIT_AREAL_RATE:
         return None
-    refusal = _gas_thermo_refusal(engine, identity, channel, sources, (formula,))
-    if refusal is not None:
-        return refusal
     return _wall_areal_rate_from_existing_flux(
         engine, observation, identity, channel, sources, formula
     )
@@ -14377,6 +16501,7 @@ def _predict_with_engine(
             phase_siblings=phase_siblings,
             phase_sibling_refusal=phase_sibling_refusal,
             experiment=experiment,
+            bench=bench,
         )
     if quantity is Quantity.VALENCE_RATIO:
         return _predict_named_fe_valence(
@@ -14751,6 +16876,7 @@ def _predict_with_engine(
             lineage_complete=lineage_complete,
             refusal_reason=attempt.refusal_reason,
             refusal_detail=attempt.refusal_detail,
+            exclusion=attempt.exclusion,
             identity=identity,
         )
 
@@ -14794,13 +16920,56 @@ def _predict_with_engine(
                 identity=identity,
                 requested_composition=identity.composition,
             )
-        return _predict_distin_closed_feo_activity(
+        return _predict_closed_fe_metal_saturated_feo_activity(
             engine,
             observation,
             identity,
             channel,
             sources,
+            refusal_prefix="distin_closed_redox",
         )
+
+    if (
+        engine is Engine.OPENIMCC
+        and quantity is Quantity.ACTIVITY
+        and formula.strip().casefold() == "feo"
+        and not distin_feo_activity
+        and (
+            identity.fO2_Pa is None
+            or not identity.fO2_Pa.is_value
+        )
+    ):
+        from simulator.battery.fo2_ladder import metal_saturation_activity_refusal
+
+        if metal_saturation_activity_refusal(
+            experiment, observation, quantity
+        ) is not None:
+            prediction = _predict_closed_fe_metal_saturated_feo_activity(
+                engine,
+                observation,
+                identity,
+                channel,
+                sources,
+                refusal_prefix="closed_redox",
+            )
+            if prediction.execution.state is ExecutionState.PRODUCED:
+                prediction = replace(
+                    prediction,
+                    notices=(
+                        *prediction.notices,
+                        Notice(
+                            kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                            affected_quantities=(Quantity.ACTIVITY,),
+                            reason=(
+                                "d-460 stated default: Fe-metal-saturated "
+                                "FeO(l) activity and fO2 are solved jointly "
+                                "from the listed bulk composition"
+                            ),
+                            origin=observation.observation_id,
+                        ),
+                    ),
+                )
+            return prediction
 
     wt: dict[str, float] | None = None
     requested: State[Composition] | None = None
@@ -14857,6 +17026,7 @@ def _predict_with_engine(
             experiment=experiment,
             observation=observation,
             identity=identity,
+            bench=bench,
             channel=channel,
             sources=sources,
             fo2_mode=fo2_mode,
@@ -17011,25 +19181,14 @@ def _hashimoto_residue_prediction(
         notices = _hashimoto_engine_floor_inversion_notices(
             engine, engine_floor_diagnostics
         )
+        refusal, execution_state = _residue_reason_classification(str(reason))
         return EnginePrediction(
             engine=engine,
             channel=channel,
-            execution=Execution(
-                state=(
-                    ExecutionState.ATTEMPTED_UNAVAILABLE
-                    if infrastructure_failure
-                    else ExecutionState.NOT_PROBED
-                )
-            ),
+            execution=Execution(state=execution_state),
             coefficient_sources=sources,
             notices=notices,
-            refusal_reason=(
-                RefusalReason.ATTEMPTED_UNAVAILABLE
-                if infrastructure_failure
-                else RefusalReason.OPENIMCC_NOT_IMPORTABLE
-                if str(reason) == "openimcc_not_importable"
-                else RefusalReason.UNSUPPORTED
-            ),
+            refusal_reason=refusal,
             refusal_detail=detail,
             identity=reference.identity,
         )
@@ -17050,12 +19209,15 @@ def _knudsen_residue_prediction(
     from simulator.battery.residue import (
         ResidueEngineNonconvergence, ResidueInventoryRefusal,
         _element_retention_ratio_from_inventories,
+        _duration_seconds_with_source,
         _printed_fm_definition,
         predict_knudsen_residue_composition,
         _require_element_retention_transport_inputs,
     )
 
     experiment = context.experiments.get(reference.experiment_id)
+    duration_s = None
+    duration_source = None
     try:
         cache_source_id = (
             f"knudsen:{reference.experiment_id}:{reference.identity.temperature_K}:"
@@ -17079,11 +19241,11 @@ def _knudsen_residue_prediction(
                 )
         provenance = {k: v for k, v in result.items() if k != "notices"}
         if is_retention:
+            duration_s, duration_source = _duration_seconds_with_source(
+                experiment, reference
+            )
             definition, definition_record = _printed_fm_definition(
                 (reference.point_conditions or {}).get("fm_definition")
-            )
-            thermal_schedule = (
-                None if experiment is None else experiment.thermal_schedule
             )
             pressure_environment = (
                 None if experiment is None else experiment.pressure_environment
@@ -17105,11 +19267,7 @@ def _knudsen_residue_prediction(
                     )
             _require_element_retention_transport_inputs(
                 {
-                    "duration": (
-                        None
-                        if thermal_schedule is None
-                        else thermal_schedule.total_duration_s
-                    ),
+                    "duration": duration_s,
                     "temperature": reference.identity.temperature_K,
                     "fO2": fO2_input,
                     "starting_composition": result.get("initial_inventory_mol"),
@@ -17126,6 +19284,8 @@ def _knudsen_residue_prediction(
                     ),
                 }
             )
+            provenance["duration_s"] = duration_s
+            provenance["duration_source"] = duration_source
             value = _element_retention_ratio_from_inventories(
                 result.get("initial_inventory_mol") or {},
                 result.get("final_inventory_mol") or {},
@@ -17161,11 +19321,22 @@ def _knudsen_residue_prediction(
             refusal_detail=provenance,
         )
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
+        if duration_source is not None:
+            exc.provenance = {
+                **_residue_exception_provenance(exc),
+                "duration_s": duration_s,
+                "duration_source": duration_source,
+            }
+        if isinstance(exc, ResidueEngineNonconvergence):
+            refusal = RefusalReason.ATTEMPTED_UNAVAILABLE
+            execution = ExecutionState.ATTEMPTED_UNAVAILABLE
+        else:
+            refusal, execution = _residue_reason_classification(str(exc.reason))
         return EnginePrediction(
             engine=engine, channel=ENGINE_CHANNELS[engine],
-            execution=Execution(state=ExecutionState.ATTEMPTED_UNAVAILABLE if isinstance(exc, ResidueEngineNonconvergence) else ExecutionState.NOT_PROBED),
+            execution=Execution(state=execution),
             coefficient_sources=ENGINE_COEFFICIENT_SOURCES[engine], lineage_complete=False,
-            refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE if isinstance(exc, ResidueEngineNonconvergence) else RefusalReason.UNSUPPORTED,
+            refusal_reason=refusal,
             refusal_detail={**getattr(exc, "provenance", {}), "reason": exc.reason, "detail": exc.detail},
             notices=getattr(exc, "notices", ()), identity=reference.identity,
         )
@@ -17193,17 +19364,17 @@ def _sossi_residue_prediction(
         selected_experiment_ids, test_experiment_ids
     )
     if formula not in {"Mn", "Ti"}:
+        reason = "element_unavailable" if is_retention else "channel_missing"
+        refusal, execution_state = _residue_reason_classification(reason)
         return EnginePrediction(
             engine=engine,
             channel=channel,
-            execution=Execution(state=ExecutionState.UNSUPPORTED),
+            execution=Execution(state=execution_state),
             coefficient_sources=sources,
             lineage_complete=False,
-            refusal_reason=RefusalReason.OUTSIDE_SUPPORTED_SPECIES,
+            refusal_reason=refusal,
             refusal_detail={
-                "reason": (
-                    "element_unavailable" if is_retention else "channel_missing"
-                ),
+                "reason": reason,
                 "element": formula,
                 "quantity": reported_quantity.value,
             },
@@ -17491,26 +19662,11 @@ def _sossi_residue_prediction(
                 cohort_selection,
                 value={"__cohort_error__": str(reason)},
             )
-        if infrastructure_failure:
-            refusal = RefusalReason.ATTEMPTED_UNAVAILABLE
-        elif reason == "oxygen_condition_missing":
-            refusal = RefusalReason.IDENTITY_INCOMPLETE
-        elif reason == "channel_missing":
-            refusal = RefusalReason.OUTSIDE_SUPPORTED_SPECIES
-        elif reason == "openimcc_not_importable":
-            refusal = RefusalReason.OPENIMCC_NOT_IMPORTABLE
-        else:
-            refusal = RefusalReason.UNSUPPORTED
+        refusal, execution_state = _residue_reason_classification(str(reason))
         return EnginePrediction(
             engine=engine,
             channel=channel,
-            execution=Execution(
-                state=(
-                    ExecutionState.ATTEMPTED_UNAVAILABLE
-                    if infrastructure_failure
-                    else ExecutionState.NOT_PROBED
-                )
-            ),
+            execution=Execution(state=execution_state),
             coefficient_sources=sources,
             refusal_reason=refusal,
             refusal_detail={
@@ -17521,6 +19677,993 @@ def _sossi_residue_prediction(
                 "detail": str(getattr(exc, "detail", "")),
             },
             identity=reference.identity,
+        )
+
+
+_LANGMUIR_LOCATOR_FIELDS = (
+    "page",
+    "published_page",
+    "pdf_page_index",
+    "table",
+    "figure",
+    "paragraph",
+    "section",
+    "equation",
+    "line_range",
+    "note",
+    "source_path",
+    "record",
+)
+_LANGMUIR_PRESET_ORIGIN = "langmuir-residue-preset"
+
+
+def _normalize_sample_token(text: str) -> str:
+    return (
+        str(text)
+        .replace("\u2013", "-")
+        .replace("\u2014", "-")
+        .replace("\u2212", "-")
+        .strip()
+    )
+
+
+def _residue_sample_token(observation: Observation) -> str | None:
+    note = None if observation.locator is None else observation.locator.note
+    if not isinstance(note, str):
+        return None
+    match = re.search(r"row=([^\s;]+)", note)
+    if match is None:
+        return None
+    token = _normalize_sample_token(match.group(1))
+    return token or None
+
+
+def _condition_point_token(observation: Observation, field: str) -> str:
+    located = (observation.point_conditions or {}).get(field)
+    state = getattr(located, "state", None)
+    if state is not None and getattr(state, "is_value", False):
+        return str(state.value)
+    return ""
+
+
+@lru_cache(maxsize=4)
+def _literature_extract(source_id: str) -> Mapping[str, Any]:
+    path = REPO_ROOT / "data/literature/extracts" / f"{source_id}.yaml"
+    loaded = load_yaml(path) if path.is_file() else {}
+    return loaded if isinstance(loaded, Mapping) else {}
+
+
+def _yaml_locator_fields(locator: object) -> tuple[tuple[str, Any], ...]:
+    if not isinstance(locator, Mapping):
+        return ()
+    fields = [
+        (key, locator[key])
+        for key in _LANGMUIR_LOCATOR_FIELDS
+        if locator.get(key) is not None
+    ]
+    if locator.get("row") is not None:
+        fields.append(("row", locator.get("row")))
+    return tuple(fields)
+
+
+def _yaml_point_text(located: object) -> str | None:
+    if not isinstance(located, Mapping):
+        return None
+    state = located.get("state")
+    if not isinstance(state, Mapping) or state.get("tag") != "value":
+        return None
+    raw = state.get("value")
+    if isinstance(raw, Mapping):
+        if raw.get("kind") not in (None, "point"):
+            return None
+        raw = raw.get("point")
+    if isinstance(raw, bool) or raw is None:
+        return None
+    if isinstance(raw, (int, float, str, Decimal)):
+        return str(raw)
+    return None
+
+
+def _si_amount_text(raw: str, scale: Decimal) -> str | None:
+    try:
+        amount = Decimal(str(raw)) * scale
+    except (InvalidOperation, ValueError):
+        return None
+    if not amount.is_finite():
+        return None
+    return format(amount, "f")
+
+
+# Printed mass, area and duration scales. _printed_run_inputs and the
+# observation resolvers both read these fields. One table, so a unit change
+# cannot land in only one of them. residue._MASS_LOSS_EXPOSED_AREA_FIELDS is
+# the float copy used after the scorer has already stored SI values.
+_GRAMS_TO_KG = Decimal("0.001")
+_MILLIGRAMS_TO_KG = Decimal("1e-6")
+_CM2_TO_M2 = Decimal("0.0001")
+_MM2_TO_M2 = Decimal("1e-6")
+_HOURS_TO_SECONDS = Decimal(3600)
+_PRINTED_MASS_FIELD_SCALES = (
+    ("sample_mass_kg", Decimal(1)),
+    ("sample_mass_g", _GRAMS_TO_KG),
+    ("sample_mass_mg", _MILLIGRAMS_TO_KG),
+)
+_PRINTED_AREA_FIELD_SCALES = (
+    ("exposed_area_m2", Decimal(1)),
+    ("exposed_area_cm2", _CM2_TO_M2),
+    ("exposed_area_mm2", _MM2_TO_M2),
+)
+_PRINTED_DURATION_FIELD_SCALES = (
+    ("duration_s", Decimal(1)),
+    ("duration_h", _HOURS_TO_SECONDS),
+)
+
+
+@lru_cache(maxsize=4)
+def _printed_run_inputs(
+    source_id: str,
+) -> tuple[tuple[str, str, str, tuple[tuple[str, Any], ...]], ...]:
+    """Sample token, kind, SI amount, and locator fields from the v1 extract.
+
+    ``kind`` is ``mass_kg``, ``area_m2``, or ``duration_s``. Amounts are already
+    in those units. This index only locates printed numbers.
+    """
+
+    rows: list[tuple[str, str, str, tuple[tuple[str, Any], ...]]] = []
+    document = _literature_extract(source_id)
+
+    def add(
+        sample: object,
+        kind: str,
+        raw: object,
+        scale: Decimal,
+        locator: object,
+    ) -> None:
+        if sample is None or raw is None:
+            return
+        token = _normalize_sample_token(str(sample))
+        amount = _si_amount_text(str(raw), scale)
+        if not token or amount is None:
+            return
+        rows.append((token, kind, amount, _yaml_locator_fields(locator)))
+
+    for block in (document.get("species") or {}).values():
+        if not isinstance(block, Mapping):
+            continue
+        for context in block.get("context") or ():
+            if not isinstance(context, Mapping):
+                continue
+            values = context.get("values")
+            if not isinstance(values, Mapping):
+                continue
+            for row in values.get("rows") or ():
+                if not isinstance(row, Mapping):
+                    continue
+                locator = row.get("locator")
+                if not isinstance(locator, Mapping):
+                    locator = context.get("locator")
+                add(
+                    row.get("sample"),
+                    "mass_kg",
+                    row.get("starting_weight_g_as_printed"),
+                    _GRAMS_TO_KG,
+                    locator,
+                )
+        for observation in block.get("observations") or ():
+            if not isinstance(observation, Mapping):
+                continue
+            values = observation.get("values")
+            if not isinstance(values, Mapping):
+                values = {}
+            for run in values.get("runs") or ():
+                if not isinstance(run, Mapping):
+                    continue
+                add(
+                    run.get("sample"),
+                    "mass_kg",
+                    run.get("mass_before_mg"),
+                    _MILLIGRAMS_TO_KG,
+                    run.get("locator") or observation.get("locator"),
+                )
+            sample = values.get("sample")
+            if sample is None:
+                locator = observation.get("locator")
+                sample = locator.get("row") if isinstance(locator, Mapping) else None
+            conditions = observation.get("point_conditions")
+            if not isinstance(conditions, Mapping):
+                continue
+            for condition_name, kind, scale in (
+                *(
+                    (name, "mass_kg", scale)
+                    for name, scale in _PRINTED_MASS_FIELD_SCALES
+                ),
+                *(
+                    (name, "area_m2", scale)
+                    for name, scale in _PRINTED_AREA_FIELD_SCALES
+                ),
+                *(
+                    (name, "duration_s", scale)
+                    for name, scale in _PRINTED_DURATION_FIELD_SCALES
+                ),
+            ):
+                located = conditions.get(condition_name)
+                if not isinstance(located, Mapping):
+                    continue
+                add(
+                    sample,
+                    kind,
+                    _yaml_point_text(located),
+                    scale,
+                    located.get("locator"),
+                )
+    return tuple(rows)
+
+
+def _extract_run_amount(
+    source_id: str, sample_token: str, kind: str
+) -> tuple[Decimal, Locator | None] | None:
+    from simulator.battery.residue import ResidueInventoryRefusal
+
+    matches = [
+        row
+        for row in _printed_run_inputs(source_id or "")
+        if row[0] == sample_token and row[1] == kind
+    ]
+    if not matches:
+        return None
+    amounts = {row[2] for row in matches}
+    if len(amounts) != 1:
+        raise ResidueInventoryRefusal(
+            f"{kind}_ambiguous",
+            f"sample {sample_token} has {len(amounts)} printed {kind} values",
+        )
+    amount = Decimal(next(iter(amounts)))
+    usable = amount.is_finite() and (
+        amount >= 0 if kind == "duration_s" else amount > 0
+    )
+    if not usable:
+        reason = {
+            "mass_kg": "sample_mass_not_stated",
+            "area_m2": "sample_geometry_not_stated",
+        }.get(kind, "duration_not_stated")
+        raise ResidueInventoryRefusal(
+            reason, f"printed {kind} for sample {sample_token} is not usable"
+        )
+    return amount, _locator_from_mass_fields(matches[0][3])
+
+
+def _locator_from_mass_fields(fields: tuple[tuple[str, Any], ...]) -> Locator | None:
+    raw = dict(fields)
+    row = raw.pop("row", None)
+    payload = {
+        key: raw[key] for key in _LANGMUIR_LOCATOR_FIELDS if key in raw
+    }
+    if row is not None:
+        note = payload.get("note")
+        payload["note"] = f"{note}; row={row}" if note else f"row={row}"
+    if not payload:
+        return None
+    return Locator(**payload)
+
+
+def _langmuir_cell_prediction(
+    engine: Engine,
+    channel: str,
+    sources: tuple[str, ...],
+    reference: Observation,
+    *,
+    reason: str,
+    execution: ExecutionState,
+    refusal: RefusalReason,
+    detail: str = "",
+    element: str | None = None,
+    notices: tuple[Notice, ...] = (),
+    value: Decimal | None = None,
+    identity: Identity | None = None,
+) -> EnginePrediction:
+    payload: dict[str, object] = {
+        "reason": reason,
+        "engine": engine.value,
+        "source_id": reference.source_id,
+        "experiment_id": reference.experiment_id,
+    }
+    if detail:
+        payload["detail"] = detail
+    if element is not None:
+        payload["element"] = element
+    produced = value is not None and execution is ExecutionState.PRODUCED
+    return EnginePrediction(
+        engine=engine,
+        channel=channel,
+        execution=Execution(
+            state=execution,
+            call_evidence=(
+                f"{engine.value}:langmuir:{reference.observation_id}"
+                if produced
+                else None
+            ),
+        ),
+        value=value,
+        unit=QUANTITY_UNITS[quantity_token(reference.identity) or Quantity.RESIDUE_COMPONENT_COMPOSITION]
+        if produced
+        else None,
+        coefficient_sources=sources,
+        lineage_complete=False,
+        notices=notices,
+        refusal_reason=None if produced else refusal,
+        refusal_detail={} if produced else payload,
+        identity=(
+            identity
+            if identity is not None
+            else reference.identity if isinstance(reference.identity, Identity) else None
+        ),
+    )
+
+
+def _is_openimcc_input_refusal(reason: str) -> bool:
+    from simulator.melt_backend.openimcc_bridge import (
+        ISOLATED_OPENIMCC_CACHEABLE_ERRORS,
+    )
+
+    return reason in ISOLATED_OPENIMCC_CACHEABLE_ERRORS.values()
+
+
+def _residue_reason_classification(
+    reason: str,
+) -> tuple[RefusalReason, ExecutionState]:
+    """Map one integrator reason string to the scored refusal.
+
+    Mass-loss, Hashimoto, Knudsen, Sossi and Langmuir all call this. A caller
+    that branches on the string again would put the same reason in two enums.
+    """
+
+    if reason in {
+        "element_unavailable",
+        "oxide_not_in_starting_charge",
+        "oxide_not_in_integrator_inventory",
+        "residue_basis_unsupported",
+        "channel_missing",
+    } or _is_openimcc_input_refusal(reason):
+        return (
+            RefusalReason.OUTSIDE_SUPPORTED_SPECIES,
+            ExecutionState.UNSUPPORTED,
+        )
+    if reason in {
+        "engine_capability_unsupported",
+        "residue_method_unsupported",
+    }:
+        return RefusalReason.UNSUPPORTED, ExecutionState.UNSUPPORTED
+    if reason.endswith("_not_stated") or reason == "oxygen_condition_missing":
+        return RefusalReason.IDENTITY_INCOMPLETE, ExecutionState.NOT_PROBED
+    if reason == "openimcc_not_importable":
+        return (
+            RefusalReason.OPENIMCC_NOT_IMPORTABLE,
+            ExecutionState.ATTEMPTED_UNAVAILABLE,
+        )
+    if reason in {
+        "initial_composition_invalid",
+        "mass_kg_ambiguous",
+        "area_m2_ambiguous",
+        "duration_s_ambiguous",
+    }:
+        return RefusalReason.METRIC_DOMAIN, ExecutionState.NOT_PROBED
+    if reason in {"area_shape_not_self_similar", "preheat_bound_not_negligible"}:
+        return (
+            RefusalReason.UNDERDETERMINED_APPARATUS,
+            ExecutionState.NOT_PROBED,
+        )
+    if _is_residue_worker_infrastructure_failure(reason):
+        return (
+            RefusalReason.ATTEMPTED_UNAVAILABLE,
+            ExecutionState.ATTEMPTED_UNAVAILABLE,
+        )
+    return RefusalReason.UNSUPPORTED, ExecutionState.NOT_PROBED
+
+
+def _langmuir_refusal_from_reason(
+    engine: Engine,
+    channel: str,
+    sources: tuple[str, ...],
+    reference: Observation,
+    reason: str,
+    detail: str = "",
+    element: str | None = None,
+) -> EnginePrediction:
+    refusal, execution = _residue_reason_classification(reason)
+    return _langmuir_cell_prediction(
+        engine,
+        channel,
+        sources,
+        reference,
+        reason=reason,
+        execution=execution,
+        refusal=refusal,
+        detail=detail,
+        element=element,
+    )
+
+
+def _starting_oxide_weights(
+    observation: Observation,
+) -> tuple[dict[str, Decimal], Locator | None]:
+    from simulator.battery.residue import ResidueInventoryRefusal
+
+    located = (observation.point_conditions or {}).get("starting_composition")
+    state = getattr(located, "state", None)
+    value = getattr(state, "value", None) if getattr(state, "is_value", False) else None
+    if not isinstance(value, Mapping) or not value:
+        raise ResidueInventoryRefusal(
+            "initial_composition_not_stated",
+            "point_conditions.starting_composition",
+        )
+    weights: dict[str, Decimal] = {}
+    for name, amount in value.items():
+        token = str(name)
+        if token.startswith("_"):
+            continue
+        weights[token] = Decimal(str(amount))
+    if not weights:
+        raise ResidueInventoryRefusal(
+            "initial_composition_not_stated",
+            "point_conditions.starting_composition",
+        )
+    return weights, getattr(located, "locator", None)
+
+
+def _carried_elements(oxides: Mapping[str, Decimal]) -> set[str]:
+    from simulator.battery.residue import _formula_terms
+
+    carried: set[str] = set()
+    for oxide in oxides:
+        atoms, _molar_mass = _formula_terms(str(oxide))
+        carried.update(atoms)
+    return carried
+
+
+def _langmuir_scoring_experiment(
+    experiment: Experiment,
+    *,
+    composition: Composition,
+    composition_locator: Locator | None,
+    mass_kg: Decimal,
+    mass_locator: Locator | None,
+    area_m2: Decimal,
+    area_locator: Locator | None,
+    pressure: Located[Any] | None,
+) -> tuple[Experiment, str]:
+    method_state = experiment.method
+    printed_method = (
+        str(getattr(method_state.value, "value", method_state.value))
+        if method_state is not None and method_state.is_value
+        else "unknown"
+    )
+    sample = replace(
+        experiment.sample,
+        mass_kg=Located(
+            State.of(Value(ValueKind.POINT, point=mass_kg)),
+            mass_locator,
+        ),
+        initial_composition=Located(State.of(composition), composition_locator),
+    )
+    geometry = ApparatusGeometry(
+        exposed_area_m2=Located(
+            State.of(Value(ValueKind.POINT, point=area_m2)),
+            area_locator,
+        )
+    )
+    apparatus = (
+        Apparatus(geometry=geometry)
+        if experiment.apparatus is None
+        else replace(experiment.apparatus, geometry=geometry)
+    )
+    scoring = replace(
+        experiment,
+        method=State.of(MethodToken.LANGMUIR_FREE_EVAPORATION),
+        sample=sample,
+        apparatus=apparatus,
+    )
+    if pressure is not None and not _pressure_is_usable(
+        experiment.pressure_environment.total_pressure_Pa
+    ):
+        scoring = replace(
+            scoring,
+            pressure_environment=replace(
+                scoring.pressure_environment,
+                total_pressure_Pa=pressure,
+            ),
+        )
+    return scoring, printed_method
+
+
+def _observation_condition_amount(
+    observation: Observation, field: str, scale: Decimal
+) -> tuple[Decimal, Locator] | None:
+    located = (observation.point_conditions or {}).get(field)
+    if located is None or getattr(located, "locator", None) is None:
+        return None
+    state = getattr(located, "state", None)
+    if state is None or not getattr(state, "is_value", False):
+        return None
+    raw = state.value
+    number: Decimal | None = None
+    if isinstance(raw, Value) and raw.kind is ValueKind.POINT and raw.point is not None:
+        number = raw.point
+    elif isinstance(raw, Decimal):
+        number = raw
+    elif isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        number = Decimal(str(raw))
+    if number is None or not number.is_finite():
+        return None
+    return number * scale, located.locator
+
+
+def _resolved_mass_kg(
+    observation: Observation, sample_token: str
+) -> tuple[Decimal, Locator | None]:
+    from simulator.battery.residue import ResidueInventoryRefusal
+
+    for condition_name, scale in _PRINTED_MASS_FIELD_SCALES:
+        found = _observation_condition_amount(observation, condition_name, scale)
+        if found is not None and found[0] > 0:
+            return found
+    found = _extract_run_amount(observation.source_id or "", sample_token, "mass_kg")
+    if found is None or found[0] <= 0:
+        raise ResidueInventoryRefusal(
+            "sample_mass_not_stated",
+            f"no printed starting mass for sample {sample_token}",
+        )
+    return found
+
+
+def _resolved_printed_area_m2(
+    observation: Observation, sample_token: str
+) -> tuple[Decimal, Locator | None] | None:
+    for condition_name, scale in _PRINTED_AREA_FIELD_SCALES:
+        found = _observation_condition_amount(observation, condition_name, scale)
+        if found is not None and found[0] > 0:
+            return found
+    return _extract_run_amount(observation.source_id or "", sample_token, "area_m2")
+
+
+def _scoring_observation(
+    observation: Observation, sample_token: str
+) -> Observation:
+    """Attach a printed duration the row itself does not already carry."""
+
+    conditions = observation.point_conditions or {}
+    if "duration_s" in conditions or "duration_h" in conditions:
+        return observation
+    found = _extract_run_amount(observation.source_id or "", sample_token, "duration_s")
+    if found is None:
+        return observation
+    amount, locator = found
+    return replace(
+        observation,
+        point_conditions={
+            **dict(conditions),
+            "duration_s": Located(
+                State.of(Value(ValueKind.POINT, point=amount)),
+                locator,
+            ),
+        },
+    )
+
+
+def _pressure_is_usable(located: object) -> bool:
+    state = getattr(located, "state", None)
+    if state is None or not getattr(state, "is_value", False):
+        return False
+    value = state.value
+    if not isinstance(value, Value):
+        return False
+    if value.kind is ValueKind.POINT and value.point is not None:
+        return value.point.is_finite() and value.point >= 0
+    if (
+        value.kind is ValueKind.BOUND
+        and value.bound_operator in {"<", "<="}
+        and value.bound_value is not None
+    ):
+        return value.bound_value.is_finite() and value.bound_value >= 0
+    return False
+
+
+def _located_run_pressure(observation: Observation) -> Located[Any] | None:
+    located = (observation.point_conditions or {}).get("total_pressure_Pa")
+    if _pressure_is_usable(located):
+        return located
+    return None
+
+
+def _langmuir_preset_notices(
+    quantity: Quantity,
+    flags: tuple[str, ...],
+    printed_method: str,
+    *,
+    geometry_default: bool,
+) -> tuple[Notice, ...]:
+    from simulator.battery.residue import (
+        _HASHIMOTO_DENSITY_KG_M3,
+        _HASHIMOTO_DENSITY_SOURCE,
+        residue_extension_notice_fields,
+    )
+
+    if geometry_default:
+        geometry_reason = (
+            "stated default: initial sphere area from the printed starting "
+            f"mass at {_HASHIMOTO_DENSITY_KG_M3:g} kg/m3 "
+            f"({_HASHIMOTO_DENSITY_SOURCE}); no printed initial area; "
+            "post-run diameters and author-calculated areas are not used"
+        )
+    else:
+        geometry_reason = (
+            "initial area is the printed exposed area; the 2700 kg/m3 "
+            "sphere default is not used"
+        )
+    notices = [
+        Notice(
+            kind=NoticeKind.FALLBACK,
+            affected_quantities=(quantity,),
+            reason=(
+                f"printed method={printed_method}; scoring preset uses "
+                "langmuir_free_evaporation on a copy of the experiment; "
+                "the stored method is unchanged; Hertz-Knudsen free "
+                "evaporation with no gas film (gas_resistance_enabled is "
+                "false on this integrator; series_flux is not applied)"
+            ),
+            origin=_LANGMUIR_PRESET_ORIGIN,
+        ),
+        Notice(
+            kind=NoticeKind.FALLBACK if geometry_default else NoticeKind.ENGINE_MODEL_CAVEAT,
+            affected_quantities=(quantity,),
+            reason=geometry_reason,
+            origin=_LANGMUIR_PRESET_ORIGIN,
+        ),
+        Notice(
+            kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+            affected_quantities=(quantity,),
+            reason=(
+                "no located fO2_Pa is passed to the integrator; a printed "
+                "buffer label, if any, is not parsed into pascals; the "
+                "integrator keeps its congruent oxygen balance"
+            ),
+            origin=_LANGMUIR_PRESET_ORIGIN,
+        ),
+    ]
+    for flag in flags:
+        if flag.startswith("mass_loss_bound:") or flag.startswith(
+            "mass_loss_area_self_similarity:"
+        ):
+            continue
+        if flag.startswith("mass_loss_total_pressure_assumption:"):
+            kind = NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+            reason = (
+                flag.split(": ", 1)[1]
+                + "; this is the scorer's unprinted-pressure default, not 1 atm"
+            )
+        elif flag.startswith("mass_loss_alpha_assumed_unity:"):
+            kind = NoticeKind.FALLBACK
+            reason = (
+                "stated default: evaporation alpha=1 for "
+                f"{flag.removeprefix('mass_loss_alpha_assumed_unity:')}; "
+                "not measured and not taken from a derived coefficient table"
+            )
+        else:
+            extension = residue_extension_notice_fields(flag)
+            if extension is not None:
+                band, authority_token = extension
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                        affected_quantities=(quantity,),
+                        reason=flag,
+                        origin=_LANGMUIR_PRESET_ORIGIN,
+                        band=band,
+                        authority=Authority(authority_token),
+                    )
+                )
+                continue
+            kind = NoticeKind.ENGINE_MODEL_CAVEAT
+            reason = flag
+        notices.append(
+            Notice(
+                kind=kind,
+                affected_quantities=(quantity,),
+                reason=reason,
+                origin=_LANGMUIR_PRESET_ORIGIN,
+            )
+        )
+    return tuple(notices)
+
+
+def _langmuir_residue_prediction(
+    context: ScoreContext,
+    reference: Observation,
+    engine: Engine,
+    cache: dict[
+        tuple[str, Engine, frozenset[str] | None], Mapping[str, object]
+    ],
+) -> EnginePrediction:
+    """Project one residue cell from the free-evaporation integrator."""
+
+    from simulator.battery.residue import (
+        ResidueEngineNonconvergence,
+        ResidueInventoryRefusal,
+    )
+
+    channel = ENGINE_CHANNELS[engine]
+    sources = ENGINE_COEFFICIENT_SOURCES[engine]
+    quantity = quantity_token(reference.identity) or Quantity.RESIDUE_COMPONENT_COMPOSITION
+    try:
+        if not isinstance(reference.identity, Identity) or reference.identity.species is None:
+            raise ResidueInventoryRefusal("species_not_stated", "identity.species")
+        formula = reference.identity.species.formula
+        subtype_state = reference.identity.subtype
+        subtype = (
+            subtype_state.value
+            if subtype_state is not None and subtype_state.is_value
+            else None
+        )
+        weights, composition_locator = _starting_oxide_weights(reference)
+        carried = _carried_elements(weights)
+        if subtype == "element_ppm_by_mass" and formula not in carried:
+            return _langmuir_refusal_from_reason(
+                engine,
+                channel,
+                sources,
+                reference,
+                "element_unavailable",
+                element=formula,
+            )
+        if subtype == "oxide_wt_percent" and formula not in weights:
+            return _langmuir_refusal_from_reason(
+                engine,
+                channel,
+                sources,
+                reference,
+                "oxide_not_in_starting_charge",
+                element=formula,
+            )
+        if subtype not in {"oxide_wt_percent", "element_ppm_by_mass"}:
+            return _langmuir_refusal_from_reason(
+                engine,
+                channel,
+                sources,
+                reference,
+                "residue_basis_unsupported",
+                detail=str(subtype),
+                element=formula,
+            )
+        sample_token = _residue_sample_token(reference)
+        if sample_token is None:
+            raise ResidueInventoryRefusal(
+                "sample_row_not_stated", "locator.note row="
+            )
+        temperature = temperature_of(reference.identity)
+        selection = frozenset(
+            {
+                "|".join(
+                    (
+                        reference.experiment_id,
+                        sample_token,
+                        "" if temperature is None else format(temperature, "f"),
+                        _condition_point_token(reference, "duration_s"),
+                        _condition_point_token(reference, "duration_h"),
+                    )
+                )
+            }
+        )
+        cached = _residue_prediction_cache_entry(
+            cache, reference.source_id or "", engine, selection
+        )
+        if cached is None:
+            experiment = context.experiments.get(reference.experiment_id)
+            if experiment is None:
+                raise ResidueInventoryRefusal(
+                    "experiment_not_stated", reference.experiment_id
+                )
+            mass_kg, mass_locator = _resolved_mass_kg(reference, sample_token)
+            try:
+                composition = wt_pct_to_mole_fraction(weights)
+            except ValueError as exc:
+                raise ResidueInventoryRefusal(
+                    "initial_composition_invalid", str(exc)
+                ) from exc
+            printed_area = _resolved_printed_area_m2(reference, sample_token)
+            geometry_default = printed_area is None
+            if printed_area is None:
+                from simulator.battery.residue import _sossi_geometry_areas
+
+                area_m2 = Decimal(
+                    str(
+                        _sossi_geometry_areas(float(mass_kg))[
+                            "pt_loop_bead_sphere_shrinking"
+                        ]
+                    )
+                )
+                area_locator = None
+            else:
+                area_m2, area_locator = printed_area
+            pressure = None
+            if not _pressure_is_usable(
+                experiment.pressure_environment.total_pressure_Pa
+            ):
+                pressure = _located_run_pressure(reference)
+            scoring_row = _scoring_observation(reference, sample_token)
+            scoring, printed_method = _langmuir_scoring_experiment(
+                experiment,
+                composition=composition,
+                composition_locator=composition_locator,
+                mass_kg=mass_kg,
+                mass_locator=mass_locator,
+                area_m2=area_m2,
+                area_locator=area_locator,
+                pressure=pressure,
+            )
+            from simulator.battery.residue import (
+                IsolatedOpenImccWorkerError,
+                predict_mass_loss_fraction,
+            )
+            from simulator.melt_backend.openimcc_bridge import (
+                ISOLATED_OPENIMCC_CACHEABLE_ERRORS,
+            )
+
+            try:
+                pressure_pa = _langmuir_evaluated_pressure_pa(scoring, scoring_row)
+                duration_amount = None
+                for condition_name, scale in _PRINTED_DURATION_FIELD_SCALES:
+                    found = _observation_condition_amount(scoring_row, condition_name, scale)
+                    if found is not None:
+                        duration_amount = found[0]
+                        break
+                result = predict_mass_loss_fraction(
+                    engine.value,
+                    scoring,
+                    temperature_K=None if temperature is None else float(temperature),
+                    source_document=_literature_extract(reference.source_id or ""),
+                    observation=scoring_row,
+                    project_composition=True,
+                )
+            except ResidueInventoryRefusal as exc:
+                cached = {"error": exc.reason, "detail": str(exc.detail or "")}
+            except ResidueEngineNonconvergence as exc:
+                cached = {
+                    "error": exc.reason,
+                    "detail": str(exc.detail or ""),
+                    "engine": str(exc.engine),
+                    "failure": "nonconvergence",
+                }
+            except IsolatedOpenImccWorkerError as exc:
+                cached = {
+                    "error": ISOLATED_OPENIMCC_CACHEABLE_ERRORS.get(
+                        exc.error_name, exc.error_name
+                    ),
+                    "detail": str(exc.detail or ""),
+                }
+            else:
+                cached = {
+                    "composition_wt_pct": dict(result.composition_wt_pct or {}),
+                    "final_inventory_mol": dict(result.final_inventory_mol or {}),
+                    "flags": tuple(result.engine_flags),
+                    "printed_method": printed_method,
+                    "geometry_default": geometry_default,
+                    "mass_kg": format(mass_kg, "f"),
+                    "pressure_Pa": format(pressure_pa, "f"),
+                    "duration_s": (
+                        None if duration_amount is None else format(duration_amount, "f")
+                    ),
+                    "error": None,
+                }
+            _residue_prediction_cache_entry(
+                cache,
+                reference.source_id or "",
+                engine,
+                selection,
+                value=cached,
+            )
+        if cached.get("error"):
+            if cached.get("failure") == "nonconvergence":
+                raise ResidueEngineNonconvergence(
+                    str(cached.get("engine") or engine.value),
+                    str(cached.get("detail") or ""),
+                    reason=str(cached["error"]),
+                )
+            raise ResidueInventoryRefusal(
+                str(cached["error"]), str(cached.get("detail") or "")
+            )
+        composition_wt = cached.get("composition_wt_pct")
+        inventory = cached.get("final_inventory_mol")
+        if not isinstance(composition_wt, Mapping) or not isinstance(inventory, Mapping):
+            raise ResidueInventoryRefusal("residue_metric_domain", formula)
+        if subtype == "oxide_wt_percent":
+            predicted = composition_wt.get(formula)
+            if (
+                not isinstance(predicted, (int, float))
+                or isinstance(predicted, bool)
+                or not math.isfinite(float(predicted))
+                or float(predicted) <= 0.0
+            ):
+                raise ResidueInventoryRefusal(
+                    "oxide_not_in_integrator_inventory", formula
+                )
+            value = Decimal(str(predicted))
+        else:
+            from simulator.battery.residue import (
+                _inventory_bulk_and_element_masses_kg,
+            )
+
+            total_kg, masses = _inventory_bulk_and_element_masses_kg(
+                inventory, 0.0, (formula,)
+            )
+            ppm = masses[formula] / total_kg * 1.0e6
+            if not math.isfinite(ppm) or ppm <= 0.0:
+                raise ResidueInventoryRefusal("element_unavailable", formula)
+            value = Decimal(str(ppm))
+        flags = cached.get("flags")
+        flag_tuple = tuple(flags) if isinstance(flags, tuple) else ()
+        printed_method = str(cached.get("printed_method") or "unknown")
+        filled_identity = None
+        if (
+            cached.get("mass_kg") is not None
+            and cached.get("pressure_Pa") is not None
+            and cached.get("duration_s") is not None
+        ):
+            filled_identity = _langmuir_prediction_identity(
+                reference,
+                mass_kg=Decimal(str(cached["mass_kg"])),
+                pressure_pa=Decimal(str(cached["pressure_Pa"])),
+                duration_s=Decimal(str(cached["duration_s"])),
+            )
+        return _langmuir_cell_prediction(
+            engine,
+            channel,
+            sources,
+            reference,
+            reason="predicted",
+            execution=ExecutionState.PRODUCED,
+            refusal=RefusalReason.UNSUPPORTED,
+            value=value,
+            identity=filled_identity,
+            notices=_langmuir_preset_notices(
+                quantity,
+                flag_tuple,
+                printed_method,
+                geometry_default=bool(cached.get("geometry_default")),
+            ),
+        )
+    except ResidueInventoryRefusal as exc:
+        return _langmuir_refusal_from_reason(
+            engine,
+            channel,
+            sources,
+            reference,
+            exc.reason,
+            detail=str(exc.detail or ""),
+            element=(
+                reference.identity.species.formula
+                if isinstance(reference.identity, Identity)
+                and reference.identity.species is not None
+                else None
+            ),
+        )
+    except Exception as exc:
+        # An unexpected failure, including nonconvergence, was attempted.
+        # It is not an unsupported species. ResidueInventoryRefusal stays on
+        # the typed table above.
+        if isinstance(exc, ResidueEngineNonconvergence):
+            reason = exc.reason
+            detail = str(exc.detail)
+        else:
+            reason = type(exc).__name__
+            detail = str(exc)
+        return _langmuir_cell_prediction(
+            engine,
+            channel,
+            sources,
+            reference,
+            reason=str(reason),
+            execution=ExecutionState.ATTEMPTED_UNAVAILABLE,
+            refusal=RefusalReason.ATTEMPTED_UNAVAILABLE,
+            detail=detail,
         )
 
 
@@ -17743,6 +20886,51 @@ def _refused_residual(
             fo2_mode=result_mode,
         ),
         candidate,
+    )
+
+
+def _excluded_residual(
+    reference: Observation,
+    engine: Engine,
+    quantity: Quantity,
+    rail: Rail | None,
+    key: str,
+    exclusion: ResidualExclusion,
+    execution: Execution,
+    notices: tuple[Notice, ...],
+    *,
+    source_relation: SourceRelation,
+    fo2_mode: Fo2Mode | None = None,
+) -> tuple[Residual, None]:
+    result_mode = fo2_mode or _fo2_mode_from_notices(notices)
+    exclusions = ("status_match_or_mismatch",)
+    if not _reference_has_measured_evidence(reference):
+        exclusions += ("reference_measured_evidence",)
+    return (
+        Residual(
+            key=_key_for_fo2_mode(key, result_mode),
+            reference=reference.observation_id,
+            execution=execution,
+            rail=rail,
+            status=ResidualStatus.EXCLUDED,
+            source_relation=source_relation,
+            score_eligible=False,
+            exclusions=exclusions,
+            notices=notices,
+            candidate=None,
+            candidate_request=CandidateRequest(
+                reference.experiment_id,
+                quantity,
+                engine,
+                ENGINE_CHANNELS[engine],
+            ),
+            numeric=None,
+            refusal=None,
+            exclusion=exclusion,
+            quench_state=_residual_quench_state(reference),
+            fo2_mode=result_mode,
+        ),
+        None,
     )
 
 
@@ -17975,6 +21163,17 @@ def _compile_residual_with_lineage(
         source_relation: SourceRelation = SourceRelation.UNKNOWN,
         exclusions: tuple[str, ...] = (),
     ) -> tuple[Residual, Observation | None]:
+        residual_notices = notices
+        if quantity is Quantity.ACTIVITY_COEFFICIENT and candidate is None:
+            # A method flag describes a prediction, not a numberless refusal.
+            residual_notices = tuple(
+                notice
+                for notice in notices
+                if not (
+                    notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+                    and notice.reason.startswith("method_unknown:")
+                )
+            )
         return _refused_residual(
             reference,
             engine,
@@ -17984,7 +21183,7 @@ def _compile_residual_with_lineage(
             reason,
             detail,
             execution,
-            notices,
+            residual_notices,
             check_refs=_check_refs(gates, reason),
             extra_notices=extra_notices,
             candidate=candidate,
@@ -18096,6 +21295,13 @@ def _compile_residual_with_lineage(
         and experiment.method.is_value
         and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
         and rail is not Rail.VAPOUR
+        and not (
+            rail is Rail.MELT_ACTIVITY
+            and quantity in MELT_ACTIVITY_QUANTITIES
+            and isinstance(identity, Identity)
+            and phase_token(identity.species) in {Phase.L, Phase.GLASS}
+            and _phase_role_value(identity, "phase_role") is not PhaseRole.METAL
+        )
     ):
         return _refused(
             RefusalReason.UNSUPPORTED,
@@ -18305,6 +21511,7 @@ def _compile_residual_with_lineage(
                     experiment=experiment,
                     observation=contract_observation,
                     identity=contract_identity,
+                    bench=_bench_for_score(experiment, context.benches),
                     channel=ENGINE_CHANNELS[engine],
                     sources=ENGINE_COEFFICIENT_SOURCES[engine],
                     fo2_mode=fo2_mode or Fo2Mode.SHARED_LADDER,
@@ -18712,6 +21919,22 @@ def _compile_residual_with_lineage(
                 source_relation=source_relation,
                 exclusions=("source_reference_polymorph_printed",),
             )
+
+    if prediction.exclusion is not None:
+        if quantity not in FORMATION_QUANTITIES:
+            raise RuntimeError("only formation rows may carry an exclusion")
+        return _excluded_residual(
+            reference,
+            engine,
+            quantity,
+            rail,
+            key,
+            prediction.exclusion,
+            prediction.execution,
+            union_notices(notices, prediction.notices),
+            source_relation=source_relation,
+            fo2_mode=fo2_mode,
+        )
 
     if prediction.execution.state is not ExecutionState.PRODUCED or prediction.value is None:
         reason = prediction.refusal_reason or RefusalReason.UNSUPPORTED
@@ -19606,6 +22829,11 @@ def load_score_context(
             extract_review[source_id] = (
                 None if doc.get("review_status") is None else str(doc.get("review_status"))
             )
+    preset_experiments, preset_observations = _eliezer_howald_figure1_scoring_preset(
+        root, works=works, experiments=experiments, tokens=tokens
+    )
+    experiments = {**experiments, **preset_experiments}
+    observations = {**observations, **preset_observations}
     return ScoreContext(
         works=works,
         experiments=experiments,
@@ -20432,7 +23660,7 @@ def _compilation_decision_strata(
     for residual in residuals:
         if (
             residual.numeric is None
-            or residual.status is ResidualStatus.REFUSED
+            or residual.status in {ResidualStatus.REFUSED, ResidualStatus.EXCLUDED}
             or _has_flagged_decision_notice(residual)
         ):
             continue
@@ -20609,7 +23837,7 @@ def _e15_residual_point(
         numeric = row.numeric
         if numeric is None:
             return None
-        if row.status is ResidualStatus.REFUSED:
+        if row.status in {ResidualStatus.REFUSED, ResidualStatus.EXCLUDED}:
             return None
         if numeric.operation is not MetricOperation.DEX:
             return None
@@ -20617,7 +23845,10 @@ def _e15_residual_point(
         engine = _engine_of(row)
         residual_dex = numeric.value
     else:
-        if row.get("status") == ResidualStatus.REFUSED.value:
+        if row.get("status") in {
+            ResidualStatus.REFUSED.value,
+            ResidualStatus.EXCLUDED.value,
+        }:
             return None
         numeric = row.get("numeric")
         if not isinstance(numeric, Mapping) or numeric.get("value") is None:
@@ -21076,9 +24307,17 @@ def _headline_metric_row(
         # Numeric measured rows remain in the report even when a gate keeps
         # them out of score_eligible. ``n_inside_band`` separates the
         # measured agreement result from those other eligibility gates.
-        scored = [r for r in bucket if r.numeric is not None]
+        scored = [
+            r
+            for r in bucket
+            if r.numeric is not None and r.status is not ResidualStatus.EXCLUDED
+        ]
     elif tier == "compilation":
-        scored = [r for r in bucket if r.numeric is not None]
+        scored = [
+            r
+            for r in bucket
+            if r.numeric is not None and r.status is not ResidualStatus.EXCLUDED
+        ]
     else:
         raise ValueError(f"unknown headline tier {tier!r}")
     matches = [
@@ -21116,7 +24355,11 @@ def _headline_metric_row(
         "rail": rail,
         "engine": engine,
         "n": n_scored,
-        "n_candidates": len(bucket),
+        "n_candidates": len(bucket)
+        - sum(1 for r in bucket if r.status is ResidualStatus.EXCLUDED),
+        "n_definitional": sum(
+            1 for r in bucket if r.status is ResidualStatus.EXCLUDED
+        ),
         "n_refused": sum(1 for r in bucket if r.status is ResidualStatus.REFUSED),
         "n_scored": n_scored,
         "n_score_eligible": sum(1 for r in scored if r.score_eligible),
@@ -21208,7 +24451,8 @@ def headline_rows(
         row["n_eligible_references"] = sum(
             1
             for r in bucket
-            if r.score_eligible or "reference_measured_evidence" not in r.exclusions
+            if r.status is not ResidualStatus.EXCLUDED
+            and (r.score_eligible or "reference_measured_evidence" not in r.exclusions)
         )
         rows.append(row)
     return rows
@@ -21253,6 +24497,8 @@ def measured_engine_rail_records(
                 bucket = groups.get((rail.value, engine.value, relation.value), [])
                 numeric: list[tuple[Mapping[str, object], Mapping[str, object], Decimal]] = []
                 for row in bucket:
+                    if row.get("status") == ResidualStatus.EXCLUDED.value:
+                        continue
                     metric = row.get("numeric")
                     if not isinstance(metric, Mapping) or metric.get("value") is None:
                         continue
@@ -21301,7 +24547,15 @@ def measured_engine_rail_records(
                 record = {
                     "rail": rail.value,
                     "engine": engine.value,
-                    "candidates": len(bucket),
+                    "candidates": len(bucket)
+                    - sum(
+                        row.get("status") == ResidualStatus.EXCLUDED.value
+                        for row in bucket
+                    ),
+                    "definitional": sum(
+                        row.get("status") == ResidualStatus.EXCLUDED.value
+                        for row in bucket
+                    ),
                     "numeric": len(numeric),
                     "certified_numeric": len(certified_numeric),
                     "flagged_numeric": len(flagged_numeric),
@@ -23287,15 +26541,15 @@ def _residual_key_quantity(key: object) -> str:
 def numeric_comparison_available(status: object) -> bool:
     """Whether this residual status stored a numeric comparison.
 
-    Match, mismatch, and no_band did. Refused did not, and neither did a
-    status that is not a ``ResidualStatus``. This is not score eligibility.
+    Match, mismatch, and no_band did. Refused and excluded did not. This is
+    not score eligibility.
     """
 
     try:
         token = status if isinstance(status, ResidualStatus) else ResidualStatus(str(status))
     except ValueError:
         return False
-    return token is not ResidualStatus.REFUSED
+    return residual_status_bucket(token) == "numeric"
 
 
 def numeric_comparison_transition(base_status: object, tip_status: object) -> str | None:
@@ -23343,6 +26597,7 @@ def _all_numeric_fact(
     if (
         not rail
         or not isinstance(numeric, Mapping)
+        or row.get("status") == ResidualStatus.EXCLUDED.value
         or _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
     ):
         return None
@@ -23995,7 +27250,7 @@ class _ResidualRowsPayloadView:
             if (
                 numeric is None
                 or numeric.decision_band is None
-                or residual.status is ResidualStatus.REFUSED
+                or residual.status in {ResidualStatus.REFUSED, ResidualStatus.EXCLUDED}
                 or _has_flagged_decision_notice(residual)
             ):
                 continue
@@ -24279,6 +27534,7 @@ class _ConditionHull:
 def _empty_headline_payload_stats() -> dict[str, object]:
     return {
         "n_candidates": 0,
+        "n_definitional": 0,
         "n_refused": 0,
         "n_eligible_references": 0,
         "n_scored": 0,
@@ -24319,6 +27575,7 @@ def _headline_payload_record(
         "engine": engine,
         "n": n_scored,
         "n_candidates": stats["n_candidates"],
+        "n_definitional": stats["n_definitional"],
         "n_refused": stats["n_refused"],
         "n_eligible_references": stats["n_eligible_references"],
         "n_scored": n_scored,
@@ -24389,8 +27646,11 @@ def headline_payloads(
             (rail, engine, relation),
             _empty_headline_payload_stats(),
         )
-        stats["n_candidates"] = int(stats["n_candidates"]) + 1
         status = str(row.get("status") or "")
+        if status == ResidualStatus.EXCLUDED.value:
+            stats["n_definitional"] = int(stats["n_definitional"]) + 1
+            continue
+        stats["n_candidates"] = int(stats["n_candidates"]) + 1
         exclusions = tuple(row.get("exclusions") or ())
         if row.get("score_eligible") or "reference_measured_evidence" not in exclusions:
             stats["n_eligible_references"] = int(stats["n_eligible_references"]) + 1
@@ -24491,10 +27751,13 @@ def _flagged_payload_strata(
         for kind, reason, band in notices
     ):
         marker = None
-    return _classify_flagged_notice_facts(
+    strata = _classify_flagged_notice_facts(
         notices,
         conversion_sigma_confidence_unstated=marker,
     )
+    if _has_mass_loss_assumption_notice(raw_notices or ()):
+        return (*strata, FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION)
+    return strata
 
 
 def _has_flagged_decision_notice(residual: Residual) -> bool:
@@ -24819,6 +28082,7 @@ class _ResidualJsonlStream:
         if (
             not rail
             or payload.get("status") == ResidualStatus.REFUSED.value
+            or payload.get("status") == ResidualStatus.EXCLUDED.value
             or flags
         ):
             return
@@ -24850,7 +28114,11 @@ class _ResidualJsonlStream:
         source_relation: str,
         row_metadata: _ScorePayloadRowMetadata,
     ) -> None:
-        if not rail or status == ResidualStatus.REFUSED.value or flagged:
+        if (
+            not rail
+            or status in {ResidualStatus.REFUSED.value, ResidualStatus.EXCLUDED.value}
+            or flagged
+        ):
             return
         if row_metadata.is_compilation:
             tier = "compilation"
@@ -25031,7 +28299,10 @@ def headline_payload_records(
             family = compilation_family(observation.source_id, compilation_origin(reference, origins))
             relation = str(row.get("source_relation") or SourceRelation.UNKNOWN.value)
             key = (family, quantity.value, engine)
-            if str(row.get("status") or "") == ResidualStatus.REFUSED.value:
+            if str(row.get("status") or "") in {
+                ResidualStatus.REFUSED.value,
+                ResidualStatus.EXCLUDED.value,
+            }:
                 continue
             band_data = numeric.get("decision_band")
             band = None if not isinstance(band_data, Mapping) else DecisionBand(
@@ -25270,8 +28541,11 @@ class _ScorePayloadAccumulator:
         stats = groups.setdefault(
             (rail, engine, relation), _empty_headline_payload_stats()
         )
-        stats["n_candidates"] = int(stats["n_candidates"]) + 1
         status = str(row.get("status") or "")
+        if status == ResidualStatus.EXCLUDED.value:
+            stats["n_definitional"] = int(stats["n_definitional"]) + 1
+            return
+        stats["n_candidates"] = int(stats["n_candidates"]) + 1
         exclusions = tuple(row.get("exclusions") or ())
         if row.get("score_eligible") or "reference_measured_evidence" not in exclusions:
             stats["n_eligible_references"] = int(stats["n_eligible_references"]) + 1
@@ -25322,7 +28596,10 @@ class _ScorePayloadAccumulator:
             return
         family, quantity = family_quantity
         status = str(row.get("status") or "")
-        if status == ResidualStatus.REFUSED.value:
+        if status in {
+            ResidualStatus.REFUSED.value,
+            ResidualStatus.EXCLUDED.value,
+        }:
             return
         band_data = numeric.get("decision_band")
         if flagged:
@@ -26029,10 +29306,12 @@ def render_score_report_from_payloads(
 
 
 def _legacy_bucket(row: Mapping[str, object]) -> str:
-    if row.get("score_eligible"):
-        return "scored"
     raw_status = str(row.get("status") or row.get("terminal_bucket") or "")
     status = residual_status_token(raw_status)
+    if status is ResidualStatus.EXCLUDED:
+        return "excluded"
+    if row.get("score_eligible"):
+        return "scored"
     if (
         status is ResidualStatus.REFUSED
         or raw_status == "failed-to-run"
@@ -26041,7 +29320,7 @@ def _legacy_bucket(row: Mapping[str, object]) -> str:
         return "refused"
     if status in {ResidualStatus.MATCH, ResidualStatus.MISMATCH}:
         return "scored"
-    return "excluded"
+    return "no_band"
 
 
 def load_legacy_score_rows(root: Path | None = None) -> list[dict[str, object]]:
@@ -26149,3 +29428,241 @@ def status_diff_rows(
                 }
             )
     return diffs, unmapped
+
+
+_ELIEZER_HOWALD_1978_SOURCE_ID = (
+    "eliezer-howald-1978-potassium-silicate-vapor-pressure"
+)
+_ELIEZER_FIGURE1_DEFAULT_LOG_BASE = "log10"
+_ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT = "atm"
+_ELIEZER_FIGURE1_CONTEXT_PREFIX = "eliezer_howald_1978_figure1_point"
+
+
+def _eliezer_figure1_pressure_pa(log_p: Decimal) -> Decimal:
+    """Convert the d-460 score-time default for Figure 1 into canonical Pa."""
+
+    if _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT != "atm":
+        raise ValueError("unsupported Eliezer Figure 1 pressure-unit default")
+    with localcontext() as context:
+        context.prec = 28
+        if _ELIEZER_FIGURE1_DEFAULT_LOG_BASE == "log10":
+            pressure_atm = (Decimal(10).ln() * log_p).exp()
+        elif _ELIEZER_FIGURE1_DEFAULT_LOG_BASE == "ln":
+            pressure_atm = log_p.exp()
+        else:
+            raise ValueError("unsupported Eliezer Figure 1 log-base default")
+        return pressure_atm * ATM_PA_DECIMAL
+
+
+def _eliezer_howald_figure1_scoring_preset(
+    root: Path,
+    *,
+    works: Mapping[str, Work],
+    experiments: Mapping[str, Experiment],
+    tokens: tuple[str, ...] | None,
+) -> tuple[dict[str, Experiment], dict[str, Observation]]:
+    """Lift only the 1978 Figure 1 reads into transient score-time records."""
+
+    source_id = _ELIEZER_HOWALD_1978_SOURCE_ID
+    if not observation_matches_source_tokens(source_id, source_id, tokens):
+        return {}, {}
+    extract_path = (
+        root
+        / "data"
+        / "literature"
+        / "extracts"
+        / f"{source_id}.yaml"
+    )
+    if not extract_path.is_file():
+        return {}, {}
+    document = load_yaml(extract_path)
+    species = document.get("species") if isinstance(document, Mapping) else None
+    potassium = species.get("K") if isinstance(species, Mapping) else None
+    raw_context = potassium.get("context") if isinstance(potassium, Mapping) else None
+    rows = tuple(
+        row
+        for row in (raw_context or ())
+        if isinstance(row, Mapping)
+        and row.get("type") == "figure_read_point"
+        and str(row.get("observation_id") or "").startswith(
+            _ELIEZER_FIGURE1_CONTEXT_PREFIX
+        )
+    )
+    if len(rows) != 11:
+        raise ValueError(
+            f"expected 11 Eliezer Figure 1 point reads, found {len(rows)}"
+        )
+
+    source_work = next(
+        (work for work in works.values() if source_id in work.source_ids), None
+    )
+    if source_work is None:
+        raise ValueError("Eliezer Figure 1 scoring preset has no source work")
+    source_experiment = next(
+        (
+            experiment
+            for experiment in experiments.values()
+            if experiment.work_id == source_work.work_id
+        ),
+        None,
+    )
+    if source_experiment is None:
+        raise ValueError("Eliezer Figure 1 scoring preset has no source experiment")
+
+    method_locator = Locator(
+        page=2,
+        pdf_page_index=1,
+        published_page=1022,
+        section="Potassium vapor pressure measurements",
+    )
+    figure_experiment_id = f"{source_id}::score::figure1"
+    # The source measures vapor by atomic absorption through an orifice,
+    # calibrated against Plante equilibrium vapor pressures. STATIC_EQUILIBRIUM
+    # is only the vapour-rail equilibrium-comparison convention, not its method.
+    figure_experiment = replace(
+        source_experiment,
+        experiment_id=figure_experiment_id,
+        method=State.of(MethodToken.STATIC_EQUILIBRIUM),
+        conditions={
+            "temperature_K": Located(
+                State.unknown("each Figure 1 point has its own 10^4/T read"),
+                locator=method_locator,
+            )
+        },
+        locator=method_locator,
+    )
+
+    corpus_locator = (
+        "text/eliezer-howald-1978-potassium-silicate-vapor-pressure/"
+        "pdftotext-layout.txt:93-97 (PDF p. 2, published p. 1022, "
+        "Potassium vapor pressure measurements)"
+    )
+    # Corpus methods locator: the paper says Plante equilibrium vapor
+    # pressures calibrate the cells (text lines 93-97, above). Figure 1 only
+    # says “log p”; Table I's separate “ln P vs 1/T” enthalpy fit does not
+    # assign the Figure 1 axis base. Under d-460, score that unprinted axis as
+    # log10(p / 1 atm). For y=log10(p/atm), p[Pa] = 101325 Pa/atm * 10**y atm;
+    # atm cancels. At y=-3.98 this is 10.610030 Pa. The x axis gives
+    # 10^4 K/T, so T = 10000 K / x; x=5.33 gives 1876.17 K.
+    reason = (
+        "figure_only: unprinted in source; default per d-460; "
+        "defaulted fields=method, unit, log base; "
+        "default=method=STATIC_EQUILIBRIUM (vapour-rail equilibrium-comparison "
+        "convention only); "
+        f"defaults=pressure unit {_ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT}, "
+        f"logarithm base {_ELIEZER_FIGURE1_DEFAULT_LOG_BASE}; "
+        "authority=extrapolated; "
+        "printed method=atomic absorption through an orifice; "
+        "calibrated against Plante equilibrium vapor pressures; "
+        f"methods locator={corpus_locator}"
+    )
+
+    score_observations: dict[str, Observation] = {}
+    for raw in rows:
+        raw_id = str(raw["observation_id"])
+        values = raw.get("values")
+        locator_payload = raw.get("locator")
+        if not isinstance(values, Mapping) or not isinstance(locator_payload, Mapping):
+            raise ValueError(f"malformed Eliezer Figure 1 context row {raw_id}")
+        if (
+            values.get("pressure_unit_as_printed") != "not stated"
+            or values.get("logarithm_base_as_printed") != "not stated"
+        ):
+            raise ValueError(f"Figure 1 prints a unit or log base for {raw_id}")
+        locator = Locator(**locator_payload)
+        log_p = as_decimal(values["log_p_as_printed"])
+        ten4_over_t = as_decimal(values["ten4_over_T_as_printed"])
+        if ten4_over_t <= 0:
+            raise ValueError(f"invalid 10^4/T axis read for {raw_id}")
+        temperature = Decimal(10000) / ten4_over_t
+        composition_text = str(values["composition_as_printed"])
+        composition_match = re.search(
+            r"X_KO0\.5\s*=\s*([0-9]+(?:\.[0-9]+)?)", composition_text
+        )
+        if composition_match is None:
+            raise ValueError(f"missing printed composition for {raw_id}")
+        x_ko05 = Decimal(composition_match.group(1))
+        composition = Composition(
+            basis="printed_mole_fraction",
+            components=(("KO0.5", x_ko05), ("SiO2", Decimal(1) - x_ko05)),
+            amount_basis=AmountBasis.MOLE_FRACTION,
+        )
+        uncertainty_text = str(values["digitisation_uncertainty"])
+        uncertainty_match = re.fullmatch(
+            r"\s*±\s*([0-9]+(?:\.[0-9]+)?)\s+log p;\s*"
+            r"±\s*([0-9]+(?:\.[0-9]+)?)\s+in 10\^4/T\s*",
+            uncertainty_text,
+        )
+        if uncertainty_match is None:
+            raise ValueError(f"unrecognized figure-read tolerance for {raw_id}")
+        log_p_tolerance = Decimal(uncertainty_match.group(1))
+        ten4_over_t_tolerance = Decimal(uncertainty_match.group(2))
+        fO2_unknown = State.unknown(
+            "oxygen fugacity is not stated for the vapor-pressure measurement"
+        )
+        total_pressure_unknown = State.unknown(
+            "total pressure is not stated for the vapor-pressure measurement"
+        )
+        identity = Identity(
+            quantity=Quantity.P_PARTIAL,
+            species=Species("K", Phase.G),
+            temperature_K=State.of(temperature),
+            composition=State.of(composition),
+            fO2_Pa=fO2_unknown,
+            total_pressure_Pa=total_pressure_unknown,
+        )
+        observation_id = f"{source_id}::score::{raw_id}"
+        default_notice = Notice(
+            kind=NoticeKind.FIGURE_ONLY,
+            affected_quantities=(Quantity.P_PARTIAL,),
+            reason=reason,
+            origin=observation_id,
+            authority=Authority.EXTRAPOLATED,
+        )
+        score_observations[observation_id] = Observation(
+            observation_id=observation_id,
+            experiment_id=figure_experiment_id,
+            identity=identity,
+            value=Value.point_of(_eliezer_figure1_pressure_pa(log_p)),
+            uncertainty=Uncertainty(
+                kind=UncertaintyKind.PRINTED,
+                verbatim={
+                    "value": str(log_p_tolerance),
+                    "units": "dex",
+                    "scope": "each figure-read point",
+                    "as_printed": uncertainty_text,
+                    "confidence_level": "not_stated",
+                },
+            ),
+            evidence=Evidence(
+                class_=State.of(EvidenceClass.FIGURE_ONLY),
+                original_method_class="figure_read",
+                attribution=source_id,
+            ),
+            admission=Admission(
+                status=AdmissionStatus.ADMITTED,
+                reason="score-time preset for the Figure 1 open-circle read",
+            ),
+            notices=(default_notice,),
+            source_id=source_id,
+            locator=locator,
+            read_from=f"pdf:{source_id}",
+            point_conditions={
+                "temperature_K": Located(State.of(temperature), locator=locator),
+                "composition": Located(State.of(composition), locator=locator),
+                "fO2_Pa": Located(fO2_unknown, locator=method_locator),
+                "total_pressure_Pa": Located(
+                    total_pressure_unknown, locator=method_locator
+                ),
+            },
+            authority=Authority.EXTRAPOLATED,
+            provenance={
+                "score_preset": "eliezer_howald_1978_figure1",
+                "source_context_id": raw_id,
+                "defaulted_fields": ("method", "unit", "log base"),
+                "defaulted_pressure_unit": _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT,
+                "defaulted_log_base": _ELIEZER_FIGURE1_DEFAULT_LOG_BASE,
+                "ten4_over_T_digitisation_tolerance": str(ten4_over_t_tolerance),
+            },
+        )
+    return {figure_experiment_id: figure_experiment}, score_observations

@@ -42,7 +42,8 @@ observations:
       reason: profile p_sat does not use reference_state
     reservoir:
       tag: unknown
-      reason: no reservoir mapped from source
+      reason: The paper prints vapour pressure over solid silicon monoxide (solid SiO), but Phase.CR would assert crystalline
+        SiO; no phase token represents solid without that assertion.
     composition:
       tag: not_applicable
       reason: profile p_sat does not use composition
@@ -437,7 +438,8 @@ observations:
       reason: profile p_sat does not use reference_state
     reservoir:
       tag: unknown
-      reason: no reservoir mapped from source
+      reason: The paper prints vapour pressure over solid silicon monoxide (solid SiO), but Phase.CR would assert crystalline
+        SiO; no phase token represents solid without that assertion.
     composition:
       tag: not_applicable
       reason: profile p_sat does not use composition
@@ -602,7 +604,8 @@ observations:
       reason: profile p_sat does not use reference_state
     reservoir:
       tag: unknown
-      reason: no reservoir mapped from source
+      reason: The paper prints solid silicon monoxide (solid SiO), but Phase.CR would assert crystalline SiO; no phase token
+        represents solid without that assertion.
     composition:
       tag: not_applicable
       reason: profile p_sat does not use composition

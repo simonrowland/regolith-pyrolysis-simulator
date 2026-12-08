@@ -60,6 +60,7 @@ from simulator.battery.enums import (
     Rail,
     ReferenceStateConvention,
     RefusalReason,
+    ResidualExclusionKind,
     RegimeClass,
     ResidualStatus,
     SourceRelation,
@@ -105,6 +106,13 @@ def _decimal_from_scalar(value: object) -> Decimal:
     if isinstance(value, int):
         return Decimal(value)
     if isinstance(value, str):
+        # Optional sign, 1–3 leading digits, then one or more exactly
+        # three-digit groups, each with one printed space separator.
+        # An optional fractional part is ungrouped and nonempty.
+        # Full matching admits "1 693", "-12 345.6", not "1 69",
+        # "1  693" or "1,693"; other strings retain Decimal's own grammar.
+        if re.fullmatch(r"[+-]?[0-9]{1,3}(?:[ \u2009\u202f\u00a0][0-9]{3})+(?:\.[0-9]+)?", value):
+            value = re.sub(r"[ \u2009\u202f\u00a0]", "", value)
         return Decimal(value)
     if isinstance(value, Fraction):
         return Decimal(value.numerator) / Decimal(value.denominator)
@@ -561,7 +569,7 @@ def _typed_quench_condition(
     )
 
 
-_CHARGE_SUFFIX_RE = re.compile(r"([+-])$")
+_CHARGE_SUFFIX_RE = re.compile(r"([+\-\u2212])$")
 
 
 def split_formula_charge(formula: str) -> tuple[str, int]:
@@ -1983,6 +1991,23 @@ class ResidualRefusal:
 
 
 @dataclass(frozen=True)
+class ResidualExclusion:
+    kind: ResidualExclusionKind
+    reason: str
+    reaction: str
+
+    def __post_init__(self) -> None:
+        kind = (
+            self.kind
+            if isinstance(self.kind, ResidualExclusionKind)
+            else ResidualExclusionKind(self.kind)
+        )
+        object.__setattr__(self, "kind", kind)
+        if not self.reason or not self.reaction:
+            raise ValueError("ResidualExclusion.reason and reaction are required")
+
+
+@dataclass(frozen=True)
 class Residual:
     key: str
     reference: str
@@ -2002,6 +2027,7 @@ class Residual:
     assumed_band: bool | None = None
     assumed_band_details: Mapping[str, Any] | None = None
     conversion_sigma_confidence_unstated: bool | None = None
+    exclusion: ResidualExclusion | None = None
 
     def __post_init__(self) -> None:
         if not self.key:
@@ -2014,6 +2040,19 @@ class Residual:
             raise TypeError(
                 "Residual.conversion_sigma_confidence_unstated must be bool or absent"
             )
+        if self.status is ResidualStatus.EXCLUDED:
+            if (
+                self.exclusion is None
+                or self.numeric is not None
+                or self.refusal is not None
+                or self.score_eligible
+            ):
+                raise ValueError(
+                    "excluded residuals require an exclusion and forbid numeric, "
+                    "refusal, and score eligibility"
+                )
+        elif self.exclusion is not None:
+            raise ValueError("only excluded residuals may carry an exclusion")
 
 
 def union_notices(*groups: tuple[Notice, ...] | None) -> tuple[Notice, ...]:

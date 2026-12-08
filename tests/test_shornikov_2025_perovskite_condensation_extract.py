@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
 
 import yaml
 
-from simulator.battery.enums import ValueKind
+from simulator.battery.enums import Engine, NoticeKind, ValueKind
 from simulator.battery.migrate import Migrator
+from simulator.battery.score import (
+    FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE,
+    _classify_flagged_notice_facts,
+    predict_with_engine,
+)
+from tests.battery.factories import migrate_one_extract
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -342,3 +349,123 @@ def test_temperature_conditions_and_deferred_figure_records_are_preserved() -> N
     assert len(figure_records) == 2
     assert all(record['values']['digitisation'] == 'deferred to a figure pass' for record in figure_records)
     assert all(all(series['marker_count'] == 0 for series in record['values']['series']) for record in figure_records)
+
+
+def test_pure_perovskite_reservoir_migrates_and_removing_it_restores_refusal(
+    tmp_path: Path,
+) -> None:
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    observation_id = "shornikov_2025_perovskite_condensation_p003_t01_r03_c02"
+    source_row = next(
+        row
+        for row in document["species"]["O"]["observations"]
+        if row["observation_id"] == observation_id
+    )
+    assert source_row["values"]["reservoir_as_printed"] == "[CaTiO3]"
+    pin = next(
+        sample
+        for sample in document["fidelity_samples"]
+        if sample.get("observation_id") == observation_id
+        and sample.get("field") == "reservoir_as_printed"
+    )
+    assert pin["value"] == "[CaTiO3]"
+    assert pin["locator"]["published_page"] == 33
+    assert pin["locator"]["pdf_page_index"] == 2
+    assert pin["locator"]["equation"] == "1"
+    assert source_row["values"]["reservoir"] == {"formula": "CaTiO3"}
+    source_reservoir_rows = [
+        row
+        for block in document["species"].values()
+        for row in block.get("observations", ())
+        if row.get("values", {}).get("reservoir", {}).get("formula") == "CaTiO3"
+    ]
+    assert source_reservoir_rows
+    assert all(
+        "phase" not in row["values"]["reservoir"]
+        for row in source_reservoir_rows
+    )
+
+    migrator = migrate_one_extract(ROOT, EXTRACT, index={}, aliases={})
+    migrator.finalize()
+    defaulted_rows = []
+    for row in migrator.result.observations.values():
+        reservoir = row.identity.reservoir
+        if (
+            reservoir.is_value
+            and reservoir.value is not None
+            and (reservoir.value.phase.reason or "").startswith(
+                "d-460 stated default:"
+            )
+        ):
+            defaulted_rows.append(row)
+    assert len(defaulted_rows) == 29
+    for row in defaulted_rows:
+        facts = tuple(
+            (notice.kind.value, notice.reason, notice.band)
+            for notice in row.notices
+        )
+        assert (
+            FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE
+            in _classify_flagged_notice_facts(facts)
+        )
+    migrated = migrator.result.observations[
+        f"{SOURCE_ID}::{observation_id}"
+    ]
+    assert migrated.identity.reservoir.is_value
+    assert migrated.identity.reservoir.value.formula == "CaTiO3"
+    phase = migrated.identity.reservoir.value.phase
+    assert phase.value.value == "cr"
+    assert phase.reason.startswith(
+        "d-460 stated default: phase not printed; chose cr as stable condensed phase at T"
+    )
+    assert "melting_point_K=2241 K" in phase.reason
+    assert migrated.derivation is not None
+    assert "source-stated parent formula CaTiO3; phase=cr defaulted under d-460" in (
+        migrated.derivation.relation
+    )
+    assert "source condensed parent CaTiO3(cr)" not in migrated.derivation.relation
+    near_melting = migrator.result.observations[
+        f"{SOURCE_ID}::shornikov_2025_perovskite_condensation_p003_t01_r03_c03"
+    ]
+    near_phase = near_melting.identity.reservoir.value.phase
+    assert near_phase.value.value == "l"
+    assert "chose l as stable condensed phase at T" in near_phase.reason
+    assert "reference_phase_near_melting" in near_phase.reason
+
+    assert any(
+        notice.kind is NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
+        and "reference_phase_near_melting" in notice.reason
+        for notice in near_melting.notices
+    )
+    prediction = predict_with_engine(Engine.VAPOROCK, migrated)
+    assert prediction.refusal_detail.get("reason") != (
+        "composition_not_stated_pure_reservoir"
+    )
+
+    mutated = deepcopy(document)
+    mutated_row = next(
+        row
+        for row in mutated["species"]["O"]["observations"]
+        if row["observation_id"] == observation_id
+    )
+    for field in ("reservoir_formula", "reservoir", "reservoir_as_printed"):
+        mutated_row["values"].pop(field)
+    mutated["fidelity_samples"] = [
+        sample
+        for sample in mutated["fidelity_samples"]
+        if sample.get("observation_id") != observation_id
+        or sample.get("field") != "reservoir_as_printed"
+    ]
+    root = tmp_path / "mutated"
+    path = root / "data/literature/extracts" / EXTRACT.name
+    path.parent.mkdir(parents=True)
+    path.write_text(yaml.safe_dump(mutated, sort_keys=False), encoding="utf-8")
+    mutated_migrator = migrate_one_extract(root, path, index={}, aliases={})
+    mutated_migrator.finalize()
+    mutated_row = mutated_migrator.result.observations[
+        f"{SOURCE_ID}::{observation_id}"
+    ]
+    prediction = predict_with_engine(Engine.VAPOROCK, mutated_row)
+    assert prediction.refusal_detail["reason"] == (
+        "composition_not_stated_pure_reservoir"
+    )

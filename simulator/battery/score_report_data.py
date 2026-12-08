@@ -7,7 +7,7 @@ from collections import defaultdict
 from decimal import Decimal
 from typing import Callable, Iterable, Mapping, NamedTuple
 
-from simulator.battery.enums import Quantity, ValueKind
+from simulator.battery.enums import Quantity, ResidualStatus, ValueKind
 from simulator.battery.identity import Identity, quantity_token
 from simulator.battery.records import Observation, Residual, Uncertainty
 
@@ -72,7 +72,8 @@ def element_retention_report_data(
 
         observation = observations.get(reference_id)
         if (
-            observation is None
+            status == ResidualStatus.EXCLUDED.value
+            or observation is None
             or not isinstance(observation.identity, Identity)
             or quantity_token(observation.identity)
             is not Quantity.ELEMENT_RETENTION_RATIO
@@ -116,7 +117,7 @@ def element_retention_report_data(
 class Nasa9FitComparisonData(NamedTuple):
     """Sorted NASA-9 comparison counts prepared for the report formatter."""
 
-    counts: tuple[tuple[str, str, int, int, int], ...]
+    counts: tuple[tuple[str, str, int, int, int, int], ...]
     refusals: tuple[tuple[str, str, str, str, int], ...]
 
 
@@ -262,7 +263,7 @@ def nasa9_fit_comparison_report_data(
 ) -> Nasa9FitComparisonData:
     """Aggregate NASA-9 fit-comparison totals and typed refusal details."""
 
-    counts: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0])
+    counts: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0, 0])
     refusals: dict[tuple[str, str, str, str], int] = defaultdict(int)
     for row in comparisons:
         channel = row.get("comparison_channel")
@@ -270,12 +271,20 @@ def nasa9_fit_comparison_report_data(
             continue
         engine = channel.partition(":")[2]
         quantity = str(row.get("quantity") or "unknown")
-        numeric = row.get("value") is not None and row.get("status") != "refused"
+        status = row.get("status")
+        numeric = row.get("value") is not None and status not in {
+            ResidualStatus.REFUSED.value,
+            ResidualStatus.EXCLUDED.value,
+        }
         group = counts[(engine, quantity)]
         group[0] += 1
-        group[1 if numeric else 2] += 1
-        if numeric:
+        if status == ResidualStatus.EXCLUDED.value:
+            group[2] += 1
             continue
+        if numeric:
+            group[1] += 1
+            continue
+        group[3] += 1
         reason = str(row.get("refusal_reason") or "untyped")
         detail = row.get("refusal_detail")
         detail_text = json.dumps(

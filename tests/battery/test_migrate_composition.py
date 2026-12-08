@@ -3758,8 +3758,18 @@ def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
         and observation.point_conditions is not None
         and "composition" in observation.point_conditions
     ]
-    assert len(compositions) == 24
-    assert all(composition.state.is_value for composition in compositions)
+    value_compositions = [
+        composition for composition in compositions if composition.state.is_value
+    ]
+    nonvalue_compositions = [
+        observation.identity.composition
+        for observation in migrator.result.observations.values()
+        if observation.source_id == extract_path.stem
+        and observation.identity.composition is not None
+        and not observation.identity.composition.is_value
+    ]
+    assert len(value_compositions) == 24
+    assert nonvalue_compositions
     source_map = migrate_module._printed_composition_source_map(ditto_row)
     assert source_map is not None
     expected_composition, refusal = migrate_module._wt_percent_conversion_or_refusal(
@@ -3775,12 +3785,11 @@ def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
     assert any(
         composition.state.is_value
         and composition.state.value.as_map() == expected_composition.as_map()
-        for composition in compositions
+        for composition in value_compositions
     )
     assert not any(
-        "_as_printed" in (composition.state.reason or "")
-        for composition in compositions
-        if not composition.state.is_value
+        "_as_printed" in (composition.reason or "")
+        for composition in nonvalue_compositions
     )
 
 
@@ -7340,6 +7349,9 @@ def test_migrate_lifts_markova_shaped_oxide_map(tmp_path: Path) -> None:
     )
     assert dict(ident.value.components) == dict(t0_expected.components)
     assert dict(ident.value.components)["SiO2"] > 0
+    # The T=0 row is the printed initial charge. Later residual measurements
+    # stay in point_conditions and never replace the run's input composition.
+    assert later.identity.composition == ident
     experiment = result.experiments[t0.experiment_id]
     assert experiment.sample.printed_composition is not None
     assert as_decimal(experiment.sample.printed_composition.state.value["SiO2"]) == as_decimal(
@@ -7359,6 +7371,33 @@ def test_migrate_lifts_markova_shaped_oxide_map(tmp_path: Path) -> None:
     )
     assert later_composition.state.is_value
     assert later_composition.state.value.components == later_expected.components
+
+
+def test_residue_map_does_not_fill_missing_input_composition(tmp_path: Path) -> None:
+    extract = _markova_vi_extract()
+    values = extract["species"]["SiO2"]["observations"][0]["values"]
+    initial = values["points"][0]
+    for oxide in ("SiO2", "Al2O3", "FeO", "MgO", "CaO"):
+        initial.pop(oxide)
+    values["quantity"] = "residue_component_composition"
+
+    result = migrate(_write_min_tree(tmp_path, extract), write=False)
+    point = next(
+        observation
+        for observation in result.observations.values()
+        if observation.observation_id.startswith(
+            "fixture-source::markova_1984_table2_residual_melt_VI_lherzolite::"
+        )
+        and observation.identity.quantity.is_value
+        and observation.identity.quantity.value
+        is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and observation.identity.temperature_K.is_value
+        and observation.identity.temperature_K.value == Decimal("2480.15")
+    )
+
+    assert point.identity.quantity.is_value
+    assert point.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    assert point.identity.composition is None or point.identity.composition.is_unknown
 
 
 def test_migrate_keeps_ilmenite_and_drops_sample_code(tmp_path: Path) -> None:

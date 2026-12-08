@@ -1,15 +1,15 @@
 # Battery v2.1 migration report
 
-rows in: 94899
-records out (observations): 194268
-works: 863
-experiments: 8148
-queue size: 124941
-queue backlog: 100535
+rows in: 95408
+records out (observations): 194655
+works: 869
+experiments: 8158
+queue size: 125549
+queue backlog: 101143
 reference inputs: 24406
 identical-payload dedupe aliases: 342
 metadata files: 51
-index sources: 862
+index sources: 868
 hard issues: 542
 
 ## Unavailable input work census
@@ -204,22 +204,22 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 
 | count | spec | measured |
 |---|---:|---:|
-| citations | 147 | 856 (mismatch) |
-| doi_works | 56 | 460 (mismatch) |
-| no_doi_works | 91 | 403 (mismatch) |
-| admission_statuses | 374 | 32686 (mismatch) |
+| citations | 147 | 862 (mismatch) |
+| doi_works | 56 | 464 (mismatch) |
+| no_doi_works | 91 | 405 (mismatch) |
+| admission_statuses | 374 | 32915 (mismatch) |
 | supersedes | 422 | 649 (mismatch) |
-| series | 60 | 2410 (mismatch) |
-| gibbs_reference_pressures | 1617 | 1921 (mismatch) |
+| series | 60 | 2422 (mismatch) |
+| gibbs_reference_pressures | 1617 | 1941 (mismatch) |
 | gibbs_reference_100000 | 1023 | 1242 (mismatch) |
-| gibbs_reference_101325 | 594 | 639 (mismatch) |
+| gibbs_reference_101325 | 594 | 659 (mismatch) |
 | formulas | 1625 | 23432 (mismatch) |
 | equipment_payloads | 670 | 940 (mismatch) |
-| absent_admissions | 3511 | 19059 (mismatch) |
+| absent_admissions | 3511 | 19123 (mismatch) |
 | absent_classes | 2174 | 2095 (mismatch) |
 | range_only_T | 3125 | 3091 (mismatch) |
 | system_like_phases | 1065 | 2948 (mismatch) |
-| missing_phases | 237 | 1435 (mismatch) |
+| missing_phases | 237 | 1492 (mismatch) |
 | tabulated_lists | — | 6 |
 
 ## Evidence-class fall-throughs
@@ -19135,6 +19135,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/cardiff-2007-vacuum-pyrolysis-gsfc.yaml` | 7 | 15 | 37 | 0 |
 | `data/literature/extracts/carrillo-sanchez-2020-phosphorus-ablation.yaml` | 13 | 49 | 75 | 0 |
 | `data/literature/extracts/centolanzi-1966-tektite-vapour-pressure.yaml` | 8 | 8 | 31 | 0 |
+| `data/literature/extracts/chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml` | 24 | 24 | 24 | 0 |
 | `data/literature/extracts/charles-1967-alkali-silicate-activities.yaml` | 120 | 120 | 120 | 0 |
 | `data/literature/extracts/charnoz-2023-hydrogen-magma-ocean.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/chatain-2021-nacro2-thermodynamics.yaml` | 26 | 26 | 62 | 0 |
@@ -19298,6 +19299,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/kassis-frischat-1981-mixed-alkali-vapor-pressures.yaml` | 4 | 4 | 12 | 0 |
 | `data/literature/extracts/kassis-frischat-1981-silicate-glass-vapour.yaml` | 4 | 16 | 10 | 0 |
 | `data/literature/extracts/kawashima-1984-soda-flux-chemical-sensors.yaml` | 3 | 12 | 2 | 0 |
+| `data/literature/extracts/kay-1960-silica-slag-systems-thesis.yaml` | 162 | 162 | 162 | 0 |
 | `data/literature/extracts/kayahara-1981-liquid-cu-o.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/kelley-1953-alkali-aluminosilicate-thermodynamics.yaml` | 55 | 507 | 141 | 0 |
 | `data/literature/extracts/kemori-1980-oxygen-liquid-copper.yaml` | 31 | 51 | 46 | 0 |
@@ -19471,6 +19473,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/lu-2024-mgsio3-levitation.yaml` | 1 | 27 | 1 | 0 |
 | `data/literature/extracts/lu-2026-mercury-sulfur-liquidus.yaml` | 77 | 77 | 93 | 0 |
 | `data/literature/extracts/lunarsurface-2020-5029.yaml` | 2 | 2 | 8 | 0 |
+| `data/literature/extracts/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.yaml` | 216 | 0 | 216 | 0 |
 | `data/literature/extracts/majzlan-2021-magnesium-silicate-glass-cp.yaml` | 23 | 23 | 28 | 0 |
 | `data/literature/extracts/mamiya-2000-sio-disproportionation.yaml` | 2 | 2 | 0 | 0 |
 | `data/literature/extracts/masuda-tanaka-1979-vacuum-condensates.yaml` | 13 | 13 | 26 | 0 |
@@ -19578,6 +19581,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/pickrell-1994-gaseous-alkali-corrosion.yaml` | 24 | 66 | 114 | 0 |
 | `data/literature/extracts/powell-1971-alkali-sulfate-metasilicate-vapour.yaml` | 290 | 290 | 643 | 0 |
 | `data/literature/extracts/pretorius-muan-1992-chromium-oxide-activities.yaml` | 704 | 704 | 342 | 0 |
+| `data/literature/extracts/prikusuma-et-al-2024-cmas-ferronickel-equilibria.yaml` | 57 | 57 | 171 | 0 |
 | `data/literature/extracts/qi-1987-fe-c-v-interaction.yaml` | 71 | 71 | 19 | 0 |
 | `data/literature/extracts/raberg-2007-salt-stability-na2s-thermochemistry-thesis.yaml` | 4 | 4 | 10 | 0 |
 | `data/literature/extracts/ramteke-2026-alkali-vapor-corrosion-spinels.yaml` | 0 | 0 | 1 | 0 |
@@ -19631,6 +19635,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/saridikmen-2009-phosphide-sulphide.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/sato-1976-lunar-fo2-apollo-17.yaml` | 21 | 115 | 39 | 0 |
 | `data/literature/extracts/sato-hickling-mclane-1973-lunar-fo2.yaml` | 15 | 75 | 15 | 0 |
+| `data/literature/extracts/sawamura-1962-cao-activity-cao-sio2-mgo-mno.yaml` | 43 | 43 | 45 | 0 |
 | `data/literature/extracts/schaefer-and-fegley-2007-icarus-outgassing-of-oc.yaml` | 15 | 15 | 76 | 0 |
 | `data/literature/extracts/schaefer-fegley-2009-silicate-atmospheres.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/schaefer-fegley-2011-vaporization-earth.yaml` | 40 | 321 | 403 | 0 |
@@ -19792,6 +19797,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/sugie-2021-sioc-mixed-bond-calorimetry.yaml` | 4 | 4 | 4 | 0 |
 | `data/literature/extracts/sukenaga-2021-sodium-silicate-thermal-conductivity-heat-capacity.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/sumita-1982-optical-basicity-fe-redox.yaml` | 0 | 0 | 1 | 0 |
+| `data/literature/extracts/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium.yaml` | 7 | 7 | 14 | 0 |
 | `data/literature/extracts/sutherland-2025-mare-simulant-volatile-loss.yaml` | 6 | 6 | 6 | 0 |
 | `data/literature/extracts/sutton-2005-vanadium-xanes.yaml` | 3 | 59 | 3 | 0 |
 | `data/literature/extracts/suzuki-1995-cr-redox-basicity-alkaline-earth-silicates.yaml` | 0 | 0 | 1 | 0 |
@@ -19896,7 +19902,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/zaitsev-2000-sodium-silicate-thermodynamics.yaml` | 7 | 110 | 4 | 0 |
 | `data/literature/extracts/zaitsev-2006-magnesium-silicate-thermodynamics.yaml` | 25 | 25 | 35 | 0 |
 | `data/literature/extracts/zhang-2011-boron-sodium-f-free-evaporation.yaml` | 9 | 9 | 18 | 0 |
-| `data/literature/extracts/zhang-2021-acsesc-si.yaml` | 25 | 25 | 39 | 0 |
+| `data/literature/extracts/zhang-2021-acsesc-si.yaml` | 25 | 119 | 15 | 0 |
 | `data/literature/extracts/zhang-2024-alkali-evaporation-ti-thesis.yaml` | 23 | 257 | 23 | 0 |
 | `data/literature/extracts/zhao-2019-ce2o3-ternary-thermodynamics.yaml` | 14 | 14 | 14 | 0 |
 | `data/literature/extracts/zhinkina-2024-ce-gd-kems-poster.yaml` | 0 | 0 | 1 | 0 |
@@ -19995,11 +20001,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 324458
+advisory issues: 310250
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 324458 |
+| `identity_incomplete` | 310250 |
 
 ## Notices
 

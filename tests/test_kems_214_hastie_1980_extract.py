@@ -7,8 +7,17 @@ from pathlib import Path
 import pytest
 import yaml
 
-from simulator.battery.enums import EvidenceClass, Phase, Quantity, ValueKind
+from simulator.battery.enums import (
+    Engine,
+    EvidenceClass,
+    ExecutionState,
+    Phase,
+    Quantity,
+    ValueKind,
+)
 from simulator.battery.migrate import Migrator, REPO_ROOT
+from simulator.battery.score import predict_with_engine
+from tests.battery.factories import migrate_one_extract
 from tests.literature_extract_test_helpers import (
     assert_no_unavailable_observation_values,
     iter_locators,
@@ -139,6 +148,68 @@ def test_k1_initial_composition_and_mgo_reservoir_are_pinned_to_printed_source()
     }
     assert mg_values["reservoir_as_printed"] == "MgO(s) in the MgO + H2 system"
     assert mg_values["reservoir"]["phase"]["value"] == "cr"
+
+
+def test_mgoh_reservoir_migrates_and_removing_it_restores_refusal(tmp_path) -> None:
+    document = _document()
+    mgoh_values = document["species"]["MgOH"]["observations"][0]["values"]
+    assert mgoh_values["reservoir_as_printed"] == "MgO(s)"
+    assert mgoh_values["reservoir"] == {
+        "formula": "MgO",
+        "phase": {"tag": "value", "value": "cr"},
+        "polymorph": {"tag": "unknown", "reason": "polymorph_not_stated_in_paper"},
+    }
+    fidelity_pin = next(
+        sample
+        for sample in document["fidelity_samples"]
+        if sample.get("path", "").endswith("values.reservoir_as_printed")
+    )
+    assert fidelity_pin["value"] == "MgO(s)"
+
+    migrator = migrate_one_extract(
+        REPO_ROOT,
+        EXTRACT,
+        index={document["source_id"]: dict(document["source"])},
+        aliases={},
+    )
+    migrator.finalize()
+    migrated = next(
+        row for row in migrator.result.observations.values()
+        if "hastie_1980_table3_MgOH_partial_pressure" in row.observation_id
+    )
+    assert migrated.identity.reservoir.is_value
+    assert migrated.identity.reservoir.value.formula == "MgO"
+    assert migrated.identity.reservoir.value.phase.value == "cr"
+    with_reservoir = predict_with_engine(Engine.VAPOROCK, migrated)
+    assert with_reservoir.execution.state is not ExecutionState.NOT_PROBED
+    assert with_reservoir.refusal_detail.get("reason") != "composition_not_stated_pure_reservoir"
+
+    mutated = deepcopy(document)
+    mutated_values = mutated["species"]["MgOH"]["observations"][0]["values"]
+    for field in ("reservoir_formula", "reservoir", "reservoir_as_printed"):
+        mutated_values.pop(field)
+    mutated["fidelity_samples"] = [
+        sample
+        for sample in mutated["fidelity_samples"]
+        if not sample.get("path", "").endswith("values.reservoir_as_printed")
+    ]
+    root = tmp_path / "mutated"
+    path = root / "data/literature/extracts" / EXTRACT.name
+    path.parent.mkdir(parents=True)
+    path.write_text(yaml.safe_dump(mutated, sort_keys=False), encoding="utf-8")
+    mutated_migrator = migrate_one_extract(
+        root,
+        path,
+        index={mutated["source_id"]: dict(mutated["source"])},
+        aliases={},
+    )
+    mutated_migrator.finalize()
+    mutated_row = next(
+        row for row in mutated_migrator.result.observations.values()
+        if "hastie_1980_table3_MgOH_partial_pressure" in row.observation_id
+    )
+    prediction = predict_with_engine(Engine.VAPOROCK, mutated_row)
+    assert prediction.refusal_detail["reason"] == "composition_not_stated_pure_reservoir"
 
 
 def test_isolated_migration_pins_species_temperature_and_oxygen_conditions() -> None:
