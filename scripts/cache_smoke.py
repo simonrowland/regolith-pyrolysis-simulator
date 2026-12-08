@@ -245,6 +245,18 @@ def _cpu_seconds() -> float:
     return time.process_time() + children.ru_utime + children.ru_stime
 
 
+def _smoke_identity_inputs(context, root: Path):
+    """Reality-panel identity inputs for a loaded smoke context (shared by main and tests)."""
+    return _build_reality_panel_identity_inputs(
+        context.observations,
+        catalog=context.observations,
+        comparison_rows=_load_compilation_comparison_rows(
+            root / "data" / "battery" / "compilation-comparisons.jsonl"
+        ),
+        identity_index=context._reality_panel_identity_index,
+    )
+
+
 def _run(
     context: Any,
     root: Path,
@@ -367,14 +379,7 @@ def main(argv: list[str] | None = None) -> int:
         if not context.observations:
             raise RuntimeError("selected smoke sources loaded no observations")
         context = replace(context, root=root)
-        identity_inputs = _build_reality_panel_identity_inputs(
-            context.observations,
-            catalog=context.observations,
-            comparison_rows=_load_compilation_comparison_rows(
-                root / "data" / "battery" / "compilation-comparisons.jsonl"
-            ),
-            identity_index=context._reality_panel_identity_index,
-        )
+        identity_inputs = _smoke_identity_inputs(context, root)
         cache_path = scratch / "engine-cache.sqlite"
         results: dict[str, list[str]] = {}
         counts: dict[str, dict[str, dict[str, int]]] = {}
