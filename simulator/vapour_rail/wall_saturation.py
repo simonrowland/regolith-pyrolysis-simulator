@@ -551,6 +551,24 @@ def _source_file_version(path: Path) -> tuple[int, int, int, int]:
     return stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size, stat.st_ino
 
 
+@lru_cache(maxsize=512)
+def _nasa_record_source(
+    record_id: str,
+    compilation_root: Path,
+) -> tuple[Path | None, tuple[int, int, int, int] | None]:
+    """Resolve one immutable NASA record and its version once per process.
+
+    The corpus root is part of the key, so switching roots cannot reuse a
+    different checkout's record. After an in-process corpus update, call
+    ``_nasa_record_source.cache_clear()`` before looking up changed records.
+    """
+
+    path = compilation_root / "records" / f"{record_id}.json"
+    if not path.is_file():
+        return None, None
+    return path, _source_file_version(path)
+
+
 @lru_cache(maxsize=256)
 def _nasa_record_data(
     path: Path,
@@ -640,13 +658,13 @@ def _janaf_record_data(
 def _nasa_record_state(
     record_id: str, T_K: float,
 ) -> tuple[float, str, str, tuple[float, float]]:
-    path = COMPILATION_ROOT / "records" / f"{record_id}.json"
-    if not path.is_file():
+    path, version = _nasa_record_source(record_id, COMPILATION_ROOT)
+    if path is None or version is None:
         raise WallSaturationLawRefusal(
             "wall_condensation_thermo_missing",
             f"NASA record {record_id} is not in the corpus",
         )
-    return _nasa_state_for_source(path, _source_file_version(path), T_K)
+    return _nasa_state_for_source(path, version, T_K)
 
 
 # Many wall reactions share a Gibbs participant at the same T_wall. Keying

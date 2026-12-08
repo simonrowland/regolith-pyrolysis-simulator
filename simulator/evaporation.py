@@ -2447,6 +2447,15 @@ class EvaporationMixin:
         conductance_species = tuple(species_ids)
         if oxygen_coupled and 'O2' not in conductance_species:
             conductance_species = tuple(sorted((*conductance_species, 'O2')))
+        initial_conductances = dict(
+            initial_state.get('conductance_mol_s_Pa') or {}
+        )
+        initial_sinks = dict(initial_state.get('sink_pressures_Pa') or {})
+        reuse_crown_conductance = (
+            initial_state.get('regime') == 'crown_capture'
+            and set(conductance_species).issubset(initial_conductances)
+            and set(conductance_species).issubset(initial_sinks)
+        )
         cover_sum_Pa = sum(
             max(0.0, float(pressure)) for pressure in cover.values()
         )
@@ -2458,6 +2467,12 @@ class EvaporationMixin:
             )
 
         def _conductance_at_total(total_pressure_Pa: float) -> dict[str, Any]:
+            if reuse_crown_conductance:
+                # In a crown trial the callback carries an empty flux. Thus
+                # C and Psat depend only on the locked hour state (T_crown,
+                # wall pO2, and vent), not this duct-pressure bisection value.
+                # Reuse the initial wall-law evaluation for every trial.
+                return dict(initial_state)
             excess_Pa = max(0.0, float(total_pressure_Pa) - cover_sum_Pa)
             anchor = conductance_species[0]
             guess = {anchor: excess_Pa} if excess_Pa > 0.0 else {}
