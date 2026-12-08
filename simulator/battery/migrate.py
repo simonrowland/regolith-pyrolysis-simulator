@@ -7386,6 +7386,31 @@ def _wt_percent_conversion_or_refusal(
                         "mass-percent composition has duplicate component keys",
                     )
                 )
+            for raw_name, raw_amount in component_map.items():
+                if _is_as_printed_provenance_echo(raw_name) or _is_composition_map_noncomponent_name(
+                    str(raw_name), explicit_map_value=raw_amount
+                ):
+                    continue
+                name, _has_mass_suffix = _mass_percent_component_key(
+                    str(raw_name)
+                )
+                if _classify_composition_cell(raw_amount)[0] != "blank":
+                    continue
+                if (
+                    _volatile_closure_component(name) is not None
+                    and name != "S"
+                ):
+                    continue
+                # Na2S is an engine capability gap. An em-dash sulfide on a
+                # closed oxide pair is not an invalid oxide cell.
+                if name in _MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS:
+                    continue
+                diagnostics.append(
+                    (
+                        _GREEN_READ_OXIDE_MAP,
+                        "mass-percent composition contains invalid component cells",
+                    )
+                )
         try:
             oxide_wt = _oxide_mass_percent_components(
                 wt,

@@ -12254,8 +12254,13 @@ def _phase_total_pressure_input(
     bench: Bench | None,
     *,
     quantity: Quantity,
+    vacuum: bool | None = None,
 ) -> tuple[Decimal, Identity, Notice | None] | None:
-    """Resolve pressure for a condensed phase prediction, flagging defaults."""
+    """Resolve pressure for a condensed phase prediction, flagging defaults.
+
+    ``vacuum`` is the caller's already-decided vacuum classification. None
+    asks ``_is_vacuum_study``. A vacuum study never receives the 1 atm default.
+    """
 
     from simulator.battery.waypoints import (
         _is_vacuum_study,
@@ -12304,7 +12309,8 @@ def _phase_total_pressure_input(
         ),
         None,
     )
-    vacuum = _is_vacuum_study(experiment, bench, observation)
+    if vacuum is None:
+        vacuum = _is_vacuum_study(experiment, bench, observation)
     pressure_bar: Decimal | None = None
     original_reason: str
     default_text: str
@@ -21303,7 +21309,33 @@ def _compile_residual_with_lineage(
                 experiment, reference, quantity
             )
             qualitative_vacuum = atmosphere_kind == "printed_vacuum"
-            if not qualitative_vacuum:
+            if qualitative_vacuum:
+                # The phase helper owns the call pressure. Vacuum text uses
+                # its 1 bar condensed-phase default, never 1 atm, and the
+                # notice names that same default.
+                phase_pressure = _phase_total_pressure_input(
+                    identity,
+                    reference,
+                    experiment,
+                    None
+                    if experiment is None
+                    else _bench_for_score(experiment, context.benches),
+                    quantity=quantity,
+                    vacuum=True,
+                )
+                assert phase_pressure is not None
+                _pressure_bar, identity, static_pressure_default_notice = (
+                    phase_pressure
+                )
+                reference = replace(
+                    reference,
+                    identity=identity,
+                    provenance={
+                        **(reference.provenance or {}),
+                        "_score_static_total_pressure_default": True,
+                    },
+                )
+            else:
                 total_pressure = (
                     inoue_sulfur_co_pressure.state.value
                     if inoue_sulfur_co_pressure is not None
@@ -21321,41 +21353,32 @@ def _compile_residual_with_lineage(
                         "_score_static_total_pressure_default": True,
                     },
                 )
-            if inoue_sulfur_co_pressure is not None:
-                pressure_reason = (
-                    "total pressure not printed; P_CO=1 atm in Inoue & Suito "
-                    "1982 p. 518 is used for the C-CO buffer point; "
-                    "engine pressure input=1 atm (101325 Pa); "
-                    "flag=static_total_pressure_from_buffer_statement"
+                if inoue_sulfur_co_pressure is not None:
+                    pressure_reason = (
+                        "total pressure not printed; P_CO=1 atm in Inoue & Suito "
+                        "1982 p. 518 is used for the C-CO buffer point; "
+                        "engine pressure input=1 atm (101325 Pa); "
+                        "flag=static_total_pressure_from_buffer_statement"
+                    )
+                else:
+                    pressure_reason = (
+                        "total pressure not printed; engine pressure input "
+                        "default=1 atm (101325 Pa); ambient-air fO2 is resolved separately "
+                        "only when no source atmosphere is printed; "
+                        "flag=static_total_pressure_default"
+                    )
+                static_pressure_default_notice = _assumption_notice(
+                    quantity, pressure_reason
                 )
-            elif qualitative_vacuum:
-                pressure_reason = (
-                    "source mentions vacuum but no numeric total pressure is "
-                    "printed; ambient total-pressure default is omitted"
+                static_pressure_stratum_notice = (
+                    _static_total_pressure_stratum_notice(
+                        quantity,
+                        reason=(
+                            "static_total_pressure_default: " + pressure_reason
+                        ),
+                        band="static_total_pressure_default",
+                    )
                 )
-            else:
-                pressure_reason = (
-                    "total pressure not printed; engine pressure input "
-                    "default=1 atm (101325 Pa); ambient-air fO2 is resolved separately "
-                    "only when no source atmosphere is printed; "
-                    "flag=static_total_pressure_default"
-                )
-            static_pressure_default_notice = _assumption_notice(
-                quantity, pressure_reason
-            )
-            static_pressure_stratum_notice = _static_total_pressure_stratum_notice(
-                quantity,
-                reason=(
-                    "static_total_pressure_unquantified_vacuum"
-                    if qualitative_vacuum
-                    else "static_total_pressure_default: " + pressure_reason
-                ),
-                band=(
-                    "static_total_pressure_unquantified_vacuum"
-                    if qualitative_vacuum
-                    else "static_total_pressure_default"
-                ),
-            )
     implied_alpha_reference = _implied_alpha_activity_observation(reference)
     gate_reference = implied_alpha_reference or reference
     if experiment is not None:

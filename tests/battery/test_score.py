@@ -5770,13 +5770,20 @@ def test_static_total_pressure_default_is_excluded_from_measured_headline_and_mu
             sweep_gas=Located(State.unknown("source does not state a sweep gas")),
         ),
     )
+    # The phase-composition profile rejects valued activity axes, and an
+    # unknown required fO2 is not a comparable identity. Printed pO2 keeps
+    # the unprinted total pressure as the default under test.
     identity = replace(
         F.activity_identity(formula="SiO2"),
         quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
         subtype=State.of("wt_percent"),
         phase_role=State.of(PhaseRole.SLAG),
         counter_phase_role=State.not_applicable("not a ratio"),
-        fO2_Pa=State.unknown("source does not print pO2"),
+        per=State.not_applicable("phase composition has no per basis"),
+        reference_state=State.not_applicable(
+            "phase composition has no activity reference"
+        ),
+        fO2_Pa=State.of(Decimal("1e-8")),
         total_pressure_Pa=State.unknown("source does not print total pressure"),
     )
     reference = F.observation(
@@ -5831,6 +5838,85 @@ def test_static_total_pressure_default_is_excluded_from_measured_headline_and_mu
             _assert_flagged_residual_is_excluded_from_measured_headline(
                 unstratified, context, Engine.INTERNAL_ANALYTICAL
             )
+
+
+def test_printed_vacuum_static_notice_matches_phase_call_pressure() -> None:
+    """A printed vacuum uses the phase owner's 1 bar default, not an omission."""
+
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    experiment = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.unknown(
+                    "source mentions vacuum but prints no numeric total pressure"
+                )
+            ),
+            sweep_gas=Located(State.unknown("source does not state a sweep gas")),
+        ),
+    )
+    identity = replace(
+        F.activity_identity(formula="SiO2"),
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        subtype=State.of("wt_percent"),
+        phase_role=State.of(PhaseRole.SLAG),
+        counter_phase_role=State.not_applicable("not a ratio"),
+        per=State.not_applicable("phase composition has no per basis"),
+        reference_state=State.not_applicable(
+            "phase composition has no activity reference"
+        ),
+        # A valued fO2 is a printed oxygen pressure and never reaches the
+        # vacuum arm. Leave oxygen unknown so the printed vacuum text is
+        # the atmosphere classification under test.
+        fO2_Pa=State.unknown("source does not print oxygen pressure"),
+        total_pressure_Pa=State.unknown("source does not print total pressure"),
+    )
+    reference = F.observation(
+        "static-printed-vacuum-pressure",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="work-1",
+    )
+    context = _context(F.work(), experiment, reference, review="reviewed")
+    seen: list[object] = []
+
+    def predict(_engine, observation, **_kwargs):
+        seen.append(observation.identity.total_pressure_Pa)
+        return _predict(Decimal("0.5"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=context,
+        predict=predict,
+    )
+
+    assert seen
+    call_pressure = seen[0]
+    assert call_pressure is not None and call_pressure.is_value
+    assert call_pressure.value == BAR_PA_DECIMAL
+    reasons = [notice.reason for notice in residual.notices]
+    assert any(
+        "stated_default_total_pressure:" in reason
+        and "condensed-phase default" in reason
+        and "1 bar = 100000 Pa" in reason
+        for reason in reasons
+    )
+    assert not any(
+        "ambient total-pressure default is omitted" in reason for reason in reasons
+    )
+    assert not any(
+        notice.band == "static_total_pressure_unquantified_vacuum"
+        for notice in residual.notices
+    )
+    assert score_mod.flagged_strata(residual.notices) == (
+        score_mod.FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE,
+    )
 
 
 @pytest.mark.parametrize(

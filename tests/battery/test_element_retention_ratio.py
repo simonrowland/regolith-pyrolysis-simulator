@@ -338,4 +338,4 @@ def test_sossi_printed_mn_row_reaches_the_scored_retention_path() -> None:
         prediction=unavailable_prediction,
     )
     census = refusal_census((unavailable_score,))
-    assert census.get("unsupported:element_unavailable") == 1
+    assert census.get("outside_supported_species:element_unavailable") == 1
