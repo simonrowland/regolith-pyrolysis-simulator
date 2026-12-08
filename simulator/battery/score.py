@@ -1221,23 +1221,27 @@ def parse_species_formula(
 ) -> tuple[tuple[str, float], ...] | None:
     """Parse explicit stoichiometry; None → unmatched, never string equality.
 
-    The baseline ``formula_composition`` result is returned unchanged. Its
-    source-derived extension accepts element symbols with numeric counts,
-    nested ``()[]{}`` groups, hydrate segments (including fractional or
-    decimal water multipliers) separated by a middle dot, TeX math wrappers /
-    ``\\text{}``, and TeX or Unicode subscripts. Newly normalized terminal
-    phase or polymorph labels require a matching existing species axis, as in
-    ``$AsCl_3(g)$`` and ``$Fe(α)$``. A terminal bracket phase label that the
-    accounting parser would strip, as in ``Fe2O3[s]``, uses that same axis
-    before the fallback. Mineral names, variable compositions, and unverified
-    charge or phase labels remain unmatched.
+    It accepts element symbols with numeric counts, nested ``()[]{}``
+    groups, hydrate segments (including fractional or decimal water
+    multipliers) separated by a middle dot or an unambiguous ASCII
+    compound-adduct separator, TeX math wrappers / ``\\text{}``, and TeX or
+    Unicode subscripts. Dotted decimals keep JANAF's count meaning unless the
+    accounting owner identifies an unambiguous compound adduct. Newly
+    normalized terminal phase or polymorph labels require a matching existing
+    species axis, as in ``$AsCl_3(g)$`` and ``$Fe(α)$``. A terminal bracket
+    phase label that the accounting parser would strip, as in ``Fe2O3[s]``,
+    uses that same axis before the fallback. Mineral names, variable
+    compositions, and unverified charge or phase labels remain unmatched.
     """
 
     if not formula or formula.strip().lower() in {"unknown", "none", "n/a"}:
         return None
-    established = formula_composition(formula)
-    if established is not None:
-        return established
+    # Preserve JANAF's decimal-subscript grammar for dotted formulas until
+    # the accounting owner can identify a compound adduct unambiguously.
+    if "." not in formula:
+        established = formula_composition(formula)
+        if established is not None:
+            return established
 
     text = formula.strip()
     if text.startswith("$") and text.endswith("$"):
@@ -1248,11 +1252,6 @@ def parse_species_formula(
     text = text.replace(r"\cdot", "·").replace(r"\bullet", "·")
     text = re.sub(r"_\{(\d+)\}|_(\d+)", lambda m: m.group(1) or m.group(2), text)
     text = fold_subscript_digits(text)
-    # formula_composition reads the ASCII-dot water-adduct separator as a
-    # decimal count. Refuse that normalized form first; raw fast-path results
-    # and explicit middle-dot hydrates stay unchanged.
-    if "·" not in text and re.search(r"\.\d+H2O", text):
-        return None
     phase_labels = {
         "c": Phase.CR,
         "cr": Phase.CR,
@@ -1308,6 +1307,15 @@ def parse_species_formula(
         if species is None or charge_value(species) != annotated_charge:
             return None
         text = text[: charge_annotation.start()]
+
+    if "." in text:
+        from simulator.accounting.formulas import (
+            _is_integer_compound_adduct,
+            atoms_parse_formula_else_janaf,
+        )
+
+        if _is_integer_compound_adduct(text):
+            return atoms_parse_formula_else_janaf(text)
 
     if "·" in text:
         hydrated: defaultdict[str, float] = defaultdict(float)
