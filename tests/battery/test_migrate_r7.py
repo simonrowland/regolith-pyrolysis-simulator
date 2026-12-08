@@ -1106,7 +1106,13 @@ def _b2131_formation_observation_serialization(tmp_path):
 
 
 def test_b2131_formation_gibbs_migration_serialization_is_pinned(tmp_path):
-    # Image-pinned formula headings add five formation-Gibbs observations.
+    # Green's image-heading census has 945 formation-Gibbs observations and
+    # payload digest fa6fbc3d85f75701c778154161b1d0e81c32ba1fde32a1c37eb6d56a139ba89e.
+    # Five image-verified formula headings now identify five existing numeric
+    # formation_gibbs series as source compounds, adding five observations;
+    # the record edits add no numeric cell values. The helper hashes the
+    # sorted observations' canonical JSON, so their added formula identities
+    # (and generator notices) also change the payload digest below.
     assert _b2131_formation_observation_serialization(tmp_path) == (
         950,
         "fae960004820b2c1ff835189c4fb0f14ebfa6ab53780992f03452f0b073b4891",
