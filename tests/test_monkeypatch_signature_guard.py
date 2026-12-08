@@ -1,0 +1,167 @@
+from __future__ import annotations
+
+import inspect
+from functools import partial
+
+import pytest
+
+from simulator import engine_cache
+from tests._monkeypatch_signature_guard import (
+    _effective_callable,
+    live_allowlisted_violations,
+    load_allowlist,
+    previous_allowlist,
+    signature_conforms,
+)
+
+
+def test_narrowed_lambda_is_rejected_at_patch_time(monkeypatch):
+    with pytest.raises(TypeError) as exc_info:
+        monkeypatch.setattr(
+            engine_cache,
+            "engine_cache_key",
+            lambda engine_id, chem_version: b"narrowed",
+        )
+
+    message = str(exc_info.value)
+    assert "simulator.engine_cache.engine_cache_key" in message
+    assert "production (engine_id:" in message
+    assert "request:" in message
+    assert "replacement (engine_id, chem_version)" in message
+
+
+def test_narrowed_lambda_is_rejected_through_monkeypatch_context(monkeypatch):
+    with monkeypatch.context() as scoped:
+        with pytest.raises(TypeError, match="signature mismatch"):
+            scoped.setattr(
+                engine_cache,
+                "engine_cache_key",
+                lambda engine_id, chem_version: b"narrowed",
+            )
+
+
+def test_narrowed_lambda_is_rejected_through_direct_monkeypatch():
+    direct = pytest.MonkeyPatch()
+    try:
+        with pytest.raises(TypeError, match="signature mismatch"):
+            direct.setattr(
+                engine_cache,
+                "engine_cache_key",
+                lambda engine_id, chem_version: b"narrowed",
+            )
+    finally:
+        direct.undo()
+
+
+def test_signature_conformance_handles_bound_descriptors_and_partials():
+    class ProductionShapes:
+        def bound(self, value, /, *, scale=1):
+            return value * scale
+
+        @staticmethod
+        def static(value, *, scale=1):
+            return value * scale
+
+        @classmethod
+        def class_method(cls, value, *, scale=1):
+            return value * scale
+
+    def three_arguments(first, second, third):
+        return first, second, third
+
+    bound_signature = inspect.signature(ProductionShapes().bound)
+    static_signature = inspect.signature(ProductionShapes.static)
+    class_signature = inspect.signature(ProductionShapes.class_method)
+    partial_signature = inspect.signature(partial(three_arguments, "fixed"))
+    variadic_signature = inspect.signature(lambda *args, **kwargs: (args, kwargs))
+
+    assert signature_conforms(
+        bound_signature,
+        inspect.signature(lambda value, /, *, scale=1: value * scale),
+    )
+    assert signature_conforms(
+        static_signature,
+        inspect.signature(
+            _effective_callable(
+                staticmethod(lambda value, *, scale=1: value * scale),
+                ProductionShapes,
+            )
+        ),
+    )
+    assert signature_conforms(
+        class_signature,
+        inspect.signature(
+            _effective_callable(
+                classmethod(lambda cls, value, *, scale=1: value * scale),
+                ProductionShapes,
+            )
+        ),
+    )
+    assert signature_conforms(
+        partial_signature,
+        inspect.signature(lambda second, third: (second, third)),
+    )
+    assert signature_conforms(partial_signature, variadic_signature)
+    assert not signature_conforms(
+        partial_signature,
+        inspect.signature(lambda second: second),
+    )
+
+
+def test_var_keyword_accepts_positional_only_parameter_names():
+    def production(value, /, **kwargs):
+        return value, kwargs
+
+    def replacement(value, **kwargs):
+        return value, kwargs
+
+    def replacement_with_positional_only(value, /, **kwargs):
+        return value, kwargs
+
+    production_signature = inspect.signature(production)
+
+    assert not signature_conforms(
+        production_signature,
+        inspect.signature(replacement),
+    )
+    assert signature_conforms(
+        production_signature,
+        inspect.signature(replacement_with_positional_only),
+    )
+
+
+def test_variadic_parameters_require_the_matching_unbounded_call_shape():
+    def production_positional(*args):
+        return args
+
+    def finite_positional(first, second):
+        return first, second
+
+    def production_keywords(**kwargs):
+        return kwargs
+
+    def finite_keywords(value=None):
+        return value
+
+    assert not signature_conforms(
+        inspect.signature(production_positional),
+        inspect.signature(finite_positional),
+    )
+    assert not signature_conforms(
+        inspect.signature(production_keywords),
+        inspect.signature(finite_keywords),
+    )
+
+
+def test_signature_allowlist_ratchets_only_down():
+    allowlist = load_allowlist()
+    live = live_allowlisted_violations()
+
+    assert live <= allowlist
+    assert len(live) <= len(allowlist)
+    previous = previous_allowlist()
+    if previous is not None:
+        assert allowlist <= previous, (
+            "signature allowlist may only shrink; remove or fix entries instead "
+            "of adding a new exception"
+        )

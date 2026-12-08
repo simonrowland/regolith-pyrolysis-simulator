@@ -46,6 +46,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests._cpu_budget import cpu_budget_seconds, wall_guard_seconds
+from tests._monkeypatch_signature_guard import install_signature_guard
 
 from tests._plugins.session_safety import (
     CHILD_HANDSHAKE_TIMEOUT_SECONDS,
@@ -262,6 +263,14 @@ def apply_test_engine_cache_env(
 
 
 @pytest.fixture(autouse=True)
+def _monkeypatch_signature_conformance(
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+) -> None:
+    install_signature_guard(monkeypatch, request.node.nodeid)
+
+
+@pytest.fixture(autouse=True)
 def _box_for_test_owned_engine_caches(
     monkeypatch: pytest.MonkeyPatch,
     request: pytest.FixtureRequest,
@@ -303,7 +312,11 @@ def _isolate_vapor_payload_cache_between_tests():
 
 
 @pytest.fixture(autouse=True)
-def crash_input_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def crash_input_root(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    _monkeypatch_signature_conformance: None,
+) -> Path:
     """Keep retained alphaMELTS crash inputs inside each test's tmp_path."""
     from simulator.melt_backend import alphamelts
 
