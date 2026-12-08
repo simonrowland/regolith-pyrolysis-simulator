@@ -4,22 +4,29 @@ This uses the same deterministic web-run setup and driving helpers as
 ``tests/test_web_functional_qa.py``. Run it from the repository root on a
 Studio; it prints every Cr-bearing account, aggregate Cr-equivalent closure,
 and carrier-solver work per simulated hour.
+The JSON also includes web/runner hourly Cr traces and web-phase cProfile
+reports; absent sparse species values remain null in the trace.
 """
 
 from __future__ import annotations
 
+import cProfile
+import io
 import json
+import math
+import pstats
 import subprocess
 import sys
 import tempfile
 import time
 import types
+from collections.abc import Mapping
 from collections import defaultdict
 from dataclasses import replace
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path.cwd()
 sys.path.insert(0, str(ROOT))
 
 # The repository's tests directory is a namespace package. Seed its local
@@ -28,10 +35,13 @@ tests_package = types.ModuleType("tests")
 tests_package.__path__ = [str(ROOT / "tests")]
 sys.modules["tests"] = tests_package
 
+from simulator import core as core_module  # noqa: E402
+from simulator import overhead as overhead_module  # noqa: E402
 from simulator.accounting.formulas import resolve_species_formula  # noqa: E402
-from simulator.overhead import OverheadGasModel  # noqa: E402
 from simulator.run_executor import RunExecutor  # noqa: E402
 from tests import test_web_functional_qa as web_qa  # noqa: E402
+
+_CR_VAPOUR_SPECIES = ("Cr", "CrO", "CrO2", "CrO3")
 
 
 class _PatchSet:
@@ -63,9 +73,133 @@ def _work_summary(stats: dict[str, object], hours: int) -> dict[str, object]:
     }
 
 
+def _hour_key(campaign: object, hour: object) -> tuple[str, int] | None:
+    try:
+        hour_number = int(hour)
+    except (TypeError, ValueError):
+        return None
+    campaign_name = getattr(campaign, "name", campaign)
+    if not isinstance(campaign_name, str) or not campaign_name:
+        return None
+    return campaign_name, hour_number
+
+
+def _finite_number_or_none(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    return number if math.isfinite(number) else None
+
+
+def _melt_cr2o3_kg(snapshot: object | None) -> float | None:
+    if snapshot is None:
+        return None
+    composition = getattr(snapshot, "composition_wt_pct", None)
+    mass_kg = _finite_number_or_none(
+        getattr(snapshot, "melt_mass_kg", None)
+    )
+    if not isinstance(composition, Mapping) or "Cr2O3" not in composition:
+        return None
+    cr2o3_wt_pct = _finite_number_or_none(composition["Cr2O3"])
+    if cr2o3_wt_pct is None or mass_kg is None:
+        return None
+    # Derivation: snapshot composition is wt percent, so species kg is total
+    # melt kg multiplied by the reported percentage and divided by 100.
+    return mass_kg * cr2o3_wt_pct / 100.0
+
+
+def _hourly_trace(
+    rows: object,
+    snapshots: object,
+    carrier_flow_by_hour: Mapping[tuple[str, int], float | None],
+) -> list[dict[str, object]]:
+    snapshot_by_hour: dict[tuple[str, int], object] = {}
+    if isinstance(snapshots, (list, tuple)):
+        for snapshot in snapshots:
+            key = _hour_key(
+                getattr(snapshot, "campaign", None),
+                getattr(snapshot, "hour", None),
+            )
+            if key is not None:
+                snapshot_by_hour[key] = snapshot
+
+    trace: list[dict[str, object]] = []
+    if not isinstance(rows, (list, tuple)):
+        return trace
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        key = _hour_key(row.get("campaign"), row.get("hour"))
+        snapshot = snapshot_by_hour.get(key) if key is not None else None
+        vapour = row.get("vapor_species_kg_hr")
+        vapour_by_species = {
+            species: (
+                _finite_number_or_none(vapour.get(species))
+                if isinstance(vapour, Mapping) and species in vapour
+                else None
+            )
+            for species in _CR_VAPOUR_SPECIES
+        }
+
+        wall_delta = row.get("wall_deposit_delta_kg")
+        duration_h = _finite_number_or_none(
+            getattr(snapshot, "duration_h", None)
+        )
+        wall_flux_by_species: dict[str, float | None] = {}
+        for species in _CR_VAPOUR_SPECIES:
+            segment_values = (
+                [
+                    _finite_number_or_none(species_kg[species])
+                    for species_kg in wall_delta.values()
+                    if isinstance(species_kg, Mapping)
+                    and species in species_kg
+                ]
+                if isinstance(wall_delta, Mapping)
+                else []
+            )
+            if (
+                not segment_values
+                or any(value is None for value in segment_values)
+                or duration_h is None
+                or duration_h <= 0.0
+            ):
+                wall_flux_by_species[species] = None
+            else:
+                # Derivation: sum the segment deposits for this hour and
+                # divide by the snapshot interval to report kg per hour.
+                wall_flux_by_species[species] = (
+                    sum(float(value) for value in segment_values) / duration_h
+                )
+
+        trace.append({
+            "hour": row.get("hour"),
+            "campaign": row.get("campaign"),
+            "T_C": row.get("T_C"),
+            "P_headspace_bar": row.get("P_total_bar"),
+            "S_carrier_mol_s": (
+                carrier_flow_by_hour.get(key) if key is not None else None
+            ),
+            "melt_Cr2O3_kg": _melt_cr2o3_kg(snapshot),
+            "Cr_bearing_evaporation_flux_kg_hr": vapour_by_species,
+            "Cr_bearing_wall_deposit_flux_kg_hr": wall_flux_by_species,
+        })
+    return trace
+
+
+def _profile_report(profile: cProfile.Profile, sort_key: str) -> str:
+    stream = io.StringIO()
+    pstats.Stats(profile, stream=stream).strip_dirs().sort_stats(
+        sort_key
+    ).print_stats(40)
+    return stream.getvalue()
+
+
 def main() -> None:
     phases: dict[str, dict[str, object]] = {}
     active_phase = ["web"]
+    carrier_flow_by_phase: dict[
+        str, dict[tuple[str, int], float | None]
+    ] = defaultdict(dict)
 
     def phase_stats() -> dict[str, object]:
         return phases.setdefault(
@@ -80,44 +214,82 @@ def main() -> None:
             },
         )
 
-    original_carrier_solve = OverheadGasModel._solve_carrier_nested_surface_balance
-    original_bisect = OverheadGasModel._bisect_monotone_surface
+    phase_stats()
     patches = _PatchSet()
-
-    def tracked_carrier_solve(self, *args, **kwargs):
-        stats = phase_stats()
-        stats["carrier_solve_calls"] += 1
-        stats["carrier_species_records"] += len(kwargs.get("records", ()))
-        started = time.process_time()
-        try:
-            return original_carrier_solve(self, *args, **kwargs)
-        finally:
-            stats["carrier_cpu_seconds"] += time.process_time() - started
-
-    def tracked_bisect(self, *args, **kwargs):
-        level = str(kwargs["level"])
-        by_level = phase_stats()["bisections"]
-        item = by_level.setdefault(level, {"calls": 0, "iterations": 0})
-        item["calls"] += 1
-        result = original_bisect(self, *args, **kwargs)
-        item["iterations"] += int(result.get("iterations", 0))
-        return result
-
-    patches.setattr(
-        OverheadGasModel,
-        "_solve_carrier_nested_surface_balance",
-        tracked_carrier_solve,
+    overhead_model = getattr(overhead_module, "OverheadGasModel", None)
+    original_carrier_solve = getattr(
+        overhead_model, "_solve_carrier_nested_surface_balance", None
     )
-    patches.setattr(
-        OverheadGasModel,
-        "_bisect_monotone_surface",
-        tracked_bisect,
+    if callable(original_carrier_solve):
+        def tracked_carrier_solve(self, *args, **kwargs):
+            stats = phase_stats()
+            stats["carrier_solve_calls"] += 1
+            stats["carrier_species_records"] += len(kwargs.get("records", ()))
+            started = time.process_time()
+            try:
+                return original_carrier_solve(self, *args, **kwargs)
+            finally:
+                stats["carrier_cpu_seconds"] += time.process_time() - started
+
+        patches.setattr(
+            overhead_model,
+            "_solve_carrier_nested_surface_balance",
+            tracked_carrier_solve,
+        )
+
+    original_bisect = getattr(
+        overhead_model, "_bisect_monotone_surface", None
     )
+    if callable(original_bisect):
+        def tracked_bisect(self, *args, **kwargs):
+            level = str(kwargs["level"])
+            by_level = phase_stats()["bisections"]
+            item = by_level.setdefault(level, {"calls": 0, "iterations": 0})
+            item["calls"] += 1
+            result = original_bisect(self, *args, **kwargs)
+            item["iterations"] += int(result.get("iterations", 0))
+            return result
+
+        patches.setattr(
+            overhead_model,
+            "_bisect_monotone_surface",
+            tracked_bisect,
+        )
+
+    simulator_class = getattr(core_module, "PyrolysisSimulator", None)
+    original_flag_recorder = getattr(
+        simulator_class, "_record_surface_backpressure_flag_engagement", None
+    )
+    if callable(original_flag_recorder):
+        def tracked_flag_recorder(self, *args, **kwargs):
+            diagnostic = getattr(self, "_surface_backpressure_diagnostic", None)
+            melt = getattr(self, "melt", None)
+            # This recorder runs immediately before the core increments hour;
+            # the resulting HourSnapshot and summary use the next hour value.
+            key = _hour_key(
+                getattr(melt, "campaign", None),
+                int(getattr(melt, "hour", -1)) + 1,
+            )
+            if key is not None and isinstance(diagnostic, Mapping):
+                carrier_flow_by_phase[active_phase[0]][key] = (
+                    _finite_number_or_none(
+                        diagnostic.get("carrier_molar_flow_mol_s")
+                    )
+                )
+            return original_flag_recorder(self, *args, **kwargs)
+
+        patches.setattr(
+            simulator_class,
+            "_record_surface_backpressure_flag_engagement",
+            tracked_flag_recorder,
+        )
 
     driver = None
     with tempfile.TemporaryDirectory(prefix="cr-ledger-probe-") as scratch:
         try:
             web_started = time.process_time()
+            web_profile = cProfile.Profile()
+            web_profile.enable()
             web_qa._patch_deterministic_web_run(patches)
             driver = web_qa._create_web_driver(
                 patches,
@@ -128,6 +300,7 @@ def main() -> None:
                 perturb_every_gate=True,
                 reject_first=True,
             )
+            web_profile.disable()
             web_cpu = time.process_time() - web_started
             web_hours = sum(
                 event.get("name") == "per_hour_summary" for event in events
@@ -135,6 +308,11 @@ def main() -> None:
             web_work = _work_summary(phase_stats(), int(web_hours))
 
             sim = state["session"].simulator
+            web_hourly_trace = _hourly_trace(
+                state["session"].per_hour_summaries(),
+                getattr(getattr(sim, "record", None), "snapshots", ()),
+                carrier_flow_by_phase["web"],
+            )
             runner_started = time.process_time()
             active_phase[0] = "runner"
             runner_execution = RunExecutor().execute(
@@ -152,6 +330,11 @@ def main() -> None:
             runner_sim = runner_execution.simulator
             runner_hours = int(runner_sim.melt.hour)
             runner_work = _work_summary(phase_stats(), runner_hours)
+            runner_hourly_trace = _hourly_trace(
+                runner_execution.per_hour,
+                runner_execution.snapshots,
+                carrier_flow_by_phase["runner"],
+            )
 
             cr_formula = resolve_species_formula("Cr", sim.species_formula_registry)
             cr_molar_mass = cr_formula.molar_mass_kg_per_mol()
@@ -209,11 +392,24 @@ def main() -> None:
                     "Cr", 0.0
                 ),
                 "web_cpu_seconds": web_cpu,
+                "web_cpu_includes_cprofile": True,
                 "runner_cpu_seconds": runner_cpu,
                 "combined_cpu_seconds": web_cpu + runner_cpu,
                 "carrier_work": {
                     "web": web_work,
                     "runner": runner_work,
+                },
+                "hourly_trace": {
+                    "web": web_hourly_trace,
+                    "runner": runner_hourly_trace,
+                },
+                "web_profile_text": {
+                    "top_40_cumulative": _profile_report(
+                        web_profile, "cumulative"
+                    ),
+                    "top_40_tottime": _profile_report(
+                        web_profile, "tottime"
+                    ),
                 },
             }
             print(json.dumps(result, sort_keys=True, indent=2))
