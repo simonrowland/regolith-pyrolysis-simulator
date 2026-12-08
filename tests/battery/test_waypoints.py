@@ -43,6 +43,7 @@ from simulator.battery.waypoints import (
     g1,
     g2,
     g3,
+    _is_vacuum_study,
     normalized_composition,
     oxygen_condition,
     pressure_boundary,
@@ -419,6 +420,41 @@ def test_thermal_setpoint_route_and_uncontrolled_oxygen_flag() -> None:
     oxygen = oxygen_condition(experiment, _bench())
     assert oxygen.selected is None
     assert "fO2_log" in oxygen.absence.missing
+
+
+def test_vacuum_pressure_waypoint_uses_low_printed_pressure_without_note() -> None:
+    experiment = factories.tabulation_experiment(total_P=Decimal("1e-6"))
+    observation = factories.observation(
+        "low-pressure-no-note",
+        experiment.experiment_id,
+        factories.activity_identity(total_P=Decimal("1e-6")),
+        Decimal("1"),
+    )
+
+    assert _is_vacuum_study(experiment, _bench(), observation)
+    condition = oxygen_condition(experiment, _bench(), observation)
+    assert any(
+        route.route == "vacuum_total_pressure_upper_bound"
+        for route in condition.routes
+    )
+
+
+def test_negated_pump_text_is_not_a_vacuum_waypoint() -> None:
+    experiment = factories.tabulation_experiment(total_P=Decimal("100000"))
+    observation = factories.observation(
+        "not-pumped",
+        experiment.experiment_id,
+        factories.activity_identity(total_P=Decimal("100000")),
+        Decimal("1"),
+    )
+    bench = replace(_bench(), pumping_type=factories.located("not pumped"))
+
+    assert not _is_vacuum_study(experiment, bench, observation)
+    condition = oxygen_condition(experiment, bench, observation)
+    assert all(
+        route.route != "vacuum_total_pressure_upper_bound"
+        for route in condition.routes
+    )
 
 
 def _sweep_gas_experiment(gas: SweepGas):

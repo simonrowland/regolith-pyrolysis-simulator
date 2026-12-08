@@ -13,6 +13,7 @@ import pytest
 
 from simulator.battery.enums import (
     AmountBasis,
+    Authority,
     BenchIdentityBasis,
     CellMaterial,
     Engine,
@@ -49,6 +50,7 @@ from simulator.diagnostic_helpers.binary_pot_battery import (
     _fo2_log_for_request,
     equilibrate_cell,
 )
+from simulator.feedstock_composition import _TOTAL_IRON_AS_FEO_KEYS
 from tests.battery import factories as F
 
 
@@ -127,6 +129,21 @@ def _melt(components: tuple[tuple[str, str], ...], species: str, *, fO2_Pa, tota
     if updates:
         ident = replace(ident, **updates)
     return ident
+
+
+def _assert_flagged_ambient_air_default(prediction) -> None:
+    notices = [
+        notice
+        for notice in prediction.notices
+        if notice.origin == "fo2_ladder"
+        and notice.kind is NoticeKind.FALLBACK
+        and "route=ambient_air_default" in notice.reason
+    ]
+    assert len(notices) == 1, prediction.notices
+    notice = notices[0]
+    assert notice.authority is Authority.EXTRAPOLATED
+    assert "original_reason=no printed or admissible fO2 condition" in notice.reason
+    assert "default=ambient air" in notice.reason
 
 
 def _kems_partial(*, cell_material: str | None, fO2_Pa: Decimal | None = None):
@@ -214,7 +231,27 @@ def test_vapour_row_without_printed_fo2_commands_borrowed_ladder_fo2(
     )
 
 
-def test_multivalent_melt_without_printed_fo2_commands_borrowed_ladder_fo2(
+@pytest.mark.parametrize("alias", _TOTAL_IRON_AS_FEO_KEYS)
+def test_total_iron_alias_wt_conversion_uses_feo_engine_key(alias):
+    from simulator.battery.composition import composition_wt_pct
+
+    identity = _melt(
+        ((alias, "0.2"), ("SiO2", "0.8")),
+        "SiO2",
+        fO2_Pa=None,
+        total_P=Decimal("1e5"),
+    )
+    weights = composition_wt_pct(identity.composition.value)
+
+    # Independent check: w_FeO = 100 * 0.2*M_FeO / (0.2*M_FeO +
+    # 0.8*M_SiO2), using M_FeO=71.844 and M_SiO2=60.083 g/mol.
+    expected_feo_wt = 100.0 * 0.2 * 71.844 / (0.2 * 71.844 + 0.8 * 60.083)
+    assert weights == pytest.approx(
+        {"FeO": expected_feo_wt, "SiO2": 100.0 - expected_feo_wt}
+    )
+
+
+def test_multivalent_melt_without_printed_fo2_uses_flagged_ambient_default(
     monkeypatch,
 ) -> None:
     seen = _capture_cell(monkeypatch)
@@ -225,21 +262,103 @@ def test_multivalent_melt_without_printed_fo2_commands_borrowed_ladder_fo2(
     assert seen["po2_bar"] is not None
     assert seen["mode"] != PO2_ENGINE_DEFAULT
     assert prediction.refusal_detail.get("reason") != "missing_fO2"
-    assert any(
-        notice.reason.startswith("fo2_tier=4;") and "borrowed" in notice.reason
-        for notice in prediction.notices
-    )
+    # DP-010: this non-vacuum row uses the flagged ambient-air default.
+    _assert_flagged_ambient_air_default(prediction)
 
 
-@pytest.mark.parametrize("alias", ["FeOT", "FeO*", "FeO_tot", "FeO_total"])
-def test_iron_alias_without_oxygen_is_a_typed_refusal(alias, monkeypatch) -> None:
-    opened = _no_engine(monkeypatch)
+@pytest.mark.parametrize("alias", _TOTAL_IRON_AS_FEO_KEYS)
+def test_total_iron_alias_without_oxygen_uses_flagged_ambient_default(
+    alias, monkeypatch
+) -> None:
+    seen = _capture_cell(monkeypatch)
     ident = _melt(((alias, "0.2"), ("SiO2", "0.8")), "SiO2", fO2_Pa=None, total_P=Decimal("1e5"))
+    from simulator.battery import composition as composition_module
+
+    weights = composition_module.composition_wt_pct(ident.composition.value)
+    assert weights is not None
+    # Independent check: w_FeO = 100 * 0.2*M_FeO / (0.2*M_FeO +
+    # 0.8*M_SiO2), using M_FeO=71.844 and M_SiO2=60.083 g/mol.
+    expected_feo_wt = 100.0 * 0.2 * 71.844 / (0.2 * 71.844 + 0.8 * 60.083)
+    expected_weights = {"FeO": expected_feo_wt, "SiO2": 100.0 - expected_feo_wt}
+    assert weights == pytest.approx(expected_weights)
+
+    from simulator.diagnostic_helpers.binary_pot_battery import composition_kg_and_mol
+
+    engine_kg, engine_mol = composition_kg_and_mol(weights)
+    assert set(engine_kg) == {"FeO", "SiO2"}
+    assert set(engine_mol) == {"FeO", "SiO2"}
+
     obs = F.observation(alias, "exp", ident, Decimal("0.4"))
     prediction = predict_with_engine(Engine.ALPHAMELTS, obs, isolated=False)
-    assert opened == []
-    assert prediction.refusal_detail["reason"] == "missing_fO2"
-    assert alias in prediction.refusal_detail["multivalent"]
+    assert seen["mode"] == PO2_COMMANDED
+    assert seen["po2_bar"] is not None
+    assert seen["wt"] == pytest.approx(expected_weights)
+    _assert_flagged_ambient_air_default(prediction)
+
+    from simulator.battery import score as score_module
+
+    original = score_module.composition_wt_pct
+
+    def mutation_restores_alias_engine_key(composition):
+        converted = original(composition)
+        if converted is None or alias not in {
+            name for name, _amount in composition.components
+        }:
+            return converted
+        mutated = dict(converted)
+        mutated[alias] = mutated.pop("FeO")
+        return mutated
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_module, "composition_wt_pct", mutation_restores_alias_engine_key
+        )
+        seen.pop("wt", None)
+        with pytest.raises(AssertionError):
+            predict_with_engine(Engine.ALPHAMELTS, obs, isolated=False)
+            assert seen.get("wt") == pytest.approx(expected_weights)
+
+
+@pytest.mark.parametrize("alias", _TOTAL_IRON_AS_FEO_KEYS)
+@pytest.mark.parametrize("split_oxide", ("FeO", "Fe2O3"))
+def test_total_iron_alias_with_iron_split_is_refused(
+    alias, split_oxide, monkeypatch
+) -> None:
+    from simulator.battery import composition as composition_module
+    from simulator.accounting import oxide_mass as oxide_mass_module
+
+    identity = _melt(
+        ((alias, "0.2"), (split_oxide, "0.1"), ("SiO2", "0.7")),
+        "SiO2",
+        fO2_Pa=None,
+        total_P=Decimal("1e5"),
+    )
+
+    assert composition_module.composition_wt_pct(identity.composition.value) is None
+    original_oxide_molar_mass = oxide_mass_module.oxide_molar_mass_g_mol
+
+    # Disable the real owner key set; leave the weight converter usable so an
+    # unfired split refusal returns a non-None map and trips this assertion.
+    def mutation_drops_total_iron_alias_recognition(oxide):
+        if oxide == alias:
+            return original_oxide_molar_mass("FeO")
+        return original_oxide_molar_mass(oxide)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            composition_module,
+            "_TOTAL_IRON_AS_FEO_KEYS",
+            frozenset(),
+        )
+        mutation.setattr(
+            oxide_mass_module,
+            "oxide_molar_mass_g_mol",
+            mutation_drops_total_iron_alias_recognition,
+        )
+        with pytest.raises(AssertionError):
+            assert composition_module.composition_wt_pct(
+                identity.composition.value
+            ) is None
 
 
 def test_iron_alias_does_not_hide_an_unparseable_sibling(monkeypatch) -> None:
@@ -271,10 +390,8 @@ def test_zero_iron_does_not_hide_another_multivalent_oxide(monkeypatch) -> None:
     prediction = predict_with_engine(Engine.OPENIMCC, obs, isolated=False)
     assert seen["mode"] == PO2_COMMANDED
     assert prediction.refusal_detail.get("reason") != "missing_fO2"
-    assert any(
-        notice.reason.startswith("fo2_tier=4;") and "borrowed" in notice.reason
-        for notice in prediction.notices
-    )
+    # DP-010: this 1-bar non-vacuum melt uses the flagged ambient-air rung.
+    _assert_flagged_ambient_air_default(prediction)
 
 
 def test_measured_gallium_requires_oxygen_when_the_bulk_is_cmas(monkeypatch) -> None:
@@ -289,10 +406,8 @@ def test_measured_gallium_requires_oxygen_when_the_bulk_is_cmas(monkeypatch) -> 
     prediction = predict_with_engine(Engine.THERMOENGINE, obs, isolated=False)
     assert seen["mode"] == PO2_COMMANDED
     assert prediction.refusal_detail.get("reason") != "missing_fO2"
-    assert any(
-        notice.reason.startswith("fo2_tier=4;") and "borrowed" in notice.reason
-        for notice in prediction.notices
-    )
+    # DP-010: this 1-bar non-vacuum bulk uses the flagged ambient-air rung.
+    _assert_flagged_ambient_air_default(prediction)
 
 
 def test_melt_without_a_multivalent_element_omits_oxygen(monkeypatch) -> None:

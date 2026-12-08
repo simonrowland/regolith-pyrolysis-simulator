@@ -89,7 +89,27 @@ observations:
     point: '0.8874643874643874643874643875'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0370'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -353,7 +373,27 @@ observations:
     point: '0.8376623376623376623376623377'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0365'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -617,7 +657,27 @@ observations:
     point: '0.7902843601895734597156398104'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0360'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -881,7 +941,27 @@ observations:
     point: '0.7478260869565217391304347826'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0355'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -1145,7 +1225,27 @@ observations:
     point: '0.71'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0248'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -1395,7 +1495,27 @@ observations:
     point: '0.7763532763532763532763532764'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0370'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -1659,7 +1779,27 @@ observations:
     point: '0.7285714285714285714285714286'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0365'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -1923,7 +2063,27 @@ observations:
     point: '0.6848341232227488151658767773'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0360'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -2187,7 +2347,27 @@ observations:
     point: '0.6413043478260869565217391304'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0355'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -2451,7 +2631,27 @@ observations:
     point: '0.603'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0248'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -2701,7 +2901,27 @@ observations:
     point: '0.6571428571428571428571428571'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0365'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -2965,7 +3185,27 @@ observations:
     point: '0.6078199052132701421800947867'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0360'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -3229,7 +3469,27 @@ observations:
     point: '0.5630434782608695652173913043'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0355'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -3493,7 +3753,27 @@ observations:
     point: '0.527'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0248'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -3743,7 +4023,27 @@ observations:
     point: '0.595971563981042654028436019'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0360'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -4007,7 +4307,27 @@ observations:
     point: '0.55'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0355'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -4271,7 +4591,27 @@ observations:
     point: '0.509'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0248'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -4521,7 +4861,27 @@ observations:
     point: '0.4028436018957345971563981043'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0360'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -4785,7 +5145,27 @@ observations:
     point: '0.3663043478260869565217391304'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0355'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
@@ -5049,7 +5429,27 @@ observations:
     point: '0.334'
     approximate: false
   uncertainty:
-    kind: none
+    kind: printed
+    verbatim:
+      sigma: '0.0248'
+      units: dex
+      confidence_level: one_sigma
+      scope: Table 14 binary CaO-SiO2 activity rows measured by the EMF-cell method.
+      verbatim: The standard deviation of the electromotive-force measurements was 4.6 mv., or 4.6 per cent of the total.
+      note: 'Per EMF read, Eq. 14 gives d log10(a) = (n F / (2.303 R T)) dE, with n=2 and sigma_E=4.6 mV. At 1600 C, pure
+        beta-cristobalite activity 1.000 is the reference standard and carries no second measurement, so the five slag rows
+        use sigma_single=0.0248 dex. At other temperatures the stored activity is the ratio a_printed/a_pure_beta(T): its
+        numerator and denominator are independent EMF reads, each with 4.6 mV standard deviation. Thus var(log10(a_printed)-log10(a_pure))
+        = 2 var(log10(a_single)), and sigma_ratio=sigma_single(T) sqrt(2). The resulting widths at 1575/1550/1525/1500 C are
+        0.0355/0.0360/0.0365/0.0370 dex. Unit check: F/(R T) has C/J = V^-1; multiplying by sigma_E in V gives a dimensionless
+        log10-activity uncertainty in dex. Worked example at 1575 C (1848 K): sigma_single = [2(23066 C/mol)(0.0046 V)]/[2.303(1.987
+        J/mol/K)(1848 K)] = 0.0251 dex; sigma_ratio = 0.0251 sqrt(2) = 0.0355 dex. Widths rounded to four decimal places.'
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 97
+        table: '2'
+        note: Statistical analysis; text reports the EMF measurement standard deviation.
   evidence:
     class:
       tag: value
