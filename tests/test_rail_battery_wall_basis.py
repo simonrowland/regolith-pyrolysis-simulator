@@ -1204,18 +1204,31 @@ def test_every_hot_wall_judgement_uses_the_arriving_partial(
             assert judgement["saturation_pressure_pa"] is None, where
             assert diagnostic["has_upstream_hot_wall_violation"] is False, where
             continue
-        if not pinned_known:
-            if species == "Fe":
-                assert judgement["status"] == "refused", where
-                assert judgement["saturation_pressure_pa"] is None, where
+        # `known` means a finite value was returned; an extrapolation is
+        # still a prediction and must keep its qualification.
+        if not pinned_known and not _extrapolated:
+            assert judgement["status"] == "refused", where
+            assert judgement["saturation_pressure_pa"] is None, where
             continue
-        assert judgement["saturation_pressure_pa"] == pytest.approx(
-            pinned_psat
-        ), where
-        expected_status = (
-            "violation" if local_pa[name] > pinned_psat else "clear"
-        )
-        assert judgement["status"] == expected_status, where
+        if pinned_psat is not None and math.isfinite(pinned_psat):
+            assert judgement["saturation_pressure_pa"] == pytest.approx(
+                pinned_psat
+            ), where
+            expected_status = (
+                "violation" if local_pa[name] > pinned_psat else "clear"
+            )
+            assert judgement["status"] == expected_status, where
+        if _extrapolated:
+            _assert_published_extrapolation(
+                judgement["extrapolations"], _extrapolated, where
+            )
+            assert any(
+                item["species"] == species
+                and item["segment"] == name
+                and item["wall_temperature_C"] == wall_C
+                and item["records"]
+                for item in diagnostic["upstream_hot_wall_extrapolations"]
+            ), where
 
     if channel == "payload":
         return
