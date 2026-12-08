@@ -22,6 +22,7 @@ from simulator.battery.enums import (
 )
 from simulator.battery.input_provenance import PRINTED_STARTING_BULK
 from simulator.battery.records import Composition
+from simulator.feedstock_composition import _TOTAL_IRON_AS_FEO_KEYS
 from simulator.reference_data.janaf import formula_composition
 
 # Spaces, underscores, hyphens, and dashes are not part of the scale token.
@@ -33,6 +34,12 @@ _VOLUME_PPM_SCALES = frozenset({"volppm", "volumeppm", "vppm"})
 # Absolute tolerance on a phase point's mole-fraction sum. 1 ± 0.02.
 # Babaian's unclosed liquid (sum 0.913) is outside this band.
 _MOLE_FRACTION_CLOSURE = Decimal("0.02")
+
+
+def _engine_oxide_key(oxide: str) -> str:
+    """Return the engine oxide key for a printed component name."""
+
+    return "FeO" if oxide in _TOTAL_IRON_AS_FEO_KEYS else oxide
 
 
 def parse_species_formula(formula: str) -> tuple[tuple[str, float], ...] | None:
@@ -96,6 +103,21 @@ def composition_wt_pct(composition: Composition) -> dict[str, float] | None:
 
     from simulator.accounting.oxide_mass import oxide_molar_mass_g_mol
 
+    total_iron_aliases = [
+        oxide
+        for oxide, _amount in composition.components
+        if oxide in _TOTAL_IRON_AS_FEO_KEYS
+    ]
+    component_names = {oxide for oxide, _amount in composition.components}
+    if total_iron_aliases and (
+        len(total_iron_aliases) > 1
+        or "FeO" in component_names
+        or "Fe2O3" in component_names
+    ):
+        # Total iron as FeO cannot be added to a printed FeO/Fe2O3 split or
+        # another total-iron spelling without counting the same iron twice.
+        return None
+
     masses: dict[str, float] = {}
     for oxide, amount in composition.components:
         n = float(amount)
@@ -104,10 +126,11 @@ def composition_wt_pct(composition: Composition) -> dict[str, float] | None:
         # Raises UnparseableCompositionComponent when parse_formula and
         # JANAF both fail. A decimal subscript parses in parse_formula,
         # so its mass is those atoms.
-        mass = n * oxide_molar_mass_g_mol(oxide)
+        engine_oxide = _engine_oxide_key(oxide)
+        mass = n * oxide_molar_mass_g_mol(engine_oxide)
         if not math.isfinite(mass) or mass < 0.0:
             return None
-        masses[oxide] = mass
+        masses[engine_oxide] = mass
     total = sum(masses.values())
     if total <= 0.0:
         return None
