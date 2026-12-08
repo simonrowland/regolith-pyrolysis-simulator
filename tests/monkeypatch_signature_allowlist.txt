@@ -527,3 +527,5 @@ scripts.bench_readiness.load_migrated_benches	tests/battery/test_waypoints.py::t
 scripts.bench_readiness.load_migrated_benches	tests/battery/test_waypoints.py::test_obtained_single_cited_apparatus_is_not_pending
 # reason: The test replacement requires the root argument that production makes optional.
 scripts.bench_readiness.load_migrated_benches	tests/battery/test_waypoints.py::test_multi_cited_source_counts_as_unattributable_not_pending
+# reason: The replacement requires vacuum_floor_bar while production allows it to be omitted.
+simulator.core.legacy_iw_log10_fO2_bar	tests/test_fe_redox_kress91.py::test_legacy_iw_callers_use_the_shared_owner
