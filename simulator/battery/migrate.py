@@ -28119,6 +28119,9 @@ class Migrator:
             values = dict(raw_values)
         else:
             values = {}
+        source_notices = tuple(
+            _notice_from_plain(notice) for notice in (obs.get("notices") or ())
+        )
         context = source_context or {}
         closure_components_by_observation = context.get(
             "same_row_composition_closure_components"
@@ -30900,7 +30903,11 @@ class Migrator:
                     source_derivation=source_derivation,
                     phase_provenance=phase_provenance,
                     identity_provenance=identity_provenance,
-                    notices=(*point_notices, *ambient_pressure_notices),
+                    notices=(
+                        *source_notices,
+                        *point_notices,
+                        *ambient_pressure_notices,
+                    ),
                     equipment=obs.get("equipment"),
                     parent_reason=hold_reason,
                     parent_values=values,
@@ -31028,6 +31035,7 @@ class Migrator:
                         phase_provenance=phase_provenance,
                         identity_provenance=identity_provenance,
                         notices=(
+                            *source_notices,
                             *(
                                 ()
                                 if total_iron_notice is None
@@ -31166,6 +31174,7 @@ class Migrator:
                     phase_provenance=phase_provenance,
                     identity_provenance=identity_provenance,
                     notices=(
+                        *source_notices,
                         *(
                             ()
                             if total_iron_notice is None
@@ -31365,6 +31374,7 @@ class Migrator:
                         source_derivation=source_derivation,
                         phase_provenance=sample_source_provenance,
                         notices=(
+                            *source_notices,
                             *(
                                 ()
                                 if total_iron_notice is None
@@ -31422,10 +31432,7 @@ class Migrator:
             elif obs.get("uncertainty"):
                 verbatim["source_uncertainty"] = obs.get("uncertainty")
             uncertainty = Uncertainty(kind=UncertaintyKind.PRINTED, verbatim=verbatim)
-        observation_notices: list[Notice] = []
-        observation_notices.extend(
-            _notice_from_plain(notice) for notice in (obs.get("notices") or ())
-        )
+        observation_notices: list[Notice] = list(source_notices)
         observation_notices.extend(
             _source_value_flag_notices(values, quantity=q_token, origin=obs_id)
         )

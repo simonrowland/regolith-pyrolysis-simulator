@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from simulator.battery.enums import Quantity
+from simulator.battery.enums import NoticeKind, Quantity
+from simulator.battery.score import parse_species_formula
 from tests.battery.factories import migrate_one_extract
 
 
@@ -18,6 +19,11 @@ EXTRACT = (
     / "data/literature/extracts/bennington-brown-beyer-1984-aegirine-ri8912.yaml"
 )
 NATURAL = "Aegirine natural sample"
+ADJUSTED_FORMULA = "Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6"
+FORMULA_NOTICE_ORIGIN = "Table 1, published p. 4, adjusted formula"
+SODIUM_SULFATE_FORMULA = "Na2SO4"
+SODIUM_SULFATE_OBSERVATION = "aegirine_table4_reaction_21_constituent_delta_fH"
+SODIUM_SULFATE_NOTICE_ORIGIN = "Table 4, published p. 8, reaction 21"
 
 
 def _observations(document: dict) -> dict[str, dict]:
@@ -30,6 +36,25 @@ def _observations(document: dict) -> dict[str, dict]:
 
 def _assert_render_pins(document: dict) -> None:
     observations = _observations(document)
+    formula_rows = [
+        row
+        for row in observations.values()
+        if row.get("values", {}).get("formula") not in (None, "unknown")
+    ]
+    assert len(formula_rows) == 17
+    for row in formula_rows:
+        values = row["values"]
+        if row["observation_id"] == SODIUM_SULFATE_OBSERVATION:
+            expected_formula = SODIUM_SULFATE_FORMULA
+            expected_origin = SODIUM_SULFATE_NOTICE_ORIGIN
+        else:
+            expected_formula = ADJUSTED_FORMULA
+            expected_origin = FORMULA_NOTICE_ORIGIN
+        assert values["formula"] == expected_formula
+        notice, = row["notices"]
+        assert notice["kind"] == NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION.value
+        assert notice["affected_quantities"] == [values["quantity"]]
+        assert notice["origin"] == expected_origin
     point_count = sum(
         len(row["values"]["points"]) for row in observations.values()
     )
@@ -428,6 +453,13 @@ def test_render_pins_and_row_count_reject_mutations() -> None:
     with pytest.raises(AssertionError):
         _assert_render_pins(changed_table9_footnote)
 
+    changed_formula = deepcopy(document)
+    changed_formula["species"][NATURAL]["observations"][0]["values"]["formula"] = (
+        "Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6.1"
+    )
+    with pytest.raises(AssertionError):
+        _assert_render_pins(changed_formula)
+
 
 def test_isolated_migration_preserves_rows_units_conditions_and_schema_gaps() -> None:
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
@@ -508,7 +540,24 @@ def test_isolated_migration_preserves_rows_units_conditions_and_schema_gaps() ->
             assert row.identity.temperature_K is not None
             assert row.identity.temperature_K.is_value
             assert row.point_conditions is not None
+            assert row.point_conditions["temperature_K"].state.is_value
             assert row.point_conditions["temperature_K"].locator is not None
+        parent_observation_id = row.observation_id.split("::", 2)[1]
+        source_row = source_observations[parent_observation_id]
+        expected_formula = source_row["values"].get("formula")
+        if expected_formula not in (None, "unknown"):
+            assert row.identity.species.formula == expected_formula
+            assert expected_formula in {
+                ADJUSTED_FORMULA,
+                SODIUM_SULFATE_FORMULA,
+            }
+            assert parse_species_formula(
+                row.identity.species.formula, species=row.identity.species
+            ) is not None
+            assert any(
+                notice.kind is NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION
+                for notice in row.notices
+            )
         for axis in ("total_pressure_Pa", "fO2_Pa", "standard_pressure_Pa"):
             state = getattr(row.identity, axis, None)
             if state is not None:

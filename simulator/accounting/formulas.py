@@ -584,6 +584,13 @@ def _declared_molar_mass(value: Mapping[str, Any]) -> float | None:
 
 def _clean_formula_text(formula: str) -> str:
     text = re.sub(r"\s+", "", str(formula).strip())
+    return _strip_formula_phase_suffix(text)
+
+
+def _strip_formula_phase_suffix(formula: str) -> str:
+    """Remove terminal phase tags recognized by the accounting formula parser."""
+
+    text = str(formula).strip()
     previous = None
     while text and previous != text:
         previous = text
