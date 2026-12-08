@@ -9,6 +9,7 @@ from simulator import engine_cache
 from tests._monkeypatch_signature_guard import (
     ALLOWLIST_PATH,
     _effective_callable,
+    assert_allowlist_rows_were_violated,
     live_allowlisted_violations,
     load_allowlist,
     previous_allowlist,
@@ -205,6 +206,47 @@ def test_keyword_only_parameter_names_remain_part_of_the_contract():
     )
 
 
+def test_conforming_allowlisted_row_fails_the_stale_row_check(
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+):
+    import tests._monkeypatch_signature_guard as guard
+
+    entry = (
+        "simulator.engine_cache.engine_cache_key",
+        request.node.nodeid,
+    )
+    previous_allowlist = guard._ALLOWLIST
+    previous_live = guard._LIVE_ALLOWLISTED_VIOLATIONS
+    guard._ALLOWLIST = frozenset({entry})
+    guard._LIVE_ALLOWLISTED_VIOLATIONS = set()
+    try:
+        monkeypatch.setattr(
+            engine_cache,
+            "engine_cache_key",
+            lambda engine_id, chem_version, request: b"compatible",
+        )
+        with pytest.raises(AssertionError, match="stale monkeypatch signature"):
+            assert_allowlist_rows_were_violated(request.node.nodeid)
+    finally:
+        guard._ALLOWLIST = previous_allowlist
+        guard._LIVE_ALLOWLISTED_VIOLATIONS = previous_live
+
+
+def test_missing_parent_allowlist_is_empty(monkeypatch: pytest.MonkeyPatch):
+    import tests._monkeypatch_signature_guard as guard
+
+    results = iter(
+        (
+            guard.subprocess.CompletedProcess([], 0, "parent\n", ""),
+            guard.subprocess.CompletedProcess([], 0, "", ""),
+        )
+    )
+    monkeypatch.setattr(guard.subprocess, "run", lambda *args, **kwargs: next(results))
+
+    assert previous_allowlist() == frozenset()
+
+
 def test_variadic_parameters_require_the_matching_unbounded_call_shape():
     def production_positional(*args):
         return args
@@ -235,21 +277,21 @@ def test_signature_allowlist_ratchet_requires_reasons_for_additions():
     assert live <= allowlist
     assert len(live) <= len(allowlist)
     previous = previous_allowlist()
-    if previous is not None:
-        additions = allowlist - previous
-        reasoned = set()
-        has_reason = False
-        for raw_line in ALLOWLIST_PATH.read_text(encoding="utf-8").splitlines():
-            line = raw_line.strip()
-            if line.startswith("# reason:"):
-                has_reason = bool(line.partition(":")[2].strip())
-            elif line and not line.startswith("#"):
-                target, nodeid = line.split("\t", maxsplit=1)
-                if has_reason:
-                    reasoned.add((target, nodeid))
-                has_reason = False
-            elif not line:
-                has_reason = False
-        assert additions <= reasoned, (
-            "new signature allowlist entries need a one-line reason"
-        )
+    reasoned = set()
+    has_reason = False
+    for raw_line in ALLOWLIST_PATH.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if line.startswith("# reason:"):
+            has_reason = bool(line.partition(":")[2].strip())
+        elif line and not line.startswith("#"):
+            target, nodeid = line.split("\t", maxsplit=1)
+            if has_reason:
+                reasoned.add((target, nodeid))
+            has_reason = False
+        else:
+            has_reason = False
+    assert allowlist <= reasoned, "every signature allowlist row needs a one-line reason"
+    additions = allowlist - previous
+    assert additions <= reasoned, (
+        "new signature allowlist entries need a one-line reason"
+    )

@@ -46,7 +46,10 @@ from types import SimpleNamespace
 import pytest
 
 from tests._cpu_budget import cpu_budget_seconds, wall_guard_seconds
-from tests._monkeypatch_signature_guard import install_signature_guard
+from tests._monkeypatch_signature_guard import (
+    assert_allowlist_rows_were_violated,
+    install_signature_guard,
+)
 
 from tests._plugins.session_safety import (
     CHILD_HANDSHAKE_TIMEOUT_SECONDS,
@@ -266,8 +269,10 @@ def apply_test_engine_cache_env(
 def _monkeypatch_signature_conformance(
     monkeypatch: pytest.MonkeyPatch,
     request: pytest.FixtureRequest,
-) -> None:
+) -> Iterator[None]:
     install_signature_guard(monkeypatch, request.node.nodeid)
+    yield
+    assert_allowlist_rows_were_violated(request.node.nodeid)
 
 
 @pytest.fixture(autouse=True)

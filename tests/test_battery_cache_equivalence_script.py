@@ -31,7 +31,14 @@ def test_scorer_resolves_engine_cache_scope(
 ) -> None:
     monkeypatch.setenv("REGOLITH_ENGINE_CACHE", "ambient.sqlite")
 
-    def record_path(_root, _engines, *, workers, engine_cache_path):
+    def record_path(
+        _root,
+        _engines,
+        context=None,
+        *,
+        workers=1,
+        engine_cache_path=None,
+    ):
         assert engine_cache_path == (Path(expected_path) if expected_path else None)
         return 0
 
