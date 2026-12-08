@@ -5505,10 +5505,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             except liquidus_provider_failures as exc:
                 # These are the declared liquidus-provider failures:
                 # ProviderUnavailableError, LiquidusSampleError, the typed
-                # ThermoEngine failures, and EngineWorkerTimeout. They retain
-                # their classified floor fallback. EvaporationFluxRefusal is
-                # a composition-projected refusal; MeltCompositionError,
-                # IntentResultStatusError, and programming errors propagate.
+                # ThermoEngine failures, and EngineWorkerTimeout. Gate engine
+                # resource/watchdog stops are wrapped as EvaporationFluxRefusal
+                # and re-raised above; they never select this floor fallback.
+                # MeltCompositionError, IntentResultStatusError, and
+                # programming errors propagate.
                 reason = str(exc)
                 liquidus_status = _liquidus_status_from_freeze_gate_exception(
                     exc

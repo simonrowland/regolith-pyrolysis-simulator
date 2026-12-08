@@ -859,12 +859,12 @@ def test_cost_rollup_metadata_is_golden_neutral_for_runner_fixture(
 
     actual, _, expected_text = runner_golden_loader(SCENARIOS[0])
     expected = json.loads(expected_text)
+    stripped_actual = deterministic_gate_payload(copy.deepcopy(actual))
+    stripped_expected = deterministic_gate_payload(copy.deepcopy(expected))
     assert "cost_rollup_diagnostic" in actual["run_metadata"]
     assert actual["run_metadata"]["cost_rollup_diagnostic"]["price_basis"] == (
         "legacy_placeholder_awaiting_owner_ratification"
     )
-    stripped_actual = deterministic_gate_payload(copy.deepcopy(actual))
-    stripped_expected = deterministic_gate_payload(copy.deepcopy(expected))
     stripped_actual["run_metadata"].pop("cost_rollup_diagnostic", None)
     stripped_expected["run_metadata"].pop("cost_rollup_diagnostic", None)
     assert stripped_actual == stripped_expected

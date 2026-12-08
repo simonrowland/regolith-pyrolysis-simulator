@@ -335,12 +335,14 @@ def test_lunar_c0_24h_mass_and_oxygen_closure():
     from simulator.runner import PyrolysisRun
     from simulator.run_executor import RunExecutor
     from simulator.accounting import AccountingQueries
+    from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 
     run = PyrolysisRun(
         feedstock_id="lunar_mare_low_ti", campaign="C0", hours=24,
         additives_kg={}, allow_fallback_vapor=True, allow_unmeasured_alpha_fallback=True,
     )
     execution = RunExecutor().execute(run._session_config())
+    deterministic_gate_payload(execution)
     assert execution.status == "ok", execution.error_message
     assert len(execution.snapshots) == 24
     assert max(abs(row.mass_balance_error_pct) for row in execution.snapshots) <= 5e-12
@@ -458,6 +460,7 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
     from simulator.runner import PyrolysisRun
     from simulator.run_executor import RunExecutor
     from tests.test_lab_geometry_runtime import dynamic_lab_schedule, dynamic_surface_geometry_fixture
+    from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 
     schedule = dynamic_lab_schedule()
     schedule["id"] = "RH03-paired-temperature"
@@ -477,6 +480,7 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
         allow_fallback_vapor=True, allow_unmeasured_alpha_fallback=True,
     )
     execution = RunExecutor().execute(run._session_config())
+    deterministic_gate_payload(execution)
     assert execution.status == "ok", execution.error_message
     assert len(execution.snapshots) == hours
     document = run._build_output(execution)
