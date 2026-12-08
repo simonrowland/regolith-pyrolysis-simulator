@@ -1471,6 +1471,10 @@ _PROGRAM_SOURCE_SUFFIXES = frozenset({".py", ".pyi"})
 # must still be an integer.
 _PATH_SEGMENT_RE = re.compile(r"^([^\.\[]+)((?:\[[^\[\]]+\])*)$")
 _PATH_SELECTOR_RE = re.compile(r"\[([^\[\]]+)\]")
+# Amount leaf of a sample starting composition. The generic multi-bracket
+# walker resolves points[0][0]; this shape is an amount only on the
+# initial-composition path (list or tuple component), and is refused elsewhere.
+_COMPONENT_AMOUNT_PATH_SEGMENT_RE = re.compile(r"^components\[(\d+)\]\[1\]$")
 
 
 def _parse_path_segment(segment: str) -> tuple[str, tuple[str, ...]] | None:
@@ -2079,6 +2083,25 @@ def _path_is_observation_evidence(path: str) -> bool:
     return name in ("values", "equipment") or name in _SCORED_NUMERIC_CONDITIONS
 
 
+def _path_is_initial_composition_evidence(path: str) -> bool:
+    """True for an exact amount leaf in a sample's starting oxide composition."""
+    if not path or not isinstance(path, str):
+        return False
+    parts = path.split(".")
+    if len(parts) != 6:
+        return False
+    experiment_seg = _parse_path_segment(parts[0])
+    return bool(
+        experiment_seg
+        and experiment_seg[0] == "experiments"
+        and len(experiment_seg[1]) == 1
+        and re.fullmatch(r"\d+", experiment_seg[1][0])
+        and parts[1:5]
+        == ["sample", "initial_composition", "state", "value"]
+        and _COMPONENT_AMOUNT_PATH_SEGMENT_RE.fullmatch(parts[5])
+    )
+
+
 def _sample_expected_value(sample: Mapping[str, Any]) -> Any:
     if "value" in sample and "draft_value" in sample:
         raise KeyError("sample must use exactly one of value or draft_value")
@@ -2205,7 +2228,32 @@ def resolve_field_path(doc: Mapping[str, Any], path: str) -> Any:
     if not path or not isinstance(path, str):
         raise KeyError("empty path")
     cur: Any = doc
-    for raw_seg in path.split("."):
+    path_segments = path.split(".")
+    is_initial_composition_path = _path_is_initial_composition_evidence(path)
+    for raw_seg in path_segments:
+        component_amount = _COMPONENT_AMOUNT_PATH_SEGMENT_RE.fullmatch(raw_seg)
+        if component_amount:
+            if not is_initial_composition_path:
+                raise KeyError(
+                    f"malformed path segment {raw_seg!r} in {path!r}"
+                )
+            if not isinstance(cur, Mapping) or "components" not in cur:
+                raise KeyError(
+                    f"missing key 'components' while resolving {path!r}"
+                )
+            components = cur["components"]
+            index = int(component_amount.group(1))
+            if not isinstance(components, list) or index >= len(components):
+                raise KeyError(
+                    f"component index {index} out of range while resolving {path!r}"
+                )
+            component = components[index]
+            if not isinstance(component, (list, tuple)) or len(component) < 2:
+                raise KeyError(
+                    f"component {index} has no amount leaf while resolving {path!r}"
+                )
+            cur = component[1]
+            continue
         parsed = _parse_path_segment(raw_seg)
         if parsed is None:
             raise KeyError(f"malformed path segment {raw_seg!r} in {path!r}")
@@ -5509,10 +5557,8 @@ def _check_fidelity_sample_shape(
     """Validate one fidelity sample's structure (path-based or structured).
 
     When ``enforce_observation_paths`` is True (non-allowlisted / new extracts),
-        path-based samples must pin under
-        ``species.*.(observations|context)[...].(values|equipment|<condition>)``
-        so metadata-only paths cannot satisfy the gate. ``<condition>`` is
-        a scored numeric condition.
+        path-based samples must pin observation evidence or a sample starting
+        composition amount, so unrelated metadata cannot satisfy the gate.
     """
     path_keys, structured_keys = _sample_addressing_keys(sample)
     path = sample.get(path_keys[0]) if len(path_keys) == 1 else None
@@ -5532,11 +5578,15 @@ def _check_fidelity_sample_shape(
                 f"{sp}: structured sample requires observation_id and/or observable"
             )
     if path and enforce_observation_paths:
-        if not _path_is_observation_evidence(str(path)):
+        if not (
+            _path_is_observation_evidence(str(path))
+            or _path_is_initial_composition_evidence(str(path))
+        ):
             errors.append(
                 f"{sp}: path-based fidelity sample on new extracts must pin "
-                f"observation or context evidence "
-                f"(species.*.(observations|context)[id].(values|equipment|<condition>)...); "
+                f"observation or sample initial-composition evidence "
+                f"(species.*.(observations|context)[id].(values|equipment|<condition>)... "
+                f"or experiments[index].sample.initial_composition.state.value.components[index][1]); "
                 f"got path={path!r} (metadata-only paths refused)"
             )
     if "value" not in sample and "draft_value" not in sample:

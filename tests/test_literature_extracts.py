@@ -5959,8 +5959,8 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 )
 # Exact unmounted census, not a ceiling. Without the corpus mounted, each pin
 # whose locator opens corpus text counts as source-blind; with it mounted, the
-# validator reports source_blind_pin=0. Derivation on this restacked tree:
-#   131 existing green mount-dependent pins
+# validator reports source_blind_pin=0. Derivation on this integrated tree:
+#   124 barin-1995 + 7 reservoir = 131 existing mount-dependent pins
 #   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
 #   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
 #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
@@ -5971,8 +5971,10 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   +  576 gaillard-2003-hydrous-silicic-melt-activity starting-charge pins
 #   +  820 mathieu-2009-sodium-solubility-thesis starting-charge pins
 #   +  558 lopatin-2023-na-barium-borate-kems starting-charge pins
-#   = 12819. The Jang and comp3 source sets are disjoint; 9773 + 3046.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 12819
+#   = 12819 (9773 + 3046; Jang and comp3 source sets are disjoint)
+#   +  500 lester-2012-immiscible-thesis Table 2-1 corpus-table pins
+#   = 13319.
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 13319
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6198,7 +6200,9 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     #   +  576 gaillard-2003-hydrous-silicic-melt-activity starting-charge pins
     #   +  820 mathieu-2009-sodium-solubility-thesis starting-charge pins
     #   +  558 lopatin-2023-na-barium-borate-kems starting-charge pins
-    #   = 12819. The Jang and comp3 source sets are disjoint; 9773 + 3046.
+    #   = 12819 (9773 + 3046; Jang and comp3 source sets are disjoint)
+    #   +  500 lester-2012-immiscible-thesis Table 2-1 corpus-table pins
+    #   = 13319.
     assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_CEILING
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)
@@ -14873,6 +14877,55 @@ def test_bencze_supplement_fidelity_sample_rejects_mutated_value():
     errors = vle.check_all_fidelity_samples_match(doc, label=path.stem)
 
     assert any("fidelity_samples[0]" in error and "mismatch" in error for error in errors)
+
+
+def test_initial_composition_leaf_fidelity_pin_rejects_mutated_value():
+    doc = {
+        "experiments": [
+            {
+                "sample": {
+                    "initial_composition": {
+                        "state": {
+                            "tag": "value",
+                            "value": {
+                                "components": [["SiO2", "66.05"]],
+                            },
+                        },
+                    },
+                },
+            },
+        ],
+    }
+    sample = {
+        "path": (
+            "experiments[0].sample.initial_composition.state.value."
+            "components[0][1]"
+        ),
+        "value": "66.05",
+        "locator": {"page": 23, "table": "2-1"},
+    }
+    shape_errors: list[str] = []
+    vle._check_fidelity_sample_shape(
+        sample,
+        "initial-composition-mutation",
+        shape_errors,
+        doc=doc,
+        enforce_observation_paths=True,
+    )
+    assert shape_errors == []
+    assert vle.check_fidelity_sample_matches(doc, sample) == []
+    with pytest.raises(KeyError):
+        vle.resolve_field_path(
+            {"values": {"components": [["SiO2", "66.05"]]}},
+            "values.components[0][1]",
+        )
+
+    mutated = copy.deepcopy(doc)
+    mutated["experiments"][0]["sample"]["initial_composition"]["state"][
+        "value"
+    ]["components"][0][1] = "66.06"
+    errors = vle.check_fidelity_sample_matches(mutated, sample)
+    assert errors and any("mismatch" in error for error in errors), errors
 
 
 def test_fidelity_sample_mutation_reds():
