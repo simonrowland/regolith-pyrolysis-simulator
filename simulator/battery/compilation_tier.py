@@ -296,6 +296,12 @@ def _compilation_engines_for_scoring(
         return tuple(engines)
     from simulator.battery.score import is_compilation_source, is_internal_consistency
 
+    if (
+        isinstance(observation.identity, Identity)
+        and quantity_token(observation.identity)
+        is Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+    ):
+        return _compilation_engines_for_pair(engines, observation.identity)
     if not (
         is_compilation_evidence(observation)
         or is_compilation_source(observation.source_id, origin)

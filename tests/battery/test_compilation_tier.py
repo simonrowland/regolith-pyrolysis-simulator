@@ -1864,6 +1864,65 @@ def test_compilation_thermo_routes_by_phase_and_engine_quantity_capability() -> 
     )
 
 
+def _assert_measured_phase_rows_skip_non_assemblage_engines() -> None:
+    from simulator.battery.score import score_store
+
+    observation = F.observation(
+        "measured-phase-composition-routing",
+        "exp-1",
+        _na2o_liquid(Quantity.EQUILIBRIUM_PHASE_COMPOSITION),
+        Decimal("50"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="measured-phase-composition-routing",
+    )
+    residuals, _candidates = score_store(
+        _context(observation),
+        engines=(Engine.VAPOROCK, Engine.INTERNAL_ANALYTICAL),
+    )
+    assert not any(
+        row.reference == observation.observation_id for row in residuals
+    ), "production scoring retained engines with no phase-composition output"
+
+
+def test_measured_phase_composition_routes_only_to_assemblage_engines() -> None:
+    from simulator.battery.compilation_tier import _compilation_engines_for_scoring
+    from simulator.battery.score import MELTS_ENGINES, SCORE_ENGINE_SET
+
+    observation = F.observation(
+        "measured-phase-composition-candidate-routing",
+        "exp-1",
+        _na2o_liquid(Quantity.EQUILIBRIUM_PHASE_COMPOSITION),
+        Decimal("50"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="measured-phase-composition-candidate-routing",
+    )
+    assert _compilation_engines_for_scoring(
+        SCORE_ENGINE_SET,
+        observation,
+        None,
+        production_scoring=True,
+    ) == tuple(engine for engine in SCORE_ENGINE_SET if engine in MELTS_ENGINES)
+
+
+def test_measured_phase_routing_mutation_reaches_production_consumer(monkeypatch) -> None:
+    import simulator.battery.compilation_tier as compilation_tier
+
+    _assert_measured_phase_rows_skip_non_assemblage_engines()
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            compilation_tier,
+            "_compilation_engines_for_scoring",
+            lambda engines, _observation, _origin, *, production_scoring: tuple(
+                engines
+            ),
+        )
+        with pytest.raises(
+            AssertionError,
+            match="production scoring retained engines with no phase-composition output",
+        ):
+            _assert_measured_phase_rows_skip_non_assemblage_engines()
+
+
 @pytest.mark.parametrize(
     ("formula", "cea_formula", "cea_name"),
     (
