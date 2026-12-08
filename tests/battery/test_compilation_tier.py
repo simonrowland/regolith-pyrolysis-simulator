@@ -22,6 +22,7 @@ from simulator.battery.compilation_tier import (
     _parse_product,
     _iter_compilation_series_cells,
     compilation_family,
+    nasa9_fit_outcome,
     predict_thermo_attempt,
 )
 from simulator.battery.enums import (
@@ -92,6 +93,20 @@ from tests.engine_availability import (
 _PRINTED_DFG = Decimal("-3.886")
 _PRINTED_LOGK = Decimal("0.092")
 _T = Decimal("2200")
+
+
+def test_nasa9_fit_outcome_refuses_missing_value_key() -> None:
+    row = {
+        "comparison_channel": "nasa9_fit:internal-analytical",
+        "quantity": Quantity.CP.value,
+        "status": ResidualStatus.MATCH.value,
+    }
+
+    assert "value" not in row
+    assert nasa9_fit_outcome(row) == (
+        ResidualStatus.REFUSED.value,
+        RefusalReason.NOT_PROBED.value,
+    )
 
 
 def _element_identity(
@@ -2767,7 +2782,9 @@ def test_compilation_comparison_sidecar_is_additive_and_streamed(tmp_path) -> No
         centre=Decimal("-481.399"),
         pin_band_value=Decimal("0.05"),
     )
-    legacy_pin_failures = pin_failures(residuals, (legacy_pin,))
+    legacy_pin_failures = pin_failures(
+        residuals, (legacy_pin,), observations=context.observations
+    )
     report_path.write_text(
         render_score_report(
             residuals,
@@ -2845,7 +2862,11 @@ def test_compilation_comparison_sidecar_is_additive_and_streamed(tmp_path) -> No
     )
     compared: list[dict[str, str]] = []
     failures = pin_failures(
-        [], pins, compilation_comparisons=rows, comparisons=compared
+        [],
+        pins,
+        compilation_comparisons=rows,
+        observations=context.observations,
+        comparisons=compared,
     )
     assert len(compared) == 2
     assert [row["within_pin_band"] for row in compared] == ["true", "false"]
@@ -2939,6 +2960,7 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
         [],
         pins,
         compilation_comparisons=iter_compilation_comparisons_jsonl(sidecar),
+        observations=context.observations,
         comparisons=comparisons,
     )
 
@@ -2954,7 +2976,12 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
     )
     target_alias = "janaf::Al-096:T=1100::nasa_cea_9::delta_fG_kJ_mol"
     target_pin = next(pin for pin in pins if target_alias in pin.aliases)
-    legacy_failure = pin_failures([], (target_pin,))
+    legacy_failure = pin_failures(
+        [], (target_pin,), observations=context.observations
+    )
+    assert len(legacy_failure) == 1
+    assert legacy_failure[0]["reason"] == "no_live_residual_for_reference"
+    assert legacy_failure[0]["key"] == target_pin.key
     legacy_report = render_score_report(
         [],
         context=context,
@@ -2962,12 +2989,7 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
         pin_failures=legacy_failure,
         root=root,
     )
-    legacy_row = next(
-        line
-        for line in legacy_report.splitlines()
-        if line.startswith(f"| `{target_pin.key}` |")
-    )
-    assert legacy_row.split("|")[2].strip() == "no_live_residual_for_reference"
+    assert f"| `{target_pin.key}` | no_live_residual_for_reference |" in legacy_report
     comparison_report = render_score_report(
         [],
         context=context,
@@ -2984,9 +3006,24 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
 def test_real_compilation_pin_score_report_reason_before_sidecar() -> None:
     from pathlib import Path
 
+    from simulator.battery.migrate import load_yaml, observation_from_plain
     from simulator.battery.pins import load_pins, pin_failures
 
     root = Path(__file__).resolve().parents[2]
+    document = load_yaml(
+        root
+        / "data"
+        / "literature"
+        / "observations-v2"
+        / "compilations-janaf"
+        / "janaf-Al.yaml"
+    )
+    raw_observation = next(
+        row
+        for row in document["observations"]
+        if row.get("locator", {}).get("record") == "Al-096"
+    )
+    context = _context(observation_from_plain(raw_observation))
     target_alias = "janaf::Al-096:T=1100::nasa_cea_9::delta_fG_kJ_mol"
     pin = next(
         record
@@ -2995,17 +3032,19 @@ def test_real_compilation_pin_score_report_reason_before_sidecar() -> None:
         ]
         if target_alias in record.aliases
     )
-    failures = pin_failures([], (pin,))
+    failures = pin_failures([], (pin,), observations=context.observations)
+    assert len(failures) == 1
+    assert failures[0]["reason"] == "no_live_residual_for_reference"
+    assert failures[0]["key"] == pin.key
     report = render_score_report(
         [],
-        context=_context(),
+        context=context,
         engines=(Engine.INTERNAL_ANALYTICAL,),
         pin_failures=failures,
         root=root,
     )
 
-    row = next(line for line in report.splitlines() if line.startswith(f"| `{pin.key}` |"))
-    assert row.split("|")[2].strip() == "no_live_residual_for_reference"
+    assert f"| `{pin.key}` | no_live_residual_for_reference |" in report
 
 
 def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) -> None:
@@ -3027,6 +3066,14 @@ def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) 
         checker,
         "load_pins",
         lambda _path: {"pin_band_records": (pin,)},
+    )
+    monkeypatch.setattr(
+        checker,
+        "_load_reality_panel_observation_index",
+        lambda _root: (
+            {key: {"observation_id": key, "source_id": "janaf"}},
+            {key: ("janaf",)},
+        ),
     )
     residuals = tmp_path / "residuals.jsonl"
     residuals.write_text("", encoding="utf-8")

@@ -25,6 +25,10 @@ from simulator.battery.score import (  # noqa: E402
 )
 import simulator.battery.score as battery_score  # noqa: E402
 from simulator.battery.enums import Engine, Rail  # noqa: E402
+from simulator.battery.compilation_tier import _load_compilation_comparison_rows  # noqa: E402
+from simulator.battery.reality_panel import (  # noqa: E402
+    _build_reality_panel_identity_inputs,
+)
 from simulator.engine_cache import _engine_cache_path_scope  # noqa: E402
 from simulator.battery.migrate import (  # noqa: E402
     iter_observation_store_paths,
@@ -250,6 +254,7 @@ def _run(
     limit: int,
     workers: int,
     cache_path: Path | None,
+    identity_inputs,
 ) -> tuple[list[str], dict[str, dict[str, int]], float, float]:
     before_wall, before_cpu = time.perf_counter(), _cpu_seconds()
     counters: dict[str, dict[str, int]] = {}
@@ -304,12 +309,14 @@ def _run(
                     context,
                     output,
                     root=root,
+                    catalog=context.observations,
                     engines=engines,
                     rail=case.rail,
                     work_id=case.source,
                     limit=None if exact_ids is not None else limit,
                     include_diagnostics=True,
                     workers=workers,
+                    identity_inputs=identity_inputs,
                 )
         finally:
             battery_score._prepare_score_run = original_prepare
@@ -360,6 +367,14 @@ def main(argv: list[str] | None = None) -> int:
         if not context.observations:
             raise RuntimeError("selected smoke sources loaded no observations")
         context = replace(context, root=root)
+        identity_inputs = _build_reality_panel_identity_inputs(
+            context.observations,
+            catalog=context.observations,
+            comparison_rows=_load_compilation_comparison_rows(
+                root / "data" / "battery" / "compilation-comparisons.jsonl"
+            ),
+            identity_index=context._reality_panel_identity_index,
+        )
         cache_path = scratch / "engine-cache.sqlite"
         results: dict[str, list[str]] = {}
         counts: dict[str, dict[str, dict[str, int]]] = {}
@@ -379,6 +394,7 @@ def main(argv: list[str] | None = None) -> int:
             rows, engine_counts, wall, cpu = _run(
                 context, root, scratch / label, slices=slices, limit=args.limit,
                 workers=workers, cache_path=path,
+                identity_inputs=identity_inputs,
             )
             results[label] = rows
             counts[label] = engine_counts
