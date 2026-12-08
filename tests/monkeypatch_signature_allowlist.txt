@@ -921,8 +921,6 @@ simulator.thermal_train.condensation_stage_windows_K	tests/accounting/test_therm
 # reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
 simulator.thermal_train.condensation_stage_windows_K	tests/accounting/test_thermal_train_report.py::test_section_boundary_grid_has_total_latent_ownership_and_continuous_load
 # reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
-simulator.thermal_train.thermal_train_parameters_from_mapping	tests/test_capacity_coupling.py::test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result
-# reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
 simulator.transport_regime.continuum_validity_refuses	tests/chemistry/test_antoine_runtime_pins.py::test_c7_ca_partial_antoine_block_is_omitted_with_notice
 # reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
 web.events._safe_log	tests/test_backend_selection.py::test_autodetect_request_is_case_insensitive[ auto ]
