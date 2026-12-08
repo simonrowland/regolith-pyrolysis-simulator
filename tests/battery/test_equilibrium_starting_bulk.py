@@ -602,8 +602,8 @@ def test_missing_major_equilibrium_child_keeps_green_parent_identity(
             "composition_wt_pct": {
                 "SiO2": "50",
                 "MgO": "50",
-                "Al2O3": None,
             },
+            "absent_table_entries": ["Al2O3"],
         }
     ]
 
@@ -615,7 +615,7 @@ def test_missing_major_equilibrium_child_keeps_green_parent_identity(
     )
     identity_composition = child.identity.composition
     assert identity_composition is not None and identity_composition.is_value
-    # Green keeps the parent X0 identity when the child has a blank major
+    # Green keeps the parent X0 identity when the child lacks a major
     # oxide; the closure refusal stays on the child point condition.
     expected_charge = wt_pct_to_mole_fraction(
         {name: Decimal(amount) for name, amount in parent_initial_charge.items()}
