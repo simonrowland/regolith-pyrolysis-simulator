@@ -23,6 +23,7 @@ from simulator.battery.enums import (
     NoticeKind,
     PerBasis,
     Phase,
+    PhaseRole,
     Quantity,
     Rail,
     RefusalReason,
@@ -36,7 +37,9 @@ from simulator.battery.records import (
     ApproxPressure,
     BandBasis,
     FO2Control,
+    Located,
     State,
+    SweepGas,
     Value,
 )
 from simulator.battery.score import (
@@ -88,6 +91,124 @@ def _fo2_input(resolved):
         resolved.cell_material,
         None if resolved.closure else resolved.log10_fO2_bar,
     )
+
+
+def test_static_ambient_air_default_requires_no_printed_atmosphere_and_mutation_bites(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.fo2_ladder as ladder
+
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    experiment = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.unknown("source does not print total pressure")
+            ),
+            sweep_gas=Located(State.unknown("source does not state a sweep gas")),
+        ),
+    )
+    identity = replace(
+        F.activity_identity(formula="SiO2"),
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        subtype=State.of("wt_percent"),
+        phase_role=State.of(PhaseRole.SLAG),
+        counter_phase_role=State.not_applicable("not a ratio"),
+        fO2_Pa=State.unknown("source does not print pO2"),
+        total_pressure_Pa=State.unknown("source does not print total pressure"),
+    )
+    observation = F.observation(
+        "static-ambient-air-default",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="static-ambient-default-source",
+    )
+
+    def resolve(candidate_experiment):
+        return resolve_row_fo2(
+            candidate_experiment,
+            None,
+            observation,
+            quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        )
+
+    ambient = resolve(experiment)
+    assert ambient is not None
+    assert ambient.route == "ambient_air_fO2_default"
+    ambient_notice = ladder.fo2_tier_notice(
+        Quantity.EQUILIBRIUM_PHASE_COMPOSITION, ambient
+    )
+    assert ambient_notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+    assert flagged_strata((ambient_notice,)) == (
+        FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND,
+    )
+    assert "DP-010 stated default: dry ambient air" in ambient_notice.reason
+
+    inert_sweep = SweepGas(
+        species="Ar",
+        flow_sccm=State.unknown("flow is not printed"),
+        partial_pressure_Pa=State.unknown("partial pressure is not printed"),
+    )
+    inert_experiment = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            sweep_gas=Located(State.of(inert_sweep)),
+        ),
+    )
+    inert = resolve(inert_experiment)
+    assert inert is None or inert.route != "ambient_air_fO2_default"
+
+    printed_pressure_experiment = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.of(Decimal("101325")), locator=experiment.locator
+            ),
+        ),
+    )
+    printed_pressure = resolve(printed_pressure_experiment)
+    assert printed_pressure is None or printed_pressure.route != "ambient_air_fO2_default"
+
+    vacuum_experiment = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            cell_internal_pressure_note=Located(
+                State.of("source states vacuum, no numeric pressure"),
+                locator=experiment.locator,
+            ),
+        ),
+    )
+    vacuum = resolve(vacuum_experiment)
+    assert vacuum is None or vacuum.route != "ambient_air_fO2_default"
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            ladder, "_source_static_atmosphere_kind", lambda *_args: None
+        )
+        mutated_inert = resolve(inert_experiment)
+        with pytest.raises(AssertionError):
+            assert (
+                mutated_inert is None
+                or mutated_inert.route != "ambient_air_fO2_default"
+            )
+        mutated_printed_pressure = resolve(printed_pressure_experiment)
+        with pytest.raises(AssertionError):
+            assert (
+                mutated_printed_pressure is None
+                or mutated_printed_pressure.route != "ambient_air_fO2_default"
+            )
+        mutated_vacuum = resolve(vacuum_experiment)
+        with pytest.raises(AssertionError):
+            assert (
+                mutated_vacuum is None
+                or mutated_vacuum.route != "ambient_air_fO2_default"
+            )
 
 
 def test_fo2_ladder_and_migrate_share_redox_fields_in_fresh_interpreter() -> None:

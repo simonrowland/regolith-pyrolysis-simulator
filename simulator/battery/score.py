@@ -9798,6 +9798,19 @@ def _assumption_notice(quantity: Quantity, reason: str) -> Notice:
     )
 
 
+def _static_total_pressure_stratum_notice(
+    quantity: Quantity, *, reason: str, band: str
+) -> Notice:
+    return Notice(
+        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+        affected_quantities=(quantity,),
+        reason=reason,
+        origin="score:predict_with_engine",
+        band=band,
+        authority=Authority.EXTRAPOLATED,
+    )
+
+
 def _knudsen_total_pressure_details(
     notices: Sequence[Notice],
 ) -> tuple[Decimal, str, Decimal | None] | None:
@@ -19702,6 +19715,7 @@ def _compile_residual_with_lineage(
         and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
     )
     static_pressure_default_notice = None
+    static_pressure_stratum_notice = None
     if (
         static_equilibrium
         and isinstance(identity, Identity)
@@ -19709,32 +19723,92 @@ def _compile_residual_with_lineage(
         and quantity in PHASE_COMPOSITION_QUANTITIES
         and _printed_total_pressure_bar(identity, reference) is None
     ):
-        from simulator.battery.fo2_ladder import _declared_static_co_pressure
+        from simulator.battery.fo2_ladder import (
+            _declared_static_co_pressure,
+            _source_static_atmosphere_kind,
+        )
 
         inoue_sulfur_co_pressure = _declared_static_co_pressure(
             experiment, reference, quantity
         )
-        # DP-010: use the source's stated C-CO pressure for Inoue sulfur;
-        # otherwise default to ambient unless the source mentions vacuum.
-        # This is a flagged scoring input; the observation remains untouched.
-        total_pressure = (
-            inoue_sulfur_co_pressure.state.value
-            if inoue_sulfur_co_pressure is not None
-            else ATM_PA_DECIMAL
+        experiment_pressure = (
+            None
+            if experiment is None
+            else nominal_pressure_pa(
+                experiment.pressure_environment.total_pressure_Pa
+            )
         )
-        identity = replace(identity, total_pressure_Pa=State.of(total_pressure))
-        reference = replace(reference, identity=identity)
-        static_pressure_default_notice = _assumption_notice(
-            quantity,
-            (
-                "total pressure not printed; P_CO=1 atm in Inoue & Suito 1982 "
-                "p. 518 is used for the C-CO buffer point; default=1 atm "
-                "(101325 Pa); flag=static_total_pressure_from_buffer_statement"
-                if inoue_sulfur_co_pressure is not None
-                else "total pressure not printed; default=1 atm (101325 Pa; ambient "
-                "unless vacuum is mentioned); flag=static_total_pressure_default"
-            ),
-        )
+        if (
+            inoue_sulfur_co_pressure is None
+            and experiment_pressure is not None
+            and experiment_pressure > 0
+            and experiment.pressure_environment.total_pressure_Pa.inference is None
+        ):
+            reference = replace(
+                reference,
+                point_conditions={
+                    **(reference.point_conditions or {}),
+                    "total_pressure_Pa": experiment.pressure_environment.total_pressure_Pa,
+                },
+            )
+        else:
+            atmosphere_kind = _source_static_atmosphere_kind(
+                experiment, reference, quantity
+            )
+            qualitative_vacuum = atmosphere_kind == "printed_vacuum"
+            if not qualitative_vacuum:
+                total_pressure = (
+                    inoue_sulfur_co_pressure.state.value
+                    if inoue_sulfur_co_pressure is not None
+                    else ATM_PA_DECIMAL
+                )
+                identity = replace(
+                    identity,
+                    total_pressure_Pa=State.of(total_pressure),
+                )
+                reference = replace(
+                    reference,
+                    identity=identity,
+                    provenance={
+                        **(reference.provenance or {}),
+                        "_score_static_total_pressure_default": True,
+                    },
+                )
+            if inoue_sulfur_co_pressure is not None:
+                pressure_reason = (
+                    "total pressure not printed; P_CO=1 atm in Inoue & Suito "
+                    "1982 p. 518 is used for the C-CO buffer point; "
+                    "engine pressure input=1 atm (101325 Pa); "
+                    "flag=static_total_pressure_from_buffer_statement"
+                )
+            elif qualitative_vacuum:
+                pressure_reason = (
+                    "source mentions vacuum but no numeric total pressure is "
+                    "printed; ambient total-pressure default is omitted"
+                )
+            else:
+                pressure_reason = (
+                    "total pressure not printed; engine pressure input "
+                    "default=1 atm (101325 Pa); ambient-air fO2 is resolved separately "
+                    "only when no source atmosphere is printed; "
+                    "flag=static_total_pressure_default"
+                )
+            static_pressure_default_notice = _assumption_notice(
+                quantity, pressure_reason
+            )
+            static_pressure_stratum_notice = _static_total_pressure_stratum_notice(
+                quantity,
+                reason=(
+                    "static_total_pressure_unquantified_vacuum"
+                    if qualitative_vacuum
+                    else "static_total_pressure_default: " + pressure_reason
+                ),
+                band=(
+                    "static_total_pressure_unquantified_vacuum"
+                    if qualitative_vacuum
+                    else "static_total_pressure_default"
+                ),
+            )
     implied_alpha_reference = _implied_alpha_activity_observation(reference)
     gate_reference = implied_alpha_reference or reference
     if experiment is not None:
@@ -19845,6 +19919,11 @@ def _compile_residual_with_lineage(
             ()
             if static_pressure_default_notice is None
             else (static_pressure_default_notice,)
+        ),
+        (
+            ()
+            if static_pressure_stratum_notice is None
+            else (static_pressure_stratum_notice,)
         ),
         _quench_notices(reference),
     )

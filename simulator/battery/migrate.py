@@ -2146,6 +2146,7 @@ class _MassPercentClosureResult:
     dropped_mass: Decimal = Decimal("0")
     printed_analysis_total: Decimal | None = None
     unclosed_printed_oxide_total: Decimal | None = None
+    capability_gap_components: tuple[tuple[str, Decimal], ...] = ()
 
     def __iter__(self) -> Iterator[Composition | _CompositionRefusal | None]:
         # Preserve the established two-value unpacking at validation callers.
@@ -5424,6 +5425,10 @@ _COMPOSITION_COMPONENTS_RETAINED_BY_DEFAULT = tuple(
     for name in _COMPOSITION_COMPONENTS
     if name not in _COMPOSITION_COMPONENTS_REQUIRING_ENGINE_LISTING
 )
+# MAGEMin's oxide input cannot represent sodium sulfide. Keep its printed amount
+# out of the oxide vector, but carry it as a capability gap instead of treating
+# it as an unknown component that invalidates the supported oxides.
+_MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS = frozenset({"Na2S"})
 
 
 def _is_engine_oxide_component(name: str) -> bool:
@@ -6132,6 +6137,23 @@ def _mass_percent_composition_derivation(
         )
     dropped = dict(closure_result.dropped_components)
     dropped_mass = closure_result.dropped_mass
+    capability_gaps = dict(closure_result.capability_gap_components)
+    if derivation is not None and capability_gaps:
+        details = ", ".join(
+            f"{name}={amount} wt%" for name, amount in capability_gaps.items()
+        )
+        derivation = replace(
+            derivation,
+            inputs=tuple(
+                dict.fromkeys(
+                    (
+                        *derivation.inputs,
+                        "engine_capability_gap: printed component(s) omitted "
+                        f"from oxide input without zeroing: {details}",
+                    )
+                )
+            ),
+        )
     if (
         dropped
         and dropped_mass <= _MASS_PERCENT_MAXIMUM_DROPPED_UNKNOWN
@@ -7369,16 +7391,7 @@ def _wt_percent_conversion_or_refusal(
                     str(raw_name), explicit_map_value=raw_amount
                 ):
                     continue
-                name, _has_mass_suffix = _mass_percent_component_key(
-                    str(raw_name)
-                )
-                if (
-                    _classify_composition_cell(raw_amount)[0] == "blank"
-                    and not (
-                        _volatile_closure_component(name) is not None
-                        and name != "S"
-                    )
-                ):
+                if _classify_composition_cell(raw_amount)[0] == "malformed":
                     diagnostics.append(
                         (
                             _GREEN_READ_OXIDE_MAP,
@@ -7547,7 +7560,16 @@ def _wt_percent_conversion_or_refusal(
                 )
             )
 
-        closure_wt = {**admitted_wt, **volatile_wt}
+        capability_gap_components = {
+            name: amount
+            for name, amount in dropped.items()
+            if name in _MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS
+        }
+        closure_wt = {
+            **admitted_wt,
+            **volatile_wt,
+            **capability_gap_components,
+        }
         for name, amount in closure_only_wt.items():
             if name not in closure_wt:
                 closure_wt[name] = amount
@@ -7587,9 +7609,18 @@ def _wt_percent_conversion_or_refusal(
             "mass-percent composition contains a negative or non-finite amount"
         ):
             diagnostics.append((_M1_ONLY_CLOSURE_CONTRIBUTOR, closure_error))
-        if dropped_mass > _MASS_PERCENT_MAXIMUM_DROPPED_UNKNOWN:
+        unhandled_dropped = {
+            name: amount
+            for name, amount in dropped.items()
+            if name not in _MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS
+        }
+        unhandled_dropped_mass = sum(
+            (abs(amount) for amount in unhandled_dropped.values()), Decimal("0")
+        )
+        if unhandled_dropped_mass > _MASS_PERCENT_MAXIMUM_DROPPED_UNKNOWN:
             details = ", ".join(
-                f"{name}={amount} wt%" for name, amount in dropped.items()
+                f"{name}={amount} wt%"
+                for name, amount in unhandled_dropped.items()
             )
             green_rejected_unsupported = any(
                 dropped_sources.get(name) == _GREEN_READ_OXIDE_MAP
@@ -7598,7 +7629,7 @@ def _wt_percent_conversion_or_refusal(
                 and name not in ATOMIC_WEIGHTS_G_PER_MOL
                 and _volatile_closure_component(name) is None
                 and _kume_formula_unit_oxide(name) is None
-                for name, amount in dropped.items()
+                for name, amount in unhandled_dropped.items()
             )
             diagnostics.append(
                 (
@@ -7706,6 +7737,7 @@ def _wt_percent_conversion_or_refusal(
             dropped_mass=dropped_mass,
             printed_analysis_total=printed_analysis_total,
             unclosed_printed_oxide_total=unclosed_printed_oxide_total,
+            capability_gap_components=tuple(capability_gap_components.items()),
         )
     except (ArithmeticError, ValueError) as exc:
         return _MassPercentClosureResult(
@@ -9380,22 +9412,6 @@ def _is_printed_phase_mass_stamp(state: object) -> bool:
     )
 
 
-def _keeps_existing_composition(state: object) -> bool:
-    """A composition already usable as itself is not replaced.
-
-    Missing, unknown, and the mass-percent printed-phase stamp are not
-    usable engine inputs. Any other value stays as the row stated it.
-    A printed unknown on the row is refused earlier, by
-    ``_row_printed_composition_unknown``.
-    """
-
-    if not isinstance(state, State) or not state.is_value:
-        return False
-    if _is_printed_phase_mass_stamp(state):
-        return False
-    return True
-
-
 def _row_printed_composition_unknown(
     point_conditions: Mapping[str, Located[Any]] | None,
 ) -> bool:
@@ -9835,6 +9851,24 @@ def _apply_equilibrium_starting_bulk(
             "composition": initial,
         }
     notices: list[Notice] = []
+    if initial.inference is not None:
+        capability_gap = next(
+            (
+                item
+                for item in initial.inference.inputs
+                if item.startswith("engine_capability_gap: ")
+            ),
+            None,
+        )
+        if capability_gap is not None:
+            notices.append(
+                Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(quantity,),
+                    reason=capability_gap,
+                    origin=origin,
+                )
+            )
     starting_note = (
         initial.locator.note.casefold()
         if initial.locator is not None and initial.locator.note is not None

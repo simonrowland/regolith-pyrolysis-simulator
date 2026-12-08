@@ -9,12 +9,22 @@ from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+import pytest
 import yaml
 
+import simulator.battery.migrate as migrate_module
+from simulator.battery.enums import EvidenceClass, NoticeKind, Quantity, ValueKind
+from simulator.battery.fo2_ladder import fo2_tier_notice, resolve_row_fo2
 from simulator.battery.migrate import to_plain
-from simulator.battery.enums import EvidenceClass, ValueKind
+from simulator.battery.score import (
+    FLAGGED_STRATUM_APPROXIMATE_PRESSURE,
+    flagged_strata,
+)
+from simulator.battery.source_declarations import SOURCE_DECLARATIONS, SourceRule
 from simulator.battery.consumer_inputs import collect_consumer_inputs
 from simulator.battery.generators.bench import activity_request_for_engine
+from simulator.physical_constants import ATM_PA_DECIMAL, BAR_PA_DECIMAL
+from simulator.source_ids import INOUE_SUITO_VANADIUM_SOURCE_ID
 from tests.battery.test_bench_generators import case as consumer_case
 from tests.battery.factories import migrate_one_extract
 
@@ -582,10 +592,9 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
 
     identity = to_plain(table1)["identity"]
     assert identity["temperature_K"]["value"] == "1523.15"
-    assert identity["composition"]["tag"] == "unknown"
-    assert identity["composition"]["reason"] == (
-        "mass-percent composition is not usable: mass-percent composition "
-        "contains invalid component cells"
+    assert identity["composition"]["tag"] == "value"
+    assert identity["composition"]["value"]["input_provenance"] == (
+        "printed_starting_bulk"
     )
     assert identity["total_pressure_Pa"]["tag"] == "unknown"
     assert identity["fO2_Pa"]["tag"] == "unknown"
@@ -639,11 +648,7 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
                     "printed_starting_bulk"
                 )
             else:
-                assert state["tag"] == "unknown"
-                assert state["reason"].startswith(
-                    "mass-percent composition is not usable:"
-                )
-                assert identity_composition == state
+                raise AssertionError((observation_id, state))
         else:
             if state["tag"] == "unknown":
                 refused_compositions[observation_id] = state["reason"]
@@ -685,10 +690,9 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         axes = to_plain(row)["identity"]
         assert axes["temperature_K"]["tag"] == "value"
         if row is table1:
-            assert axes["composition"]["tag"] == "unknown"
-            assert axes["composition"]["reason"] == (
-                "mass-percent composition is not usable: mass-percent composition "
-                "contains invalid component cells"
+            assert axes["composition"]["tag"] == "value"
+            assert axes["composition"]["value"]["input_provenance"] == (
+                "printed_starting_bulk"
             )
         elif row is table2:
             table2_id = row.observation_id.split("::", 1)[-1]
@@ -852,10 +856,8 @@ def test_inoue_final_slag_rows_use_source_initial_slag_not_their_assay() -> None
         assert "column_header=initial slag composition" in input_note
         composition = observation.identity.composition
         assert composition is not None
-        if composition.is_value:
-            assert composition.value.input_provenance == "printed_starting_bulk"
-        else:
-            assert composition.is_unknown
+        assert composition.is_value, (source_id, composition)
+        assert composition.value.input_provenance == "printed_starting_bulk"
         open_system = [
             notice
             for notice in observation.notices
@@ -902,11 +904,20 @@ def test_inoue_final_slag_rows_use_source_initial_slag_not_their_assay() -> None
         "inoue_suito_1982_t1_sample_16_slag_SiO2_slag_sio2_wt"
     ]
     assert sample16_silica.identity.composition is not None
-    assert sample16_silica.identity.composition.is_unknown
-    assert sample16_silica.identity.composition.reason == (
-        "mass-percent composition is not usable: partial analysis contains "
-        "unsupported component(s) above 0.5 wt%: Na2S=2.18 wt%"
+    assert sample16_silica.identity.composition.is_value
+    assert sample16_silica.identity.composition.value.input_provenance == (
+        "printed_starting_bulk"
     )
+    assert "Na2S" not in dict(sample16_silica.identity.composition.value.components)
+    capability_gap = [
+        notice
+        for notice in sample16_silica.notices
+        if notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+        and "engine_capability_gap:" in notice.reason
+    ]
+    assert len(capability_gap) == 1
+    assert "Na2S=2.18 wt%" in capability_gap[0].reason
+    assert "without zeroing" in capability_gap[0].reason
     assert any(
         notice.band == "slag_only_starting_bulk_metal_ratio_unprinted"
         and notice.authority.value == "bridge"
@@ -917,6 +928,129 @@ def test_inoue_final_slag_rows_use_source_initial_slag_not_their_assay() -> None
         and "Na loss" in notice.reason
         for notice in sample16_silica.notices
     )
+
+
+def test_blank_and_sulfide_starting_bulk_mutations_bite(monkeypatch) -> None:
+    blank_oxide_pair = {
+        "Na2O": Decimal("60.0"),
+        "SiO2": Decimal("40.02"),
+        "Na2S": "—",
+    }
+    sulfide_oxide_pair = {
+        "Na2O": Decimal("54.6"),
+        "SiO2": Decimal("43.18"),
+        "Na2S": Decimal("2.18"),
+    }
+
+    def require_usable_starting_bulk(result) -> None:
+        assert result.refusal is None
+        assert result.composition is not None
+
+    require_usable_starting_bulk(
+        migrate_module._wt_percent_conversion_or_refusal(blank_oxide_pair)
+    )
+    sulfide_result = migrate_module._wt_percent_conversion_or_refusal(
+        sulfide_oxide_pair
+    )
+    require_usable_starting_bulk(sulfide_result)
+    assert sulfide_result.capability_gap_components == (("Na2S", Decimal("2.18")),)
+
+    original_classifier = migrate_module._classify_composition_cell
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migrate_module,
+            "_classify_composition_cell",
+            lambda value: (
+                ("malformed", None)
+                if value == "—"
+                else original_classifier(value)
+            ),
+        )
+        with pytest.raises(AssertionError):
+            require_usable_starting_bulk(
+                migrate_module._wt_percent_conversion_or_refusal(blank_oxide_pair)
+            )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migrate_module,
+            "_MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS",
+            frozenset(),
+        )
+        with pytest.raises(AssertionError):
+            require_usable_starting_bulk(
+                migrate_module._wt_percent_conversion_or_refusal(sulfide_oxide_pair)
+            )
+
+
+def test_vanadium_static_rows_use_flagged_printed_pO2_midpoint_and_mutation_bites(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vanadium_source = (
+        ROOT
+        / "data/literature/extracts/inoue-suito-1982-vanadium-mgo-saturated-slag.yaml"
+    )
+    document = yaml.safe_load(vanadium_source.read_text(encoding="utf-8"))
+    migrator = migrate_one_extract(
+        ROOT,
+        vanadium_source,
+        index={
+            INOUE_SUITO_VANADIUM_SOURCE_ID: {
+                **document["source"],
+                "source_id": INOUE_SUITO_VANADIUM_SOURCE_ID,
+            }
+        },
+        aliases={},
+    )
+    migrator.finalize()
+    row = next(
+        observation
+        for observation in migrator.result.observations.values()
+        if observation.source_id == INOUE_SUITO_VANADIUM_SOURCE_ID
+        and observation.identity.quantity.is_value
+        and observation.identity.quantity.value
+        is Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+    )
+    experiment = migrator.result.experiments[row.experiment_id]
+
+    def resolve():
+        return resolve_row_fo2(
+            experiment,
+            None,
+            row,
+            quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        )
+
+    midpoint = ATM_PA_DECIMAL * Decimal("10") ** Decimal("-8.5")
+    resolved = resolve()
+    assert resolved is not None
+    assert resolved.route == "source_declared_oxygen_pressure_interval"
+    assert resolved.po2_bar == float(midpoint / BAR_PA_DECIMAL)
+    assert resolved.notice is not None
+    assert "geometric-midpoint engine input" in resolved.notice
+    notice = fo2_tier_notice(Quantity.EQUILIBRIUM_PHASE_COMPOSITION, resolved)
+    assert notice.kind is NoticeKind.APPROXIMATE_PRESSURE
+    assert notice.band == (
+        "pO2=10^-8 to 10^-9 atm; midpoint=10^-8.5 atm; input +/-0.5 dex"
+    )
+    assert flagged_strata((notice,)) == (
+        FLAGGED_STRATUM_APPROXIMATE_PRESSURE,
+    )
+
+    with monkeypatch.context() as mutation:
+        mutation.setitem(
+            SOURCE_DECLARATIONS[INOUE_SUITO_VANADIUM_SOURCE_ID],
+            "static_oxygen_partial_pressure_Pa",
+            SourceRule(
+                ATM_PA_DECIMAL * Decimal("10") ** Decimal("-8"),
+                "mutated source point",
+            ),
+        )
+        changed = resolve()
+        with pytest.raises(AssertionError):
+            assert changed is not None and changed.po2_bar == float(
+                midpoint / BAR_PA_DECIMAL
+            )
 
 
 def test_phase_route_sources_have_no_own_target_in_prediction_input() -> None:

@@ -5756,6 +5756,85 @@ def test_static_phase_assemblage_rows_reach_predictor(
     assert calls == [Engine.MAGEMIN]
 
 
+def test_static_total_pressure_default_is_excluded_from_measured_headline_and_mutation_bites(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    experiment = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.unknown("source does not print total pressure")
+            ),
+            sweep_gas=Located(State.unknown("source does not state a sweep gas")),
+        ),
+    )
+    identity = replace(
+        F.activity_identity(formula="SiO2"),
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        subtype=State.of("wt_percent"),
+        phase_role=State.of(PhaseRole.SLAG),
+        counter_phase_role=State.not_applicable("not a ratio"),
+        fO2_Pa=State.unknown("source does not print pO2"),
+        total_pressure_Pa=State.unknown("source does not print total pressure"),
+    )
+    reference = F.observation(
+        "static-total-pressure-default",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="static-pressure-default-source",
+    )
+    context = ScoreContext(
+        works={},
+        experiments={experiment.experiment_id: experiment},
+        observations={reference.observation_id: reference},
+    )
+
+    def compile():
+        return compile_residual(
+            reference,
+            Engine.MAGEMIN,
+            context=context,
+            predict=lambda _engine, observation, **_kwargs: _predict(
+                Decimal("0.5"), observation.identity
+            ),
+        )[0]
+
+    residual = compile()
+    assert score_mod.flagged_strata(residual.notices) == (
+        score_mod.FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND,
+    )
+    _assert_flagged_residual_is_excluded_from_measured_headline(
+        residual, context, Engine.MAGEMIN
+    )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_mod,
+            "_static_total_pressure_stratum_notice",
+            lambda quantity, *, reason, band: score_mod._assumption_notice(
+                quantity, reason
+            ),
+        )
+        unstratified = compile()
+        assert score_mod.flagged_strata(unstratified.notices) == ()
+        headline = next(
+            row
+            for row in score_mod.headline_rows(
+                (unstratified,), context=context, engines=(Engine.MAGEMIN,)
+            )
+            if row["rail"] == Rail.MELT_ACTIVITY.value
+        )
+        assert headline["n"] == 1
+        with pytest.raises(AssertionError):
+            _assert_flagged_residual_is_excluded_from_measured_headline(
+                unstratified, context, Engine.MAGEMIN
+            )
+
+
 @pytest.mark.parametrize(
     ("quantity", "formula", "reason"),
     (
