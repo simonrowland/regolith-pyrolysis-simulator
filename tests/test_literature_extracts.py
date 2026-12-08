@@ -3616,6 +3616,100 @@ def test_allibert_printed_binary_compositions_survive_migration(tmp_path: Path):
     )
 
 
+def test_pretorius_starting_mixtures_reach_each_activity_observation(
+    tmp_path: Path,
+) -> None:
+    from tests.battery.test_migrate import _migrate_real_extract
+    from simulator.battery.enums import NoticeKind
+
+    name = "pretorius-muan-1992-chromium-oxide-activities.yaml"
+    doc = yaml.safe_load((EXTRACTS / name).read_text(encoding="utf-8"))
+    rows = [
+        row
+        for block in doc["species"].values()
+        for row in block["observations"]
+        if row["type"] in {"activity", "activity_coefficient"}
+    ]
+    assert len(rows) == 317
+    mapped = [
+        row
+        for row in rows
+        if row["point_conditions"]["composition"]["state"]["tag"] == "value"
+    ]
+    unknown = [
+        row
+        for row in rows
+        if row["point_conditions"]["composition"]["state"]["tag"] == "unknown"
+    ]
+    assert len(mapped) == 304
+    assert len(unknown) == 13
+
+    result = _migrate_real_extract(tmp_path, name, extract_doc=doc)
+    assert result.validation is not None
+    assert not result.validation.hard_issues
+    activity_ids = {row["observation_id"] for row in rows}
+    migrated = {
+        observation.observation_id.rsplit("::", 1)[-1]: observation
+        for observation in result.observations.values()
+        if observation.source_id == doc["source_id"]
+        and observation.observation_id.rsplit("::", 1)[-1] in activity_ids
+    }
+    assert set(migrated) == {row["observation_id"] for row in rows}
+
+    for source_row in rows:
+        observation = migrated[source_row["observation_id"]]
+        temperature_c = Decimal(str(source_row["T_C"]))
+        assert observation.identity.temperature_K.is_value
+        assert observation.identity.temperature_K.value == (
+            battery_migrate.celsius_to_kelvin(temperature_c)
+        )
+        source_temperature = source_row["point_conditions"]["temperature_C"]
+        migrated_temperature = observation.point_conditions["temperature_C"]
+        assert migrated_temperature.state.value == temperature_c
+        assert migrated_temperature.locator is not None
+        for field in ("page", "published_page", "pdf_page_index", "table"):
+            if field in source_temperature["locator"]:
+                assert getattr(migrated_temperature.locator, field) == (
+                    source_temperature["locator"][field]
+                )
+
+        source_composition = source_row["point_conditions"]["composition"]
+        migrated_composition = observation.point_conditions["composition"]
+        assert migrated_composition.locator is not None
+        assert migrated_composition.locator.page == 2
+        assert migrated_composition.locator.published_page == 1365
+        assert migrated_composition.locator.table == "I"
+        if source_composition["state"]["tag"] == "value":
+            assert (
+                source_row["values"]["composition_role"]["value"]
+                == "initial_charge_only"
+            )
+            printed_weights = {
+                oxide: Decimal(amount)
+                for oxide, amount in source_composition["state"]["value"][
+                    "components"
+                ].items()
+            }
+            expected = battery_migrate.wt_pct_to_mole_fraction(printed_weights)
+            assert migrated_composition.state.is_value
+            assert dict(migrated_composition.state.value.components) == dict(
+                expected.components
+            )
+            assert observation.identity.composition is not None
+            assert observation.identity.composition.is_value
+            assert (
+                observation.identity.composition.value.proxy_flag
+                == "initial_charge_only"
+            )
+            assert any(
+                notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+                for notice in observation.notices
+            )
+        else:
+            assert migrated_composition.state.is_unknown
+            assert "Table I (p. 1365)" in (migrated_composition.state.reason or "")
+
+
 
 
 def test_allibert_printed_point_phases_are_typed_at_migration(tmp_path: Path):
@@ -4557,12 +4651,10 @@ def test_lh84_top_level_payloads_not_empty():
     # under nist-webbook or a dedicated extract.
     nist = load_cached_safe_yaml((EXTRACTS / "nist-webbook.yaml").read_text(encoding="utf-8"))
     # Se may be under Se_n_ladder
-    found_coeff = False
     for sid, block in nist.get("species", {}).items():
         for obs in block.get("observations") or []:
             vals = obs.get("values") or {}
             if isinstance(vals, dict) and "coefficients" in vals:
-                found_coeff = True
                 coeffs = vals["coefficients"]
                 assert coeffs  # non-empty
     br = EXTRACTS / "behrens-rosenblatt-1972.yaml"
@@ -5865,9 +5957,22 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
         "[CaTiO3]",
     ),
 )
-# Green has 131 existing mount-dependent pins. The three CMAS extracts add
-# 1,199 + 58 + 612 exact pins; the validator census below pins the total.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 2000
+# Exact unmounted census, not a ceiling. Without the corpus mounted, each pin
+# whose locator opens corpus text counts as source-blind; with it mounted, the
+# validator reports source_blind_pin=0. Derivation on this restacked tree:
+#   131 existing green mount-dependent pins
+#   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
+#   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
+#   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
+#   + 7773 Jang et al. 2016 Tables 1 and 2 pins across 378 phase observations
+#     (Table 1: 201; Table 2: 177)
+#   = 9773 Jang-restacked pins
+#   + 1092 pretorius-muan-1992-chromium-oxide-activities starting-charge pins
+#   +  576 gaillard-2003-hydrous-silicic-melt-activity starting-charge pins
+#   +  820 mathieu-2009-sodium-solubility-thesis starting-charge pins
+#   +  558 lopatin-2023-na-barium-borate-kems starting-charge pins
+#   = 12819. The Jang and comp3 source sets are disjoint; 9773 + 3046.
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 12819
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6086,7 +6191,14 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     #   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
     #   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
     #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
-    #   = 2000, all mount-dependent.
+    #   + 7773 Jang et al. 2016 Tables 1 and 2 pins across 378 phase observations
+    #     (Table 1: 201; Table 2: 177)
+    #   = 9773 Jang-restacked pins
+    #   + 1092 pretorius-muan-1992-chromium-oxide-activities starting-charge pins
+    #   +  576 gaillard-2003-hydrous-silicic-melt-activity starting-charge pins
+    #   +  820 mathieu-2009-sodium-solubility-thesis starting-charge pins
+    #   +  558 lopatin-2023-na-barium-borate-kems starting-charge pins
+    #   = 12819. The Jang and comp3 source sets are disjoint; 9773 + 3046.
     assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_CEILING
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)
@@ -10941,6 +11053,209 @@ def test_html_cell_expands_rowspan_and_colspan(tmp_path: Path):
     assert failures == []
 
 
+def test_html_cell_cache_reparses_source_rewritten_during_fidelity_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """A later pin uses the rewritten artifact's grid, not the first grid."""
+    relative = "text/replaced-table.md"
+    artifact = tmp_path / relative
+    artifact.parent.mkdir(parents=True)
+    original_text = (
+        "<table><tr><td>0.24</td><td>0.99</td></tr></table>"
+    )
+    rewritten_text = (
+        "<table><tr><td>0.24</td><td>0.250</td></tr></table>"
+    )
+    artifact.write_text(original_text, encoding="utf-8")
+
+    doc = _minimal_extract()
+    _strip_scored_conditions(doc)
+    doc["review_status"] = "reviewed"
+    observations = doc["species"]["Fe"]["observations"]
+    later = copy.deepcopy(observations[0])
+    later["observation_id"] = "fe_alpha_2"
+    later["values"] = {"alpha": 0.25}
+    observations[0]["values"] = {"alpha": 0.24}
+    observations.append(later)
+
+    def pin(observation_id: str, value: float, column: int) -> dict:
+        return {
+            "path": (
+                f"species.Fe.observations[{observation_id}].values.alpha"
+            ),
+            "value": value,
+            "reviewed_by": "independent fixture reviewer",
+            "reviewed_on": "2026-12-06",
+            "locator": {
+                "source_path": relative,
+                "page": 1,
+                "table_row": 1,
+                "table_column": column,
+            },
+        }
+
+    doc["fidelity_samples"] = [
+        pin("fe_alpha_1", 0.24, 1),
+        pin("fe_alpha_2", 0.25, 2),
+    ]
+    parsed_tables: list[str] = []
+    original_parse = vle.parse_table_html
+
+    def parse_then_rewrite(table_html: str):
+        parsed_tables.append(table_html)
+        grid = original_parse(table_html)
+        if len(parsed_tables) == 1:
+            artifact.write_text(rewritten_text, encoding="utf-8")
+        return grid
+
+    monkeypatch.setattr(vle, "parse_table_html", parse_then_rewrite)
+
+    assert vle.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+    assert parsed_tables == [original_text, rewritten_text]
+
+
+def test_citation_text_cache_uses_rewritten_artifact_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """A later numeric pin indexes the rewritten bytes under their new digest."""
+    relative = "text/replaced-values.txt"
+    artifact = tmp_path / relative
+    artifact.parent.mkdir(parents=True)
+    original_text = "alpha 0.24 beta 0.99\n"
+    rewritten_text = "alpha 0.99 beta 0.25\n"
+    artifact.write_text(original_text, encoding="utf-8")
+
+    doc = _minimal_extract()
+    _strip_scored_conditions(doc)
+    doc["review_status"] = "reviewed"
+    observations = doc["species"]["Fe"]["observations"]
+    later = copy.deepcopy(observations[0])
+    later["observation_id"] = "fe_alpha_2"
+    later["values"] = {"alpha": 0.25}
+    observations[0]["values"] = {"alpha": 0.24}
+    observations.append(later)
+
+    def pin(observation_id: str, value: float) -> dict:
+        return {
+            "path": (
+                f"species.Fe.observations[{observation_id}].values.alpha"
+            ),
+            "value": value,
+            "reviewed_by": "independent fixture reviewer",
+            "reviewed_on": "2026-12-06",
+            "locator": {"source_path": relative, "page": 1},
+        }
+
+    doc["fidelity_samples"] = [
+        pin("fe_alpha_1", 0.24),
+        pin("fe_alpha_2", 0.25),
+    ]
+    indexed: list[tuple[tuple[Path, str], str]] = []
+    original_index = vle._cached_citation_text_index
+
+    def track_index(text, artifact_key, cache):
+        indexed.append((artifact_key, text))
+        return original_index(text, artifact_key, cache)
+
+    original_certify = vle._pinned_leaf_certifies
+    rewritten = False
+
+    def certify_then_rewrite(*args, **kwargs):
+        nonlocal rewritten
+        result = original_certify(*args, **kwargs)
+        if result and not rewritten:
+            metadata = artifact.stat()
+            artifact.write_text(rewritten_text, encoding="utf-8")
+            os.utime(
+                artifact,
+                ns=(metadata.st_atime_ns, metadata.st_mtime_ns + 1_000_000_000),
+            )
+            rewritten = True
+        return result
+
+    monkeypatch.setattr(vle, "_cached_citation_text_index", track_index)
+    monkeypatch.setattr(vle, "_pinned_leaf_certifies", certify_then_rewrite)
+
+    assert vle.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+    assert [text for _key, text in indexed] == [original_text, rewritten_text]
+    assert indexed[0][0] != indexed[1][0]
+
+
+@pytest.mark.parametrize(
+    ("stored_value", "source_text", "certifies"),
+    [
+        ("１６５０", "１\u2009６５０", False),
+        ("１\u2009６５０", "１\u2009６５０", True),
+    ],
+)
+def test_indexed_fidelity_string_leaf_keeps_digitless_group_boundary(
+    stored_value: str,
+    source_text: str,
+    certifies: bool,
+    tmp_path: Path,
+):
+    """The fidelity gate does not group fullwidth digits as an ASCII number."""
+    artifact = tmp_path / "text" / "paper.txt"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text(source_text, encoding="utf-8")
+
+    doc = _minimal_extract()
+    _strip_scored_conditions(doc)
+    doc["review_status"] = "reviewed"
+    doc["species"]["Fe"]["observations"][0]["values"] = {
+        "alpha": stored_value
+    }
+    sample = doc["fidelity_samples"][0]
+    sample["value"] = stored_value
+    sample["reviewed_by"] = "independent fixture reviewer"
+    sample["reviewed_on"] = "2026-12-06"
+    sample["locator"] = {"source_path": "text/paper.txt", "page": 1}
+
+    warnings = vle.fidelity_source_warnings(doc, artifact_root=tmp_path)
+    source_blind = next(
+        (warning for warning in warnings if warning.kind == "source_blind_pin"),
+        None,
+    )
+    assert (source_blind is None) is certifies
+    if certifies:
+        assert warnings == []
+        assert vle.certify_extract_source_fidelity(doc, artifact_root=tmp_path) == []
+    else:
+        assert source_blind is not None
+        assert source_blind.reason_codes_by_pin == (frozenset({"cited_token_absent"}),)
+        assert any(
+            "source certification refused" in refusal
+            for refusal in vle.certify_extract_source_fidelity(
+                doc, artifact_root=tmp_path
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    ("leaf", "text", "expected"),
+    [
+        ("１６５０", "１\u2009６５０", False),
+        ("１\u2009６５０", "１\u2009６５０", True),
+        ("1650", "1\u2009650", True),
+        ("1100", "1 100", False),
+        ("100", "1 100", True),
+        ("12345", "12\u2009345", True),
+        ("34567", "12\u200934\u2009567", False),
+    ],
+)
+def test_indexed_string_leaf_matches_uncached_digit_group_verdict(
+    leaf: str, text: str, expected: bool
+):
+    """Indexing preserves the uncached matcher across digit-group shapes."""
+    citation_index = vle._CitationTextIndex(text)
+
+    indexed = vle._string_leaf_in_text(leaf, text, citation_index)
+    uncached = vle._string_leaf_in_text(leaf, text)
+
+    assert indexed is uncached
+    assert indexed is expected
+
+
 def test_html_cell_address_is_a_typed_refusal(tmp_path: Path):
     """An address that does not select one cell refuses, including when the
     digits sit in the file.
@@ -11682,6 +11997,19 @@ def test_formula_label_matches_markup_and_refuses_numbers(tmp_path: Path):
         ):
             failures.append(f"cell refuse {key} {pin!r} ~ {cell_text!r}: {errors}")
     assert failures == []
+
+
+def test_printed_phase_row_formula_fields_use_formula_label_matching():
+    for field in ("sample", "analyte", "species_as_printed"):
+        sample = {
+            "path": (
+                "species.CaO.observations[phase-row].values.rows[3]."
+                f"{field}"
+            )
+        }
+        assert vle._sample_root_is_formula_label(sample)
+        leaf = vle._pinned_leaves("Al2O3", formula_label=True)[0]
+        assert vle._pinned_leaf_certifies(leaf, r"$Al_2O_3$")
 
 
 # Cartesian product of the token-boundary invariant. Layout "apart" is
@@ -16417,3 +16745,276 @@ def test_kroger_fingas_1935_alkali_silicate_equilibria_method_and_temperatures()
             assert condition.state.is_value
             assert condition.locator is not None
             assert condition.locator.table is not None
+
+
+@pytest.mark.parametrize(
+    "source_id",
+    [
+        "gaillard-2003-hydrous-silicic-melt-activity",
+        "mathieu-2009-sodium-solubility-thesis",
+        "sato-1976-lunar-fo2-apollo-17",
+    ],
+)
+def test_t2054_composition_conditions_migrate_in_isolation(source_id: str) -> None:
+    """Carry each changed composition condition, locator, and temperature."""
+    from simulator.battery.records import INITIAL_CHARGE_ONLY_PROXY_FLAG
+
+    source_path = EXTRACTS / f"{source_id}.yaml"
+    document = yaml.safe_load(source_path.read_text(encoding="utf-8"))
+    migrator = battery_factories.migrate_one_extract(
+        REPO_ROOT, source_path, index=None, aliases={}
+    )
+    migrator.finalize()
+    assert migrator.result.validation is not None
+    assert migrator.result.validation.hard_issues == ()
+
+    migrated_rows = migrator.result.observations
+    checked_points = 0
+    for species in document["species"].values():
+        for source_row in species.get("observations", []):
+            values = source_row.get("values") or {}
+            points = values.get("series") or [{}]
+            base_conditions = dict(source_row.get("point_conditions") or {})
+            base_conditions.update(values.get("point_conditions") or {})
+            expected_compositions = []
+            for point in points:
+                conditions = dict(base_conditions)
+                conditions.update(point.get("point_conditions") or {})
+                expected_compositions.append(conditions.get("composition"))
+            if not any(condition is not None for condition in expected_compositions):
+                continue
+
+            base_id = f"{source_id}::{source_row['observation_id']}"
+            migrated_ids = [
+                key
+                for key in migrated_rows
+                if key == base_id or key.startswith(f"{base_id}::")
+            ]
+            assert len(migrated_ids) == len(points), source_row["observation_id"]
+            descendants = [migrated_rows[key] for key in migrated_ids]
+
+            def source_signature(condition: dict | None) -> tuple | None:
+                if condition is None:
+                    return None
+                locator = condition.get("locator") or {}
+                return (
+                    condition["state"]["tag"],
+                    locator.get("page", locator.get("pdf_page")),
+                    locator.get("table"),
+                    locator.get("note"),
+                )
+
+            def migrated_signature(condition) -> tuple | None:
+                if condition is None:
+                    return None
+                locator = condition.locator
+                return (
+                    condition.state.tag.value,
+                    locator.page if locator is not None else None,
+                    locator.table if locator is not None else None,
+                    locator.note if locator is not None else None,
+                )
+
+            actual_conditions = [
+                (row.point_conditions or {}).get("composition")
+                for row in descendants
+            ]
+            assert Counter(map(source_signature, expected_compositions)) == Counter(
+                map(migrated_signature, actual_conditions)
+            ), source_row["observation_id"]
+            for row, condition in zip(descendants, actual_conditions):
+                assert condition is not None and condition.locator is not None
+                assert row.identity.composition is not None
+                assert row.identity.composition.tag.value == condition.state.tag.value
+                if condition.state.is_value:
+                    assert condition.state.value == row.identity.composition.value
+                if values.get("composition_role") == INITIAL_CHARGE_ONLY_PROXY_FLAG:
+                    assert row.identity.composition.is_value
+                    assert (
+                        row.identity.composition.value.proxy_flag
+                        == INITIAL_CHARGE_ONLY_PROXY_FLAG
+                    )
+
+            temperatures = [point.get("T_C") for point in points]
+            has_temperature = values.get("T_C") is not None or (
+                bool(values.get("series"))
+                and all(temperature is not None for temperature in temperatures)
+            )
+            if has_temperature:
+                assert all(row.identity.temperature_K.is_value for row in descendants)
+            checked_points += len(descendants)
+
+    assert checked_points > 0
+
+
+def test_t2054_preferring_measured_composition_breaks_point_condition_census(
+    monkeypatch,
+) -> None:
+    """The real migration guard rejects the old measured-map precedence."""
+    from simulator.battery.records import INITIAL_CHARGE_ONLY_PROXY_FLAG
+
+    original = battery_migrate._initial_charge_only_composition_proxy
+
+    def prefer_printed_map(identity, point_conditions, notices, **kwargs):
+        if (
+            kwargs.get("role") == INITIAL_CHARGE_ONLY_PROXY_FLAG
+            and point_conditions is not None
+            and "composition" in point_conditions
+            and "printed_composition" in point_conditions
+        ):
+            point_conditions = {
+                key: value
+                for key, value in point_conditions.items()
+                if key != "composition"
+            }
+        return original(identity, point_conditions, notices, **kwargs)
+
+    monkeypatch.setattr(
+        battery_migrate, "_initial_charge_only_composition_proxy", prefer_printed_map
+    )
+    with pytest.raises(
+        AssertionError, match=r"gaillard_2003_table4_run\d+_a_feo"
+    ):
+        test_t2054_composition_conditions_migrate_in_isolation(
+            "gaillard-2003-hydrous-silicic-melt-activity"
+        )
+
+
+def test_gaillard_iron_addition_notice_names_the_omitted_default_and_feot_basis(
+    tmp_path: Path,
+) -> None:
+    from simulator.battery.enums import NoticeKind
+    from simulator.battery.records import (
+        INITIAL_CHARGE_ONLY_PROXY_NOTICE,
+        INITIAL_CHARGE_ONLY_PROXY_FLAG,
+    )
+    from tests.battery.test_migrate import _migrate_real_extract
+
+    name = "gaillard-2003-hydrous-silicic-melt-activity.yaml"
+    doc = yaml.safe_load((EXTRACTS / name).read_text(encoding="utf-8"))
+    source_id = doc["source_id"]
+    added_points = []
+    glass_only_points = []
+    for species, block in doc["species"].items():
+        for source_row in block.get("observations", []):
+            for point in source_row.get("values", {}).get("series", []):
+                products = point.get("starting_products_as_printed", "")
+                if re.search(r"\+\s*Fe(?:2O3)?(?:\s|$)", str(products)):
+                    added_points.append((species, source_row, point))
+                elif str(products).startswith("#"):
+                    glass_only_points.append((species, source_row, point))
+    assert len(added_points) == 60
+    assert len(glass_only_points) == 36
+
+    result = _migrate_real_extract(tmp_path / "current", name, extract_doc=doc)
+    assert result.validation is not None
+    assert result.validation.hard_issues == ()
+
+    def migrated_row(result, source_row, point):
+        prefix = f"{source_id}::{source_row['observation_id']}::"
+        sample_marker = f":row={point['sample']}:"
+        matches = [
+            row
+            for row in result.observations.values()
+            if row.observation_id.startswith(prefix)
+            and sample_marker in row.observation_id
+        ]
+        assert len(matches) == 1, (source_row["observation_id"], point["sample"])
+        return matches[0]
+
+    target_species, target_source, target_point = next(
+        (species, source_row, point)
+        for species, source_row, point in added_points
+        if species == "FeO"
+        and source_row["observation_id"] == "gaillard_2003_table4_run1_a_feo"
+        and point["sample"] == "1/1"
+    )
+    assert target_point["starting_products_as_printed"] == "#3 + Fe2O3"
+    target_components = target_point["point_conditions"]["composition"]["state"][
+        "value"
+    ]["components"]
+    assert "FeOT" in target_components and "FeO" not in target_components
+    target = migrated_row(result, target_source, target_point)
+    proxy_notice, = (
+        notice
+        for notice in target.notices
+        if notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+        and INITIAL_CHARGE_ONLY_PROXY_NOTICE in notice.reason
+    )
+    assert INITIAL_CHARGE_ONLY_PROXY_FLAG in proxy_notice.reason
+    assert (
+        "default: added Fe/Fe2O3 mass omitted from the input composition"
+        in proxy_notice.reason
+    )
+    assert "the source does not print its amount" in proxy_notice.reason
+    assert "Table 4 lists '#3 + Fe2O3'" in proxy_notice.reason
+    iron_notice, = (
+        notice
+        for notice in target.notices
+        if notice.kind is NoticeKind.TOTAL_IRON_REPORTED_AS_FEO
+    )
+    assert iron_notice.reason == (
+        "FeOT (total iron) treated as FeO for conversion; printed key FeOT"
+    )
+
+    for _species, source_row, point in added_points:
+        observation = migrated_row(result, source_row, point)
+        role_notice, = (
+            notice
+            for notice in observation.notices
+            if notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+            and INITIAL_CHARGE_ONLY_PROXY_NOTICE in notice.reason
+        )
+        assert (
+            "default: added Fe/Fe2O3 mass omitted from the input composition"
+            in role_notice.reason
+        )
+        assert any(
+            notice.kind is NoticeKind.TOTAL_IRON_REPORTED_AS_FEO
+            for notice in observation.notices
+        )
+
+    for _species, source_row, point in glass_only_points:
+        note = point["point_conditions"]["composition"]["locator"]["note"]
+        assert "added Fe/Fe2O3 amounts are not reported" not in note
+        observation = migrated_row(result, source_row, point)
+        role_notice, = (
+            notice
+            for notice in observation.notices
+            if notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+            and INITIAL_CHARGE_ONLY_PROXY_NOTICE in notice.reason
+        )
+        assert (
+            "default: added Fe/Fe2O3 mass omitted from the input composition"
+            not in role_notice.reason
+        )
+
+    mutated = copy.deepcopy(doc)
+    mutated_source = next(
+        row
+        for row in mutated["species"][target_species]["observations"]
+        if row["observation_id"] == target_source["observation_id"]
+    )
+    mutated_point = mutated_source["values"]["series"][0]
+    components = mutated_point["point_conditions"]["composition"]["state"][
+        "value"
+    ]["components"]
+    components["FeO"] = components.pop("FeOT")
+    pin_path = (
+        f"species.{target_species}.observations[{target_source['observation_id']}]"
+        ".values.series[0].point_conditions.composition.state.value.components.FeOT"
+    )
+    pin, = (
+        sample
+        for sample in mutated["fidelity_samples"]
+        if sample["path"] == pin_path
+    )
+    pin["path"] = pin_path.removesuffix("FeOT") + "FeO"
+    mutated_result = _migrate_real_extract(
+        tmp_path / "renamed-iron-key", name, extract_doc=mutated
+    )
+    mutated_target = migrated_row(mutated_result, mutated_source, mutated_point)
+    assert not any(
+        notice.kind is NoticeKind.TOTAL_IRON_REPORTED_AS_FEO
+        for notice in mutated_target.notices
+    )

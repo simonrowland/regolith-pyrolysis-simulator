@@ -3082,7 +3082,7 @@ def _composition_from_plain(
         )
     pairs = tuple(
         (str(key), as_decimal(value))
-        for key, value in components
+        for key, value in (components.items() if _is_mapping(components) else components)
         if not _is_as_printed_provenance_echo(key)
     )
     if amount_basis is AmountBasis.MASS_PERCENT:
@@ -7990,7 +7990,7 @@ def _mass_percent_composition_located(
 
 
 def _total_iron_reported_as_feo_notice(
-    wt: Mapping[str, Decimal] | None,
+    wt: Mapping[str, object] | None,
     quantity: Quantity | None,
     origin: str,
 ) -> Notice | None:
@@ -10017,7 +10017,12 @@ def _initial_charge_only_composition_proxy(
         # occupy identity while the point carries the refusal.
         reason = refusal_reasons[0] if refusal_reasons else None
         reason = reason or composition_unknown_reason()
-        invalid = Located(State.unknown(reason), locator=locator)
+        invalid = Located(
+            State.unknown(reason),
+            point_composition.locator
+            if isinstance(point_composition, Located) and point_composition.locator
+            else locator,
+        )
         conditions["composition"] = invalid
         return (
             replace(identity, composition=invalid.state),
@@ -10124,6 +10129,13 @@ def _initial_charge_only_composition_proxy(
                 conditions["composition"] = unknown
                 return replace(identity, composition=unknown.state), conditions, list(notices)
 
+    if composition is None:
+        located = conditions.get("composition")
+        if isinstance(located, Located) and located.state.is_value:
+            candidate = located.state.value
+            if isinstance(candidate, Composition):
+                composition = candidate
+                composition_locator = located.locator or locator
     printed = conditions.get("printed_composition")
     if (
         composition is None
@@ -10142,13 +10154,6 @@ def _initial_charge_only_composition_proxy(
                 composition_locator = initial.locator or locator
         if composition is None:
             refusal_reasons.append("printed initial charge is not a usable composition proxy")
-    if composition is None:
-        located = conditions.get("composition")
-        if isinstance(located, Located) and located.state.is_value:
-            candidate = located.state.value
-            if isinstance(candidate, Composition):
-                composition = candidate
-                composition_locator = located.locator or locator
     if composition is None and identity.composition is not None:
         if identity.composition.is_value and isinstance(
             identity.composition.value, Composition
@@ -10175,10 +10180,29 @@ def _initial_charge_only_composition_proxy(
         proxy_flag=INITIAL_CHARGE_ONLY_PROXY_FLAG,
         input_provenance=PRINTED_STARTING_BULK,
     )
+    starting_products = (
+        point_composition_context.get("starting_products_as_printed")
+        if isinstance(point_composition_context, Mapping)
+        else None
+    )
+    unreported_iron_addition = (
+        isinstance(starting_products, str)
+        and (
+            re.search(r"\+\s*Fe(?:2O3)?(?:\s|$)", starting_products)
+            is not None
+        )
+    )
     located_proxy = Located(State.of(composition), locator=composition_locator)
     conditions["composition"] = located_proxy
     updated_identity = replace(identity, composition=State.of(composition))
     if quantity is not None:
+        proxy_notice = INITIAL_CHARGE_ONLY_PROXY_NOTICE
+        if unreported_iron_addition:
+            proxy_notice += (
+                "; default: added Fe/Fe2O3 mass omitted from the input composition "
+                f"because Table 4 lists {starting_products!r} and the source does "
+                "not print its amount"
+            )
         updated_notices.append(
             Notice(
                 kind=NoticeKind.SOURCE_DISAGREEMENT,
@@ -10186,11 +10210,33 @@ def _initial_charge_only_composition_proxy(
                 reason=(
                     f"{SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX} "
                     f"composition_role={INITIAL_CHARGE_ONLY_PROXY_FLAG}: "
-                    f"{INITIAL_CHARGE_ONLY_PROXY_NOTICE}"
+                    f"{proxy_notice}"
                 ),
                 origin=origin,
             )
         )
+        if unreported_iron_addition:
+            iron_components = point_oxide_map or point_declared_component_map
+            if iron_components is None and isinstance(
+                point_composition_context, Mapping
+            ):
+                raw_point_conditions = point_composition_context.get(
+                    "point_conditions"
+                )
+                if isinstance(raw_point_conditions, Mapping):
+                    iron_components = _printed_composition_map(
+                        raw_point_conditions.get("composition")
+                    )
+            iron_notice = _total_iron_reported_as_feo_notice(
+                iron_components,
+                quantity,
+                origin,
+            )
+            if iron_notice is not None and not any(
+                notice.kind is NoticeKind.TOTAL_IRON_REPORTED_AS_FEO
+                for notice in updated_notices
+            ):
+                updated_notices.append(iron_notice)
     return updated_identity, conditions, updated_notices
 
 
@@ -19438,8 +19484,14 @@ def select_declared_source(
             unused_ancillary=unused,
             field_name=name,
         )
+    diagnostic_fields = [
+        str(name)
+        for name in payload
+        if not _is_as_printed_provenance_echo(name)
+    ]
     return _unavailable_selection(
-        f"no mapped {q_token.value} field selected; source fields: " + ", ".join(payload),
+        f"no mapped {q_token.value} field selected; source fields: "
+        + ", ".join(diagnostic_fields),
         condition_ranges=condition_ranges,
         unused_ancillary=unused,
     )
@@ -22165,7 +22217,7 @@ def _gate8_notice_from_calibration(
     )
     reason = (
         f"buffer_relative_fO2_converted: buffer={buffer}; "
-        f"offset_as_printed={offset_as_printed}; calibration={calibration_id}; "
+        f"printed offset={offset_as_printed}; calibration={calibration_id}; "
         f"T={temperature_K} K; authority={authority}; "
         f"calibration_range={lo:g}–{hi:g} K; band={band_text}; "
         f"band_basis={band_basis}; "
@@ -22942,7 +22994,7 @@ def _decision_for_buffer(
         parts.append("pressure_coefficient_spread=yes")
     if request.unmatched_calibration:
         parts.append(f"unmatched_calibration={request.unmatched_calibration}")
-    parts.append(f"buffer_as_printed={request.buffer_as_printed}")
+    parts.append(f"printed buffer={request.buffer_as_printed}")
     if evaluation.region is not None:
         parts.append(f"region={evaluation.region}")
     parts.extend(_edge_offset_text(item) for item in evaluation.edge_offsets)
