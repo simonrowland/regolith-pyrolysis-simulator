@@ -799,7 +799,7 @@ def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows) -> None:
         markova,
         locator=replace(markova.locator, paragraph="R-11"),
     )
-    initial, final, uncertainty, _area_default = _mass_loss_area_inputs(
+    initial, final, uncertainty, area_default = _mass_loss_area_inputs(
         markova_experiment,
         foreign_observation,
         richter_source,
@@ -807,6 +807,9 @@ def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows) -> None:
     )
 
     assert uncertainty is None
+    # A foreign source id must not inherit Richter's printed endpoints or
+    # the apparatus area default that belongs to the real Markova row.
+    assert area_default is None
     assert not math.isclose(initial, endpoint["initial_area_mm2"] * 1.0e-6)
     assert not math.isclose(final, endpoint["final_area_mm2"] * 1.0e-6)
 

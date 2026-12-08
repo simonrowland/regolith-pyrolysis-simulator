@@ -1405,6 +1405,18 @@ def test_provider_kn_domain_uses_film_length_and_keeps_omitted_default(monkeypat
         )
     )
     assert explicit_legacy_kn == omitted_kn
+    # The recorded Kn, not a second formula, decides the class. Film length
+    # 0.001 m is free-molecular; the omitted default and the explicit 0.12 m
+    # length are transitional. A threshold move changes the named class.
+    assert transport_regime.classify_knudsen_regime(film_kn) is (
+        transport_regime.KnudsenRegime.FREE_MOLECULAR
+    )
+    assert transport_regime.classify_knudsen_regime(omitted_kn) is (
+        transport_regime.KnudsenRegime.TRANSITIONAL
+    )
+    assert transport_regime.classify_knudsen_regime(explicit_legacy_kn) is (
+        transport_regime.KnudsenRegime.TRANSITIONAL
+    )
     assert omitted.diagnostic["evaporation_flux_kg_hr"] == (
         explicit_legacy_length.diagnostic["evaporation_flux_kg_hr"]
     )
