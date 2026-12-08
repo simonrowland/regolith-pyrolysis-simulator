@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import pytest
 import yaml
 
+from simulator.battery import migrate as migrate_module
+from simulator.battery.enums import Quantity
 from simulator.battery.migrate import Migrator
 from simulator.battery.records import ApproxPressure, BandBasis
 
@@ -168,6 +170,80 @@ def test_zhang_si_render_pins_rows_and_rejects_value_mutation() -> None:
         _assert_source_pins(mutated)
 
 
+def _assert_zhang_residue_components(result, source_doc: dict) -> dict[str, list]:
+    source_id = "zhang-2021-acsesc-si"
+    source_rows = [
+        row
+        for row in source_doc["species"]["unknown"]["observations"]
+        if "residue_composition" in row["observation_id"]
+    ]
+    residue_rows = [
+        observation
+        for observation in result.observations.values()
+        if observation.source_id == source_id
+        and observation.identity.quantity.is_value
+        and observation.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    ]
+    assert len(source_rows) == 12
+    assert len(residue_rows) == 106
+
+    mass_loss_by_id = {
+        observation.observation_id.rsplit("::", 1)[-1]: observation
+        for observation in result.observations.values()
+        if observation.source_id == source_id
+        and observation.identity.quantity.is_value
+        and observation.identity.quantity.value is Quantity.MASS_LOSS_FRACTION
+    }
+    by_parent: dict[str, list] = {}
+    for source_row in source_rows:
+        parent_id = source_row["observation_id"]
+        children = [
+            row
+            for row in residue_rows
+            if row.observation_id.startswith(f"{source_id}::{parent_id}::")
+        ]
+        printed = source_row["values"]["printed_residue_oxide_wt_pct"][
+            "composition_wt_pct"
+        ]
+        expected: dict[str, Decimal] = {}
+        for oxide, raw_amount in printed.items():
+            try:
+                amount = Decimal(str(raw_amount))
+            except (InvalidOperation, ValueError):
+                continue
+            expected[oxide] = amount
+        actual = {
+            row.identity.species.formula: row.value.point
+            for row in children
+            if row.value.kind.value == "point"
+        }
+        assert actual == expected
+        assert len(children) == len(expected)
+
+        sample = source_row["values"]["sample"]
+        input_row = mass_loss_by_id[
+            f"zhang_si_table_s1_{sample.lower()}_mass_loss"
+        ]
+        assert input_row.identity.composition is not None
+        assert input_row.identity.composition.is_value
+        temperature_C = Decimal(str(source_row["values"]["T_C"]))
+        for child in children:
+            assert child.identity.temperature_K.is_value
+            assert child.identity.composition == input_row.identity.composition
+            assert child.point_conditions is not None
+            temperature = child.point_conditions["temperature_K"]
+            assert temperature.state.is_value
+            assert child.identity.temperature_K == temperature.state
+            source_temperature = child.point_conditions["temperature_C"]
+            assert source_temperature.state.is_value
+            assert source_temperature.state.value == temperature_C
+            assert source_temperature.locator is not None
+            assert source_temperature.locator.page == 71
+        by_parent[parent_id] = children
+
+    return by_parent
+
+
 def test_zhang_si_migrates_percent_and_keeps_unprinted_fo2_unknown() -> None:
     root = EXTRACT.parents[3]
     migrator = Migrator(root)
@@ -184,6 +260,9 @@ def test_zhang_si_migrates_percent_and_keeps_unprinted_fo2_unknown() -> None:
     assert rows["zhang_si_table_s1_bas1400c15m_mass_loss"].value.point == Decimal("0.03894")
     assert rows["zhang_si_table_s1_bas1200c40h_mass_loss"].value.point == Decimal("0.05539")
     assert len([key for key in rows if key.endswith("_mass_loss")]) == 12
+    residue_by_parent = _assert_zhang_residue_components(
+        migrator.result, source_doc
+    )
 
     for key in (
         "zhang_si_table_s1_bas1400c15m_mass_loss",
@@ -204,7 +283,9 @@ def test_zhang_si_migrates_percent_and_keeps_unprinted_fo2_unknown() -> None:
         )
         assert identity.fO2_Pa.is_unknown
 
-    residue = rows["zhang_2021_table1_bas1400c60m_residue_composition"]
+    residue = residue_by_parent[
+        "zhang_2021_table1_bas1400c60m_residue_composition"
+    ][0]
     assert residue.identity.total_pressure_Pa.is_unknown
     pressure_bound = residue.point_conditions["total_pressure_Pa"].state.value
     assert pressure_bound.kind.value == "bound"
@@ -215,7 +296,6 @@ def test_zhang_si_migrates_percent_and_keeps_unprinted_fo2_unknown() -> None:
         "zhang_si_table_s1_bas1400c60m_mass_loss"
     ].identity.composition
     assert residue.identity.composition.value.as_map()["Na2O"] > Decimal("0.001")
-    assert residue.value.kind.value == "unavailable"
 
     from simulator.battery.residue import _duration_seconds_with_source
 
@@ -298,6 +378,27 @@ def test_zhang_si_migrates_percent_and_keeps_unprinted_fo2_unknown() -> None:
     assert _mass_loss_sourced_alphas(experiment_1400, source_doc, 1673.15)["Na"]["alpha"] == 0.14
     assert _mass_loss_sourced_alphas(experiment_1200, source_doc, 1473.15)["Na"]["alpha"] == 0.08
     assert "Na" not in _mass_loss_sourced_alphas(experiment_1200, source_doc, 1600.0)
+
+
+def test_zhang_residue_mapping_mutation_probe() -> None:
+    root = EXTRACT.parents[3]
+    source_doc = yaml.safe_load(EXTRACT.read_text())
+    migrator = Migrator(root)
+
+    def preserve_old_unmapped_shape(values, _locator, _point_conditions):
+        return None
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(
+            migrate_module,
+            "_printed_residue_composition_series_values",
+            preserve_old_unmapped_shape,
+        )
+        migrator._migrate_extract(EXTRACT)
+        migrator.finalize()
+
+    with pytest.raises(AssertionError):
+        _assert_zhang_residue_components(migrator.result, source_doc)
 
 
 def test_zhang_v2_twin_pins_positive_run_mass_and_area() -> None:
