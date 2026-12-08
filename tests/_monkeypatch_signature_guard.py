@@ -122,8 +122,10 @@ def signature_conforms(
     if not _both_bind(production, replacement, required_positionals, required_keywords):
         return False
 
-    for index, parameter in enumerate(positional_parameters):
-        call_args = tuple(marker for _ in positional_parameters[: index + 1])
+    for positional_count in range(
+        len(required_positionals), len(positional_parameters) + 1
+    ):
+        call_args = tuple(marker for _ in range(positional_count))
         call_kwargs = {
             item.name: marker
             for item in production_parameters
