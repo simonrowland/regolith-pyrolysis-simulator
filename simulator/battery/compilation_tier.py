@@ -160,6 +160,9 @@ _THERMO_QUANTITIES = (
     | PURE_STANDARD_THERMO
     | FUSION_QUANTITIES
 )
+_PHASE_ASSEMBLAGE_QUANTITIES = frozenset(
+    {Quantity.EQUILIBRIUM_PHASE_COMPOSITION, Quantity.DISTRIBUTION_RATIO}
+)
 _ENGINE_ELLINGHAM_QUANTITIES = frozenset({Quantity.DELTA_FG, Quantity.LOG10_KF})
 _ENGINE_PURE_PHASE_QUANTITIES = frozenset(
     {Quantity.CP, Quantity.S, Quantity.H_MINUS_H298}
@@ -216,7 +219,7 @@ def _compilation_engines_for_pair(
     quantity = quantity_token(identity)
     if quantity is None:
         return tuple(engines)
-    if quantity is Quantity.EQUILIBRIUM_PHASE_COMPOSITION:
+    if quantity in _PHASE_ASSEMBLAGE_QUANTITIES:
         return tuple(engine for engine in engines if engine in MELTS_ENGINES)
     if quantity is Quantity.P_PARTIAL:
         return tuple(engine for engine in engines if engine is not Engine.MAGEMIN)
@@ -298,8 +301,7 @@ def _compilation_engines_for_scoring(
 
     if (
         isinstance(observation.identity, Identity)
-        and quantity_token(observation.identity)
-        is Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+        and quantity_token(observation.identity) in _PHASE_ASSEMBLAGE_QUANTITIES
     ):
         return _compilation_engines_for_pair(engines, observation.identity)
     if not (

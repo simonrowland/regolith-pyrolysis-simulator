@@ -1864,16 +1864,18 @@ def test_compilation_thermo_routes_by_phase_and_engine_quantity_capability() -> 
     )
 
 
-def _assert_measured_phase_rows_skip_non_assemblage_engines() -> None:
+def _assert_measured_phase_rows_skip_non_assemblage_engines(
+    quantity: Quantity,
+) -> None:
     from simulator.battery.score import score_store
 
     observation = F.observation(
-        "measured-phase-composition-routing",
+        f"measured-phase-routing-{quantity.value}",
         "exp-1",
-        _na2o_liquid(Quantity.EQUILIBRIUM_PHASE_COMPOSITION),
+        _na2o_liquid(quantity),
         Decimal("50"),
         evidence=EvidenceClass.MEASURED_DIRECT,
-        source_id="measured-phase-composition-routing",
+        source_id=f"measured-phase-routing-{quantity.value}",
     )
     residuals, _candidates = score_store(
         _context(observation),
@@ -1881,20 +1883,27 @@ def _assert_measured_phase_rows_skip_non_assemblage_engines() -> None:
     )
     assert not any(
         row.reference == observation.observation_id for row in residuals
-    ), "production scoring retained engines with no phase-composition output"
+    ), "production scoring retained non-assemblage phase engines"
 
 
-def test_measured_phase_composition_routes_only_to_assemblage_engines() -> None:
+@pytest.mark.parametrize(
+    "quantity",
+    (Quantity.EQUILIBRIUM_PHASE_COMPOSITION, Quantity.DISTRIBUTION_RATIO),
+    ids=("phase-composition", "distribution-ratio"),
+)
+def test_measured_phase_rows_route_only_to_assemblage_engines(
+    quantity: Quantity,
+) -> None:
     from simulator.battery.compilation_tier import _compilation_engines_for_scoring
     from simulator.battery.score import MELTS_ENGINES, SCORE_ENGINE_SET
 
     observation = F.observation(
-        "measured-phase-composition-candidate-routing",
+        f"measured-phase-routing-candidate-{quantity.value}",
         "exp-1",
-        _na2o_liquid(Quantity.EQUILIBRIUM_PHASE_COMPOSITION),
+        _na2o_liquid(quantity),
         Decimal("50"),
         evidence=EvidenceClass.MEASURED_DIRECT,
-        source_id="measured-phase-composition-candidate-routing",
+        source_id=f"measured-phase-routing-candidate-{quantity.value}",
     )
     assert _compilation_engines_for_scoring(
         SCORE_ENGINE_SET,
@@ -1904,10 +1913,17 @@ def test_measured_phase_composition_routes_only_to_assemblage_engines() -> None:
     ) == tuple(engine for engine in SCORE_ENGINE_SET if engine in MELTS_ENGINES)
 
 
-def test_measured_phase_routing_mutation_reaches_production_consumer(monkeypatch) -> None:
+@pytest.mark.parametrize(
+    "quantity",
+    (Quantity.EQUILIBRIUM_PHASE_COMPOSITION, Quantity.DISTRIBUTION_RATIO),
+    ids=("phase-composition", "distribution-ratio"),
+)
+def test_measured_phase_routing_mutation_reaches_production_consumer(
+    quantity: Quantity, monkeypatch
+) -> None:
     import simulator.battery.compilation_tier as compilation_tier
 
-    _assert_measured_phase_rows_skip_non_assemblage_engines()
+    _assert_measured_phase_rows_skip_non_assemblage_engines(quantity)
     with monkeypatch.context() as mutation:
         mutation.setattr(
             compilation_tier,
@@ -1918,9 +1934,9 @@ def test_measured_phase_routing_mutation_reaches_production_consumer(monkeypatch
         )
         with pytest.raises(
             AssertionError,
-            match="production scoring retained engines with no phase-composition output",
+            match="production scoring retained non-assemblage phase engines",
         ):
-            _assert_measured_phase_rows_skip_non_assemblage_engines()
+            _assert_measured_phase_rows_skip_non_assemblage_engines(quantity)
 
 
 @pytest.mark.parametrize(
