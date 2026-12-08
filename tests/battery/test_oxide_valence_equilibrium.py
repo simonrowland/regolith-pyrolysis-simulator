@@ -1,0 +1,482 @@
+"""JANAF ideal-mixing valence for non-Fe couples, and the redox census.
+
+The slope expected value is the physical statement 1/4. It is not read
+back from ``oxygen_exponent``. Flipping that sign, or dropping the fO2
+power, must fail the slope assertion.
+"""
+
+from __future__ import annotations
+
+import warnings
+from collections import Counter
+from decimal import Decimal
+
+import pytest
+
+from simulator.battery.enums import (
+    AmountBasis,
+    Authority,
+    Engine,
+    EvidenceClass,
+    NoticeKind,
+    Phase,
+    Quantity,
+    RefusalReason,
+    ValenceDenominatorKind,
+    ValenceValueForm,
+)
+from simulator.battery.identity import Identity, ValenceBasis, quantity_token
+from simulator.battery.migrate import REPO_ROOT
+from simulator.battery.records import Composition, Species, State
+from simulator.battery.score import (
+    SCORE_ENGINE_SET,
+    flagged_strata,
+    load_score_context,
+    point_magnitude,
+    predict_with_engine,
+)
+from simulator.chemistry.oxide_valence_equilibrium import (
+    OxideValenceResult,
+    oxygen_exponent,
+    project_ideal_oxide_valence,
+)
+from tests.battery.factories import observation as make_observation
+
+_SLOPE_BAND = Decimal("1e-9")
+_PHYSICAL_TITANIUM_SLOPE = Decimal("0.25")
+# Green census ae3fb1d8657bedca7208164dce0554121691d720: the 1,064
+# non_fe_valence_not_fe3_fe2 rows come from these 28 sources (1,074
+# non-Fe valence observations in the extracts; the scorecard's dominant
+# reason is the before count).
+_NON_FE_VALENCE_SOURCES = (
+    "burnham-2015-europium-redox",
+    "berry-oneill-2004-chromium-xanes",
+    "berry-2006-chromium-composition",
+    "xiao-2002-chromium-oxide-activities",
+    "sutton-2005-vanadium-xanes",
+    "tranell-2002-titanium-valence",
+    "park-morita-2025-vanadium-activity",
+    "gca-366-210-berry-2024",
+    "johnston-1965-sodium-disilicate-redox",
+    "smythe-2013-cerium-thesis",
+    "smythe-brenan-2015-cerium-redox",
+    "tranell-2000-silica-activity-titanium",
+    "tranell-1999-unsw-thesis",
+    "leister-1999-v-sodium-silicate-high-temperature",
+    "lee-bruckner-1986-borate-redox-series",
+    "lee-bruckner-1984-cr-mn-glass-redox",
+    "leister-1999-fe-v-redox-2000c",
+    "wang-seetharaman-2010-cr-oxidation-original",
+    "ehrt-2008-sn-redox-aluminosilicate",
+    "borisov-2004-karrooite-liquidus-redox",
+    "schreiber-1977-plsc8-redox-ti-zr-hf-cr-eu",
+    "schreiber-haskin-1976-plsc7-chromium-in-basalts",
+    "jugo-2010-sulfur-xanes",
+    "ferkl-2026-waste-glass-thermal-redox",
+    "jin-2022-cl-cr-sulfur-glass-solubility",
+    "schreiber-1977-tetravalent-cr-diopside",
+    "kems-045-sossi-2018-pnas-cr",
+    "berry-2003-in-situ-cr-xanes-furnace",
+)
+_NO_CONDENSED_JANAF_OXIDE = frozenset(
+    {"Cr", "Eu", "Ce", "Mn", "Sn", "S", "Co", "Sb", "Ni", "Zr", "Hf"}
+)
+
+
+def _basis(
+    form: ValenceValueForm,
+    numerator: tuple[int, ...],
+    *,
+    denominator: int | None,
+) -> ValenceBasis:
+    kind = (
+        ValenceDenominatorKind.TOTAL_ELEMENT
+        if denominator is None
+        else ValenceDenominatorKind.OXIDATION_STATE
+    )
+    return ValenceBasis(
+        numerator_oxidation_states=numerator,
+        denominator_kind=kind,
+        denominator_oxidation_state=denominator,
+        value_form=form,
+    )
+
+
+def _project_ti(fo2_bar: Decimal, temperature_K: Decimal = Decimal("1800")):
+    return project_ideal_oxide_valence(
+        element="Ti",
+        numerator_states=(4,),
+        denominator_kind=ValenceDenominatorKind.OXIDATION_STATE,
+        denominator_state=3,
+        value_form=ValenceValueForm.RATIO,
+        temperature_K=temperature_K,
+        fo2_bar=fo2_bar,
+    )
+
+
+def _ti_pair_slope() -> Decimal:
+    low = _project_ti(Decimal("1e-8"))
+    high = _project_ti(Decimal("1e-4"))
+    if not isinstance(low, OxideValenceResult) or not isinstance(high, OxideValenceResult):
+        raise AssertionError("Ti4+/Ti3+ did not project at both fO2 values")
+    if low.value <= 0 or high.value <= 0:
+        raise AssertionError("Ti4+/Ti3+ ratio is not positive")
+    return (high.value / low.value).ln() / (Decimal("1e4")).ln()
+
+
+def _assert_physical_slope() -> None:
+    slope = _ti_pair_slope()
+    if abs(slope - _PHYSICAL_TITANIUM_SLOPE) >= _SLOPE_BAND:
+        raise AssertionError(
+            f"d ln(Ti4+/Ti3+)/d ln fO2 is {slope}, not 1/4"
+        )
+
+
+def test_ideal_mixing_slope_is_one_quarter_oxygen() -> None:
+    """One-electron oxidation consumes one-quarter of an O2 molecule."""
+
+    assert oxygen_exponent(4, 3) == _PHYSICAL_TITANIUM_SLOPE
+    _assert_physical_slope()
+
+
+def test_sign_flip_of_oxygen_exponent_breaks_the_slope(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.chemistry.oxide_valence_equilibrium as owner
+
+    real = owner.oxygen_exponent
+
+    def flipped(oxidized: int, reduced: int) -> Decimal:
+        return -real(oxidized, reduced)
+
+    monkeypatch.setattr(owner, "oxygen_exponent", flipped)
+    with pytest.raises(AssertionError):
+        _assert_physical_slope()
+
+
+def test_dropping_the_fo2_term_breaks_the_slope(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.chemistry.oxide_valence_equilibrium as owner
+
+    monkeypatch.setattr(
+        owner,
+        "_relative_cation_amount",
+        lambda equilibrium_constant, fo2_bar, exponent: equilibrium_constant,
+    )
+    with pytest.raises(AssertionError):
+        _assert_physical_slope()
+
+
+def test_liquid_titanium_inside_the_printed_band_is_bridge() -> None:
+    projected = _project_ti(Decimal("1e-8"))
+    assert isinstance(projected, OxideValenceResult)
+    assert projected.value > 0
+    assert projected.authority == "bridge"
+    assert projected.extrapolated is False
+    assert projected.crystal_standard_state is False
+    assert projected.temperature_band_K is not None
+    low, high = projected.temperature_band_K
+    assert low <= Decimal("1800") <= high
+
+
+def test_temperature_outside_the_printed_span_is_extrapolated_not_zero() -> None:
+    projected = _project_ti(Decimal("1e-8"), temperature_K=Decimal("5000"))
+    assert isinstance(projected, OxideValenceResult)
+    assert projected.value > 0
+    assert projected.authority == "extrapolated"
+    assert projected.extrapolated is True
+    assert "endpoint chord" in projected.band_reason
+
+
+def test_copper_crystal_standard_state_is_flagged() -> None:
+    projected = project_ideal_oxide_valence(
+        element="Cu",
+        numerator_states=(2,),
+        denominator_kind=ValenceDenominatorKind.TOTAL_ELEMENT,
+        denominator_state=None,
+        value_form=ValenceValueForm.FRACTION,
+        temperature_K=Decimal("1500"),
+        fo2_bar=Decimal("0.21"),
+    )
+    assert isinstance(projected, OxideValenceResult)
+    assert Decimal(0) < projected.value < Decimal(1)
+    assert projected.authority == "extrapolated"
+    assert projected.crystal_standard_state is True
+    assert "crystal standard state" in projected.band_reason
+
+
+def test_elements_without_a_condensed_janaf_oxide_stay_refused() -> None:
+    for element in ("Cr", "Eu", "Ce", "Mn", "Sn", "Co"):
+        projected = project_ideal_oxide_valence(
+            element=element,
+            numerator_states=(3,),
+            denominator_kind=ValenceDenominatorKind.TOTAL_ELEMENT,
+            denominator_state=None,
+            value_form=ValenceValueForm.FRACTION,
+            temperature_K=Decimal("1800"),
+            fo2_bar=Decimal("0.21"),
+        )
+        assert not isinstance(projected, OxideValenceResult)
+        assert projected.reason == "no_independent_delta_g"
+
+
+def test_unknown_oxidation_state_stays_refused() -> None:
+    projected = project_ideal_oxide_valence(
+        element="Ti",
+        numerator_states=(5,),
+        denominator_kind=ValenceDenominatorKind.TOTAL_ELEMENT,
+        denominator_state=None,
+        value_form=ValenceValueForm.FRACTION,
+        temperature_K=Decimal("1800"),
+        fo2_bar=Decimal("0.21"),
+    )
+    assert not isinstance(projected, OxideValenceResult)
+    assert projected.reason == "oxidation_state_not_in_thermochemical_set"
+
+
+def _melt() -> Composition:
+    return Composition(
+        basis="ordered_complete_mole_inventory",
+        components=(("SiO2", Decimal("1")), ("MgO", Decimal("1"))),
+        amount_basis=AmountBasis.MOLE_FRACTION,
+    )
+
+
+def _valence_observation(
+    formula: str,
+    basis: ValenceBasis,
+    *,
+    fo2_pa: Decimal | None,
+    composition: Composition | None,
+):
+    identity = Identity(
+        quantity=Quantity.VALENCE_RATIO,
+        species=Species(formula, Phase.L),
+        temperature_K=State.of(Decimal("1800")),
+        valence_basis=State.of(basis),
+        composition=(
+            State.unknown("composition not printed")
+            if composition is None
+            else State.of(composition)
+        ),
+        fO2_Pa=(
+            State.unknown("fO2 not printed")
+            if fo2_pa is None
+            else State.of(fo2_pa)
+        ),
+        total_pressure_Pa=State.of(Decimal("100000")),
+    )
+    return make_observation(
+        f"{formula.lower()}-valence",
+        "sample-1",
+        identity,
+        Decimal("0.5"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="fixture-oxide-valence",
+    )
+
+
+def test_internal_analytical_titanium_uses_the_ideal_oxide_equilibrium() -> None:
+    observation = _valence_observation(
+        "Ti",
+        _basis(ValenceValueForm.RATIO, (4,), denominator=3),
+        fo2_pa=Decimal("10"),
+        composition=_melt(),
+    )
+    prediction = predict_with_engine(
+        Engine.INTERNAL_ANALYTICAL,
+        observation,
+    )
+    assert prediction.value is not None
+    assert prediction.value > 0
+    assert prediction.version == "janaf-ideal-oxide-valence"
+    assert prediction.authority is Authority.BRIDGE
+    assert any(
+        notice.kind is NoticeKind.FALLBACK
+        and notice.reason.startswith("stated_default_activity_model:")
+        for notice in prediction.notices
+    )
+    assert "stated-default-activity-model" in flagged_strata(prediction.notices)
+    assert "nist-janaf-4th:O-044" in prediction.coefficient_sources
+
+
+def test_missing_composition_stays_a_typed_refusal() -> None:
+    observation = _valence_observation(
+        "Ti",
+        _basis(ValenceValueForm.RATIO, (4,), denominator=3),
+        fo2_pa=Decimal("10"),
+        composition=None,
+    )
+    prediction = predict_with_engine(Engine.INTERNAL_ANALYTICAL, observation)
+    assert prediction.value is None
+    assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
+    assert prediction.refusal_detail["reason"] == "missing_input"
+    assert prediction.refusal_detail["input"] == "composition"
+
+
+def test_internal_analytical_chromium_has_no_independent_delta_g() -> None:
+    observation = _valence_observation(
+        "Cr",
+        _basis(ValenceValueForm.FRACTION, (2,), denominator=None),
+        fo2_pa=Decimal("10"),
+        composition=_melt(),
+    )
+    prediction = predict_with_engine(Engine.INTERNAL_ANALYTICAL, observation)
+    assert prediction.value is None
+    assert prediction.refusal_reason is RefusalReason.UNSUPPORTED
+    assert prediction.refusal_detail["reason"] == "no_independent_delta_g"
+
+
+def test_magemin_non_fe_valence_stays_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def hook(*args, **kwargs):
+        raise AssertionError("_predict_redox must not be called")
+
+    monkeypatch.setattr("simulator.battery.score._predict_redox", hook)
+    observation = _valence_observation(
+        "Cr",
+        _basis(ValenceValueForm.FRACTION, (2,), denominator=None),
+        fo2_pa=Decimal("10"),
+        composition=_melt(),
+    )
+    prediction = predict_with_engine(Engine.MAGEMIN, observation)
+    assert prediction.value is None
+    assert prediction.refusal_reason is RefusalReason.UNSUPPORTED
+    assert prediction.refusal_detail["reason"] == "non_fe_valence_not_fe3_fe2"
+
+
+def _median(values: list[Decimal]) -> Decimal:
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[middle]
+    return (ordered[middle - 1] + ordered[middle]) / 2
+
+
+def _log10_ratio(predicted: Decimal, observed: Decimal) -> Decimal:
+    return (predicted / observed).ln() / Decimal(10).ln()
+
+
+def test_non_fe_valence_census_on_the_twenty_eight_sources() -> None:
+    """After-census of the green non-Fe valence population.
+
+    Before, at ae3fb1d8657bedca7208164dce0554121691d720, 1,064 distinct
+    redox observations were unscored as unsupported:non_fe_valence_not_fe3_fe2.
+    This test does not tune the ideal-mixing offset.
+    """
+
+    context = load_score_context(REPO_ROOT, sources=_NON_FE_VALENCE_SOURCES)
+    rows = []
+    for observation in context.observations.values():
+        identity = observation.identity
+        if not isinstance(identity, Identity):
+            continue
+        if quantity_token(identity) is not Quantity.VALENCE_RATIO:
+            continue
+        if observation.source_id not in _NON_FE_VALENCE_SOURCES:
+            continue
+        formula = identity.species.formula if identity.species is not None else ""
+        if formula == "Fe":
+            continue
+        rows.append(observation)
+    assert rows, "the 28 sources did not load any non-Fe valence rows"
+
+    produced_any = 0
+    produced_ia = 0
+    unscored_reasons: Counter[str] = Counter()
+    ia_reasons: Counter[str] = Counter()
+    offsets: dict[tuple[str, str], list[Decimal]] = {}
+    for observation in rows:
+        identity = observation.identity
+        assert isinstance(identity, Identity)
+        formula = identity.species.formula if identity.species is not None else ""
+        experiment = context.experiments.get(observation.experiment_id)
+        bench = None
+        if experiment is not None and experiment.bench_id is not None:
+            bench = context.benches.get(experiment.bench_id)
+        engine_reasons: list[str] = []
+        any_value = False
+        for engine in SCORE_ENGINE_SET:
+            prediction = predict_with_engine(
+                engine,
+                observation,
+                experiment=experiment,
+                bench=bench,
+            )
+            if prediction.value is None:
+                assert prediction.refusal_reason is not None
+                detail = prediction.refusal_detail.get("reason")
+                typed = (
+                    f"{prediction.refusal_reason.value}:{detail}"
+                    if detail
+                    else prediction.refusal_reason.value
+                )
+                engine_reasons.append(typed)
+                if engine is Engine.INTERNAL_ANALYTICAL:
+                    ia_reasons[typed] += 1
+                continue
+            any_value = True
+            assert prediction.value != 0
+            if engine is not Engine.INTERNAL_ANALYTICAL:
+                continue
+            produced_ia += 1
+            assert any(
+                notice.reason.startswith("stated_default_activity_model:")
+                for notice in prediction.notices
+            )
+            assert "stated-default-activity-model" in flagged_strata(
+                prediction.notices
+            )
+            assert formula not in _NO_CONDENSED_JANAF_OXIDE
+            basis = identity.valence_basis
+            assert basis is not None and basis.is_value
+            form = basis.value.value_form
+            if form in {ValenceValueForm.RATIO, ValenceValueForm.FRACTION}:
+                assert prediction.value > 0
+            observed = point_magnitude(observation.value)
+            if observed is None:
+                continue
+            if form in {ValenceValueForm.RATIO, ValenceValueForm.FRACTION}:
+                if observed <= 0:
+                    continue
+                delta = _log10_ratio(prediction.value, observed)
+            elif form in {
+                ValenceValueForm.LOG10_RATIO,
+                ValenceValueForm.AVERAGE_OXIDATION_STATE,
+            }:
+                delta = prediction.value - observed
+            else:
+                continue
+            offsets.setdefault((formula, form.value), []).append(delta)
+        if any_value:
+            produced_any += 1
+        else:
+            dominant = Counter(engine_reasons).most_common(1)[0][0]
+            unscored_reasons[dominant] += 1
+
+    lines = [
+        "NON_FE_VALENCE_CENSUS",
+        f"rows {len(rows)}",
+        f"produced_any_engine {produced_any}",
+        f"produced_internal_analytical {produced_ia}",
+        "UNSCORED_DOMINANT",
+    ]
+    lines.extend(
+        f"{count:5d} {reason}" for reason, count in unscored_reasons.most_common()
+    )
+    lines.append("INTERNAL_ANALYTICAL_REFUSALS")
+    lines.extend(
+        f"{count:5d} {reason}" for reason, count in ia_reasons.most_common()
+    )
+    lines.append("IDEAL_MIXING_OFFSET")
+    for key in sorted(offsets):
+        values = offsets[key]
+        element, form = key
+        lines.append(f"{element} {form} n={len(values)} median={_median(values)}")
+    table = "\n".join(lines)
+    # The gate profile rejects pytest -s, so a passing test's stdout is hidden.
+    # A warning is still printed in the receipt.
+    warnings.warn(table, UserWarning, stacklevel=1)
+    assert produced_ia > 0, table

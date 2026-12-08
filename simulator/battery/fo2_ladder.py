@@ -7,9 +7,10 @@ The general ladder is the seeding order from d-160/d-163:
 3. the experiment's controlled atmosphere or buffer, including the
    effusion oxygen-mass-balance closure; unsupported FeO(l) metal-saturation
    activity targets are refused under d-305;
-4. for melt activity and phase-composition quantities, ambient air on a
-   non-vacuum study, stated and flagged; vacuum and Knudsen studies never use
-   the ambient rung and retain their existing vacuum/intrinsic decision;
+4. for melt activity, phase-composition, and valence-ratio quantities,
+   ambient air on a non-vacuum study, stated and flagged; vacuum and Knudsen
+   studies never use the ambient rung and retain their existing
+   vacuum/intrinsic decision;
 5. the melt's intrinsic fO2, flagged borrowed, for other quantities.
 
 Knudsen vapour rows keep printed fO2 and explicit atmosphere/buffer routes
@@ -23,9 +24,10 @@ same-cell pressure, or an effusion closure whose shared input is not a number.
 Tiers 1 and the atmosphere part of tier 3 reuse ``oxygen_condition`` routes.
 The Kress inverse lives in ``simulator.fe_redox``. The effusion closure is
 the existing oxygen-balance solver; this module only names the route.
-Tier 4 is the stated ambient-air default for melt activity and phase
-composition. Other quantities retain ``intrinsic_melt_fO2``, the ledger
-diagnostic in this tree (the d-160 feedstock seeder is not on this commit). A
+Tier 4 is the stated ambient-air default for melt activity, phase
+composition, and valence ratio. Other quantities retain
+``intrinsic_melt_fO2``, the ledger diagnostic in this tree (the d-160
+feedstock seeder is not on this commit). A
 row that resolves nothing returns None; callers refuse every engine the same
 way.
 """
@@ -93,7 +95,11 @@ _VACUUM_ROUTE = "vacuum_total_pressure_upper_bound"
 _EFFUSION_ROUTE = "effusion_oxygen_balance"
 _BLANK_CARRIER = frozenset({"", "none", "n/a", "na", "absent", "unknown", "null"})
 _TEMPERATURE_UNSET = object()
-_AMBIENT_DEFAULT_QUANTITIES = MELT_ACTIVITY_QUANTITIES | PHASE_COMPOSITION_QUANTITIES
+_AMBIENT_DEFAULT_QUANTITIES = (
+    MELT_ACTIVITY_QUANTITIES
+    | PHASE_COMPOSITION_QUANTITIES
+    | frozenset({Quantity.VALENCE_RATIO})
+)
 
 # Keep the existing ladder import path while waypoints owns the decision.
 is_vacuum_study = _waypoints._is_vacuum_study
@@ -256,8 +262,8 @@ def resolve_row_fo2(
     only when the caller does not pass one.
 
     ``quantity`` selects both the effusion closure and the melt-activity /
-    phase-composition ambient-air default. A non-vapour quantity never takes
-    the vapour closure.
+    phase-composition / valence-ratio ambient-air default. A non-vapour
+    quantity never takes the vapour closure.
     """
 
     identity = _identity(observation)

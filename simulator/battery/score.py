@@ -659,6 +659,7 @@ FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION = "mass_loss_assumption"
 FLAGGED_STRATUM_STATED_DEFAULT_JANAF = "stated_default_janaf"
 FLAGGED_STRATUM_STATED_DEFAULT_FO2 = "stated-default-fo2"
 FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE = "stated-default-total-pressure"
+FLAGGED_STRATUM_STATED_DEFAULT_ACTIVITY_MODEL = "stated-default-activity-model"
 FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION = "near_reference_transition"
 
 
@@ -2750,6 +2751,12 @@ def _classify_flagged_notice_facts(
         for _kind, reason, _band in notices
     ):
         strata.append(FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE)
+    if any(
+        isinstance(reason, str)
+        and reason.startswith("stated_default_activity_model:")
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_STATED_DEFAULT_ACTIVITY_MODEL)
     if any(
         isinstance(reason, str) and "near_reference_transition" in reason
         for _kind, reason, _band in notices
@@ -15022,6 +15029,207 @@ def _predict_static_sodium_saturation(
     )
 
 
+def _oxide_valence_refusal_class(reason: str) -> RefusalReason:
+    if reason == "invalid_temperature":
+        return RefusalReason.INVALID_IDENTITY
+    if reason == "invalid_fo2":
+        return RefusalReason.IDENTITY_INCOMPLETE
+    if reason == "predicted_valence_nonpositive_or_nonfinite":
+        return RefusalReason.METRIC_DOMAIN
+    return RefusalReason.UNSUPPORTED
+
+
+def _predict_non_fe_oxide_valence(
+    engine: Engine,
+    observation: Observation,
+    identity: Identity,
+    channel: str,
+    *,
+    experiment: Experiment | None,
+    bench: Bench | None,
+) -> EnginePrediction:
+    """Internal-analytical non-Fe valence. The equilibrium owner decides the value.
+
+    Temperature and composition use the redox material gate. fO2 uses the
+    shared ladder, including the valence-ratio ambient-air rung. This path
+    does not call an equilibrated engine cell.
+    """
+
+    from simulator.chemistry.oxide_valence_equilibrium import (
+        ACTIVITY_MODEL,
+        VERSION,
+        OxideValenceRefusal,
+        project_ideal_oxide_valence,
+    )
+
+    formula = identity.species.formula if identity.species is not None else ""
+
+    def refused(
+        reason: RefusalReason,
+        detail: dict[str, object],
+        *,
+        notices: tuple[Notice, ...] = (),
+    ) -> EnginePrediction:
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=ExecutionState.NOT_PROBED),
+            authority=Authority.REFUSED,
+            notices=notices,
+            coefficient_sources=ENGINE_COEFFICIENT_SOURCES[engine],
+            lineage_complete=False,
+            refusal_reason=reason,
+            refusal_detail=detail,
+            identity=identity,
+        )
+
+    material = _fe_redox_material(observation, identity, experiment)
+    if isinstance(material, _FeRedoxRefusal):
+        return refused(material.reason, dict(material.detail))
+    basis_state = identity.valence_basis
+    if basis_state is None or not basis_state.is_value:
+        return refused(
+            RefusalReason.INVALID_IDENTITY,
+            {
+                "reason": "valence_basis_not_projected",
+                "species": formula,
+                "detail": "valence_ratio requires a printed basis",
+            },
+        )
+    gated = replace(identity, composition=material.composition_state)
+    oxygen_input = _phase_fo2_input(
+        gated,
+        observation,
+        experiment,
+        bench,
+        quantity=Quantity.VALENCE_RATIO,
+        temperature_K=float(material.temperature),
+    )
+    if oxygen_input is None:
+        return refused(
+            RefusalReason.IDENTITY_INCOMPLETE,
+            {
+                "reason": "missing_fO2",
+                "species": formula,
+                "quantity": Quantity.VALENCE_RATIO.value,
+                "detail": "no printed fO2, buffer, or ambient-air default",
+            },
+            notices=material.notices,
+        )
+    _fo2_log, prediction_identity, fo2_notice = oxygen_input
+    oxygen = prediction_identity.fO2_Pa
+    if oxygen is None or not oxygen.is_value or oxygen.value is None:
+        return refused(
+            RefusalReason.IDENTITY_INCOMPLETE,
+            {
+                "reason": "missing_fO2",
+                "species": formula,
+                "detail": "resolved fO2 did not become a pascal identity",
+            },
+            notices=material.notices,
+        )
+    try:
+        po2_bar = as_decimal(oxygen.value) / PA_PER_BAR_DEC
+    except (TypeError, ValueError, InvalidOperation, ArithmeticError):
+        po2_bar = None
+    if po2_bar is None or not po2_bar.is_finite() or po2_bar <= 0:
+        return refused(
+            RefusalReason.IDENTITY_INCOMPLETE,
+            {
+                "reason": "missing_fO2",
+                "species": formula,
+                "detail": "resolved fO2 is not a positive finite pressure",
+            },
+            notices=material.notices,
+        )
+    basis = basis_state.value
+    projected = project_ideal_oxide_valence(
+        element=formula,
+        numerator_states=basis.numerator_oxidation_states,
+        denominator_kind=basis.denominator_kind,
+        denominator_state=basis.denominator_oxidation_state,
+        value_form=basis.value_form,
+        temperature_K=material.temperature,
+        fo2_bar=po2_bar,
+    )
+    if isinstance(projected, OxideValenceRefusal):
+        return refused(
+            _oxide_valence_refusal_class(projected.reason),
+            {
+                "reason": projected.reason,
+                "species": formula,
+                "detail": projected.detail,
+            },
+            notices=material.notices,
+        )
+    notices: list[Notice] = list(material.notices)
+    if fo2_notice is not None:
+        notices.append(fo2_notice)
+    notices.append(
+        Notice(
+            kind=NoticeKind.FALLBACK,
+            affected_quantities=(Quantity.VALENCE_RATIO,),
+            reason=(
+                f"stated_default_activity_model: {ACTIVITY_MODEL}; "
+                "original_reason=no measured activity coefficient on the "
+                "homogeneous oxide equilibrium; "
+                f"closure_states={','.join(str(state) for state in projected.states)}; "
+                f"tables={','.join(projected.tables)}"
+            ),
+            origin="simulator.chemistry.oxide_valence_equilibrium",
+            authority=Authority.EXTRAPOLATED,
+        )
+    )
+    if projected.extrapolated:
+        notices.append(
+            Notice(
+                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                affected_quantities=(Quantity.VALENCE_RATIO,),
+                reason=projected.band_reason,
+                origin="simulator.chemistry.oxide_valence_equilibrium",
+                band=(
+                    None
+                    if projected.temperature_band_K is None
+                    else (
+                        f"[{projected.temperature_band_K[0]}, "
+                        f"{projected.temperature_band_K[1]}] K"
+                    )
+                ),
+                authority=Authority.EXTRAPOLATED,
+            )
+        )
+    authority = (
+        Authority.EXTRAPOLATED
+        if projected.authority == "extrapolated"
+        else Authority.BRIDGE
+    )
+    certified_band = (
+        None
+        if projected.temperature_band_K is None
+        else {"temperature_K": projected.temperature_band_K}
+    )
+    return EnginePrediction(
+        engine=engine,
+        channel=channel,
+        execution=Execution(
+            state=ExecutionState.PRODUCED,
+            call_evidence="oxide_valence_equilibrium",
+        ),
+        value=projected.value,
+        unit="dimensionless",
+        authority=authority,
+        notices=tuple(notices),
+        coefficient_sources=tuple(
+            f"nist-janaf-4th:{table_id}" for table_id in projected.tables
+        ),
+        lineage_complete=False,
+        certified_band=certified_band,
+        requested_composition=material.composition_state,
+        identity=prediction_identity,
+        version=VERSION,
+    )
+
+
 def _predict_named_fe_valence(
     engine: Engine,
     observation: Observation,
@@ -15031,14 +15239,16 @@ def _predict_named_fe_valence(
     handles: Mapping[str, object] | None,
     isolated: bool | None,
     experiment: Experiment | None = None,
+    bench: Bench | None = None,
 ) -> EnginePrediction:
     """Route a named valence to the engine that models its couple.
 
     Fe3+/Fe2+ (ratio form) is already R. Fe3+/sumFe (fraction form) is
     scored as R = r/(1-r) after the engine returns R; r outside (0, 1)
     is refused here, before the engine. OpenIMCC's pinned candidate pack also
-    models Cr2+/Cr3+ and Ti3+/Ti4+; other non-Fe couples and unsupported
-    iron printings stay refused.
+    models Cr2+/Cr3+ and Ti3+/Ti4+. Other non-Fe couples on internal-analytical
+    use the JANAF ideal-oxide equilibrium. Every other engine leaves non-Fe
+    valence refused. Unsupported iron printings stay refused.
     """
 
     form = _fe_valence_named_form(identity)
@@ -15091,6 +15301,15 @@ def _predict_named_fe_valence(
             return unsupported(
                 "openimcc_redox_couple_not_in_pinned_pack",
                 f"the pinned OpenIMCC redox packs do not model {couple} for {formula}",
+            )
+        if engine is Engine.INTERNAL_ANALYTICAL:
+            return _predict_non_fe_oxide_valence(
+                engine,
+                observation,
+                identity,
+                channel,
+                experiment=experiment,
+                bench=bench,
             )
         return unsupported(
             "non_fe_valence_not_fe3_fe2",
@@ -16512,6 +16731,7 @@ def _predict_with_engine(
             handles=handles,
             isolated=isolated,
             experiment=experiment,
+            bench=bench,
         )
     wall_prediction = _wall_deposition_quantity_prediction(
         engine, observation, identity, quantity, channel, sources
