@@ -3139,8 +3139,13 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     # C4 is routed through the line-of-sight crown (91c50b17b61).
     # Residual Na at or under the endpoint sets outcome, stop_reason,
     # and the residual flag together to endpoint_met. The per-hour
-    # crown diagnostic publishes its geometry, uncaptured-vent, and clipped
-    # flux flags. For this clipped species, C is the open crown vent
+    # crown diagnostic publishes the default geometry, uncaptured vent, and
+    # clipped radiosity flux. Its sink-pressure notices come from the green
+    # wall-law evaluation: sink_pressure_extrapolation is the aggregate
+    # notice, and wall_condensation_thermo_extrapolated is its registered
+    # source reason. C4 uses the dedicated crown radiosity path, not the
+    # implicit carrier-balance root, so these flags do not come from that
+    # balance. For this clipped species, C is the open crown vent
     # conductance, C_O2*sqrt(M_O2/M_Na), not a headspace S/P ratio. It is
     # about 1.18e15 mol/(s Pa), versus K about 9.88e-3, so C >> K and
     # q=K*C*P_eq/(K+C) is the film-limited open-vent rate.
@@ -3156,11 +3161,13 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
     assert residual_na_kg <= endpoint_threshold_kg
     assert c4_surface_diagnostics
     for diagnostic in c4_surface_diagnostics:
-        assert diagnostic["flags"] == [
+        assert set(diagnostic["flags"]) == {
             "crown_geometry_defaulted",
+            "sink_pressure_extrapolation",
+            "wall_condensation_thermo_extrapolated",
             "crown_uncaptured_vented",
             "crown_flux_clipped",
-        ]
+        }
         na_term = diagnostic["na_term"]
         assert na_term is not None
         na_vent_conductance = CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA * math.sqrt(
