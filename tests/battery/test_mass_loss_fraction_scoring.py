@@ -768,11 +768,14 @@ def test_richter_rows_disclose_unsourced_evaporation_coefficients(
         assert intervals[formula]["lower"] == 0.0
 
 
-def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows) -> None:
-    """A foreign row cannot consume real Richter Table 1 area endpoints."""
+def _assert_foreign_source_area_endpoints_not_reused(
+    mass_loss_rows_value, *, mass_loss_point: Decimal
+) -> None:
     import simulator.battery.residue as residue_module
 
-    _richter, _richter_experiment, markova, markova_experiment, *_ = mass_loss_rows
+    _richter, _richter_experiment, markova, markova_experiment, *_ = (
+        mass_loss_rows_value
+    )
     richter_source = load_yaml(
         LITERATURE / "extracts" / "kems-010-richter-2007.yaml"
     )
@@ -800,6 +803,7 @@ def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows) -> None:
     foreign_observation = replace(
         markova,
         locator=replace(markova.locator, paragraph="R-11"),
+        value=replace(markova.value, point=mass_loss_point),
     )
     initial, final, uncertainty, area_default = residue_module._mass_loss_area_inputs(
         markova_experiment,
@@ -808,11 +812,15 @@ def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows) -> None:
         sample_mass_kg=0.0001904,
     )
 
-    assert uncertainty is None
     # A foreign source id must not inherit Richter's printed endpoints or
     # the apparatus area default that belongs to the real Markova row.
-    assert not math.isclose(initial, endpoint["initial_area_mm2"] * 1.0e-6)
-    assert not math.isclose(final, endpoint["final_area_mm2"] * 1.0e-6)
+    assert not math.isclose(initial, endpoint["initial_area_mm2"] * 1.0e-6), (
+        "initial area endpoint was reused"
+    )
+    assert not math.isclose(final, endpoint["final_area_mm2"] * 1.0e-6), (
+        "final area endpoint was reused"
+    )
+    assert uncertainty is None
     assert area_default is not None
     basis = str(area_default["basis"])
     if area_default.get("form_basis") == "migrated_sample_form":
@@ -825,15 +833,26 @@ def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows) -> None:
     assert "missing exposed_area_m2" in str(area_default["original_reason"])
 
 
-def _assert_foreign_area_test_fails_under_mutation(mass_loss_rows) -> None:
-    from simulator.battery.residue import ResidueInventoryRefusal
+def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows) -> None:
+    """A foreign row cannot consume real Richter Table 1 area endpoints."""
+    markova = mass_loss_rows[2]
+    assert markova.value.point == Decimal("0.0146")
+    assert markova.value.point is not None
+    _assert_foreign_source_area_endpoints_not_reused(
+        mass_loss_rows, mass_loss_point=markova.value.point
+    )
 
+
+def _assert_foreign_area_test_fails_under_mutation(mass_loss_rows_value) -> None:
     try:
-        test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows)
-    except AssertionError:
-        return
-    except ResidueInventoryRefusal as refusal:
-        assert refusal.reason == "area_shape_not_self_similar"
+        _assert_foreign_source_area_endpoints_not_reused(
+            mass_loss_rows_value, mass_loss_point=Decimal("0.278")
+        )
+    except AssertionError as failure:
+        assert str(failure).splitlines()[0] in {
+            "initial area endpoint was reused",
+            "final area endpoint was reused",
+        }
         return
     pytest.fail("foreign-source area endpoint mutation did not break the test")
 
