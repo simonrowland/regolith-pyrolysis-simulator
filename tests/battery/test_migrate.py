@@ -3093,6 +3093,8 @@ def test_model_derived_raw_input_method_rejects_non_string_values(
 def test_hastie_initial_charges_use_flagged_proxies_for_figure_points(
     tmp_path: Path,
 ) -> None:
+    import simulator.battery.fo2_ladder as ladder
+
     from simulator.battery.fo2_ladder import resolve_row_fo2
 
     result = _migrate_real_extract(tmp_path, "kems-020-hastie-1981-nbsir.yaml")
@@ -3213,6 +3215,12 @@ def test_hastie_initial_charges_use_flagged_proxies_for_figure_points(
     assert len(moved_notices) == 1
     assert moved_notices[0].kind is NoticeKind.SOURCE_DISAGREEMENT
     moved_experiment = result.experiments[moved_observation.experiment_id]
+    assert moved_experiment.method.is_value
+    assert moved_experiment.method.value is MethodToken.TRANSPIRATION
+    assert not ladder._is_knudsen(moved_experiment)
+    assert not ladder._waypoints._is_vacuum_study(
+        moved_experiment, None, moved_observation
+    )
     moved_fo2 = resolve_row_fo2(
         moved_experiment,
         None,
@@ -3220,9 +3228,14 @@ def test_hastie_initial_charges_use_flagged_proxies_for_figure_points(
         quantity=Quantity.ACTIVITY_COEFFICIENT,
     )
     assert moved_fo2 is not None
-    assert moved_fo2.route == "intrinsic_melt_fO2"
+    # DP-010 (owner 2026-11-27): absent a mentioned vacuum, use ambient air.
+    # An owner question is pending on whether the printed O-free carrier (N2
+    # or Ar at 0.2–1.0 atm; physical p. 15 / printed p. 9) should instead use
+    # intrinsic fO2.
+    assert moved_fo2.route == "ambient_air_default"
     assert moved_fo2.tier == 4
-    assert moved_fo2.borrowed
+    assert not moved_fo2.borrowed
+    assert not moved_fo2.closure
     moved_prediction = predict_with_engine(
         Engine.OPENIMCC,
         moved_observation,
@@ -3272,6 +3285,59 @@ def test_hastie_initial_charges_use_flagged_proxies_for_figure_points(
         and observation.identity.species.phase.value is Phase.G
         for observation in na_kms_migrated
     )
+
+
+def test_unknown_printed_kems_method_blocks_ambient_fo2_and_mutation_probe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import simulator.battery.waypoints as waypoints
+    from simulator.battery.fo2_ladder import resolve_row_fo2
+
+    result = _migrate_real_extract(
+        tmp_path, "shornikov-2000-na-zno-phosphate-vaporization.yaml"
+    )
+    observation = next(
+        row
+        for row in result.observations.values()
+        if row.source_id == "shornikov-2000-na-zno-phosphate-vaporization"
+        and row.experiment_id.endswith("::experiment::shornikov-2000-fig1c")
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.ACTIVITY
+    )
+    experiment = result.experiments[observation.experiment_id]
+    assert experiment.method.is_unknown
+    assert "Knudsen effusion mass spectrometry" in experiment.method.reason
+    assert experiment.method.reason.startswith("regime ")
+    assert " is not a closed method token " in experiment.method.reason
+
+    resolved = resolve_row_fo2(
+        experiment,
+        None,
+        observation,
+        quantity=Quantity.ACTIVITY,
+    )
+    assert resolved is not None
+    assert resolved.route != "ambient_air_default"
+
+    # Muting only method-evidence classification reproduces the regression;
+    # generic vacuum, pump, and evacuation text remains detectable.
+    with monkeypatch.context() as mutation:
+        has_vacuum_text = waypoints._has_unnegated_vacuum_text
+        mutation.setattr(
+            waypoints,
+            "_has_unnegated_vacuum_text",
+            lambda text, *, method_evidence=False: has_vacuum_text(
+                text, method_evidence=False
+            ),
+        )
+        mutated = resolve_row_fo2(
+            experiment,
+            None,
+            observation,
+            quantity=Quantity.ACTIVITY,
+        )
+        assert mutated is not None
+        assert mutated.route == "ambient_air_default"
 
 
 @pytest.mark.parametrize(
@@ -8591,6 +8657,95 @@ def test_g03_blank_pressure_unit_is_unknown() -> None:
     assert area is None and why_a is not None
     mass, why_m = convert_mass_to_kg(1, "")
     assert mass is None and why_m is not None
+
+
+def test_temperature_conversion_accepts_strict_thousands_grouping() -> None:
+    _assert_ma_grouped_kelvin_pins(convert_temperature_to_k)
+
+    for token in ("1 10", "12 3456", "1  723", "1,693"):
+        temperature, reason = convert_temperature_to_k(token, "K")
+        assert temperature is None
+        assert reason == "temperature value is not numeric"
+
+
+def _assert_ma_grouped_kelvin_pins(converter) -> None:
+    for token, expected_kelvin in (
+        ("1 673", "1673"),
+        ("1 693", "1693"),
+        ("1 703", "1703"),
+        ("1 723", "1723"),
+        ("1 733", "1733"),
+        ("1 743", "1743"),
+        ("1 753", "1753"),
+        ("1 773", "1773"),
+    ):
+        temperature, trail = converter(token, "K")
+        assert temperature == Decimal(expected_kelvin)
+        assert trail == "identity:K"
+
+
+def _assert_ma_grouped_bench_temperature() -> None:
+    from simulator.battery.migrate import bench_from_plain
+
+    extract = yaml.safe_load(
+        (REPO_ROOT / "data/literature/extracts/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.yaml").read_text()
+    )
+    # Ma's grouped temperature is an observation/fidelity sample, not an
+    # existing bench fact. Feed its exact printed scalar through the registry
+    # state reader that previously crashed on grouped numbers.
+    sample = extract["fidelity_samples"][0]
+    assert sample["value"] == "1 693"
+    payload = extract["benches"][0]
+    bench = bench_from_plain(dict(
+        payload,
+        work_id=extract["source"]["doi"],
+        other_facts=[*payload["other_facts"], {
+            "name": "temperature", "unit": "K",
+            "value": {"state": {"tag": "value", "value": sample["value"]},
+                      "locator": sample["locator"]},
+        }],
+    ))
+    assert bench.other_facts[-1].value.state.value.point == Decimal("1693")
+
+
+def test_ma_grouped_bench_temperature() -> None:
+    _assert_ma_grouped_bench_temperature()
+
+
+def test_ma_grouped_temperature_pins_fail_without_shared_parser(monkeypatch) -> None:
+    from decimal import InvalidOperation
+    from simulator.battery import records
+
+    monkeypatch.setattr(records, "_decimal_from_scalar", Decimal)
+    with pytest.raises(InvalidOperation):
+        _assert_ma_grouped_bench_temperature()
+    with pytest.raises(AssertionError):
+        _assert_ma_grouped_kelvin_pins(convert_temperature_to_k)
+
+
+@pytest.mark.parametrize(("token", "expected"), [
+    ("1 693", "1693"), ("+12 345.60", "12345.60"),
+    ("-123\u2009456", "-123456"), ("1\u202f234\u00a0567.8", "1234567.8"),
+    ("1\u00a0693", "1693"), ("1693.50", "1693.50"), ("1e3", "1000"),
+])
+def test_grouped_decimal_accepts(token, expected) -> None:
+    from simulator.battery.records import as_decimal
+
+    assert as_decimal(token) == Decimal(expected)
+    assert convert_temperature_to_k(token, "K") == (Decimal(expected), "identity:K")
+
+
+@pytest.mark.parametrize("token", [
+    "1 69", "16 93", "1  693", "1,693", "1234 567", "1 2345",
+    "1\t693", "1 693.", "1 693e2", "1 693.4 5", "1 693_000",
+])
+def test_grouped_decimal_rejects(token) -> None:
+    from decimal import InvalidOperation
+    from simulator.battery.records import as_decimal
+
+    with pytest.raises(InvalidOperation):
+        as_decimal(token)
+    assert convert_temperature_to_k(token, "K") == (None, "temperature value is not numeric")
 
 
 def test_density_unit_conversion_and_declared_field_fallback() -> None:

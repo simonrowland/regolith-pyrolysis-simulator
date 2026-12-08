@@ -15,14 +15,14 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 
 ## Counts
 
-- Sources: 865
-- Extracts (`literature_extract.v1`): 858
+- Sources: 868
+- Extracts (`literature_extract.v1`): 861
 - PDFs present in this worktree: 0
 - Tracked PDFs in `docs/references/pdfs/99-kems-langmuir/`: 0
 - PDFs with no extract: 0
-- Extracts with no PDF: 858
+- Extracts with no PDF: 861
 - Alias groups needing owner/controller resolution: 94
-- Extracts with private/non-public row locators: 88
+- Extracts with private/non-public row locators: 91
 
 ## Sources
 
@@ -458,6 +458,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 | `lu-2024-mgsio3-levitation` | Lu, W., Weber, R., Zhang, Z., and Li, Y. (2024). Experimental determination of Si, Mg, and Ca isotope fractionation during enstatite melt evaporation. American Mineralogist, 109, 1193–1202. | 10.2138/am-2023-9111 | ABSENT, `` | `raw/lu-2024-mgsio3-levitation/lu-2024-mgsio3-levitation.pdf` (present, 9d088a7c); `text/lu-2024-mgsio3-levitation/` (1 files, exists); `tables/lu-2024-mgsio3-levitation/` (0 files, ABSENT) | `data/literature/extracts/lu-2024-mgsio3-levitation.yaml` (1 rows, draft) | `ledger/lu-2024-mgsio3-levitation.yaml`: — (—) |
 | `lu-2026-mercury-sulfur-liquidus` | Lu, X., Namur, O., Xu, Y., Charlier, B., and Lin, Y. (2026). Mantle melting and magma ocean dynamics on Mercury impacted by sulfur in reduced mafic magmas. Earth and Planetary Science Letters, 690, 120123. | 10.1016/j.epsl.2026.120123 | ABSENT, `` | `raw/lu-2026-mercury-sulfur-liquidus/lu-2026-mercury-sulfur-liquidus.pdf` (present, 953928ef); `text/lu-2026-mercury-sulfur-liquidus/` (1 files, exists); `tables/lu-2026-mercury-sulfur-liquidus/` (0 files, ABSENT) | `data/literature/extracts/lu-2026-mercury-sulfur-liquidus.yaml` (77 rows, draft) | `ledger/lu-2026-mercury-sulfur-liquidus.yaml`: — (—) |
 | `lunarsurface-2020-5029` | Dominguez, Gerardo, Jeffrey Gillis-Davis, Lauren Tafla, Ryan Ogliore (2020), Cavity Ringdown Spectroscopy for the Complete Isotopic Characterization of Lunar Surface Volatiles, Lunar Surface Science Workshop 2020, LPI Contribution No. 2241, abstract 5029. |  | ABSENT, `` | `raw/lunarsurface-2020-5029/lunarsurface-2020-5029.pdf` (present, 1c91ee2c); `text/lunarsurface-2020-5029/` (15 files, exists); `tables/lunarsurface-2020-5029/` (0 files, ABSENT) | `data/literature/extracts/lunarsurface-2020-5029.yaml` (2 rows, draft) | `ledger/lunarsurface-2020-5029.yaml`: decoded (2026-09-06) |
+| `ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13` | X. Ma, G. Wang, S. Wu, J. Zhu, and B. Zhao (2015), “Phase Equilibria in the CaO–SiO2–Al2O3–MgO System with CaO/SiO2 Ratio of 1.3 Relevant to Iron Blast Furnace Slags,” ISIJ International 55(11), 2310–2317. | 10.2355/isijinternational.ISIJINT-2015-263 | ABSENT, `` | `raw/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.pdf` (present, d311742f); `text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/` (34 files, exists); `tables/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/` (0 files, ABSENT) | `data/literature/extracts/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.yaml` (216 rows, draft, private_path) | `ledger/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.yaml`: — (—) |
 | `majzlan-2021-magnesium-silicate-glass-cp` | Majzlan, J., Tangeman, J. A. & Dachs, E. (2021). Heat capacity, entropy, configurational entropy, and viscosity of magnesium silicate glasses and liquids. Physics and Chemistry of Minerals 48:28. | 10.1007/s00269-021-01153-7 | ABSENT, `` | `raw/majzlan-2021-magnesium-silicate-glass-cp/majzlan-2021-magnesium-silicate-glass-cp.pdf` (present, c2f94518); `text/majzlan-2021-magnesium-silicate-glass-cp/` (1 files, exists); `tables/majzlan-2021-magnesium-silicate-glass-cp/` (0 files, ABSENT) | `data/literature/extracts/majzlan-2021-magnesium-silicate-glass-cp.yaml` (23 rows, draft) | `ledger/majzlan-2021-magnesium-silicate-glass-cp.yaml`: — (—) |
 | `mamiya-2000-sio-disproportionation` | Mamiya M. (2000). Thermoanalytical study on the disproportionation reaction of silicon monoxide. Osaka University doctoral dissertation. | 10.11501/3169166 | ABSENT, `` | `raw/mamiya-2000-sio-disproportionation/mamiya-2000-sio-disproportionation.pdf` (ABSENT, ); `text/mamiya-2000-sio-disproportionation/` (0 files, ABSENT); `tables/mamiya-2000-sio-disproportionation/` (0 files, ABSENT) | `data/literature/extracts/mamiya-2000-sio-disproportionation.yaml` (2 rows, draft) | `ledger/mamiya-2000-sio-disproportionation.yaml`: — (—) |
 | `masuda-tanaka-1979-vacuum-condensates` | Masuda, A. and Tanaka, T. (1979). Experimental Studies on Behaviors of Major and Minor Lithophile Elements in Vaporization Under Evacuated Condition. Meteoritics, 14(1), 13–28. | 10.1111/j.1945-5100.1979.tb00475.x | ABSENT, `` | `raw/masuda-tanaka-1979-vacuum-condensates/masuda-tanaka-1979-vacuum-condensates.pdf` (present, 12c19c53); `text/masuda-tanaka-1979-vacuum-condensates/` (27 files, exists); `tables/masuda-tanaka-1979-vacuum-condensates/` (0 files, ABSENT) | `data/literature/extracts/masuda-tanaka-1979-vacuum-condensates.yaml` (13 rows, draft) | `ledger/masuda-tanaka-1979-vacuum-condensates.yaml`: — (—) |
@@ -566,6 +567,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 | `pickrell-1994-gaseous-alkali-corrosion` | Pickrell, G. R. (1994). High temperature alkali corrosion kinetics of low expansion ceramics. PhD dissertation, Virginia Polytechnic Institute and State University. |  | ABSENT, `` | `raw/pickrell-1994-gaseous-alkali-corrosion/pickrell-1994-gaseous-alkali-corrosion.pdf` (present, 2dc30aaa); `text/pickrell-1994-gaseous-alkali-corrosion/` (108 files, exists); `tables/pickrell-1994-gaseous-alkali-corrosion/` (0 files, ABSENT) | `data/literature/extracts/pickrell-1994-gaseous-alkali-corrosion.yaml` (24 rows, draft) | `ledger/pickrell-1994-gaseous-alkali-corrosion.yaml`: — (—) |
 | `powell-1971-alkali-sulfate-metasilicate-vapour` | Powell, D. G. (1971), A thermodynamic study of the sulphates and related compounds of alkali and alkaline earth metals at high temperatures, PhD thesis, University of St Andrews. |  | ABSENT, `` | `raw/powell-1971-alkali-sulfate-metasilicate-vapour/powell-1971-alkali-sulfate-metasilicate-vapour.pdf` (present, ec790314); `text/powell-1971-alkali-sulfate-metasilicate-vapour/` (320 files, exists); `tables/powell-1971-alkali-sulfate-metasilicate-vapour/` (0 files, ABSENT) | `data/literature/extracts/powell-1971-alkali-sulfate-metasilicate-vapour.yaml` (290 rows, draft) | `ledger/powell-1971-alkali-sulfate-metasilicate-vapour.yaml`: — (—) |
 | `pretorius-muan-1992-chromium-oxide-activities` | Pretorius E.B. and Muan A. (1992). Activity–Composition Relations of Chromium Oxide in Silicate Melts at 1500°C under Strongly Reducing Conditions. Journal of the American Ceramic Society 75(6):1364–1377. | 10.1111/j.1151-2916.1992.tb04196.x | ABSENT, `` | `raw/pretorius-muan-1992-chromium-oxide-activities/pretorius-muan-1992-chromium-oxide-activities.pdf` (present, 7901cc3b); `text/pretorius-muan-1992-chromium-oxide-activities/` (42 files, exists); `tables/pretorius-muan-1992-chromium-oxide-activities/` (1 files, exists) | `data/literature/extracts/pretorius-muan-1992-chromium-oxide-activities.yaml` (704 rows, draft, private_path) | `ledger/pretorius-muan-1992-chromium-oxide-activities.yaml`: — (—) |
+| `prikusuma-et-al-2024-cmas-ferronickel-equilibria` | N. K. P. Prikusuma, M. G. Algifari, R. A. Harahap, Z. Zulhan, and T. Hidayat (2024), "Phase Equilibria Study of the MgO–CaO–SiO2 Slag System with Ferronickel Alloy, Solid Carbon, and Al2O3 Additions," Processes 12(9), 1946. | 10.3390/pr12091946 | ABSENT, `` | `raw/prikusuma-et-al-2024-cmas-ferronickel-equilibria/prikusuma-et-al-2024-cmas-ferronickel-equilibria.pdf` (present, a5376c75); `text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/` (35 files, exists); `tables/prikusuma-et-al-2024-cmas-ferronickel-equilibria/` (0 files, ABSENT) | `data/literature/extracts/prikusuma-et-al-2024-cmas-ferronickel-equilibria.yaml` (57 rows, draft, private_path) | `ledger/prikusuma-et-al-2024-cmas-ferronickel-equilibria.yaml`: — (—) |
 | `qi-1987-fe-c-v-interaction` | Qi, G., Ji, C. and Che, Y. (1987), “Thermodynamic Activity Interaction Coefficients in Fe-C-V Melts”, Transactions of the Japan Institute of Metals, 28(5), 412–423. | 10.2320/matertrans1960.28.412 | ABSENT, `` | `raw/qi-1987-fe-c-v-interaction/qi-1987-fe-c-v-interaction.pdf` (present, 17fa7965); `text/qi-1987-fe-c-v-interaction/` (107 files, exists); `tables/qi-1987-fe-c-v-interaction/` (0 files, ABSENT) | `data/literature/extracts/qi-1987-fe-c-v-interaction.yaml` (71 rows, draft) | `ledger/qi-1987-fe-c-v-interaction.yaml`: — (—) |
 | `raberg-2007-salt-stability-na2s-thermochemistry-thesis` | Råberg, M. (2007). Black liquor gasification: Experimental stability studies of smelt components and refractory lining. Umeå University, ETPC Report 07-06. |  | ABSENT, `` | `raw/raberg-2007-salt-stability-na2s-thermochemistry-thesis/raberg-2007-salt-stability-na2s-thermochemistry-thesis.pdf` (present, d820b4e6); `text/raberg-2007-salt-stability-na2s-thermochemistry-thesis/` (36 files, exists); `tables/raberg-2007-salt-stability-na2s-thermochemistry-thesis/` (0 files, ABSENT) | `data/literature/extracts/raberg-2007-salt-stability-na2s-thermochemistry-thesis.yaml` (4 rows, draft) | `ledger/raberg-2007-salt-stability-na2s-thermochemistry-thesis.yaml`: — (—) |
 | `ramteke-2026-alkali-vapor-corrosion-spinels` | Ramteke, Rajat Durgesh, James G. Hemrick, and Manoj K. Mahapatra (2026). Alkali Vapor Corrosion of Spinel (MgAl2O4) and Gahnite (ZnAl2O4) Refractories—A Comparative Study. Journal of the American Ceramic Society 109, e70773. | 10.1111/jace.70773 | ABSENT, `` | `raw/ramteke-2026-alkali-vapor-corrosion-spinels/ramteke-2026-alkali-vapor-corrosion-spinels.pdf` (present, 05ddb5c9); `text/ramteke-2026-alkali-vapor-corrosion-spinels/` (112 files, exists); `tables/ramteke-2026-alkali-vapor-corrosion-spinels/` (0 files, ABSENT) | `data/literature/extracts/ramteke-2026-alkali-vapor-corrosion-spinels.yaml` (0 rows, draft) | `ledger/ramteke-2026-alkali-vapor-corrosion-spinels.yaml`: — (—) |
@@ -783,6 +785,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 | `sugie-2021-sioc-mixed-bond-calorimetry` | Sugie, C., Navrotsky, A., Lauterbach, S., Kleebe, H.-J. & Mera, G. (2021). Structure and Thermodynamics of Silicon Oxycarbide Polymer-Derived Ceramics with and without Mixed-Bonding. Materials 14, 4075. | 10.3390/ma14154075 | ABSENT, `` | `raw/sugie-2021-sioc-mixed-bond-calorimetry/sugie-2021-sioc-mixed-bond-calorimetry.pdf` (present, e62935ba); `text/sugie-2021-sioc-mixed-bond-calorimetry/` (34 files, exists); `tables/sugie-2021-sioc-mixed-bond-calorimetry/` (0 files, ABSENT) | `data/literature/extracts/sugie-2021-sioc-mixed-bond-calorimetry.yaml` (4 rows, draft) | `ledger/sugie-2021-sioc-mixed-bond-calorimetry.yaml`: — (—) |
 | `sukenaga-2021-sodium-silicate-thermal-conductivity-heat-capacity` | Sukenaga, S., Endo, T., Nishi, T., Yamada, H., Ohara, K., Wakihara, T., Inoue, K., Kawanishi, S., Ohta, H. & Shibata, H. (2021), "Thermal Conductivity of Sodium Silicate Glasses and Melts: Contribution of Diffusive and Propagative Vibration Modes", Frontiers in Materials 8:753746. | 10.3389/fmats.2021.753746 | ABSENT, `` | `raw/sukenaga-2021-sodium-silicate-thermal-conductivity-heat-capacity/sukenaga-2021-sodium-silicate-thermal-conductivity-heat-capacity.pdf` (present, 16e275b1); `text/sukenaga-2021-sodium-silicate-thermal-conductivity-heat-capacity/` (1 files, exists); `tables/sukenaga-2021-sodium-silicate-thermal-conductivity-heat-capacity/` (0 files, ABSENT) | `data/literature/extracts/sukenaga-2021-sodium-silicate-thermal-conductivity-heat-capacity.yaml` (0 rows, draft) | `ledger/sukenaga-2021-sodium-silicate-thermal-conductivity-heat-capacity.yaml`: — (—) |
 | `sumita-1982-optical-basicity-fe-redox` | Sumita, S., Matsumoto, Y., Morinaga, K. & Yanagase, T. (1982), "The Optical Basicity and Fe2+–Fe3+ Redox in Oxyacid Salt Systems", Transactions of the Japan Institute of Metals 23(7), 360–367. |  | ABSENT, `` | `raw/sumita-1982-optical-basicity-fe-redox/sumita-1982-optical-basicity-fe-redox.pdf` (present, ad95d791); `text/sumita-1982-optical-basicity-fe-redox/` (26 files, exists); `tables/sumita-1982-optical-basicity-fe-redox/` (0 files, ABSENT) | `data/literature/extracts/sumita-1982-optical-basicity-fe-redox.yaml` (0 rows, draft) | `ledger/sumita-1982-optical-basicity-fe-redox.yaml`: — (—) |
+| `sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium` | L. Sun, J. Shi, J. Qiu, B. Zhang, and M. Jiang (2017), “Phase Equilibrium in the 30% Al2O3 Plane of the Quaternary CaO–SiO2–MgO–Al2O3 System,” MS&T17, 1258–1265. | 10.7449/2017/mst_2017_1258_1265 | ABSENT, `` | `raw/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium.pdf` (present, dea1103c); `text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/` (15 files, exists); `tables/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/` (0 files, ABSENT) | `data/literature/extracts/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium.yaml` (7 rows, draft, private_path) | `ledger/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium.yaml`: — (—) |
 | `sutherland-2025-mare-simulant-volatile-loss` | Sutherland J. et al. (2025) Volatile loss during heating of lunar mare simulants and related compositions. Chemical Geology 698, 123115. | 10.1016/j.chemgeo.2025.123115 | ABSENT, `` | `raw/sutherland-2025-mare-simulant-volatile-loss/sutherland-2025-mare-simulant-volatile-loss.pdf` (ABSENT, ); `text/sutherland-2025-mare-simulant-volatile-loss/` (0 files, ABSENT); `tables/sutherland-2025-mare-simulant-volatile-loss/` (0 files, ABSENT) | `data/literature/extracts/sutherland-2025-mare-simulant-volatile-loss.yaml` (6 rows, draft) | `ledger/sutherland-2025-mare-simulant-volatile-loss.yaml`: — (—) |
 | `sutton-2005-vanadium-xanes` | Sutton, S. R., Karner, J., Papike, J., Delaney, J. S., Shearer, C., Newville, M., Eng, P., Rivers, M. & Dyar, M. D. (2005), "Vanadium K edge XANES of synthetic and natural basaltic glasses and application to microscale oxygen barometry", Geochimica et Cosmochimica Acta 69:2333-2348. | 10.1016/j.gca.2004.10.013 | ABSENT, `` | `raw/sutton-2005-vanadium-xanes/sutton-2005-vanadium-xanes.pdf` (present, 63b72aca); `text/sutton-2005-vanadium-xanes/` (2 files, exists); `tables/sutton-2005-vanadium-xanes/` (0 files, ABSENT) | `data/literature/extracts/sutton-2005-vanadium-xanes.yaml` (3 rows, draft) | `ledger/sutton-2005-vanadium-xanes.yaml`: — (—) |
 | `suzuki-1995-cr-redox-basicity-alkaline-earth-silicates` | Suzuki, Y., Kawasaki, S., Ookawa, M. and Yokokawa, T. (1995). Basicity of alkaline earth silicate melts based on the Cr6+/Cr3+ redox equilibria. Materials Transactions, JIM 36(12), 1483–1486. DOI: 10.2320/matertrans1989.36.1483. | 10.2320/matertrans1989.36.1483 | ABSENT, `` | `raw/suzuki-1995-cr-redox-basicity-alkaline-earth-silicates/suzuki-1995-cr-redox-basicity-alkaline-earth-silicates.pdf` (present, eaee45b5); `text/suzuki-1995-cr-redox-basicity-alkaline-earth-silicates/` (27 files, exists); `tables/suzuki-1995-cr-redox-basicity-alkaline-earth-silicates/` (0 files, ABSENT) | `data/literature/extracts/suzuki-1995-cr-redox-basicity-alkaline-earth-silicates.yaml` (0 rows, draft) | `ledger/suzuki-1995-cr-redox-basicity-alkaline-earth-silicates.yaml`: — (—) |
@@ -1327,6 +1330,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 - `lu-2024-mgsio3-levitation`
 - `lu-2026-mercury-sulfur-liquidus`
 - `lunarsurface-2020-5029`
+- `ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13`
 - `majzlan-2021-magnesium-silicate-glass-cp`
 - `mamiya-2000-sio-disproportionation`
 - `masuda-tanaka-1979-vacuum-condensates`
@@ -1434,6 +1438,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 - `pickrell-1994-gaseous-alkali-corrosion`
 - `powell-1971-alkali-sulfate-metasilicate-vapour`
 - `pretorius-muan-1992-chromium-oxide-activities`
+- `prikusuma-et-al-2024-cmas-ferronickel-equilibria`
 - `qi-1987-fe-c-v-interaction`
 - `raberg-2007-salt-stability-na2s-thermochemistry-thesis`
 - `ramteke-2026-alkali-vapor-corrosion-spinels`
@@ -1649,6 +1654,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 - `sugie-2021-sioc-mixed-bond-calorimetry`
 - `sukenaga-2021-sodium-silicate-thermal-conductivity-heat-capacity`
 - `sumita-1982-optical-basicity-fe-redox`
+- `sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium`
 - `sutherland-2025-mare-simulant-volatile-loss`
 - `sutton-2005-vanadium-xanes`
 - `suzuki-1995-cr-redox-basicity-alkaline-earth-silicates`
@@ -1819,6 +1825,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 - `lpi-compendium-15013`
 - `lpi-compendium-65701`
 - `lpi-lunar-soils`
+- `ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13`
 - `mendybaev-2021-cai-low-pressure-h2-evap`
 - `miao-li-yan-2023-fe-v-spinel-gibbs`
 - `nagabayashi-hino-banya-1989-phosphorus`
@@ -1831,6 +1838,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 - `pahlevan-2026-protolunar-volatile-outflows`
 - `park-2021-vanadium-thermodynamics-thesis`
 - `pretorius-muan-1992-chromium-oxide-activities`
+- `prikusuma-et-al-2024-cmas-ferronickel-equilibria`
 - `rusiecka-2026-chlorine-data`
 - `rusiecka-wood-2025-chlorine-nacl-hydrous-basaltic-melts`
 - `shornikov-2013-potassium-silicate-thermodynamics`
@@ -1839,6 +1847,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 - `smythe-2013-cerium-thesis`
 - `stebbins-carmichael-weill-1983`
 - `su-zhang-2023-lunar-orange-glass-na-k-cu-degassing`
+- `sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium`
 - `ta-badro-2021`
 - `ta-flemetakis-2024`
 - `thomas-2022-chlorine-bonding-silicate-melts`

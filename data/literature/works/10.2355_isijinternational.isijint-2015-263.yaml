@@ -1,0 +1,427 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: 10.2355/isijinternational.isijint-2015-263
+  citation: X. Ma, G. Wang, S. Wu, J. Zhu, and B. Zhao (2015), “Phase Equilibria in the CaO–SiO2–Al2O3–MgO System with CaO/SiO2
+    Ratio of 1.3 Relevant to Iron Blast Furnace Slags,” ISIJ International 55(11), 2310–2317.
+  source_ids:
+  - ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+    files:
+    - asset_id: pdf:ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13
+      role: pdf
+      path: raw/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.pdf
+      sha256:
+        tag: value
+        value: d311742f32682bf2cec73b9d9ee7acd35115a53718e615e962e7540702831ac2
+    - asset_id: pdftotext:ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13
+      role: pdftotext
+      path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: unknown:ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+  doi: 10.2355/isijinternational.isijint-2015-263
+experiments:
+- experiment_id: 10.2355/isijinternational.isijint-2015-263::experiment::ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13::table-1-equilibrium
+  kind: literature
+  method:
+    tag: unknown
+    reason: regime 'equilibrium_quench' is not a closed method token (kems_effusion alone is insufficient)
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0002'
+          approximate: true
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Approximately 0.2 g per sample, converted to approximately 0.0002 kg.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    printed_composition:
+      state:
+        tag: unknown
+        reason: Individual starting mixture compositions are not tabulated; Table 1 reports equilibrated phases.
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    form:
+      state:
+        tag: value
+        value: Pellet.
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    container:
+      state:
+        tag: value
+        value: Graphite crucible.
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    characterization:
+      state:
+        tag: value
+        value: Samples water-quenched, dried, mounted, polished, and examined by EPMA.
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Total pressure is not stated.
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    sweep_gas:
+      state:
+        tag: value
+        value:
+          species: Ar
+          flow_sccm:
+            tag: unknown
+            reason: Argon flow rate is not stated.
+          partial_pressure_Pa:
+            tag: unknown
+            reason: Argon partial pressure is not stated.
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    regime:
+      regime_class:
+        tag: unknown
+        reason: Pressure regime is not stated.
+  work_id: 10.2355/isijinternational.isijint-2015-263
+  locator:
+    page: 2
+    published_page: 2311
+    pdf_page_index: 1
+    table: '1'
+    note: Section 2.2–2.3.; row=Experimental procedure and sample examination; source_sha256=3cc7d41f782f3a6fe4e40572c1207341d59df8db4d1d20d4d3373256abc82181
+    source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+  fO2_control:
+    channel:
+      tag: unknown
+      reason: No oxygen buffer or fO2 control is stated.
+    oxygen_partial_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Oxygen partial pressure is not stated; gas impurity concentration is reported but no pressure is given.
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+  bench_id: 10.2355/isijinternational.isijint-2015-263::bench::ma-wang-2015-graphite-argon-equilibrium
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Samples were first premelted above the anticipated liquidus, then equilibrated at the desired temperature and
+          quenched directly into water.
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    cooling_or_quench:
+      state:
+        tag: value
+        value: Direct water quench.
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+benches:
+- id: 10.2355/isijinternational.isijint-2015-263::bench::ma-wang-2015-graphite-argon-equilibrium
+  work_id: 10.2355/isijinternational.isijint-2015-263
+  identity:
+    basis: described_in_this_work
+  apparatus_family:
+    state:
+      tag: value
+      value: High-temperature equilibration in a vertical electric resistance furnace under high-purity argon.
+    locator:
+      page: 2
+      published_page: 2311
+      pdf_page_index: 1
+      table: '1'
+      note: Section 2.2–2.3.
+      source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+  method:
+    state:
+      tag: value
+      value: High-temperature equilibration, water quench, and EPMA of liquid and solid phases.
+    locator:
+      page: 2
+      published_page: 2311
+      pdf_page_index: 1
+      table: '1'
+      note: Section 2.2–2.3.
+      source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+  cell_material_and_liner:
+    state:
+      tag: value
+      value: Graphite crucible inside an alumina reaction tube.
+    locator:
+      page: 2
+      published_page: 2311
+      pdf_page_index: 1
+      table: '1'
+      note: Section 2.2–2.3.
+      source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+  other_facts:
+  - name: starting_reagents
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: Al2O3, SiO2, MgO, and CaCO3 powders; weighed, mixed in an agate mortar, and pelletized.
+          approximate: false
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    unit: as printed
+  - name: sample_mass
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.2'
+          approximate: true
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    unit: g
+  - name: equilibration_duration_range
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: 8 to 24 hours, depending on composition and temperature; no row-specific duration is reported.
+          approximate: false
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    unit: hours
+  - name: thermocouple
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: Pt-30 pct Rh/Pt-6 pct Rh thermocouple in an alumina sheath; periodically calibrated against a reference
+            thermocouple.
+          approximate: false
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    unit: as printed
+  - name: furnace_temperature_control
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '2'
+          approximate: false
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    unit: K
+  - name: overall_temperature_uncertainty
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '5'
+          approximate: false
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    unit: K
+  - name: argon_purity
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: Total impurities ≤ 5 ppm; oxygen ≤ 1 ppm.
+          approximate: false
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    unit: ppm
+  - name: argon_preflush_duration
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '30'
+          approximate: false
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.2–2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    unit: minutes
+  - name: epma_instrument
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: JEOL JXA-8200 EPMA with wavelength-dispersive spectrometers (WDS).
+          approximate: false
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    unit: as printed
+  - name: epma_accelerating_voltage
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '15'
+          approximate: false
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    unit: kV
+  - name: epma_probe_current
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '15'
+          approximate: false
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Section 2.3.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    unit: nA
+  - name: epma_average_accuracy
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '1'
+          approximate: false
+      locator:
+        page: 2
+        published_page: 2311
+        pdf_page_index: 1
+        table: '1'
+        note: Average accuracy of EPMA measurements within 1 wt%.
+        source_path: text/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13/pdftotext-layout.txt
+    unit: wt%

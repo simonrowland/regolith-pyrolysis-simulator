@@ -5865,9 +5865,9 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
         "[CaTiO3]",
     ),
 )
-# b280 has 124 existing mount-dependent pins; adding the seven named reservoir
-# pins above gives 131 on the rebased tree.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 131
+# Green has 131 existing mount-dependent pins. The three CMAS extracts add
+# 1,199 + 58 + 612 exact pins; the validator census below pins the total.
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 2000
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6079,6 +6079,14 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     ambiguous_ids = unmounted["ambiguous_observation_id"]
     missing_ids = unmounted["missing_observation_id"]
     non_finite = unmounted["non_finite_evidence"]
+    # Exact unmounted census, not a ceiling. Without the corpus mounted, every pin
+    # whose locator opens corpus text counts as source-blind. Validator derivation
+    # (2026-12-06, this seat; corpus-mounted source_blind_pin=0):
+    #   131 existing green mount-dependent pins
+    #   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
+    #   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
+    #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
+    #   = 2000, all mount-dependent.
     assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_CEILING
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)
