@@ -248,8 +248,6 @@ from simulator.battery.records import (
     polymorph_token,
     Species,
     StandardState,
-    ThermalSchedule,
-    ThermalSetpoint,
     union_notices,
 )
 from simulator.battery.score_report import (
@@ -14555,178 +14553,6 @@ def _residue_exception_provenance(exc: object) -> dict[str, object]:
     return dict(provenance) if isinstance(provenance, Mapping) else {}
 
 
-def _markova_mass_loss_schedule_preset(
-    experiment: Experiment | None,
-    observation: Observation,
-    source_document: Mapping[str, Any],
-    temperature_K: float | None,
-) -> Experiment | None:
-    """Build the Markova step schedule from its table grid for this row."""
-    if (
-        observation.source_id != "kems-026-markova-1984"
-        or experiment is None
-        or temperature_K is None
-    ):
-        return experiment
-
-    sample_id = str(experiment.experiment_id).rsplit("::", 1)[-1]
-    if sample_id not in {"V", "VI"}:
-        return experiment
-
-    method_context = next(
-        (
-            context
-            for block in (source_document.get("species") or {}).values()
-            if isinstance(block, Mapping)
-            for context in block.get("context", ()) or ()
-            if isinstance(context, Mapping)
-            if context.get("observation_id")
-            == "markova_1984_kems_method_stepwise_heating"
-        ),
-        None,
-    )
-    method_values = None if method_context is None else method_context.get("values")
-    step_duration_min = (
-        method_values.get("step_duration_min")
-        if isinstance(method_values, Mapping)
-        else None
-    )
-    if not isinstance(step_duration_min, (int, float)) or step_duration_min <= 0:
-        return experiment
-
-    table = next(
-        (
-            row
-            for block in (source_document.get("species") or {}).values()
-            if isinstance(block, Mapping)
-            for row in block.get("observations", ()) or ()
-            if isinstance(row, Mapping)
-            and row.get("observation_id", "").startswith(
-                "markova_1984_table2_residual_melt_"
-            )
-            and isinstance(row.get("values"), Mapping)
-            and row["values"].get("composition_id") == sample_id
-        ),
-        None,
-    )
-    if table is None:
-        return experiment
-
-    series = table["values"].get("series") or ()
-    # The T=0 row is the initial charge, not a run temperature or a hold.
-    printed_steps = [
-        row
-        for row in series
-        if isinstance(row, Mapping)
-        and isinstance(row.get("T_C"), (int, float))
-        and float(row["T_C"]) > 0.0
-        and isinstance(row.get("mass_loss_pct"), (int, float))
-    ]
-    target_C = float(temperature_K) - CELSIUS_TO_KELVIN_OFFSET
-    target_index = next(
-        (
-            index
-            for index, row in enumerate(printed_steps)
-            if math.isclose(float(row["T_C"]), target_C, abs_tol=0.01)
-        ),
-        None,
-    )
-    if target_index is None:
-        return experiment
-    printed_steps = printed_steps[: target_index + 1]
-    if any(
-        float(right["T_C"]) <= float(left["T_C"])
-        for left, right in zip(printed_steps, printed_steps[1:])
-    ):
-        return experiment
-
-    # Premise: each inferred Table 2 temperature is held for the printed 15 min.
-    # Algebra: t_total = Σ(15 min per step) = n × 15 min; each interval uses its listed T.
-    # Unit check: n × min × 60 s/min leaves seconds.
-    # Sanity value: the final VI grid has 11 holds, so t_total = 165 min = 9900 s.
-    step_duration_s = float(step_duration_min) * 60.0
-    duration_locator_raw = method_context.get("locator", {})
-    duration_locator = (
-        Locator(**{
-            key: duration_locator_raw[key]
-            for key in (
-                "page", "published_page", "pdf_page_index", "table", "paragraph",
-                "section", "note",
-            )
-            if duration_locator_raw.get(key) is not None
-        })
-        if isinstance(duration_locator_raw, Mapping)
-        else None
-    )
-    setpoints = []
-    for row in printed_steps:
-        locator_raw = row.get("locator")
-        locator = (
-            Locator(**{
-                key: locator_raw[key]
-                for key in (
-                    "page", "published_page", "pdf_page_index", "table",
-                    "note",
-                )
-                if locator_raw.get(key) is not None
-            })
-            if isinstance(locator_raw, Mapping)
-            else None
-        )
-        setpoints.append(
-            ThermalSetpoint(
-                temperature_K=Located(
-                    State.of(
-                        Value(
-                            ValueKind.POINT,
-                            point=Decimal(
-                                str(
-                                    float(row["T_C"])
-                                    + CELSIUS_TO_KELVIN_OFFSET
-                                )
-                            ),
-                        )
-                    ),
-                    locator,
-                ),
-                hold_duration_s=Located(
-                    State.of(
-                        Value(ValueKind.POINT, point=Decimal(str(step_duration_s)))
-                    ),
-                    duration_locator,
-                ),
-            )
-        )
-    total_duration_s = step_duration_s * len(setpoints)
-    existing_schedule = experiment.thermal_schedule or ThermalSchedule()
-    existing_method = existing_schedule.method
-    original_method = (
-        str(existing_method.state.value)
-        if existing_method is not None and existing_method.state.is_value
-        else "stepwise heating"
-    )
-    schedule_assumption = (
-        "mass_loss_schedule_assumption: scoring preset: Markova 1984 step schedule; "
-        "stated assumption: "
-        "15-minute holds at each nonzero printed Table 2 temperature through this row, "
-        "in table order; step set inferred from the table T grid"
-    )
-    schedule = replace(
-        existing_schedule,
-        method=Located(
-            State.of(f"{original_method}; {schedule_assumption}"),
-            None if existing_method is None else existing_method.locator,
-        ),
-        setpoints_and_holds=tuple(setpoints),
-        total_duration_s=Located(
-            State.of(
-                Value(ValueKind.POINT, point=Decimal(str(total_duration_s)))
-            )
-        ),
-    )
-    return replace(experiment, thermal_schedule=schedule)
-
-
 def _predict_mass_loss_with_residue(
     engine: Engine,
     identity: Identity,
@@ -14738,6 +14564,7 @@ def _predict_mass_loss_with_residue(
     from simulator.battery.residue import (
         ResidueEngineNonconvergence,
         ResidueInventoryRefusal,
+        _mass_loss_schedule_preset,
         predict_mass_loss_fraction,
     )
 
@@ -14777,7 +14604,7 @@ def _predict_mass_loss_with_residue(
     )
     source_document = load_yaml(source_path) if source_path.is_file() else {}
     temperature = temperature_of(identity)
-    experiment = _markova_mass_loss_schedule_preset(
+    experiment = _mass_loss_schedule_preset(
         experiment,
         observation,
         source_document,
@@ -14881,7 +14708,7 @@ def _predict_mass_loss_with_residue(
                 if (
                     "paper-demonstrated-window" in flag
                     or flag == "openimcc_extrapolated"
-                    or flag.startswith("alpha_extrapolated:")
+                    or flag.startswith(("alpha_extrapolated:", "mass_loss_JANAF_extrapolated:"))
                 )
                 else NoticeKind.FALLBACK
             ),
@@ -14904,6 +14731,13 @@ def _predict_mass_loss_with_residue(
         or flag.startswith(("alpha_extrapolated:", "mass_loss_"))
     ) + omission_notices(result.engine_metadata.get("below_threshold_omissions"))
     domain_notices = tuple(n for n in notices if n.kind is NoticeKind.OUT_OF_CERTIFIED_BAND)
+    diagnostics = {
+        key: json.loads(result.engine_metadata[key])
+        for key in ("loss_interval", "trajectory", "not_modelled")
+        if key in result.engine_metadata
+    }
+    if "thermochemistry_authority" in result.engine_metadata:
+        diagnostics["thermochemistry_authority"] = result.engine_metadata["thermochemistry_authority"]
     return EnginePrediction(
         engine=engine,
         channel=channel,
@@ -14919,6 +14753,7 @@ def _predict_mass_loss_with_residue(
         lineage_complete=False,
         identity=identity,
         refusal_detail={
+            **diagnostics,
             "duration_s": result.engine_metadata.get("duration_s"),
             "duration_source": result.engine_metadata.get("duration_source"),
             "alpha_by_channel": json.loads(
@@ -18668,7 +18503,8 @@ def candidate_observation(
         value = Value.point_of(prediction.value)
     provenance = (
         dict(prediction.refusal_detail)
-        if quantity_token(identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        if (quantity_token(identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+            or "trajectory" in prediction.refusal_detail)
         and prediction.value is not None
         else (
             {"source_oxygen_condition": reference.provenance["source_oxygen_condition"]}
@@ -22143,6 +21979,16 @@ def _compile_residual_with_lineage(
     # missing JANAF sigma, not a printed uncertainty. d-443 still reads the row.
     measurement_printed_refusal = None
     reference_phase_resolved = False
+    loss_interval = prediction.refusal_detail.get("loss_interval")
+    metric_candidate = prediction.value
+    loss_interval_excludes_reference = False
+    if isinstance(loss_interval, Mapping):
+        lower = as_decimal(str(loss_interval["lower"]))
+        upper = as_decimal(str(loss_interval["upper"]))
+        if loss_interval["comparable"]:
+            metric_candidate = min(upper, max(lower, ref_point))
+        else:
+            loss_interval_excludes_reference = not lower <= ref_point <= upper
     if implied_alpha:
         numeric, metric_reason, metric_detail = _implied_alpha_numeric(prediction.value)
     else:
@@ -22400,7 +22246,7 @@ def _compile_residual_with_lineage(
         )
         numeric, metric_reason, metric_detail = populate_numeric(
             quantity=quantity,
-            candidate=prediction.value,
+            candidate=metric_candidate,
             reference=ref_point,
             source_relation=source_relation,
             metric_uncertainty=(
@@ -22525,6 +22371,12 @@ def _compile_residual_with_lineage(
         )
         for notice in flagged_notices
     ) or fusion_band_refusal is not None
+    if (
+        isinstance(loss_interval, Mapping)
+        and not loss_interval["comparable"]
+        and not loss_interval_excludes_reference
+    ):
+        has_no_band_flag = True
     if has_no_band_flag:
         numeric = replace(numeric, decision_band=None)
     if implied_alpha:
@@ -22535,7 +22387,9 @@ def _compile_residual_with_lineage(
         }[numeric.verdict or "consistent"]
     else:
         status = match_status(numeric)
-    if has_no_band_flag:
+    if loss_interval_excludes_reference:
+        status = ResidualStatus.MISMATCH
+    elif has_no_band_flag:
         status = ResidualStatus.NO_BAND
     if (
         fusion_uncertainty is not None

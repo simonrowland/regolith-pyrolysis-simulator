@@ -4651,12 +4651,15 @@ def test_lh84_top_level_payloads_not_empty():
     # under nist-webbook or a dedicated extract.
     nist = load_cached_safe_yaml((EXTRACTS / "nist-webbook.yaml").read_text(encoding="utf-8"))
     # Se may be under Se_n_ladder
+    found_coeff = False
     for sid, block in nist.get("species", {}).items():
         for obs in block.get("observations") or []:
             vals = obs.get("values") or {}
             if isinstance(vals, dict) and "coefficients" in vals:
+                found_coeff = True
                 coeffs = vals["coefficients"]
                 assert coeffs  # non-empty
+    assert found_coeff
     br = EXTRACTS / "behrens-rosenblatt-1972.yaml"
     assert br.is_file()
     br_doc = load_cached_safe_yaml(br.read_text(encoding="utf-8"))
@@ -5905,6 +5908,7 @@ _UNCOVERED_OBSERVATIONS_CEILING = 52292
 _UNCOVERED_EXTRACTS_CEILING = 645
 # The seven reviewed pureres reservoir pins add no unattested samples to b280's
 # 3879 census.
+# 2026-12-07 t-2067 adds four source-attested Richter starting-material cell pins.
 _UNATTESTED_SAMPLES_CEILING = 3879
 # These seven reservoir pins reference corpus text that is external to this
 # repository. They are source-blind with no corpus mount and must match when
@@ -5973,8 +5977,10 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   +  558 lopatin-2023-na-barium-borate-kems starting-charge pins
 #   = 12819 (9773 + 3046; Jang and comp3 source sets are disjoint)
 #   +  500 lester-2012-immiscible-thesis Table 2-1 corpus-table pins
-#   = 13319.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 13319
+#   = 13319
+#   +    4 Richter starting-material table cells (t-2067)
+#   = 13323.
+_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 13323
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6187,23 +6193,14 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     missing_ids = unmounted["missing_observation_id"]
     non_finite = unmounted["non_finite_evidence"]
     # Exact unmounted census, not a ceiling. Without the corpus mounted, every pin
-    # whose locator opens corpus text counts as source-blind. Validator derivation
-    # (2026-12-06, this seat; corpus-mounted source_blind_pin=0):
-    #   131 existing green mount-dependent pins
-    #   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
-    #   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
-    #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
-    #   + 7773 Jang et al. 2016 Tables 1 and 2 pins across 378 phase observations
-    #     (Table 1: 201; Table 2: 177)
-    #   = 9773 Jang-restacked pins
-    #   + 1092 pretorius-muan-1992-chromium-oxide-activities starting-charge pins
-    #   +  576 gaillard-2003-hydrous-silicic-melt-activity starting-charge pins
-    #   +  820 mathieu-2009-sodium-solubility-thesis starting-charge pins
-    #   +  558 lopatin-2023-na-barium-borate-kems starting-charge pins
-    #   = 12819 (9773 + 3046; Jang and comp3 source sets are disjoint)
-    #   +  500 lester-2012-immiscible-thesis Table 2-1 corpus-table pins
-    #   = 13319.
-    assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_CEILING
+    # whose locator opens corpus text counts as source-blind. Validator derivation:
+    #   124 barin-1995 + 7 reservoir = 131
+    #   + 1199 + 58 + 612 CMAS pins = 2000
+    #   + 7773 Jang + 1092 Pretorius + 576 Gaillard + 820 Mathieu + 558 Lopatin
+    #   = 12819
+    #   + 500 Lester Table 2-1 = 13319
+    #   + 4 Richter starting-material cells = 13323.
+    assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_COUNT
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)
     assert mount_dependent_pins <= source_blind_pins
