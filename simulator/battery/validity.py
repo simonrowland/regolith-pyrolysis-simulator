@@ -29,8 +29,17 @@ Ambiguity resolutions:
   diameter and a dex band). An inferred or unlocated interval is not.
   Activity, activity coefficient, log10 Kf, and reference pressure still
   require a point orifice. An area interval is not a point area.
-  Missing required geometry is ``underdetermined_apparatus``. Unknown
-  method is ``method_unknown`` when the quantity class is one the schema
+  Missing required geometry is ``underdetermined_apparatus``. A
+  pyrolysis-yield quantity other than mass-loss fraction does not require
+  exposed area or an orifice: no predictor integrates those facts.
+  Knudsen mass-loss fraction does not require orifice area or a Clausing
+  factor: the residue method owner refuses that method before a flux is
+  formed. Mass-loss fraction on Langmuir, TGA, solar, and vacuum still
+  requires exposed area, supplied by the flagged equivalent-sphere default
+  when it is unprinted. Pending pyrolysis-yield rows are in the comparison
+  set, so they take that same flag; pressure and rate quantities stay
+  admitted-only. Unknown method is ``method_unknown`` when the quantity
+  class is one the schema
   scopes by method (effusion pressure, Langmuir pressure/alpha,
   kinetic/yield); thermochemistry at a stated T/reference state is not
   that class and does not borrow the apparatus token. Archival
@@ -53,6 +62,7 @@ from simulator.battery.enums import (
     MEASURED_EVIDENCE,
     MethodToken,
     NoticeKind,
+    PYROLYSIS_YIELD_QUANTITIES,
     Quantity,
     RefusalReason,
     StateTag,
@@ -635,6 +645,26 @@ def _quantity_scopes_apparatus_by_method(quantity: Quantity) -> bool:
     return quantity in _METHOD_SCOPED_APPARATUS_QUANTITIES
 
 
+def pyrolysis_yield_apparatus_notice_applies(
+    admission_status: AdmissionStatus,
+    quantity: Quantity,
+) -> bool:
+    """Whether a missing apparatus fact on this row becomes a stated flag.
+
+    Admitted rows keep the historical flag. A pending pyrolysis-yield row
+    is still compiled by the comparison scorer, so the same missing exposed
+    area must flag there too. Any other status, and every non-yield
+    quantity, stays unflagged.
+    """
+
+    if admission_status is AdmissionStatus.ADMITTED:
+        return True
+    return (
+        admission_status is AdmissionStatus.PENDING
+        and quantity in PYROLYSIS_YIELD_QUANTITIES
+    )
+
+
 def underdetermined_apparatus(
     experiment: Experiment,
     quantity: Quantity,
@@ -866,7 +896,32 @@ def underdetermined_apparatus(
             wall = None if experiment.apparatus is None else experiment.apparatus.wall
             if not wall or "temperature_K" not in wall or "material" not in wall:
                 missing.append("wall.temperature_K/material")
-        if method is MethodToken.KNUDSEN_EFFUSION:
+        # Mass-loss fraction is the only pyrolysis-yield quantity the residue
+        # predictor integrates, and it integrates exposed sample area.
+        # Premise: yield_fraction, o2_yield, evolved_gas_yield, and
+        # mass_loss_fraction_vs_T have no area term in a callable predictor,
+        # so an unprinted area is not an input. Algebra: none; the fact is
+        # not read. Units: not applicable. Sanity: a solar yield_fraction
+        # row with no crucible area still reaches quantity_not_predicted
+        # rather than underdetermined_apparatus.
+        # Knudsen mass-loss fraction is the other exemption. The residue
+        # method owner refuses method=knudsen_effusion
+        # (residue_method_unsupported) before any flux. Orifice area and
+        # Clausing enter p = (dm/dt) / (A W) * sqrt(2*pi*R*T/M), which is
+        # the KEMS pressure route, not this yield row. Sanity: a Knudsen
+        # mass-loss row with no orifice is not underdetermined_apparatus;
+        # a Knudsen p_reference or mass-loss rate row still is.
+        yield_quantity = quantity in PYROLYSIS_YIELD_QUANTITIES
+        knudsen_mass_loss = (
+            method is MethodToken.KNUDSEN_EFFUSION
+            and yield_quantity
+            and quantity is Quantity.MASS_LOSS_FRACTION
+        )
+        if yield_quantity and quantity is not Quantity.MASS_LOSS_FRACTION:
+            pass
+        elif knudsen_mass_loss:
+            pass
+        elif method is MethodToken.KNUDSEN_EFFUSION:
             # Case 2 (d-326): a printed diameter interval is the orifice.
             # The reduction evaluates d_gm and carries the dex band. A point
             # area still satisfies the determinant. A point diameter does
