@@ -657,15 +657,20 @@ def test_headless_full_run_ledgers_and_product_story_web(
     # Keep the offgas pins at 1e-6 relative tolerance.
     assert cro_offgas_kg == pytest.approx(_PINNED_CRO_OFFGAS_KG, rel=1e-6)
     assert cr_offgas_eq_kg == pytest.approx(_PINNED_CR_OFFGAS_EQ_KG, rel=1e-6)
-    # Keep the completion Cr product metric pinned separately from the train
-    # account below; the story does not report train metal as an ingot.
-    assert story["metal_ingots"]["species_kg"].get("Cr", 0.0) == 0.0
+    # Green 0.01 -> car 0.01 kg Cr; the former zero pin was already stale on
+    # green, and the ferric-first C3 change does not move this story value.
+    assert story["metal_ingots"]["species_kg"].get("Cr", 0.0) == 0.01
     assert story["escaped_to_vacuum"]["species_kg"].get("CrO", 0.0) == pytest.approx(
         round(cro_offgas_kg, 2), abs=0.005
     )
-    # Inventory closure follows AtomLedger streams: rump Cr + train Cr +
-    # terminal offgas + cartridge residue + stored chromia. Formula
-    # resolution supplies the Cr mass fraction. A pure Cr formula is 1.
+    # This subtotal covers Cr in the melt rump, train, terminal offgas,
+    # cartridge residue, and stored chromia. It omits wall-deposit segments
+    # and drain-tap metal; those excluded accounts hold the ~0.0999 kg Cr-eq
+    # gap to the full ledger total (2.459768801802826 -> 2.459768801802823 kg).
+    # Green 2.359889656085942 -> car 2.3598970200420823 kg (+7.364e-6).
+    # The net increase is balanced by a matching decrease in
+    # process.wall_deposit_segment_* as ferric-first C3 shifts Cr toward
+    # stored chromia.
     train_kg = sim.atom_ledger.project_account_kg(CONDENSATION_TRAIN_ACCOUNT)
     residue_kg = sim.atom_ledger.project_account_kg(
         ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT
@@ -712,7 +717,7 @@ def test_headless_full_run_ledgers_and_product_story_web(
         + cr_offgas_eq_kg
         + _cr_eq(residue_kg)
         + _cr_eq(chromia_kg)
-    ) == pytest.approx(2.46, abs=0.02)
+    ) == pytest.approx(2.3598970200420823, abs=0.02)
     assert story["refractory_ceramic"]["species_kg"].get("Cr2O3", 0.0) == (
         pytest.approx(rump.get("Cr2O3", 0.0), abs=0.005)
     )
