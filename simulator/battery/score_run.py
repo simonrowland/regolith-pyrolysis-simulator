@@ -90,10 +90,17 @@ def _report_selected_species_count(
     species_formulas: Sequence[str],
     stream: _ResidualJsonlStream,
 ) -> None:
-    stream.selected_reference_ids.update(obs.observation_id for obs in prepared.refs)
+    from simulator.battery.reality_panel import partition_panel_rows
+
+    public_refs, _held_out_refs = partition_panel_rows(
+        prepared.refs,
+        resolver=stream.panel_identity_resolver,
+        catalog=stream.catalog,
+    )
+    stream.selected_reference_ids.update(obs.observation_id for obs in public_refs)
     if species_formulas:
         print(
-            f"species references selected={len(prepared.refs)} "
+            f"species references selected={len(public_refs)} "
             f"formulas={','.join(species_formulas)}",
             flush=True,
         )
@@ -1038,6 +1045,19 @@ def _score_shard_worker_error_result(
     )
 
 
+def _parse_score_shard_order_record(
+    value: object,
+) -> tuple[str, int, int, int] | None:
+    if (
+        not isinstance(value, list)
+        or len(value) != 4
+        or not isinstance(value[0], str)
+        or any(type(item) is not int for item in value[1:])
+    ):
+        return None
+    return (value[0], value[1], value[2], value[3])
+
+
 def _initialize_score_worker(
     predict: Callable[..., EnginePrediction] | None,
     engine_cache_path_scope_state: tuple[bool, str | None] = (False, None),
@@ -1089,6 +1109,7 @@ def _score_group_shard(
         root=None if root_text is None else Path(root_text),
         store_stamp=store_stamp,
         sort_on_finalize=False,
+        catalog=prepared.context.observations,
     )
     try:
         from simulator.engine_cache import (
@@ -1147,6 +1168,7 @@ def _materialize_failed_score_shard(
         root=None if task[4] is None else Path(task[4]),
         store_stamp=store_stamp,
         sort_on_finalize=False,
+        catalog=prepared.context.observations,
     )
     completed_orders: set[tuple[str, int, int, int]] = set()
     try:
@@ -1174,20 +1196,12 @@ def _materialize_failed_score_shard(
                         if (
                             not isinstance(payload, Mapping)
                             or is_store_stamp_payload(payload)
-                            or not isinstance(order_value, list)
-                            or len(order_value) != 4
-                            or not isinstance(order_value[0], str)
-                            or any(
-                                type(value) is not int for value in order_value[1:]
-                            )
                         ):
                             continue
-                        stable_order = (
-                            order_value[0],
-                            order_value[1],
-                            order_value[2],
-                            order_value[3],
-                        )
+                        order_record = _parse_score_shard_order_record(order_value)
+                        if order_record is None:
+                            continue
+                        stable_order = order_record[:4]
                         if stable_order in completed_orders:
                             continue
                         recovered_stream.append_payload_line(
@@ -1223,6 +1237,7 @@ def _score_store_to_jsonl(
     path: Path,
     *,
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
     engines: Sequence[Engine] | None = None,
     rail: Rail | None = None,
     species_formulas: Sequence[str] = (),
@@ -1235,6 +1250,9 @@ def _score_store_to_jsonl(
     handles: Mapping[str, object] | None = None,
     workers: int = 1,
     compact_static_refusals: bool = False,
+    comparison_rows: Sequence[Mapping[str, object]] | None = None,
+    identity_inputs=None,
+    _build_reality_panel: bool = True,
 ) -> tuple[int, _ResidualReportMetadata]:
     """Score directly to a sorted ``.partial`` JSONL without retaining rows."""
     from simulator.battery.score import (
@@ -1246,15 +1264,27 @@ def _score_store_to_jsonl(
         is_store_stamp_payload,
         supervised_process_map,
     )
+    from simulator.battery.reality_panel import (
+        _build_reality_panel_identity_inputs,
+        decide_reality_panel,
+    )
 
     if workers < 1:
         raise ValueError("workers must be at least 1")
     if workers > 1 and handles:
         raise ValueError("spawned score workers open their own engine handles")
+    if identity_inputs is None:
+        identity_inputs = _build_reality_panel_identity_inputs(
+            context.observations,
+            catalog=catalog,
+            comparison_rows=comparison_rows,
+            identity_index=context._reality_panel_identity_index,
+        )
     stream = _ResidualJsonlStream(
         path,
         root=root,
         compact_static_refusals=compact_static_refusals,
+        identity_inputs=identity_inputs,
     )
     from simulator.engine_cache import (
         _engine_cache_path_scope_state,
@@ -1433,37 +1463,48 @@ def _score_store_to_jsonl(
                                     or is_store_stamp_payload(payload)
                                 ):
                                     continue
-                                order_value = json.loads(order_file.readline())
-                                if (
-                                    not isinstance(order_value, list)
-                                    or len(order_value) != 4
-                                    or not isinstance(order_value[0], str)
-                                    or any(
-                                        type(value) is not int
-                                        for value in order_value[1:]
-                                    )
-                                ):
+                                order_record = _parse_score_shard_order_record(
+                                    json.loads(order_file.readline())
+                                )
+                                if order_record is None:
                                     raise ValueError(
                                         "score shard has an invalid serial-order entry"
                                     )
                                 stream.append_payload_line(
                                     line,
-                                    sort_order=(
-                                        order_value[0],
-                                        order_value[1],
-                                        order_value[2],
-                                        order_value[3],
-                                    ),
+                                    sort_order=order_record[:4],
                                 )
                             if order_file.read(1):
                                 raise ValueError(
                                     "score shard has extra serial-order entries"
                                 )
-                    if stream.count != shard_count:
+                    if getattr(stream, "input_count", stream.count) != shard_count:
                         raise ValueError(
                             "score shard row count does not match merged output"
                         )
-                stream.finalize(context=context, engines=prepared.engine_set)
+                stream.finalize(
+                    context=context,
+                    engines=prepared.engine_set,
+                )
+        row_filter_active = (
+            bool(work_id)
+            or rail is not None
+            or bool(species_formulas)
+            or limit is not None
+            or not include_diagnostics
+            or measured_only
+            or _test_experiment_ids is not None
+        )
+        if stream.report_aggregate is not None:
+            stream.report_aggregate.reality_panel = decide_reality_panel(
+                stream.panel_rows,
+                resolver=stream.panel_identity_resolver,
+                complete_run=True,
+                row_filter_active=row_filter_active,
+                partial_run=bool(shard_failures) or not _build_reality_panel or context is None,
+                catalog=stream.catalog,
+                engines=stream.report_aggregate.engines,
+            )
         if shard_failures:
             print(
                 "score run notice: failed score shards were written as "
@@ -1487,6 +1528,7 @@ def _score_store_to_jsonl(
             static_refusals=stream.static_refusals,
             selected_reference_count=len(stream.selected_reference_ids),
             selected_reference_ids=frozenset(stream.selected_reference_ids),
+            held_out_panel_rows=tuple(stream.panel_rows),
         )
     finally:
         stream.close()

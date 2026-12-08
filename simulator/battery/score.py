@@ -26,7 +26,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR, localcontext
 from fractions import Fraction
-from functools import lru_cache, partial
+from functools import cached_property, lru_cache, partial
 from pathlib import Path
 from types import MappingProxyType
 from typing import (
@@ -1000,6 +1000,12 @@ class ScoreContext:
     )
     _observation_ids: frozenset[str] = field(init=False, repr=False, compare=False)
 
+    @cached_property
+    def _reality_panel_identity_index(self) -> Mapping[str, tuple[str, ...]]:
+        from simulator.battery.reality_panel import _observation_source_index
+
+        return _observation_source_index(self.observations)
+
     def __post_init__(self) -> None:
         rows_by_experiment: dict[str, list[Observation]] = {}
         observation_ids: set[str] = set()
@@ -1944,21 +1950,6 @@ def _residual_key_parts(key: object) -> tuple[str, str, str, str] | None:
     return (head, quantity, rail, engine)
 
 
-def _temperature_token(head: str) -> Decimal | None:
-    """Identity temperature ``residual_key`` appends as ``:T=`` on the reference head."""
-
-    _prefix, marker, token = head.rpartition(":T=")
-    if not marker or not token:
-        return None
-    try:
-        value = Decimal(token)
-    except InvalidOperation:
-        return None
-    if not value.is_finite():
-        return None
-    return value
-
-
 def residual_key_slots(key: object) -> tuple[str, str, str, Decimal | None]:
     """Return quantity, rail, engine, and identity temperature from a residual key.
 
@@ -1970,7 +1961,9 @@ def residual_key_slots(key: object) -> tuple[str, str, str, Decimal | None]:
     if parts is None:
         return (MISSING_QUANTITY_KEY_TOKEN, "", "", None)
     head, quantity, rail, engine = parts
-    return (quantity, rail, engine, _temperature_token(head))
+    from simulator.battery.stable_ids import residual_temperature
+
+    return (quantity, rail, engine, residual_temperature(head))
 
 
 def _distribution_ratio_on_redox_rail(formula: str) -> bool:
@@ -23393,13 +23386,42 @@ def write_residuals_jsonl(
     path: Path,
     *,
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    stamp = derive_store_stamp(root or REPO_ROOT)
-    lines = [dumps_store_stamp(stamp)]
-    lines.extend(
-        dumps_residual_line(residual, candidates.get(residual.candidate or ""))
+    """Write residuals, fail-closed when the full store ``catalog`` is supplied."""
+
+    from simulator.battery.reality_panel import (
+        _build_reality_panel_identity_inputs,
+    )
+
+    store_root = root or REPO_ROOT
+    store_stamp = derive_store_stamp(store_root)
+    observations = candidates if catalog is None else catalog
+    identity_inputs = _build_reality_panel_identity_inputs(
+        observations,
+        catalog=catalog,
+        comparison_rows=None,
+    )
+    from simulator.battery.reality_panel import partition_panel_rows
+
+    rows = [
+        json.loads(
+            dumps_residual_line(
+                residual, candidates.get(residual.candidate or "")
+            )
+        )
         for residual in residuals
+    ]
+    visible_rows, _held_out_rows = partition_panel_rows(
+        rows, resolver=identity_inputs.resolver, catalog=catalog
+    )
+    public_ids = {id(row) for row in visible_rows}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [dumps_store_stamp(store_stamp)]
+    lines.extend(
+        json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        for row in rows
+        if id(row) in public_ids
     )
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
@@ -23457,6 +23479,7 @@ class _ResidualReportMetadata:
     static_refusals: Sequence[Mapping[str, object]] = ()
     selected_reference_count: int = 0
     selected_reference_ids: frozenset[str] | None = None
+    held_out_panel_rows: tuple[Mapping[str, object], ...] = ()
 
 
 class _ResidualJsonlRows:
@@ -23470,20 +23493,25 @@ class _ResidualJsonlRows:
     ) -> None:
         self.path = path
         self._typed_family_band_values = (
-            {} if metadata is None else metadata.family_band_values
+            {}
+            if metadata is None
+            else getattr(metadata, "family_band_values", {})
         )
         self._typed_headline_band_values = (
-            {} if metadata is None else metadata.headline_band_values
+            {}
+            if metadata is None
+            else getattr(metadata, "headline_band_values", {})
         )
         self._typed_tier_band_values = (
-            {} if metadata is None else metadata.tier_band_values
+            {}
+            if metadata is None
+            else getattr(metadata, "tier_band_values", {})
         )
         self.selected_reference_ids = (
             None
             if metadata is None
             else getattr(metadata, "selected_reference_ids", None)
         )
-
     def __iter__(self) -> Iterable[dict[str, object]]:
         return _iter_residuals_jsonl(self.path)
 
@@ -26975,17 +27003,53 @@ def write_headline_summary_json(
     context: ScoreContext,
     engines: Sequence[Engine],
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> None:
     """Write the tier-separated accuracy ratchet input."""
 
+    from simulator.battery.reality_panel import (
+        _reality_panel_sidecar_path,
+        load_reality_panel_report_for_rows,
+        partition_panel_rows,
+        public_observations,
+    )
+
+    residuals = tuple(residuals)
+    report_directory = (root or context.root) / "data" / "battery"
+    resolver = _score_report_identity_resolver(
+        context.observations,
+        output_directory=report_directory,
+        identity_index=context._reality_panel_identity_index,
+    )
+    public_residuals, _held_out_residuals = partition_panel_rows(
+        residuals, resolver=resolver, catalog=catalog
+    )
+    public_context = replace(
+        context,
+        observations=public_observations(
+            context.observations, resolver=resolver, catalog=catalog
+        ) or {},
+    )
+    all_payloads = tuple(_ResidualRowsPayloadView(residuals, context))
+    public_payloads = tuple(
+        _ResidualRowsPayloadView(public_residuals, public_context)
+    )
+    panel_path = _reality_panel_sidecar_path(
+        report_directory
+    )
+    reality_panel = load_reality_panel_report_for_rows(
+        panel_path, all_payloads, catalog=catalog, resolver=resolver
+    )
     stamp = derive_store_stamp(root or REPO_ROOT)
     payload = headline_summary_payload(
-        headline_records(residuals, context=context, engines=engines),
+        headline_records(public_residuals, context=public_context, engines=engines),
         store_stamp=stamp,
     )
     payload["assumed_band"] = _assumed_band_summary(
-        (to_plain(row) for row in residuals), context.observations
+        public_payloads, public_context.observations
     )
+    if reality_panel is not None:
+        payload["reality_panels"] = reality_panel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(payload, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
@@ -27332,6 +27396,23 @@ def _report_engine_set(rows: Iterable[Mapping[str, object]]) -> tuple[Engine, ..
     return tuple(Engine(name) for name in sorted(names))
 
 
+def _score_report_identity_resolver(
+    observations: Mapping[str, Observation] | None,
+    *,
+    output_directory: Path,
+    identity_index: Mapping[str, tuple[str, ...]],
+):
+    from simulator.battery.compilation_tier import _load_battery_compilation_comparisons
+    from simulator.battery.reality_panel import _build_identity_resolver
+
+    comparisons = _load_battery_compilation_comparisons(output_directory)
+    return _build_identity_resolver(
+        observations,
+        comparison_rows=comparisons,
+        identity_index=identity_index,
+    )
+
+
 def render_score_report(
     residuals: Sequence[Residual],
     *,
@@ -27342,23 +27423,86 @@ def render_score_report(
     unmapped_legacy_keys: Sequence[str] = (),
     studio_hostname: str | None = None,
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> str:
+    from simulator.battery.reality_panel import (
+        _reality_panel_sidecar_path,
+        load_reality_panel_report_for_rows,
+        partition_panel_rows,
+        public_observations,
+    )
+
+    selected_references = getattr(residuals, "selected", ())
+    residuals = tuple(residuals)
+    pin_failures = tuple(pin_failures)
+    status_diff = tuple(status_diff)
+    report_directory = (root or context.root) / "data" / "battery"
+    resolver = _score_report_identity_resolver(
+        context.observations,
+        output_directory=report_directory,
+        identity_index=context._reality_panel_identity_index,
+    )
+    unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+    combined = (*residuals, *pin_failures, *status_diff, *unmapped_keys)
+    public_inputs, _held_out_inputs = partition_panel_rows(
+        combined, resolver=resolver, catalog=catalog
+    )
+    public_ids = {id(row) for row in public_inputs}
+    public_residuals = tuple(row for row in residuals if id(row) in public_ids)
+    public_pins = tuple(row for row in pin_failures if id(row) in public_ids)
+    public_diffs = tuple(row for row in status_diff if id(row) in public_ids)
+    public_unmapped = tuple(
+        key
+        for key, row in zip(unmapped_legacy_keys, unmapped_keys)
+        if id(row) in public_ids
+    )
+    report_residuals = tuple(public_residuals)
+    report_context = replace(
+        context,
+        observations=public_observations(
+            context.observations, resolver=resolver, catalog=catalog
+        ) or {},
+    )
+    selected = selected_references
+    if selected:
+        original_observations = context.observations
+        public_selected = {
+            reference
+            for reference in selected
+            if reference not in original_observations
+            or reference in report_context.observations
+        }
+    else:
+        public_selected = set()
+    public_view = _ResidualRowsPayloadView(report_residuals, report_context)
+    public_view.selected = public_selected
+    panel_rows = tuple(_ResidualRowsPayloadView(residuals, context))
+    panel_path = _reality_panel_sidecar_path(
+        (root or context.root) / "data" / "battery"
+    )
+    reality_panel = load_reality_panel_report_for_rows(
+        panel_path, panel_rows, catalog=catalog, resolver=resolver
+    )
     report = _render_score_report_from_payloads_legacy(
-        _ResidualRowsPayloadView(residuals, context),
-        context=context,
+        public_view,
+        context=report_context,
         engines=engines,
-        pin_failures=pin_failures,
-        status_diff=status_diff,
-        unmapped_legacy_keys=unmapped_legacy_keys,
+        pin_failures=public_pins,
+        status_diff=public_diffs,
+        unmapped_legacy_keys=public_unmapped,
         studio_hostname=studio_hostname,
         store_stamp=derive_store_stamp(root or REPO_ROOT),
+        _rows_are_public=True,
+        _reality_panel=reality_panel,
+        resolver=resolver,
+        catalog=catalog,
     )
     report = _append_quench_pair_diagnostics(
-        report, paired_quench_diagnostics(context)
+        report, paired_quench_diagnostics(report_context)
     )
     return format_element_retention_diagnostics(
         report,
-        element_retention_report_data(residuals, context.observations),
+        element_retention_report_data(report_residuals, report_context.observations),
     )
 
 
@@ -27374,7 +27518,71 @@ def _render_score_report_from_payloads_legacy(
     store_stamp: Mapping[str, object] | None = None,
     _aggregate: _ScorePayloadAccumulator | None = None,
     shard_failures: Sequence[Mapping[str, object]] = (),
+    _rows_are_public: bool = False,
+    _reality_panel: Mapping[str, object] | None = None,
+    resolver=None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> str:
+    from simulator.battery.reality_panel import (
+        decide_reality_panel,
+        partition_panel_rows,
+        public_observations,
+        _reality_panel_sidecar_path,
+    )
+
+    if iter(rows) is rows:
+        rows = tuple(rows)
+    input_rows = rows
+    resolver = resolver or _score_report_identity_resolver(
+        context.observations,
+        output_directory=context.root / "data" / "battery",
+        identity_index=context._reality_panel_identity_index,
+    )
+    if _rows_are_public:
+        reality_panel = _reality_panel
+        if reality_panel is None and _aggregate is not None:
+            reality_panel = getattr(_aggregate, "reality_panel", None)
+        report_context = replace(
+            context,
+            observations=public_observations(
+                context.observations, resolver=resolver, catalog=catalog
+            ) or {},
+        )
+    else:
+        source_rows = tuple(rows)
+        source_pins = tuple(pin_failures)
+        source_diffs = tuple(status_diff)
+        unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+        combined_inputs = (*source_rows, *source_pins, *source_diffs, *unmapped_keys)
+        public_inputs, held_out_inputs = partition_panel_rows(
+            combined_inputs, resolver=resolver, catalog=catalog
+        )
+        public_ids = {id(row) for row in public_inputs}
+        public_rows = tuple(row for row in source_rows if id(row) in public_ids)
+        pin_failures = tuple(row for row in source_pins if id(row) in public_ids)
+        status_diff = tuple(row for row in source_diffs if id(row) in public_ids)
+        unmapped_legacy_keys = tuple(
+            key
+            for key, row in zip(unmapped_legacy_keys, unmapped_keys)
+            if id(row) in public_ids
+        )
+        reality_panel = decide_reality_panel(
+            source_rows,
+            resolver=resolver,
+            scope_rows=combined_inputs,
+            catalog=catalog,
+            sidecar_path=_reality_panel_sidecar_path(
+                context.root / "data" / "battery"
+            ),
+        )
+        rows = public_rows if held_out_inputs else input_rows
+        report_context = replace(
+            context,
+            observations=public_observations(
+                context.observations, resolver=resolver, catalog=catalog
+            ) or {},
+        )
+    context = report_context
     aggregate = _aggregate or _ScorePayloadAccumulator.from_rows(
         rows, context=context, engines=engines
     )
@@ -27410,6 +27618,7 @@ def _render_score_report_from_payloads_legacy(
             engine.value for engine in engines
         ),
         eligibility_census=eligibility_census,
+        reality_panel=reality_panel,
         headline_rows=aggregate.headline_records(engines=report_engines),
         e15_lines=_e15_report_lines(aggregate.e15_points, context.observations),
         flagged_rows=aggregate.flagged_records(),
@@ -27561,6 +27770,12 @@ def _empty_headline_payload_stats() -> dict[str, object]:
         "n_no_band": 0,
         "dex_values": [],
         "band_widths": set(),
+        "n_valid_numeric": 0,
+        "n_valid_score_eligible": 0,
+        "n_valid_inside_band": 0,
+        "n_valid_banded": 0,
+        "n_valid_no_band": 0,
+        "n_valid_band_widths": 0,
     }
 
 
@@ -27572,6 +27787,7 @@ def _headline_payload_record(
     *,
     typed_widths: Iterable[str] | None = None,
     include_eligible_references: bool = True,
+    include_contributor_counts: bool = False,
 ) -> dict[str, object]:
     dex_values = stats["dex_values"]
     band_widths = stats["band_widths"]
@@ -27614,6 +27830,24 @@ def _headline_payload_record(
         "decision_strata": [],
         "data_scatter_ratio": None if rms_over_band is None else str(rms_over_band),
     }
+    if include_contributor_counts:
+        record.update(
+            {
+                "n_banded": stats["n_banded"],
+                "mean_dex": (
+                    None
+                    if not dex_values
+                    else str(sum(dex_values, Decimal(0)) / len(dex_values))
+                ),
+                "_n_valid_numeric": stats["n_valid_numeric"],
+                "_n_dex_contributors": len(dex_values),
+                "_n_band_width_contributors": stats["n_valid_band_widths"],
+                "_n_score_eligible_contributors": stats["n_valid_score_eligible"],
+                "_n_inside_band_contributors": stats["n_valid_inside_band"],
+                "_n_banded_contributors": stats["n_valid_banded"],
+                "_n_no_band_contributors": stats["n_valid_no_band"],
+            }
+        )
     if not include_eligible_references:
         record.pop("n_eligible_references")
     return record
@@ -27640,6 +27874,24 @@ def headline_payloads(
     tier: str = "measured",
     hulls: dict[tuple[str, str, str], _ConditionHull] | None = None,
     observations: Mapping[str, Observation] | None = None,
+) -> list[dict[str, object]]:
+    return _headline_payloads(
+        rows,
+        engines,
+        tier=tier,
+        hulls=hulls,
+        observations=observations,
+    )
+
+
+def _headline_payloads(
+    rows: Iterable[Mapping[str, object]],
+    engines: Sequence[Engine],
+    *,
+    tier: str = "measured",
+    hulls: dict[tuple[str, str, str], _ConditionHull] | None = None,
+    observations: Mapping[str, Observation] | None = None,
+    include_contributor_counts: bool = False,
 ) -> list[dict[str, object]]:
     if tier not in {"measured", "compilation"}:
         raise ValueError(f"unknown headline tier {tier!r}")
@@ -27677,6 +27929,36 @@ def headline_payloads(
         if not isinstance(numeric, Mapping):
             continue
         stats["n_scored"] = int(stats["n_scored"]) + 1
+        numeric_value = None
+        valid_value = None
+        if (
+            include_contributor_counts
+            or numeric.get("operation") == MetricOperation.DEX.value
+        ):
+            try:
+                numeric_value = as_decimal(numeric.get("value"))
+            except (TypeError, ValueError, ArithmeticError):
+                numeric_value = None
+            if numeric_value is not None and numeric_value.is_finite():
+                valid_value = numeric_value
+        if include_contributor_counts and valid_value is not None:
+            stats["n_valid_numeric"] = int(stats["n_valid_numeric"]) + 1
+        if include_contributor_counts and valid_value is not None:
+            if row.get("score_eligible"):
+                stats["n_valid_score_eligible"] = (
+                    int(stats["n_valid_score_eligible"]) + 1
+                )
+            if status == ResidualStatus.MATCH.value:
+                stats["n_valid_inside_band"] = (
+                    int(stats["n_valid_inside_band"]) + 1
+                )
+            if status in {
+                ResidualStatus.MATCH.value,
+                ResidualStatus.MISMATCH.value,
+            }:
+                stats["n_valid_banded"] = int(stats["n_valid_banded"]) + 1
+            if status == ResidualStatus.NO_BAND.value:
+                stats["n_valid_no_band"] = int(stats["n_valid_no_band"]) + 1
         if hulls is not None:
             from simulator.battery.compilation_tier import reference_observation
 
@@ -27693,10 +27975,10 @@ def headline_payloads(
         if status == ResidualStatus.NO_BAND.value:
             stats["n_no_band"] = int(stats["n_no_band"]) + 1
         if numeric.get("operation") == MetricOperation.DEX.value:
-            try:
-                stats["dex_values"].append(as_decimal(numeric.get("value")))  # type: ignore[union-attr]
-            except (TypeError, ValueError, ArithmeticError):
-                pass
+            if numeric_value is not None and (
+                not include_contributor_counts or valid_value is not None
+            ):
+                stats["dex_values"].append(numeric_value)  # type: ignore[union-attr]
         band = numeric.get("decision_band")
         if (
             numeric.get("operation") == MetricOperation.DEX.value
@@ -27704,7 +27986,20 @@ def headline_payloads(
             and band.get("unit") == "dimensionless"
         ):
             try:
-                stats["band_widths"].add(as_decimal(band.get("value")))  # type: ignore[union-attr]
+                width = as_decimal(band.get("value"))
+                valid_width = width.is_finite()
+                if not include_contributor_counts or (
+                    valid_value is not None and valid_width
+                ):
+                    stats["band_widths"].add(width)  # type: ignore[union-attr]
+                if (
+                    include_contributor_counts
+                    and valid_value is not None
+                    and valid_width
+                ):
+                    stats["n_valid_band_widths"] = (
+                        int(stats["n_valid_band_widths"]) + 1
+                    )
             except (TypeError, ValueError, ArithmeticError):
                 pass
     out: list[dict[str, object]] = []
@@ -27724,6 +28019,7 @@ def headline_payloads(
             stats,
             typed_widths=typed_widths,
             include_eligible_references=False,
+            include_contributor_counts=include_contributor_counts,
         )
         if relation:
             record.update(_redox_source_relation_fields(relation))
@@ -27795,10 +28091,46 @@ class _ResidualJsonlStream:
         store_stamp: Mapping[str, object] | None = None,
         sort_on_finalize: bool = True,
         compact_static_refusals: bool = False,
+        observations: Mapping[str, Observation] | None = None,
+        catalog: Mapping[str, Observation] | None = None,
+        identity_index: Mapping[str, tuple[str, ...]] | None = None,
+        comparison_rows: Iterable[Mapping[str, object]] | None = None,
+        identity_inputs=None,
     ) -> None:
         self.sort_on_finalize = sort_on_finalize
-        self.partial_path = path.with_name(path.name + ".partial")
         self.root = root or REPO_ROOT
+        from simulator.battery.reality_panel import (
+            _build_reality_panel_identity_inputs,
+            partition_panel_rows,
+        )
+
+        self._partition_panel_rows = partition_panel_rows
+        if sort_on_finalize:
+            if identity_inputs is None:
+                if identity_index is None:
+                    raise TypeError(
+                        "sorted residual streams require the catalog identity index"
+                    )
+                identity_inputs = _build_reality_panel_identity_inputs(
+                    observations,
+                    catalog=catalog,
+                    comparison_rows=comparison_rows,
+                    identity_index=identity_index,
+                )
+            self.catalog = identity_inputs.catalog
+            self.observations = identity_inputs.observations
+            self.panel_identity_resolver = identity_inputs.resolver
+        else:
+            self.catalog = catalog
+            self.observations = catalog if catalog is not None else observations
+            self.panel_identity_resolver = None
+        self.panel_exposures = (
+            {}
+            if self.panel_identity_resolver is None
+            else self.panel_identity_resolver.exposures
+        )
+        self.panel_rows: list[Mapping[str, object]] = []
+        self.partial_path = path.with_name(path.name + ".partial")
         self.compact_static_refusals = compact_static_refusals
         self.static_refusal_counts: Counter[tuple[str, str, str]] = Counter()
         self.store_stamp = (
@@ -27842,6 +28174,7 @@ class _ResidualJsonlStream:
         ] = defaultdict(set)
         self.report_aggregate: _ScorePayloadAccumulator | None = None
         self.count = 0
+        self.input_count = 0
         self.selected_reference_ids: set[str] = set()
         self._last_flush = time.monotonic()
 
@@ -27866,24 +28199,32 @@ class _ResidualJsonlStream:
         *,
         sort_order: tuple[str, int, int, int] | None = None,
     ) -> None:
-        if self.compact_static_refusals:
-            static_key = _static_refusal_summary_key(residual)
-            if static_key is not None:
-                self.static_refusal_counts[static_key] += 1
-                return
+        static_key = (
+            _static_refusal_summary_key(residual)
+            if self.compact_static_refusals
+            else None
+        )
         line = dumps_residual_line(residual, candidate).encode("utf-8")
         numeric = residual.numeric
-        decision_band = None if numeric is None else numeric.decision_band
-        band_value = None if decision_band is None else str(decision_band.value)
-        numeric_value = None if numeric is None else str(numeric.value)
-        self._append_line(
+        self._append_payload(
             line,
-            rail="" if residual.rail is None else residual.rail.value,
-            reference=residual.reference,
-            key=residual.key,
-            band_value=band_value,
-            numeric_value=numeric_value,
+            json.loads(line),
             sort_order=sort_order,
+            static_key=static_key,
+            typed_numeric_value=(
+                None
+                if not self.sort_on_finalize or numeric is None
+                else str(numeric.value)
+            ),
+            typed_band_value=(
+                None
+                if (
+                    not self.sort_on_finalize
+                    or numeric is None
+                    or numeric.decision_band is None
+                )
+                else str(numeric.decision_band.value)
+            ),
         )
 
     def append_payload_line(
@@ -27895,18 +28236,57 @@ class _ResidualJsonlStream:
         payload = json.loads(line)
         if not isinstance(payload, Mapping):
             raise ValueError("score shard row is not an object")
+        self._append_payload(
+            line,
+            payload,
+            sort_order=sort_order,
+        )
+
+    def _append_payload(
+        self,
+        line: bytes,
+        payload: Mapping[str, object],
+        *,
+        sort_order: tuple[str, int, int, int] | None,
+        static_key: tuple[str, str, str] | None = None,
+        typed_numeric_value: str | None = None,
+        typed_band_value: str | None = None,
+    ) -> None:
+        self.input_count += 1
+        if self.sort_on_finalize:
+            resolver = self.panel_identity_resolver
+            assert resolver is not None
+            _public_rows, held_out_rows = self._partition_panel_rows(
+                (payload,), resolver=resolver, catalog=self.catalog
+            )
+            if held_out_rows:
+                self.panel_rows.append(payload)
+                return
+            resolution = resolver.resolve(payload)
+            if any(
+                source_id in self.panel_exposures
+                for source_id in resolution.source_ids
+            ):
+                self.panel_rows.append(payload)
+        if static_key is not None:
+            self.static_refusal_counts[static_key] += 1
+            return
         numeric = payload.get("numeric")
         band = numeric.get("decision_band") if isinstance(numeric, Mapping) else None
-        band_value = (
-            str(band["value"])
-            if isinstance(band, Mapping) and band.get("value") is not None
-            else None
-        )
-        numeric_value = (
-            str(numeric["value"])
-            if isinstance(numeric, Mapping) and numeric.get("value") is not None
-            else None
-        )
+        band_value = typed_band_value
+        if band_value is None:
+            band_value = (
+                str(band["value"])
+                if isinstance(band, Mapping) and band.get("value") is not None
+                else None
+            )
+        numeric_value = typed_numeric_value
+        if numeric_value is None:
+            numeric_value = (
+                str(numeric["value"])
+                if isinstance(numeric, Mapping) and numeric.get("value") is not None
+                else None
+            )
         self._append_line(
             line.rstrip(b"\r\n"),
             rail=str(payload.get("rail") or ""),
@@ -27934,7 +28314,11 @@ class _ResidualJsonlStream:
             # The sidecar is written first. After both flushes, each complete
             # residual line has exactly one recoverable serial-order entry.
             self._order_file.write(
-                json.dumps(stable_order, ensure_ascii=False, separators=(",", ":"))
+                json.dumps(
+                    stable_order,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
                 + "\n"
             )
             self._order_file.flush()
@@ -28023,8 +28407,19 @@ class _ResidualJsonlStream:
             "rail COLLATE BINARY, reference COLLATE BINARY, key COLLATE BINARY, "
             "order_ref COLLATE BINARY, order_point, order_engine, order_subrow, seq)"
         )
-        report_aggregate = _ScorePayloadAccumulator(
+        from simulator.battery.reality_panel import public_observations
+
+        resolver = self.panel_identity_resolver
+        assert resolver is not None
+
+        report_context = replace(
             context,
+            observations=public_observations(
+                context.observations, resolver=resolver, catalog=self.catalog
+            ) or {},
+        )
+        report_aggregate = _ScorePayloadAccumulator(
+            report_context,
             engines,
             static_refusals=self.static_refusals,
             typed_family_band_values=self.band_values,
@@ -28463,6 +28858,7 @@ class _ScorePayloadAccumulator:
         self.context = context
         self.engines = tuple(engines)
         self.engine_names = {engine.value for engine in engines}
+        self.reality_panel: Mapping[str, object] | None = None
         self.static_refusals = tuple(dict(row) for row in static_refusals)
         self._row_metadata_cache: dict[
             str,
@@ -28772,7 +29168,6 @@ class _ScorePayloadAccumulator:
         row_metadata: _ScorePayloadRowMetadata | None = None,
     ) -> _ScorePayloadRowMetadata:
         from simulator.battery.compilation_tier import _tier_cell_from_payload_fields
-
         metadata = row_metadata or self._row_metadata(row)
         assumed_quantity = (
             None if metadata.observation is None
@@ -29085,6 +29480,8 @@ class _ScorePayloadAccumulator:
             static_refusals=self.static_refusals,
         )
         payload["assumed_band"] = self.assumed_bands.payload()
+        if self.reality_panel is not None:
+            payload["reality_panels"] = self.reality_panel
         return payload
 
 
@@ -29094,8 +29491,56 @@ def write_headline_summary_from_payloads_json(
     *,
     engines: Sequence[Engine],
     observations: Mapping[str, Observation] | None = None,
+    catalog: Mapping[str, Observation] | None = None,
     origins: Mapping[str, str] | None = None,
     store_stamp: Mapping[str, object] | None = None,
+) -> None:
+    from simulator.battery.reality_panel import (
+        _observation_source_index,
+        _reality_panel_sidecar_path,
+        load_reality_panel_report_for_rows,
+        partition_panel_rows,
+        public_observations,
+    )
+
+    rows = tuple(rows)
+    resolver = _score_report_identity_resolver(
+        observations,
+        output_directory=path.parent,
+        identity_index=_observation_source_index(observations or {}),
+    )
+    public_rows, _held_out_rows = partition_panel_rows(
+        rows, resolver=resolver, catalog=catalog
+    )
+    reality_panel = load_reality_panel_report_for_rows(
+        _reality_panel_sidecar_path(path.parent),
+        rows,
+        catalog=catalog,
+        resolver=resolver,
+    )
+    public_obs = public_observations(
+        observations, resolver=resolver, catalog=catalog
+    )
+    _write_headline_summary_from_public_payloads_json(
+        public_rows,
+        path,
+        engines=engines,
+        observations=public_obs,
+        origins=origins,
+        store_stamp=store_stamp,
+        reality_panel=reality_panel,
+    )
+
+
+def _write_headline_summary_from_public_payloads_json(
+    rows: Iterable[Mapping[str, object]],
+    path: Path,
+    *,
+    engines: Sequence[Engine],
+    observations: Mapping[str, Observation] | None = None,
+    origins: Mapping[str, str] | None = None,
+    store_stamp: Mapping[str, object] | None = None,
+    reality_panel: Mapping[str, object] | None = None,
 ) -> None:
     rows = tuple(rows)
     payload = headline_summary_payload(
@@ -29108,6 +29553,8 @@ def write_headline_summary_from_payloads_json(
         store_stamp=store_stamp,
     )
     payload["assumed_band"] = _assumed_band_summary(rows, observations)
+    if reality_panel is not None:
+        payload["reality_panels"] = reality_panel
     _write_headline_summary_payload_json(payload, path)
 
 
@@ -29193,8 +29640,88 @@ def render_score_report_from_payloads(
     store_stamp: Mapping[str, object] | None = None,
     mismatch_warning: str | None = None,
     observations: Mapping[str, Observation] | None = None,
+    catalog: Mapping[str, Observation] | None = None,
     origins: Mapping[str, str] | None = None,
+    output_directory: Path | None = None,
 ) -> str:
+    from simulator.battery.reality_panel import (
+        _observation_source_index,
+        _reality_panel_sidecar_path,
+        decide_reality_panel,
+        partition_panel_rows,
+        public_observations,
+    )
+
+    if iter(rows) is rows:
+        rows = tuple(rows)
+    input_rows = rows
+    source_rows = tuple(rows)
+    pin_failures = tuple(pin_failures)
+    status_diff = tuple(status_diff)
+    report_directory = output_directory or (REPO_ROOT / "data" / "battery")
+    resolver = _score_report_identity_resolver(
+        observations,
+        output_directory=report_directory,
+        identity_index=_observation_source_index(observations or {}),
+    )
+    unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+    combined = (*source_rows, *pin_failures, *status_diff, *unmapped_keys)
+    public_inputs, held_out_inputs = partition_panel_rows(
+        combined, resolver=resolver, catalog=catalog
+    )
+    public_ids = {id(row) for row in public_inputs}
+    public_rows = tuple(row for row in source_rows if id(row) in public_ids)
+    public_pins = tuple(row for row in pin_failures if id(row) in public_ids)
+    public_diffs = tuple(row for row in status_diff if id(row) in public_ids)
+    public_unmapped = tuple(
+        key
+        for key, row in zip(unmapped_legacy_keys, unmapped_keys)
+        if id(row) in public_ids
+    )
+    reality_panel = decide_reality_panel(
+        source_rows,
+        resolver=resolver,
+        scope_rows=combined,
+        catalog=catalog,
+        sidecar_path=_reality_panel_sidecar_path(
+            report_directory
+        ),
+    )
+    return _render_score_report_from_public_payloads(
+        public_rows if held_out_inputs else input_rows,
+        engines=engines,
+        hostname=hostname,
+        pin_failures=public_pins,
+        status_diff=public_diffs,
+        unmapped_legacy_keys=public_unmapped,
+        studio_hostname=studio_hostname,
+        store_stamp=store_stamp,
+        mismatch_warning=mismatch_warning,
+        observations=public_observations(
+            observations, resolver=resolver, catalog=catalog
+        ),
+        origins=origins,
+        reality_panel=reality_panel,
+    )
+
+
+def _render_score_report_from_public_payloads(
+    rows: Iterable[Mapping[str, object]],
+    *,
+    engines: Sequence[Engine],
+    hostname: str,
+    pin_failures: Sequence[Mapping[str, object]] = (),
+    status_diff: Sequence[Mapping[str, object]] = (),
+    unmapped_legacy_keys: Sequence[str] = (),
+    studio_hostname: str | None = None,
+    store_stamp: Mapping[str, object] | None = None,
+    mismatch_warning: str | None = None,
+    observations: Mapping[str, Observation] | None = None,
+    origins: Mapping[str, str] | None = None,
+    reality_panel: Mapping[str, object] | None = None,
+) -> str:
+    if iter(rows) is rows:
+        rows = tuple(rows)
     eligibility_census = eligibility_failure_census(
         rows,
         conjunct_names=SCORE_ELIGIBLE_CONJUNCTS,
@@ -29294,6 +29821,7 @@ def render_score_report_from_payloads(
         observations_present=observations is not None,
         all_numeric_records=all_numeric_records,
         eligibility_census=eligibility_census,
+        reality_panel=reality_panel,
         measured_headline_rows=measured_headline_rows,
         e15_lines=e15_lines,
         flagged_rows=flagged_rows,

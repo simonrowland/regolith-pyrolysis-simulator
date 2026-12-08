@@ -4496,6 +4496,35 @@ def observation_matches_source_tokens(
     return any(token in folded_id or token in folded_source for token in tokens)
 
 
+def _load_migrated_observations(
+    root: Path,
+    tokens: tuple[str, ...] | None,
+) -> dict[str, Observation]:
+    """Load observation records without deserializing unrelated works."""
+
+    observations: dict[str, Observation] = {}
+    for directory in (
+        root / "data" / "literature" / "extracts-v2",
+        root / "data" / "literature" / "observations-v2",
+    ):
+        if not directory.is_dir():
+            continue
+        for path in iter_observation_store_paths(directory):
+            if not path_matches_source_tokens(path, directory, tokens):
+                continue
+            doc = load_yaml(path)
+            if not isinstance(doc, Mapping):
+                continue
+            for raw_obs in doc.get("observations") or []:
+                obs = observation_from_plain(raw_obs)
+                if not observation_matches_source_tokens(
+                    obs.observation_id, obs.source_id, tokens
+                ):
+                    continue
+                observations[obs.observation_id] = obs
+    return observations
+
+
 def load_migrated_store(
     root: Path | None = None,
     *,
@@ -4526,25 +4555,7 @@ def load_migrated_store(
         for raw_exp in doc.get("experiments") or []:
             exp = experiment_from_plain(raw_exp)
             experiments[exp.experiment_id] = exp
-    for directory in (
-        root / "data" / "literature" / "extracts-v2",
-        root / "data" / "literature" / "observations-v2",
-    ):
-        if not directory.is_dir():
-            continue
-        for path in iter_observation_store_paths(directory):
-            if not path_matches_source_tokens(path, directory, tokens):
-                continue
-            doc = load_yaml(path)
-            if not isinstance(doc, Mapping):
-                continue
-            for raw_obs in doc.get("observations") or []:
-                obs = observation_from_plain(raw_obs)
-                if not observation_matches_source_tokens(
-                    obs.observation_id, obs.source_id, tokens
-                ):
-                    continue
-                observations[obs.observation_id] = obs
+    observations = _load_migrated_observations(root, tokens)
     from simulator.battery.validity import comparison_method_cell_constant_cancels
 
     # Persisted v2 activity rows omit the method prose; recover it from their
