@@ -86,7 +86,6 @@ from simulator.battery.waypoints import (
     WaypointResult,
     oxygen_condition,
 )
-from simulator.battery.oxygen_identity import _atmosphere_kind
 from simulator.oxygen_buffers import log10_fo2_c_co_bar, stated_co_regime_notice
 from simulator.physical_constants import ATM_PA_DECIMAL, BAR_PA_DECIMAL, PA_PER_BAR
 

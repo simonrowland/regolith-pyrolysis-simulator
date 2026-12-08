@@ -163,7 +163,6 @@ from simulator.battery.input_provenance import (
 from simulator.physical_constants import (
     ATM_PA_DECIMAL,
     BAR_PA_DECIMAL,
-    CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT,
     GAS_CONSTANT_DECIMAL,
     PA_PER_BAR,
