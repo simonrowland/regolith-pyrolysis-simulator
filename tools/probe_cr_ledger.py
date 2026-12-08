@@ -108,10 +108,148 @@ def _melt_cr2o3_kg(snapshot: object | None) -> float | None:
     return mass_kg * cr2o3_wt_pct / 100.0
 
 
+def _carrier_closure_record(simulator: object) -> dict[str, object] | None:
+    diagnostic = getattr(simulator, "_surface_backpressure_diagnostic", None)
+    if not isinstance(diagnostic, Mapping):
+        return None
+    records = getattr(simulator, "_surface_equilibrium_species_records", None)
+    records_by_species = {
+        str(record.get("species")): record
+        for record in records or ()
+        if isinstance(record, Mapping) and record.get("species") is not None
+    }
+    closed_terms = diagnostic.get("closed_form_terms")
+    terms_by_species = (
+        closed_terms if isinstance(closed_terms, Mapping) else {}
+    )
+    species_closure: dict[str, dict[str, float | None]] = {}
+    actual_flows: list[float] = []
+    oxygen_flows: list[float] = []
+    all_flows_known = True
+    for species, record in records_by_species.items():
+        raw_term = terms_by_species.get(species)
+        term = raw_term if isinstance(raw_term, Mapping) else {}
+        q_before = _finite_number_or_none(term.get("q_mol_s"))
+        q_after = _finite_number_or_none(
+            term.get("q_after_inventory_mol_s", term.get("q_mol_s"))
+        )
+        nu_o2 = _finite_number_or_none(record.get("nu_o2"))
+        if q_after is None or nu_o2 is None:
+            all_flows_known = False
+        else:
+            actual_flows.append(q_after)
+            oxygen_flows.append(nu_o2 * q_after)
+        species_closure[species] = {
+            "P_eq_Pa": _finite_number_or_none(term.get("P_eq_Pa")),
+            "K_mol_s_Pa": _finite_number_or_none(
+                term.get("K_mol_s_Pa")
+            ),
+            "pO2_surface_used_Pa": _finite_number_or_none(
+                term.get("oxygen_partial_Pa")
+            ),
+            "pO2_batch_reference_Pa": _finite_number_or_none(
+                record.get("p_o2_ref_Pa")
+            ),
+            "pO2_exponent": _finite_number_or_none(
+                record.get("p_o2_exponent")
+            ),
+            "nu_O2_mol_per_mol_vapor": nu_o2,
+            "q_before_inventory_mol_s": q_before,
+            "q_after_inventory_mol_s": q_after,
+        }
+
+    carrier_flow = _finite_number_or_none(
+        diagnostic.get("carrier_molar_flow_mol_s")
+    )
+    carrier_denominator = None
+    if carrier_flow is not None and all_flows_known:
+        # Derivation: the well-mixed outflow denominator is the carrier
+        # throughput plus each vapor flow and the net O2 coproduct flow.
+        # Keep a negative net O2 source from making total throughput smaller.
+        carrier_denominator = (
+            carrier_flow
+            + sum(actual_flows)
+            + max(0.0, sum(oxygen_flows))
+        )
+
+    melt = getattr(simulator, "melt", None)
+    reservoir = getattr(melt, "oxygen_reservoir", None)
+    reservoir_fields = (
+        "melt_intrinsic_fO2_log",
+        "reference_T_K",
+        "melt_redox_capacity_mol_per_ln_fO2",
+        "headspace_ledger_pO2_bar",
+        "headspace_transport_pO2_bar",
+        "exchange_o2_mol",
+        "exchange_unbacked_o2_mol",
+        "exchange_clamped",
+        "exchange_direction",
+        "redox_source_terms_mol_o2_equiv",
+        "redox_source_net_mol_o2_equiv",
+        "redox_source_delta_log10_fO2",
+        "redox_source_applied_terms_mol_o2_equiv",
+        "redox_source_skipped_terms_mol_o2_equiv",
+        "redox_source_skipped_reasons_by_label",
+    )
+    oxygen_reservoir: dict[str, object] = {}
+    for field in reservoir_fields:
+        value = getattr(reservoir, field, None)
+        if field in {
+            "redox_source_terms_mol_o2_equiv",
+            "redox_source_applied_terms_mol_o2_equiv",
+            "redox_source_skipped_terms_mol_o2_equiv",
+            "redox_source_skipped_reasons_by_label",
+        }:
+            oxygen_reservoir[field] = dict(value) if isinstance(value, Mapping) else None
+        elif field in {"exchange_direction", "exchange_clamped"}:
+            oxygen_reservoir[field] = value
+        else:
+            oxygen_reservoir[field] = _finite_number_or_none(value)
+    batch_diagnostic = getattr(
+        simulator, "_last_evaporation_flux_diagnostic", None
+    )
+    batch_diagnostic = (
+        batch_diagnostic if isinstance(batch_diagnostic, Mapping) else {}
+    )
+    return {
+        "carrier_molar_flow_mol_s": carrier_flow,
+        "carrier_denominator_mol_s": carrier_denominator,
+        "pO2_surface_solved_Pa": _finite_number_or_none(
+            diagnostic.get("oxygen_partial_Pa")
+        ),
+        "melt_intrinsic_fO2_log": _finite_number_or_none(
+            getattr(reservoir, "melt_intrinsic_fO2_log", None)
+        ),
+        "batch_source_reaction_fO2_log10": _finite_number_or_none(
+            batch_diagnostic.get("source_reaction_fO2_log10")
+        ),
+        "batch_source_reaction_fO2_bar": _finite_number_or_none(
+            batch_diagnostic.get("source_reaction_fO2_bar")
+        ),
+        "oxygen_reservoir": oxygen_reservoir,
+        "chromium_species": {
+            species: species_closure.get(species, {
+                "P_eq_Pa": None,
+                "K_mol_s_Pa": None,
+                "pO2_surface_used_Pa": None,
+                "pO2_batch_reference_Pa": None,
+                "pO2_exponent": None,
+                "nu_O2_mol_per_mol_vapor": None,
+                "q_before_inventory_mol_s": None,
+                "q_after_inventory_mol_s": None,
+            })
+            for species in _CR_VAPOUR_SPECIES
+        },
+    }
+
+
 def _hourly_trace(
     rows: object,
     snapshots: object,
     carrier_flow_by_hour: Mapping[tuple[str, int], float | None],
+    carrier_closure_by_hour: Mapping[
+        tuple[str, int], dict[str, object]
+    ],
 ) -> list[dict[str, object]]:
     snapshot_by_hour: dict[tuple[str, int], object] = {}
     if isinstance(snapshots, (list, tuple)):
@@ -171,7 +309,7 @@ def _hourly_trace(
                     sum(float(value) for value in segment_values) / duration_h
                 )
 
-        trace.append({
+        trace_row: dict[str, object] = {
             "hour": row.get("hour"),
             "campaign": row.get("campaign"),
             "T_C": row.get("T_C"),
@@ -182,7 +320,10 @@ def _hourly_trace(
             "melt_Cr2O3_kg": _melt_cr2o3_kg(snapshot),
             "Cr_bearing_evaporation_flux_kg_hr": vapour_by_species,
             "Cr_bearing_wall_deposit_flux_kg_hr": wall_flux_by_species,
-        })
+        }
+        if key is not None and key[0] == "C2A":
+            trace_row["carrier_closure"] = carrier_closure_by_hour.get(key)
+        trace.append(trace_row)
     return trace
 
 
@@ -199,6 +340,9 @@ def main() -> None:
     active_phase = ["web"]
     carrier_flow_by_phase: dict[
         str, dict[tuple[str, int], float | None]
+    ] = defaultdict(dict)
+    carrier_closure_by_phase: dict[
+        str, dict[tuple[str, int], dict[str, object]]
     ] = defaultdict(dict)
 
     def phase_stats() -> dict[str, object]:
@@ -276,6 +420,9 @@ def main() -> None:
                         diagnostic.get("carrier_molar_flow_mol_s")
                     )
                 )
+                closure = _carrier_closure_record(self)
+                if closure is not None:
+                    carrier_closure_by_phase[active_phase[0]][key] = closure
             return original_flag_recorder(self, *args, **kwargs)
 
         patches.setattr(
@@ -312,6 +459,7 @@ def main() -> None:
                 state["session"].per_hour_summaries(),
                 getattr(getattr(sim, "record", None), "snapshots", ()),
                 carrier_flow_by_phase["web"],
+                carrier_closure_by_phase["web"],
             )
             runner_started = time.process_time()
             active_phase[0] = "runner"
@@ -334,6 +482,7 @@ def main() -> None:
                 runner_execution.per_hour,
                 runner_execution.snapshots,
                 carrier_flow_by_phase["runner"],
+                carrier_closure_by_phase["runner"],
             )
 
             cr_formula = resolve_species_formula("Cr", sim.species_formula_registry)
