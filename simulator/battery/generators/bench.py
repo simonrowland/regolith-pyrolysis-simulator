@@ -6,12 +6,15 @@ from collections.abc import Mapping
 
 from simulator.battery.consumer_inputs import ConsumerInputs, REQUIREMENTS
 from simulator.battery.enums import (
+    BenchIdentityBasis,
     Fo2Mode,
     Phase,
     ReferenceStateConvention,
     ValueKind,
 )
 from simulator.battery.records import (
+    Bench,
+    BenchIdentity,
     StandardState,
     Value,
     phase_token,
@@ -709,6 +712,7 @@ def melt_activity_requests(
             metal_saturation_activity_refusal,
             resolve_row_fo2,
         )
+        from simulator.battery.identity import quantity_token
 
         metal_refusal = metal_saturation_activity_refusal(experiment, observation)
         if fo2_mode is Fo2Mode.SHARED_LADDER or metal_refusal is not None:
@@ -719,6 +723,11 @@ def melt_activity_requests(
                 composition_moles=moles,
                 temperature_K=temperature_K,
                 oxygen=inputs.waypoints["oxygen_condition"],
+                quantity=(
+                    quantity_token(observation.identity)
+                    if observation is not None
+                    else None
+                ),
             )
             if fo2_mode is Fo2Mode.SHARED_LADDER:
                 resolved = ladder_candidate
@@ -882,14 +891,23 @@ def melt_activity_requests(
                 payload["fO2_borrowed"] = shared.borrowed
                 if shared.po2_bar is not None:
                     payload["fO2_bar"] = shared.po2_bar
+                if shared.defaulted:
+                    payload["fO2_defaulted"] = True
+                    payload["fO2_notice"] = shared.notice
                 routes["fO2_log"] = {
                     "waypoint": "fo2_ladder",
-                    "authority": "assumed" if shared.borrowed else "derived",
+                    "authority": (
+                        "extrapolated"
+                        if shared.defaulted
+                        else "assumed" if shared.borrowed else "derived"
+                    ),
                     "tier": shared.tier,
                     "route": shared.route,
                     "borrowed": shared.borrowed,
                     "because": list(redox),
                 }
+                if shared.defaulted:
+                    routes["fO2_log"]["notice"] = payload["fO2_notice"]
             results.append(GeneratedInput(readiness, payload, {**provenance, "output_routes": routes}))
         except UnsupportedValue as exc:
             results.append(_refused(readiness, provenance, str(exc)))
@@ -910,15 +928,42 @@ def activity_request_for_engine(
     analytical activity calculation. PO2_ENGINE_DEFAULT is not an oxygen input.
     """
 
-    from simulator.battery.consumer_inputs import collect_consumer_inputs
-    from simulator.battery.enums import BenchIdentityBasis
-    from simulator.battery.records import Bench, BenchIdentity
-
     bench = Bench(
         getattr(experiment, "bench_id", None) or observation.observation_id or "melt-activity",
         getattr(experiment, "work_id", None) or observation.source_id or "melt-activity",
         BenchIdentity(BenchIdentityBasis.DESCRIBED_IN_THIS_WORK),
     )
+    return _activity_request_for_engine_with_bench(
+        experiment,
+        observation,
+        engine,
+        bench=bench,
+        fo2_mode=fo2_mode,
+    )
+
+
+def _activity_request_for_engine_with_bench(
+    experiment,
+    observation,
+    engine: str,
+    *,
+    bench: Bench | None,
+    fo2_mode: Fo2Mode = Fo2Mode.SHARED_LADDER,
+) -> GeneratedInput | None:
+    """Select one generated request while retaining the caller's bench evidence."""
+
+    from simulator.battery.consumer_inputs import collect_consumer_inputs
+
+    if bench is None:
+        bench = Bench(
+            getattr(experiment, "bench_id", None)
+            or observation.observation_id
+            or "melt-activity",
+            getattr(experiment, "work_id", None)
+            or observation.source_id
+            or "melt-activity",
+            BenchIdentity(BenchIdentityBasis.DESCRIBED_IN_THIS_WORK),
+        )
     for item in melt_activity_requests(
         collect_consumer_inputs(experiment, bench, observation),
         experiment=experiment,

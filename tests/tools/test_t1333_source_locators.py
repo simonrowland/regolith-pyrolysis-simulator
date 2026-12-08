@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import Decimal, DecimalException, InvalidOperation
 import os
 import re
 import subprocess
@@ -13,6 +13,8 @@ import pytest
 import yaml
 from simulator.battery.extract_gate import _as_decimal
 from simulator.battery.migrate import discover_extracts
+from simulator.battery import records
+from tools.validate_literature_extracts import _cell_certifies_leaf, _cited_html_cell
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -91,6 +93,77 @@ def _line_ranges(value: str) -> list[tuple[int, int]]:
     return ranges
 
 
+def _cited_text(locator: dict, source: Path) -> tuple[str, int, list[tuple[int, int]]]:
+    ranges = _line_ranges(locator["line_range"])
+    lines = source.read_text(encoding="utf-8").splitlines()
+    return (
+        "\n".join("\n".join(lines[start - 1 : end]) for start, end in ranges),
+        len(lines),
+        ranges,
+    )
+
+
+def _ma_grouped_cell_citation() -> tuple[dict, str, str]:
+    extract = EXTRACTS_DIR / "ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.yaml"
+    document = yaml.safe_load(extract.read_text(encoding="utf-8"))
+    sample = next(
+        item
+        for item in document["fidelity_samples"]
+        if item["path"].endswith("values.temperature_K")
+        and "ma_2015_t1_row001_s33_t1693_liquid" in item["path"]
+    )
+    locator = sample["locator"]
+    corpus_root = Path(
+        os.environ.get("REGOLITH_CORPUS_ROOT", DEFAULT_CORPUS_ROOT)
+    )
+    source = _source_file(
+        locator["source_path"],
+        [corpus_root, LEGACY_CORPUS_ROOT],
+        document["source_id"],
+    )
+    assert source is not None, "Ma Table 1 source is not mounted"
+    cited_text, _line_count, _ranges = _cited_text(locator, source)
+    return locator, cited_text, sample["value"]
+
+
+def _finite_scalar_decimal(value) -> Decimal | None:
+    try:
+        parsed = records._decimal_from_scalar(value)
+    except (DecimalException, TypeError):
+        return None
+    return parsed if parsed.is_finite() else None
+
+
+def _table_cell_matches_cited_value(locator: dict, text: str, cited_values) -> bool:
+    if not all(
+        any(key in locator for key in keys)
+        for keys in (
+            ("table_row", "table_row_number"),
+            ("table_column", "table_column_number"),
+        )
+    ):
+        return False
+    cell, _spans, error, has_superscript, _raw = _cited_html_cell(
+        text, {**locator, "line_range": None}
+    )
+    if error or cell is None or has_superscript:
+        return False
+    actual = _finite_scalar_decimal(cell)
+    if actual is not None and any(
+        (expected := _finite_scalar_decimal(value)) is not None
+        and expected == actual
+        for value in cited_values
+    ):
+        return True
+    return any(
+        isinstance(value, str)
+        and _finite_scalar_decimal(value) is None
+        and _cell_certifies_leaf(value, cell)
+        for cited in cited_values
+        for value in _text_values(cited)
+    )
+
+
 def _source_file(source_path: str, roots: list[Path], source_id: str | None = None) -> Path | None:
     relative_path = Path(source_path)
     if source_path.startswith("corpus/"):
@@ -148,10 +221,14 @@ def _citation_matches(locator: dict, text: str, cited_values=()) -> bool | None:
             if roman and re.search(r"\b" + label_kind + r"\s*" + roman + r"\b", normalized, re.I):
                 return True
 
-    # Numeric data elsewhere in the cited range cannot stand in for a missing
-    # table or figure label (for example, a shared sample ID).
+    # Unrelated numeric data cannot stand in for a missing table label. An
+    # addressed cell may anchor only when its complete value matches a citation.
     if has_table_or_figure:
-        return False
+        return (
+            _table_cell_matches_cited_value(locator, text, cited_values)
+            if locator.get("table") is not None
+            else False
+        )
 
     for key in ("quote", "paragraph"):
         citation = locator.get(key)
@@ -263,6 +340,34 @@ def test_locator_citation_requires_the_cited_anchor() -> None:
     assert _citation_matches(richter_locator, unrelated_richter_range, [[2.5, 6.0]]) is False
 
 
+def test_ma_table_cell_citation_uses_the_record_decimal_grammar(monkeypatch) -> None:
+    locator, cited_text, printed_value = _ma_grouped_cell_citation()
+    expected_value = records._decimal_from_scalar(printed_value)
+    assert _citation_matches(locator, cited_text, [expected_value]) is True
+    assert _citation_matches(locator, cited_text, ["1 694"]) is False
+
+    with monkeypatch.context() as mutation:
+        def reject_grouped_scalar(value):
+            if value == printed_value:
+                raise InvalidOperation("grouped scalar rejected by mutation probe")
+            return Decimal(str(value))
+
+        mutation.setattr(records, "_decimal_from_scalar", reject_grouped_scalar)
+        assert _citation_matches(locator, cited_text, [expected_value]) is False
+
+
+def test_table_string_cell_citation_requires_exact_addressed_cell() -> None:
+    cited_text = (
+        "<table><tr><td>S1</td><td>Liquid</td></tr>"
+        "<tr><td>S2</td><td>CaO</td></tr></table>"
+    )
+    locator = {"table": "2", "table_row": 1, "table_column": 1}
+    assert _citation_matches(locator, cited_text, ["S1"]) is True
+    assert _citation_matches(locator, cited_text, ["S1 sample"]) is False
+    wrong_address = {**locator, "table_row": 2, "table_column": 2}
+    assert _citation_matches(wrong_address, cited_text, ["S1"]) is False
+
+
 def test_extract_discovery_matches_migrator() -> None:
     extracts = _all_extracts()
     # The extract count is pinned once, by name, in tests/manifests/literature_extract_source_ids.jsonl
@@ -351,20 +456,20 @@ def test_extract_locators_resolve_to_corpus_sources(
 
         if "line_range" in locator and source.suffix.lower() in {".md", ".txt"}:
             try:
-                ranges = _line_ranges(locator["line_range"])
-                lines = source.read_text(encoding="utf-8").splitlines()
+                cited_text, line_count, ranges = _cited_text(locator, source)
             except (AssertionError, OSError, UnicodeError) as exc:
                 failures.append(("other", repr(locator), str(exc)))
             else:
-                out_of_range = [(start, end) for start, end in ranges if end > len(lines)]
+                out_of_range = [
+                    (start, end) for start, end in ranges if end > line_count
+                ]
                 if out_of_range:
                     failures.append((
                         "line locator out of range",
                         repr(locator),
-                        f"{source_path}: {out_of_range} exceeds {len(lines)} lines",
+                        f"{source_path}: {out_of_range} exceeds {line_count} lines",
                     ))
                 else:
-                    cited_text = "\n".join("\n".join(lines[start - 1 : end]) for start, end in ranges)
                     cited_values = [
                         ancestor[key]
                         for ancestor in ancestors
