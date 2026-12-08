@@ -486,9 +486,9 @@ def test_r11_area_shape_and_documented_schedule(fig3_source, r11_inputs):
     )
 
     row, experiment = r11_inputs
-    assert _mass_loss_area_inputs(experiment, row, fig3_source) == pytest.approx(
-        (0.0000913, 0.0000800, 0.10)
-    )
+    assert _mass_loss_area_inputs(
+        experiment, row, fig3_source, sample_mass_kg=0.0001904
+    )[:3] == pytest.approx((0.0000913, 0.0000800, 0.10))
     total_duration_s, _source = _duration_seconds_with_source(experiment, row)
     assert total_duration_s == 5400.0
     maximum, duration, segments = _mass_loss_thermal_segments(
@@ -506,7 +506,9 @@ def test_area_outside_printed_uncertainty_refuses(fig3_source, r11_inputs):
     row, experiment = r11_inputs
     fig3_source["species"]["Mg"]["observations"][0]["equipment"]["sample_surface_area"]["value"][0]["final_area_mm2"] = 50
     with pytest.raises(ResidueInventoryRefusal) as failure:
-        _mass_loss_area_inputs(experiment, row, fig3_source)
+        _mass_loss_area_inputs(
+            experiment, row, fig3_source, sample_mass_kg=0.0001904
+        )
     assert failure.value.reason == "area_shape_not_self_similar"
 
 
@@ -544,7 +546,9 @@ def test_r11_hand_computed_hkl_and_shrinking_area(fig3_source, r11_inputs):
     inventory = {oxide: m0 * amount / sum(wt.values()) / _formula_terms(oxide)[1]
                  for oxide, amount in wt.items()}
     alpha = _mass_loss_sourced_alphas(experiment, fig3_source, 2073.15)["Mg"]["alpha"]
-    area, _, _ = _mass_loss_area_inputs(experiment, row, fig3_source)
+    area, _, _, _ = _mass_loss_area_inputs(
+        experiment, row, fig3_source, sample_mass_kg=m0
+    )
     channels = (
         ResidueChannel("Mg", "Mg", "MgO", alpha, "Richter Fig. 3"),
         ResidueChannel("O2", "O2", None, 1.0, "stoichiometric coproduct"),

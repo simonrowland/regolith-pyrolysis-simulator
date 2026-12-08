@@ -288,6 +288,7 @@ from simulator.battery.score_metrics import (
     band_dimension_matches,
     compute_metric,
     decision_band_for,
+    mass_loss_interval_bounds,
     match_status,
     metric_operation,
     metric_operation_for_identity,
@@ -2218,7 +2219,10 @@ def _unverified_apparatus_notices(
     if not isinstance(identity, Identity):
         return ()
     quantity = quantity_token(identity)
-    if quantity is None or point_magnitude(reference.value) is None:
+    if quantity is None or (
+        point_magnitude(reference.value) is None
+        and mass_loss_interval_bounds(quantity, reference.value) is None
+    ):
         return ()
     if reference.admission.status is not AdmissionStatus.ADMITTED:
         return ()
@@ -2448,6 +2452,21 @@ def _unverified_apparatus_notices(
                 f"method_unknown: original_reason={original_reason}; "
                 f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
                 f"authority=extrapolated; default={stated_default}"
+            )
+            band = None
+        elif fact == "exposed_area_m2":
+            original_reason = str(
+                detail.get("reason") or RefusalReason.UNDERDETERMINED_APPARATUS.value
+            )
+            reason = (
+                "apparatus_unverified:exposed_area_m2; "
+                f"original_reason={original_reason}; "
+                "check_detail="
+                f"{json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                "default=simulator.battery.residue._mass_loss_area_inputs uses "
+                "located area first, then a source/engine-density equivalent sphere; "
+                "the selected numeric area and sensitivity are attached by the predictor"
             )
             band = None
         elif fact == "method_unknown":
@@ -6684,8 +6703,12 @@ def build_conjuncts(
 ) -> EligibleConjuncts:
     quantity = quantity_token(reference.identity) if isinstance(reference.identity, Identity) else None
     ref_point = point_magnitude(reference.value)
+    reference_interval = mass_loss_interval_bounds(quantity, reference.value)
     cand_point = None if candidate is None else point_magnitude(candidate.value)
-    finite_points = ref_point is not None and cand_point is not None
+    finite_points = (
+        (ref_point is not None or reference_interval is not None)
+        and cand_point is not None
+    )
     valid_domain = numeric is not None and numeric.value.is_finite()
     evidence_ok = _reference_has_measured_evidence(reference)
     identity_ok = False
@@ -11918,7 +11941,12 @@ def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
     if not isinstance(provenance, Mapping):
         return ()
     notices = []
-    for key in ("method_assumption", "pressure_assumption", "schedule_assumption"):
+    for key in (
+        "method_assumption",
+        "pressure_assumption",
+        "schedule_assumption",
+        "area_assumption",
+    ):
         assumption = provenance.get(key)
         if not assumption:
             continue
@@ -11931,6 +11959,8 @@ def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
                 kind=(
                     NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
                     if pressure_assumption
+                    else NoticeKind.UNVERIFIED_APPARATUS
+                    if key == "area_assumption"
                     else NoticeKind.FALLBACK
                 ),
                 affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
@@ -14721,7 +14751,10 @@ def _predict_mass_loss_with_residue(
                 NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
                 if flag.startswith("mass_loss_total_pressure_assumption:")
                 else NoticeKind.UNVERIFIED_APPARATUS
-                if flag.startswith("mass_loss_alpha_assumed_unity:")
+                if flag.startswith((
+                    "mass_loss_alpha_assumed_unity:",
+                    "mass_loss_area_default:",
+                ))
                 else NoticeKind.OUT_OF_CERTIFIED_BAND
                 if (
                     "paper-demonstrated-window" in flag
@@ -21526,7 +21559,8 @@ def _compile_residual_with_lineage(
             execution=Execution(state=ExecutionState.NOT_PROBED),
             exclusions=("identity_equal", "status_match_or_mismatch"),
         )
-    if point_magnitude(reference.value) is None:
+    reference_interval = mass_loss_interval_bounds(quantity, reference.value)
+    if point_magnitude(reference.value) is None and reference_interval is None:
         reason_token = "value_unknown"
         if reference.value.kind is ValueKind.UNAVAILABLE:
             reason_token = reference.value.unavailable_reason or "value_unavailable"
@@ -22292,23 +22326,28 @@ def _compile_residual_with_lineage(
             )
 
     ref_point = point_magnitude(reference.value)
+    if reference_interval is not None:
+        # The interval owner uses both printed endpoints; this lower endpoint
+        # is only a placeholder for downstream code that requires a scalar.
+        ref_point = reference_interval[0]
     assert ref_point is not None
-    if isinstance(identity, Identity):
-        scaled, scale_reason, scale_detail = _engine_scale_reference(
-            identity, ref_point, phase_siblings, phase_sibling_refusal
-        )
-        if scale_reason is not None:
-            return _refused(
-                scale_reason,
-                scale_detail or {"reason": scale_reason.value},
-                execution=prediction.execution,
-                extra_notices=prediction.notices,
-                source_relation=source_relation,
+    if reference_interval is None:
+        if isinstance(identity, Identity):
+            scaled, scale_reason, scale_detail = _engine_scale_reference(
+                identity, ref_point, phase_siblings, phase_sibling_refusal
             )
-        assert scaled is not None
-        ref_point = scaled
-    else:
-        ref_point = _phase_component_reference_wt_percent(identity, ref_point)
+            if scale_reason is not None:
+                return _refused(
+                    scale_reason,
+                    scale_detail or {"reason": scale_reason.value},
+                    execution=prediction.execution,
+                    extra_notices=prediction.notices,
+                    source_relation=source_relation,
+                )
+            assert scaled is not None
+            ref_point = scaled
+        else:
+            ref_point = _phase_component_reference_wt_percent(identity, ref_point)
     printed = _PrintedBandResolution()
     fusion_band_refusal: Mapping[str, object] | None = None
     fusion_uncertainty = None
@@ -22617,6 +22656,7 @@ def _compile_residual_with_lineage(
             derived_band=derived_band,
             operation_override=row_operation,
             band_operation=row_operation,
+            reference_interval=reference_interval,
         )
         if (
             numeric is None

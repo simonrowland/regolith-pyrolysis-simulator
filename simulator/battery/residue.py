@@ -531,6 +531,21 @@ class ResidueMassLossPrediction:
 
 
 @dataclass(frozen=True)
+class _MassLossMethodDecision:
+    method: str
+    regime: str
+    assumption: str | None = None
+    total_pressure_Pa: float | None = None
+    pressure_is_bound: bool = False
+    species_backpressure_Pa: float | None = None
+    carrier_pressure_Pa: float | None = None
+    carrier_gas: str | None = None
+    buffered_fO2_log: float | None = None
+    pressure_assumption: str | None = None
+    flags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class _HashimotoGeometryIntegration:
     composition_wt_pct: dict[str, float]
     trajectory: tuple[ResidueTrajectoryPoint, ...]
@@ -802,12 +817,23 @@ def _finite_step_fluxes(
     area_m2: float,
     pressures_Pa: Mapping[str, float],
     background_pressure_Pa: float = 0.0,
+    carrier_pressure_Pa: float | None = None,
+    carrier_gas: str = "N2",
+    gas_film_length_m: float | None = None,
     include_below_threshold: bool = False,
 ) -> dict[str, float]:
     """Run the authoritative HKL provider at the solved channel pressures."""
     parent_channels = [term for term in terms if term.parent_moles_per_product > 0.0]
     if not parent_channels:
         return {}
+    total_carrier_pressure_Pa = (
+        background_pressure_Pa
+        if carrier_pressure_Pa is None
+        else float(carrier_pressure_Pa)
+    )
+    gas_resistance_enabled = carrier_pressure_Pa is not None and total_carrier_pressure_Pa > 0.0
+    if gas_resistance_enabled and gas_film_length_m is None:
+        raise ResidueInventoryRefusal("residue_gas_film_length_not_stated")
     provider = BuiltinEvaporationFluxProvider()
     request = IntentRequest(
         intent=ChemistryIntent.EVAPORATION_FLUX,
@@ -816,7 +842,7 @@ def _finite_step_fluxes(
             species_formula_registry={},
         ),
         temperature_C=temperature_K - 273.15,
-        pressure_bar=background_pressure_Pa / PA_PER_BAR,
+        pressure_bar=total_carrier_pressure_Pa / PA_PER_BAR,
         control_inputs={
             "vapour_batch_flux_pressures_Pa": {
                 term.source.species: _net_evaporation_pressure_Pa(
@@ -848,12 +874,20 @@ def _finite_step_fluxes(
                 term.source.species: float(term.source.alpha) for term in parent_channels
             },
             "evaporation_series_resistance": {
-                "gas_resistance_enabled": False,
+                "gas_resistance_enabled": gas_resistance_enabled,
                 "melt_resistance_enabled": False,
             },
-            "overhead_pressure_pa": background_pressure_Pa,
-            "commanded_pressure_pa": background_pressure_Pa,
+            "overhead_pressure_pa": total_carrier_pressure_Pa,
+            "commanded_pressure_pa": total_carrier_pressure_Pa,
             "stir_factor": 0.0,
+            **(
+                {
+                    "carrier_gas": carrier_gas,
+                    "gas_film_length_m": gas_film_length_m,
+                }
+                if carrier_pressure_Pa is not None
+                else {}
+            ),
         },
     )
     result = provider.dispatch(request)
@@ -917,6 +951,9 @@ def integrate_residue_inventory(
     area_evolution_m2: Sequence[float] | None = None,
     buffered_fO2_log: float | None = None,
     background_pressure_Pa: float = 0.0,
+    carrier_pressure_Pa: float | None = None,
+    carrier_gas: str = "N2",
+    gas_film_length_m: float | None = None,
 ) -> ResidueInventoryResult:
     """Integrate free evaporation with an engine-specific pressure callback.
 
@@ -926,10 +963,12 @@ def integrate_residue_inventory(
     ``log10(pO2 / bar)`` and the shared R1a balance selects the congruent root.
     The builtin HKL provider then evaluates
     ``J_i = alpha_i * (p_i - p_bulk,i) / sqrt(2*pi*M_i*R*T)`` in mol m^-2 s^-1;
-    the explicit background ceiling is subtracted once in the shared root and
-    HKL driver (zero for existing vacuum callers). The provider receives
-    net driving pressures and the declared area, so its
-    returned kg h^-1 is converted at the boundary back to mol s^-1.
+    the explicit species background ceiling is subtracted once in the shared
+    root and HKL driver (zero for open-sink callers). Optional carrier total
+    pressure separately enables gas-film resistance; it does not become
+    species back-pressure. The provider receives net driving pressures and
+    the declared area, so its returned kg h^-1 is converted at the boundary
+    back to mol s^-1.
 
     For a parent with inventory ``N`` mol and requested parent draw ``r`` mol
     s^-1, analytic depletion debits ``N * (1 - exp(-r*dt/N))`` mol during the
@@ -957,6 +996,15 @@ def integrate_residue_inventory(
         )
     if not math.isfinite(background_pressure_Pa) or background_pressure_Pa < 0.0:
         raise ResidueInventoryRefusal("residue_background_pressure_invalid")
+    if carrier_pressure_Pa is not None and (
+        not math.isfinite(carrier_pressure_Pa) or carrier_pressure_Pa < 0.0
+    ):
+        raise ResidueInventoryRefusal("residue_carrier_pressure_invalid")
+    if carrier_pressure_Pa is not None and carrier_pressure_Pa > 0.0:
+        if gas_film_length_m is None or (
+            not math.isfinite(gas_film_length_m) or gas_film_length_m <= 0.0
+        ):
+            raise ResidueInventoryRefusal("residue_gas_film_length_not_stated")
     temperature = float(temperature_K)
     duration = float(duration_s)
     if not math.isfinite(temperature) or temperature <= 0.0:
@@ -1087,6 +1135,9 @@ def integrate_residue_inventory(
             area_m2=area_m2,
             pressures_Pa=pressures,
             background_pressure_Pa=background_pressure_Pa,
+            carrier_pressure_Pa=carrier_pressure_Pa,
+            carrier_gas=carrier_gas,
+            gas_film_length_m=gas_film_length_m,
         )
         requested_product_mol_s = {
             species: rate_kg_s / term_by_species[species].molar_mass_kg_mol
@@ -2241,14 +2292,253 @@ def _located_row_condition_point(
     return None
 
 
+def _mass_loss_equivalent_sphere_area_m2(
+    sample_mass_kg: float,
+    density_kg_m3: float,
+) -> float:
+    """Area of a sphere with the stated mass and density."""
+    mass = float(sample_mass_kg)
+    density = float(density_kg_m3)
+    if not math.isfinite(mass) or mass <= 0.0:
+        raise ResidueInventoryRefusal("sample_mass_not_stated")
+    if not math.isfinite(density) or density <= 0.0:
+        raise ResidueInventoryRefusal("sample_density_not_stated")
+    # Premise: a levitated bead is a sphere, and for an unshaped powder or
+    # pellet the sphere is the minimum surface area at fixed volume. Algebra:
+    # V=m/rho and A=4*pi*r^2 with V=4*pi*r^3/3 give
+    # A=(36*pi)^(1/3)*(m/rho)^(2/3). Unit check: kg/(kg/m^3)=m^3, then
+    # (m^3)^(2/3)=m^2. Sanity: doubling mass at fixed density multiplies A
+    # by 2^(2/3); a 10% density error changes A by about 7% because A scales
+    # as rho^(-2/3). The sphere is a point estimate for a wire-loop bead and
+    # a one-sided minimum-area bound for powder, pellets, and unknown shapes.
+    return (36.0 * math.pi) ** (1.0 / 3.0) * (mass / density) ** (2.0 / 3.0)
+
+
+def _mass_loss_printed_crucible_inner_diameter_m(
+    experiment: object,
+) -> tuple[float | None, str | None]:
+    apparatus = getattr(experiment, "apparatus", None)
+    geometry = None if apparatus is None else getattr(apparatus, "geometry", None)
+    dimensions = (
+        {} if geometry is None
+        else getattr(geometry, "cell_internal_dimensions", None) or {}
+    )
+    for key in ("inner_diameter_m", "crucible_inner_diameter_m", "diameter_m"):
+        located = dimensions.get(key)
+        if located is None or getattr(located, "locator", None) is None:
+            continue
+        candidate = _located_point(located)
+        if candidate is not None and candidate > 0.0:
+            return candidate, key
+    return None, None
+
+
+def _mass_loss_default_area(
+    experiment: object,
+    observation: object,
+    source: Mapping[str, Any],
+    sample_mass_kg: float,
+) -> dict[str, object]:
+    """Choose and disclose the stated area default after printed geometry fails."""
+    sample = getattr(experiment, "sample", None)
+    form_located = getattr(sample, "form", None)
+    form = (
+        str(form_located.state.value).casefold()
+        if (
+            form_located is not None
+            and form_located.state.is_value
+            and form_located.locator is not None
+        )
+        else ""
+    )
+    form_basis = "migrated_sample_form" if form else None
+    if not form:
+        source_id = source.get("source_id")
+        observation_id = getattr(observation, "observation_id", "")
+        source_matches = bool(
+            source_id and str(observation_id).startswith(f"{source_id}::")
+        )
+        row_name = getattr(getattr(observation, "locator", None), "paragraph", None)
+        located_forms = set()
+        for block in (source.get("species") or {}).values() if source_matches else ():
+            for row in block.get("observations") or ():
+                if not isinstance(row, Mapping):
+                    continue
+                sample_name = row.get("experiment")
+                if (
+                    row_name is not None
+                    and sample_name is not None
+                    and str(sample_name).casefold() != str(row_name).casefold()
+                ):
+                    continue
+                surface = (row.get("equipment") or {}).get("sample_surface_area") or {}
+                value = surface.get("value")
+                locator = surface.get("locator")
+                if (
+                    isinstance(value, Mapping)
+                    and isinstance(locator, Mapping)
+                    and value.get("form")
+                ):
+                    located_forms.add(str(value["form"]).casefold())
+        if len(located_forms) == 1:
+            form = located_forms.pop()
+            form_basis = "source_printed_sample_surface_form"
+    diameter_m, diameter_source = _mass_loss_printed_crucible_inner_diameter_m(
+        experiment
+    )
+
+    density = None
+    density_tier = "not_required_source_printed_diameter"
+    equivalent_sphere_area = None
+    if diameter_m is None:
+        source_density = _located_row_condition_point(
+            observation,
+            (("sample_density_kg_m3", 1.0), ("density_kg_m3", 1.0)),
+        )
+        density_tier = "source_printed_density"
+        if source_density is None:
+            volume = _located_point(getattr(sample, "volume_m3", None))
+            volume_locator = getattr(getattr(sample, "volume_m3", None), "locator", None)
+            mass_locator = getattr(getattr(sample, "mass_kg", None), "locator", None)
+            if (
+                volume is not None and volume > 0.0
+                and volume_locator is not None and mass_locator is not None
+            ):
+                source_density = sample_mass_kg / volume
+                density_tier = "source_printed_mass_over_volume"
+        if source_density is None:
+            from simulator.material_densities import resolve_melt_density_kg_m3
+
+            # OpenIMCC exposes no liquid-density result on this residue path.
+            # If an engine density reaches the resolver, it belongs in this
+            # argument; here its documented fallback is labeled explicitly.
+            density, density_tier = resolve_melt_density_kg_m3(None)
+        else:
+            density = source_density
+        equivalent_sphere_area = _mass_loss_equivalent_sphere_area_m2(
+            sample_mass_kg, density
+        )
+    form_is_powder_or_pellet = "powder" in form or "pellet" in form
+    form_is_wire_loop = "loop" in form or "wire" in form
+    form_is_bead = any(token in form for token in ("droplet", "bead", "levitat"))
+    if diameter_m is not None:
+        # A printed internal diameter gives a free circular surface when a
+        # charge fills that cross-section: A=pi*d^2/4 (m^2). As d tends to
+        # zero the free area tends to zero; reject non-positive diameters.
+        area_m2 = math.pi * diameter_m**2 / 4.0
+        basis = f"source_printed_cell_internal_diameter:{diameter_source}"
+        geometry_direction = "point_estimate"
+    else:
+        assert equivalent_sphere_area is not None
+        area_m2 = equivalent_sphere_area
+        if form_is_wire_loop:
+            basis = "geometry_assumed_equivalent_sphere_wire_loop_bead"
+            geometry_direction = "point_estimate"
+        elif form_is_bead:
+            basis = "geometry_assumed_equivalent_sphere_printed_bead"
+            geometry_direction = "point_estimate"
+        elif form_is_powder_or_pellet:
+            basis = "geometry_assumed_equivalent_sphere_lower_bound_area"
+            geometry_direction = "one_sided_lower_bound"
+        else:
+            basis = "geometry_assumed_equivalent_sphere_shape_unverified"
+            geometry_direction = "one_sided_lower_bound"
+
+    density_areas = (
+        tuple(sorted((
+            _mass_loss_equivalent_sphere_area_m2(sample_mass_kg, density * 0.9),
+            _mass_loss_equivalent_sphere_area_m2(sample_mass_kg, density * 1.1),
+        )))
+        if density is not None else ()
+    )
+    transport_length_m = (
+        diameter_m
+        if diameter_m is not None
+        else math.sqrt(equivalent_sphere_area / math.pi)
+    )
+    transport_length_sensitivity_m = [
+        math.sqrt(area / math.pi) for area in density_areas
+    ]
+    melt_note = (
+        "; if the printed powder/pellet composition melts at a scheduled hold, "
+        "it collapses toward a bead and the area bias narrows; collapse is not modeled"
+        if form_is_powder_or_pellet else ""
+    )
+    return {
+        "area_m2": area_m2,
+        "basis": basis,
+        "original_reason": (
+            "underdetermined_apparatus: missing exposed_area_m2; no located "
+            "row or experiment area is available"
+        ),
+        "density_kg_m3": density,
+        "density_tier": density_tier,
+        "density_sensitivity_kg_m3": (
+            [density * 0.9, density * 1.1] if density is not None else None
+        ),
+        "area_sensitivity_m2": list(density_areas),
+        "transport_length_m": transport_length_m,
+        "transport_length_basis": (
+            f"source_printed_cell_internal_diameter:{diameter_source}"
+            if diameter_m is not None
+            else "equivalent_sphere_diameter_from_sample_mass_and_density"
+        ),
+        "transport_length_sensitivity_m": transport_length_sensitivity_m,
+        "geometry_direction": geometry_direction,
+        "form": form or "not_printed",
+        "form_basis": form_basis,
+        "density_sensitivity_is_confidence_interval": False,
+        "melt_collapse_note": melt_note.strip(),
+    }
+
+
+def _mass_loss_gas_film_length_m(
+    experiment: object,
+    observation: object,
+    source: Mapping[str, Any],
+    *,
+    sample_mass_kg: float,
+    area_default: Mapping[str, object] | None,
+) -> tuple[float, str | None]:
+    """Resolve sample-scale d for the existing stagnant-sphere R_gas owner."""
+    printed_diameter_m, diameter_source = (
+        _mass_loss_printed_crucible_inner_diameter_m(experiment)
+    )
+    if printed_diameter_m is not None:
+        return printed_diameter_m, None
+
+    geometry = area_default or _mass_loss_default_area(
+        experiment, observation, source, sample_mass_kg
+    )
+    diameter_m = float(geometry["transport_length_m"])
+    # Premise: for an equivalent sphere A=pi*d^2; algebra gives
+    # d=sqrt(A/pi). Unit check: sqrt(m^2)=m. A printed crucible diameter has
+    # already won above. At P_tot -> 0 the provider disables R_gas and returns
+    # the free-molecular HKL limit, independent of this finite d.
+    return diameter_m, (
+        "mass_loss_gas_film_length_assumption: original_reason="
+        "transport length not stated; "
+        f"default=equivalent_sphere_diameter; d_m={diameter_m:.17g}; "
+        f"density_kg_m3={geometry.get('density_kg_m3')}; "
+        f"density_tier={geometry.get('density_tier')}; "
+        f"basis={geometry.get('transport_length_basis')}; "
+        f"sensitivity_m={geometry.get('transport_length_sensitivity_m')}"
+    )
+
+
 def _mass_loss_area_inputs(
-    experiment: object, observation: object, source: Mapping[str, Any],
-) -> tuple[float, float, float | None]:
+    experiment: object,
+    observation: object,
+    source: Mapping[str, Any],
+    *,
+    sample_mass_kg: float,
+) -> tuple[float, float, float | None, Mapping[str, object] | None]:
     """Use located initial area, validating printed endpoints when available."""
     source_id = source.get("source_id")
     observation_id = getattr(observation, "observation_id", "")
-    if not source_id or not str(observation_id).startswith(f"{source_id}::"):
-        raise ResidueInventoryRefusal("sample_area_endpoints_not_stated")
+    source_matches = bool(
+        source_id and str(observation_id).startswith(f"{source_id}::")
+    )
     # Raw table row locators migrate to the observation paragraph; Experiment
     # Locator has no row field (its raw row is retained only as a note).
     row_name = getattr(getattr(observation, "locator", None), "paragraph", None)
@@ -2257,7 +2547,7 @@ def _mass_loss_area_inputs(
         raise ResidueInventoryRefusal("observed_mass_loss_not_stated")
     observed_loss = float(point)
     matches = set()
-    for block in (source.get("species") or {}).values():
+    for block in (source.get("species") or {}).values() if source_matches else ():
         for row in block.get("observations") or ():
             surface = (row.get("equipment") or {}).get("sample_surface_area") or {}
             samples = surface.get("value")
@@ -2289,9 +2579,30 @@ def _mass_loss_area_inputs(
         initial = _located_row_condition_point(
             observation, _MASS_LOSS_EXPOSED_AREA_FIELDS
         )
+        sample = getattr(experiment, "sample", None)
         if initial is None or initial <= 0.0:
-            raise ResidueInventoryRefusal("sample_area_endpoints_not_stated")
-        return initial, _self_similar_area_m2(initial, 1.0 - observed_loss, 1.0), None
+            apparatus = getattr(experiment, "apparatus", None)
+            geometry = None if apparatus is None else getattr(apparatus, "geometry", None)
+            initial = _located_point(
+                None if geometry is None else getattr(geometry, "exposed_area_m2", None)
+            )
+        if initial is None or initial <= 0.0:
+            sample_area = getattr(sample, "surface_area_m2", None)
+            if sample_area is not None and getattr(sample_area, "locator", None) is not None:
+                initial = _located_point(sample_area)
+        if initial is None or initial <= 0.0:
+            area_default = _mass_loss_default_area(
+                experiment, observation, source, sample_mass_kg
+            )
+            initial = float(area_default["area_m2"])
+        else:
+            area_default = None
+        return (
+            initial,
+            _self_similar_area_m2(initial, 1.0 - observed_loss, 1.0),
+            None,
+            area_default,
+        )
     if len(matches) != 1:
         raise ResidueInventoryRefusal("sample_area_endpoints_not_stated")
     initial, final, relative_uncertainty = matches.pop()
@@ -2302,7 +2613,7 @@ def _mass_loss_area_inputs(
             "self_similar_final_area_m2": predicted_final,
             "relative_area_uncertainty": relative_uncertainty,
         }, sort_keys=True))
-    return initial, final, relative_uncertainty
+    return initial, final, relative_uncertainty, None
 
 
 def _ramp_segments(start_K: float, end_K: float, rate_K_s: float) -> tuple[tuple[float, float], ...]:
@@ -2426,6 +2737,10 @@ def _mass_loss_corner_bounds(
     pressure_model: Callable[[Mapping[str, float], float], Mapping[str, float]],
     *, unsourced: Sequence[str], temperature_K: float, area_m2: float, duration_s: float,
     include_sourced: bool = False,
+    carrier_pressure_Pa: float | None = None,
+    carrier_gas: str = "N2",
+    gas_film_length_m: float | None = None,
+    buffered_fO2_log: float | None = None,
 ) -> tuple[dict[str, float], dict[str, Any]]:
     terms = _channel_terms(channels)
     oxygen_channels = _residue_oxygen_channels(terms, inventory)
@@ -2438,22 +2753,26 @@ def _mass_loss_corner_bounds(
     # sourced-flux suppression cannot cancel B. This envelope is not a joint
     # trajectory. The point arm and its original area/inventory remain L.
     roots = []
-    for low_corner in (True, False):
-        selected = tuple(
-            replace(channel, alpha=(
-                1.0 if channel.pO2_exponent == 0.0
-                or (channel.pO2_exponent > 0.0) == low_corner else 0.0
-            ), alpha_source="alpha<=1 oxygen-corner bound")
-            if channel.species in unsourced else channel
-            for channel in oxygen_channels
-        )
-        try:
-            roots.append(_solve_vacuum_oxygen_balance(
-                lambda logp: pressure_model(inventory, logp), selected,
-                temperature_K=temperature_K,
-            ).pO2_bar)
-        except ValueError as exc:
-            raise ResidueInventoryRefusal("residue_oxygen_balance_failed", str(exc)) from exc
+    if buffered_fO2_log is not None:
+        buffered_pressure_bar = 10.0 ** float(buffered_fO2_log)
+        roots = [buffered_pressure_bar, buffered_pressure_bar]
+    else:
+        for low_corner in (True, False):
+            selected = tuple(
+                replace(channel, alpha=(
+                    1.0 if channel.pO2_exponent == 0.0
+                    or (channel.pO2_exponent > 0.0) == low_corner else 0.0
+                ), alpha_source="alpha<=1 oxygen-corner bound")
+                if channel.species in unsourced else channel
+                for channel in oxygen_channels
+            )
+            try:
+                roots.append(_solve_vacuum_oxygen_balance(
+                    lambda logp: pressure_model(inventory, logp), selected,
+                    temperature_K=temperature_K,
+                ).pO2_bar)
+            except ValueError as exc:
+                raise ResidueInventoryRefusal("residue_oxygen_balance_failed", str(exc)) from exc
     low, high = roots
     if low > high:
         raise ResidueInventoryRefusal("mass_loss_corner_order_invalid", str(roots))
@@ -2487,6 +2806,9 @@ def _mass_loss_corner_bounds(
     rates = _finite_step_fluxes(
         bound_terms, inventory, temperature_K=temperature_K, area_m2=area_m2,
         pressures_Pa=selected_pressures, include_below_threshold=True,
+        carrier_pressure_Pa=carrier_pressure_Pa,
+        carrier_gas=carrier_gas,
+        gas_film_length_m=gas_film_length_m,
     )
     bounds = {
         term.source.species: rates.get(term.source.species, 0.0)
@@ -2690,12 +3012,47 @@ def predict_knudsen_residue_composition(
         raise
 
 
+def _mass_loss_row_carrier_gas(observation: object | None) -> str | None:
+    """Read a located hold atmosphere when experiment sweep gas is unknown."""
+    point_conditions = getattr(observation, "point_conditions", None)
+    if not isinstance(point_conditions, Mapping):
+        return None
+    located = point_conditions.get("atmosphere")
+    state = getattr(located, "state", None)
+    if (
+        located is None
+        or getattr(located, "locator", None) is None
+        or state is None
+        or not getattr(state, "is_value", False)
+        or not isinstance(getattr(state, "value", None), str)
+    ):
+        return None
+    text = state.value.strip()
+    lowered = text.casefold()
+    for marker in (" as oxidant/carrier gas", " as carrier gas"):
+        boundary = lowered.find(marker)
+        if boundary >= 0:
+            carrier = text[:boundary].strip()
+            text = carrier
+            break
+    carrier = text.strip()
+    return {
+        "air": "air",
+        "oxygen": "O2",
+        "carbon dioxide": "CO2",
+        "argon": "Ar",
+        "nitrogen": "N2",
+    }.get(carrier.casefold(), carrier) or None
+
+
 def _mass_loss_method_for_prediction(
     experiment: object,
     *,
+    observation: object | None = None,
+    temperature_K: float | None = None,
     capability_gate_only: bool = False,
-) -> tuple[str | None, str | None]:
-    """Resolve method defaults and reject an unsupported hydrogen capability."""
+) -> _MassLossMethodDecision | None:
+    """Own mass-loss method-to-regime mapping and its stated defaults."""
     from simulator.battery.enums import MethodToken
 
     method_state = getattr(experiment, "method", None)
@@ -2705,46 +3062,292 @@ def _mass_loss_method_for_prediction(
         if state_like and getattr(method_state, "is_value", False)
         else None if state_like else method_state
     )
-    # This early call checks only the no-method H2 capability refusal.
-    if capability_gate_only and method is not None:
-        return str(getattr(method, "value", method)), None
+    method_value = None if method is None else str(getattr(method, "value", method))
+    if capability_gate_only and method_value is not None:
+        return None
+    pressure_environment = getattr(experiment, "pressure_environment", None)
+    sweep_located = getattr(pressure_environment, "sweep_gas", None)
+    sweep_state = getattr(sweep_located, "state", sweep_located)
+    sweep_gas = (
+        getattr(sweep_state, "value", None)
+        if getattr(sweep_state, "is_value", False)
+        else sweep_state
+    )
+    sweep_components = tuple(getattr(sweep_gas, "components", None) or ())
+    gas_text = getattr(sweep_gas, "species", None)
+    if gas_text is None:
+        component_species = {
+            str(getattr(component, "species", "")) for component in sweep_components
+        }
+        if len(component_species) == 1:
+            gas_text = component_species.pop()
+    row_gas = _mass_loss_row_carrier_gas(observation)
+    row_gas_used = gas_text is None and row_gas is not None
+    if row_gas_used:
+        gas_text = row_gas
+    assumption = None
+    hydrogen_ambient = False
     if method is None:
-        pressure_environment = getattr(experiment, "pressure_environment", None)
-        sweep_located = getattr(pressure_environment, "sweep_gas", None)
-        sweep_state = getattr(sweep_located, "state", sweep_located)
-        sweep_gas = (
-            getattr(sweep_state, "value", None)
-            if getattr(sweep_state, "is_value", False)
-            else sweep_state
-        )
-        hydrogen_ambient = getattr(sweep_gas, "species", None) == "H2" or any(
+        hydrogen_ambient = str(gas_text or "").strip().casefold() in {
+            "h2", "hydrogen",
+        } or any(
             getattr(component, "species", None) == "H2"
-            for component in (getattr(sweep_gas, "components", None) or ())
+            for component in sweep_components
+        )
+        if capability_gate_only:
+            return None
+        method_value = MethodToken.LANGMUIR_FREE_EVAPORATION.value
+        assumption = (
+            "mass_loss_method_assumption: experiment.method is absent; "
+            "default=langmuir_free_evaporation; kinetic upper bound: "
+            "Hertz-Knudsen free evaporation with alpha=1, no Clausing factor, "
+            "and no gas film"
         )
         if hydrogen_ambient:
-            raise ResidueInventoryRefusal(
-                "residue_method_unsupported",
-                "capability=free_evaporation_residue_integrator; "
-                "experiment.method=unknown; ambient=H2",
+            assumption += (
+                "; ambient=H2; default=0 Pa volatile back-pressure for open "
+                "sweep; basis=unreacted carrier-gas sink"
             )
-        if capability_gate_only:
-            return None, None
-        return (
-            MethodToken.LANGMUIR_FREE_EVAPORATION.value,
-            "mass_loss_method_assumption: experiment.method is absent; "
-            "default=langmuir_free_evaporation; "
-            "kinetic upper bound: Hertz-Knudsen free evaporation with alpha=1, "
-            "no Clausing factor, and no gas film",
-        )
-
-    method_value = getattr(method, "value", method)
-    if method_value != MethodToken.LANGMUIR_FREE_EVAPORATION.value:
+    elif method_value == MethodToken.KNUDSEN_EFFUSION.value:
         raise ResidueInventoryRefusal(
             "residue_method_unsupported",
-            "capability=free_evaporation_residue_integrator; "
-            f"experiment.method={method_value!r}",
+            "method=knudsen_effusion; separate effusion-regime ruling",
         )
-    return str(method_value), None
+    regimes = {
+        MethodToken.LANGMUIR_FREE_EVAPORATION.value: "legacy_free_molecular",
+        MethodToken.TGA.value: "gas_film",
+        MethodToken.SOLAR_FURNACE_PYROLYSIS.value: "gas_film",
+        MethodToken.VACUUM_CHAMBER_PYROLYSIS.value: "free_molecular",
+    }
+    regime = regimes.get(method_value)
+    if regime is None:
+        original_method = method_value
+        method_value = MethodToken.LANGMUIR_FREE_EVAPORATION.value
+        regime = "legacy_free_molecular"
+        assumption = (
+            "mass_loss_method_assumption: "
+            f"experiment.method={original_method!r} has no residue adapter; "
+            "default=langmuir_free_evaporation; kinetic upper bound: "
+            "Hertz-Knudsen free evaporation with alpha=1, no Clausing factor, "
+            "and no gas film"
+        )
+
+    located_total_pressure = (
+        None
+        if pressure_environment is None
+        else getattr(pressure_environment, "total_pressure_Pa", None)
+    )
+    total_pressure_Pa = _located_point(located_total_pressure)
+    pressure_value = getattr(
+        getattr(located_total_pressure, "state", None),
+        "value",
+        None,
+    )
+    pressure_is_bound = (
+        getattr(getattr(pressure_value, "kind", None), "value", None) == "bound"
+        and getattr(pressure_value, "bound_operator", None) in {"<", "<="}
+    )
+    if pressure_is_bound:
+        total_pressure_Pa = float(pressure_value.bound_value)
+
+    if regime == "legacy_free_molecular":
+        return _MassLossMethodDecision(
+            method=method_value,
+            regime=regime,
+            assumption=assumption,
+            total_pressure_Pa=total_pressure_Pa,
+            pressure_is_bound=pressure_is_bound,
+            species_backpressure_Pa=0.0 if hydrogen_ambient else None,
+            flags=(
+                "mass_loss_far_field_species_backpressure_zero_open_sweep: "
+                "ambient=H2; default=0 Pa; basis=unreacted carrier-gas sink",
+            ) if hydrogen_ambient else (),
+        )
+    if regime == "free_molecular":
+        return _MassLossMethodDecision(
+            method=method_value,
+            regime=regime,
+            assumption=(
+                "mass_loss_method_assumption: "
+                "method_bridge_vacuum_chamber_as_langmuir; "
+                "basis=vacuum_chamber_pyrolysis; free-molecular limit"
+            ),
+            total_pressure_Pa=total_pressure_Pa,
+            pressure_is_bound=pressure_is_bound,
+            species_backpressure_Pa=0.0,
+            carrier_pressure_Pa=0.0,
+            flags=(
+                "mass_loss_far_field_species_backpressure_zero_open_purge: "
+                "default=0 Pa; basis=open vacuum sink",
+            ),
+        )
+
+    source_pressure = total_pressure_Pa
+    pressure_assumption = None
+    if source_pressure is None:
+        source_pressure = 101325.0
+        pressure_assumption = (
+            "mass_loss_total_pressure_assumption: source total pressure is "
+            "unstated; default=101325 Pa (1 atm); basis=printed purge gas or "
+            "DP-010 ambient-air condition"
+        )
+
+    air_transport = (
+        gas_text is None
+        or str(gas_text).strip().casefold()
+        in {"air", "ambient air", "atmospheric air"}
+    )
+    unsupported_carrier_flag = None
+    if air_transport:
+        carrier_gas = "N2"
+    else:
+        try:
+            from simulator.condensation import _canonical_carrier_gas_key
+
+            carrier_gas = _canonical_carrier_gas_key(gas_text)
+        except (TypeError, ValueError):
+            carrier_gas = "N2"
+            unsupported_carrier_flag = (
+                "mass_loss_carrier_unsupported_default: "
+                f"printed={gas_text!r}; default=N2; reason=printed carrier gas "
+                "is not supported by the transport provider; "
+                "basis=existing Chapman-Enskog carrier data"
+            )
+
+    flags = [
+        "mass_loss_far_field_species_backpressure_zero_open_purge: "
+        "default=0 Pa; basis=flowing open-carrier sink",
+    ]
+    if unsupported_carrier_flag is not None:
+        flags.append(unsupported_carrier_flag)
+    if row_gas_used:
+        flags.append(
+            "mass_loss_carrier_from_located_row_atmosphere: "
+            f"carrier={row_gas}; basis=observation.point_conditions.atmosphere"
+        )
+    if gas_text is None:
+        flags.append(
+            "mass_loss_carrier_unprinted_default_air: default=air; "
+            "basis=DP-010 ambient air"
+        )
+    if air_transport:
+        # Chapman-Enskog D_AB is proportional to
+        # sqrt(1/M_v + 1/M_c)/(sigma_AB^2*Omega_D*P). Dry-air mean M=28.97
+        # g/mol and N2 M=28.014 g/mol differ by 3.4%; the square-root reduced-
+        # mass term changes D by at most 1.7% in the heavy-vapor limit. O2 is
+        # 21% of air and has a collision size close to N2, so the mixture
+        # surrogate is a few-percent transport approximation, not a new gas.
+        flags.append(
+            "mass_loss_carrier_air_as_n2_transport: carrier=N2; "
+            "basis=DP-010 ambient air; few-percent Chapman-Enskog mixture "
+            "approximation"
+        )
+
+    buffered_fO2_log = None
+    point_conditions = getattr(observation, "point_conditions", None)
+    if isinstance(point_conditions, Mapping):
+        fO2_log = _located_point(point_conditions.get("fO2_log"))
+        if fO2_log is not None:
+            buffered_fO2_log = fO2_log
+        else:
+            fO2_Pa = _located_row_condition_point(
+                observation,
+                (("fO2_Pa", 1.0), ("oxygen_partial_pressure_Pa", 1.0)),
+            )
+            if fO2_Pa is not None and fO2_Pa > 0.0:
+                buffered_fO2_log = math.log10(fO2_Pa / PA_PER_BAR)
+    if buffered_fO2_log is None:
+        explicit_fO2_Pa = _located_point(
+            getattr(getattr(observation, "identity", None), "fO2_Pa", None)
+        )
+        control = getattr(experiment, "fO2_control", None)
+        if explicit_fO2_Pa is None and control is not None:
+            explicit_fO2_Pa = _located_point(
+                getattr(control, "oxygen_partial_pressure_Pa", None)
+            )
+        if explicit_fO2_Pa is not None and explicit_fO2_Pa > 0.0:
+            buffered_fO2_log = math.log10(explicit_fO2_Pa / PA_PER_BAR)
+    from simulator.environment import cover_gas_partial_pressures
+
+    if air_transport and source_pressure > 0.0 and buffered_fO2_log is None:
+        pO2_Pa = cover_gas_partial_pressures("air", source_pressure)["O2"]
+        buffered_fO2_log = math.log10(pO2_Pa / PA_PER_BAR)
+        flags.append(
+            "mass_loss_ambient_air_redox_default: pO2=0.21*P_total; "
+            f"pO2_Pa={pO2_Pa:.17g}; basis=DP-010"
+        )
+    if (
+        carrier_gas == "O2"
+        and source_pressure > 0.0
+        and buffered_fO2_log is None
+    ):
+        pO2_Pa = cover_gas_partial_pressures("O2", source_pressure)["O2"]
+        buffered_fO2_log = math.log10(pO2_Pa / PA_PER_BAR)
+        flags.append(
+            "mass_loss_oxygen_carrier_redox_default: pO2=P_total; "
+            f"pO2_Pa={pO2_Pa:.17g}; basis=printed open oxygen carrier"
+        )
+    if carrier_gas == "CO2" and buffered_fO2_log is None:
+        if temperature_K is None or not math.isfinite(temperature_K) or temperature_K <= 0.0:
+            raise ResidueInventoryRefusal(
+                "temperature_not_stated", "CO2 carrier dissociation temperature"
+            )
+        try:
+            from simulator.chemistry.offgas_fo2 import (
+                OffgasFO2Unavailable,
+                co2_dissociation_partials_bar,
+            )
+
+            dissociation = co2_dissociation_partials_bar(
+                float(temperature_K), source_pressure / PA_PER_BAR, 0.0
+            )
+        except OffgasFO2Unavailable as exc:
+            flags.append(
+                "mass_loss_co2_carrier_redox_unbuffered_open_sink: "
+                f"reason={exc}; basis=existing CO2 dissociation owner unavailable"
+            )
+        else:
+            pO2_bar = float(dissociation["p_O2_bar"])
+            if math.isfinite(pO2_bar) and pO2_bar > 0.0:
+                buffered_fO2_log = math.log10(pO2_bar)
+                flags.append(
+                    "mass_loss_co2_carrier_redox_default: "
+                    "basis=simulator.chemistry.offgas_fo2."
+                    "co2_dissociation_partials_bar; "
+                    f"T_K={temperature_K:.17g}; "
+                    f"pCO2_bar={source_pressure / PA_PER_BAR:.17g}; "
+                    f"pO2_bar={pO2_bar:.17g}; "
+                    f"notices={json.dumps(dissociation.get('notices', []), sort_keys=True)}"
+                )
+            else:
+                flags.append(
+                    "mass_loss_co2_carrier_redox_unbuffered_open_sink: "
+                    f"pO2_bar={pO2_bar}; basis=CO2 dissociation result unavailable"
+                )
+
+    bridge_flag = (
+        "method_bridge_tga_gas_film"
+        if method_value == MethodToken.TGA.value
+        else "method_bridge_solar_furnace"
+    )
+    assumption = (
+        "mass_loss_method_assumption: "
+        f"{bridge_flag}; source_method={method_value}; "
+        "open-surface gas-film bridge through the existing Langmuir integrator"
+    )
+    return _MassLossMethodDecision(
+        method=method_value,
+        regime="gas_film",
+        assumption=assumption,
+        total_pressure_Pa=source_pressure,
+        pressure_is_bound=pressure_is_bound,
+        species_backpressure_Pa=0.0,
+        carrier_pressure_Pa=source_pressure,
+        carrier_gas=carrier_gas,
+        buffered_fO2_log=buffered_fO2_log,
+        pressure_assumption=pressure_assumption,
+        flags=tuple(flags),
+    )
 
 
 def _mass_loss_total_pressure_from_score(observation: object | None):
@@ -3006,7 +3609,7 @@ def predict_mass_loss_fraction(
     # A no-method H2 sweep has no engine capability, regardless of row inputs.
     try:
         _mass_loss_method_for_prediction(
-            experiment, capability_gate_only=True
+            experiment, observation=observation, capability_gate_only=True
         )
     except ResidueInventoryRefusal as exc:
         _duration_s, _duration_source, duration_provenance = (
@@ -3051,8 +3654,13 @@ def predict_mass_loss_fraction(
         )
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
         try:
-            _method, method_assumption = _mass_loss_method_for_prediction(
-                experiment
+            method_decision = _mass_loss_method_for_prediction(
+                experiment,
+                observation=observation,
+                temperature_K=temperature_K,
+            )
+            method_assumption = (
+                None if method_decision is None else method_decision.assumption
             )
         except ResidueInventoryRefusal:
             method_assumption = None
@@ -3096,46 +3704,74 @@ def _predict_mass_loss_fraction_after_duration(
         if not use_bounds:
             raise ResidueInventoryRefusal("sample_mass_not_stated", "sample.mass_kg point")
         sample_mass_kg = 25.4e-6
-        flags.add("mass_loss_mass_assumption: Table 1 initial mass absent; R3-12 proxy 25.4 mg")
-    apparatus = getattr(experiment, "apparatus", None)
-    geometry = None if apparatus is None else getattr(apparatus, "geometry", None)
-    area_m2 = _located_point(
-        None if geometry is None else getattr(geometry, "exposed_area_m2", None)
-    )
-    if area_m2 is None or area_m2 <= 0.0:
-        # Table S1 gives initial area in mm² (1 mm² = 10^-6 m²);
-        # Table 3 gives it in cm² (1 cm² = 10^-4 m²).
-        area_m2 = _located_row_condition_point(
-            observation, _MASS_LOSS_EXPOSED_AREA_FIELDS
+        flags.add(
+            "mass_loss_mass_assumption: Table 1 initial mass absent; R3-12 proxy 25.4 mg"
         )
-    if area_m2 is None or area_m2 <= 0.0:
-        if not use_bounds:
-            raise ResidueInventoryRefusal(
-                "sample_geometry_not_stated",
-                "apparatus.geometry.exposed_area_m2 point",
+    area_default = None
+    if use_bounds or project_composition:
+        # Richter predicts forward from A0: the measured endpoint is the loss
+        # being predicted and must not set the integration geometry. A residue
+        # assay is not a mass-loss fraction, so the endpoint helper cannot
+        # read its point. Both paths locate A0; only a missing Richter area
+        # takes the R3-12 proxy. A located sample area wins over that proxy.
+        apparatus = getattr(experiment, "apparatus", None)
+        geometry = None if apparatus is None else getattr(apparatus, "geometry", None)
+        area_m2 = _located_point(
+            None if geometry is None else getattr(geometry, "exposed_area_m2", None)
+        )
+        if area_m2 is None or area_m2 <= 0.0:
+            area_m2 = _located_row_condition_point(
+                observation, _MASS_LOSS_EXPOSED_AREA_FIELDS
             )
-        area_m2 = 22.4e-6
-        flags.add("mass_loss_area_assumption: Table 1 initial area absent; R3-12 proxy 22.4 mm²")
-    _method, method_assumption = _mass_loss_method_for_prediction(
-        experiment
+        if area_m2 is None or area_m2 <= 0.0:
+            sample_area = getattr(sample, "surface_area_m2", None)
+            if (
+                sample_area is not None
+                and getattr(sample_area, "locator", None) is not None
+            ):
+                area_m2 = _located_point(sample_area)
+        if area_m2 is None or area_m2 <= 0.0:
+            if not use_bounds:
+                raise ResidueInventoryRefusal(
+                    "sample_geometry_not_stated",
+                    "apparatus.geometry.exposed_area_m2 point",
+                )
+            area_m2 = 22.4e-6
+            flags.add(
+                "mass_loss_area_assumption: Table 1 initial area absent; "
+                "R3-12 proxy 22.4 mm²"
+            )
+        if use_bounds:
+            final_area_m2 = area_uncertainty = None
+        else:
+            final_area_m2 = area_m2
+            area_uncertainty = None
+    else:
+        area_inputs = _mass_loss_area_inputs(
+            experiment,
+            observation,
+            source_document or {},
+            sample_mass_kg=sample_mass_kg,
+        )
+        area_m2, final_area_m2, area_uncertainty, area_default = area_inputs
+        if area_default is not None:
+            provenance["area_default"] = dict(area_default)
+            provenance["area_assumption"] = (
+                "mass_loss_area_default: "
+                + json.dumps(dict(area_default), sort_keys=True)
+            )
+    method_decision = _mass_loss_method_for_prediction(
+        experiment,
+        observation=observation,
+        temperature_K=temperature_K,
     )
-
-    pressure_environment = getattr(experiment, "pressure_environment", None)
-    total_pressure_Pa = _located_point(
-        None
-        if pressure_environment is None
-        else getattr(pressure_environment, "total_pressure_Pa", None)
-    )
-    pressure_value = getattr(getattr(
-        getattr(pressure_environment, "total_pressure_Pa", None), "state", None
-    ), "value", None)
-    pressure_is_bound = (
-        getattr(getattr(pressure_value, "kind", None), "value", None) == "bound"
-        and getattr(pressure_value, "bound_operator", None) in {"<", "<="}
-    )
-    if pressure_is_bound:
-        total_pressure_Pa = float(pressure_value.bound_value)
-    pressure_assumption_flag = None
+    assert method_decision is not None
+    method_assumption = method_decision.assumption
+    total_pressure_Pa = method_decision.total_pressure_Pa
+    pressure_is_bound = method_decision.pressure_is_bound
+    pressure_assumption_flag = method_decision.pressure_assumption
+    if pressure_assumption_flag is not None:
+        provenance["pressure_assumption"] = pressure_assumption_flag
     if total_pressure_Pa is None:
         (
             total_pressure_Pa,
@@ -3146,6 +3782,24 @@ def _predict_mass_loss_fraction_after_duration(
         )
         if pressure_assumption_flag is not None:
             provenance["pressure_assumption"] = pressure_assumption_flag
+
+    gas_film_length_m = None
+    gas_film_length_assumption = None
+    if (
+        method_decision.regime == "gas_film"
+        and method_decision.carrier_pressure_Pa is not None
+        and method_decision.carrier_pressure_Pa > 0.0
+    ):
+        gas_film_length_m, gas_film_length_assumption = (
+            _mass_loss_gas_film_length_m(
+                experiment,
+                observation,
+                source_document or {},
+                sample_mass_kg=sample_mass_kg,
+                area_default=area_default,
+            )
+        )
+        provenance["gas_film_length_assumption"] = gas_film_length_assumption
 
     total_wt_pct = math.fsum(wt_pct.values())
     if (
@@ -3182,19 +3836,6 @@ def _predict_mass_loss_fraction_after_duration(
     )
     if total_pressure_Pa is None or not math.isfinite(total_pressure_Pa) or total_pressure_Pa < 0:
         raise ResidueInventoryRefusal("total_pressure_not_stated")
-    if use_bounds:
-        # Predict forward from A0. The measured endpoint includes the very
-        # loss being predicted and must not determine the integration geometry.
-        final_area_m2 = area_uncertainty = None
-    elif project_composition:
-        # The observation value is a residue assay, not a mass-loss fraction.
-        # The caller already put the initial area on the scoring experiment.
-        final_area_m2 = area_m2
-        area_uncertainty = None
-    else:
-        area_m2, final_area_m2, area_uncertainty = _mass_loss_area_inputs(
-            experiment, observation, source_document or {}
-        )
     preheat_maximum_K, preheat_duration_s, segments = _mass_loss_thermal_segments(
         experiment, float(temperature_K), duration_s
     )
@@ -3211,6 +3852,14 @@ def _predict_mass_loss_fraction_after_duration(
                   "in activity inputs; second-order activity response to unknown loss not modelled")
     if method_assumption is not None:
         flags.add(method_assumption)
+    flags.update(method_decision.flags)
+    if gas_film_length_assumption is not None:
+        flags.add(gas_film_length_assumption)
+        flags.add(
+            "mass_loss_gas_film_sh2_stagnant_lower_bound: Sh=2; "
+            f"gas_film_length_m={gas_film_length_m:.17g}; "
+            "basis=stagnant sphere; convection can only increase Sh and loss"
+        )
     markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
     if markova_schedule is not None:
         flags.add(markova_schedule[1])
@@ -3374,6 +4023,10 @@ def _predict_mass_loss_fraction_after_duration(
                 incoming, active_channels, pressure_model, unsourced=segment_unsourced,
                 temperature_K=at_K, area_m2=area, duration_s=duration,
                 include_sourced=rectangle,
+                carrier_pressure_Pa=method_decision.carrier_pressure_Pa,
+                carrier_gas=method_decision.carrier_gas or "N2",
+                gas_film_length_m=gas_film_length_m,
+                buffered_fO2_log=method_decision.buffered_fO2_log,
             )
             inventory_capped_channels.update(corners["inventory_capped_channels"])
             target = preheat_bounds_by_channel
@@ -3387,7 +4040,26 @@ def _predict_mass_loss_fraction_after_duration(
                 duration_s=seconds, steps=min(_HASHIMOTO_N_CAP, max(1, math.ceil(seconds / 60.0))),
                 geometry_policy_id="sphere_constant" if rectangle else "sphere_shrinking",
                 initial_area_m2=area_m2, initial_sample_mass_kg=sample_mass_kg,
-                background_pressure_Pa=0.0 if zero_background else total_pressure_Pa,
+                background_pressure_Pa=(
+                    0.0 if zero_background
+                    else method_decision.species_backpressure_Pa
+                    if method_decision.species_backpressure_Pa is not None
+                    else total_pressure_Pa
+                ),
+                **(
+                    {
+                        "carrier_pressure_Pa": method_decision.carrier_pressure_Pa,
+                        "carrier_gas": method_decision.carrier_gas or "N2",
+                        "gas_film_length_m": gas_film_length_m,
+                    }
+                    if method_decision.carrier_pressure_Pa is not None
+                    else {}
+                ),
+                **(
+                    {"buffered_fO2_log": method_decision.buffered_fO2_log}
+                    if method_decision.buffered_fO2_log is not None
+                    else {}
+                ),
                 **({"on_step": measure} if rectangle else {}),
             )
             if result.refusal is not None:
@@ -3595,6 +4267,37 @@ def _predict_mass_loss_fraction_after_duration(
         metadata["alpha_assumed_contributions"] = json.dumps(
             assumed_alpha_disclosure, sort_keys=True
         )
+        mass_loss_fraction = point_loss_kg / sample_mass_kg
+        if area_default is not None:
+            default_record = dict(area_default)
+            default_record["predicted_mass_loss_fraction"] = mass_loss_fraction
+            sensitivity_areas = tuple(
+                float(value) for value in area_default.get("area_sensitivity_m2", ())
+            )
+            if sensitivity_areas:
+                default_record["predicted_mass_loss_fraction_sensitivity"] = [
+                    min(
+                        1.0,
+                        max(0.0, mass_loss_fraction * area / area_m2),
+                    )
+                    for area in sensitivity_areas
+                ]
+                default_record["sensitivity_method"] = (
+                    "kinetic_area_linear_scaling_estimate"
+                )
+            else:
+                default_record["predicted_mass_loss_fraction_sensitivity"] = None
+                default_record["sensitivity_method"] = (
+                    "no_finite_geometry_bracket_source_printed"
+                )
+            area_flag = "mass_loss_area_default: " + json.dumps(
+                default_record, sort_keys=True
+            )
+            flags.add(area_flag)
+            metadata["mass_loss_area_default"] = json.dumps(
+                default_record, sort_keys=True
+            )
+            provenance["area_assumption"] = area_flag
         metadata["duration_s"] = str(duration_s)
         metadata["duration_source"] = duration_source
         if use_bounds:
@@ -3616,7 +4319,7 @@ def _predict_mass_loss_fraction_after_duration(
                 str(oxide): float(amount) for oxide, amount in inventory.items()
             }
         return ResidueMassLossPrediction(
-            mass_loss_fraction=point_loss_kg / sample_mass_kg,
+            mass_loss_fraction=mass_loss_fraction,
             engine_flags=tuple(sorted(flags)),
             engine_metadata=metadata,
             composition_wt_pct=composition_wt_pct,
@@ -3749,6 +4452,10 @@ def _hashimoto_integrate_geometry(
     initial_area_m2: float,
     initial_sample_mass_kg: float | None = None,
     background_pressure_Pa: float = 0.0,
+    carrier_pressure_Pa: float | None = None,
+    carrier_gas: str = "N2",
+    gas_film_length_m: float | None = None,
+    buffered_fO2_log: float | None = None,
     on_step: Callable[[Mapping[str, float], Sequence[ResidueChannel], float, float], None] | None = None,
 ) -> _HashimotoGeometryIntegration:
     inventory = {str(oxide): float(amount) for oxide, amount in initial_inventory_mol.items()}
@@ -3830,8 +4537,24 @@ def _hashimoto_integrate_geometry(
             temperature_K=temperature_K,
             duration_s=duration,
             area_evolution_m2=(area_m2,),
-            **({"background_pressure_Pa": background_pressure_Pa}
-               if background_pressure_Pa else {}),
+            **(
+                {"background_pressure_Pa": background_pressure_Pa}
+                if background_pressure_Pa else {}
+            ),
+            **(
+                {
+                    "carrier_pressure_Pa": carrier_pressure_Pa,
+                    "carrier_gas": carrier_gas,
+                    "gas_film_length_m": gas_film_length_m,
+                }
+                if carrier_pressure_Pa is not None
+                else {}
+            ),
+            **(
+                {"buffered_fO2_log": buffered_fO2_log}
+                if buffered_fO2_log is not None
+                else {}
+            ),
         )
         # Premise: each integrator call starts local time and evaporation at zero.
         # Algebra: run snapshot = prior run total + this interval's snapshot.
