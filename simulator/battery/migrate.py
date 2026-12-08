@@ -7355,9 +7355,9 @@ def _wt_percent_conversion_or_refusal(
             else ()
         )
 
-        # Collect invalid-cell diagnostics from every closure contributor before
-        # evaluating the new closure checks; the final decision gives these
-        # Green-era refusals priority over class (b) closure refusals.
+        # Collect duplicate-key diagnostics from every closure contributor
+        # before evaluating the new closure checks; the final decision gives
+        # these Green-era refusals priority over class (b) closure refusals.
         diagnostics: list[tuple[str, str]] = []
         component_maps: list[Mapping[str, Any]] = []
         for component_map in (wt, *declared_maps):
@@ -7386,19 +7386,6 @@ def _wt_percent_conversion_or_refusal(
                         "mass-percent composition has duplicate component keys",
                     )
                 )
-            for raw_name, raw_amount in component_map.items():
-                if _is_as_printed_provenance_echo(raw_name) or _is_composition_map_noncomponent_name(
-                    str(raw_name), explicit_map_value=raw_amount
-                ):
-                    continue
-                if _classify_composition_cell(raw_amount)[0] == "malformed":
-                    diagnostics.append(
-                        (
-                            _GREEN_READ_OXIDE_MAP,
-                            "mass-percent composition contains invalid component cells",
-                        )
-                    )
-
         try:
             oxide_wt = _oxide_mass_percent_components(
                 wt,
