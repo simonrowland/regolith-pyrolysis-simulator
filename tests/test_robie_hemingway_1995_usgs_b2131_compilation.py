@@ -27,6 +27,10 @@ IMAGE_VERIFIED_CORRECTIONS = (
     ("high-temperature-p223", 229, 3, "temperature", ".500", "500", 500.0),
 )
 
+IMAGE_VERIFIED_FORMULA_CORRECTIONS = (
+    ("high-temperature-p184", 184, 190, "cao2", "CeO2"),
+)
+
 PRINTED_NONSUSPECT_REVERSALS = (
     ("high-temperature-p067", "gibbs_function", 60.32, 60.31, 73),
     ("high-temperature-p073", "gibbs_function", 28.45, 28.44, 79),
@@ -47,6 +51,33 @@ def numeric_cells(value):
     elif isinstance(value, list):
         for child in value:
             yield from numeric_cells(child)
+
+
+def _assert_formula_tokens_match_records_and_manifest(manifest, records):
+    entries = {entry["record_id"]: entry for entry in manifest["entries"]}
+    by_id = {record["record_id"]: record for record in records}
+    for record in records:
+        entry = entries[record["record_id"]]
+        for cell in numeric_cells(record):
+            if isinstance(cell["value"], str):
+                assert cell["ocr_check"] == "image_verified"
+                assert (
+                    cell["value"]
+                    == record["formula_as_published"]
+                    == entry["formula"]
+                )
+
+    for record_id, printed_page, pdf_page, raw, printed in IMAGE_VERIFIED_FORMULA_CORRECTIONS:
+        record = by_id[record_id]
+        entry = entries[record_id]
+        assert record["page"] == printed_page
+        assert record["pdf_page"] == pdf_page
+        formula_tokens = [cell for cell in numeric_cells(record) if cell["raw"] == raw]
+        assert len(formula_tokens) == 1
+        assert formula_tokens[0]["value"] == printed
+        assert formula_tokens[0]["ocr_suspect"] is False
+        assert formula_tokens[0]["ocr_check"] == "image_verified"
+        assert record["formula_as_published"] == entry["formula"] == printed
 
 
 def _assert_image_verified_corrections(records):
@@ -86,6 +117,23 @@ def test_image_verified_corrections_and_mutation_probe():
     cell["value"] = 0.153
     with pytest.raises(AssertionError):
         _assert_image_verified_corrections(mutated)
+
+
+def test_image_verified_formula_tokens_match_manifest_and_mutation_probe():
+    manifest = load_manifest()
+    records = list(load_records(include_ocr_suspect=True))
+    _assert_formula_tokens_match_records_and_manifest(manifest, records)
+
+    mutated = copy.deepcopy(records)
+    cerianite = next(
+        record
+        for record in mutated
+        if record["record_id"] == "high-temperature-p184"
+    )
+    token = next(cell for cell in numeric_cells(cerianite) if cell["raw"] == "cao2")
+    token["value"] = "cao2"
+    with pytest.raises(AssertionError):
+        _assert_formula_tokens_match_records_and_manifest(manifest, mutated)
 
 
 def _nonsuspect_adjacent_reversals(records):
@@ -133,8 +181,10 @@ def test_image_verified_printed_reversal_allowlist_and_mutation_probe():
 
 def test_every_record_and_numeric_token_is_internally_consistent():
     manifest = load_manifest()
+    records = list(load_records(include_ocr_suspect=True))
+    _assert_formula_tokens_match_records_and_manifest(manifest, records)
     for entry, record in zip(
-        manifest["entries"], load_records(include_ocr_suspect=True), strict=True
+        manifest["entries"], records, strict=True
     ):
         if record.get("table_kind") == "high_temperature":
             for row in record["rows"]:
@@ -147,6 +197,8 @@ def test_every_record_and_numeric_token_is_internally_consistent():
                         assert source_lines[row["source_line_index"]][cell["start_offset"]:cell["end_offset"]] == cell["raw"]
         for cell in numeric_cells(record):
             assert isinstance(cell["raw"], str)
+            if isinstance(cell["value"], str):
+                continue
             if cell["value"] is not None:
                 token = cell.get("printed_token") or cell.get("numeric_token") or cell["raw"]
                 assert cell["value"] == float(token)
