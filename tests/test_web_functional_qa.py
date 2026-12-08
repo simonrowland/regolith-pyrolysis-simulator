@@ -629,9 +629,10 @@ def test_headless_full_run_ledgers_and_product_story_web(
 
     # Offgas species masses and their Cr equivalents come from the same live
     # terminal.offgas projection used by the headless full-run path.
-    # Green CrO 1.5767931507902306 -> car 1.5766369023041658 kg as the
-    # ferric-first C3 step shifts chromium toward CrO2/CrO3.
+    # The replaced 2.4563577999771256 kg CrO pin was stale on green.
+    # Green CrO 1.5767931507902306 -> car 1.5766369023041658 kg.
     _PINNED_CRO_OFFGAS_KG = 1.5766369023041658
+    # The replaced 1.896070159628202 kg Cr-eq pin was stale on green.
     # Green offgas Cr 1.211511104455503 -> car 1.2114543557535042 kg Cr.
     _PINNED_CR_OFFGAS_EQ_KG = 1.2114543557535042
     cr_in_rump_kg = rump.get("Cr2O3", 0.0) * _cr_mass_fraction("Cr2O3")
@@ -644,10 +645,21 @@ def test_headless_full_run_ledgers_and_product_story_web(
         float(offgas_kg.get(species, 0.0) or 0.0) * _cr_mass_fraction(species)
         for species in ("Cr", "CrO", "CrO2", "CrO3")
     )
-    # Green 0.7042601172589825 on s1 (pin already stale by -1.13e-5 on green)
-    # -> car 0.7041851309470486: C3 ferric-first leaves the melt more oxidised,
-    # shifting Cr offgas from CrO toward CrO2/CrO3 and more Cr into stored
-    # chromia. Total ledger Cr stays 2.459768801802826 -> 2.459768801802823 kg.
+    # Measured Cr-bearing account changes, green -> car: rump Cr2O3
+    # 0.7042601172589825 -> 0.7041851309470486 kg; terminal.offgas CrO
+    # 1.5767931507902306 -> 1.5766369023041658 kg and Cr-equivalent
+    # 1.211511104455503 -> 1.2114543557535042 kg; condensation-train Cr
+    # 0.21203524812024946 -> 0.21201159668960468 kg; cartridge-residue Cr
+    # 0.05865474366785942 -> 0.05864971093132679 kg; stored chromia Cr2O3
+    # 0.5785205341062426 -> 0.578731147083213 kg. Full-ledger Cr is
+    # conserved: 2.459768801802826 -> 2.459768801802823 kg. The cause of
+    # this redistribution among Cr-bearing accounts has not yet been traced.
+    # Cr-equivalent account deltas (green -> car): process.cleaned_melt
+    # -5.1306e-5 kg, terminal.offgas -5.6749e-5 kg,
+    # process.condensation_train -2.3651e-5 kg,
+    # process.alkali_cartridge_solid_residue -5.033e-6 kg, and
+    # terminal.chromium_condensed_oxide_stored +1.4410e-4 kg. The s0->s1 and
+    # s1->s2 wall-deposit segments changed by -6.242e-6 and -1.122e-6 kg.
     assert rump.get("Cr2O3", 0.0) == pytest.approx(0.7041851309470486, rel=1e-9)
     # completion.products is the two-decimal product_ledger map asserted
     # above; this Cr comes from process.condensation_train, not the ingot panel.
@@ -667,10 +679,11 @@ def test_headless_full_run_ledgers_and_product_story_web(
     # cartridge residue, and stored chromia. It omits wall-deposit segments
     # and drain-tap metal; those excluded accounts hold the ~0.0999 kg Cr-eq
     # gap to the full ledger total (2.459768801802826 -> 2.459768801802823 kg).
+    # The replaced 2.46 kg subtotal centre was stale on green.
     # Green 2.359889656085942 -> car 2.3598970200420823 kg (+7.364e-6).
     # The net increase is balanced by a matching decrease in
-    # process.wall_deposit_segment_* as ferric-first C3 shifts Cr toward
-    # stored chromia.
+    # process.wall_deposit_segment_*; the cause of that cross-account shift
+    # has not yet been traced.
     train_kg = sim.atom_ledger.project_account_kg(CONDENSATION_TRAIN_ACCOUNT)
     residue_kg = sim.atom_ledger.project_account_kg(
         ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT
@@ -680,14 +693,17 @@ def test_headless_full_run_ledgers_and_product_story_web(
     )
     train_cro_kg = float(train_kg.get("CrO", 0.0) or 0.0)
     assert train_cro_kg == 0.0
+    # The replaced 0.023451016296130407 kg Cr pin was stale on green.
     # Green 0.21203524812024946 -> car 0.21201159668960468 kg Cr.
     assert float(train_kg.get("Cr", 0.0) or 0.0) == pytest.approx(
         0.21201159668960468, rel=1e-9
     )
+    # The replaced 0.0568976438016042 kg Cr pin was stale on green.
     # Green 0.05865474366785942 -> car 0.05864971093132679 kg Cr.
     assert float(residue_kg.get("Cr", 0.0) or 0.0) == pytest.approx(
         0.05864971093132679, rel=1e-9
     )
+    # The replaced 0.002165922033496538 kg Cr2O3 pin was stale on green.
     # Green 0.5785205341062426 -> car 0.578731147083213 kg Cr2O3.
     assert float(chromia_kg.get("Cr2O3", 0.0) or 0.0) == pytest.approx(
         0.578731147083213, rel=1e-9
