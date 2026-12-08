@@ -5792,7 +5792,7 @@ def test_static_total_pressure_default_is_excluded_from_measured_headline_and_mu
     def compile():
         return compile_residual(
             reference,
-            Engine.MAGEMIN,
+            Engine.INTERNAL_ANALYTICAL,
             context=context,
             predict=lambda _engine, observation, **_kwargs: _predict(
                 Decimal("0.5"), observation.identity
@@ -5804,7 +5804,7 @@ def test_static_total_pressure_default_is_excluded_from_measured_headline_and_mu
         score_mod.FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND,
     )
     _assert_flagged_residual_is_excluded_from_measured_headline(
-        residual, context, Engine.MAGEMIN
+        residual, context, Engine.INTERNAL_ANALYTICAL
     )
 
     with monkeypatch.context() as mutation:
@@ -5820,14 +5820,16 @@ def test_static_total_pressure_default_is_excluded_from_measured_headline_and_mu
         headline = next(
             row
             for row in score_mod.headline_rows(
-                (unstratified,), context=context, engines=(Engine.MAGEMIN,)
+                (unstratified,),
+                context=context,
+                engines=(Engine.INTERNAL_ANALYTICAL,),
             )
             if row["rail"] == Rail.MELT_ACTIVITY.value
         )
         assert headline["n"] == 1
         with pytest.raises(AssertionError):
             _assert_flagged_residual_is_excluded_from_measured_headline(
-                unstratified, context, Engine.MAGEMIN
+                unstratified, context, Engine.INTERNAL_ANALYTICAL
             )
 
 
