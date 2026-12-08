@@ -131,8 +131,6 @@ extract_merge.load_extracts	tests/test_calibration_battery.py::test_loader_prese
 # reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
 extract_merge.load_extracts	tests/test_calibration_battery.py::test_loader_preserves_unknown_evidence_class_for_refusal[values]
 # reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
-scripts.battery_cache_equivalence._canonical_rows	tests/test_battery_cache_equivalence_script.py::test_run_slice_returns_summed_worker_cache_counters
-# reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
 scripts.battery_cache_equivalence.load_score_context	tests/test_battery_cache_acceptance_counters.py::test_counter_table_is_printed_on_success_and_failure
 # reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
 scripts.battery_cache_equivalence.load_score_context	tests/test_battery_cache_acceptance_counters.py::test_store_error_fails_whole_store_cache_gate
@@ -411,12 +409,6 @@ simulator.condensation._sticking_wall_product_class	tests/test_f4_wall_product_c
 # reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
 simulator.core.PyrolysisSimulator._apply_analytic_evaporation_depletion	tests/test_capacity_coupling.py::test_all_zero_capacity_flux_preserves_and_routes_live_carrier_authority
 # reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
-simulator.core.PyrolysisSimulator._compute_capacity_coupling_shadow	tests/test_capacity_coupling.py::test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result
-# reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
-simulator.core.PyrolysisSimulator._compute_capacity_coupling_shadow	tests/test_capacity_coupling.py::test_default_off_preserves_hot_fe_redox_split_head_result
-# reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
-simulator.core.PyrolysisSimulator._dispatch_only	tests/test_capacity_coupling.py::test_live_and_picard_share_evaporation_control_construction
-# reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
 simulator.core.PyrolysisSimulator._freeze_gate_curve_record	tests/chemistry/test_analytic_evaporation_depletion.py::test_evaporation_batch_redox_is_independent_of_carrier_commit_order[-2.1]
 # reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
 simulator.core.PyrolysisSimulator._freeze_gate_curve_record	tests/chemistry/test_analytic_evaporation_depletion.py::test_evaporation_batch_redox_is_independent_of_carrier_commit_order[-20.0]
@@ -430,8 +422,6 @@ simulator.core.PyrolysisSimulator._freeze_gate_curve_record	tests/chemistry/test
 simulator.core.PyrolysisSimulator._freeze_gate_curve_record	tests/chemistry/test_evaporation_freeze_gate.py::test_unrecognised_engine_status_does_not_authorize_the_redox_floor_fallback
 # reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
 simulator.core.PyrolysisSimulator._refresh_vapor_pressures_from_kernel	tests/test_feedstock_iron_composition.py::test_engine_result_attaches_unknown_split_notice
-# reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
-simulator.core.PyrolysisSimulator._resolve_evaporation_vapour_batch	tests/test_capacity_coupling.py::test_live_and_picard_share_evaporation_control_construction
 # reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
 simulator.core.PyrolysisSimulator._validate_backend_account_scope_support	tests/test_alphamelts_backend.py::test_live_lunar_transport_input_reaches_vaporock[direct-ThermoEngineBackend]
 # reason: This test double intentionally requires an optional production argument for its scenario-specific assertion.
