@@ -5785,13 +5785,9 @@ def test_static_total_pressure_default_is_excluded_from_measured_headline_and_mu
         identity,
         Decimal("0.5"),
         evidence=EvidenceClass.MEASURED_DIRECT,
-        source_id="static-pressure-default-source",
+        source_id="work-1",
     )
-    context = ScoreContext(
-        works={},
-        experiments={experiment.experiment_id: experiment},
-        observations={reference.observation_id: reference},
-    )
+    context = _context(F.work(), experiment, reference, review="reviewed")
 
     def compile():
         return compile_residual(
@@ -5954,6 +5950,16 @@ def test_static_metal_activity_without_inputs_names_missing_inputs() -> None:
 
 def test_static_phase_composition_uses_typed_missing_composition_before_engine_call() -> None:
     experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    experiment = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.unknown("source does not print total pressure")
+            ),
+            sweep_gas=Located(State.unknown("source does not state a sweep gas")),
+        ),
+    )
     identity = replace(
         F.activity_identity(formula="SiO2"),
         quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
