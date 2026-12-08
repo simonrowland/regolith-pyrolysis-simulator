@@ -32686,7 +32686,8 @@ class Migrator:
                     "melt_reference_pairing",
                 }
             } or None
-        # Only closure-rule refusals suppress green's identity write.
+        # Closure refusals and missing-major initial-charge children suppress
+        # Green's identity overwrite.
         point_mass_closure_refused = any(
             refusal.closure_refusal
             for refusal in point_composition_refusal_classifications
@@ -32757,11 +32758,6 @@ class Migrator:
             )
             and not (
                 preserve_initial_charge_identity
-                and isinstance(ident_kwargs.get("composition"), State)
-                and ident_kwargs["composition"].is_value
-                and isinstance(ident_kwargs["composition"].value, Composition)
-                and ident_kwargs["composition"].value.proxy_flag
-                == INITIAL_CHARGE_ONLY_PROXY_FLAG
             )
             and not (
                 q_token_point is Quantity.RESIDUE_COMPONENT_COMPOSITION
