@@ -123,6 +123,7 @@ from simulator.battery.validity import (
     _partial_pressure_observations_by_experiment,
     run_validity_gates,
 )
+from simulator.battery.phase_resolution import identity_with_phase_decision
 from simulator.reference_data.janaf import formula_composition
 
 _PAREN_GROUP_RE = re.compile(r"\(([A-Za-z0-9]+)\)(\d*)")
@@ -2682,7 +2683,10 @@ def _validate_residual_with_indexes(
             and isinstance(reference.identity, Identity)
             and isinstance(candidate.identity, Identity)
         ):
-            equal = identity_equal(reference.identity, candidate.identity)
+            comparison_reference = identity_with_phase_decision(
+                reference.identity, candidate.identity, candidate.notices
+            )
+            equal = identity_equal(comparison_reference, candidate.identity)
             if equal.kind is not IdentityEqualKind.EQUAL:
                 reason = (
                     RefusalReason.IDENTITY_MISMATCH

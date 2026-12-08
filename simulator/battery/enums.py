@@ -339,6 +339,8 @@ class NoticeKind(StrEnum):
     REFERENCE_PHASE_BY_CONVENTION = "reference_phase_by_convention"
     # d-460: phase inferred from a melting point when the source leaves it unstated.
     STATED_DEFAULT_CONDENSED_PHASE = "stated_default_condensed_phase"
+    # A scoring-time default for an otherwise unresolved identity axis.
+    STATED_DEFAULT = "stated_default"
     SPECIES_IDENTIFIED_BY_COMPOSITION = "species-identified-by-composition"
     ISOMER_MISMATCH = "isomer_mismatch"
     ISOMER_SELECTED_BY_FORMULA_ORDER = "isomer_selected_by_formula_order"
