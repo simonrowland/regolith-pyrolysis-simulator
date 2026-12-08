@@ -358,12 +358,14 @@ REFUSAL_SUBPROCESS_DIED = "subprocess_died"
 
 # Wire tokens owned by alphamelts.py. Repeated here so this module does not
 # import the adapter. The allowlist pin binds each token to that constant.
-# These three are composition predicates evaluated before the binary starts,
-# so not_converged here is the guard's status, not a solver outcome.
+# These are composition predicates evaluated before the binary starts, so a
+# named refusal status or not_converged here is a guard result, not a solver
+# outcome.
 _PRELAUNCH_CRASH_REFUSAL_CODES = frozenset({
     "subprocess_fe_free_absolute_fo2_crash",
     "subprocess_cao_sio2_binary_crash",
     "subprocess_fe_free_silicate_imposed_fo2_crash",
+    "alphamelts_aborts_k2o_sio2_melt",
 })
 
 CACHEABLE_REFUSAL_CODES = frozenset({
@@ -433,8 +435,14 @@ def _cacheable_refusal_status(
     # process_failure is intentionally absent: a returncode, signal, or
     # timeout on the result stays unstored even when the reason is listed.
     return (
-        refusal_reason in _NOT_CONVERGED_CACHEABLE_REASONS
-        and status == "not_converged"
+        (
+            refusal_reason in _PRELAUNCH_CRASH_REFUSAL_CODES
+            and status == refusal_reason
+        )
+        or (
+            refusal_reason in _NOT_CONVERGED_CACHEABLE_REASONS
+            and status == "not_converged"
+        )
     )
 
 

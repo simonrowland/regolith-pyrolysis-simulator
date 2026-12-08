@@ -51,6 +51,7 @@ from simulator.supervised_process_pool import (
     supervised_process_map,
 )
 from simulator.battery.source_declarations import (
+    ELIEZER_HOWALD_1978_SOURCE_ID as _ELIEZER_HOWALD_1978_SOURCE_ID,
     HASHIMOTO_RESIDUE_PREDICTOR,
     SOSSI_RESIDUE_PREDICTOR,
     declared_residue_predictor as _declared_residue_predictor,
@@ -1670,6 +1671,10 @@ SAMPLE_PHASE_CRYSTALLINE_VS_LIQUID_ENGINE = (
 )
 SAMPLE_PHASE_LIQUID_MODEL_OUT_OF_DOMAIN = "liquid_model_vs_subsolidus_sample"
 SAMPLE_PHASE_NOT_STATED = "sample_phase_not_stated"
+# Predict-and-flag names. They are not the two-phase refusal marker: the
+# liquid composition is not printed, so the row stays scored.
+SAMPLE_PHASE_BULK_AS_LIQUID = "bulk_scored_as_homogeneous_liquid"
+SAMPLE_PHASE_BRANCH_UNSETTLED = "phase_branch_not_settled_by_page"
 
 
 def crystalline_sample_detail(
@@ -1796,6 +1801,37 @@ def vapour_crystalline_sample_liquid_engine_refusal(
     return detail
 
 
+def _located_unknown_phase_reason(record: object) -> str | None:
+    """A located unknown-phase reason, or None when the record is not one."""
+
+    if not isinstance(record, Mapping):
+        return None
+    state = record.get("state")
+    locator = record.get("locator")
+    if (
+        not isinstance(state, Mapping)
+        or state.get("tag") != "unknown"
+        or not isinstance(locator, Mapping)
+        or not locator
+    ):
+        return None
+    reason = state.get("reason")
+    if not isinstance(reason, str) or not reason.strip():
+        return None
+    return reason
+
+
+def _bulk_liquid_caveat_reason(recorded: str | None) -> str | None:
+    """The recorded bulk-as-liquid sentence, when this marker names one."""
+
+    if recorded is None:
+        return None
+    for token in (SAMPLE_PHASE_BULK_AS_LIQUID, SAMPLE_PHASE_BRANCH_UNSETTLED):
+        if recorded == token or recorded.startswith(token + ":"):
+            return recorded
+    return None
+
+
 def liquid_model_subsolidus_sample_notice(
     identity: Identity,
     *,
@@ -1808,7 +1844,8 @@ def liquid_model_subsolidus_sample_notice(
     """Nonblocking phase caveat for a single-liquid vapour score.
 
     A crystalline sample gets the out-of-domain reason; an unknown phase gets
-    the not-stated reason. ``ENGINE_MODEL_CAVEAT`` preserves the prediction,
+    the not-stated reason. A located bulk-as-liquid marker is copied through
+    as its own caveat. ``ENGINE_MODEL_CAVEAT`` preserves the prediction,
     status, eligibility, and existing headline membership.
     """
 
@@ -1839,25 +1876,38 @@ def liquid_model_subsolidus_sample_notice(
     )
     if sample_phase_detail is None:
         if sample_phase is None:
-            source_phase_unknown = any(
-                isinstance(record, Mapping)
-                and isinstance(record.get("state"), Mapping)
-                and record["state"].get("tag") == "unknown"
-                and record["state"].get("reason")
-                in {
+            # Both records stay visible. An unrecognised located reason
+            # must not hide a recognised reason on the other record.
+            # A Figure 1 marker names the assumption, so it wins over the
+            # generic not-stated notice when both are present.
+            recognized: list[str] = []
+            for record in (measured_condensed_form, measured_sample_phase):
+                recorded = _located_unknown_phase_reason(record)
+                bulk_reason = _bulk_liquid_caveat_reason(recorded)
+                if bulk_reason is not None:
+                    if bulk_reason not in recognized:
+                        recognized.append(bulk_reason)
+                    continue
+                if recorded in {
                     "phase_not_stated_in_source",
                     "phase_not_stated_for_high_temperature_residuals",
-                }
-                and isinstance(record.get("locator"), Mapping)
-                and bool(record["locator"])
-                for record in (measured_condensed_form, measured_sample_phase)
-            )
-            if not source_phase_unknown:
+                }:
+                    if SAMPLE_PHASE_NOT_STATED not in recognized:
+                        recognized.append(SAMPLE_PHASE_NOT_STATED)
+            if not recognized:
                 return None
+            chosen = next(
+                (
+                    reason
+                    for reason in recognized
+                    if _bulk_liquid_caveat_reason(reason) is not None
+                ),
+                recognized[0],
+            )
             return Notice(
                 kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                 affected_quantities=(quantity,),
-                reason=SAMPLE_PHASE_NOT_STATED,
+                reason=chosen,
                 origin=origin,
             )
         return None
@@ -9794,6 +9844,62 @@ def _activity_request_or_contract_refusal(
     )
 
 
+def _eliezer_howald_liquid_silica_reference_default(
+    observation: Observation,
+) -> tuple[Observation, Notice | None]:
+    """Apply the source-declared liquid-SiO2 reference-state default.
+
+    The located source context identifies SiO2(l), while the activity rows do
+    not carry its standard state. Keep the assumption in the scorer, where it
+    remains visible as an input-omitted notice.
+    """
+
+    identity = observation.identity
+    if not isinstance(identity, Identity):
+        return observation, None
+    quantity = quantity_token(identity)
+    species = identity.species
+    reference_state = identity.reference_state
+    if (
+        not _source_rule_enabled(
+            observation.source_id, "liquid_silica_activity_reference_default"
+        )
+        or quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        or species is None
+        or species.formula != "SiO2"
+        or phase_token(species) is not Phase.L
+        or (reference_state is not None and not reference_state.is_unknown)
+    ):
+        return observation, None
+
+    original_reason = (
+        "reference_state was not mapped from source"
+        if reference_state is None
+        else reference_state.reason or "source does not state reference_state"
+    )
+    standard_state = StandardState(
+        convention=ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER,
+        endmember=species,
+        component_basis=species.formula,
+    )
+    notice = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(quantity,),
+        reason=(
+            "d-460 stated default: Raoultian pure liquid SiO2 reference state; "
+            f"original reason: {original_reason}"
+        ),
+        origin=observation.observation_id,
+    )
+    return (
+        replace(
+            observation,
+            identity=replace(identity, reference_state=State.of(standard_state)),
+        ),
+        notice,
+    )
+
+
 def _assumption_notice(quantity: Quantity, reason: str) -> Notice:
     return Notice(
         kind=NoticeKind.PRESSURE_PROVENANCE_UNKNOWN,
@@ -17268,6 +17374,15 @@ def _predict_with_engine(
             )
         )
 
+    # Printed Figure 1 identity stays KO0.5. The oxygen ladder and the cell
+    # take the oxide formula-unit basis. ``requested`` is the printed map.
+    if (
+        composition_value is not None
+        and isinstance(getattr(observation, "provenance", None), Mapping)
+        and observation.provenance.get("score_preset") == "eliezer_howald_1978_figure1"
+    ):
+        composition_value = _eliezer_figure1_engine_basis(composition_value)
+
     if engine is Engine.MAGEMIN and quantity is Quantity.ACTIVITY and wt is not None:
         from engines.magemin.domain import MAGEMinDomainGate
 
@@ -20999,6 +21114,14 @@ def _compile_residual_with_lineage(
     if sample_phase_detail is None:
         reference, applied_fusion_uncertainty = (
             _fusion_comparison_reference_with_verdict(reference, engine=engine)
+        )
+    reference, reference_state_notice = (
+        _eliezer_howald_liquid_silica_reference_default(reference)
+    )
+    if reference_state_notice is not None:
+        reference = replace(
+            reference,
+            notices=union_notices(reference.notices, (reference_state_notice,)),
         )
     identity = reference.identity
     quantity = quantity_token(identity) if isinstance(identity, Identity) else None
@@ -29975,12 +30098,170 @@ def status_diff_rows(
     return diffs, unmapped
 
 
-_ELIEZER_HOWALD_1978_SOURCE_ID = (
-    "eliezer-howald-1978-potassium-silicate-vapor-pressure"
-)
 _ELIEZER_FIGURE1_DEFAULT_LOG_BASE = "log10"
 _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT = "atm"
+_ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE = "argon"
 _ELIEZER_FIGURE1_CONTEXT_PREFIX = "eliezer_howald_1978_figure1_point"
+# Prose absence phrases for this extract. The seven blank tokens live on
+# fo2_ladder._BLANK_CARRIER. These phrases stay here: attaching one to
+# that set would skip effusion by accident.
+_ELIEZER_FIGURE1_ATMOSPHERE_ABSENT = frozenset(
+    {
+        "not stated",
+        "not printed",
+        "not reported",
+        "not given",
+        "unspecified",
+        "unreported",
+    }
+)
+# Printed furnace carriers. Casefold before lookup, so Argon and argon
+# are one gas. Any other single word is metadata, not a species.
+_ELIEZER_FIGURE1_CARRIER_NAMES = frozenset({"argon", "helium"})
+# Journal p. 1022, first full left-column paragraph, above Experimental Section.
+# The argon sentence is there. It is not in "Potassium vapor pressure measurements".
+_ELIEZER_FIGURE1_ARGON_LOCATOR = Locator(
+    page=2,
+    pdf_page_index=1,
+    published_page=1022,
+    paragraph="first full left-column paragraph, above the Experimental Section",
+)
+
+
+def _eliezer_figure1_atmosphere_token(raw: object) -> str | None:
+    """A typed carrier name, or None when the text is not one.
+
+    Spellings compare after casefold, so Argon and argon are one gas.
+    A phrase such as ``not reported``, or a single word that is not a
+    supported carrier, is unknown metadata, not a species.
+    """
+
+    token = str(raw or "").strip().casefold()
+    from simulator.battery.fo2_ladder import _BLANK_CARRIER
+
+    if (
+        token in _BLANK_CARRIER
+        or token in _ELIEZER_FIGURE1_ATMOSPHERE_ABSENT
+        or any(character.isspace() for character in token)
+    ):
+        return None
+    if token not in _ELIEZER_FIGURE1_CARRIER_NAMES:
+        return None
+    return token
+
+
+def _eliezer_figure1_furnace_atmosphere(
+    document: Mapping[str, object],
+    rows: tuple[Mapping[str, object], ...],
+) -> tuple[str, str | None]:
+    """Resolve the located furnace atmosphere once.
+
+    The method-context record and the figure ``common_conditions`` are the
+    common furnace evidence. The eleven point-row copies are not a vote:
+    a missing copy does not abort the scorecard. Unknown or conflicting
+    metadata takes ``_ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE`` and a
+    d-460 reason. This function does not raise for that metadata.
+    """
+
+    contexts: list[Mapping[str, object]] = []
+    species = document.get("species") if isinstance(document, Mapping) else None
+    potassium = species.get("K") if isinstance(species, Mapping) else None
+    raw_context = potassium.get("context") if isinstance(potassium, Mapping) else None
+    for row in raw_context or ():
+        if isinstance(row, Mapping):
+            contexts.append(row)
+
+    located: list[str] = []
+    for row in contexts:
+        observation_id = str(row.get("observation_id") or "")
+        values = row.get("values")
+        if not isinstance(values, Mapping):
+            continue
+        if (
+            row.get("type") == "measurement_method_context"
+            and observation_id.endswith("vapor_pressure_method_context")
+        ):
+            token = _eliezer_figure1_atmosphere_token(
+                values.get("atmosphere_as_printed")
+            )
+            if token is not None:
+                located.append(token)
+        if (
+            row.get("type") == "figure_context"
+            and observation_id == "eliezer_howald_1978_figure1_context"
+        ):
+            common = values.get("common_conditions")
+            if isinstance(common, Mapping):
+                token = _eliezer_figure1_atmosphere_token(
+                    common.get("atmosphere_as_printed")
+                )
+                if token is not None:
+                    located.append(token)
+
+    point_tokens: list[str] = []
+    for row in rows:
+        values = row.get("values")
+        if not isinstance(values, Mapping) or "atmosphere_as_printed" not in values:
+            continue
+        token = _eliezer_figure1_atmosphere_token(values.get("atmosphere_as_printed"))
+        if token is not None:
+            point_tokens.append(token)
+
+    located_names = set(located)
+    if len(located_names) == 1 and all(
+        token == next(iter(located_names)) for token in point_tokens
+    ):
+        return next(iter(located_names)), None
+    if not located_names and len(set(point_tokens)) <= 1:
+        return (
+            _ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE,
+            "furnace atmosphere metadata unknown",
+        )
+    seen = ", ".join(sorted(located_names | set(point_tokens)))
+    return (
+        _ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE,
+        f"furnace atmosphere metadata conflicting: {seen}",
+    )
+
+
+def _eliezer_figure1_engine_basis(composition: Composition) -> Composition:
+    """Project the printed Figure 1 mole map onto the engine oxide basis.
+
+    The observation keeps the printed KO0.5 identity. Oxygen resolution and
+    the cell take oxide formula units from ``normalize_formula_unit_moles``.
+    Per mole of printed mixture, 0.1444 mol KO0.5 = 0.0722 mol K2O alongside
+    0.8556 mol SiO2. The owner's alias is ``("K2O", 0.5)``: one K2O formula
+    unit is two KO0.5 units, so potassium atoms are conserved. SiO2 is
+    already an oxide formula unit. Amounts are not renormalized, so they
+    sum to 0.9278 and are formula-unit moles, not mole fractions. wt% is
+    the mass ratio of these amounts.
+    """
+
+    from simulator.chemistry.structural_activity import normalize_formula_unit_moles
+
+    projected: dict[str, Decimal] = {}
+    order: list[str] = []
+    for name, amount in composition.components:
+        mapped, unsupported = normalize_formula_unit_moles({name: 1.0})
+        if unsupported or len(mapped) != 1:
+            return composition
+        oxide, factor = next(iter(mapped.items()))
+        if oxide not in projected:
+            order.append(oxide)
+        projected[oxide] = projected.get(oxide, Decimal(0)) + (
+            amount * Decimal(str(factor))
+        )
+    if not order:
+        return composition
+    return Composition(
+        basis="oxide_formula_unit_moles",
+        components=tuple((oxide, projected[oxide]) for oxide in order),
+        amount_basis=AmountBasis.MOL_INVENTORY,
+        proxy_flag=composition.proxy_flag,
+        proxy_source=composition.proxy_source,
+        analysis_selection_rule=composition.analysis_selection_rule,
+        input_provenance=composition.input_provenance,
+    )
 
 
 def _eliezer_figure1_pressure_pa(log_p: Decimal) -> Decimal:
@@ -29997,6 +30278,96 @@ def _eliezer_figure1_pressure_pa(log_p: Decimal) -> Decimal:
         else:
             raise ValueError("unsupported Eliezer Figure 1 log-base default")
         return pressure_atm * ATM_PA_DECIMAL
+
+
+_ELIEZER_FIGURE1_BRANCH_LOCATOR = {
+    "page": 6,
+    "pdf_page_index": 5,
+    "published_page": 1026,
+    "figure": "4",
+}
+# Figure 4, folio 1026. The silica liquidus at bulk X_KO0.5=0.1444 was
+# read from the diagram as near 1710-1720 K. 1715 K is the midpoint of
+# that read. It is an equilibrium inference, not a measured phase.
+# Folio 1022's 111 K is the span of retained observations, not this line.
+_ELIEZER_FIGURE1_LIQUIDUS_K = Decimal(1715)
+
+
+def _eliezer_figure1_phase_reason(
+    ten4_over_t: Decimal,
+    ten4_over_t_tolerance: Decimal,
+) -> str | None:
+    """Bulk-as-liquid caveat, or None when the point is above the liquidus.
+
+    The boundary is the Figure 4 equilibrium liquidus. The point's own
+    digitisation tolerance, already read from the preset row, sets the
+    temperature band. A band entirely above the liquidus is homogeneous
+    liquid at equilibrium. A band entirely below it is liquid plus
+    tridymite at equilibrium. A band that crosses the liquidus is not
+    settled. Folio 1022 does not measure which of those states the sample
+    was in. The printed bulk stays the engine input.
+    """
+
+    hot_ten4 = ten4_over_t - ten4_over_t_tolerance
+    cold_ten4 = ten4_over_t + ten4_over_t_tolerance
+    if hot_ten4 <= 0:
+        raise ValueError("Figure 1 10^4/T tolerance crosses zero")
+    hottest_K = Decimal(10000) / hot_ten4
+    coldest_K = Decimal(10000) / cold_ten4
+    measured = (
+        "folio 1022 does not measure the phase "
+        "(homogeneous glass, tridymite-saturated liquid, or an "
+        "intermediate nonequilibrium state); "
+        f"digitisation tolerance ±{ten4_over_t_tolerance} in 10^4/T; "
+        "printed X_KO0.5=0.1444 is scored as a homogeneous liquid; "
+        "the equilibrium liquid composition is not printed"
+    )
+    if coldest_K > _ELIEZER_FIGURE1_LIQUIDUS_K:
+        return None
+    if hottest_K < _ELIEZER_FIGURE1_LIQUIDUS_K:
+        return (
+            SAMPLE_PHASE_BULK_AS_LIQUID
+            + ": Figure 4 (folio 1026) equilibrium liquidus is near "
+            "1710-1720 K at bulk X_KO0.5=0.1444, so equilibrium at this "
+            "temperature is liquid plus tridymite; "
+            + measured
+        )
+    return (
+        SAMPLE_PHASE_BRANCH_UNSETTLED
+        + ": Figure 4 (folio 1026) equilibrium liquidus is near "
+        "1710-1720 K at bulk X_KO0.5=0.1444; this 10^4/T band crosses "
+        "that liquidus; "
+        + measured
+    )
+
+
+def _eliezer_figure1_point_provenance(
+    raw_id: str,
+    ten4_over_t: Decimal,
+    ten4_over_t_tolerance: Decimal,
+) -> dict[str, object]:
+    """Score-time provenance. A phase marker is present only when needed."""
+
+    provenance: dict[str, object] = {
+        "score_preset": "eliezer_howald_1978_figure1",
+        "source_context_id": raw_id,
+        "defaulted_fields": ("method", "unit", "log base"),
+        "defaulted_pressure_unit": _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT,
+        "defaulted_log_base": _ELIEZER_FIGURE1_DEFAULT_LOG_BASE,
+        "ten4_over_T_digitisation_tolerance": str(ten4_over_t_tolerance),
+    }
+    phase_reason = _eliezer_figure1_phase_reason(
+        ten4_over_t,
+        ten4_over_t_tolerance,
+    )
+    if phase_reason is not None:
+        # The caveat reads this record. It is not the two-phase refusal
+        # marker, so the row stays on the numeric path.
+        provenance["measured_condensed_form"] = {
+            "state": {"tag": "unknown", "reason": phase_reason},
+            "locator": dict(_ELIEZER_FIGURE1_BRANCH_LOCATOR),
+        }
+    return provenance
 
 
 def _eliezer_howald_figure1_scoring_preset(
@@ -30037,6 +30408,11 @@ def _eliezer_howald_figure1_scoring_preset(
         raise ValueError(
             f"expected 11 Eliezer Figure 1 point reads, found {len(rows)}"
         )
+    from simulator.battery.records import SweepGas
+
+    printed_atmosphere, furnace_default_reason = (
+        _eliezer_figure1_furnace_atmosphere(document, rows)
+    )
 
     source_work = next(
         (work for work in works.values() if source_id in work.source_ids), None
@@ -30064,6 +30440,13 @@ def _eliezer_howald_figure1_scoring_preset(
     # The source measures vapor by atomic absorption through an orifice,
     # calibrated against Plante equilibrium vapor pressures. STATIC_EQUILIBRIUM
     # is only the vapour-rail equilibrium-comparison convention, not its method.
+    # The first full left-column paragraph on folio 1022, above the
+    # Experimental Section, prints the argon furnace atmosphere and does not
+    # print pO2. A resolved named carrier blocks congruent effusion closure;
+    # unprinted pO2 stays the ladder's tier-4 default. Unknown or conflicting
+    # furnace metadata uses the named argon default and a d-460 notice, and
+    # does not abort the scorecard. Flow and the carrier partial pressure are
+    # not printed, so they stay unknown.
     figure_experiment = replace(
         source_experiment,
         experiment_id=figure_experiment_id,
@@ -30075,12 +30458,36 @@ def _eliezer_howald_figure1_scoring_preset(
             )
         },
         locator=method_locator,
+        pressure_environment=replace(
+            source_experiment.pressure_environment,
+            sweep_gas=Located(
+                State.of(
+                    SweepGas(
+                        species=printed_atmosphere,
+                        flow_sccm=State.unknown(
+                            f"{printed_atmosphere} flow rate is not printed/stated"
+                        ),
+                        partial_pressure_Pa=State.unknown(
+                            f"{printed_atmosphere} partial pressure is not "
+                            "printed/stated"
+                        ),
+                    )
+                ),
+                locator=(
+                    _ELIEZER_FIGURE1_ARGON_LOCATOR
+                    if (
+                        furnace_default_reason is None
+                        and printed_atmosphere == "argon"
+                    )
+                    else None
+                ),
+            ),
+        ),
     )
 
     corpus_locator = (
-        "text/eliezer-howald-1978-potassium-silicate-vapor-pressure/"
-        "pdftotext-layout.txt:93-97 (PDF p. 2, published p. 1022, "
-        "Potassium vapor pressure measurements)"
+        f"text/{source_id}/pdftotext-layout.txt:93-97 "
+        "(PDF p. 2, published p. 1022, Potassium vapor pressure measurements)"
     )
     # Corpus methods locator: the paper says Plante equilibrium vapor
     # pressures calibrate the cells (text lines 93-97, above). Figure 1 only
@@ -30164,6 +30571,21 @@ def _eliezer_howald_figure1_scoring_preset(
             origin=observation_id,
             authority=Authority.EXTRAPOLATED,
         )
+        row_notices = [default_notice]
+        if furnace_default_reason is not None:
+            row_notices.append(
+                Notice(
+                    kind=NoticeKind.FIGURE_ONLY,
+                    affected_quantities=(Quantity.P_PARTIAL,),
+                    reason=(
+                        "d-460 stated default: "
+                        f"{furnace_default_reason}; "
+                        f"default={printed_atmosphere}"
+                    ),
+                    origin=observation_id,
+                    authority=Authority.EXTRAPOLATED,
+                )
+            )
         score_observations[observation_id] = Observation(
             observation_id=observation_id,
             experiment_id=figure_experiment_id,
@@ -30188,7 +30610,7 @@ def _eliezer_howald_figure1_scoring_preset(
                 status=AdmissionStatus.ADMITTED,
                 reason="score-time preset for the Figure 1 open-circle read",
             ),
-            notices=(default_notice,),
+            notices=tuple(row_notices),
             source_id=source_id,
             locator=locator,
             read_from=f"pdf:{source_id}",
@@ -30201,13 +30623,10 @@ def _eliezer_howald_figure1_scoring_preset(
                 ),
             },
             authority=Authority.EXTRAPOLATED,
-            provenance={
-                "score_preset": "eliezer_howald_1978_figure1",
-                "source_context_id": raw_id,
-                "defaulted_fields": ("method", "unit", "log base"),
-                "defaulted_pressure_unit": _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT,
-                "defaulted_log_base": _ELIEZER_FIGURE1_DEFAULT_LOG_BASE,
-                "ten4_over_T_digitisation_tolerance": str(ten4_over_t_tolerance),
-            },
+            provenance=_eliezer_figure1_point_provenance(
+                raw_id,
+                ten4_over_t,
+                ten4_over_t_tolerance,
+            ),
         )
     return {figure_experiment_id: figure_experiment}, score_observations
