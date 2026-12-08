@@ -130,6 +130,36 @@ def test_var_keyword_accepts_positional_only_parameter_names():
     )
 
 
+def test_positional_or_keyword_parameter_names_are_slot_compatible():
+    def production(root=None):
+        return root
+
+    def replacement(_root=None):
+        return _root
+
+    def missing_positional_slot():
+        return None
+
+    assert signature_conforms(
+        inspect.signature(production), inspect.signature(replacement),
+    )
+    assert not signature_conforms(
+        inspect.signature(production), inspect.signature(missing_positional_slot),
+    )
+
+
+def test_keyword_only_parameter_names_remain_part_of_the_contract():
+    def production(*, timeout=None):
+        return timeout
+
+    def renamed_keyword(*, deadline=None):
+        return deadline
+
+    assert not signature_conforms(
+        inspect.signature(production), inspect.signature(renamed_keyword),
+    )
+
+
 def test_variadic_parameters_require_the_matching_unbounded_call_shape():
     def production_positional(*args):
         return args

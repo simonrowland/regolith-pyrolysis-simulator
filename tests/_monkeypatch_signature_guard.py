@@ -74,7 +74,11 @@ def signature_conforms(
     production: inspect.Signature,
     replacement: inspect.Signature,
 ) -> bool:
-    """Return whether replacement accepts every call shape production accepts."""
+    """Return whether replacement accepts production's positional slots and keywords.
+
+    Positional-or-keyword parameter names are ignored because positional callers
+    do not depend on them. Keyword-only names remain part of the contract.
+    """
 
     production_parameters = tuple(production.parameters.values())
     replacement_parameters = tuple(replacement.parameters.values())
@@ -105,14 +109,14 @@ def signature_conforms(
     required_keywords = {
         parameter.name: marker
         for parameter in production_parameters
-        if parameter.kind
-        in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+        if parameter.kind is inspect.Parameter.KEYWORD_ONLY
         and parameter.default is inspect.Parameter.empty
     }
     required_positionals = tuple(
         marker
         for parameter in production_parameters
-        if parameter.kind is inspect.Parameter.POSITIONAL_ONLY
+        if parameter.kind
+        in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
         and parameter.default is inspect.Parameter.empty
     )
     if not _both_bind(production, replacement, required_positionals, required_keywords):
@@ -130,13 +134,6 @@ def signature_conforms(
         }
         if not _both_bind(production, replacement, call_args, call_kwargs):
             return False
-        if parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
-            keyword_args = required_positionals
-            keyword_kwargs = dict(required_keywords)
-            keyword_kwargs[parameter.name] = marker
-            if not _both_bind(production, replacement, keyword_args, keyword_kwargs):
-                return False
-
     for parameter in production_parameters:
         if parameter.kind is inspect.Parameter.KEYWORD_ONLY:
             call_kwargs = dict(required_keywords)
