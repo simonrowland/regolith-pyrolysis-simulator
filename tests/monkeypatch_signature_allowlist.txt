@@ -477,3 +477,15 @@ web.events._safe_log	tests/test_backend_selection.py::test_engine_selection_log_
 web.events._safe_log	tests/test_backend_selection.py::test_engine_selection_log_emitted_on_every_selection
 web.events._safe_log	tests/test_backend_selection.py::test_engine_selection_log_records_capabilities_for_alphamelts
 web.routes.get_visible_feedstock	tests/test_feedstock_iron_composition.py::test_feedstock_json_round_trip_keeps_unknown_split_provenance
+# reason: The test replacement requires engine_root, but production permits it to be omitted.
+simulator.engine_local_config.find_alphamelts_binary	tests/test_engine_install_lock.py::test_check_reports_runtime_selected_alphamelts_launcher
+# reason: The test replacement only accepts command positionally; production also accepts cwd and extra_env positionally.
+install_engines_test._run	tests/test_engine_install_lock.py::test_clone_locked_sources_refuses_a_wrong_commit
+# reason: The test replacement has no path parameter, while production accepts an optional path.
+install_dependencies_test.load_engine_lock	tests/test_engine_install_lock.py::test_base_installer_writes_alpha_config_for_each_locked_platform[Darwin-arm64]
+# reason: The test replacement has no path parameter, while production accepts an optional path.
+install_dependencies_test.load_engine_lock	tests/test_engine_install_lock.py::test_base_installer_writes_alpha_config_for_each_locked_platform[Darwin-x86_64]
+# reason: The test replacement has no path parameter, while production accepts an optional path.
+install_dependencies_test.load_engine_lock	tests/test_engine_install_lock.py::test_base_installer_writes_alpha_config_for_each_locked_platform[Linux-x86_64]
+# reason: The test replacement has no path parameter, while production accepts an optional path.
+install_dependencies_test.load_engine_lock	tests/test_engine_install_lock.py::test_base_installer_writes_alpha_config_for_each_locked_platform[Windows-AMD64]

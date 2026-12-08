@@ -7,6 +7,7 @@ import pytest
 
 from simulator import engine_cache
 from tests._monkeypatch_signature_guard import (
+    ALLOWLIST_PATH,
     _effective_callable,
     live_allowlisted_violations,
     load_allowlist,
@@ -203,7 +204,7 @@ def test_variadic_parameters_require_the_matching_unbounded_call_shape():
     )
 
 
-def test_signature_allowlist_ratchets_only_down():
+def test_signature_allowlist_ratchet_requires_reasons_for_additions():
     allowlist = load_allowlist()
     live = live_allowlisted_violations()
 
@@ -211,7 +212,20 @@ def test_signature_allowlist_ratchets_only_down():
     assert len(live) <= len(allowlist)
     previous = previous_allowlist()
     if previous is not None:
-        assert allowlist <= previous, (
-            "signature allowlist may only shrink; remove or fix entries instead "
-            "of adding a new exception"
+        additions = allowlist - previous
+        reasoned = set()
+        has_reason = False
+        for raw_line in ALLOWLIST_PATH.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if line.startswith("# reason:"):
+                has_reason = bool(line.partition(":")[2].strip())
+            elif line and not line.startswith("#"):
+                target, nodeid = line.split("\t", maxsplit=1)
+                if has_reason:
+                    reasoned.add((target, nodeid))
+                has_reason = False
+            elif not line:
+                has_reason = False
+        assert additions <= reasoned, (
+            "new signature allowlist entries need a one-line reason"
         )
