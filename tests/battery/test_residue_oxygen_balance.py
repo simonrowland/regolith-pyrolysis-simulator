@@ -622,7 +622,107 @@ def test_residue_trajectory_matches_single_species_analytic_limit(
 def test_endpoint_only_integrator_mutation_is_caught_by_trajectory_contract(
     monkeypatch,
 ) -> None:
+    """The scorer, not this test's own assert, reports a stripped trajectory."""
+    from decimal import Decimal
+    from types import SimpleNamespace
+
     import simulator.battery.residue as residue
+    from simulator.battery import score
+    from simulator.battery.enums import (
+        Engine,
+        EvidenceClass,
+        ExecutionState,
+        Phase,
+        Quantity,
+    )
+    from simulator.battery.identity import Identity
+    from simulator.battery.records import Species
+    from simulator.battery.residue import (
+        ResidueChannel,
+        _hashimoto_integrate_geometry,
+    )
+
+    from . import factories as F
+
+    molar_mass_kg_mol = parse_formula("Fe").molar_mass_kg_per_mol()
+    monkeypatch.setattr(
+        residue,
+        "_finite_step_fluxes",
+        lambda *_args, **_kwargs: {"Fe": 0.02 * molar_mass_kg_mol},
+    )
+    geometry_kwargs = dict(
+        initial_inventory_mol={"FeO": 1.0},
+        channels=(ResidueChannel("Fe", "Fe", "FeO", 1.0, COMMON_UNITY_SOURCE),),
+        pressure_model=lambda *_args: {"Fe": 1.0},
+        temperature_K=2073.15,
+        duration_s=20.0,
+        steps=1,
+        geometry_policy_id="sphere_constant",
+        initial_area_m2=1.0e-4,
+        buffered_fO2_log=-5.0,
+    )
+    intact = _hashimoto_integrate_geometry(**geometry_kwargs)
+    assert intact.trajectory
+
+    source = score._HASHIMOTO_SOURCE_ID
+    experiment_id = f"{source}::experiment::endpoint-only"
+    experiment = F.tabulation_experiment(experiment_id=experiment_id)
+    reference = F.observation(
+        f"{source}::residue::endpoint-only",
+        experiment_id,
+        Identity(
+            Quantity.RESIDUE_COMPONENT_COMPOSITION,
+            Species("FeO", Phase.L),
+        ),
+        Decimal("1"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=source,
+    )
+    context = score.ScoreContext(
+        works={},
+        experiments={experiment_id: experiment},
+        observations={reference.observation_id: reference},
+        hostname="test",
+    )
+    point = intact.trajectory[-1]
+
+    def cohort(_experiments, _catalog, **_kwargs):
+        trajectory = cohort.trajectory
+        row = dict(
+            experiment_id=experiment_id,
+            primary_geometry_policy_id="sphere_constant",
+            primary_oxide_wt_pct={"FeO": 100.0},
+            geometry_oxide_wt_pct={"sphere_constant": {"FeO": 100.0}},
+            sensitivity_band_wt_pct={"FeO": (0.0, 100.0)},
+            trajectory=trajectory,
+            provenance={
+                "duration_s": point.elapsed_s,
+                "temperature_K": point.temperature_K,
+                "integration": {},
+            },
+        )
+        return (
+            SimpleNamespace(alpha_arm="alpha_common_unity_sensitivity", **row),
+            SimpleNamespace(alpha_arm="alpha_runtime_catalog", **row),
+        )
+
+    cohort.trajectory = intact.trajectory
+    monkeypatch.setattr(residue, "_predict_hashimoto_residue_cohort", cohort)
+
+    def score_row():
+        return score._hashimoto_residue_prediction(
+            context,
+            reference,
+            Engine.INTERNAL_ANALYTICAL,
+            {},
+            test_experiment_ids=frozenset({experiment_id}),
+        )
+
+    produced = score_row()
+    assert produced.execution.state is ExecutionState.PRODUCED, produced.refusal_detail
+    assert produced.refusal_detail["scored_trajectory_point"]["elapsed_s"] == (
+        pytest.approx(point.elapsed_s)
+    )
 
     original_integrator = residue.integrate_residue_inventory
 
@@ -630,9 +730,52 @@ def test_endpoint_only_integrator_mutation_is_caught_by_trajectory_contract(
         return replace(original_integrator(*args, **kwargs), trajectory=())
 
     monkeypatch.setattr(residue, "integrate_residue_inventory", endpoint_only)
-    with pytest.raises(AssertionError, match="trajectory"):
-        result = _single_feo_trajectory(monkeypatch, 0.02, 20.0)
-        assert result.trajectory, "integrator returned no per-step trajectory"
+    stripped = _hashimoto_integrate_geometry(**geometry_kwargs)
+    cohort.trajectory = stripped.trajectory
+    caught = score_row()
+    assert caught.execution.state is ExecutionState.PRODUCED, caught.refusal_detail
+    assert caught.refusal_detail["trajectory_status"] == {
+        "state": "missing",
+        "reason": "residue_trajectory_missing",
+        "scope": "intermediate_points_only",
+    }
+    assert "scored_trajectory_point" not in caught.refusal_detail
+
+
+def test_hashimoto_geometry_accumulates_buffer_oxygen_across_steps(
+    monkeypatch,
+) -> None:
+    import simulator.battery.residue as residue
+    from simulator.battery.residue import ResidueChannel, _hashimoto_integrate_geometry
+
+    molar_mass_kg_mol = parse_formula("Fe").molar_mass_kg_per_mol()
+    monkeypatch.setattr(
+        residue,
+        "_finite_step_fluxes",
+        lambda *_args, **_kwargs: {"Fe": 0.02 * molar_mass_kg_mol},
+    )
+    result = _hashimoto_integrate_geometry(
+        {"FeO": 1.0},
+        (ResidueChannel("Fe", "Fe", "FeO", 1.0, COMMON_UNITY_SOURCE),),
+        lambda *_args: {"Fe": 1.0},
+        temperature_K=2073.15,
+        duration_s=20.0,
+        steps=2,
+        geometry_policy_id="sphere_constant",
+        initial_area_m2=1.0e-4,
+        buffered_fO2_log=-5.0,
+    )
+
+    assert len(result.trajectory) == 2
+    first, second = result.trajectory
+    # Constant Fe flux from FeO leaves oxygen in the reservoir. Two steps
+    # sum; the second point is not the inner step alone.
+    assert first.buffer_oxygen_exchange_mol < 0.0
+    assert second.buffer_oxygen_exchange_mol == pytest.approx(
+        2.0 * first.buffer_oxygen_exchange_mol, rel=0.05
+    )
+    assert result.atom_closure["O"] == pytest.approx(0.0, abs=1.0e-12)
+    assert result.atom_closure["Fe"] == pytest.approx(0.0, abs=1.0e-12)
 
 
 def test_residue_two_channel_hkl_and_parent_stoichiometric_anchors() -> None:

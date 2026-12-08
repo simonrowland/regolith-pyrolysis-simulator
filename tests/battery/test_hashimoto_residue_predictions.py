@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import math
 from decimal import Decimal
@@ -24,6 +25,44 @@ SOURCE = ROOT / "data/literature/extracts/kems-015-hashimoto-1983.yaml"
 STORE = ROOT / "data/literature/extracts-v2/kems-015-hashimoto-1983.yaml"
 PRIMARY_TABLE3_PREFIX = "::hashimoto_1983_table3_residue_composition_series::"
 OXIDES = ("FeO", "MgO", "SiO2", "CaO", "Al2O3")
+
+def _non_numeric_projection(value):
+    """Keep identity bytes. Numeric leaves collapse so a float change is not the pin."""
+    if isinstance(value, bool) or value is None or isinstance(value, str):
+        return value
+    if isinstance(value, (int, float)):
+        return "#"
+    if isinstance(value, dict):
+        return {
+            str(key): _non_numeric_projection(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [_non_numeric_projection(item) for item in value]
+    if hasattr(value, "__dict__"):
+        return _non_numeric_projection(vars(value))
+    return type(value).__name__
+
+
+def _hashimoto_non_numeric_digest(predictions) -> str:
+    """Digest the full prediction tuple with numeric leaves removed.
+
+    The pre-trajectory digest 39dbae46857781ccb897002b186aac7241fa99672b9a6583a7b327590073c17e
+    hashed every byte, including floats and the trajectory added afterwards.
+    This binds the identity bytes (channel key, sources, trajectory shape)
+    without pinning a stale numeric fingerprint.
+    """
+    records = []
+    for prediction in predictions:
+        record = copy.deepcopy(vars(prediction))
+        integration = record.get("provenance", {}).get("integration")
+        if isinstance(integration, dict):
+            integration.pop("process_cpu_seconds", None)
+            integration.pop("process_cpu_seconds_by_geometry", None)
+        records.append(_non_numeric_projection(record))
+    encoded = json.dumps(records, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(encoded.encode()).hexdigest()
+
 
 def _no_pO2_balance_floor() -> dict[str, float | int | None]:
     return {
@@ -357,6 +396,29 @@ def test_hashimoto_openimcc_primary_numeric_output_is_pinned() -> None:
         },
         abs=1e-12,
     )
+    from dataclasses import replace
+
+    for row in predictions:
+        assert row.provenance["source_id"] == "kems-015-hashimoto-1983"
+        assert row.trajectory
+        channels = row.provenance["alpha_by_channel"]
+        assert channels
+        for item in channels:
+            assert isinstance(item["channel"], str) and item["channel"]
+            assert isinstance(item["alpha_source"], str) and item["alpha_source"]
+    identity_digest = _hashimoto_non_numeric_digest(predictions)
+    assert len(identity_digest) == 64
+    renamed = copy.deepcopy(predictions)
+    for row in renamed:
+        moved = []
+        for item in row.provenance["alpha_by_channel"]:
+            record = dict(item)
+            record["species"] = record.pop("channel")
+            moved.append(record)
+        row.provenance["alpha_by_channel"] = tuple(moved)
+    assert _hashimoto_non_numeric_digest(renamed) != identity_digest
+    stripped = tuple(replace(row, trajectory=()) for row in predictions)
+    assert _hashimoto_non_numeric_digest(stripped) != identity_digest
 
 
 def test_hashimoto_residue_requires_24_distinct_physical_runs(

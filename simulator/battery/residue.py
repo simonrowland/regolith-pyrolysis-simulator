@@ -4471,6 +4471,9 @@ def _hashimoto_integrate_geometry(
     trajectory: list[ResidueTrajectoryPoint] = []
     pO2_steps: list[float] = []
     evaporated_mol: defaultdict[str, float] = defaultdict(float)
+    # Each integrator call starts its reservoir exchange at zero. The running
+    # total is this geometry run's exchange, same sign as _residue_atom_closure.
+    buffer_oxygen_exchange_mol = 0.0
     exhausted_mol: dict[str, float] = {}
     exhaustion_notices: list[dict[str, float | int | str]] = []
     refusal: ResidueEngineNonconvergence | None = None
@@ -4514,6 +4517,7 @@ def _hashimoto_integrate_geometry(
 
     def advance(duration: float, *, step_number: int, substep: int) -> None:
         nonlocal inventory
+        nonlocal buffer_oxygen_exchange_mol
         nonlocal pO2_balance_floor_steps
         nonlocal pO2_balance_floor_first_step
         nonlocal pO2_balance_floor_time_s
@@ -4570,6 +4574,10 @@ def _hashimoto_integrate_geometry(
                     point,
                     elapsed_s=elapsed_s + point.elapsed_s,
                     evaporated_mol=point_evaporated,
+                    buffer_oxygen_exchange_mol=(
+                        buffer_oxygen_exchange_mol
+                        + float(point.buffer_oxygen_exchange_mol)
+                    ),
                 )
             )
         if on_step is not None:
@@ -4577,6 +4585,7 @@ def _hashimoto_integrate_geometry(
         inventory = dict(step.residue_mol)
         for species, amount in step.evaporated_mol.items():
             evaporated_mol[str(species)] += float(amount)
+        buffer_oxygen_exchange_mol += float(step.buffer_oxygen_exchange_mol)
         pO2_steps.extend(
             float(value) for value in step.pO2_bar_by_step if value is not None
         )
@@ -4628,26 +4637,20 @@ def _hashimoto_integrate_geometry(
             trajectory[-1],
             residue_mol=dict(inventory),
             evaporated_mol=dict(evaporated_mol),
+            buffer_oxygen_exchange_mol=buffer_oxygen_exchange_mol,
         )
     final_atoms = _atom_totals(inventory, evaporated_mol)
     exhausted_atoms = _atom_totals(exhausted_mol, {})
     initial_atoms = _atom_totals(initial_inventory_mol, {})
-    closure: dict[str, float] = {}
-    for element in sorted(
-        set(initial_atoms) | set(final_atoms) | set(exhausted_atoms), key=str
-    ):
-        residual = (
-            initial_atoms.get(element, 0.0)
-            - final_atoms.get(element, 0.0)
-            - exhausted_atoms.get(element, 0.0)
-        )
-        closure[element] = residual
-        scale = max(
-            abs(initial_atoms.get(element, 0.0)),
-            abs(final_atoms.get(element, 0.0) + exhausted_atoms.get(element, 0.0)),
-            1.0e-300,
-        )
-        _check_residue_atom_residual(element, residual, scale, "after exhaustion projection")
+    # Exhausted moles were removed from the inventory but remain in the sample.
+    # Fold them into the final total so the shared closure owns the residual.
+    combined_final = {
+        element: final_atoms.get(element, 0.0) + exhausted_atoms.get(element, 0.0)
+        for element in set(final_atoms) | set(exhausted_atoms)
+    }
+    closure = _residue_atom_closure(
+        initial_atoms, combined_final, buffer_oxygen_exchange_mol
+    )
     pO2_balance_floor = {
         "steps_at_floor": pO2_balance_floor_steps,
         "first_step": pO2_balance_floor_first_step,
