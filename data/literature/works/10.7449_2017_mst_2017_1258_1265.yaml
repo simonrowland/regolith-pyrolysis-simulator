@@ -1,0 +1,834 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: 10.7449/2017/mst_2017_1258_1265
+  citation: L. Sun, J. Shi, J. Qiu, B. Zhang, and M. Jiang (2017), “Phase Equilibrium in the 30% Al2O3 Plane of the Quaternary
+    CaO–SiO2–MgO–Al2O3 System,” MS&T17, 1258–1265.
+  source_ids:
+  - sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+    files:
+    - asset_id: pdf:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+      role: pdf
+      path: raw/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium.pdf
+      sha256:
+        tag: value
+        value: dea1103c06930e437db6df7b5bd8899b2a0b140ee0611cc0b14c9ed818b30be4
+    - asset_id: pdftotext:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+      role: pdftotext
+      path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: unknown:sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+  doi: 10.7449/2017/mst_2017_1258_1265
+experiments:
+- experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S1
+  kind: literature
+  method:
+    tag: unknown
+    reason: regime 'equilibrium_quench' is not a closed method token (kems_effusion alone is insufficient)
+  sample:
+    mass_kg:
+      state:
+        tag: unknown
+        reason: Sample mass is not stated.
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '50.00'
+          SiO2: '15.00'
+          MgO: '4.00'
+          Al2O3: '30.00'
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        note: Table 1, initial composition row.
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    form:
+      state:
+        tag: value
+        value: Oxide mixture.
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    container:
+      state:
+        tag: value
+        value: Platinum crucible.
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    characterization:
+      state:
+        tag: value
+        value: Ice-water quench, then XRD and SEM-EDS; phase compositions were averaged over repeated analyses in different
+          sample areas.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Total pressure is not stated.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    sweep_gas:
+      state:
+        tag: value
+        value:
+          species: Ar
+          flow_sccm:
+            tag: unknown
+            reason: Argon flow rate is not stated.
+          partial_pressure_Pa:
+            tag: unknown
+            reason: Argon partial pressure is not stated.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    regime:
+      regime_class:
+        tag: unknown
+        reason: Pressure regime is not stated.
+  work_id: 10.7449/2017/mst_2017_1258_1265
+  locator:
+    page: 3
+    published_page: 1260
+    pdf_page_index: 2
+    table: Experimental procedure
+    note: row=Section 2.2.; source_sha256=c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+  fO2_control:
+    channel:
+      tag: unknown
+      reason: No oxygen buffer or fO2 control is stated.
+    oxygen_partial_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Oxygen partial pressure is not stated.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+  bench_id: 10.7449/2017/mst_2017_1258_1265::bench::sun-2017-mosi2-furnace-argon-platinum-crucibles
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: The sample was pre-melted at 1650°C for 2 hours, cooled to 1500°C, equilibrated for 24 hours, then dropped
+          directly into ice water.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    cooling_or_quench:
+      state:
+        tag: value
+        value: Dropped directly into ice water; the source says the sample was quenched within one second.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+- experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S2
+  kind: literature
+  method:
+    tag: unknown
+    reason: regime 'equilibrium_quench' is not a closed method token (kems_effusion alone is insufficient)
+  sample:
+    mass_kg:
+      state:
+        tag: unknown
+        reason: Sample mass is not stated.
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '57.00'
+          SiO2: '7.00'
+          MgO: '6.00'
+          Al2O3: '30.00'
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        note: Table 1, initial composition row.
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    form:
+      state:
+        tag: value
+        value: Oxide mixture.
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    container:
+      state:
+        tag: value
+        value: Platinum crucible.
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    characterization:
+      state:
+        tag: value
+        value: Ice-water quench, then XRD and SEM-EDS; phase compositions were averaged over repeated analyses in different
+          sample areas.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Total pressure is not stated.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    sweep_gas:
+      state:
+        tag: value
+        value:
+          species: Ar
+          flow_sccm:
+            tag: unknown
+            reason: Argon flow rate is not stated.
+          partial_pressure_Pa:
+            tag: unknown
+            reason: Argon partial pressure is not stated.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    regime:
+      regime_class:
+        tag: unknown
+        reason: Pressure regime is not stated.
+  work_id: 10.7449/2017/mst_2017_1258_1265
+  locator:
+    page: 3
+    published_page: 1260
+    pdf_page_index: 2
+    table: Experimental procedure
+    note: row=Section 2.2.; source_sha256=c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+  fO2_control:
+    channel:
+      tag: unknown
+      reason: No oxygen buffer or fO2 control is stated.
+    oxygen_partial_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Oxygen partial pressure is not stated.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+  bench_id: 10.7449/2017/mst_2017_1258_1265::bench::sun-2017-mosi2-furnace-argon-platinum-crucibles
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: The sample was pre-melted at 1650°C for 2 hours, cooled to 1500°C, equilibrated for 24 hours, then dropped
+          directly into ice water.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    cooling_or_quench:
+      state:
+        tag: value
+        value: Dropped directly into ice water; the source says the sample was quenched within one second.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+- experiment_id: 10.7449/2017/mst_2017_1258_1265::experiment::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::S3
+  kind: literature
+  method:
+    tag: unknown
+    reason: regime 'equilibrium_quench' is not a closed method token (kems_effusion alone is insufficient)
+  sample:
+    mass_kg:
+      state:
+        tag: unknown
+        reason: Sample mass is not stated.
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '55.00'
+          SiO2: '5.00'
+          MgO: '10.00'
+          Al2O3: '30.00'
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: '1'
+        note: Table 1, initial composition row.
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    form:
+      state:
+        tag: value
+        value: Oxide mixture.
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    container:
+      state:
+        tag: value
+        value: Platinum crucible.
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    characterization:
+      state:
+        tag: value
+        value: Ice-water quench, then XRD and SEM-EDS; phase compositions were averaged over repeated analyses in different
+          sample areas.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Total pressure is not stated.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    sweep_gas:
+      state:
+        tag: value
+        value:
+          species: Ar
+          flow_sccm:
+            tag: unknown
+            reason: Argon flow rate is not stated.
+          partial_pressure_Pa:
+            tag: unknown
+            reason: Argon partial pressure is not stated.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    regime:
+      regime_class:
+        tag: unknown
+        reason: Pressure regime is not stated.
+  work_id: 10.7449/2017/mst_2017_1258_1265
+  locator:
+    page: 3
+    published_page: 1260
+    pdf_page_index: 2
+    table: Experimental procedure
+    note: row=Section 2.2.; source_sha256=c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+  fO2_control:
+    channel:
+      tag: unknown
+      reason: No oxygen buffer or fO2 control is stated.
+    oxygen_partial_pressure_Pa:
+      state:
+        tag: unknown
+        reason: Oxygen partial pressure is not stated.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+  bench_id: 10.7449/2017/mst_2017_1258_1265::bench::sun-2017-mosi2-furnace-argon-platinum-crucibles
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: The sample was pre-melted at 1650°C for 2 hours, cooled to 1500°C, equilibrated for 24 hours, then dropped
+          directly into ice water.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    cooling_or_quench:
+      state:
+        tag: value
+        value: Dropped directly into ice water; the source says the sample was quenched within one second.
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+- experiment_id: 10.7449/2017/mst_2017_1258_1265::sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  kind: literature
+  method:
+    tag: unknown
+    reason: source does not state method
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.7449/2017/mst_2017_1258_1265
+  locator:
+    page: 4
+    published_page: 1261
+    pdf_page_index: 3
+    table: '2'
+    note: Table 2, sample S1, contrast dark gray, phase label L; reported equilibration temperature 1500°C.; row=S1, dark
+      gray, L; source_sha256=c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+benches:
+- id: 10.7449/2017/mst_2017_1258_1265::bench::sun-2017-mosi2-furnace-argon-platinum-crucibles
+  work_id: 10.7449/2017/mst_2017_1258_1265
+  identity:
+    basis: described_in_this_work
+  apparatus_family:
+    state:
+      tag: value
+      value: Vertical MoSi2 furnace used for pre-melting and equilibration under argon.
+    locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: Experimental procedure
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+  method:
+    state:
+      tag: value
+      value: Oxide mixture preparation, high-temperature pre-melting and equilibration, ice-water quench, XRD, and SEM-EDS.
+    locator:
+      page: 3
+      published_page: 1260
+      pdf_page_index: 2
+      table: Experimental procedure
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+  cell_material_and_liner:
+    state:
+      tag: value
+      value: Platinum crucibles held by platinum wire in the furnace hot zone.
+    locator:
+      page: 2
+      published_page: 1259
+      pdf_page_index: 1
+      table: Experimental procedure
+      source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+  other_facts:
+  - name: starting_oxide_purity
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: Reagent-grade CaO, SiO2, MgO, and Al2O3 powders, each stated as 99.99 wt pct pure.
+          approximate: false
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    unit: as printed
+  - name: calcination_temperature
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '1000'
+          approximate: false
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    unit: °C
+  - name: calcination_duration
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '4'
+          approximate: false
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    unit: hours
+  - name: pre_melt_temperature
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '1650'
+          approximate: false
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    unit: °C
+  - name: pre_melt_duration
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '2'
+          approximate: false
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    unit: hours
+  - name: equilibration_temperature
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '1500'
+          approximate: false
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    unit: °C
+  - name: equilibration_duration
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '24'
+          approximate: false
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    unit: hours
+  - name: thermocouple
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: B-type thermocouple placed next to the samples.
+          approximate: false
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    unit: as printed
+  - name: temperature_accuracy
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '2'
+          approximate: false
+      locator:
+        page: 2
+        published_page: 1259
+        pdf_page_index: 1
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    unit: °C
+  - name: argon_environment
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: Argon gas was passed through the furnace during the whole experiment.
+          approximate: false
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    unit: as printed
+  - name: quench_duration
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: The sample was quenched within a second.
+          approximate: false
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    unit: as printed
+  - name: phase_analysis
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: XRD and SEM-EDS; each phase was examined several times in different sample areas and the average elemental
+            concentration was determined.
+          approximate: false
+      locator:
+        page: 3
+        published_page: 1260
+        pdf_page_index: 2
+        table: Experimental procedure
+        source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    unit: as printed
+context:
+- observation_id: sun_2017_table1_s1_initial_composition
+  type: composition
+  sample_no: S1
+  locator:
+    page: 2
+    published_page: 1259
+    pdf_page_index: 1
+    table: '1'
+    row: S1
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 1, initial composition row.
+  units: mass %; temperature °C
+  values:
+    quantity: initial_composition
+    method_class: as_printed_initial_recipe
+    basis: mass_percent
+    basis_as_published: mass %
+    temperature_C: 1500
+    composition_mass_percent:
+      CaO: '50'
+      SiO2: '15'
+      MgO: '4'
+      Al2O3: '30'
+    note: The four printed Table 1 values sum to 99.00 mass%; retained as printed without normalization.
+  context_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::context::sun_2017_table1_s1_initial_composition
+  work_id: 10.7449/2017/mst_2017_1258_1265
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  species: CaO
+- observation_id: sun_2017_table1_s2_initial_composition
+  type: composition
+  sample_no: S2
+  locator:
+    page: 2
+    published_page: 1259
+    pdf_page_index: 1
+    table: '1'
+    row: S2
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 1, initial composition row.
+  units: mass %; temperature °C
+  values:
+    quantity: initial_composition
+    method_class: as_printed_initial_recipe
+    basis: mass_percent
+    basis_as_published: mass %
+    temperature_C: 1500
+    composition_mass_percent:
+      CaO: '57'
+      SiO2: '7'
+      MgO: '6'
+      Al2O3: '30'
+  context_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::context::sun_2017_table1_s2_initial_composition
+  work_id: 10.7449/2017/mst_2017_1258_1265
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  species: CaO
+- observation_id: sun_2017_table1_s3_initial_composition
+  type: composition
+  sample_no: S3
+  locator:
+    page: 2
+    published_page: 1259
+    pdf_page_index: 1
+    table: '1'
+    row: S3
+    source_path: text/sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium/pdftotext-layout.txt
+    source_sha256: c41ff28cb566485225722b262d1e6ad947f3070546fbd944a8aae2d9840875ad
+    note: Table 1, initial composition row.
+  units: mass %; temperature °C
+  values:
+    quantity: initial_composition
+    method_class: as_printed_initial_recipe
+    basis: mass_percent
+    basis_as_published: mass %
+    temperature_C: 1500
+    composition_mass_percent:
+      CaO: '55'
+      SiO2: '5'
+      MgO: '10'
+      Al2O3: '30'
+  context_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium::context::sun_2017_table1_s3_initial_composition
+  work_id: 10.7449/2017/mst_2017_1258_1265
+  source_id: sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium
+  species: CaO
