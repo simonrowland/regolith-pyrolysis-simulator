@@ -258,7 +258,6 @@ def test_sossi_printed_mn_row_reaches_the_scored_retention_path() -> None:
         context,
         observations={**context.observations, q_reference.observation_id: q_reference},
     )
-    starting_ppm = float(values["starting_measured_ppm"])
     buffered_fO2 = float(source_row["log10_fO2"]["value"])
     starting_trace_ppm = {
         element: float(
