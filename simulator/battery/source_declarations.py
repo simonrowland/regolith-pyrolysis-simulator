@@ -14,6 +14,8 @@ from simulator.reference_data.robie_waldbaum_1968_usgs_b1259_loader import (
 from simulator.source_ids import (
     FEDKIN_SOURCE_ID,
     HASHIMOTO_SOURCE_ID,
+    INOUE_SUITO_SULFUR_SOURCE_ID,
+    INOUE_SUITO_VANADIUM_SOURCE_ID,
     RICHTER_CAI_SOURCE_ID,
     RYS_SOURCE_ID,
     SCHAEFER_FEGLEY_SOURCE_ID,
@@ -145,6 +147,22 @@ SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
         "oxygen_measurement_status_required": SourceRule(
             True,
             "Ryś pO2 may be calculated from congruent effusion; only independently measured oxygen is eligible",
+        ),
+    },
+    INOUE_SUITO_SULFUR_SOURCE_ID: {
+        "static_co_partial_pressure_Pa": SourceRule(
+            ATM_PA_DECIMAL,
+            "Inoue & Suito (1982), PDF p. 5 / published p. 518, Eq. 14: "
+            "the mixed potential is C-CO-dominant with P_CO=1 atm",
+        ),
+    },
+    INOUE_SUITO_VANADIUM_SOURCE_ID: {
+        "static_oxygen_partial_pressure_Pa": SourceRule(
+            ATM_PA_DECIMAL * Decimal("10") ** Decimal("-8.5"),
+            "Inoue & Suito (1982), PDF p. 6 / published p. 710, section IV.3: "
+            "the present experiments print pO2=10^-8 to 10^-9 atm without "
+            "sample-specific points; use their geometric midpoint 10^-8.5 atm "
+            "as the flagged engine condition (input band +/-0.5 dex)",
         ),
     },
     MAVROGENES_SOURCE_ID: {
@@ -328,6 +346,30 @@ def compilation_formation_basis_reason(source_id: str) -> str:
 def source_rule_enabled(source_id: str | None, key: str) -> bool:
     rule = SOURCE_DECLARATIONS.get(source_id or "", {}).get(key)
     return rule is not None and rule.value is True
+
+
+def declared_static_co_partial_pressure(source_id: str | None) -> Decimal | None:
+    rule = SOURCE_DECLARATIONS.get(source_id or "", {}).get(
+        "static_co_partial_pressure_Pa"
+    )
+    if rule is None:
+        return None
+    if not isinstance(rule.value, Decimal):
+        raise TypeError(f"{source_id}: static CO partial pressure is not Decimal")
+    return rule.value
+
+
+def declared_static_oxygen_partial_pressure(
+    source_id: str | None,
+) -> tuple[Decimal, str] | None:
+    rule = SOURCE_DECLARATIONS.get(source_id or "", {}).get(
+        "static_oxygen_partial_pressure_Pa"
+    )
+    if rule is None:
+        return None
+    if not isinstance(rule.value, Decimal):
+        raise TypeError(f"{source_id}: static oxygen partial pressure is not Decimal")
+    return rule.value, rule.reason
 
 
 def declared_residue_predictor(source_id: str | None) -> str | None:

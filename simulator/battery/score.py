@@ -145,6 +145,8 @@ from simulator.battery.source_oxygen import (
 from simulator.battery.phase_field import is_outside_single_liquid_field_reason
 from simulator.battery.input_provenance import (
     ANALYSED_MELT_MINUS_SCORED,
+    PRINTED_STARTING_BULK,
+    SCORED_PHASE_ANALYSIS,
     SINGLE_LIQUID_MASS_FRACTION,
     InputDecision,
     analysed_melt_decision,
@@ -2426,13 +2428,28 @@ def _unverified_apparatus_notices(
             )
             if limit_detail:
                 regime_limit += f" ({limit_detail})"
-            reason = (
-                "apparatus_unverified:in_cell_partial_pressure_sum; "
-                f"original_reason={original_reason}; "
-                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
-                "authority=extrapolated; "
-                f"regime_limit={regime_limit}; default={stated_default}"
-            )
+            if (
+                experiment.method.is_value
+                and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+            ):
+                reason = (
+                    "apparatus_unverified:in_cell_partial_pressure_sum; "
+                    f"original_reason={original_reason}; "
+                    f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                    "authority=extrapolated; "
+                    "default=engine-native input path on the unchanged row; "
+                    "flag=regime_unverified: source claims molecular-flow "
+                    "Knudsen effusion; regime_default=authors' molecular-flow "
+                    f"Knudsen claim; regime_limit={regime_limit}"
+                )
+            else:
+                reason = (
+                    "apparatus_unverified:in_cell_partial_pressure_sum; "
+                    f"original_reason={original_reason}; "
+                    f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                    "authority=extrapolated; "
+                    f"regime_limit={regime_limit}; default={stated_default}"
+                )
             band = (
                 f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
                 if pressure_limit is not None
@@ -9830,6 +9847,19 @@ def _assumption_notice(quantity: Quantity, reason: str) -> Notice:
     )
 
 
+def _static_total_pressure_stratum_notice(
+    quantity: Quantity, *, reason: str, band: str
+) -> Notice:
+    return Notice(
+        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+        affected_quantities=(quantity,),
+        reason=reason,
+        origin="score:predict_with_engine",
+        band=band,
+        authority=Authority.EXTRAPOLATED,
+    )
+
+
 def _knudsen_total_pressure_details(
     notices: Sequence[Notice],
 ) -> tuple[Decimal, str, Decimal | None] | None:
@@ -12193,6 +12223,29 @@ def _prediction_identity_with_fo2(
         identity,
         fO2_Pa=State.of(Decimal(str(po2_bar)) * PA_PER_BAR_DEC),
     )
+
+
+def _printed_total_pressure_bar(
+    identity: Identity, observation: Observation
+) -> Decimal | None:
+    """Return a printed positive total pressure, with no stated default.
+
+    The static-equilibrium gate uses this to decide whether a source already
+    printed a call point. ``_phase_total_pressure_input`` is the owner that
+    fills a missing point; this predicate must stay silent.
+    """
+
+    state = identity.total_pressure_Pa
+    if state is not None and state.is_value and state.value is not None:
+        pa = nominal_pressure_pa(state)
+    else:
+        located = (observation.point_conditions or {}).get("total_pressure_Pa")
+        if located is None or located.inference is not None or not located.state.is_value:
+            return None
+        pa = nominal_pressure_pa(located)
+    if pa is None or not pa.is_finite() or pa <= 0:
+        return None
+    return pa / PA_PER_BAR_DEC
 
 
 def _phase_total_pressure_input(
@@ -21204,6 +21257,106 @@ def _compile_residual_with_lineage(
     origin = context.origins.get(reference.observation_id)
     review_status = context.extract_review.get(reference.source_id or "")
     experiment = context.experiments.get(reference.experiment_id)
+    static_equilibrium = (
+        experiment is not None
+        and experiment.method.is_value
+        and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
+    )
+    static_pressure_default_notice = None
+    static_pressure_stratum_notice = None
+    if (
+        static_equilibrium
+        and isinstance(identity, Identity)
+        and rail in {Rail.MELT_ACTIVITY, Rail.REDOX}
+        and quantity in PHASE_COMPOSITION_QUANTITIES
+        and _printed_total_pressure_bar(identity, reference) is None
+    ):
+        from simulator.battery.fo2_ladder import (
+            _declared_static_co_pressure,
+            _source_static_atmosphere_kind,
+        )
+
+        inoue_sulfur_co_pressure = _declared_static_co_pressure(
+            experiment, reference, quantity
+        )
+        experiment_pressure = (
+            None
+            if experiment is None
+            else nominal_pressure_pa(
+                experiment.pressure_environment.total_pressure_Pa
+            )
+        )
+        if (
+            inoue_sulfur_co_pressure is None
+            and experiment_pressure is not None
+            and experiment_pressure > 0
+            and experiment.pressure_environment.total_pressure_Pa.inference is None
+        ):
+            reference = replace(
+                reference,
+                point_conditions={
+                    **(reference.point_conditions or {}),
+                    "total_pressure_Pa": experiment.pressure_environment.total_pressure_Pa,
+                },
+            )
+        else:
+            atmosphere_kind = _source_static_atmosphere_kind(
+                experiment, reference, quantity
+            )
+            qualitative_vacuum = atmosphere_kind == "printed_vacuum"
+            if not qualitative_vacuum:
+                total_pressure = (
+                    inoue_sulfur_co_pressure.state.value
+                    if inoue_sulfur_co_pressure is not None
+                    else ATM_PA_DECIMAL
+                )
+                identity = replace(
+                    identity,
+                    total_pressure_Pa=State.of(total_pressure),
+                )
+                reference = replace(
+                    reference,
+                    identity=identity,
+                    provenance={
+                        **(reference.provenance or {}),
+                        "_score_static_total_pressure_default": True,
+                    },
+                )
+            if inoue_sulfur_co_pressure is not None:
+                pressure_reason = (
+                    "total pressure not printed; P_CO=1 atm in Inoue & Suito "
+                    "1982 p. 518 is used for the C-CO buffer point; "
+                    "engine pressure input=1 atm (101325 Pa); "
+                    "flag=static_total_pressure_from_buffer_statement"
+                )
+            elif qualitative_vacuum:
+                pressure_reason = (
+                    "source mentions vacuum but no numeric total pressure is "
+                    "printed; ambient total-pressure default is omitted"
+                )
+            else:
+                pressure_reason = (
+                    "total pressure not printed; engine pressure input "
+                    "default=1 atm (101325 Pa); ambient-air fO2 is resolved separately "
+                    "only when no source atmosphere is printed; "
+                    "flag=static_total_pressure_default"
+                )
+            static_pressure_default_notice = _assumption_notice(
+                quantity, pressure_reason
+            )
+            static_pressure_stratum_notice = _static_total_pressure_stratum_notice(
+                quantity,
+                reason=(
+                    "static_total_pressure_unquantified_vacuum"
+                    if qualitative_vacuum
+                    else "static_total_pressure_default: " + pressure_reason
+                ),
+                band=(
+                    "static_total_pressure_unquantified_vacuum"
+                    if qualitative_vacuum
+                    else "static_total_pressure_default"
+                ),
+            )
     implied_alpha_reference = _implied_alpha_activity_observation(reference)
     gate_reference = implied_alpha_reference or reference
     if experiment is not None:
@@ -21310,6 +21463,16 @@ def _compile_residual_with_lineage(
         approximate_value_notices,
         approximate_pressure_notices,
         geometry_interval_notices,
+        (
+            ()
+            if static_pressure_default_notice is None
+            else (static_pressure_default_notice,)
+        ),
+        (
+            ()
+            if static_pressure_stratum_notice is None
+            else (static_pressure_stratum_notice,)
+        ),
         _quench_notices(reference),
     )
     liquid_sample_domain_notice = (
@@ -21403,6 +21566,78 @@ def _compile_residual_with_lineage(
             exclusions=("duplicate_of",),
         )
 
+    target_in_input_detail = _static_target_in_prediction_input_detail(
+        reference,
+        identity,
+        quantity,
+        static_equilibrium=static_equilibrium,
+    )
+    if target_in_input_detail is not None:
+        return _refused(
+            RefusalReason.INPUT_COMPOSITION_IS_SCORED_PHASE_ANALYSIS,
+            target_in_input_detail,
+            execution=Execution(state=ExecutionState.NOT_PROBED),
+            exclusions=("predictor_input_excludes_own_target",),
+        )
+
+    if (
+        static_equilibrium
+        and quantity in MELT_ACTIVITY_QUANTITIES
+        and isinstance(identity, Identity)
+        and quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        and identity.composition is not None
+        and identity.composition.is_unknown
+        and "multiple" in identity.composition.reason.casefold()
+    ):
+        return _refused(
+            RefusalReason.UNSUPPORTED,
+            {
+                "reason": "not_an_observable",
+                "quantity": quantity.value,
+                "input": "single_composition",
+                "detail": identity.composition.reason,
+            },
+            execution=Execution(state=ExecutionState.NOT_PROBED),
+            exclusions=("single_measured_composition", "status_match_or_mismatch"),
+        )
+
+    if (
+        static_equilibrium
+        and quantity is Quantity.ACTIVITY
+        and isinstance(identity, Identity)
+        and _phase_role_value(identity, "phase_role") is PhaseRole.METAL
+    ):
+        missing_inputs: list[str] = []
+        temperature = temperature_of(identity)
+        composition = identity.composition
+        reference_state = identity.reference_state
+        if temperature is None or not temperature.is_finite() or temperature <= 0:
+            missing_inputs.append("temperature_K")
+        if (
+            composition is None
+            or not composition.is_value
+            or not isinstance(composition.value, Composition)
+        ):
+            missing_inputs.append("composition")
+        if (
+            reference_state is None
+            or not reference_state.is_value
+            or not isinstance(reference_state.value, StandardState)
+        ):
+            missing_inputs.append("reference_state")
+        if missing_inputs:
+            return _refused(
+                RefusalReason.IDENTITY_INCOMPLETE,
+                {
+                    "reason": "missing_input",
+                    "quantity": quantity.value,
+                    "phase_role": PhaseRole.METAL.value,
+                    "inputs": missing_inputs,
+                },
+                execution=Execution(state=ExecutionState.NOT_PROBED),
+                exclusions=("temperature_composition_reference_state_present",),
+            )
+
     if _is_quantity_not_predicted(quantity):
         return _refused(
             RefusalReason.UNSUPPORTED,
@@ -21485,10 +21720,13 @@ def _compile_residual_with_lineage(
             execution=Execution(state=ExecutionState.NOT_PROBED),
             exclusions=("status_match_or_mismatch",),
         )
+    static_phase_row = (
+        static_equilibrium
+        and rail in {Rail.MELT_ACTIVITY, Rail.REDOX}
+        and quantity in PHASE_COMPOSITION_QUANTITIES
+    )
     if (
-        experiment is not None
-        and experiment.method.is_value
-        and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
+        static_equilibrium
         and rail is not Rail.VAPOUR
         and not (
             rail is Rail.MELT_ACTIVITY
@@ -21497,6 +21735,7 @@ def _compile_residual_with_lineage(
             and phase_token(identity.species) in {Phase.L, Phase.GLASS}
             and _phase_role_value(identity, "phase_role") is not PhaseRole.METAL
         )
+        and not static_phase_row
     ):
         return _refused(
             RefusalReason.UNSUPPORTED,
@@ -22658,6 +22897,25 @@ def _compile_residual_with_lineage(
             band_operation=row_operation,
             reference_interval=reference_interval,
         )
+        regime_unverified_lower_bound = (
+            quantity in {Quantity.P_SAT, Quantity.P_PARTIAL, Quantity.P_REFERENCE}
+            and experiment is not None
+            and experiment.method.is_value
+            and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+            and any(
+                check.name == "in_cell_partial_pressure_sum" and not check.passed
+                for check in gates.checks
+            )
+        )
+        if numeric is not None and regime_unverified_lower_bound:
+            # Premise: for equilibrium evaporation, Whitman–Motzfeld gives
+            # p_eq = p_meas * (1 + W*a_orifice/(alpha*A_sample)), with
+            # 0 <= W <= 1, a_orifice >= 0, and alpha,A_sample > 0. The
+            # correction is dimensionless, so p_eq and p_meas are both Pa;
+            # p_meas <= p_eq. A positive dex residual means the engine is
+            # above this lower bound, so clamp it to zero. As
+            # a_orifice -> 0, p_eq -> p_meas.
+            numeric = replace(numeric, value=min(numeric.value, Decimal("0")))
         if (
             numeric is None
             and metric_reason is RefusalReason.METRIC_DOMAIN
@@ -22985,6 +23243,89 @@ def _check_refs(gates: GateOutcome, reason: RefusalReason) -> tuple[str, ...]:
     if not gates.passed and gates.reason is reason and gates.primary_check:
         return (gates.primary_check,)
     return ()
+
+
+def _static_target_in_prediction_input_detail(
+    reference: Observation,
+    identity: Identity,
+    quantity: Quantity | None,
+    *,
+    static_equilibrium: bool,
+) -> dict[str, object] | None:
+    """Find a static phase row whose own point is present in its bulk input.
+
+    The input map and target must share a source row and use mass-percent
+    amounts. This identifies a copied assay, not a coincident component in a
+    separately located starting bulk.
+    """
+
+    if (
+        not static_equilibrium
+        or quantity is not Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+        or reference.value.kind is not ValueKind.POINT
+        or reference.value.point is None
+        or identity.species is None
+    ):
+        return None
+    identity_state = identity.composition
+    if (
+        identity_state is None
+        or not identity_state.is_value
+        or not isinstance(identity_state.value, Composition)
+    ):
+        return None
+    identity_composition = identity_state.value
+    if (
+        identity_composition.amount_basis is not AmountBasis.MASS_PERCENT
+        or identity_composition.input_provenance == PRINTED_STARTING_BULK
+    ):
+        return None
+    point_condition = (reference.point_conditions or {}).get("composition")
+    if (
+        not isinstance(point_condition, Located)
+        or not point_condition.state.is_value
+        or not isinstance(point_condition.state.value, Composition)
+    ):
+        return None
+    condition_composition = point_condition.state.value
+    if condition_composition.amount_basis is not AmountBasis.MASS_PERCENT:
+        return None
+
+    formula = identity.species.formula
+    target = reference.value.point
+    input_amount = dict(identity_composition.components).get(formula)
+    condition_amount = dict(condition_composition.components).get(formula)
+    if input_amount != target or condition_amount != target:
+        return None
+
+    def source_row(locator: Locator | None) -> tuple[str, str, str] | None:
+        if locator is None or locator.page is None or locator.table is None:
+            return None
+        fields: dict[str, str] = {}
+        for part in (locator.note or "").split(";"):
+            key, separator, value = part.partition("=")
+            if separator:
+                fields[key.strip()] = value.strip()
+        row = fields.get("row_label") or fields.get("row")
+        if row is None:
+            return None
+        return str(locator.page), str(locator.table), row
+
+    row = source_row(reference.locator)
+    if row is None or source_row(point_condition.locator) != row:
+        return None
+    if identity_composition.input_provenance not in {
+        None,
+        SCORED_PHASE_ANALYSIS,
+    }:
+        return None
+    return {
+        "category": "invalid_input",
+        "reason": "target_in_prediction_input",
+        "formula": formula,
+        "input_amount": str(input_amount),
+        "observed_amount": str(target),
+    }
 
 
 def _gate_tables(
