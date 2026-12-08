@@ -16,6 +16,7 @@ evidence inputs.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Mapping, Sequence
 
@@ -152,6 +153,118 @@ def _atmosphere_kind(
     ):
         return "pure O2", Decimal(1), None
     return None
+
+
+# ``CO/CO2 = 10`` puts CO on top. ``CO2/CO = 10`` puts CO2 on top.
+# ``_printed_sccm_gas_mixture`` is a different grammar (colon ratios and
+# SCCM flows) and is the migration admission gate. Extending that gate
+# would reclassify extracts, so this prose reader stays separate and is
+# the only parser of this print.
+_PROSE_GAS_RATIO = re.compile(
+    r"(co2|co)\s*/\s*(co2|co)\s*=\s*(\d+(?:\.\d+)?)",
+    re.IGNORECASE,
+)
+_PROSE_GRAPHITE_CO = re.compile(
+    r"(?:co\s*[-–—]\s*c|c\s*[-–—]\s*co)",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class PrintedRedoxAtmosphere:
+    """One decision for the printed atmosphere labels on a valence row.
+
+    ``absent`` and ``air`` keep the DP-010 air default. ``gas_couple`` is a
+    printed CO/CO2 or CO2/CO ratio (left-hand gas carries ``species_mol``'s
+    first amount). ``graphite_co`` is printed CO–C with no pressure.
+    ``unresolved`` is any other controlled atmosphere, or two couples that
+    disagree. Callers must not replace ``unresolved`` with ambient air.
+    """
+
+    kind: str
+    text: str = ""
+    species_mol: tuple[tuple[str, Decimal], ...] = ()
+
+
+def classify_printed_redox_atmosphere(text: str) -> PrintedRedoxAtmosphere:
+    """Read one atmosphere label. Air reuses ``_atmosphere_kind``."""
+
+    compact = re.sub(r"\s+", " ", text.strip())
+    if not compact:
+        return PrintedRedoxAtmosphere("absent", "")
+    kind = _atmosphere_kind(compact)
+    if kind is not None and kind[0] == "air":
+        return PrintedRedoxAtmosphere("air", compact)
+    ratio = _PROSE_GAS_RATIO.fullmatch(compact)
+    if ratio is not None:
+        left, right, amount = ratio.groups()
+        left, right = left.upper(), right.upper()
+        if left != right:
+            parsed_amount = Decimal(amount)
+            if parsed_amount > 0:
+                return PrintedRedoxAtmosphere(
+                    "gas_couple",
+                    compact,
+                    ((left, parsed_amount), (right, Decimal(1))),
+                )
+    if _PROSE_GRAPHITE_CO.fullmatch(compact) is not None:
+        return PrintedRedoxAtmosphere("graphite_co", compact)
+    return PrintedRedoxAtmosphere("unresolved", compact)
+
+
+def valence_printed_atmosphere_labels(
+    point_conditions: Mapping[str, Any] | None,
+) -> tuple[str, ...]:
+    """``atmosphere`` and ``atmosphere_as_printed`` strings, in that order."""
+
+    if not point_conditions:
+        return ()
+    labels: list[str] = []
+    for key in ("atmosphere", "atmosphere_as_printed"):
+        located = point_conditions.get(key)
+        value = None
+        if isinstance(located, Located):
+            state = located.state
+            if state.is_value:
+                value = state.value
+        elif isinstance(located, str):
+            value = located
+        if isinstance(value, str):
+            text = value.strip()
+            if text:
+                labels.append(text)
+    return tuple(labels)
+
+
+def resolve_printed_redox_atmospheres(
+    labels: tuple[str, ...],
+) -> PrintedRedoxAtmosphere:
+    """Collapse every printed label to one atmosphere decision.
+
+    A blank row is ``absent``. Every label that is air is ``air``. One
+    CO/CO2, CO2/CO, or CO–C label is that couple, even if another label
+    says air. Any other controlled text, or two couples that name
+    different ratios, is ``unresolved``.
+    """
+
+    if not labels:
+        return PrintedRedoxAtmosphere("absent")
+    parsed = tuple(classify_printed_redox_atmosphere(label) for label in labels)
+    if any(item.kind == "unresolved" for item in parsed):
+        text = next(item.text for item in parsed if item.kind == "unresolved")
+        return PrintedRedoxAtmosphere("unresolved", text)
+    couples = tuple(
+        item for item in parsed if item.kind in {"gas_couple", "graphite_co"}
+    )
+    if not couples:
+        return parsed[0]
+    first = couples[0]
+    if any(
+        item.kind != first.kind or item.species_mol != first.species_mol
+        for item in couples
+    ):
+        return PrintedRedoxAtmosphere("unresolved", first.text)
+    return first
 
 
 def _last_printed_digit(value: Decimal) -> Decimal:

@@ -35,6 +35,10 @@ from simulator.battery.score import (
     point_magnitude,
     predict_with_engine,
 )
+from simulator.battery.oxygen_identity import (
+    resolve_printed_redox_atmospheres,
+    valence_printed_atmosphere_labels,
+)
 from simulator.chemistry.oxide_valence_equilibrium import (
     OxideValenceResult,
     oxygen_exponent,
@@ -347,6 +351,115 @@ def test_magemin_non_fe_valence_stays_refused(
     assert prediction.refusal_detail["reason"] == "non_fe_valence_not_fe3_fe2"
 
 
+_JOHNSTON_TI = (
+    "johnston-1965-sodium-disilicate-redox::"
+    "johnston_1965_t1_ti_r01::valence_ratio"
+)
+# Reviewer measurement of imposed_fo2({"CO": 10, "CO2": 1}, 1358.15 K).
+# Not read back from oxygen_exponent, and not an activity-model offset.
+_JOHNSTON_COUPLE_LOG10_FO2 = Decimal("-14.664")
+_JOHNSTON_COUPLE_TI_FRACTION = Decimal("0.085")
+
+
+def _johnston_ti_prediction():
+    context = load_score_context(
+        REPO_ROOT,
+        sources=("johnston-1965-sodium-disilicate-redox",),
+    )
+    observation = context.observations[_JOHNSTON_TI]
+    identity = observation.identity
+    assert isinstance(identity, Identity)
+    experiment = context.experiments.get(observation.experiment_id)
+    bench = None
+    if experiment is not None and experiment.bench_id is not None:
+        bench = context.benches.get(experiment.bench_id)
+    return observation, predict_with_engine(
+        Engine.INTERNAL_ANALYTICAL,
+        observation,
+        experiment=experiment,
+        bench=bench,
+    )
+
+
+def _assert_johnston_ti_uses_the_couple() -> None:
+    observation, prediction = _johnston_ti_prediction()
+    identity = observation.identity
+    assert isinstance(identity, Identity)
+    raw_temperature = identity.temperature_K.value
+    temperature = (
+        raw_temperature
+        if isinstance(raw_temperature, Decimal)
+        else Decimal(str(raw_temperature))
+    )
+    if temperature != Decimal("1358.15"):
+        raise AssertionError(f"johnston Ti temperature is {temperature}")
+    observed = point_magnitude(observation.value)
+    if observed != Decimal("0.014"):
+        raise AssertionError(f"johnston Ti observed fraction is {observed}")
+    if prediction.value is None:
+        raise AssertionError(
+            f"johnston Ti was refused {prediction.refusal_detail}"
+        )
+    reasons = " ".join(
+        notice.reason
+        for notice in prediction.notices
+        if isinstance(notice.reason, str)
+    )
+    if "route=ambient_air_default" in reasons:
+        raise AssertionError(
+            f"produced on ambient_air_default: value={prediction.value}"
+        )
+    if "route=observation_gas_couple_equilibrium" not in reasons:
+        raise AssertionError(
+            f"did not use the gas-couple owner: {reasons}"
+        )
+    oxygen = prediction.identity.fO2_Pa
+    if oxygen is None or not oxygen.is_value or oxygen.value is None:
+        raise AssertionError("couple fO2 did not become a pascal identity")
+    log10_fo2 = (oxygen.value / Decimal(100000)).ln() / Decimal(10).ln()
+    if abs(log10_fo2 - _JOHNSTON_COUPLE_LOG10_FO2) >= Decimal("0.001"):
+        raise AssertionError(
+            f"log10 fO2 is {log10_fo2}, not the CO/CO2 couple "
+            f"{_JOHNSTON_COUPLE_LOG10_FO2}"
+        )
+    if abs(prediction.value - _JOHNSTON_COUPLE_TI_FRACTION) >= Decimal("0.002"):
+        raise AssertionError(
+            f"Ti3+ fraction {prediction.value} is not the CO/CO2 couple "
+            f"{_JOHNSTON_COUPLE_TI_FRACTION}"
+        )
+
+
+def test_johnston_co_co2_ratio_is_not_scored_as_ambient_air() -> None:
+    """Printed CO/CO2 = 10 at 1358.15 K must use the gas-couple owner."""
+
+    _assert_johnston_ti_uses_the_couple()
+
+
+def test_forcing_the_air_route_fails_the_johnston_couple(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.oxygen_identity as owner
+
+    def as_air(_labels: tuple[str, ...]) -> owner.PrintedRedoxAtmosphere:
+        return owner.PrintedRedoxAtmosphere("air", "air")
+
+    monkeypatch.setattr(owner, "resolve_printed_redox_atmospheres", as_air)
+    with pytest.raises(AssertionError, match="ambient_air_default"):
+        _assert_johnston_ti_uses_the_couple()
+
+
+def _fo2_route(notices) -> str:
+    for notice in notices:
+        reason = notice.reason if isinstance(notice.reason, str) else ""
+        if "route=ambient_air_default" in reason:
+            return "ambient_air_default"
+        if "route=observation_gas_couple_equilibrium" in reason:
+            return "observation_gas_couple_equilibrium"
+        if "route=log10_fo2_c_co_bar" in reason:
+            return "log10_fo2_c_co_bar"
+    return "printed_or_other"
+
+
 def _median(values: list[Decimal]) -> Decimal:
     ordered = sorted(values)
     middle = len(ordered) // 2
@@ -387,11 +500,16 @@ def test_non_fe_valence_census_on_the_twenty_eight_sources() -> None:
     produced_ia = 0
     unscored_reasons: Counter[str] = Counter()
     ia_reasons: Counter[str] = Counter()
-    offsets: dict[tuple[str, str], list[Decimal]] = {}
+    element_produced: Counter[str] = Counter()
+    element_refused: Counter[tuple[str, str]] = Counter()
+    offsets: dict[tuple[str, str, str, str], list[Decimal]] = {}
     for observation in rows:
         identity = observation.identity
         assert isinstance(identity, Identity)
         formula = identity.species.formula if identity.species is not None else ""
+        atmosphere = resolve_printed_redox_atmospheres(
+            valence_printed_atmosphere_labels(observation.point_conditions)
+        )
         experiment = context.experiments.get(observation.experiment_id)
         bench = None
         if experiment is not None and experiment.bench_id is not None:
@@ -416,12 +534,14 @@ def test_non_fe_valence_census_on_the_twenty_eight_sources() -> None:
                 engine_reasons.append(typed)
                 if engine is Engine.INTERNAL_ANALYTICAL:
                     ia_reasons[typed] += 1
+                    element_refused[(formula, typed)] += 1
                 continue
             any_value = True
             assert prediction.value != 0
             if engine is not Engine.INTERNAL_ANALYTICAL:
                 continue
             produced_ia += 1
+            element_produced[formula] += 1
             assert any(
                 notice.reason.startswith("stated_default_activity_model:")
                 for notice in prediction.notices
@@ -430,6 +550,13 @@ def test_non_fe_valence_census_on_the_twenty_eight_sources() -> None:
                 prediction.notices
             )
             assert formula not in _NO_CONDENSED_JANAF_OXIDE
+            route = _fo2_route(prediction.notices)
+            if atmosphere.kind not in {"absent", "air"}:
+                assert route != "ambient_air_default", observation.observation_id
+                if atmosphere.kind == "gas_couple":
+                    assert route == "observation_gas_couple_equilibrium"
+                elif atmosphere.kind == "graphite_co":
+                    assert route == "log10_fo2_c_co_bar"
             basis = identity.valence_basis
             assert basis is not None and basis.is_value
             form = basis.value.value_form
@@ -449,7 +576,10 @@ def test_non_fe_valence_census_on_the_twenty_eight_sources() -> None:
                 delta = prediction.value - observed
             else:
                 continue
-            offsets.setdefault((formula, form.value), []).append(delta)
+            source = observation.source_id or ""
+            offsets.setdefault(
+                (formula, form.value, route, source), []
+            ).append(delta)
         if any_value:
             produced_any += 1
         else:
@@ -470,11 +600,23 @@ def test_non_fe_valence_census_on_the_twenty_eight_sources() -> None:
     lines.extend(
         f"{count:5d} {reason}" for reason, count in ia_reasons.most_common()
     )
+    lines.append("BY_ELEMENT")
+    elements = sorted(
+        {formula for formula, _reason in element_refused} | set(element_produced)
+    )
+    for element in elements:
+        lines.append(f"{element} produced {element_produced[element]}")
+        for (formula, reason), count in sorted(element_refused.items()):
+            if formula == element:
+                lines.append(f"{element} refused {count:5d} {reason}")
     lines.append("IDEAL_MIXING_OFFSET")
     for key in sorted(offsets):
         values = offsets[key]
-        element, form = key
-        lines.append(f"{element} {form} n={len(values)} median={_median(values)}")
+        element, form, route, source = key
+        lines.append(
+            f"{element} {form} {route} {source} n={len(values)} "
+            f"median={_median(values)}"
+        )
     table = "\n".join(lines)
     # The gate profile rejects pytest -s, so a passing test's stdout is hidden.
     # A warning is still printed in the receipt.

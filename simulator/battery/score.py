@@ -15029,6 +15029,88 @@ def _predict_static_sodium_saturation(
     )
 
 
+def _fo2_bar_from_printed_redox_atmosphere(
+    decision: object,
+    temperature_K: Decimal,
+) -> tuple[Decimal, Notice] | None:
+    """Pass a printed prose couple into the owner that already evaluates it.
+
+    CO/CO2 and CO2/CO use ``imposed_fo2`` (the gas-couple equilibrium).
+    The left-hand gas carries the printed ratio. CO–C uses
+    ``log10_fo2_c_co_bar`` at the stated default p_CO = 1 bar. None means
+    that owner refused; the caller must not substitute ambient air.
+    """
+
+    from simulator.battery.oxygen_identity import PrintedRedoxAtmosphere
+
+    if not isinstance(decision, PrintedRedoxAtmosphere):
+        return None
+    temperature = float(temperature_K)
+    if decision.kind == "gas_couple":
+        from simulator.chemistry.offgas_fo2 import (
+            OffgasFO2Unavailable,
+            imposed_fo2,
+        )
+
+        species = {
+            name: float(amount) for name, amount in decision.species_mol
+        }
+        try:
+            computed = imposed_fo2(species, temperature)
+        except OffgasFO2Unavailable:
+            return None
+        if (
+            computed.log10_fO2 is None
+            or not math.isfinite(computed.log10_fO2)
+        ):
+            return None
+        po2_bar = Decimal(10) ** Decimal(str(computed.log10_fO2))
+        mol_text = ",".join(
+            f"{name}:{amount}" for name, amount in decision.species_mol
+        )
+        notice = Notice(
+            kind=NoticeKind.FO2_FRAME_FROM_PRINTED_ATMOSPHERE,
+            affected_quantities=(Quantity.VALENCE_RATIO,),
+            reason=(
+                "printed_atmosphere_gas_couple: "
+                "route=observation_gas_couple_equilibrium; "
+                f"printed={decision.text!r}; species_mol={mol_text}; "
+                "owner=simulator.chemistry.offgas_fo2.imposed_fo2; "
+                "original_reason=point atmosphere is prose, not structured "
+                "gas_composition"
+            ),
+            origin="simulator.chemistry.offgas_fo2",
+            authority=Authority.BRIDGE,
+        )
+        return po2_bar, notice
+    if decision.kind == "graphite_co":
+        from simulator.oxygen_buffers import log10_fo2_c_co_bar
+
+        try:
+            log10_fO2 = log10_fo2_c_co_bar(temperature, 1.0)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(log10_fO2):
+            return None
+        po2_bar = Decimal(10) ** Decimal(str(log10_fO2))
+        notice = Notice(
+            kind=NoticeKind.FALLBACK,
+            affected_quantities=(Quantity.VALENCE_RATIO,),
+            reason=(
+                "stated_default_fo2: defaulted_fields=p_CO; "
+                "original_reason=printed CO-C names graphite-CO and no CO "
+                "pressure; authority=extrapolated; default=p_CO=1 bar; "
+                "route=log10_fo2_c_co_bar; "
+                f"printed={decision.text!r}; "
+                "owner=simulator.oxygen_buffers.log10_fo2_c_co_bar"
+            ),
+            origin="simulator.oxygen_buffers",
+            authority=Authority.EXTRAPOLATED,
+        )
+        return po2_bar, notice
+    return None
+
+
 def _oxide_valence_refusal_class(reason: str) -> RefusalReason:
     if reason == "invalid_temperature":
         return RefusalReason.INVALID_IDENTITY
@@ -15051,8 +15133,12 @@ def _predict_non_fe_oxide_valence(
     """Internal-analytical non-Fe valence. The equilibrium owner decides the value.
 
     Temperature and composition use the redox material gate. fO2 uses the
-    shared ladder, including the valence-ratio ambient-air rung. This path
-    does not call an equilibrated engine cell.
+    shared ladder, including the valence-ratio ambient-air rung. A printed
+    non-air atmosphere does not keep that air rung: CO/CO2 and CO–C go
+    through the existing couple owners, and any other controlled atmosphere
+    is ``printed_atmosphere_unresolved``. Blank and printed air keep the
+    DP-010 default. This path does not call an equilibrated engine cell
+    and does not change the shared ladder.
     """
 
     from simulator.chemistry.oxide_valence_equilibrium import (
@@ -15117,6 +15203,52 @@ def _predict_non_fe_oxide_valence(
             notices=material.notices,
         )
     _fo2_log, prediction_identity, fo2_notice = oxygen_input
+    if (
+        fo2_notice is not None
+        and isinstance(fo2_notice.reason, str)
+        and "route=ambient_air_default" in fo2_notice.reason
+    ):
+        # The shared rung is unchanged. Only this valence caller rejects
+        # air when the row printed a controlled atmosphere.
+        import simulator.battery.oxygen_identity as printed_atmosphere
+
+        decision = printed_atmosphere.resolve_printed_redox_atmospheres(
+            printed_atmosphere.valence_printed_atmosphere_labels(
+                observation.point_conditions
+            )
+        )
+        if decision.kind in {"gas_couple", "graphite_co"}:
+            overridden = _fo2_bar_from_printed_redox_atmosphere(
+                decision, material.temperature
+            )
+            if overridden is None:
+                return refused(
+                    RefusalReason.UNSUPPORTED,
+                    {
+                        "reason": "printed_atmosphere_unresolved",
+                        "species": formula,
+                        "detail": (
+                            f"{decision.text}: the couple owner refused"
+                        ),
+                    },
+                    notices=material.notices,
+                )
+            po2_bar, fo2_notice = overridden
+            prediction_identity = _prediction_identity_with_fo2(
+                gated,
+                float(po2_bar),
+                preserve_existing=False,
+            )
+        elif decision.kind not in {"absent", "air"}:
+            return refused(
+                RefusalReason.UNSUPPORTED,
+                {
+                    "reason": "printed_atmosphere_unresolved",
+                    "species": formula,
+                    "detail": decision.text or "controlled atmosphere",
+                },
+                notices=material.notices,
+            )
     oxygen = prediction_identity.fO2_Pa
     if oxygen is None or not oxygen.is_value or oxygen.value is None:
         return refused(
