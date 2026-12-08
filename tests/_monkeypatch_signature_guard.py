@@ -29,7 +29,18 @@ def live_allowlisted_violations() -> frozenset[tuple[str, str]]:
     return frozenset(_LIVE_ALLOWLISTED_VIOLATIONS)
 
 
-def previous_allowlist() -> frozenset[tuple[str, str]] | None:
+def assert_allowlist_rows_were_violated(nodeid: str) -> None:
+    """Reject allowlist rows whose test no longer trips the signature guard."""
+
+    stale = {
+        entry for entry in _ALLOWLIST if entry[1] == nodeid
+    } - _LIVE_ALLOWLISTED_VIOLATIONS
+    if stale:
+        rows = ", ".join(f"{target} in {test}" for target, test in sorted(stale))
+        raise AssertionError(f"stale monkeypatch signature allowlist rows: {rows}")
+
+
+def previous_allowlist() -> frozenset[tuple[str, str]]:
     relative_path = ALLOWLIST_PATH.relative_to(REPO_ROOT).as_posix()
     parent = subprocess.run(
         ["git", "rev-parse", "--verify", "HEAD^"],
@@ -55,7 +66,7 @@ def previous_allowlist() -> frozenset[tuple[str, str]] | None:
             f"cannot inspect previous signature allowlist path: {tracked.stderr}"
         )
     if not tracked.stdout.strip():
-        return None
+        return frozenset()
     contents = subprocess.run(
         ["git", "show", f"{parent_sha}:{relative_path}"],
         cwd=REPO_ROOT,
@@ -137,6 +148,8 @@ def signature_conforms(
         and not production_has_positional_only
         and not production_has_varargs
     ):
+        # This fast path proves keyword and mixed forms. It does not prove
+        # optional positional forms for parameters accepted only through **kwargs.
         required_named = {
             parameter.name: marker
             for parameter in production_parameters
