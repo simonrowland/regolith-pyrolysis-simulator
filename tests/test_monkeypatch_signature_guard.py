@@ -147,6 +147,26 @@ def test_positional_or_keyword_parameter_names_are_slot_compatible():
         inspect.signature(production), inspect.signature(missing_positional_slot),
     )
 
+    def production_two_slots(root, mode):
+        return root, mode
+
+    def replacement_two_slots(_root, selection):
+        return _root, selection
+
+    assert signature_conforms(
+        inspect.signature(production_two_slots),
+        inspect.signature(replacement_two_slots),
+    )
+
+
+def test_positional_only_sink_accepts_production_positional_slot():
+    def production(message):
+        return message
+
+    assert signature_conforms(
+        inspect.signature(production), inspect.signature([].append),
+    )
+
 
 def test_keyword_only_parameter_names_remain_part_of_the_contract():
     def production(*, timeout=None):
