@@ -770,6 +770,8 @@ def test_richter_rows_disclose_unsourced_evaporation_coefficients(
 
 def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows) -> None:
     """A foreign row cannot consume real Richter Table 1 area endpoints."""
+    import simulator.battery.residue as residue_module
+
     _richter, _richter_experiment, markova, markova_experiment, *_ = mass_loss_rows
     richter_source = load_yaml(
         LITERATURE / "extracts" / "kems-010-richter-2007.yaml"
@@ -799,7 +801,7 @@ def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows) -> None:
         markova,
         locator=replace(markova.locator, paragraph="R-11"),
     )
-    initial, final, uncertainty, area_default = _mass_loss_area_inputs(
+    initial, final, uncertainty, area_default = residue_module._mass_loss_area_inputs(
         markova_experiment,
         foreign_observation,
         richter_source,
@@ -809,9 +811,92 @@ def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows) -> None:
     assert uncertainty is None
     # A foreign source id must not inherit Richter's printed endpoints or
     # the apparatus area default that belongs to the real Markova row.
-    assert area_default is None
     assert not math.isclose(initial, endpoint["initial_area_mm2"] * 1.0e-6)
     assert not math.isclose(final, endpoint["final_area_mm2"] * 1.0e-6)
+    assert area_default is not None
+    basis = str(area_default["basis"])
+    if area_default.get("form_basis") == "migrated_sample_form":
+        assert area_default["form"] == str(
+            markova_experiment.sample.form.state.value
+        ).casefold()
+    else:
+        assert basis == "geometry_assumed_equivalent_sphere_shape_unverified"
+    assert "richter" not in basis.casefold()
+    assert "missing exposed_area_m2" in str(area_default["original_reason"])
+
+
+def _assert_foreign_area_test_fails_under_mutation(mass_loss_rows) -> None:
+    from simulator.battery.residue import ResidueInventoryRefusal
+
+    try:
+        test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows)
+    except AssertionError:
+        return
+    except ResidueInventoryRefusal as refusal:
+        assert refusal.reason == "area_shape_not_self_similar"
+        return
+    pytest.fail("foreign-source area endpoint mutation did not break the test")
+
+
+def test_foreign_area_endpoint_test_catches_dropped_source_matches_guard(
+    mass_loss_rows, monkeypatch
+) -> None:
+    import ast
+    import inspect
+    import textwrap
+
+    import simulator.battery.residue as residue_module
+
+    original = residue_module._mass_loss_area_inputs
+    source = textwrap.dedent(inspect.getsource(original))
+    function_tree = ast.parse(source)
+    source_matches_assignments = [
+        node
+        for node in ast.walk(function_tree)
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "source_matches"
+            for target in node.targets
+        )
+    ]
+    assert len(source_matches_assignments) == 1
+    source_matches_assignments[0].value = ast.Constant(value=True)
+    ast.fix_missing_locations(function_tree)
+    namespace = dict(original.__globals__)
+    exec(
+        compile(function_tree, inspect.getsourcefile(original), "exec"),
+        namespace,
+    )
+    monkeypatch.setattr(
+        residue_module, "_mass_loss_area_inputs", namespace[original.__name__]
+    )
+
+    _assert_foreign_area_test_fails_under_mutation(mass_loss_rows)
+
+
+def test_foreign_area_endpoint_test_catches_richter_observation_id_prefix(
+    mass_loss_rows, monkeypatch
+) -> None:
+    import simulator.battery.residue as residue_module
+
+    original = residue_module._mass_loss_area_inputs
+
+    def force_richter_prefix(experiment, observation, source, *, sample_mass_kg):
+        mutated_observation = replace(
+            observation,
+            observation_id=f"{source['source_id']}::{observation.observation_id}",
+        )
+        return original(
+            experiment,
+            mutated_observation,
+            source,
+            sample_mass_kg=sample_mass_kg,
+        )
+
+    monkeypatch.setattr(
+        residue_module, "_mass_loss_area_inputs", force_richter_prefix
+    )
+    _assert_foreign_area_test_fails_under_mutation(mass_loss_rows)
 
 
 def test_richter_r14_mass_loss_uses_source_declared_initial_glass_not_final_residue(
