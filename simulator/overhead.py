@@ -3111,6 +3111,9 @@ class OverheadGasModel:
         conductance_at_total_pressure: Callable[[float], Mapping[str, Any]] | None,
         carrier_gas: str | None = None,
         cover_oxygen_Pa: float = 0.0,
+        _carrier_flow_transform: Callable[
+            [Mapping[str, float]], Mapping[str, float]
+        ] | None = None,
     ) -> dict[str, Any]:
         """Close the surface balance by three nested monotone levels.
 
@@ -3206,6 +3209,7 @@ class OverheadGasModel:
                 carrier_flow=carrier_flow,
                 carrier_gas=carrier_gas,
                 iteration_count=iteration_count,
+                flow_transform=_carrier_flow_transform,
             )
         if conductance_at_total_pressure is None:
             raise OverheadConfigurationError(
@@ -4113,10 +4117,13 @@ class OverheadGasModel:
         oxygen_partial_Pa: float,
         area_m2: float,
         reference_film_pressure_Pa: float,
+        flow_transform: Callable[
+            [Mapping[str, float]], Mapping[str, float]
+        ] | None = None,
     ) -> tuple[
         dict[str, float], float, dict[str, dict[str, float | None]]
     ]:
-        flows: dict[str, float] = {}
+        raw_flows: dict[str, float] = {}
         terms: dict[str, dict[str, float | None]] = {}
         for record in records:
             species = str(record['species'])
@@ -4172,7 +4179,7 @@ class OverheadGasModel:
                     / (denominator_mol_s + conductance * total_pressure_Pa)
                 )
                 escape = denominator_mol_s / total_pressure_Pa
-            flows[species] = flow
+            raw_flows[species] = flow
             terms[species] = self._surface_balance_term(
                 conductance_mol_s_Pa=conductance,
                 escape_mol_s_Pa=escape,
@@ -4183,6 +4190,19 @@ class OverheadGasModel:
                 oxygen_partial_Pa=float(oxygen_partial_Pa),
                 flow_mol_s=flow,
             )
+        flows = (
+            {
+                str(species): max(0.0, float(flow))
+                for species, flow in flow_transform(raw_flows).items()
+            }
+            if flow_transform is not None
+            else raw_flows
+        )
+        if flow_transform is not None:
+            # The law terms retain the raw HKL result. Denominator and O2
+            # closure use the finite-inventory average, so publish both.
+            for species, term in terms.items():
+                term['q_after_inventory_mol_s'] = flows.get(species, 0.0)
         oxygen_flow = max(
             0.0,
             sum(
@@ -4202,6 +4222,9 @@ class OverheadGasModel:
         area_m2: float,
         reference_film_pressure_Pa: float,
         iteration_count: list[int],
+        flow_transform: Callable[
+            [Mapping[str, float]], Mapping[str, float]
+        ] | None = None,
     ) -> dict[str, Any]:
         def _flows(
             denominator_mol_s: float,
@@ -4215,6 +4238,7 @@ class OverheadGasModel:
                 oxygen_partial_Pa=oxygen_partial_Pa,
                 area_m2=area_m2,
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
+                flow_transform=flow_transform,
             )
 
         high_flow = carrier_flow
@@ -4289,6 +4313,9 @@ class OverheadGasModel:
         carrier_flow: float,
         carrier_gas: str | None,
         iteration_count: list[int],
+        flow_transform: Callable[
+            [Mapping[str, float]], Mapping[str, float]
+        ] | None = None,
     ) -> dict[str, Any]:
         oxygen_depends_on_partial = any(
             float(record['p_o2_exponent']) != 0.0 for record in records
@@ -4350,6 +4377,7 @@ class OverheadGasModel:
                 area_m2=area_m2,
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
                 iteration_count=iteration_count,
+                flow_transform=flow_transform,
             )
             return _assemble(solved)
         holder: dict[str, Any] = {}
@@ -4363,6 +4391,7 @@ class OverheadGasModel:
                 area_m2=area_m2,
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
                 iteration_count=iteration_count,
+                flow_transform=flow_transform,
             )
             holder['solved'] = solved
             denominator = float(solved['denominator_mol_s'])

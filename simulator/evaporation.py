@@ -2195,23 +2195,81 @@ class EvaporationMixin:
                 )
             )
 
-        def _frozen_depleted_flux(raw_rates: Mapping[str, float]) -> EvaporationFlux:
+        depletion_trial: dict[str, Any] = {}
+        depletion_notices: list[dict[str, Any]] = []
+
+        def _inventory_coupled_carrier_flow(
+            raw_flows_mol_s: Mapping[str, float],
+        ) -> Mapping[str, float]:
+            raw_rates_kg_hr = {
+                str(record['species']): (
+                    max(
+                        0.0,
+                        float(raw_flows_mol_s.get(record['species'], 0.0)),
+                    )
+                    * float(record['molar_mass_kg_mol'])
+                    * 3600.0
+                )
+                for record in species_records
+            }
             supply_out: dict[str, float] = {}
-            actual_rates = (
-                {
+            notices: list[dict[str, Any]] = []
+            actual_rates = self._analytic_evaporation_depletion_rates(
+                raw_rates_kg_hr,
+                dt_hr=1.0,
+                phase_scalar=phase_scalar,
+                cleaned_melt_kg=cleaned_melt_kg,
+                available_o2_kg=available_o2_kg,
+                supply_out=supply_out,
+                inventory_notices_out=notices,
+            )
+            depletion_trial.clear()
+            depletion_trial.update(supply_out=supply_out, notices=notices)
+            # The hour's finite-stock transform is part of both nested
+            # residuals: only the integrated parent draw and its matching
+            # O2 coproduct can define the denominator and surface pO2.
+            # q [mol/s] * M [kg/mol] * 3600 [s/h] gives raw kg/h;
+            # the helper returns the interval-mean inventory rate in kg/h,
+            # which is divided by the same M*3600 to return mol/s.
+            return {
+                str(record['species']): (
+                    float(actual_rates.get(str(record['species']), 0.0))
+                    / (float(record['molar_mass_kg_mol']) * 3600.0)
+                )
+                for record in species_records
+            }
+
+        def _frozen_depleted_flux(
+            raw_rates: Mapping[str, float],
+            *,
+            rates_already_depleted: bool = False,
+        ) -> EvaporationFlux:
+            nonlocal depletion_notices
+            supply_out: dict[str, float] = {}
+            if rates_already_depleted:
+                actual_rates = {
                     str(species): max(0.0, float(rate))
                     for species, rate in raw_rates.items()
                 }
-                if depletion_overridden
-                else self._analytic_evaporation_depletion_rates(
+                supply_out = dict(depletion_trial.get('supply_out') or {})
+                depletion_notices = list(depletion_trial.get('notices') or [])
+            elif depletion_overridden:
+                actual_rates = {
+                    str(species): max(0.0, float(rate))
+                    for species, rate in raw_rates.items()
+                }
+                depletion_notices = []
+            else:
+                depletion_notices = []
+                actual_rates = self._analytic_evaporation_depletion_rates(
                     raw_rates,
                     dt_hr=1.0,
                     phase_scalar=phase_scalar,
                     cleaned_melt_kg=cleaned_melt_kg,
                     available_o2_kg=available_o2_kg,
                     supply_out=supply_out,
+                    inventory_notices_out=depletion_notices,
                 )
-            )
             depleted = EvaporationFlux(species_kg_hr=actual_rates)
             depleted.update_totals()
             # route() reads this map before the commit-time publish. The
@@ -2232,6 +2290,28 @@ class EvaporationMixin:
                         debit_kg_hr=actual_rates,
                     )
             return depleted
+
+        def _stamp_inventory_depletion_notice() -> None:
+            if not depletion_notices:
+                return
+            diagnostic = dict(
+                getattr(self, '_surface_backpressure_diagnostic', None) or {}
+            )
+            flags = list(dict.fromkeys(
+                str(flag) for flag in list(diagnostic.get('flags') or [])
+                if isinstance(flag, str)
+            ))
+            if 'surface_inventory_depletion_limited' not in flags:
+                flags.append('surface_inventory_depletion_limited')
+            diagnostic['flags'] = flags
+            # This is raised when the raw one-hour draw reaches the frozen
+            # inventory. The exponential mean-flow integration then commits
+            # the finite stock over the same interval, rather than clipping
+            # an unconstrained rate after the gas balance has closed.
+            diagnostic['surface_inventory_depletion_limited'] = [
+                dict(row) for row in depletion_notices
+            ]
+            self._surface_backpressure_diagnostic = diagnostic
 
         def _series_refusal(detail: str) -> EvaporationFluxRefusal:
             return EvaporationFluxRefusal(
@@ -2410,6 +2490,11 @@ class EvaporationMixin:
                 carrier_gas=(
                     initial_state.get('carrier_gas') or carrier_gas
                 ),
+                _carrier_flow_transform=(
+                    _inventory_coupled_carrier_flow
+                    if carrier_flow > 0.0 and not depletion_overridden
+                    else None
+                ),
             )
         except OverheadConfigurationError as exc:
             text = str(exc)
@@ -2433,6 +2518,9 @@ class EvaporationMixin:
                 },
             ) from exc
 
+        rates_already_depleted = (
+            carrier_flow > 0.0 and not depletion_overridden
+        )
         raw_rates = {
             str(record['species']): (
                 float(solved['flows_mol_s'].get(record['species'], 0.0) or 0.0)
@@ -2441,7 +2529,10 @@ class EvaporationMixin:
             )
             for record in species_records
         }
-        flux = _frozen_depleted_flux(raw_rates)
+        flux = _frozen_depleted_flux(
+            raw_rates,
+            rates_already_depleted=rates_already_depleted,
+        )
         floor_kg_hr = _vapour_debit_floor_kg_hr()
         flux.alpha_authority_status_by_species = {
             species: status
@@ -2580,6 +2671,7 @@ class EvaporationMixin:
                 self._surface_backpressure_partials_Pa,
                 species_records,
             )
+            _stamp_inventory_depletion_notice()
             return flux
 
         full_partials = self.overhead_model.surface_balance_full_partials(
@@ -2809,6 +2901,7 @@ class EvaporationMixin:
             self._surface_backpressure_diagnostic['closed_form_terms'] = (
                 closed_terms
             )
+        _stamp_inventory_depletion_notice()
         return flux
 
     def _langmuir_headspace_partials_Pa(
@@ -7000,6 +7093,7 @@ class EvaporationMixin:
         cleaned_melt_kg: Mapping[str, float],
         available_o2_kg: float,
         supply_out: dict[str, float] | None = None,
+        inventory_notices_out: list[dict[str, Any]] | None = None,
     ) -> dict[str, float]:
         """Pure frozen-inventory transform from raw HK rates to actual rates.
 
@@ -7027,6 +7121,11 @@ class EvaporationMixin:
         post-depletion rate, including a positive rate at or below the
         debit floor and a zero where parent or oxygen inventory is gone.
         It does not change the debit map this function returns.
+
+        ``inventory_notices_out`` receives a typed row when the raw requested
+        draw over ``dt_hr`` reaches the available parent or oxygen stock.
+        This marks finite-stock integration in the surface diagnostic; it is
+        not a second clip or a changed mass-balance tolerance.
         """
 
         def _note(species: object, rate: float) -> None:
@@ -7088,6 +7187,23 @@ class EvaporationMixin:
             # the product to clear 1e-12 kg; a smaller positive product
             # is the supply and is not a debit.
             if available_parent_kg <= 0.0 or total_parent_draw_kg_hr <= 0.0:
+                requested_parent_kg = total_parent_draw_kg_hr * dt_hr
+                if (
+                    inventory_notices_out is not None
+                    and requested_parent_kg > 0.0
+                    and requested_parent_kg >= available_parent_kg
+                ):
+                    inventory_notices_out.append({
+                        'limiter': 'parent_oxide',
+                        'parent_oxide': parent_oxide,
+                        'species': list(sorted(
+                            entry['species'] for entry in entries
+                        )),
+                        'requested_kg': requested_parent_kg,
+                        'available_kg': available_parent_kg,
+                        'committed_kg': 0.0,
+                        'interval_hr': dt_hr,
+                    })
                 for entry in entries:
                     _note(entry['species'], 0.0)
                 continue
@@ -7100,6 +7216,22 @@ class EvaporationMixin:
             depletion_fraction = max(
                 0.0, min(max_fraction, depletion_fraction))
             parent_draw_kg = available_parent_kg * depletion_fraction
+            requested_parent_kg = total_parent_draw_kg_hr * dt_hr
+            if (
+                inventory_notices_out is not None
+                and requested_parent_kg >= available_parent_kg
+            ):
+                inventory_notices_out.append({
+                    'limiter': 'parent_oxide',
+                    'parent_oxide': parent_oxide,
+                    'species': list(sorted(
+                        entry['species'] for entry in entries
+                    )),
+                    'requested_kg': requested_parent_kg,
+                    'available_kg': available_parent_kg,
+                    'committed_kg': parent_draw_kg,
+                    'interval_hr': dt_hr,
+                })
             for entry in entries:
                 share = entry['parent_draw_kg_hr'] / total_parent_draw_kg_hr
                 product_kg = (
@@ -7130,6 +7262,17 @@ class EvaporationMixin:
             return effective_rates
 
         if available_o2_kg <= 1e-12:
+            if inventory_notices_out is not None:
+                inventory_notices_out.append({
+                    'limiter': 'oxygen',
+                    'species': list(sorted(
+                        species for species, _draw in o2_draws
+                    )),
+                    'requested_kg': total_o2_draw_kg_hr * dt_hr,
+                    'available_kg': float(available_o2_kg),
+                    'committed_kg': 0.0,
+                    'interval_hr': dt_hr,
+                })
             for species, _draw in o2_draws:
                 effective_rates.pop(species, None)
                 _note(species, 0.0)
@@ -7140,6 +7283,21 @@ class EvaporationMixin:
         depletion_fraction = -math.expm1(-k_hr * dt_hr)
         depletion_fraction = max(0.0, min(max_fraction, depletion_fraction))
         allowed_o2_draw_kg = float(available_o2_kg) * depletion_fraction
+        requested_o2_kg = total_o2_draw_kg_hr * dt_hr
+        if (
+            inventory_notices_out is not None
+            and requested_o2_kg >= available_o2_kg
+        ):
+            inventory_notices_out.append({
+                'limiter': 'oxygen',
+                'species': list(sorted(
+                    species for species, _draw in o2_draws
+                )),
+                'requested_kg': requested_o2_kg,
+                'available_kg': float(available_o2_kg),
+                'committed_kg': allowed_o2_draw_kg,
+                'interval_hr': dt_hr,
+            })
         by_species_draw = dict(o2_draws)
         for species, required_o2_kg_hr in o2_draws:
             if required_o2_kg_hr <= 1e-12:
