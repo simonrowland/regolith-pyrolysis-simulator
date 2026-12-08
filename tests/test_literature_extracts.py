@@ -5867,9 +5867,9 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
         "[CaTiO3]",
     ),
 )
-# b280 has 124 existing mount-dependent pins; adding the seven named reservoir
-# pins above gives 131 on the rebased tree.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 131
+# Exact census: b280's 124 mount-dependent pins, seven named reservoir pins,
+# and four source-attested Richter table cells total 135 without a corpus mount.
+_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 135
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6081,7 +6081,7 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     ambiguous_ids = unmounted["ambiguous_observation_id"]
     missing_ids = unmounted["missing_observation_id"]
     non_finite = unmounted["non_finite_evidence"]
-    assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_CEILING
+    assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_COUNT
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)
     assert mount_dependent_pins <= source_blind_pins
