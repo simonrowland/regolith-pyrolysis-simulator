@@ -580,11 +580,11 @@ def test_live_fallback_reopens_cap_zero_proof_after_film_evacuates(monkeypatch):
     assert flux.species_kg_hr["Fe"] > 0.0
 
 
-def test_invalid_cap_zero_without_pressure_blocks_resolved_peer():
+def test_invalid_cap_zero_without_pressure_reopens_callable_carrier():
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
-    equilibrium = copy.deepcopy(sim._get_equilibrium())
+    sim._get_equilibrium()
     _install_b1318_cap_zero_input(sim, ("Fe", "SiO"))
     sim._last_vapor_pressure_diagnostic[
         "vapor_pressure_numerator_provenance"
@@ -592,13 +592,11 @@ def test_invalid_cap_zero_without_pressure_blocks_resolved_peer():
     sim._last_vapor_pressure_diagnostic[
         "vapor_pressure_numerator_provenance"
     ].pop("SiO", None)
+    sim.vapor_pressures["metals"]["Fe"]["gas_transport_model"] = (
+        "hkl_kinetic_upper_bound_no_chapman_enskog"
+    )
     overhead_partials = {"Fe": 2000.0, "SiO": 50000.0}
     peer_pressure = 100000.0
-    base_controls, _ = sim._evaporation_flux_control_inputs(
-        equilibrium,
-        overhead_partials_Pa=overhead_partials,
-        vapour_batch_flux_pressures_Pa={"SiO": peer_pressure},
-    )
     overlay = {
         "selected_runtime_pa_by_species": {"SiO": peer_pressure},
         "batch_channel_states": {
@@ -616,40 +614,177 @@ def test_invalid_cap_zero_without_pressure_blocks_resolved_peer():
         },
         "notices": [],
     }
+    surface = SimpleNamespace(
+        applied=False,
+        surface_pO2_bar=None,
+        refused_species={},
+        refusal_codes_by_species={},
+    )
+    dispatches = []
+    dispatch_current = sim._dispatch_vapor_pressure_kernel_at_current_state
 
-    controls = EvaporationMixin._evaporation_provider_controls_for_state(
-        sim,
-        base_controls,
-        overhead_partials_Pa=overhead_partials,
-        overhead_pressure_pa=None,
-        flux_pressures={"SiO": peer_pressure},
-        flux_overlay=overlay,
-        surface_oxygen_bound=False,
-        vapor_pressure_diagnostic=sim._last_vapor_pressure_diagnostic,
+    def capture_dispatch(**kwargs):
+        dispatches.append(dict(kwargs))
+        return dispatch_current(**kwargs)
+
+    sim._dispatch_vapor_pressure_kernel_at_current_state = capture_dispatch
+
+    pressures, _closure_failures, outcome = (
+        EvaporationMixin._classify_langmuir_trial_channels(
+            sim,
+            overlay,
+            surface,
+            final_pressures={"SiO": peer_pressure},
+            vapor_pressure_diagnostic=sim._last_vapor_pressure_diagnostic,
+            overhead_partials_Pa=overhead_partials,
+            selector_overlay=copy.deepcopy(overlay),
+            requested_species_ids={"Fe", "SiO"},
+            liquid_fraction=1.0,
+            temperature_K=1873.15,
+        )
     )
 
-    assert controls["vapour_batch_flux_pressures_Pa"] == {
-        "SiO": peer_pressure
+    assert dispatches == [{"include_diagnostic_shadows": False}]
+    assert pressures["Fe"] > 0.0
+    assert pressures["SiO"] == peer_pressure
+    assert overlay["batch_channel_states"]["Fe"] == "eligible"
+    assert outcome.refusal is None
+
+
+def test_capacity_terminal_resolution_rejects_zero_proof_after_transport_change():
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    sim._get_equilibrium()
+    _install_b1318_cap_zero_input(sim, "Fe")
+    sim.setpoints.setdefault("chemistry_kernel", {})[
+        "evaporation_series_resistance"
+    ] = {"gas_resistance_enabled": True}
+    sim.vapor_pressures["metals"]["Fe"]["gas_transport_model"] = (
+        "hkl_kinetic_upper_bound_no_chapman_enskog"
+    )
+    sim._last_vapor_pressure_diagnostic[
+        "vapor_pressure_numerator_provenance"
+    ]["Fe"]["P_reference_Antoine_Pa"] = 1000.0
+    overlay = {
+        "selected_runtime_pa_by_species": {"Fe": 1000.0},
+        "batch_channel_states": {"Fe": "zero_by_physics"},
+        "net_driving_force_by_species": {
+            "Fe": {
+                "capped_equilibrium_pressure_Pa": 1000.0,
+                "headspace_partial_pressure_Pa": 1500.0,
+                "bulk_backpressure_Pa": 1500.0,
+                "driving_force_Pa": -500.0,
+                "driving_force_sign": "non_positive",
+            },
+        },
+        "notices": [],
     }
-    provider_overlay = controls["vapour_batch_flux_overlay"]
-    assert provider_overlay["batch_channel_states"]["Fe"] == "zero_by_physics"
-    assert "Fe" not in provider_overlay.get(
-        "net_driving_force_by_species", {}
-    )
+
     outcome = EvaporationMixin._vapour_batch_resolution_outcome(
         sim,
         {},
-        provider_overlay,
-        flux_pressures=controls["vapour_batch_flux_pressures_Pa"],
+        overlay,
+        flux_pressures={},
+        provider_diagnostic={"status": "ok"},
+        provider_status="ok",
+        resolved_provider_species=(),
+        include_unresolved_notices=True,
+        requested_species_ids={"Fe"},
+        liquid_fraction=1.0,
+        capacity_solve=True,
+        headspace_partials_Pa={"Fe": 1500.0},
+    )
+
+    assert outcome.resolved_zero_species == frozenset()
+    assert isinstance(outcome.refusal, EvaporationFluxRefusal)
+    assert outcome.refusal.reason == "vapour_batch_no_debiting_pressure_outcome"
+
+
+def test_invalid_cap_zero_with_uncallable_pressure_provider_is_species_local_refusal(
+    monkeypatch,
+):
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    sim._get_equilibrium()
+    _install_b1318_cap_zero_input(sim, ("Fe", "SiO"))
+    sim._last_vapor_pressure_diagnostic[
+        "vapor_pressure_numerator_provenance"
+    ]["Fe"]["P_reference_Antoine_Pa"] = 1000.0
+    sim._last_vapor_pressure_diagnostic[
+        "vapor_pressure_numerator_provenance"
+    ].pop("SiO", None)
+    overhead_partials = {"Fe": 2000.0, "SiO": 50000.0}
+    peer_pressure = 100000.0
+    overlay = {
+        "selected_runtime_pa_by_species": {"SiO": peer_pressure},
+        "batch_channel_states": {
+            "Fe": "zero_by_physics",
+            "SiO": "eligible",
+        },
+        "net_driving_force_by_species": {
+            "Fe": {
+                "capped_equilibrium_pressure_Pa": 1000.0,
+                "headspace_partial_pressure_Pa": 1500.0,
+                "bulk_backpressure_Pa": 1500.0,
+                "driving_force_Pa": -500.0,
+                "driving_force_sign": "non_positive",
+            },
+        },
+        "notices": [],
+    }
+    surface = SimpleNamespace(
+        applied=False,
+        surface_pO2_bar=None,
+        refused_species={},
+        refusal_codes_by_species={},
+    )
+    monkeypatch.setattr(
+        sim,
+        "_dispatch_vapor_pressure_kernel_at_current_state",
+        None,
+    )
+
+    pressures, _closure_failures, outcome = (
+        EvaporationMixin._classify_langmuir_trial_channels(
+            sim,
+            overlay,
+            surface,
+            final_pressures={"SiO": peer_pressure},
+            vapor_pressure_diagnostic=sim._last_vapor_pressure_diagnostic,
+            overhead_partials_Pa=overhead_partials,
+            selector_overlay=copy.deepcopy(overlay),
+            requested_species_ids={"Fe", "SiO"},
+            liquid_fraction=1.0,
+            temperature_K=1873.15,
+        )
+    )
+    assert pressures == {"SiO": peer_pressure}
+    assert overlay["batch_channel_states"]["Fe"] == "refusal"
+    assert overlay["batch_channel_refusal_codes"]["Fe"] == (
+        "vapor_pressure_provider_unavailable"
+    )
+    assert any(
+        notice.get("species") == "Fe"
+        and notice.get("reason") == "vapor_pressure_provider_unavailable"
+        for notice in overlay["notices"]
+    )
+    resolved = EvaporationMixin._vapour_batch_resolution_outcome(
+        sim,
+        {},
+        overlay,
+        flux_pressures=pressures,
         provider_diagnostic={"status": "ok"},
         provider_status="ok",
         resolved_provider_species={"SiO"},
         include_unresolved_notices=True,
         requested_species_ids={"Fe", "SiO"},
         liquid_fraction=1.0,
-        headspace_partials_Pa=controls["overhead_partials_Pa"],
+        headspace_partials_Pa=overhead_partials,
     )
-    assert isinstance(outcome.refusal, EvaporationFluxRefusal)
+    assert resolved.resolved_species == frozenset({"SiO"})
+    assert resolved.refusal is None
 
 
 @pytest.mark.parametrize(

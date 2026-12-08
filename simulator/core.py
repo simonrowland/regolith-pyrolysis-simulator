@@ -11296,6 +11296,93 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             ),
         }
 
+    def _dispatch_vapor_pressure_kernel_at_current_state(
+        self,
+        result=None,
+        *,
+        include_diagnostic_shadows: bool = True,
+        observation_pO2_bar: float | None = None,
+    ):
+        """Dispatch the authoritative vapor provider with the current melt controls."""
+        T_C = float(self.melt.temperature_C)
+        pO2_bar = (
+            self._vapor_pressure_dispatch_pO2_bar()
+            if observation_pO2_bar is None else observation_pO2_bar
+        )
+        reservoir = getattr(self.melt, 'oxygen_reservoir', None)
+        intrinsic_fO2_log = getattr(
+            reservoir,
+            'melt_intrinsic_fO2_log',
+            None,
+        )
+        if intrinsic_fO2_log is None:
+            intrinsic_fO2_log = getattr(self.melt, 'melt_fO2_log', None)
+        if intrinsic_fO2_log is None:
+            current_fO2 = getattr(self, '_current_melt_redox_fO2_log', None)
+            if callable(current_fO2):
+                intrinsic_fO2_log = current_fO2()
+            else:
+                intrinsic_fO2_log = getattr(
+                    result,
+                    'fO2_log',
+                    getattr(self.melt, 'fO2_log', -9.0),
+                )
+        intrinsic_fO2_log = float(intrinsic_fO2_log)
+        vacuum_floor = (
+            float(self._oxygen_numerical_floor_bar())
+            if callable(getattr(self, '_oxygen_numerical_floor_bar', None))
+            else DEFAULT_VACUUM_FLOOR_BAR
+        )
+        ambient_pressure_bar = (
+            float(getattr(self.melt, 'ambient_pressure_mbar', 0.0) or 0.0)
+            / 1000.0
+        )
+        campaign = getattr(self.melt, 'campaign', None)
+        campaign_name = str(getattr(campaign, 'name', '') or '')
+        process_phase = (
+            'stage0' if campaign_name in {'C0', 'C0B'} else 'hot_train'
+        )
+        high_t_control_inputs: dict[str, Any] = {}
+        from engines.builtin.vapor_pressure import openimcc_binding_selected_by_inputs
+
+        if openimcc_binding_selected_by_inputs(
+            temperature_K=T_C + 273.15, controls={},
+            quantity_class="activity",
+        ):
+            high_t_control_inputs = {
+                'high_t_melt_activity': getattr(
+                    self, '_high_t_melt_activity', 'openimcc'
+                ),
+            }
+        dispatch_kwargs = {
+            'control_inputs': {
+                'pO2_bar': pO2_bar,
+                **({'pO2_admission': 'observation'}
+                   if observation_pO2_bar is not None else {}),
+                'intrinsic_fO2_log': intrinsic_fO2_log,
+                'vacuum_floor_bar': vacuum_floor,
+                'body': getattr(self.melt, 'body', ''),
+                'process_phase': process_phase,
+                'ambient_pressure_bar': (
+                    ambient_pressure_bar if ambient_pressure_bar > 0.0 else None
+                ),
+                'liquid_feo_domain': self.liquid_feo_domain_at(T_C + 273.15),
+                **high_t_control_inputs,
+            },
+            'fO2_log': intrinsic_fO2_log,
+        }
+        if not include_diagnostic_shadows:
+            # Keep the default dispatch signature for substituted dispatchers;
+            # only shadow-suppressing callers need a dispatcher that accepts it.
+            dispatch_kwargs['include_diagnostic_shadows'] = False
+        return (
+            self._dispatch_only(
+                ChemistryIntent.VAPOR_PRESSURE,
+                **dispatch_kwargs,
+            ),
+            pO2_bar,
+        )
+
     def _refresh_vapor_pressures_from_kernel(
         self,
         result,
@@ -11438,84 +11525,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 self._last_vapor_pressure_diagnostic = diagnostic
                 return
         # F-B1: VAPOR_PRESSURE is read-only -- no commit_batch follows.
-        # The dispatch-only helper still routes melt-derived T/P through
-        # the same single path the rest of the simulator uses.
-        # A reproduction cell binds measured transport oxygen. Simulated
-        # headspace controls still use their environment and quantization owner.
-        pO2_bar = (
-            self._vapor_pressure_dispatch_pO2_bar()
-            if observation_pO2_bar is None else observation_pO2_bar
-        )
-        consumed_transport_pO2_bar = pO2_bar
-        reservoir = getattr(self.melt, 'oxygen_reservoir', None)
-        intrinsic_fO2_log = getattr(
-            reservoir,
-            'melt_intrinsic_fO2_log',
-            None,
-        )
-        if intrinsic_fO2_log is None:
-            intrinsic_fO2_log = getattr(self.melt, 'melt_fO2_log', None)
-        if intrinsic_fO2_log is None:
-            current_fO2 = getattr(self, '_current_melt_redox_fO2_log', None)
-            if callable(current_fO2):
-                intrinsic_fO2_log = current_fO2()
-            else:
-                intrinsic_fO2_log = getattr(
-                    result,
-                    'fO2_log',
-                    getattr(self.melt, 'fO2_log', -9.0),
-                )
-        intrinsic_fO2_log = float(intrinsic_fO2_log)
-        vacuum_floor = (
-            float(self._oxygen_numerical_floor_bar())
-            if callable(getattr(self, '_oxygen_numerical_floor_bar', None))
-            else DEFAULT_VACUUM_FLOOR_BAR
-        )
-        ambient_pressure_bar = (
-            float(getattr(self.melt, 'ambient_pressure_mbar', 0.0) or 0.0)
-            / 1000.0
-        )
-        campaign = getattr(self.melt, 'campaign', None)
-        campaign_name = str(getattr(campaign, 'name', '') or '')
-        process_phase = (
-            'stage0' if campaign_name in {'C0', 'C0B'} else 'hot_train'
-        )
-        high_t_control_inputs: dict[str, Any] = {}
-        from engines.builtin.vapor_pressure import openimcc_binding_selected_by_inputs
-
-        if openimcc_binding_selected_by_inputs(
-            temperature_K=T_C + 273.15, controls={},
-            quantity_class="activity",
-        ):
-            high_t_control_inputs = {
-                'high_t_melt_activity': getattr(
-                    self, '_high_t_melt_activity', 'openimcc'
-                ),
-            }
-        dispatch_kwargs = {
-            'control_inputs': {
-                'pO2_bar': pO2_bar,
-                **({'pO2_admission': 'observation'}
-                   if observation_pO2_bar is not None else {}),
-                'intrinsic_fO2_log': intrinsic_fO2_log,
-                'vacuum_floor_bar': vacuum_floor,
-                'body': getattr(self.melt, 'body', ''),
-                'process_phase': process_phase,
-                'ambient_pressure_bar': (
-                    ambient_pressure_bar if ambient_pressure_bar > 0.0 else None
-                ),
-                'liquid_feo_domain': self.liquid_feo_domain_at(T_C + 273.15),
-                **high_t_control_inputs,
-            },
-            'fO2_log': intrinsic_fO2_log,
-        }
-        if not include_diagnostic_shadows:
-            # Keep the default dispatch signature for substituted dispatchers;
-            # only shadow-suppressing callers need a dispatcher that accepts it.
-            dispatch_kwargs['include_diagnostic_shadows'] = False
-        kernel_result = self._dispatch_only(
-            ChemistryIntent.VAPOR_PRESSURE,
-            **dispatch_kwargs,
+        # The shared dispatch uses the same current melt controls for initial
+        # publication and a later carrier-local re-evaluation.
+        kernel_result, consumed_transport_pO2_bar = (
+            self._dispatch_vapor_pressure_kernel_at_current_state(
+                result,
+                include_diagnostic_shadows=include_diagnostic_shadows,
+                observation_pO2_bar=observation_pO2_bar,
+            )
         )
         diagnostic = dict(kernel_result.diagnostic or {})
 
