@@ -127,10 +127,8 @@ def signature_conforms(
         call_kwargs = {
             item.name: marker
             for item in production_parameters
-            if item.kind
-            in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+            if item.kind is inspect.Parameter.KEYWORD_ONLY
             and item.default is inspect.Parameter.empty
-            and item not in positional_parameters[: index + 1]
         }
         if not _both_bind(production, replacement, call_args, call_kwargs):
             return False
