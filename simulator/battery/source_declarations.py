@@ -268,6 +268,10 @@ SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
             True,
             "NIST-JANAF observation locators name the NASA CEA comparison table",
         ),
+        "janaf_phase_table_id": SourceRule(
+            True,
+            "NIST-JANAF observation locators bind the source phase table",
+        ),
         "reaction_decimal_subscripts": SourceRule(
             True,
             "JANAF decimal subscripts are not dotted hydrate notation",

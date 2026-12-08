@@ -267,6 +267,7 @@ from simulator.battery.records import (
     SourceFiles,
     SourceMethodUncertainty,
     Species,
+    StatedDefault,
     State,
     SweepGas,
     SweepGasComponent,
@@ -3673,6 +3674,17 @@ def _notice_from_plain(payload: object) -> Notice:
     assert _is_mapping(payload)
     affected = tuple(Quantity(str(q)) for q in (payload.get("affected_quantities") or ()))
     dropped = payload.get("dropped")
+    stated_default_payload = payload.get("stated_default")
+    stated_default = (
+        StatedDefault(
+            axis=str(stated_default_payload.get("axis") or ""),
+            assumed_value=str(stated_default_payload.get("assumed_value") or ""),
+            original_reason=str(stated_default_payload.get("original_reason") or ""),
+            basis=str(stated_default_payload.get("basis") or ""),
+        )
+        if _is_mapping(stated_default_payload)
+        else None
+    )
     return Notice(
         kind=NoticeKind(str(payload["kind"])),
         affected_quantities=affected,
@@ -3690,6 +3702,7 @@ def _notice_from_plain(payload: object) -> Notice:
         if payload.get("authority") is None
         else Authority(str(payload["authority"])),
         certification=payload.get("certification"),
+        stated_default=stated_default,
     )
 
 

@@ -131,6 +131,7 @@ from simulator.battery.identity import (
     quantity_token,
     _STANDARD_PRESSURE_AMBIGUITY_RELATION,
 )
+from simulator.battery.phase_resolution import identity_with_phase_decision
 from simulator.battery.source_oxygen import (
     CO_MEASURED_CONSISTENCY_ORIGIN,
     SourceOxygenCondition,
@@ -649,6 +650,7 @@ FLAGGED_STRATUM_APPROXIMATE_PRESSURE = "approximate-pressure"
 FLAGGED_STRATUM_REACTIVE_CELL_NOT_MODELLED = "reactive-cell-not-modelled"
 FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED = "liquidus-position-contested"
 FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE = "stated-default-condensed-phase"
+FLAGGED_STRATUM_STATED_DEFAULT = "stated-default"
 FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND = "out_of_certified_band"
 FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN = "out_of_gamma_domain"
 FLAGGED_STRATUM_QUENCH_ALTERED = "quench_altered"
@@ -893,6 +895,7 @@ _STATIC_REFUSAL_DETAILS = frozenset(
         "engine_missing_observable",
         "pure-phase-is-crystal-only",
         "pure-phase-symbol-unmapped",
+        "phase_unknown",
         "outside_supported_species",
         "not_a_vapour_quantity",
         "non_alkali_kinetic",
@@ -2728,6 +2731,8 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED)
     if NoticeKind.STATED_DEFAULT_CONDENSED_PHASE.value in kinds:
         strata.append(FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE)
+    if NoticeKind.STATED_DEFAULT.value in kinds:
+        strata.append(FLAGGED_STRATUM_STATED_DEFAULT)
     if NoticeKind.OUT_OF_CERTIFIED_BAND.value in kinds:
         strata.append(FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND)
     if NoticeKind.OUT_OF_GAMMA_DOMAIN.value in kinds:
@@ -10420,6 +10425,10 @@ def _comparison_identity(
             for notice in prediction.notices
         )
     )
+    phase_decision_identity = identity_with_phase_decision(
+        identity, prediction.identity, prediction.notices
+    )
+    phase_decision_applied = phase_decision_identity is not identity
     comparison_activity = (
         quantity_token(identity) in MELT_ACTIVITY_QUANTITIES
         and comparison_method_cell_constant_cancels(reference.provenance)
@@ -10436,9 +10445,14 @@ def _comparison_identity(
         and knudsen_total_pressure is None
         and melt_identity is identity
         and not fusion_polymorph_flag
+        and not phase_decision_applied
     ):
         return identity
     updates: dict[str, State] = {}
+    if phase_decision_applied and phase_decision_identity is not None:
+        # _resolve_symbol owns the phase choice; the candidate carries the
+        # typed State and the source comparison uses that same phase.
+        updates["species"] = phase_decision_identity.species
     if melt_identity is not identity:
         updates["species"] = melt_identity.species
     if redox and isinstance(prediction.identity, Identity):
@@ -18657,6 +18671,9 @@ def candidate_observation(
     prediction: EnginePrediction,
 ) -> Observation:
     identity = prediction.identity or reference.identity
+    identity = identity_with_phase_decision(
+        identity, prediction.identity, prediction.notices
+    )
     if prediction.value is None:
         value = Value(
             kind=ValueKind.UNAVAILABLE,
