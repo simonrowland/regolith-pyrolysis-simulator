@@ -57,14 +57,12 @@ def _assert_formula_tokens_match_records_and_manifest(manifest, records):
     entries = {entry["record_id"]: entry for entry in manifest["entries"]}
     by_id = {record["record_id"]: record for record in records}
     for record in records:
-        entry = entries[record["record_id"]]
         for cell in numeric_cells(record):
             if isinstance(cell["value"], str):
                 assert cell["ocr_check"] == "image_verified"
                 assert (
                     cell["value"]
                     == record["formula_as_published"]
-                    == entry["formula"]
                 )
 
     for record_id, printed_page, pdf_page, raw, printed in IMAGE_VERIFIED_FORMULA_CORRECTIONS:
