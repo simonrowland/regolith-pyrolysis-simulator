@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 71d8051689dde81fe5f73d2b750994157a7186d7
+      value: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
     files:
     - asset_id: pdf:kems-020-hastie-1981-nbsir
       role: pdf
@@ -936,35 +936,89 @@ experiments:
           interval_high: '101325'
           approximate: false
       locator:
-        page: 9
-        paragraph: usually operated at total pressures of 0.2 to 1.0 atm
+        page: 15
+        published_page: 9
+        pdf_page_index: 14
+        section: 6.1 The Transpiration Reactor
+        note: 'Physical PDF p. 15: “The reactor is usually operated at total pressures of 0.2 to 1.0 atm, using N₂ or Ar as
+          a carrier gas and temperatures up to about 1700 K.” Unit conversion only.'
       inference:
         relation: atm_to_Pa
         inputs:
         - P_Pa = P_atm × 101325
         - original_unit=atm
-        - as_published=usually operated at total pressures of 0.2 to 1.0 atm
-        - printed=total_pressure_atm
-        - as_printed=usually operated at total pressures of 0.2 to 1.0 atm
-        - original_interval=0.2..1 atm
         parameters:
+        - - original_low
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 15
+              published_page: 9
+              pdf_page_index: 14
+              section: 6.1 The Transpiration Reactor
+              note: 'Physical PDF p. 15: “The reactor is usually operated at total pressures of 0.2 to 1.0 atm, using N₂ or
+                Ar as a carrier gas and temperatures up to about 1700 K.” Unit conversion only.'
+        - - original_high
+          - state:
+              tag: value
+              value: '1'
+            locator:
+              page: 15
+              published_page: 9
+              pdf_page_index: 14
+              section: 6.1 The Transpiration Reactor
+              note: 'Physical PDF p. 15: “The reactor is usually operated at total pressures of 0.2 to 1.0 atm, using N₂ or
+                Ar as a carrier gas and temperatures up to about 1700 K.” Unit conversion only.'
         - - factor
           - state:
               tag: value
               value: '101325'
             locator:
-              page: 9
-              paragraph: usually operated at total pressures of 0.2 to 1.0 atm
+              page: 15
+              published_page: 9
+              pdf_page_index: 14
+              section: 6.1 The Transpiration Reactor
+              note: 'Physical PDF p. 15: “The reactor is usually operated at total pressures of 0.2 to 1.0 atm, using N₂ or
+                Ar as a carrier gas and temperatures up to about 1700 K.” Unit conversion only.'
         output_unit: Pa
         references: []
     sweep_gas:
       state:
-        tag: unknown
-        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+        tag: value
+        value:
+          flow_sccm:
+            tag: unknown
+            reason: not_reported
+          partial_pressure_Pa:
+            tag: unknown
+            reason: not_reported
+          alternatives:
+          - species: N2
+            flow_sccm:
+              tag: unknown
+              reason: not_reported
+            partial_pressure_Pa:
+              tag: unknown
+              reason: not_reported
+          - species: Ar
+            flow_sccm:
+              tag: unknown
+              reason: not_reported
+            partial_pressure_Pa:
+              tag: unknown
+              reason: not_reported
+      locator:
+        page: 15
+        published_page: 9
+        pdf_page_index: 14
+        section: 6.1 The Transpiration Reactor
+        note: 'Physical PDF p. 15: “The reactor is usually operated at total pressures of 0.2 to 1.0 atm, using N₂ or Ar as
+          a carrier gas and temperatures up to about 1700 K.” Unit conversion only.'
     regime:
       regime_class:
         tag: unknown
-        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+        reason: not_reported
     cell_internal_pressure_note:
       state:
         tag: value

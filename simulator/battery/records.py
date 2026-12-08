@@ -106,6 +106,13 @@ def _decimal_from_scalar(value: object) -> Decimal:
     if isinstance(value, int):
         return Decimal(value)
     if isinstance(value, str):
+        # Optional sign, 1–3 leading digits, then one or more exactly
+        # three-digit groups, each with one printed space separator.
+        # An optional fractional part is ungrouped and nonempty.
+        # Full matching admits "1 693", "-12 345.6", not "1 69",
+        # "1  693" or "1,693"; other strings retain Decimal's own grammar.
+        if re.fullmatch(r"[+-]?[0-9]{1,3}(?:[ \u2009\u202f\u00a0][0-9]{3})+(?:\.[0-9]+)?", value):
+            value = re.sub(r"[ \u2009\u202f\u00a0]", "", value)
         return Decimal(value)
     if isinstance(value, Fraction):
         return Decimal(value.numerator) / Decimal(value.denominator)

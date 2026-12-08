@@ -57,7 +57,15 @@ def pressure_has_only_unit_conversion(point: Located) -> bool:
     ):
         return False
     value = point.state.value
-    value = value.point if isinstance(value, Value) else value
+    if isinstance(value, Value):
+        if value.kind is ValueKind.POINT:
+            value = value.point
+        elif value.kind is ValueKind.BOUND:
+            value = value.bound_value
+        else:
+            return False
+    if value is None:
+        return False
     return value == original.state.value * factor.state.value
 
 
