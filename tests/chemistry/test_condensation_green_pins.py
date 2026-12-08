@@ -163,6 +163,12 @@ def assert_pin(name, actual, tmp_path, runner_output=None):
     # stage captures what its wall saturation pressure condenses, so
     # Stage 4 now holds Fe 74.20, SiO 255.54 and Mg 30.11 kg, and the
     # terminal falls (Fe 85.64 -> 18.04, SiO 311.51 -> 59.99 kg).
+    # t-220 runner repins change only per_hour_summary[*].mass_balance_pct:
+    # lunar_24h green->car is 1.1368683772161604e-14->0.0 for hours 1-3 and
+    # 0.0->1.1368683772161604e-14 for hours 4-24; c2a_staged is 0.0->
+    # 1.1368683772161604e-14 for all 9 hours. The balance-neutral hashes are
+    # unchanged (9291f284... and a24bfde9...), and both capture pins still
+    # match, so these are ledger-closure rounding leaves, not capture changes.
     expected = json.loads(PINS.read_text())[name]
     # Collect every species before failing: stopping at the first mismatch
     # hid stale Cr/SiO pins behind an Fe miss through two repins.
