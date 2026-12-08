@@ -1,0 +1,425 @@
+from __future__ import annotations
+
+import importlib
+import inspect
+from functools import partial
+from pathlib import Path
+import subprocess
+from types import ModuleType
+from typing import Any
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+ALLOWLIST_PATH = Path(__file__).with_name("monkeypatch_signature_allowlist.txt")
+_UNSET = object()
+_PRODUCTION_TARGETS: dict[
+    str, tuple[str | None, inspect.Signature | None, bool]
+] = {}
+_STRING_TARGET_CACHE: dict[str, tuple[object, str]] = {}
+_LIVE_ALLOWLISTED_VIOLATIONS: set[tuple[str, str]] = set()
+_ORIGINAL_MONKEYPATCH_SETATTR: dict[type, Any] = {}
+_CURRENT_NODEID: str | None = None
+
+
+def load_allowlist(path: Path = ALLOWLIST_PATH) -> frozenset[tuple[str, str]]:
+    return _parse_allowlist(path.read_text(encoding="utf-8"))
+
+
+def live_allowlisted_violations() -> frozenset[tuple[str, str]]:
+    return frozenset(_LIVE_ALLOWLISTED_VIOLATIONS)
+
+
+def previous_allowlist() -> frozenset[tuple[str, str]] | None:
+    relative_path = ALLOWLIST_PATH.relative_to(REPO_ROOT).as_posix()
+    parent = subprocess.run(
+        ["git", "rev-parse", "--verify", "HEAD^"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if parent.returncode != 0:
+        raise AssertionError(
+            f"cannot read previous commit for allowlist ratchet: {parent.stderr}"
+        )
+    parent_sha = parent.stdout.strip()
+    tracked = subprocess.run(
+        ["git", "ls-tree", "--name-only", parent_sha, "--", relative_path],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if tracked.returncode != 0:
+        raise AssertionError(
+            f"cannot inspect previous signature allowlist path: {tracked.stderr}"
+        )
+    if not tracked.stdout.strip():
+        return None
+    contents = subprocess.run(
+        ["git", "show", f"{parent_sha}:{relative_path}"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if contents.returncode != 0:
+        raise AssertionError(
+            f"cannot read previous signature allowlist: {contents.stderr}"
+        )
+    return _parse_allowlist(contents.stdout)
+
+
+def signature_conforms(
+    production: inspect.Signature,
+    replacement: inspect.Signature,
+) -> bool:
+    """Return whether replacement accepts every call shape production accepts."""
+
+    production_parameters = tuple(production.parameters.values())
+    replacement_parameters = tuple(replacement.parameters.values())
+    if any(
+        parameter.kind is inspect.Parameter.VAR_POSITIONAL
+        for parameter in production_parameters
+    ) and not any(
+        parameter.kind is inspect.Parameter.VAR_POSITIONAL
+        for parameter in replacement_parameters
+    ):
+        return False
+    if any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in production_parameters
+    ) and not any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in replacement_parameters
+    ):
+        return False
+
+    marker = object()
+    positional_parameters = tuple(
+        parameter
+        for parameter in production_parameters
+        if parameter.kind
+        in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+    )
+    required_keywords = {
+        parameter.name: marker
+        for parameter in production_parameters
+        if parameter.kind
+        in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+        and parameter.default is inspect.Parameter.empty
+    }
+    required_positionals = tuple(
+        marker
+        for parameter in production_parameters
+        if parameter.kind is inspect.Parameter.POSITIONAL_ONLY
+        and parameter.default is inspect.Parameter.empty
+    )
+    if not _both_bind(production, replacement, required_positionals, required_keywords):
+        return False
+
+    for index, parameter in enumerate(positional_parameters):
+        call_args = tuple(marker for _ in positional_parameters[: index + 1])
+        call_kwargs = {
+            item.name: marker
+            for item in production_parameters
+            if item.kind
+            in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+            and item.default is inspect.Parameter.empty
+            and item not in positional_parameters[: index + 1]
+        }
+        if not _both_bind(production, replacement, call_args, call_kwargs):
+            return False
+        if parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
+            keyword_args = required_positionals
+            keyword_kwargs = dict(required_keywords)
+            keyword_kwargs[parameter.name] = marker
+            if not _both_bind(production, replacement, keyword_args, keyword_kwargs):
+                return False
+
+    for parameter in production_parameters:
+        if parameter.kind is inspect.Parameter.KEYWORD_ONLY:
+            call_kwargs = dict(required_keywords)
+            call_kwargs[parameter.name] = marker
+            if not _both_bind(production, replacement, required_positionals, call_kwargs):
+                return False
+        elif parameter.kind is inspect.Parameter.VAR_POSITIONAL:
+            call_args = tuple(marker for _ in positional_parameters) + (marker,)
+            keyword_only_required = {
+                item.name: marker
+                for item in production_parameters
+                if item.kind is inspect.Parameter.KEYWORD_ONLY
+                and item.default is inspect.Parameter.empty
+            }
+            if not _both_bind(
+                production, replacement, call_args, keyword_only_required
+            ):
+                return False
+        elif parameter.kind is inspect.Parameter.VAR_KEYWORD:
+            for positional_only in production_parameters:
+                if positional_only.kind is not inspect.Parameter.POSITIONAL_ONLY:
+                    continue
+                call_kwargs = dict(required_keywords)
+                call_kwargs[positional_only.name] = marker
+                if not _both_bind(
+                    production, replacement, required_positionals, call_kwargs
+                ):
+                    return False
+    return True
+
+
+def _both_bind(
+    production: inspect.Signature,
+    replacement: inspect.Signature,
+    args: tuple[object, ...],
+    kwargs: dict[str, object],
+) -> bool:
+    try:
+        production.bind(*args, **kwargs)
+        replacement.bind(*args, **kwargs)
+    except TypeError:
+        return False
+    return True
+
+
+def install_signature_guard(monkeypatch: Any, nodeid: str) -> None:
+    """Wrap ``MonkeyPatch.setattr`` and reject narrowed production doubles.
+
+    Bound methods, static methods, class methods, and ``functools.partial``
+    targets are inspected using the callable form seen at the patch target.
+    Builtins and C functions are checked when ``inspect.signature`` supports
+    them; otherwise they are skipped because their accepted parameters cannot
+    be determined. Wrapping the method on the class also covers objects
+    created by ``monkeypatch.context()`` and direct ``pytest.MonkeyPatch()``
+    calls during the active test.
+    """
+
+    global _CURRENT_NODEID
+
+    monkeypatch_class = type(monkeypatch)
+    original_setattr = _ORIGINAL_MONKEYPATCH_SETATTR.get(monkeypatch_class)
+    if original_setattr is None:
+        original_setattr = monkeypatch_class.setattr
+        _ORIGINAL_MONKEYPATCH_SETATTR[monkeypatch_class] = original_setattr
+
+        def checked_setattr(
+            instance: Any,
+            target: object,
+            name: object,
+            value: object = _UNSET,
+            raising: bool = True,
+        ) -> Any:
+            replacement = name if isinstance(target, str) and value is _UNSET else value
+            active_nodeid = _CURRENT_NODEID
+            if replacement is not _UNSET and active_nodeid is not None:
+                _check_replacement(
+                    target,
+                    _UNSET if isinstance(target, str) and value is _UNSET else name,
+                    replacement,
+                    active_nodeid,
+                )
+            if value is _UNSET:
+                return original_setattr(instance, target, name, raising=raising)
+            return original_setattr(instance, target, name, value, raising=raising)
+
+        monkeypatch_class.setattr = checked_setattr
+
+    _CURRENT_NODEID = nodeid
+
+
+def _check_replacement(
+    target: object,
+    name: object,
+    replacement: object,
+    nodeid: str,
+) -> None:
+    if not callable(replacement) and not isinstance(
+        replacement, (classmethod, staticmethod)
+    ):
+        return
+    resolved = _resolve_target(target, name)
+    if resolved is None:
+        return
+    target_object, attribute, target_path = resolved
+    replacement_callable = _effective_callable(replacement, target_object)
+    if not callable(replacement_callable):
+        return
+    try:
+        production_callable = getattr(target_object, attribute)
+    except (AttributeError, TypeError):
+        return
+    production_callable = _effective_callable(production_callable, target_object)
+    if not callable(production_callable):
+        return
+    target_name, production_signature, is_production = _cached_production_target(
+        target_path, target_object, production_callable
+    )
+    if not is_production or target_name is None:
+        return
+    replacement_signature = _read_signature(replacement_callable)
+    if production_signature is None or replacement_signature is None:
+        return
+    if signature_conforms(production_signature, replacement_signature):
+        return
+    violation = (target_name, nodeid)
+    if violation in _ALLOWLIST:
+        _LIVE_ALLOWLISTED_VIOLATIONS.add(violation)
+        return
+    raise TypeError(
+        f"monkeypatch.setattr signature mismatch for {target_name} in {nodeid}: "
+        f"production {production_signature} is incompatible with replacement "
+        f"{replacement_signature}"
+    )
+
+
+def _resolve_target(
+    target: object,
+    name: object,
+) -> tuple[object, str, str] | None:
+    if isinstance(target, str):
+        cached = _STRING_TARGET_CACHE.get(target)
+        if cached is None:
+            cached = _resolve_dotted_target(target)
+            if cached is None:
+                return None
+            _STRING_TARGET_CACHE[target] = cached
+        target_object, attribute = cached
+        return target_object, attribute, target
+    if not isinstance(name, str):
+        return None
+    if isinstance(target, ModuleType):
+        target_path = f"{target.__name__}.{name}"
+    elif isinstance(target, type):
+        target_path = f"{target.__module__}.{target.__qualname__}.{name}"
+    else:
+        owner_type = type(target)
+        target_path = (
+            f"{owner_type.__module__}.{owner_type.__qualname__}.{name}:instance:{id(target)}"
+        )
+    return target, name, target_path
+
+
+def _resolve_dotted_target(path: str) -> tuple[object, str] | None:
+    parts = path.split(".")
+    for boundary in range(len(parts) - 1, 0, -1):
+        try:
+            value: object = importlib.import_module(".".join(parts[:boundary]))
+        except ImportError:
+            continue
+        try:
+            for part in parts[boundary:-1]:
+                value = getattr(value, part)
+        except AttributeError:
+            continue
+        return value, parts[-1]
+    return None
+
+
+def _effective_callable(value: object, target: object) -> object:
+    if isinstance(value, (classmethod, staticmethod)):
+        if isinstance(target, type):
+            return value.__get__(None, target)
+        return value.__func__
+    return value
+
+
+def _cached_production_target(
+    target_path: str,
+    target: object,
+    value: object,
+) -> tuple[str | None, inspect.Signature | None, bool]:
+    cached = _PRODUCTION_TARGETS.get(target_path)
+    if cached is not None:
+        return cached
+    target_name = target_path.partition(":instance:")[0]
+    if not target_name:
+        result = (None, None, False)
+        _PRODUCTION_TARGETS[target_path] = result
+        return result
+    is_production = _is_production_callable(target, value)
+    signature = _read_signature(value) if is_production else None
+    result = (target_name, signature, is_production)
+    _PRODUCTION_TARGETS[target_path] = result
+    return result
+
+
+def _is_production_callable(target: object, value: object) -> bool:
+    raw = value
+    while isinstance(raw, partial):
+        raw = raw.func
+    if isinstance(raw, (classmethod, staticmethod)):
+        raw = raw.__func__
+    if inspect.ismethod(raw):
+        raw = raw.__func__
+    if not (
+        inspect.isfunction(raw)
+        or inspect.isbuiltin(raw)
+        or inspect.ismethoddescriptor(raw)
+    ):
+        return False
+    try:
+        source = inspect.getsourcefile(raw)
+    except (TypeError, OSError):
+        source = None
+    if source is not None and _is_project_production_file(source):
+        return True
+    if source is not None:
+        try:
+            Path(source).resolve().relative_to(REPO_ROOT)
+        except (OSError, ValueError):
+            pass
+        else:
+            return False
+    return _is_project_production_target(target)
+
+
+def _is_project_production_file(path: str) -> bool:
+    try:
+        relative = Path(path).resolve().relative_to(REPO_ROOT)
+    except (OSError, ValueError):
+        return False
+    return relative.parts[0] != "tests" and relative.name != "conftest.py"
+
+
+def _is_project_production_target(target: object) -> bool:
+    if isinstance(target, ModuleType):
+        source = getattr(target, "__file__", None)
+    else:
+        try:
+            source = inspect.getsourcefile(target if isinstance(target, type) else type(target))
+        except (TypeError, OSError):
+            source = None
+    return source is not None and _is_project_production_file(source)
+
+
+def _read_signature(value: object) -> inspect.Signature | None:
+    try:
+        return inspect.signature(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_allowlist(contents: str) -> frozenset[tuple[str, str]]:
+    entries: set[tuple[str, str]] = set()
+    for line_number, raw_line in enumerate(contents.splitlines(), start=1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            target, nodeid = line.split("\t", maxsplit=1)
+        except ValueError as exc:
+            raise AssertionError(
+                f"allowlist line {line_number} must contain target and node id"
+            ) from exc
+        entry = (target, nodeid)
+        if not target or not nodeid:
+            raise AssertionError(f"allowlist line {line_number} has an empty field")
+        if entry in entries:
+            raise AssertionError(
+                f"duplicate signature allowlist entry on line {line_number}"
+            )
+        entries.add(entry)
+    return frozenset(entries)
+
+
+_ALLOWLIST = load_allowlist()
