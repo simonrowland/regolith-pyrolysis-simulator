@@ -169,6 +169,30 @@ def test_positional_only_sink_accepts_production_positional_slot():
     )
 
 
+def test_keyword_replacement_accepts_positional_or_keyword_parameters():
+    def production(composition, temperature=None, *, extrapolate=False):
+        return composition, temperature, extrapolate
+
+    def replacement(**kwargs):
+        return kwargs
+
+    assert signature_conforms(
+        inspect.signature(production), inspect.signature(replacement),
+    )
+
+
+def test_keyword_sink_accepts_optional_keywords_after_positional_slots():
+    def production(first, second, optional=None, *, flag=False):
+        return first, second, optional, flag
+
+    def replacement(_first, _second, **kwargs):
+        return _first, _second, kwargs
+
+    assert signature_conforms(
+        inspect.signature(production), inspect.signature(replacement),
+    )
+
+
 def test_keyword_only_parameter_names_remain_part_of_the_contract():
     def production(*, timeout=None):
         return timeout

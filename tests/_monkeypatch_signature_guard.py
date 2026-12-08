@@ -74,10 +74,11 @@ def signature_conforms(
     production: inspect.Signature,
     replacement: inspect.Signature,
 ) -> bool:
-    """Return whether replacement accepts production's positional slots and keywords.
+    """Return whether replacement accepts production's positional or keyword forms.
 
-    Positional-or-keyword parameter names are ignored because positional callers
-    do not depend on them. Keyword-only names remain part of the contract.
+    Positional-or-keyword names do not matter when a replacement accepts the
+    positional slots. A replacement with ``**kwargs`` can accept their named
+    form. Keyword-only names remain part of the contract.
     """
 
     production_parameters = tuple(production.parameters.values())
@@ -106,7 +107,7 @@ def signature_conforms(
         if parameter.kind
         in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
     )
-    required_keywords = {
+    required_keyword_only = {
         parameter.name: marker
         for parameter in production_parameters
         if parameter.kind is inspect.Parameter.KEYWORD_ONLY
@@ -119,24 +120,95 @@ def signature_conforms(
         in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
         and parameter.default is inspect.Parameter.empty
     )
-    if not _both_bind(production, replacement, required_positionals, required_keywords):
-        return False
+    production_has_positional_only = any(
+        parameter.kind is inspect.Parameter.POSITIONAL_ONLY
+        for parameter in production_parameters
+    )
+    production_has_varargs = any(
+        parameter.kind is inspect.Parameter.VAR_POSITIONAL
+        for parameter in production_parameters
+    )
+    replacement_has_varkw = any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in replacement_parameters
+    )
+    if (
+        replacement_has_varkw
+        and not production_has_positional_only
+        and not production_has_varargs
+    ):
+        required_named = {
+            parameter.name: marker
+            for parameter in production_parameters
+            if parameter.kind in (
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.KEYWORD_ONLY,
+            )
+            and parameter.default is inspect.Parameter.empty
+        }
+        optional_named = tuple(
+            parameter
+            for parameter in production_parameters
+            if parameter.kind in (
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.KEYWORD_ONLY,
+            )
+            and parameter.default is not inspect.Parameter.empty
+        )
+        keyword_form = _both_bind(production, replacement, (), required_named)
+        for parameter in optional_named:
+            call_kwargs = dict(required_named)
+            call_kwargs[parameter.name] = marker
+            keyword_form = keyword_form and _both_bind(
+                production, replacement, (), call_kwargs
+            )
+        if keyword_form:
+            return True
+        required_positional_args = tuple(
+            marker
+            for parameter in production_parameters
+            if parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+            and parameter.default is inspect.Parameter.empty
+        )
+        mixed_form = _both_bind(
+            production,
+            replacement,
+            required_positional_args,
+            required_keyword_only,
+        )
+        optional_keyword_parameters = tuple(
+            parameter
+            for parameter in production_parameters
+            if parameter.kind is inspect.Parameter.KEYWORD_ONLY
+            and parameter.default is not inspect.Parameter.empty
+        ) + tuple(
+            parameter
+            for parameter in production_parameters
+            if parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+            and parameter.default is not inspect.Parameter.empty
+        )
+        for parameter in optional_keyword_parameters:
+            call_kwargs = dict(required_keyword_only)
+            call_kwargs[parameter.name] = marker
+            mixed_form = mixed_form and _both_bind(
+                production, replacement, required_positional_args, call_kwargs
+            )
+        if mixed_form:
+            return True
 
+    if not _both_bind(
+        production, replacement, required_positionals, required_keyword_only
+    ):
+        return False
     for positional_count in range(
         len(required_positionals), len(positional_parameters) + 1
     ):
         call_args = tuple(marker for _ in range(positional_count))
-        call_kwargs = {
-            item.name: marker
-            for item in production_parameters
-            if item.kind is inspect.Parameter.KEYWORD_ONLY
-            and item.default is inspect.Parameter.empty
-        }
-        if not _both_bind(production, replacement, call_args, call_kwargs):
+        if not _both_bind(production, replacement, call_args, required_keyword_only):
             return False
     for parameter in production_parameters:
         if parameter.kind is inspect.Parameter.KEYWORD_ONLY:
-            call_kwargs = dict(required_keywords)
+            call_kwargs = dict(required_keyword_only)
             call_kwargs[parameter.name] = marker
             if not _both_bind(production, replacement, required_positionals, call_kwargs):
                 return False
@@ -156,7 +228,7 @@ def signature_conforms(
             for positional_only in production_parameters:
                 if positional_only.kind is not inspect.Parameter.POSITIONAL_ONLY:
                     continue
-                call_kwargs = dict(required_keywords)
+                call_kwargs = dict(required_keyword_only)
                 call_kwargs[positional_only.name] = marker
                 if not _both_bind(
                     production, replacement, required_positionals, call_kwargs

@@ -489,3 +489,41 @@ install_dependencies_test.load_engine_lock	tests/test_engine_install_lock.py::te
 install_dependencies_test.load_engine_lock	tests/test_engine_install_lock.py::test_base_installer_writes_alpha_config_for_each_locked_platform[Linux-x86_64]
 # reason: The test replacement has no path parameter, while production accepts an optional path.
 install_dependencies_test.load_engine_lock	tests/test_engine_install_lock.py::test_base_installer_writes_alpha_config_for_each_locked_platform[Windows-AMD64]
+# reason: The test double requires an optional physical_pressure_bar that production callers may omit.
+simulator.diagnostic_helpers.binary_pot_battery.equilibrate_cell	tests/battery/test_score_knudsen_pressure.py::test_invalid_gas_channel_inside_oxygen_balance_is_typed[seed]
+# reason: The test double requires an optional physical_pressure_bar that production callers may omit.
+simulator.diagnostic_helpers.binary_pot_battery.equilibrate_cell	tests/battery/test_score_knudsen_pressure.py::test_invalid_gas_channel_inside_oxygen_balance_is_typed[derived]
+# reason: The test double requires an optional physical_pressure_bar that production callers may omit.
+simulator.diagnostic_helpers.binary_pot_battery.equilibrate_cell	tests/battery/test_score_knudsen_pressure.py::test_rung_three_pressure_sensitivity_re_solves_coupled_oxygen_balance
+# reason: The test double requires an optional physical_pressure_bar that production callers may omit.
+simulator.diagnostic_helpers.binary_pot_battery.equilibrate_cell	tests/battery/test_score_knudsen_pressure.py::test_knudsen_total_pressure_round_trip_matches_prediction_identity
+# reason: The predictor double requires optional keyword parameters that production callers may omit.
+simulator.battery.score.predict_with_engine	tests/battery/test_score_output_pins.py::test_predictor_sentinel_and_replacement_keyword_contract
+# reason: The process-map double requires optional initializer and initargs parameters.
+simulator.battery.score.supervised_process_map	tests/battery/test_score_workers.py::test_parallel_score_shards_reuse_parent_store_stamp
+# reason: The process-map double requires optional initializer, initargs, and mp_context parameters.
+simulator.battery.score.supervised_process_map	tests/battery/test_score_workers.py::test_dirty_process_pickles_the_prepared_run_once_and_spawns
+# reason: The process-map double requires optional initializer, initargs, and mp_context parameters.
+simulator.battery.score.supervised_process_map	tests/battery/test_score_workers.py::test_raw_interpreter_thread_refuses_fork
+# reason: The process-map double requires optional initializer, initargs, and mp_context parameters.
+simulator.battery.score.supervised_process_map	tests/battery/test_score_workers.py::test_phaseobjc_loader_marks_runtime_and_spawns
+# reason: The process-map double requires optional initializer, initargs, and mp_context parameters.
+simulator.battery.score.supervised_process_map	tests/battery/test_score_workers.py::test_open_engine_cache_sqlite_spawns
+# reason: The process-map double requires optional initializer, initargs, and mp_context parameters.
+simulator.battery.score.supervised_process_map	tests/battery/test_score_workers.py::test_open_residual_order_sqlite_spawns
+# reason: The process-map double requires optional initializer, initargs, and mp_context parameters.
+simulator.battery.score.supervised_process_map	tests/battery/test_score_workers.py::test_parallel_workers_inherit_prepared_run_and_reference_ids
+# reason: The test replacement requires the root argument that production makes optional.
+scripts.battery_score.load_score_context	tests/battery/test_score_workers.py::test_score_cli_publishes_partial_crash_run_with_success_exit
+# reason: The test replacement requires the root argument that production makes optional.
+scripts.bench_readiness.load_migrated_benches	tests/battery/test_waypoints.py::test_readiness_report_passes_modelling_inputs_to_consumer_path
+# reason: The test replacement requires the root argument that production makes optional.
+scripts.bench_readiness.load_migrated_benches	tests/battery/test_waypoints.py::test_readiness_report_carries_vacuum_flag_for_real_source
+# reason: The test replacement requires the root argument that production makes optional.
+scripts.bench_readiness.load_migrated_benches	tests/battery/test_waypoints.py::test_verdict_no_lead_is_not_an_apparatus_reference
+# reason: The test replacement requires the root argument that production makes optional.
+scripts.bench_readiness.load_migrated_benches	tests/battery/test_waypoints.py::test_unobtained_single_cited_apparatus_is_pending_acquisition
+# reason: The test replacement requires the root argument that production makes optional.
+scripts.bench_readiness.load_migrated_benches	tests/battery/test_waypoints.py::test_obtained_single_cited_apparatus_is_not_pending
+# reason: The test replacement requires the root argument that production makes optional.
+scripts.bench_readiness.load_migrated_benches	tests/battery/test_waypoints.py::test_multi_cited_source_counts_as_unattributable_not_pending
