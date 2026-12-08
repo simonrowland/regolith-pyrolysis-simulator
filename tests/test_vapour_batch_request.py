@@ -4491,7 +4491,10 @@ def test_declared_domain_continuation_rejects_invalid_temperature(temperature):
 
 @pytest.mark.parametrize(
     "catalog_species",
-    [pytest.param(None, id="missing"), pytest.param({}, id="empty")],
+    [
+        pytest.param(None, id="missing"),
+        pytest.param("not-a-mapping", id="non-mapping"),
+    ],
 )
 def test_empty_catalog_is_not_an_empty_request_closure(catalog_species: Any):
     state = VapourResolveState(temperature_K=1800.0)
@@ -4506,3 +4509,17 @@ def test_empty_catalog_is_not_an_empty_request_closure(catalog_species: Any):
             state=state,
             catalog_species=catalog_species,
         )
+
+
+def test_empty_catalog_mapping_returns_empty_request_closure():
+    state = VapourResolveState(temperature_K=1800.0)
+    closure = refusal_closure(
+        requested=frozenset(),
+        rules=(),
+        ledger_snapshot={},
+        state=state,
+        catalog_species={},
+    )
+
+    assert closure.answers == {}
+    assert closure.reached_fixed_point

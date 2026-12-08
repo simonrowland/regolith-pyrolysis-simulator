@@ -2702,7 +2702,13 @@ def _compile_source_reaction_activity(
         if isinstance(reaction_id_raw, str) and reaction_id_raw.strip()
         else None
     )
-    if evaluator is not None and "activity_exponent" not in model and (
+    activity_exponent_raw = model.get("activity_exponent")
+    activity_exponent_missing = (
+        "activity_exponent" not in model
+        or activity_exponent_raw is None
+        or activity_exponent_raw == ""
+    )
+    if evaluator is not None and activity_exponent_missing and (
         evaluator.evaluator_family == "standard_reaction_term" or
         model.get("activity_semantics") == "source_reaction_activity"
     ):

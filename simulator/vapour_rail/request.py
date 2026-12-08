@@ -1216,9 +1216,7 @@ def refusal_closure(
             f"requested species lack compiler request rules: {missing_rules}"
         )
 
-    catalog_species_missing = (
-        not isinstance(catalog_species, Mapping) or not catalog_species
-    )
+    catalog_species_missing = not isinstance(catalog_species, Mapping)
     if catalog_species_missing and not requested:
         raise VapourRequestConstructionError(
             f"{REFUSAL_MISSING_CHANNEL_CONTRACT}: catalog species payload is missing"

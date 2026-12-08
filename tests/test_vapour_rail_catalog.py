@@ -1766,6 +1766,8 @@ def test_activity_dependent_model_requires_explicit_activity_declaration() -> No
     "mutation,match",
     [
         ("missing_exponent", "implicit a=1 is forbidden"),
+        ("null_exponent", "implicit a=1 is forbidden"),
+        ("blank_exponent", "implicit a=1 is forbidden"),
         ("missing_semantics", "activity_semantics"),
         ("unknown_model", "unsupported by catalog channel evaluation"),
         ("wrong_component", "is not a selected-reaction reactant"),
@@ -1782,6 +1784,10 @@ def test_activity_contract_identity_mutations_fail_compile(
     activity_input = species["source_reactions"][0]["activity_input"]
     if mutation == "missing_exponent":
         model.pop("activity_exponent")
+    elif mutation == "null_exponent":
+        model["activity_exponent"] = None
+    elif mutation == "blank_exponent":
+        model["activity_exponent"] = ""
     elif mutation == "missing_semantics":
         model.pop("activity_semantics")
     elif mutation == "unknown_model":
@@ -2465,8 +2471,12 @@ def test_legacy_view_refuses_non_mapping_payload_but_allows_empty_family():
 
 
 @pytest.mark.parametrize("evaluator_family", ["antoine", "tabulated_equilibrium"])
+@pytest.mark.parametrize(
+    "exponent_state",
+    ["missing", "null", "blank"],
+)
 def test_source_reaction_activity_family_requires_explicit_exponent(
-    evaluator_family: str,
+    evaluator_family: str, exponent_state: str
 ) -> None:
     payload = _reaction_fixture()
     family = payload["families"]["potassium_test_family"]
@@ -2474,7 +2484,10 @@ def test_source_reaction_activity_family_requires_explicit_exponent(
     model["evaluator_family"] = evaluator_family
     model["fit_target"] = evaluator_family
     model.pop("reference_pressure_model")
-    model.pop("activity_exponent")
+    if exponent_state == "missing":
+        model.pop("activity_exponent")
+    else:
+        model["activity_exponent"] = None if exponent_state == "null" else ""
     if evaluator_family == "antoine":
         model["coefficients"] = {"A": 10.0, "B": 10000.0, "C": 0.0}
     else:
