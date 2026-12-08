@@ -1,6 +1,7 @@
 """Native record coverage, OCR fidelity, and exact-grid refusal contract."""
 
 import copy
+import importlib.util
 import json
 import re
 
@@ -63,6 +64,7 @@ def _assert_formula_tokens_match_records_and_manifest(manifest, records):
                 assert (
                     cell["value"]
                     == record["formula_as_published"]
+                    == entries[record["record_id"]]["formula"]
                 )
 
     for record_id, printed_page, pdf_page, raw, printed in IMAGE_VERIFIED_FORMULA_CORRECTIONS:
@@ -132,6 +134,24 @@ def test_image_verified_formula_tokens_match_manifest_and_mutation_probe():
     token["value"] = "cao2"
     with pytest.raises(AssertionError):
         _assert_formula_tokens_match_records_and_manifest(manifest, mutated)
+
+
+def test_committed_manifest_matches_builder_output(monkeypatch):
+    builder_path = COMPILATION_ROOT / "build_manifest.py"
+    spec = importlib.util.spec_from_file_location("b2131_manifest_builder", builder_path)
+    assert spec is not None and spec.loader is not None
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+
+    generated = {}
+    monkeypatch.setattr(
+        builder,
+        "write_yaml",
+        lambda path, manifest: generated.setdefault(path, manifest),
+    )
+    builder.build()
+
+    assert generated[COMPILATION_ROOT / "manifest.yaml"] == load_manifest()
 
 
 def _nonsuspect_adjacent_reversals(records):
