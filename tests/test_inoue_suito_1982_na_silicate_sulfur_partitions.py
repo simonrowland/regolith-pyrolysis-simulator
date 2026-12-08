@@ -14,7 +14,11 @@ import yaml
 
 import simulator.battery.migrate as migrate_module
 from simulator.battery.enums import EvidenceClass, NoticeKind, Quantity, ValueKind
-from simulator.battery.fo2_ladder import fo2_tier_notice, resolve_row_fo2
+from simulator.battery.fo2_ladder import (
+    _declared_static_oxygen_pressure,
+    fo2_tier_notice,
+    resolve_row_fo2,
+)
 from simulator.battery.migrate import to_plain
 from simulator.battery.score import (
     FLAGGED_STRATUM_APPROXIMATE_PRESSURE,
@@ -1036,6 +1040,17 @@ def test_vanadium_static_rows_use_flagged_printed_pO2_midpoint_and_mutation_bite
     assert flagged_strata((notice,)) == (
         FLAGGED_STRATUM_APPROXIMATE_PRESSURE,
     )
+    located = _declared_static_oxygen_pressure(
+        experiment, row, Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+    )
+    assert located is not None
+    oxygen_located, _reason = located
+    assert oxygen_located.locator is not None
+    assert oxygen_located.locator.page == 6
+    assert oxygen_located.locator.published_page == 710
+    assert oxygen_located.locator.section == (
+        "IV.3 Vanadium Ions and Redox Equilibrium"
+    )
 
     with monkeypatch.context() as mutation:
         mutation.setitem(
@@ -1051,6 +1066,12 @@ def test_vanadium_static_rows_use_flagged_printed_pO2_midpoint_and_mutation_bite
             assert changed is not None and changed.po2_bar == float(
                 midpoint / BAR_PA_DECIMAL
             )
+        mutated_located = _declared_static_oxygen_pressure(
+            experiment, row, Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+        )
+        assert mutated_located is not None
+        mutated_oxygen, _mutated_reason = mutated_located
+        assert mutated_oxygen.locator is None
 
 
 def test_phase_route_sources_have_no_own_target_in_prediction_input() -> None:

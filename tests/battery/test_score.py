@@ -6216,7 +6216,10 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
 
 
 def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
-    from simulator.battery.fo2_ladder import resolve_row_fo2
+    from simulator.battery.fo2_ladder import (
+        _declared_static_co_pressure,
+        resolve_row_fo2,
+    )
     from simulator.melt_backend.base import EquilibriumResult
     from simulator.battery.source_declarations import SOURCE_DECLARATIONS, SourceRule
     from simulator.source_ids import INOUE_SUITO_SULFUR_SOURCE_ID
@@ -6253,6 +6256,13 @@ def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
     assert resolved.notice is not None
     assert "fo2_mixed_c_co_si_sio2_potential_c_co_dominant" in resolved.notice
     assert "PDF p. 5, right-column paragraph and Eq. 14" in resolved.notice
+    located_co = _declared_static_co_pressure(
+        experiment, reference, Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+    )
+    assert located_co is not None and located_co.locator is not None
+    assert located_co.locator.page == 5
+    assert located_co.locator.published_page == 518
+    assert located_co.locator.equation == "14"
     with monkeypatch.context() as source_rule_change:
         source_rule_change.setitem(
             SOURCE_DECLARATIONS[INOUE_SUITO_SULFUR_SOURCE_ID],
@@ -6268,6 +6278,15 @@ def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
         assert changed_pressure is not None
         assert changed_pressure.route == resolved.route
         assert changed_pressure.log10_fO2_bar != resolved.log10_fO2_bar
+        overridden_co = _declared_static_co_pressure(
+            experiment, reference, Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+        )
+        assert overridden_co is not None
+        assert overridden_co.locator is None
+        assert changed_pressure.notice is None or (
+            "fo2_mixed_c_co_si_sio2_potential_c_co_dominant"
+            not in changed_pressure.notice
+        )
 
     calls: list[dict[str, object]] = []
 

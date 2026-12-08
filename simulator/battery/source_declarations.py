@@ -30,6 +30,10 @@ from simulator.physical_constants import ATM_PA_DECIMAL, BAR_PA_DECIMAL
 class SourceRule:
     value: bool | Decimal | Phase | str | Callable[..., Any]
     reason: str
+    # Page anchor and the scored citation. Empty means the reader attaches
+    # neither; a pressure override without them must not keep a hardcoded page.
+    locator: tuple[tuple[str, str | int], ...] = ()
+    notice: str | None = None
 
 
 DISTIN_SOURCE_ID = "distin-1971-ferrous-silicate-melts"
@@ -154,6 +158,17 @@ SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
             ATM_PA_DECIMAL,
             "Inoue & Suito (1982), PDF p. 5 / published p. 518, Eq. 14: "
             "the mixed potential is C-CO-dominant with P_CO=1 atm",
+            locator=(
+                ("page", 5),
+                ("published_page", 518),
+                ("paragraph", "mixed oxygen potential; C-CO-dominant statement"),
+                ("equation", "14"),
+            ),
+            notice=(
+                "fo2_mixed_c_co_si_sio2_potential_c_co_dominant "
+                "(Inoue & Suito 1982 p. 518; PDF p. 5, right-column "
+                "paragraph and Eq. 14)"
+            ),
         ),
     },
     INOUE_SUITO_VANADIUM_SOURCE_ID: {
@@ -163,6 +178,11 @@ SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
             "the present experiments print pO2=10^-8 to 10^-9 atm without "
             "sample-specific points; use their geometric midpoint 10^-8.5 atm "
             "as the flagged engine condition (input band +/-0.5 dex)",
+            locator=(
+                ("page", 6),
+                ("published_page", 710),
+                ("section", "IV.3 Vanadium Ions and Redox Equilibrium"),
+            ),
         ),
     },
     MAVROGENES_SOURCE_ID: {

@@ -74,6 +74,7 @@ from simulator.battery.records import (
     nominal_pressure_pa,
 )
 from simulator.battery.source_declarations import (
+    SOURCE_DECLARATIONS,
     declared_static_co_partial_pressure,
     declared_static_oxygen_partial_pressure,
 )
@@ -110,6 +111,17 @@ _AMBIENT_DEFAULT_QUANTITIES = MELT_ACTIVITY_QUANTITIES | PHASE_COMPOSITION_QUANT
 is_vacuum_study = _waypoints._is_vacuum_study
 
 
+def _source_rule(source_id: str | None, key: str):
+    """The declaration. Pressure values stay on the typed getters."""
+    return SOURCE_DECLARATIONS.get(source_id or "", {}).get(key)
+
+
+def _locator_from_rule(rule) -> Locator | None:
+    if rule is None or not rule.locator:
+        return None
+    return Locator(**dict(rule.locator))
+
+
 def _declared_static_co_pressure(
     experiment: Experiment | None,
     observation: Observation | None,
@@ -126,15 +138,8 @@ def _declared_static_co_pressure(
     pressure_Pa = declared_static_co_partial_pressure(observation.source_id)
     if pressure_Pa is None:
         return None
-    return Located(
-        State.of(pressure_Pa),
-        locator=Locator(
-            page=5,
-            published_page=518,
-            paragraph="mixed oxygen potential; C-CO-dominant statement",
-            equation="14",
-        ),
-    )
+    rule = _source_rule(observation.source_id, "static_co_partial_pressure_Pa")
+    return Located(State.of(pressure_Pa), locator=_locator_from_rule(rule))
 
 
 def _declared_static_oxygen_pressure(
@@ -154,15 +159,11 @@ def _declared_static_oxygen_pressure(
     if declared is None:
         return None
     pressure_Pa, reason = declared
+    rule = _source_rule(
+        observation.source_id, "static_oxygen_partial_pressure_Pa"
+    )
     return (
-        Located(
-            State.of(pressure_Pa),
-            locator=Locator(
-                page=6,
-                published_page=710,
-                section="IV.3 Vanadium Ions and Redox Equilibrium",
-            ),
-        ),
+        Located(State.of(pressure_Pa), locator=_locator_from_rule(rule)),
         reason,
     )
 
@@ -627,11 +628,11 @@ def resolve_row_fo2(
                     static_co_pressure is not None
                     and route.route == "graphite_c_co_buffer"
                 ):
-                    source_flag = (
-                        "fo2_mixed_c_co_si_sio2_potential_c_co_dominant "
-                        "(Inoue & Suito 1982 p. 518; PDF p. 5, right-column "
-                        "paragraph and Eq. 14)"
+                    rule = _source_rule(
+                        None if observation is None else observation.source_id,
+                        "static_co_partial_pressure_Pa",
                     )
+                    source_flag = None if rule is None else rule.notice
                     route_notice = "; ".join(
                         item for item in (source_flag, route_notice) if item
                     )
