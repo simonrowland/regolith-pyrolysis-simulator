@@ -635,7 +635,7 @@ def test_headless_full_run_ledgers_and_product_story_web(
     # Green offgas Cr 1.211511104455503 -> car 1.2114543557535042 kg Cr.
     _PINNED_CR_OFFGAS_EQ_KG = 1.2114543557535042
     cr_in_rump_kg = rump.get("Cr2O3", 0.0) * _cr_mass_fraction("Cr2O3")
-    cr_ingot_kg = completion["products"].get("Cr", 0.0)
+    cr_product_kg = completion["products"].get("Cr", 0.0)
     offgas_kg = sim.atom_ledger.project_account_kg("terminal.offgas")
     cro_offgas_kg = float(offgas_kg.get("CrO", 0.0) or 0.0)
     # Convert only the Cr-bearing terminal streams to Cr-equivalent kg; formula
@@ -649,7 +649,11 @@ def test_headless_full_run_ledgers_and_product_story_web(
     # shifting Cr offgas from CrO toward CrO2/CrO3 and more Cr into stored
     # chromia. Total ledger Cr stays 2.459768801802826 -> 2.459768801802823 kg.
     assert rump.get("Cr2O3", 0.0) == pytest.approx(0.7041851309470486, rel=1e-9)
-    assert cr_ingot_kg == 0.02
+    # completion.products is the two-decimal product_ledger map asserted
+    # above; this Cr comes from process.condensation_train, not the ingot panel.
+    # Green 0.21203524812024946 -> car 0.21201159668960468 kg; both round
+    # to 0.21. The old 0.02 pin was stale on green and masked by the rump assert.
+    assert cr_product_kg == 0.21
     # Keep the offgas pins at 1e-6 relative tolerance.
     assert cro_offgas_kg == pytest.approx(_PINNED_CRO_OFFGAS_KG, rel=1e-6)
     assert cr_offgas_eq_kg == pytest.approx(_PINNED_CR_OFFGAS_EQ_KG, rel=1e-6)

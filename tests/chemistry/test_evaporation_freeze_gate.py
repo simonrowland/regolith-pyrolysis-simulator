@@ -705,12 +705,11 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
                 1368.75,
                 ((921.875, 0.0), (1368.75, 1.0)),
             ),
-            # C3_NA's staged route is a fixed three-hour window, not an FeO or
-            # Fe0 yield endpoint: hours 18–20 finish it and C4 starts at 21.
-            # This table records curve rebuilds; the same keyed curve is reused
-            # in C4, so its build-time campaign label remains C3_NA.
+            # Ferric-first C3 shifts FeO/Fe2O3/Na2O in provider composition.
+            # Its quantized oxide fractions, pressure, and fO2 form the cache
+            # key; C4's first gate lookup at hour 21 rebuilds the same bounds.
             (
-                'C3_NA',
+                'C4',
                 'gate_liquid_fraction:fallback:magemin-shadow:composition_projected',
                 921.875,
                 1368.75,
