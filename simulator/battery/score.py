@@ -58,6 +58,7 @@ from simulator.battery.source_declarations import (
 )
 from simulator.source_ids import (
     HASHIMOTO_SOURCE_ID as _HASHIMOTO_SOURCE_ID,
+    RICHTER_CAI_SOURCE_ID,
     SF04_WORKBOOK_SOURCE_ID,
     SOSSI_SOURCE_ID as _SOSSI_SOURCE_ID,
 )
@@ -380,6 +381,9 @@ SINGLE_LIQUID_ENGINES: frozenset[Engine] = frozenset(
 )
 # Generic engine cells report melt activities and vapour pressures. Thermo
 # quantities come from the engine-specific compilation tier.
+_RESIDUE_INTERVAL_UNINFORMATIVE_REASON = (
+    "residue_composition_interval_uninformative"
+)
 _ENGINE_CELL_PREDICTED_QUANTITIES = frozenset(
     _VAPOUR_EQUILIBRIUM
     | {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
@@ -10403,6 +10407,12 @@ def _comparison_identity(
         for notice in prediction.notices
     )
     melt_identity = _melt_identity_for_valence(identity)
+    residue_identity_conditions = prediction.refusal_detail.get(
+        "residue_identity_conditions"
+    )
+    has_residue_identity_conditions = isinstance(
+        residue_identity_conditions, Mapping
+    )
     resolved_oxygen = solved_oxygen_balance or (
         selected_oxygen is not None and selected_oxygen[0] is not None
     )
@@ -10432,6 +10442,7 @@ def _comparison_identity(
         and not comparison_activity
         and not redox
         and knudsen_total_pressure is None
+        and not has_residue_identity_conditions
         and melt_identity is identity
         and not fusion_polymorph_flag
     ):
@@ -10489,6 +10500,13 @@ def _comparison_identity(
             bar, _notice, invalid = total_pressure_bar_for_score(identity, quantity)
             if invalid is None:
                 updates["total_pressure_Pa"] = State.of(Decimal(str(bar)) * PA_PER_BAR_DEC)
+    if (
+        has_residue_identity_conditions
+        and (identity.total_pressure_Pa is None or not identity.total_pressure_Pa.is_value)
+    ):
+        pressure_pa = residue_identity_conditions.get("total_pressure_Pa")
+        if pressure_pa is not None:
+            updates["total_pressure_Pa"] = State.of(as_decimal(str(pressure_pa)))
     if not updates:
         return identity
     return replace(identity, **updates)
@@ -14733,7 +14751,12 @@ def _predict_mass_loss_with_residue(
     domain_notices = tuple(n for n in notices if n.kind is NoticeKind.OUT_OF_CERTIFIED_BAND)
     diagnostics = {
         key: json.loads(result.engine_metadata[key])
-        for key in ("loss_interval", "trajectory", "not_modelled")
+        for key in (
+            "loss_interval",
+            "trajectory",
+            "not_modelled",
+            "residue_identity_conditions",
+        )
         if key in result.engine_metadata
     }
     if "thermochemistry_authority" in result.engine_metadata:
@@ -14764,6 +14787,190 @@ def _predict_mass_loss_with_residue(
             "method_class=calculated_residue_integrator; "
             "sourced_and_assumed_alpha; bounded_preheat; self_similar_printed_area"
         ),
+    )
+
+
+def _richter_residue_prediction(
+    context: ScoreContext,
+    reference: Observation,
+    engine: Engine,
+    cache: dict[
+        tuple[str, Engine, frozenset[str] | None], Mapping[str, object]
+    ],
+) -> EnginePrediction:
+    """Route Richter's existing integrated oxide trajectory to its residue rail."""
+    channel = ENGINE_CHANNELS[engine]
+    sources = ENGINE_COEFFICIENT_SOURCES[engine]
+    identity = reference.identity
+    formula = identity.species.formula if isinstance(identity, Identity) else ""
+    if engine not in {Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC}:
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=ExecutionState.UNSUPPORTED),
+            coefficient_sources=sources,
+            lineage_complete=False,
+            refusal_reason=RefusalReason.UNSUPPORTED,
+            refusal_detail={
+                "reason": "engine_not_supported_for_richter_residue",
+                "engine": engine.value,
+            },
+            identity=identity,
+        )
+    cached = _residue_prediction_cache_entry(
+        cache, RICHTER_CAI_SOURCE_ID, engine
+    )
+    predictions_by_run = dict(cached or {})
+    mass_loss_prediction = predictions_by_run.get(reference.experiment_id)
+    if mass_loss_prediction is None:
+        experiment = context.experiments.get(reference.experiment_id)
+        if experiment is None:
+            raise ValueError("richter_residue_experiment_missing")
+        mass_loss_prediction = _predict_mass_loss_with_residue(
+            engine,
+            identity,
+            channel,
+            sources,
+            experiment,
+            reference,
+        )
+        predictions_by_run[reference.experiment_id] = mass_loss_prediction
+        _residue_prediction_cache_entry(
+            cache, RICHTER_CAI_SOURCE_ID, engine, value=predictions_by_run
+        )
+    if (
+        mass_loss_prediction.execution.state is not ExecutionState.PRODUCED
+        or mass_loss_prediction.value is None
+    ):
+        return replace(mass_loss_prediction, identity=identity)
+
+    trajectory = mass_loss_prediction.refusal_detail.get("trajectory")
+    if not isinstance(trajectory, Sequence) or not trajectory:
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=ExecutionState.ATTEMPTED_UNAVAILABLE),
+            coefficient_sources=mass_loss_prediction.coefficient_sources,
+            lineage_complete=False,
+            refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
+            refusal_detail={"reason": "richter_residue_trajectory_missing"},
+            notices=mass_loss_prediction.notices,
+            identity=identity,
+        )
+    endpoint = trajectory[-1]
+    composition = endpoint.get("residue_wt_pct") if isinstance(endpoint, Mapping) else None
+    point = composition.get(formula) if isinstance(composition, Mapping) else None
+    if point is None:
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=ExecutionState.UNSUPPORTED),
+            coefficient_sources=mass_loss_prediction.coefficient_sources,
+            lineage_complete=False,
+            refusal_reason=RefusalReason.UNSUPPORTED,
+            refusal_detail={
+                "reason": "residue_component_not_in_integrated_inventory",
+                "species": formula,
+            },
+            notices=mass_loss_prediction.notices,
+            identity=identity,
+        )
+
+    # Richter Table 1 reports residue oxides normalized to 100 wt%. The
+    # integrator's existing projection is 100*n_i*M_i/sum(n_j*M_j), so the
+    # mapped value and its interval already share the printed mass basis.
+    point = float(point)
+    intervals = endpoint.get("residue_wt_pct_intervals", {})
+    interval = intervals.get(formula) if isinstance(intervals, Mapping) else None
+    if not isinstance(interval, Mapping):
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=ExecutionState.ATTEMPTED_UNAVAILABLE),
+            coefficient_sources=mass_loss_prediction.coefficient_sources,
+            lineage_complete=False,
+            refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
+            refusal_detail={
+                "reason": "richter_residue_interval_missing",
+                "species": formula,
+            },
+            notices=mass_loss_prediction.notices,
+            identity=identity,
+        )
+    detail = {
+        **mass_loss_prediction.refusal_detail,
+        "residue_interval": dict(interval),
+        "residue_quantity_basis": "oxide_wt_percent_normalized_to_100",
+        "consumed_row": {
+            "observation_id": reference.observation_id,
+            "experiment_id": reference.experiment_id,
+            "species": formula,
+            "locator": to_plain(reference.locator),
+        },
+    }
+    identity_conditions = detail.get("residue_identity_conditions")
+    notices = tuple(
+        replace(
+            notice,
+            affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+        )
+        for notice in mass_loss_prediction.notices
+    )
+    if (
+        isinstance(identity_conditions, Mapping)
+        and identity_conditions.get("fO2_consumed") is False
+    ):
+        fO2_state = identity.fO2_Pa if isinstance(identity, Identity) else None
+        fO2_source = (
+            "not located"
+            if fO2_state is None
+            else str(fO2_state.value)
+            if fO2_state.is_value
+            else fO2_state.reason or fO2_state.tag.value
+        )
+        notices = union_notices(
+            notices,
+            (
+                Notice(
+                    kind=NoticeKind.INPUT_OMITTED,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason=(
+                        "richter_free_evaporation_fO2_not_used: source state "
+                        f"{fO2_source}; integrator uses unbuffered gas channels"
+                    ),
+                    origin="richter-residue-r1",
+                ),
+            ),
+        )
+    if interval.get("comparable") is False:
+        notices = union_notices(
+            notices,
+            (
+                Notice(
+                    kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason=_RESIDUE_INTERVAL_UNINFORMATIVE_REASON,
+                    origin="richter-residue-r1",
+                    band=json.dumps(interval, sort_keys=True, default=str),
+                ),
+            ),
+        )
+    return EnginePrediction(
+        engine=engine,
+        channel=channel,
+        execution=Execution(
+            state=ExecutionState.PRODUCED,
+            call_evidence=f"{engine.value}:richter-residue:{reference.experiment_id}",
+        ),
+        value=Decimal(str(point)),
+        unit=QUANTITY_UNITS[Quantity.RESIDUE_COMPONENT_COMPOSITION],
+        coefficient_sources=mass_loss_prediction.coefficient_sources,
+        lineage_complete=False,
+        authority=mass_loss_prediction.authority,
+        notices=notices,
+        identity=identity,
+        refusal_detail=detail,
+        version=mass_loss_prediction.version,
     )
 
 
@@ -18847,6 +19054,7 @@ def _hashimoto_residue_prediction(
         from simulator.battery.residue import (
             ResidueInventoryRefusal,
             _element_retention_ratio_from_inventories,
+            _hashimoto_project_oxide_wt_pct,
             _printed_fm_definition,
             _require_element_retention_transport_inputs,
         )
@@ -18889,7 +19097,49 @@ def _hashimoto_residue_prediction(
             )
             band = None
         else:
-            value = primary.primary_oxide_wt_pct.get(formula)
+            trajectory = getattr(primary, "trajectory", ())
+            if trajectory:
+                trajectory_point = trajectory[-1]
+                target_duration_s = float(primary_provenance["duration_s"])
+                target_temperature_K = float(primary_provenance["temperature_K"])
+                if (
+                    not math.isclose(
+                        trajectory_point.elapsed_s,
+                        target_duration_s,
+                        rel_tol=0.0,
+                        abs_tol=1.0e-9,
+                    )
+                    or not math.isclose(
+                        trajectory_point.temperature_K,
+                        target_temperature_K,
+                        rel_tol=0.0,
+                        abs_tol=1.0e-9,
+                    )
+                ):
+                    raise ResidueInventoryRefusal(
+                        "residue_trajectory_point_mismatch",
+                        reference.experiment_id,
+                    )
+                # Each Hashimoto Table 2 row is an independent run; its printed
+                # duration and target temperature identify the final hold point.
+                value = _hashimoto_project_oxide_wt_pct(
+                    trajectory_point.residue_mol
+                ).get(formula)
+                primary_provenance["scored_trajectory_point"] = {
+                    "elapsed_s": trajectory_point.elapsed_s,
+                    "temperature_K": trajectory_point.temperature_K,
+                    "residue_mol": dict(trajectory_point.residue_mol),
+                }
+            else:
+                # Hashimoto observations are run-end compositions. The residue
+                # owner already projects that integrated endpoint; intermediate
+                # trajectory absence must not discard the endpoint prediction.
+                value = primary.primary_oxide_wt_pct.get(formula)
+                primary_provenance["trajectory_status"] = {
+                    "state": "missing",
+                    "reason": "residue_trajectory_missing",
+                    "scope": "intermediate_points_only",
+                }
             band = primary.sensitivity_band_wt_pct.get(formula)
         if value is None or (band is None and not is_retention):
             raise ValueError("hashimoto_oxide_prediction_missing:" + formula)
@@ -19189,17 +19439,19 @@ def _sossi_residue_prediction(
     selected_experiment_ids: frozenset[str] | None = None,
     test_experiment_ids: frozenset[str] | None = None,
 ) -> EnginePrediction:
-    """Predict one Sossi Mn/Ti cell from the shared per-run inventory result."""
+    """Predict one Sossi trace-element cell from the shared per-run inventory."""
     channel = ENGINE_CHANNELS[engine]
     sources = ENGINE_COEFFICIENT_SOURCES[engine]
     quantity = quantity_token(reference.identity)
     is_retention = quantity is Quantity.ELEMENT_RETENTION_RATIO
     reported_quantity = quantity or Quantity.RESIDUE_COMPONENT_COMPOSITION
     formula = reference.identity.species.formula
+    from simulator.battery.residue import _SOSSI_TRACE_PARENTS
+
     cohort_selection = _residue_cohort_selection(
         selected_experiment_ids, test_experiment_ids
     )
-    if formula not in {"Mn", "Ti"}:
+    if formula not in _SOSSI_TRACE_PARENTS:
         reason = "element_unavailable" if is_retention else "channel_missing"
         refusal, execution_state = _residue_reason_classification(reason)
         return EnginePrediction(
@@ -19256,7 +19508,7 @@ def _sossi_residue_prediction(
                 if oxygen is not None and oxygen.state.is_value:
                     buffered_fO2_by_experiment[short_id] = float(oxygen.state.value)
                 element = row.identity.species.formula
-                if element in {"Mn", "Ti"}:
+                if element in _SOSSI_TRACE_PARENTS:
                     trace = point.get("starting_component_ppm")
                     if trace is not None and trace.state.is_value:
                         trace_ppm_by_experiment.setdefault(short_id, {})[
@@ -19329,9 +19581,9 @@ def _sossi_residue_prediction(
                 str(run_refusal.get("reason") or "sossi_run_refused"),
                 json.dumps(run_refusal, sort_keys=True, default=str),
             )
-        if formula in prediction.channel_missing_elements:
+        if is_retention and formula in prediction.channel_missing_elements:
             raise ResidueInventoryRefusal(
-                "element_unavailable" if is_retention else "channel_missing",
+                "element_unavailable",
                 f"no {formula} evaporation channel for {engine.value}",
             )
         if is_retention:
@@ -19404,6 +19656,18 @@ def _sossi_residue_prediction(
         else:
             provenance["predicted_element_ppm"] = value
             provenance["sensitivity_band_ppm_for_cell"] = band
+            intervals = provenance.get("element_ppm_intervals")
+            residue_interval = (
+                intervals.get(formula) if isinstance(intervals, Mapping) else None
+            )
+            if isinstance(residue_interval, Mapping):
+                provenance["residue_interval"] = dict(residue_interval)
+        density_source = provenance.get("density_source")
+        density_disclosure = (
+            f"{density_source}; feeds the primary bead area"
+            if isinstance(density_source, str)
+            else "density fallback provenance missing"
+        )
         notices = [
             Notice(
                 kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
@@ -19417,9 +19681,71 @@ def _sossi_residue_prediction(
                 affected_quantities=(reported_quantity,),
                 reason="pt_wire_loop_bead_geometry_assumed",
                 origin="sossi-residue-r5",
-                band=str(band) if band is not None else None,
+                band=(
+                    f"{band}; {density_disclosure}"
+                    if band is not None
+                    else density_disclosure
+                ),
             ),
         ]
+        if not is_retention:
+            interval = provenance.get("residue_interval")
+            if formula in prediction.channel_missing_elements:
+                not_modelled = provenance.get("not_modelled", {})
+                not_modelled_row = (
+                    not_modelled.get(formula)
+                    if isinstance(not_modelled, Mapping)
+                    else None
+                )
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                        affected_quantities=(reported_quantity,),
+                        reason="sossi_trace_element_not_modelled",
+                        origin="sossi-residue-r6",
+                        band=json.dumps(
+                            {
+                                "element": formula,
+                                "not_modelled": not_modelled_row,
+                                "interval": interval,
+                            },
+                            sort_keys=True,
+                            default=str,
+                        ),
+                    )
+                )
+            assumption_rows = provenance.get("trace_oxide_assumptions", {})
+            assumption = (
+                assumption_rows.get(formula)
+                if isinstance(assumption_rows, Mapping)
+                else None
+            )
+            if isinstance(assumption, Mapping):
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.FALLBACK,
+                        affected_quantities=(reported_quantity,),
+                        reason=assumption.get("flag"),
+                        origin="sossi-residue-r6",
+                        band=(
+                            f"{formula} inventory oxide={assumption.get('oxide')}; "
+                            f"basis={assumption.get('basis')}"
+                        ),
+                    )
+                )
+            if (
+                isinstance(interval, Mapping)
+                and interval.get("comparable") is False
+            ):
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                        affected_quantities=(reported_quantity,),
+                        reason=_RESIDUE_INTERVAL_UNINFORMATIVE_REASON,
+                        origin="sossi-residue-r6",
+                        band=json.dumps(interval, sort_keys=True, default=str),
+                    )
+                )
         activity_extensions = provenance.get("melt_activity_extensions")
         mno_activity_extension = (
             activity_extensions.get("MnO")
@@ -21884,6 +22210,22 @@ def _compile_residual_with_lineage(
         equal = _same_row_knudsen_residue_identity_equal(
             compared_reference, compared_candidate
         )
+    elif (
+        quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and isinstance(identity, Identity)
+        and isinstance(
+            prediction.refusal_detail.get("residue_identity_conditions"), Mapping
+        )
+        and prediction.refusal_detail["residue_identity_conditions"].get(
+            "fO2_consumed"
+        ) is False
+        and (identity.fO2_Pa is None or not identity.fO2_Pa.is_value)
+    ):
+        equal = _identity_equal(
+            compared_reference,
+            compared_candidate,
+            ignore_fO2=True,
+        )
     elif fo2_mode is Fo2Mode.ENGINE_INTRINSIC and quantity in MELT_ACTIVITY_QUANTITIES:
         equal = _identity_equal(
             compared_reference,
@@ -21980,15 +22322,31 @@ def _compile_residual_with_lineage(
     measurement_printed_refusal = None
     reference_phase_resolved = False
     loss_interval = prediction.refusal_detail.get("loss_interval")
+    residue_interval = prediction.refusal_detail.get("residue_interval")
     metric_candidate = prediction.value
     loss_interval_excludes_reference = False
-    if isinstance(loss_interval, Mapping):
+    if (
+        quantity is Quantity.MASS_LOSS_FRACTION
+        and isinstance(loss_interval, Mapping)
+    ):
         lower = as_decimal(str(loss_interval["lower"]))
         upper = as_decimal(str(loss_interval["upper"]))
         if loss_interval["comparable"]:
             metric_candidate = min(upper, max(lower, ref_point))
         else:
+            # An interval that excludes the printed retention is a mismatch.
+            # An uninformative interval stays side by side.
             loss_interval_excludes_reference = not lower <= ref_point <= upper
+    elif (
+        isinstance(residue_interval, Mapping)
+        and residue_interval.get("comparable") is True
+    ):
+        lower = as_decimal(str(residue_interval["lower"]))
+        upper = as_decimal(str(residue_interval["upper"]))
+        # The interval is the scored prediction: a measured point inside it
+        # has zero distance, while an outside point is compared to its nearest
+        # endpoint on the already-resolved oxide-wt% or element-ppm basis.
+        metric_candidate = min(upper, max(lower, ref_point))
     if implied_alpha:
         numeric, metric_reason, metric_detail = _implied_alpha_numeric(prediction.value)
     else:
@@ -22372,9 +22730,15 @@ def _compile_residual_with_lineage(
         for notice in flagged_notices
     ) or fusion_band_refusal is not None
     if (
-        isinstance(loss_interval, Mapping)
+        quantity is Quantity.MASS_LOSS_FRACTION
+        and isinstance(loss_interval, Mapping)
         and not loss_interval["comparable"]
         and not loss_interval_excludes_reference
+    ):
+        has_no_band_flag = True
+    if (
+        isinstance(residue_interval, Mapping)
+        and residue_interval.get("comparable") is False
     ):
         has_no_band_flag = True
     if has_no_band_flag:

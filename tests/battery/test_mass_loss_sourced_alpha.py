@@ -627,6 +627,12 @@ def test_sourced_r11_integrates_schedule_and_exposes_bounds(
     # oxides cannot be interpreted as measured zero flux.
     missing = prediction.refusal_detail["not_modelled"]
     assert set(missing["initial_mass_kg"]) == {"Al2O3", "CaO", "SiO2"}
+    assert missing["initial_wt_pct"] == pytest.approx(
+        88.51885188518851, abs=1e-12
+    )
+    assert missing["initial_mol_pct"] == pytest.approx(
+        82.76760260607855, abs=1e-12
+    )
     loss_interval = prediction.refusal_detail["loss_interval"]
     assert loss_interval["width"] == pytest.approx(
         (sum(missing["initial_mass_kg"].values()) + bound["preheat_bound_kg"]) / 0.0001904

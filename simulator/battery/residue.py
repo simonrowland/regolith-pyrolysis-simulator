@@ -30,6 +30,7 @@ from simulator.battery.records import (
 from simulator.battery.enums import ValueKind
 from simulator.source_ids import (
     HASHIMOTO_SOURCE_ID,
+    RICHTER_CAI_SOURCE_ID,
     SOSSI_SOURCE_ID as _SOSSI_SOURCE_ID,
 )
 from simulator.chemistry.kernel.capabilities import ChemistryIntent
@@ -39,7 +40,6 @@ from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
 
 _SECONDS_PER_HOUR = 3_600.0
 _OZAWA_FORSTERITE = "ozawa-2012-forsterite-vacuum-evaporation"
-_RICHTER_CAI = "kems-010-richter-2007"
 _OXYGEN_CHANNELS = frozenset({"O", "O2"})
 _HASHIMOTO_PRIMARY_ALPHA_ARM = "alpha_common_unity_sensitivity"
 _HASHIMOTO_PRIMARY_GEOMETRY = "sphere_shrinking"
@@ -55,6 +55,21 @@ _HASHIMOTO_DENSITY_SOURCE = (
     "labelled 2700 kg/m3 fallback from the r2 geometry sensitivity probe; "
     "not printed by Hashimoto"
 )
+_HASHIMOTO_SCHEDULE_SOURCE = {
+    "kind": "isothermal_hold",
+    "assumption": (
+        "sample introduction after the crucible reaches the prescribed setpoint; "
+        "hold at the Table 2 temperature for its printed duration; the unprinted "
+        "throw transient is omitted"
+    ),
+    "locator": {
+        "page": 4,
+        "pdf_page_index": 3,
+        "published_page": 114,
+        "table": "2",
+        "section": "Experimental conditions and procedures",
+    },
+}
 _HASHIMOTO_COMMON_UNITY_SOURCE = (
     "Hashimoto assumed alpha_i/alpha_j = 1 only; absolute alpha=1 is a "
     "declared sensitivity choice, not an author-established kinetic model"
@@ -492,6 +507,16 @@ class ResidueInventoryResult:
     pO2_balance_floor_pO2_bar: float | None
     atom_closure_mol: Mapping[str, float]
     buffer_oxygen_exchange_mol: float = 0.0
+    trajectory: tuple[ResidueTrajectoryPoint, ...] = ()
+
+
+@dataclass(frozen=True)
+class ResidueTrajectoryPoint:
+    elapsed_s: float
+    temperature_K: float
+    residue_mol: Mapping[str, float]
+    evaporated_mol: Mapping[str, float]
+    buffer_oxygen_exchange_mol: float
 
 
 @dataclass(frozen=True)
@@ -508,6 +533,7 @@ class ResidueMassLossPrediction:
 @dataclass(frozen=True)
 class _HashimotoGeometryIntegration:
     composition_wt_pct: dict[str, float]
+    trajectory: tuple[ResidueTrajectoryPoint, ...]
     pO2_steps: tuple[float, ...]
     exhaustion_notices: tuple[dict[str, float | int | str], ...]
     refusal: ResidueEngineNonconvergence | None
@@ -567,6 +593,7 @@ class _HashimotoResiduePrediction:
     sensitivity_band_wt_pct: Mapping[str, tuple[float, float]]
     initial_inventory_mol: Mapping[str, float]
     primary_inventory_mol: Mapping[str, float] | None
+    trajectory: tuple[ResidueTrajectoryPoint, ...]
     provenance: Mapping[str, object]
 
 
@@ -953,9 +980,27 @@ def integrate_residue_inventory(
     term_by_species = {term.source.species: term for term in terms}
     dt_s = duration / len(areas)
     evaporated: defaultdict[str, float] = defaultdict(float)
+    trajectory: list[ResidueTrajectoryPoint] = []
+    elapsed_s = 0.0
     pO2_steps: list[float | None] = []
     bracket_boundary_steps: list[OxygenBalanceBracketBoundary | None] = []
     buffer_oxygen_exchange_mol = 0.0
+
+    def capture_step() -> None:
+        nonlocal elapsed_s
+        # Premise: each area sample advances one equal-duration interval.
+        # Algebra: elapsed = elapsed + duration / number_of_intervals.
+        # Unit check: s + s = s. Limiting case: one interval ends at duration.
+        elapsed_s += dt_s
+        trajectory.append(
+            ResidueTrajectoryPoint(
+                elapsed_s=elapsed_s,
+                temperature_K=temperature,
+                residue_mol=dict(inventory),
+                evaporated_mol=dict(evaporated),
+                buffer_oxygen_exchange_mol=buffer_oxygen_exchange_mol,
+            )
+        )
 
     # Supplied channels define the supported pressure bundle. Root metadata
     # uses formula atom counts, matching R1a's (nO_gas - nO_parent) balance.
@@ -970,6 +1015,7 @@ def integrate_residue_inventory(
         if not active_parent_terms:
             pO2_steps.append(None)
             bracket_boundary_steps.append(None)
+            capture_step()
             continue
 
         def pressure_at(log10_pO2_bar: float) -> Mapping[str, float]:
@@ -1010,6 +1056,7 @@ def integrate_residue_inventory(
                 ):
                     pO2_steps.append(None)
                     bracket_boundary_steps.append(None)
+                    capture_step()
                     continue
                 raise ResidueInventoryRefusal(
                     "residue_oxygen_balance_failed", str(exc)
@@ -1122,6 +1169,8 @@ def integrate_residue_inventory(
                 if actual_o2 > 0.0:
                     evaporated["O2"] += actual_o2
 
+        capture_step()
+
     initial_totals = _atom_totals(initial_inventory_mol, {})
     final_totals = _atom_totals(inventory, evaporated)
     closure = _residue_atom_closure(
@@ -1138,6 +1187,7 @@ def integrate_residue_inventory(
     return ResidueInventoryResult(
         residue_mol=dict(inventory),
         evaporated_mol=dict(evaporated),
+        trajectory=tuple(trajectory),
         pO2_bar_by_step=tuple(pO2_steps),
         pO2_balance_bracket_boundary_by_step=tuple(bracket_boundary_steps),
         pO2_balance_floor_steps=floor_steps,
@@ -2973,7 +3023,7 @@ def predict_mass_loss_fraction(
         _mass_loss_duration_provenance(experiment, observation)
     )
     richter_ramp = (
-        getattr(observation, "source_id", None) == _RICHTER_CAI
+        getattr(observation, "source_id", None) == RICHTER_CAI_SOURCE_ID
         and bool(getattr(getattr(experiment, "thermal_schedule", None), "ramps", None))
     )
     if duration_s is None or duration_s < 0.0 or (duration_s == 0.0 and not richter_ramp):
@@ -3030,7 +3080,7 @@ def _predict_mass_loss_fraction_after_duration(
     project_composition: bool = False,
 ) -> ResidueMassLossPrediction:
     """Run the mass-loss path after the duration owner has admitted its clock."""
-    use_bounds = getattr(observation, "source_id", None) == _RICHTER_CAI
+    use_bounds = getattr(observation, "source_id", None) == RICHTER_CAI_SOURCE_ID
     flags: set[str] = set()
     sample_mass_kg = _located_point(getattr(sample, "mass_kg", None))
 
@@ -3394,19 +3444,31 @@ def _predict_mass_loss_fraction_after_duration(
             if use_bounds:
                 composition = _hashimoto_project_oxide_wt_pct(inventory)
                 modelled_mass = max(0.0, sample_mass_kg - documented_loss_kg - unsupported_mass)
+                intervals = {}
+                for oxide, amount in inventory.items():
+                    if oxide not in composition:
+                        continue
+                    oxide_mass = amount * _formula_terms(oxide)[1]
+                    if oxide in not_modelled:
+                        lower = 0.0
+                        upper = 100.0 * oxide_mass / max(
+                            modelled_mass + oxide_mass, 1.0e-300
+                        )
+                    else:
+                        lower = composition[oxide]
+                        upper = 100.0 * oxide_mass / max(modelled_mass, 1.0e-300)
+                    intervals[oxide] = _residue_interval_record(
+                        composition[oxide],
+                        min(lower, upper),
+                        max(lower, upper),
+                        unit="oxide_wt_percent",
+                    )
                 trajectory.append({
                     "elapsed_s": elapsed, "temperature_K": at_K,
                     "mass_loss_fraction": documented_loss_kg / sample_mass_kg,
                     "residue_yield_fraction": 1.0 - documented_loss_kg / sample_mass_kg,
                     "residue_wt_pct": composition,
-                    "modelled_residue_wt_pct_bounds": {
-                        oxide: (
-                            composition[oxide],
-                            100.0 * amount * _formula_terms(oxide)[1] / modelled_mass,
-                        )
-                        for oxide, amount in inventory.items()
-                        if oxide in modelled_parents and modelled_mass > 0.0
-                    },
+                    "residue_wt_pct_intervals": intervals,
                 })
         channel_parents = {str(species): parent for species, (parent, *_rest) in gas_channels if parent}
         inventory_bounds_by_parent = {}
@@ -3535,6 +3597,14 @@ def _predict_mass_loss_fraction_after_duration(
         )
         metadata["duration_s"] = str(duration_s)
         metadata["duration_source"] = duration_source
+        if use_bounds:
+            metadata["residue_identity_conditions"] = json.dumps(
+                {
+                    "total_pressure_Pa": total_pressure_Pa,
+                    "fO2_consumed": False,
+                },
+                sort_keys=True,
+            )
         payload = omission_payload()
         if payload is not None:
             metadata["below_threshold_omissions"] = payload
@@ -3691,6 +3761,7 @@ def _hashimoto_integrate_geometry(
         # Thermal segments retain the original printed A0/m0 reference.
         initial_mass_kg = initial_sample_mass_kg
     dt_s = duration_s / steps
+    trajectory: list[ResidueTrajectoryPoint] = []
     pO2_steps: list[float] = []
     evaporated_mol: defaultdict[str, float] = defaultdict(float)
     exhausted_mol: dict[str, float] = {}
@@ -3762,6 +3833,22 @@ def _hashimoto_integrate_geometry(
             **({"background_pressure_Pa": background_pressure_Pa}
                if background_pressure_Pa else {}),
         )
+        # Premise: each integrator call starts local time and evaporation at zero.
+        # Algebra: run snapshot = prior run total + this interval's snapshot.
+        # Units: s+s=s and mol+mol=mol. Limit: the first interval has zero prior total.
+        for point in step.trajectory:
+            point_evaporated = dict(evaporated_mol)
+            for species, amount in point.evaporated_mol.items():
+                point_evaporated[species] = (
+                    point_evaporated.get(species, 0.0) + float(amount)
+                )
+            trajectory.append(
+                replace(
+                    point,
+                    elapsed_s=elapsed_s + point.elapsed_s,
+                    evaporated_mol=point_evaporated,
+                )
+            )
         if on_step is not None:
             on_step(inventory, active_channels, area_m2, duration)
         inventory = dict(step.residue_mol)
@@ -3813,6 +3900,12 @@ def _hashimoto_integrate_geometry(
         time_s=elapsed_s,
         substep=0,
     )
+    if trajectory and elapsed_s > 0.0:
+        trajectory[-1] = replace(
+            trajectory[-1],
+            residue_mol=dict(inventory),
+            evaporated_mol=dict(evaporated_mol),
+        )
     final_atoms = _atom_totals(inventory, evaporated_mol)
     exhausted_atoms = _atom_totals(exhausted_mol, {})
     initial_atoms = _atom_totals(initial_inventory_mol, {})
@@ -3843,6 +3936,7 @@ def _hashimoto_integrate_geometry(
     }
     return _HashimotoGeometryIntegration(
         composition_wt_pct=_hashimoto_project_oxide_wt_pct(inventory),
+        trajectory=tuple(trajectory),
         pO2_steps=tuple(pO2_steps),
         exhaustion_notices=tuple(exhaustion_notices),
         refusal=refusal,
@@ -4202,6 +4296,7 @@ def _predict_hashimoto_residue_cohort(
         for alpha_arm, channels, alpha_records, row_key in arm_channels:
             geometry_predictions: dict[str, dict[str, float]] = {}
             geometry_inventory_mol: dict[str, Mapping[str, float] | None] = {}
+            geometry_trajectories: dict[str, tuple[ResidueTrajectoryPoint, ...]] = {}
             pO2_ranges: dict[str, list[float] | None] = {}
             pO2_balance_floor_by_geometry: dict[
                 str, dict[str, float | int | None]
@@ -4225,6 +4320,7 @@ def _predict_hashimoto_residue_cohort(
                 refusal: ResidueEngineNonconvergence | None = None
                 atom_closure: dict[str, float] = {}
                 pO2_balance_floor: dict[str, float | int | None] = {}
+                trajectory: tuple[ResidueTrajectoryPoint, ...] = ()
                 refinement_status = "unconverged_at_cap"
                 while True:
                     integration_result = _hashimoto_integrate_geometry(
@@ -4248,6 +4344,7 @@ def _predict_hashimoto_residue_cohort(
                     integrated_inventory = getattr(
                         integration_result, "inventory_mol", None
                     )
+                    trajectory = getattr(integration_result, "trajectory", ())
                     geometry_inventory_mol[geometry] = (
                         dict(integrated_inventory)
                         if isinstance(integrated_inventory, Mapping)
@@ -4288,6 +4385,7 @@ def _predict_hashimoto_residue_cohort(
                 refinement_status_by_geometry[geometry] = refinement_status
                 refinement_accepted_steps_by_geometry[geometry] = tried_steps[-1]
                 geometry_predictions[geometry] = values
+                geometry_trajectories[geometry] = trajectory
                 geometry_exhaustions[geometry] = exhaustions
                 pO2_balance_floor_by_geometry[geometry] = pO2_balance_floor
                 geometry_refusals[geometry] = (
@@ -4354,6 +4452,8 @@ def _predict_hashimoto_residue_cohort(
                 "density_fallback_2700_kg_m3": True,
                 "oxygen_unbuffered_vacuum": True,
                 "pressure_on_throw_ignored_for_bc": True,
+                "schedule_held_at_printed_target_temperature": True,
+                "unprinted_sample_throw_transient_omitted": True,
                 "feo_melt_redox_stack2_pending": True,
                 "d060_pending": True,
                 "openimcc_liquid_row_extrapolated": bool(extrapolated_liquids),
@@ -4362,6 +4462,7 @@ def _predict_hashimoto_residue_cohort(
                 "experiment_id": experiment_id,
                 "source_id": HASHIMOTO_SOURCE_ID,
                 "run_locator": dict(experiment.get("locator") or {}),
+                "schedule_source": _HASHIMOTO_SCHEDULE_SOURCE,
                 "temperature_K": temperature_K,
                 "duration_s": duration_s,
                 "sample_mass_kg": sample_mass_kg,
@@ -4464,6 +4565,9 @@ def _predict_hashimoto_residue_cohort(
                     if any(geometry_refusals.values())
                     else "complete"
                 ),
+                "trajectory_point_count": len(
+                    geometry_trajectories[primary_geometry]
+                ),
                 "assumption_flags": assumption_flags,
             }
             if geometry_inventory_mol[primary_geometry] is not None:
@@ -4484,6 +4588,7 @@ def _predict_hashimoto_residue_cohort(
                         if geometry_inventory_mol[primary_geometry] is None
                         else dict(geometry_inventory_mol[primary_geometry])
                     ),
+                    trajectory=geometry_trajectories[primary_geometry],
                     provenance=provenance,
                 )
             )
@@ -4498,7 +4603,19 @@ def _predict_hashimoto_residue_cohort(
     return tuple(prediction_rows)
 
 
-_SOSSI_TRACE_PARENTS = {"Mn": "MnO", "Ti": "TiO2"}
+_SOSSI_TRACE_PARENTS = {
+    "Mn": "MnO",
+    "Ti": "TiO2",
+    "Gd": "Gd2O3",
+    "La": "La2O3",
+    "Sc": "Sc2O3",
+    "V": "V2O3",
+    "Yb": "Yb2O3",
+    "Zr": "ZrO2",
+}
+# 0.10 is a chosen comparability cutoff, not a fitted value: about 3x the
+# largest Sossi Table 1 assay RSD (3.4%, Sc), independent of model residuals.
+_RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH = 0.10
 _SOSSI_GEOMETRIES = (
     "pt_loop_bead_sphere_constant",
     "pt_loop_bead_sphere_shrinking",
@@ -4506,15 +4623,15 @@ _SOSSI_GEOMETRIES = (
 )
 _SOSSI_PRIMARY_GEOMETRY = _SOSSI_GEOMETRIES[0]
 _SOSSI_DENSITY_SOURCE = (
-    "labelled 2700 kg/m3 fallback for the Sossi bead geometry sensitivity; "
-    "density is not printed by Sossi"
+    "labelled fallback 2700 kg/m3; density not printed by Sossi; "
+    "used to derive the primary bead area and geometry-sensitivity areas"
 )
 
 
 def _sossi_initial_inventory(
     experiment: Mapping[str, Any], starting_trace_ppm: Mapping[str, float]
 ) -> tuple[dict[str, float], float, float]:
-    """Build the 25 mg FCMAS host plus the run's two measured trace additions."""
+    """Build the 25 mg FCMAS host plus its measured elemental trace additions."""
     sample = experiment.get("sample")
     if not isinstance(sample, Mapping):
         raise ResidueInventoryRefusal("sossi_host_composition_missing")
@@ -4528,8 +4645,14 @@ def _sossi_initial_inventory(
     mass_kg = _hashimoto_point_value(sample.get("mass_kg", {}))
     if not math.isclose(mass_kg, 25.0e-6, rel_tol=0.0, abs_tol=1.0e-12):
         raise ResidueInventoryRefusal("sossi_sample_mass_invalid")
+    # Table 1 gives major oxides as wt% on the stated charge-mass basis. Keep
+    # those printed fractions (their rounded total is 99.75%) rather than
+    # renormalizing them; the separately reported elemental ppm is converted
+    # to trace-oxide formula moles below. Thus oxide-assumption oxygen changes
+    # the reconstructed bulk mass, while the elemental trace mass stays fixed.
     inventory = {
-        str(oxide): float(value) * mass_kg / 100.0 / _formula_terms(str(oxide))[1]
+        str(oxide): mass_kg * float(value) / 100.0
+        / _formula_terms(str(oxide))[1]
         for oxide, value in wt_pct.items()
     }
     for element, parent in _SOSSI_TRACE_PARENTS.items():
@@ -4538,11 +4661,19 @@ def _sossi_initial_inventory(
             raise ResidueInventoryRefusal(
                 "starting_component_ppm_missing", f"missing positive {element} starting ppm"
             )
-        _atoms, element_molar_mass = _formula_terms(element)
+        _, element_molar_mass = _formula_terms(element)
+        parent_atoms, _ = _formula_terms(parent)
+        atoms_per_formula = parent_atoms.get(element, 0.0)
+        if atoms_per_formula <= 0.0:
+            raise ResidueInventoryRefusal(
+                "trace_oxide_element_missing", f"{parent} does not contain {element}"
+            )
+        # Source ppm is elemental mass / initial charge mass. Convert that
+        # element mass to oxide moles by its stoichiometric count; the added
+        # oxygen remains in the inventory used by the activity calculation.
         element_mass_kg = ppm * 1.0e-6 * mass_kg
-        inventory[parent] = inventory.get(parent, 0.0) + (
-            element_mass_kg / element_molar_mass
-        )
+        parent_moles = element_mass_kg / (element_molar_mass * atoms_per_formula)
+        inventory[parent] = inventory.get(parent, 0.0) + parent_moles
     return inventory, mass_kg, math.fsum(
         amount * _formula_terms(oxide)[1] for oxide, amount in inventory.items()
     )
@@ -4751,6 +4882,30 @@ def _sossi_project_element_ppm(
     }
 
 
+def _residue_interval_record(
+    point: float, lower: float, upper: float, *, unit: str
+) -> dict[str, float | bool | str]:
+    """Record a closed prediction interval and whether it can resolve a point."""
+    values = (float(point), float(lower), float(upper))
+    if any(not math.isfinite(value) for value in values):
+        raise ResidueInventoryRefusal("residue_interval_invalid")
+    point, lower, upper = values
+    if lower < 0.0 or upper < lower or point < lower or point > upper:
+        raise ResidueInventoryRefusal("residue_interval_invalid")
+    width = upper - lower
+    relative_width = width / max(abs(point), 1.0e-300)
+    return {
+        "point": point,
+        "lower": lower,
+        "upper": upper,
+        "width": width,
+        "relative_width": relative_width,
+        "max_relative_width": _RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH,
+        "comparable": relative_width <= _RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH,
+        "unit": unit,
+    }
+
+
 def _predict_sossi_residue_cohort(
     experiments: Sequence[Mapping[str, Any]],
     runtime_catalog: Mapping[str, Any],
@@ -4760,7 +4915,7 @@ def _predict_sossi_residue_cohort(
     engine: str,
     selected_experiment_ids: frozenset[str] | None = None,
 ) -> tuple[_SossiResiduePrediction, ...]:
-    """Predict Sossi Mn/Ti with the shared buffered inventory integrator."""
+    """Predict Sossi trace-element residues with the shared inventory integrator."""
     if engine not in {"openimcc", "internal-analytical"}:
         raise ResidueInventoryRefusal("sossi_engine_unsupported", engine)
     from simulator.battery.oxygen_balance import _OXYGEN_GAS_ALPHA_SOURCE
@@ -4802,13 +4957,21 @@ def _predict_sossi_residue_cohort(
             ),
             gas_pack,
         )
+        parent_oxides = set(_SOSSI_TRACE_PARENTS.values())
+        for experiment in experiments:
+            sample = experiment.get("sample")
+            printed = sample.get("printed_composition") if isinstance(sample, Mapping) else None
+            state = printed.get("state") if isinstance(printed, Mapping) else None
+            host = state.get("value") if isinstance(state, Mapping) else None
+            if isinstance(host, Mapping):
+                parent_oxides.update(str(oxide) for oxide in host)
         raw_gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(
-            tuple(_SOSSI_TRACE_PARENTS.values()), gas_pack
+            tuple(sorted(parent_oxides)), gas_pack
         )
         gas_channels = [
             (str(species), str(reaction[0]), float(reaction[1]), float(reaction[2]))
             for species, reaction in raw_gas_channels
-            if str(reaction[0]) in set(_SOSSI_TRACE_PARENTS.values())
+            if str(reaction[0]) in parent_oxides
         ]
     else:
         gas_pack = None
@@ -4851,7 +5014,7 @@ def _predict_sossi_residue_cohort(
 
         selected_channels: list[tuple[str, str, float, str]] = []
         missing_elements: list[str] = []
-        for element, parent in _SOSSI_TRACE_PARENTS.items():
+        for parent in inventory:
             available = [
                 item for item in gas_channels if item[1] == parent
             ] if engine == "openimcc" else [
@@ -4861,7 +5024,6 @@ def _predict_sossi_residue_cohort(
                 and row.get("parent_oxide") == parent
                 and row.get("flux_dormant") is not True
             ]
-            added = 0
             for species, channel_parent, _reaction_n, _reaction_o2 in available:
                 matches = [
                     (name, row)
@@ -4888,18 +5050,9 @@ def _predict_sossi_residue_cohort(
                     else catalog_name
                 )
                 selected_channels.append((species, parent, alpha, f"{catalog_name}: {source}"))
-                added += 1
-            if added == 0:
-                missing_elements.append(element)
-        if len(missing_elements) == len(_SOSSI_TRACE_PARENTS):
-            raise ResidueInventoryRefusal(
-                "channel_missing", ",".join(missing_elements)
-            )
-        # A missing channel is a refusal for that element, never a retained
-        # trace prediction. Remove its unsupported oxide from this engine's
-        # starting inventory before evaluating the supported channel.
-        for element in missing_elements:
-            inventory.pop(_SOSSI_TRACE_PARENTS[element], None)
+        # No-channel trace oxides remain in the activity composition and as
+        # retained-at-initial terms. Their possible loss enters the interval,
+        # not a zero flux or a whole-residue refusal.
         channels = tuple(
             ResidueChannel(species, species, parent, alpha, source)
             for species, parent, alpha, source in selected_channels
@@ -5079,22 +5232,18 @@ def _predict_sossi_residue_cohort(
         channels = tuple(
             channel for channel in channels if channel.species in pressure_species
         )
-        for element, parent in _SOSSI_TRACE_PARENTS.items():
-            if not any(channel.parent_oxide == parent for channel in channels):
-                if element not in missing_elements:
-                    missing_elements.append(element)
-                inventory.pop(parent, None)
-        if not channels:
-            raise ResidueInventoryRefusal(
-                "channel_missing", ",".join(missing_elements)
-            )
-        supported_elements = tuple(
-            element for element in _SOSSI_TRACE_PARENTS if element not in missing_elements
-        )
-        if not supported_elements:
-            raise ResidueInventoryRefusal(
-                "channel_missing", ",".join(missing_elements)
-            )
+        modelled_parents = {
+            str(channel.parent_oxide)
+            for channel in channels
+            if channel.parent_oxide is not None
+        }
+        missing_parent_oxides = set(inventory) - modelled_parents
+        missing_elements = [
+            element
+            for element, parent in _SOSSI_TRACE_PARENTS.items()
+            if parent in missing_parent_oxides
+        ]
+        tracked_elements = tuple(_SOSSI_TRACE_PARENTS)
         initial_melt_mass_kg = math.fsum(
             amount * _formula_terms(oxide)[1]
             for oxide, amount in inventory.items()
@@ -5116,6 +5265,7 @@ def _predict_sossi_residue_cohort(
         steps = min(_HASHIMOTO_N_CAP, max(8, math.ceil(duration_s / 60.0)))
         geometry_predictions: dict[str, dict[str, float]] = {}
         geometry_inventory_mol: dict[str, dict[str, float]] = {}
+        geometry_evaporated_mol: dict[str, dict[str, float]] = {}
         geometry_buffer_exchange: dict[str, float] = {}
         geometry_refinement: dict[str, dict[str, Any]] = {}
         run_refusal: ResidueEngineNonconvergence | None = None
@@ -5128,6 +5278,7 @@ def _predict_sossi_residue_cohort(
             buffer_exchange = 0.0
             while True:
                 current_inventory = dict(inventory)
+                evaporated_mol: defaultdict[str, float] = defaultdict(float)
                 buffer_exchange = 0.0
                 initial_total_mass = initial_melt_mass_kg
                 dt = duration_s / steps
@@ -5157,16 +5308,20 @@ def _predict_sossi_residue_cohort(
                         break
                     current_inventory = dict(step_result.residue_mol)
                     buffer_exchange += step_result.buffer_oxygen_exchange_mol
+                    for species, amount in getattr(
+                        step_result, "evaporated_mol", {}
+                    ).items():
+                        evaporated_mol[str(species)] += float(amount)
                 if run_refusal is not None:
                     break
                 accepted = _sossi_project_element_ppm(
-                    current_inventory, buffer_exchange, supported_elements
+                    current_inventory, buffer_exchange, tracked_elements
                 )
                 tried.append(steps)
                 if previous is not None:
                     difference = max(
                         abs(math.log10(accepted[element] / previous[element]))
-                        for element in supported_elements
+                        for element in tracked_elements
                         if accepted[element] > 0.0 and previous[element] > 0.0
                     )
                     differences.append(difference)
@@ -5180,6 +5335,7 @@ def _predict_sossi_residue_cohort(
                 break
             geometry_predictions[geometry] = accepted
             geometry_inventory_mol[geometry] = dict(current_inventory)
+            geometry_evaporated_mol[geometry] = dict(evaporated_mol)
             geometry_buffer_exchange[geometry] = buffer_exchange
             geometry_refinement[geometry] = {
                 "steps_tried": tried,
@@ -5217,10 +5373,94 @@ def _predict_sossi_residue_cohort(
                 min(row[element] for row in geometry_predictions.values()),
                 max(row[element] for row in geometry_predictions.values()),
             )
-            for element in supported_elements
+            for element in tracked_elements
         }
         primary_inventory = geometry_inventory_mol[_SOSSI_PRIMARY_GEOMETRY]
         primary_buffer_exchange = geometry_buffer_exchange[_SOSSI_PRIMARY_GEOMETRY]
+        primary_mass_kg, primary_element_masses_kg = (
+            _inventory_bulk_and_element_masses_kg(
+                primary_inventory, primary_buffer_exchange, tracked_elements
+            )
+        )
+        not_modelled_by_element: dict[str, dict[str, float | str]] = {}
+        initial_moles = math.fsum(inventory.values())
+        not_modelled_oxides = {
+            oxide: {
+                "initial_mol": inventory[oxide],
+                "initial_mass_kg": inventory[oxide] * _formula_terms(oxide)[1],
+                "initial_wt_pct": (
+                    100.0
+                    * inventory[oxide]
+                    * _formula_terms(oxide)[1]
+                    / initial_melt_mass_kg
+                ),
+                "initial_mol_pct": 100.0 * inventory[oxide] / initial_moles,
+                "reason": "no_evaporation_channel_for_parent_oxide",
+                "retention_default": "retained_at_initial_mass",
+                "activity_effect": (
+                    "second_order_response_to_unknown_retention_not_modelled"
+                ),
+            }
+            for oxide in sorted(missing_parent_oxides)
+            if inventory[oxide] > 0.0
+        }
+        not_modelled_mass_kg = math.fsum(
+            float(row["initial_mass_kg"])
+            for row in not_modelled_oxides.values()
+        )
+        for element in missing_elements:
+            parent = _SOSSI_TRACE_PARENTS[element]
+            parent_moles = inventory[parent]
+            parent_mass_kg = parent_moles * _formula_terms(parent)[1]
+            element_mass_kg = (
+                float(starting_trace_ppm_by_experiment[experiment_id][element])
+                * 1.0e-6
+                * sample_mass_kg
+            )
+            not_modelled_by_element[element] = {
+                "oxide": parent,
+                "initial_mol": parent_moles,
+                "initial_mass_kg": parent_mass_kg,
+                "initial_wt_pct": 100.0 * parent_mass_kg / initial_melt_mass_kg,
+                "initial_mol_pct": 100.0 * parent_moles / initial_moles,
+                "initial_element_mass_kg": element_mass_kg,
+                "reason": "no_evaporation_channel_for_parent_oxide",
+                "retention_default": "retained_at_initial_mass",
+                "activity_effect": "second_order_response_to_unknown_retention_not_modelled",
+            }
+        modelled_mass_at_zero_retention_kg = primary_mass_kg - not_modelled_mass_kg
+        if modelled_mass_at_zero_retention_kg <= 0.0:
+            raise ResidueInventoryRefusal("sossi_residue_mass_invalid")
+        element_ppm_intervals: dict[str, dict[str, float | bool | str]] = {}
+        primary_element_ppm = dict(geometry_predictions[_SOSSI_PRIMARY_GEOMETRY])
+        for element in tracked_elements:
+            point = primary_element_ppm[element]
+            if element in missing_elements:
+                parent = _SOSSI_TRACE_PARENTS[element]
+                parent_mass_kg = inventory[parent] * _formula_terms(parent)[1]
+                element_mass_kg = float(
+                    not_modelled_by_element[element]["initial_element_mass_kg"]
+                )
+                upper = element_mass_kg / (
+                    modelled_mass_at_zero_retention_kg + parent_mass_kg
+                ) * 1.0e6
+                lower = 0.0
+            else:
+                element_mass_kg = primary_element_masses_kg[element]
+                lower = point
+                upper = element_mass_kg / modelled_mass_at_zero_retention_kg * 1.0e6
+            element_ppm_intervals[element] = _residue_interval_record(
+                point, min(lower, upper), max(lower, upper), unit="ppm"
+            )
+        trace_oxide_assumptions = {
+            element: {
+                "oxide": parent,
+                "flag": "trace_oxide_valence_default",
+                "basis": "source reports elemental ppm; oxide form is an inventory assumption",
+            }
+            for element, parent in _SOSSI_TRACE_PARENTS.items()
+            if element not in {"Mn", "Ti"}
+        }
         printed_composition = sample.get("printed_composition", {})
         prediction_rows.append(
             _SossiResiduePrediction(
@@ -5254,11 +5494,14 @@ def _predict_sossi_residue_cohort(
                     "starting_trace_ppm": dict(
                         starting_trace_ppm_by_experiment.get(experiment_id, {})
                     ),
-                    "starting_trace_basis": "element ppm on the printed approximately 25 mg chemical basis",
+                    "starting_trace_basis": "Table 1 measured elemental ppm by mass applied to the printed 25 mg charge basis",
                     "geometry_policy_id": _SOSSI_PRIMARY_GEOMETRY,
                     "geometry_areas_m2": areas,
                     "integrated_inventory_mol": primary_inventory,
                     "initial_inventory_mol": dict(inventory),
+                    "evaporated_inventory_mol": geometry_evaporated_mol[
+                        _SOSSI_PRIMARY_GEOMETRY
+                    ],
                     "area_m2_initial_by_geometry": areas,
                     "area_evolution_by_geometry": {
                         _SOSSI_GEOMETRIES[0]: "constant sphere area",
@@ -5282,6 +5525,22 @@ def _predict_sossi_residue_cohort(
                     "integration": geometry_refinement,
                     "gas_channel_omissions": omissions,
                     "channel_missing_elements": tuple(missing_elements),
+                    "not_modelled": not_modelled_by_element,
+                    "not_modelled_oxides": not_modelled_oxides,
+                    "not_modelled_initial_mass_kg": not_modelled_mass_kg,
+                    "not_modelled_initial_wt_pct": (
+                        100.0 * not_modelled_mass_kg / initial_melt_mass_kg
+                    ),
+                    "not_modelled_initial_mol_pct": (
+                        100.0
+                        * math.fsum(
+                            inventory[oxide]
+                            for oxide in missing_parent_oxides
+                        )
+                        / initial_moles
+                    ),
+                    "element_ppm_intervals": element_ppm_intervals,
+                    "trace_oxide_assumptions": trace_oxide_assumptions,
                     **(
                         {"engine_binding_identity": engine_binding_identity}
                         if engine_binding_identity is not None

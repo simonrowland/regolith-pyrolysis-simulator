@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Callable, Mapping, Sequence
 from simulator.battery.source_declarations import (
     HASHIMOTO_RESIDUE_PREDICTOR,
     LANGMUIR_RESIDUE_PREDICTOR,
+    RICHTER_RESIDUE_PREDICTOR,
     SOSSI_RESIDUE_PREDICTOR,
     declared_residue_predictor,
 )
@@ -353,6 +354,7 @@ def _score_store_with_decisions(
         _knudsen_residue_prediction,
         _langmuir_residue_prediction,
         _prepare_score_run,
+        _richter_residue_prediction,
         _source_alignment_group_key,
         _sossi_residue_prediction,
         _validated_score_engines,
@@ -580,6 +582,19 @@ def _score_store_with_decisions(
                                 residue_prediction_cache,
                                 selected_experiment_ids=prepared.sossi_experiment_ids,
                                 test_experiment_ids=prepared.test_experiment_ids,
+                            )
+                        if (
+                            _shard_failure_reason is None
+                            and duplicate_detail is None
+                            and predict is None
+                            and isinstance(point.identity, Identity)
+                            and quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION
+                            and declared_residue_predictor(point.source_id)
+                            == RICHTER_RESIDUE_PREDICTOR
+                            and engine in {Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL}
+                        ):
+                            prediction = _richter_residue_prediction(
+                                context, point, engine, residue_prediction_cache
                             )
                         if (
                             _shard_failure_reason is None

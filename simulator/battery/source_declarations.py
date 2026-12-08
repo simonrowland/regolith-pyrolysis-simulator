@@ -14,6 +14,7 @@ from simulator.reference_data.robie_waldbaum_1968_usgs_b1259_loader import (
 from simulator.source_ids import (
     FEDKIN_SOURCE_ID,
     HASHIMOTO_SOURCE_ID,
+    RICHTER_CAI_SOURCE_ID,
     RYS_SOURCE_ID,
     SCHAEFER_FEGLEY_SOURCE_ID,
     SF04_WORKBOOK_SOURCE_ID,
@@ -35,6 +36,7 @@ SOSSI_RESIDUE_PREDICTOR = "sossi"
 LANGMUIR_RESIDUE_PREDICTOR = "langmuir"
 NEUMAN_2026_SOURCE_ID = "neuman-2026-levitation-k-isotopes"
 ZHANG_2021_SOURCE_ID = "zhang-2021-acsesc-si"
+RICHTER_RESIDUE_PREDICTOR = "richter_cai"
 MAVROGENES_SOURCE_ID = "mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas"
 KEMS_137_SOURCE_ID = "kems-137-bischof-2023"
 B677_SOURCE_ID = "pankratz-1984-usbm-b677"
@@ -106,6 +108,12 @@ SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
         "residue_component_phase": SourceRule(
             Phase.L,
             "Hashimoto Table 3 identifies the recovered spherule as the run-end silicate melt",
+        ),
+    },
+    RICHTER_CAI_SOURCE_ID: {
+        "residue_predictor": SourceRule(
+            RICHTER_RESIDUE_PREDICTOR,
+            "Richter Table 1 residue oxides use the existing mass-loss trajectory",
         ),
     },
     SOSSI_SOURCE_ID: {
