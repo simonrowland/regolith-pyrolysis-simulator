@@ -241,9 +241,18 @@ def test_b677_potassium_gas_uses_printed_ideal_gas_basis(tmp_path: Path) -> None
     # The record flags its "(c,1,g)" heading as OCR-suspect; the extract
     # prints K(c,l,g). Keep the mixed phase unknown (records/table-0095.json:6-27;
     # source/mineru/pankratz-1984-usbm-b677-p041-p080.md:863-876).
-    assert refused_enthalpy.refusal_reason is RefusalReason.UNSUPPORTED
-    assert refused_enthalpy.refusal_detail["reason"] == "engine-thermo-does-not-emit"
-    assert refused_enthalpy.refusal_detail["quantity"] == "H_minus_H298"
+    # The new VapoRock phase default now lets this cell reach the H298 basis
+    # gate. It must still refuse: table-0095's mixed stable-phase series uses
+    # condensed K at 298 K, while JANAF K-005 is the explicitly ideal-gas
+    # K(g) reference. The unresolved species phase and the distinct table
+    # basis are real identity differences, so K-005's H(T)-H(298) is not a
+    # valid value for this observation.
+    assert refused_enthalpy.refusal_reason is RefusalReason.IDENTITY_MISMATCH
+    assert refused_enthalpy.refusal_detail["reason"] == "tabulated_table_basis_mismatch"
+    assert refused_enthalpy.refusal_detail["observation_table"] == "table-0095"
+    assert refused_enthalpy.refusal_detail["observation_phase"] is None
+    assert refused_enthalpy.refusal_detail["gas_table"] == "K-005"
+    assert refused_enthalpy.refusal_detail["gas_phase"] == Phase.G.value
 
     restored = _identity_from_plain(to_plain(heat_capacity.identity))
     assert restored.per.reason == heat_capacity.identity.per.reason
