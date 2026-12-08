@@ -6156,28 +6156,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             *,
             reason: str | None = None,
         ) -> LiquidFeODomain:
-            floor_builder = getattr(
-                self, '_freeze_gate_kress_floor_curve', None,
-            )
-            floor_curve = (
-                floor_builder(None, [])
-                if callable(floor_builder)
-                else None
-            )
-            if not isinstance(floor_curve, Mapping):
-                return domain(
-                    below_liquidus=None,
-                    liquidus_T_C=None,
-                    solidus_T_C=None,
-                    source=source,
-                    liquidus_unknown=True,
-                )
-            floor_T_C = float(floor_curve['liquidus_T_C'])
             return domain(
-                below_liquidus=not (T_C > floor_T_C),
-                liquidus_T_C=floor_T_C,
-                solidus_T_C=float(floor_curve['solidus_T_C']),
-                source=str(floor_curve['source']),
+                below_liquidus=True,
+                liquidus_T_C=None,
+                solidus_T_C=None,
+                source=source,
                 reason=reason,
             )
 
@@ -6272,13 +6255,16 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
 
         if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED:
-            return floor_or_unknown(
-                'none:liquidus_unknown_after_domain_identity_change'
-                if retained_identity_changed
-                else 'none:liquidus_gate_not_established'
-            )
+            return None
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
-            return floor_or_unknown(curve.source, reason=curve.reason)
+            floor_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+            return domain(
+                below_liquidus=T_C <= floor_T_C,
+                liquidus_T_C=floor_T_C,
+                solidus_T_C=floor_T_C,
+                source=_KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+                reason=curve.reason,
+            )
         if curve is None:
             return floor_or_unknown(
                 'none:liquidus_unknown_after_domain_identity_change'
@@ -6296,20 +6282,25 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 else 'none:liquidus_unresolved'
             )
 
+        is_floor = curve.get('is_liquidus_floor') is True
         try:
-            liquidus_T_C = float(curve["liquidus_T_C"])
+            liquidus_T_C = (
+                float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+                if is_floor
+                else float(curve["liquidus_T_C"])
+            )
             raw_solidus = curve.get("solidus_T_C")
             solidus_T_C = None if raw_solidus is None else float(raw_solidus)
         except (TypeError, ValueError, OverflowError):
             return floor_or_unknown('none:liquidus_unresolved')
         source = str(curve.get("source") or "liquidus_solidus")
-        is_floor = curve.get('is_liquidus_floor') is True
         refusal = curve.get('gate_provider_refusal') if is_floor else None
         refusal_reason = (
             refusal.get('reason')
             if isinstance(refusal, Mapping)
             else None
         )
+        floor_reason = curve.get('reason') if is_floor else None
         if not self._freeze_gate_curve_uses_magemin_domain_identity(curve):
             domain_identity = not_applicable_identity
         # Use a resolved silicate liquidus directly. A curve marked as the
@@ -6324,7 +6315,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 else source
             ),
             reason=(
-                refusal_reason
+                floor_reason
+                if isinstance(floor_reason, str)
+                else refusal_reason
                 if isinstance(refusal_reason, str)
                 else None
             ),

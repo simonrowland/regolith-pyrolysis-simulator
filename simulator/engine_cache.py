@@ -2404,7 +2404,13 @@ def cached_engine_call(
             or isinstance(hot, (list, tuple))
         ):
             raise TypeError("result has no declared HOT projection")
-        hot_value, provenance = _encode_hot(storage_value)
+        encoded_value = (
+            Provenance(storage_value)
+            if _engine_carries_disclosures(engine_id)
+            and disclosure_runtime is not None
+            else storage_value
+        )
+        hot_value, provenance = _encode_hot(encoded_value)
     except (TypeError, ValueError):
         with _LOCK:
             counts = _counter_bucket(engine_id)

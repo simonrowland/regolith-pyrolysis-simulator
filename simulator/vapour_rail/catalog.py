@@ -1244,12 +1244,8 @@ class CompiledPressureEvaluator:
             ),
         )
         # Non-field attributes so t-622 dataclass canonicalization is unchanged.
-        # The collector is the only reader. The legacy extrapolation slot
-        # stays, including None, so an in-band evaluation keeps that
-        # attribute. A floor notice fills it only when the collected receipt
-        # did not carry one. Every other receipt notice, and every notice on
-        # the evaluator (a diagnostic admission that is the only one, or a
-        # future *_notice), is copied by the same scan. Pressure is unchanged.
+        # Keep the established primary extrapolation notice and expose every
+        # distinct notice in the plural attribute for downstream publication.
         from simulator.vapour_rail.instrumentation import (
             notice_attribute,
             public_carrier_notices,
@@ -1266,19 +1262,20 @@ class CompiledPressureEvaluator:
             if isinstance(receipt, Mapping)
             else {}
         )
-        # The attribute stays one dict when the carrier has one notice.
-        # Publication lists are applied by the request/provider surfaces.
-        extrapolation_items = list(
-            receipt_notices.get("extrapolation_notice") or ()
-        )
+        # Temperature range remains the primary notice when present; oxygen
+        # receipt notices follow it in the plural collection.
+        extrapolation_items: list[Mapping[str, Any]] = []
         if temperature_notice:
             extrapolation_items.append(temperature_notice)
-        object.__setattr__(
-            evaluation,
-            "extrapolation_notice",
-            notice_attribute(extrapolation_items)
-            if extrapolation_items
-            else _pO2_floor_inversion_notice(
+        extrapolation_items.extend(
+            receipt_notices.get("extrapolation_notice") or ()
+        )
+        self_notices = public_carrier_notices(self)
+        extrapolation_items.extend(
+            self_notices.get("extrapolation_notice") or ()
+        )
+        if not extrapolation_items:
+            floor_notice = _pO2_floor_inversion_notice(
                 species_id=self.species_id,
                 pressure_pa=pressure_pa,
                 pO2_exponent=self.pO2_exponent,
@@ -1287,37 +1284,31 @@ class CompiledPressureEvaluator:
                     pO2_bar=pO2_bar_raw,
                 ),
                 was_clamped=False,
-            ),
+            )
+            if floor_notice is not None:
+                extrapolation_items.append(floor_notice)
+        distinct_extrapolation = notice_attribute(extrapolation_items)
+        if isinstance(distinct_extrapolation, Mapping):
+            extrapolation_items = [dict(distinct_extrapolation)]
+        elif isinstance(distinct_extrapolation, list):
+            extrapolation_items = distinct_extrapolation
+        else:
+            extrapolation_items = []
+        object.__setattr__(
+            evaluation,
+            "extrapolation_notice",
+            extrapolation_items[0] if extrapolation_items else None,
         )
+        object.__setattr__(evaluation, "extrapolation_notices", extrapolation_items)
         # Receipt notices and evaluator notices share a key. Assigning the
         # evaluator last used to drop a distinct notice on the oxygen receipt.
-        # Merge each key, then exact-dedupe. extrapolation_notice was set
-        # above (receipt items, or the floor notice) and is merged in too.
+        # Merge every other notice key from both carriers as well.
         merged_notices: dict[str, list[Mapping[str, Any]]] = {}
-        for notice_key, items in receipt_notices.items():
-            if notice_key == "extrapolation_notice":
-                continue
-            merged_notices.setdefault(notice_key, []).extend(items)
-        for notice_key, items in public_carrier_notices(self).items():
-            merged_notices.setdefault(notice_key, []).extend(items)
-        extrapolation_items = list(merged_notices.pop("extrapolation_notice", ()))
-        if extrapolation_items:
-            existing = getattr(evaluation, "extrapolation_notice", None)
-            if isinstance(existing, Mapping):
-                existing_items: list[Mapping[str, Any]] = [existing]
-            elif isinstance(existing, (list, tuple)) and not isinstance(
-                existing, (str, bytes)
-            ):
-                existing_items = [
-                    item for item in existing if isinstance(item, Mapping)
-                ]
-            else:
-                existing_items = []
-            object.__setattr__(
-                evaluation,
-                "extrapolation_notice",
-                notice_attribute([*existing_items, *extrapolation_items]),
-            )
+        for notice_source in (receipt_notices, self_notices):
+            for notice_key, items in notice_source.items():
+                if notice_key == "extrapolation_notice":
+                    continue
+                merged_notices.setdefault(notice_key, []).extend(items)
         for notice_key, items in merged_notices.items():
             object.__setattr__(evaluation, notice_key, notice_attribute(items))
         # Single registration site. A diagnostic admission registers from the
@@ -1489,7 +1480,7 @@ class CompiledPressureEvaluator:
                 payload, "extrapolation_notice", temperature_notice
             )
         # Shadow has no behavior authority and is not a second registration
-        # site. Notices on this typed payload are still a list.
+        # site. Extrapolation keeps the primary and plural publication fields.
         if self.pO2_exponent and math.isfinite(ln_pressure):
             pressure_pa = math.exp(float(ln_pressure))
             receipt = o2_potential.observation_or_setpoint_receipt

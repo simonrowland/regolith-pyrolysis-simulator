@@ -550,8 +550,9 @@ def notice_attribute(
     """Legacy attribute shape: one dict, or a list when there are several.
 
     Evaluation attributes and the physics-metadata digest use this.
-    Typed publication does not. ``merge_public_notice`` always stores a list,
-    including a lone ``extrapolation_notice``.
+    Typed publication uses its carrier convention: extrapolation keeps the
+    primary dict under ``extrapolation_notice`` and all distinct notices in
+    ``extrapolation_notices``.
     """
 
     copied = _dedupe_notices(tuple(items or ()))
@@ -569,14 +570,24 @@ def merge_public_notice(
 ) -> None:
     """Append one disclosure onto a typed publication surface.
 
-    The value is always a list. One notice and two notices have the same
-    type. An exact duplicate is dropped; a distinct one is kept. Legacy
-    readers that still expect one ``extrapolation_notice`` dict use
-    ``notice_attribute`` on the way into an evaluation attribute or a
-    physics-metadata digest. They do not write the typed surface.
+    Extrapolation keeps its established two-field shape: the first distinct
+    notice is under ``extrapolation_notice`` and all distinct notices are in
+    ``extrapolation_notices``. Other notice keys remain list-valued so a
+    surface can preserve distinct notices from multiple carriers.
     """
 
     if not isinstance(notice, Mapping) or not notice:
+        return
+    if key == "extrapolation_notices":
+        key = "extrapolation_notice"
+    if key == "extrapolation_notice":
+        current = [
+            *_iter_notice_mappings(target.get(key)),
+            *_iter_notice_mappings(target.get("extrapolation_notices")),
+        ]
+        merged = _dedupe_notices((*current, notice))
+        target[key] = merged[0]
+        target["extrapolation_notices"] = list(merged)
         return
     existing = target.get(key)
     current = list(_iter_notice_mappings(existing))
@@ -585,11 +596,11 @@ def merge_public_notice(
 
 
 def apply_public_carrier_notices(target: dict[str, Any], carrier: Any) -> None:
-    """Copy every carrier notice onto ``target`` as a list.
+    """Copy every carrier notice onto ``target``.
 
-    Distinct disclosures under one key are both kept. Exact duplicates
-    collapse. Nothing is dropped by ``setdefault``. A lone notice stays a
-    one-element list.
+    Extrapolation uses the legacy singleton plus its plural list; other
+    notice keys retain every distinct item as a list. Exact duplicates
+    collapse.
     """
 
     for key, notices in public_carrier_notices(carrier).items():

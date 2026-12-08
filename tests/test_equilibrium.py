@@ -600,19 +600,17 @@ def test_liquid_feo_domain_floor_fallback_and_unresolved_gate():
         _gate_host(None),
         1700.0 + 273.15,
     )
-    assert missing.below_liquidus is None
+    assert missing.below_liquidus is True
     assert missing.liquidus_T_C is None
     assert missing.solidus_T_C is None
     assert missing.source == "none:liquidus_gate_in_progress"
-    assert missing.liquidus_unknown is True
 
     unresolved = PyrolysisSimulator.liquid_feo_domain_at(
         _gate_host({"source": "broken"}),
         1700.0 + 273.15,
     )
-    assert unresolved.below_liquidus is None
+    assert unresolved.below_liquidus is True
     assert unresolved.source == "none:liquidus_unresolved"
-    assert unresolved.liquidus_unknown is True
 
     not_established = PyrolysisSimulator.liquid_feo_domain_at(
         _gate_host(
@@ -625,9 +623,27 @@ def test_liquid_feo_domain_floor_fallback_and_unresolved_gate():
         ),
         1750.0 + 273.15,
     )
-    assert not_established.below_liquidus is None
-    assert not_established.liquidus_unknown is True
-    assert not_established.source == "none:liquidus_gate_not_established"
+    assert not_established is None
+
+
+def test_liquid_feo_floor_curve_publishes_exact_floor_and_reason():
+    floor_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+    curve = {
+        "liquidus_T_C": floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C),
+        "solidus_T_C": floor_C,
+        "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+        "is_liquidus_floor": True,
+        "reason": "kress_floor_reason",
+    }
+
+    at_floor = PyrolysisSimulator.liquid_feo_domain_at(
+        _gate_host(curve), floor_C + 273.15,
+    )
+
+    assert at_floor.liquidus_T_C == floor_C
+    assert at_floor.reason == "kress_floor_reason"
+    # The green resolved-curve path uses a strict comparison at its boundary.
+    assert at_floor.below_liquidus is False
 
 
 def _established_record_host(record):

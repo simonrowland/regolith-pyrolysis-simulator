@@ -725,7 +725,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/reduced_real_determinism.py:_source_module_digest': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 9570,
+        "line": 9578,
         "kind": 'lru',
         "name": '_source_module_digest',
         "carries_disclosure": False,
@@ -941,7 +941,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:rates_cache': {
         "path": 'simulator/core.py',
-        "line": 8048,
+        "line": 8058,
         "kind": 'store',
         "name": 'rates_cache',
         "carries_disclosure": False,
@@ -949,7 +949,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/diagnostic_helpers/extract_reproduction.py:_LEGACY_VIEW_CACHE': {
         "path": 'simulator/diagnostic_helpers/extract_reproduction.py',
-        "line": 1978,
+        "line": 1977,
         "kind": 'store',
         "name": '_LEGACY_VIEW_CACHE',
         "carries_disclosure": False,
@@ -1077,7 +1077,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/runner/__init__.py:per_hour_summary_cache': {
         "path": 'simulator/runner/__init__.py',
-        "line": 6300,
+        "line": 6303,
         "kind": 'store',
         "name": 'per_hour_summary_cache',
         "carries_disclosure": False,
@@ -1085,7 +1085,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/runner/__init__.py:unresolved_entries': {
         "path": 'simulator/runner/__init__.py',
-        "line": 1412,
+        "line": 1410,
         "kind": 'store',
         "name": 'unresolved_entries',
         "carries_disclosure": False,
@@ -1093,7 +1093,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/runner/__init__.py:reduced_real_cache': {
         "path": 'simulator/runner/__init__.py',
-        "line": 1053,
+        "line": 1051,
         "kind": 'store',
         "name": 'reduced_real_cache',
         "carries_disclosure": False,

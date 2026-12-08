@@ -8552,13 +8552,28 @@ def _assert_corrupt_cache_row_misses_and_replaces(
     monkeypatch.setattr(run_disclosure, "accept_stored_memo", record_disclosure)
     capture._store(artifact, key, current_payload, law_disclosures=[])
     if persistent:
-        _store_raw_replay_payload(
-            capture,
-            artifact,
-            key,
-            corrupt_payload,
-            law_disclosures=[],
-        )
+        assert db_path is not None
+        key_hash = rrd._sha256(canonical_json_bytes(key))
+        payload_bytes = canonical_json_bytes(corrupt_payload)
+        payload_hash = rrd._sha256(payload_bytes)
+        # Install a malformed on-disk row directly. Calling the public put
+        # helper here would correctly reject a different payload for an
+        # already-admitted key, before the read-miss path is exercised.
+        with sqlite3.connect(db_path) as connection:
+            cursor = connection.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_bytes = ?, payload_sha256 = ? "
+                "WHERE artifact = ? AND key_hash = ?",
+                (payload_bytes, payload_hash, artifact, key_hash),
+            )
+            assert cursor.rowcount == 1
+            stored = connection.execute(
+                f"SELECT payload_bytes, payload_sha256 "
+                f"FROM {PT1_EQUILIBRIUM_TABLE} "
+                "WHERE artifact = ? AND key_hash = ?",
+                (artifact, key_hash),
+            ).fetchone()
+        assert stored == (payload_bytes, payload_hash)
     else:
         entry = capture._entries[_key_hash(key)]
         entry["payload"] = copy.deepcopy(corrupt_payload)
@@ -11626,6 +11641,7 @@ def test_gate_capture_keeps_live_result_on_postwrite_policy_miss(
     }
     seed_gate_curve_memo_record(sim, curve)
     monkeypatch.setattr(capture.persistent_store, "get", lambda **_kwargs: None)
+    live_fills_before = capture.live_fills
 
     capture.capture_gate_curve(sim, fO2_log=fO2_log, curve=curve)
 
@@ -11634,6 +11650,8 @@ def test_gate_capture_keeps_live_result_on_postwrite_policy_miss(
     assert notices[0]["kind"] == "reduced_real_cache_capture_readback_miss"
     assert capture.last_cache_state is None
     assert sim._last_reduced_real_cache_state is None
+    assert capture.capture_sequence[-1]["hash"] not in capture._entries
+    assert capture.live_fills == live_fills_before
     assert _persistent_artifact_count(db_path, "freeze_gate_curve") == 1
 
 
@@ -11652,6 +11670,7 @@ def test_equilibrium_capture_keeps_live_result_on_postwrite_policy_miss(
             payload.pop("last_vapor_pressure_diagnostic")
         return payload
 
+    live_fills_before = capture.live_fills
     with monkeypatch.context() as patch:
         patch.setattr(
             rrd,
@@ -11665,6 +11684,8 @@ def test_equilibrium_capture_keeps_live_result_on_postwrite_policy_miss(
     assert notices[0]["kind"] == "reduced_real_cache_capture_readback_miss"
     assert capture.last_cache_state is None
     assert sim._last_reduced_real_cache_state is None
+    assert capture.capture_sequence[-1]["hash"] not in capture._entries
+    assert capture.live_fills == live_fills_before
     assert _persistent_artifact_count(db_path, "equilibrium_post_record") == 1
 
     capture.capture_equilibrium(sim, result)

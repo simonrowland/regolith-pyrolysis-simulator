@@ -3102,12 +3102,17 @@ def build_per_hour_summary(
                     continue
                 found = public_carrier_notices(channel)
                 if found:
-                    pressure_notices[str(species)] = {
-                        key: [dict(item) for item in items]
-                        for key, items in found.items()
-                    }
-        # Each notice key publishes the full list. A carrier whose only
-        # notice is a diagnostic admission still appears.
+                    published: dict[str, Any] = {}
+                    for key, items in found.items():
+                        copied = [dict(item) for item in items]
+                        if key == "extrapolation_notice":
+                            published[key] = copied[0]
+                            published["extrapolation_notices"] = copied
+                        else:
+                            published[key] = copied
+                    pressure_notices[str(species)] = published
+        # This established per-species summary keeps the primary notice. The
+        # plural collection is also carried with the other carrier notices.
         extrapolation_notices = {
             species: notices["extrapolation_notice"]
             for species, notices in pressure_notices.items()

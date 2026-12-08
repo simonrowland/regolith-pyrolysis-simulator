@@ -326,10 +326,10 @@ def _attach_pO2_floor_inversion_notices(
         if notice is None:
             continue
         notices[str(species)] = notice
-        # Typed oxide provenance stores every notice as a list. A direct
-        # dict makes a consumer iterating records receive string keys.
-        # The species map above stays one body per species.
-        merge_public_notice(provenance, "floor_inversion_notice", notice)
+        # This per-species legacy slot carries one floor-inversion notice.
+        # The temperature-range alias below separately exposes the plural
+        # collection for consumers that merge distinct extrapolation causes.
+        provenance["floor_inversion_notice"] = dict(notice)
         # Dual-write this floor notice onto extrapolation_notice so
         # wall/Pareto keep the existing field. Do not replace a
         # temperature-range notice the collector already sees on that key.
@@ -4301,6 +4301,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
         from simulator.vapour_rail.catalog import CatalogCompileError
         from simulator.vapour_rail.instrumentation import (
             apply_public_carrier_notices,
+            merge_public_notice,
         )
 
         for name, data in oxide_vapors_data.items():
@@ -4517,12 +4518,6 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                             ),
                         )
                     )
-                    oxide_vapor_extrapolations[name]["status"] = (
-                        evaluation.status
-                    )
-                    oxide_vapor_extrapolations[name]["acquisition_flag"] = (
-                        evaluation.acquisition_flag
-                    )
                     warnings.append(str(evaluation.status))
                     # Premise: the compiled evaluator's consequence-aware
                     # continuation is its best available point estimate; refusing
@@ -4684,6 +4679,12 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     "source_label": source_label,
                 }
                 if compiled_evaluator is not None:
+                    if name in oxide_vapor_extrapolations:
+                        merge_public_notice(
+                            vapor_pressure_provenance[name],
+                            "extrapolation_notice",
+                            oxide_vapor_extrapolations[name],
+                        )
                     apply_public_carrier_notices(
                         vapor_pressure_provenance[name], evaluation
                     )
@@ -4693,17 +4694,9 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                         transport_o2.observation_or_setpoint_receipt,
                     )
                 if source_activity_floor_notice is not None:
-                    from simulator.vapour_rail.instrumentation import (
-                        merge_public_notice,
-                    )
-
-                    # Same writer as the floor notice. A one-element list
-                    # built here would be a second publisher.
-                    merge_public_notice(
-                        vapor_pressure_provenance[name],
-                        "source_activity_floor_notice",
-                        source_activity_floor_notice,
-                    )
+                    vapor_pressure_provenance[name][
+                        "source_activity_floor_notice"
+                    ] = dict(source_activity_floor_notice)
                     # Distinct from a temperature-range notice already on
                     # the key. Exact duplicates collapse.
                     merge_public_notice(
@@ -4761,10 +4754,6 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     # A temperature-range notice joins any disclosure already
                     # on the key. Replacing the key would drop a distinct
                     # floor or admission notice. Exact duplicates collapse.
-                    from simulator.vapour_rail.instrumentation import (
-                        merge_public_notice,
-                    )
-
                     merge_public_notice(
                         provenance,
                         "extrapolation_notice",

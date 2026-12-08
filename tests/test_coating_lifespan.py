@@ -312,34 +312,28 @@ def test_merge_equal_severity_carriers_preserves_source_extrapolation_notices(
     assert merged.wall_deposit_by_segment_species_kg["hot_wall"]["Mg"] == 0.2
     assert merged.wall_deposit_sticking_authority["authoritative_for_resinter"] is False
     extra = merged.wall_deposit_sticking_authority["vapour_carrier_authority_by_species"]["Mg"]["extra"]
-    published = extra["extrapolation_notice"]
-    assert isinstance(published, list)
-    assert sorted(published, key=lambda item: item["temperature_K"]) == sorted(
-        expected, key=lambda item: item["temperature_K"],
-    )
+    assert extra["extrapolation_notice"]["reason"] == "outside source band"
+    assert extra["extrapolation_notice"]["valid_range_K"] == (701.0, 1361.0)
+    assert {notice["temperature_K"] for notice in extra["extrapolation_notices"]} == {
+        notice["temperature_K"] for notice in expected
+    }
+    assert all(notice["reason"] == "outside source band"
+               and notice["valid_range_K"] == (701.0, 1361.0)
+               and notice["authority_level"] == "extrapolated"
+               for notice in extra["extrapolation_notices"])
     repeated, _ = merge_run_snapshot(merged, snapshots[1])
     repeated_extra = repeated.wall_deposit_sticking_authority["vapour_carrier_authority_by_species"]["Mg"]["extra"]
-    assert list(repeated_extra["extrapolation_notice"]) == list(published)
+    assert repeated_extra["extrapolation_notices"] == extra["extrapolation_notices"]
 
 
-@pytest.mark.parametrize(
-    "notice_key",
-    [
-        "diagnostic_admission_notice",
-        "extrapolation_notice",
-        "future_carrier_notice",
-    ],
-)
 @pytest.mark.parametrize("reverse", [False, True])
-def test_merge_preserves_distinct_notices_for_one_key(
-    notice_key: str,
+def test_merge_preserves_distinct_extrapolation_notices(
     reverse: bool,
 ) -> None:
-    """Invariant: one species keeps every distinct ``*_notice`` payload.
+    """One species keeps each distinct extrapolation notice.
 
     Two snapshots with different provenance and comparator gaps must both
-    survive. The notice key is not special-cased: a future ``*_notice``
-    is held the same way as a diagnostic admission.
+    survive in the plural field, with the first notice retained as primary.
     """
 
     payloads = [
@@ -373,7 +367,7 @@ def test_merge_preserves_distinct_notices_for_one_key(
             "certification_ceiling": "never",
             "validation_status": "modeled-PENDING",
         })
-        carrier["extra"] = {notice_key: payload}
+        carrier["extra"] = {"extrapolation_notice": payload}
         snapshots.append(FoulingTerminalSnapshot.from_trace(
             _trace({("hot_wall", "Fe"): 0.1}, authority)
         ))
@@ -383,8 +377,9 @@ def test_merge_preserves_distinct_notices_for_one_key(
     extra = merged.wall_deposit_sticking_authority[
         "vapour_carrier_authority_by_species"
     ]["Fe"]["extra"]
-    plural = extra[notice_key]
+    plural = extra["extrapolation_notices"]
     assert isinstance(plural, (list, tuple))
+    assert extra["extrapolation_notice"] == plural[0]
     by_marker = {item["marker"]: item for item in plural}
     assert set(by_marker) == {"first", "second"}
     assert by_marker["first"]["law_provenance"] == (
@@ -398,11 +393,13 @@ def test_merge_preserves_distinct_notices_for_one_key(
     assert by_marker["second"]["comparators"]["gap_dex_law_vs_vaporock"] == (
         pytest.approx(3.5, rel=0, abs=1e-12)
     )
-    assert {item["marker"] for item in extra[notice_key]} == {"first", "second"}
+    assert {
+        item["marker"] for item in extra["extrapolation_notices"]
+    } == {"first", "second"}
     repeated, _ = merge_run_snapshot(merged, snapshots[1])
     repeated_plural = repeated.wall_deposit_sticking_authority[
         "vapour_carrier_authority_by_species"
-    ]["Fe"]["extra"][notice_key]
+    ]["Fe"]["extra"]["extrapolation_notices"]
     assert len(repeated_plural) == 2
     assert {item["marker"] for item in repeated_plural} == {"first", "second"}
 

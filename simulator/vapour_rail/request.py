@@ -1526,8 +1526,8 @@ def refusal_closure(
 
                 apply_public_carrier_notices(evaluation_extra, provenance)
                 # Floor inversion keeps its public alias on the typed extra.
-                # The alias is a list, including when it is the only notice.
-                # A notice already published on extrapolation_notice stays.
+                # The singular field stays the primary dict; the merger keeps
+                # the full distinct collection in extrapolation_notices.
                 if (
                     "extrapolation_notice" not in evaluation_extra
                     and "floor_inversion_notice" in evaluation_extra
