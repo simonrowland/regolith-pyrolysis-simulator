@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import inspect
+import json
+import os
 from functools import partial
+from pathlib import Path
 
 import pytest
 
@@ -13,10 +16,15 @@ from tests._monkeypatch_signature_guard import (
     live_allowlisted_violations,
     load_allowlist,
     previous_allowlist,
+    SIGNATURE_CENSUS_ENV,
     signature_conforms,
 )
 
 
+_CENSUS_MODE = bool(os.environ.get(SIGNATURE_CENSUS_ENV))
+
+
+@pytest.mark.skipif(_CENSUS_MODE, reason="census mode suppresses guard rejections")
 def test_narrowed_lambda_is_rejected_at_patch_time(monkeypatch):
     with pytest.raises(TypeError) as exc_info:
         monkeypatch.setattr(
@@ -32,6 +40,37 @@ def test_narrowed_lambda_is_rejected_at_patch_time(monkeypatch):
     assert "replacement (engine_id, chem_version)" in message
 
 
+def test_signature_census_records_mismatch_without_rejecting_patch(
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    tmp_path: Path,
+):
+    census_path = tmp_path / "signature-census.jsonl"
+    monkeypatch.setenv(SIGNATURE_CENSUS_ENV, str(census_path))
+
+    monkeypatch.setattr(
+        engine_cache,
+        "engine_cache_key",
+        lambda engine_id, chem_version: b"narrowed",
+    )
+
+    rows = [json.loads(line) for line in census_path.read_text().splitlines()]
+    assert len(rows) == 1
+    record = rows[0]
+    assert set(record) == {
+        "conforms",
+        "mismatch_description",
+        "nodeid",
+        "target",
+    }
+    assert record["conforms"] is False
+    assert "production" in record["mismatch_description"]
+    assert "replacement" in record["mismatch_description"]
+    assert record["nodeid"] == request.node.nodeid
+    assert record["target"] == "simulator.engine_cache.engine_cache_key"
+
+
+@pytest.mark.skipif(_CENSUS_MODE, reason="census mode suppresses guard rejections")
 def test_narrowed_lambda_is_rejected_through_monkeypatch_context(monkeypatch):
     with monkeypatch.context() as scoped:
         with pytest.raises(TypeError, match="signature mismatch"):
@@ -42,6 +81,7 @@ def test_narrowed_lambda_is_rejected_through_monkeypatch_context(monkeypatch):
             )
 
 
+@pytest.mark.skipif(_CENSUS_MODE, reason="census mode suppresses guard rejections")
 def test_narrowed_lambda_is_rejected_through_direct_monkeypatch():
     direct = pytest.MonkeyPatch()
     try:
@@ -206,6 +246,7 @@ def test_keyword_only_parameter_names_remain_part_of_the_contract():
     )
 
 
+@pytest.mark.skipif(_CENSUS_MODE, reason="census mode disables stale-row assertions")
 def test_conforming_allowlisted_row_fails_the_stale_row_check(
     monkeypatch: pytest.MonkeyPatch,
     request: pytest.FixtureRequest,

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import importlib
 import inspect
+import json
+import os
 from functools import partial
 from pathlib import Path
 import subprocess
@@ -11,6 +13,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ALLOWLIST_PATH = Path(__file__).with_name("monkeypatch_signature_allowlist.txt")
+SIGNATURE_CENSUS_ENV = "REGOLITH_SIGNATURE_CENSUS"
 _UNSET = object()
 _PRODUCTION_TARGETS: dict[
     str, tuple[str | None, inspect.Signature | None, bool]
@@ -32,6 +35,8 @@ def live_allowlisted_violations() -> frozenset[tuple[str, str]]:
 def assert_allowlist_rows_were_violated(nodeid: str) -> None:
     """Reject allowlist rows whose test no longer trips the signature guard."""
 
+    if os.environ.get(SIGNATURE_CENSUS_ENV):
+        return
     stale = {
         entry for entry in _ALLOWLIST if entry[1] == nodeid
     } - _LIVE_ALLOWLISTED_VIOLATIONS
@@ -315,33 +320,73 @@ def _check_replacement(
     replacement: object,
     nodeid: str,
 ) -> None:
+    census_path = os.environ.get(SIGNATURE_CENSUS_ENV)
+    census_target = _census_target_label(target, name) if census_path else ""
+
+    def record_skipped(description: str) -> None:
+        if census_path:
+            _write_signature_census(
+                census_path,
+                census_target,
+                nodeid,
+                None,
+                mismatch_description=description,
+            )
+
     if not callable(replacement) and not isinstance(
         replacement, (classmethod, staticmethod)
     ):
+        record_skipped("replacement is not callable; signature check skipped")
         return
     resolved = _resolve_target(target, name)
     if resolved is None:
+        record_skipped("target could not be resolved; signature check skipped")
         return
     target_object, attribute, target_path = resolved
     replacement_callable = _effective_callable(replacement, target_object)
     if not callable(replacement_callable):
+        record_skipped(
+            "replacement descriptor is not callable; signature check skipped"
+        )
         return
     try:
         production_callable = getattr(target_object, attribute)
     except (AttributeError, TypeError):
+        record_skipped("production callable could not be read; signature check skipped")
         return
     production_callable = _effective_callable(production_callable, target_object)
     if not callable(production_callable):
+        record_skipped("target is not callable; signature check skipped")
         return
     target_name, production_signature, is_production = _cached_production_target(
         target_path, target_object, production_callable
     )
     if not is_production or target_name is None:
+        record_skipped(
+            "target is not a project production callable; signature check skipped"
+        )
         return
     replacement_signature = _read_signature(replacement_callable)
     if production_signature is None or replacement_signature is None:
+        record_skipped("signature is unavailable; signature check skipped")
         return
-    if signature_conforms(production_signature, replacement_signature):
+    conforms = signature_conforms(production_signature, replacement_signature)
+    if census_path:
+        mismatch_description = None
+        if not conforms:
+            mismatch_description = (
+                f"production {production_signature} is incompatible with replacement "
+                f"{replacement_signature}"
+            )
+        _write_signature_census(
+            census_path,
+            target_name,
+            nodeid,
+            conforms,
+            mismatch_description=mismatch_description,
+        )
+        return
+    if conforms:
         return
     violation = (target_name, nodeid)
     if violation in _ALLOWLIST:
@@ -352,6 +397,44 @@ def _check_replacement(
         f"production {production_signature} is incompatible with replacement "
         f"{replacement_signature}"
     )
+
+
+def _census_target_label(target: object, name: object) -> str:
+    if isinstance(target, str):
+        return target
+    if isinstance(name, str):
+        if isinstance(target, ModuleType):
+            return f"{target.__name__}.{name}"
+        if isinstance(target, type):
+            return f"{target.__module__}.{target.__qualname__}.{name}"
+        owner_type = type(target)
+        return f"{owner_type.__module__}.{owner_type.__qualname__}.{name}"
+    return repr(target)
+
+
+def _write_signature_census(
+    path: str,
+    target: str,
+    nodeid: str,
+    conforms: bool | None,
+    *,
+    mismatch_description: str | None = None,
+) -> None:
+    record: dict[str, object] = {
+        "target": target,
+        "nodeid": nodeid,
+        "conforms": conforms,
+    }
+    if mismatch_description is not None:
+        record["mismatch_description"] = mismatch_description
+    encoded = (json.dumps(record, sort_keys=True) + "\n").encode("utf-8")
+    descriptor = os.open(path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
+    try:
+        written = os.write(descriptor, encoded)
+        if written != len(encoded):
+            raise OSError("short write while appending signature census record")
+    finally:
+        os.close(descriptor)
 
 
 def _resolve_target(
