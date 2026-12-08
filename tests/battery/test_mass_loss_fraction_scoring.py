@@ -1045,13 +1045,14 @@ def test_richter_rep5_row_uses_unity_alpha_with_printed_pressure(
     )
     assert scored.numeric is not None
     interval = prediction.refusal_detail["loss_interval"]
-    if not interval["comparable"]:
-        expected_status = (
-            ResidualStatus.NO_BAND
-            if interval["lower"] <= float(richter.value.point) <= interval["upper"]
-            else ResidualStatus.MISMATCH
-        )
-        assert scored.status is expected_status
+    # Missing Al2O3/CaO/SiO2 channels make this interval uninformative.
+    assert interval["comparable"] is False
+    expected_status = (
+        ResidualStatus.NO_BAND
+        if interval["lower"] <= float(richter.value.point) <= interval["upper"]
+        else ResidualStatus.MISMATCH
+    )
+    assert scored.status is expected_status
 
 
 @pytest.mark.usefixtures("without_sourced_alpha_context")
@@ -1106,13 +1107,14 @@ def test_richter_rep5_compiles_bounded_loss(
     )
     assert scored.numeric is not None
     interval = prediction.refusal_detail["loss_interval"]
-    if not interval["comparable"]:
-        expected_status = (
-            ResidualStatus.NO_BAND
-            if interval["lower"] <= float(richter.value.point) <= interval["upper"]
-            else ResidualStatus.MISMATCH
-        )
-        assert scored.status is expected_status
+    # Missing Al2O3/CaO/SiO2 channels make this interval uninformative.
+    assert interval["comparable"] is False
+    expected_status = (
+        ResidualStatus.NO_BAND
+        if interval["lower"] <= float(richter.value.point) <= interval["upper"]
+        else ResidualStatus.MISMATCH
+    )
+    assert scored.status is expected_status
 
 
 def test_richter_rep5_table1_inputs_migrate_to_sample_mass_and_area() -> None:

@@ -971,18 +971,31 @@ def test_non_negligible_preheat_is_not_mislabelled_missing_alpha():
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
 def test_stated_bulk_uncertainty_keeps_side_by_side_even_below_one_percent(
-    r11_inputs, prescribed_pressure_engine,
+    r11_inputs, prescribed_pressure_engine, monkeypatch,
 ):
     from simulator.battery.enums import UncertaintyKind
     from simulator.battery.records import Uncertainty
+    import simulator.battery.residue as residue
 
     row, experiment = r11_inputs
+    # The prescribed engine models Mg only. Al2O3, CaO and SiO2 would widen
+    # the interval with no sigma at all, so this fixture is MgO alone: sigma
+    # is what decides comparable.
+    monkeypatch.setattr(
+        residue, "_initial_oxide_wt_percent", lambda _sample: {"MgO": 100.0}
+    )
+    unstated = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+    assert unstated.value is not None, unstated.refusal_detail
+    assert unstated.refusal_detail["not_modelled"]["initial_mass_kg"] == {}
+    assert unstated.refusal_detail["loss_interval"]["comparable"] is True
     # Synthetic uncertainty tests the stated branch; Richter itself states none.
-    row = replace(row, uncertainty=Uncertainty(
+    stated_row = replace(row, uncertainty=Uncertainty(
         kind=UncertaintyKind.PRINTED, verbatim="synthetic absolute fraction 1e-9",
         value=Decimal("1e-9"), basis="absolute_fraction_of_initial_mass",
     ))
-    prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+    prediction = predict_with_engine(
+        Engine.OPENIMCC, stated_row, experiment=experiment
+    )
     assert prediction.value is not None, prediction.refusal_detail
     assert prediction.refusal_detail["loss_interval"]["comparable"] is False
     detail = json.loads(next(
