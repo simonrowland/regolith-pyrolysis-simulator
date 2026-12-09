@@ -3115,7 +3115,7 @@ class OverheadGasModel:
             [Mapping[str, float]], Mapping[str, float]
         ] | None = None,
     ) -> dict[str, Any]:
-        """Close the surface balance with regime-specific monotone roots.
+        """Close the surface balance by three nested monotone levels.
 
         The vapour batch is resolved once per step. This method uses only
         that step's ``K_j(P)``, ``P_eq,j(pO2)`` and ``C_j``.
@@ -3143,7 +3143,7 @@ class OverheadGasModel:
         ``[P_cover, P_cover+sum P_eq]``. A regime jump that breaks the
         decrease is a missed bracket and raises.
 
-        Duct outer, shared coproduct oxygen, only when some ``nu_j`` is nonzero.
+        Outer, shared coproduct oxygen, only when some ``nu_j`` is nonzero.
         A zero stoichiometric coefficient leaves no coproduct unknown, and
         the batch ``P_eq`` is kept. The bisected unknown is the duct drop.
         The law's oxygen is that drop plus the imposed cover partial: the
@@ -3171,13 +3171,15 @@ class OverheadGasModel:
         the residual is steeper than 42 residual samples can resolve.
 
         Carrier sweep (``B>0``): total pressure is the fixed cover, so
-        there is no middle level. For each species the carrier throughput
-        ``B`` fixes its escape conductance ``C=B/P_cover`` and the inner
-        law is ``q_j=K_j P_eq,j B/(B+K_j P_cover)``. The total outlet flow
-        ``D=B+sum q_j+max(0,sum nu_j q_j)`` is calculated after these flows;
-        it supplies the gas mole fractions ``p_j=P_cover q_j/D`` and the
-        O2 partial ``P_cover q_O2/D``. Only the oxygen partial is bisected
-        on this branch. ``B=0`` is the duct law and must not take this path.
+        there is no middle level. ``p_j=P_cover q_j/(B+sum q)``. The
+        shared denominator ``S=B+sum q`` (including coproduct oxygen) has
+        one increasing residual
+        ``R(S)=S-B-sum q_j(S)-max(0, sum nu_j q_j)``, bracketed from ``B``
+        to ``B+sum (1+max(nu,0)) K P_eq``. For one species and ``nu=0``
+        that is the ruled one-dimensional bisection in ``q_j``. Oxygen's
+        partial is the mole-fraction share ``P q_O2/S``, not the duct law,
+        because the carrier balance replaces the cover rather than adding
+        a duct drop. ``B=0`` is the duct law and must not take this path.
 
         Tolerance is ``1e-12`` of the bracket width. The cap is
         ``ceil(log2(width/tol))+2``. A miss raises; the returned point is
@@ -4106,11 +4108,11 @@ class OverheadGasModel:
             root=root,
         )
 
-    def _carrier_flows_at_throughput(
+    def _carrier_flows_at_denominator(
         self,
         records: Sequence[Mapping[str, Any]],
         *,
-        carrier_flow: float,
+        denominator_mol_s: float,
         total_pressure_Pa: float,
         oxygen_partial_Pa: float,
         area_m2: float,
@@ -4119,14 +4121,10 @@ class OverheadGasModel:
             [Mapping[str, float]], Mapping[str, float]
         ] | None = None,
     ) -> tuple[
-        dict[str, float], float, float, dict[str, dict[str, float | None]]
+        dict[str, float], float, dict[str, dict[str, float | None]]
     ]:
         raw_flows: dict[str, float] = {}
         terms: dict[str, dict[str, float | None]] = {}
-        if not math.isfinite(carrier_flow) or carrier_flow < 0.0:
-            raise OverheadConfigurationError(
-                'carrier_molar_flow_mol_s must be finite and nonnegative'
-            )
         for record in records:
             species = str(record['species'])
             conductance = self._surface_species_conductance_mol_s_Pa(
@@ -4140,28 +4138,32 @@ class OverheadGasModel:
             )
             equilibrium_ref_Pa = max(0.0, float(record['p_eq_ref_Pa']))
             exponent = float(record.get('p_o2_exponent') or 0.0)
-            # Premise: the stipulated sweep law defines escape conductance
-            # C=S/P from fixed carrier throughput S, giving
-            # q=K*P_eq*C/(K+C)=K*P_eq*S/(S+K*P). D, the total outlet flow,
-            # is only for gas composition below. Substituting D for S makes
-            # each vapor's own production increase its escape conductance,
-            # a positive feedback absent from the specified law. Units: K
-            # and C are mol/(s·Pa), q is mol/s. Limits: S=0,P>0 gives q=0;
-            # P=0,S>0 gives q=K*P_eq; S=P=0 is closed and gives q=0
-            # (with C unknown). For S>0,P>0, C=S/P.
+            # Premise: a well-mixed headspace has one outflow S (mol/s)
+            # and mole fraction x = p/P, so the species escape is
+            # x*S = p*S/P. Balance against the film law q = K(P_eq - p)
+            # gives K(P_eq - p) = p*S/P. Algebra: q = K P_eq C / (K + C)
+            # with C = S/P, which is q = K P_eq S / (S + K P) at p_sink=0.
+            # Units: K and C are mol/(s·Pa), q is mol/s. Limits: S→∞
+            # (C→∞) gives q→K P_eq, the film-limited Hertz-Knudsen rate
+            # with the gas film still inside K. At S=0,P>0, q→0. At
+            # S=P=0 the formula is 0/0 and its limit is path-dependent:
+            # choose q=0 for the no-carrier, closed-headspace boundary,
+            # consistent with S→0 at fixed P>0. The distinct P→0 limit
+            # with S>0 is q→K P_eq (open vacuum vent) and is handled
+            # below. C=S/P is undefined at S=P=0, so keep it unknown.
             if total_pressure_Pa > 0.0:
                 escape: float | None = (
-                    carrier_flow / total_pressure_Pa
-                    if carrier_flow > 0.0
+                    denominator_mol_s / total_pressure_Pa
+                    if denominator_mol_s > 0.0
                     else 0.0
                 )
-            elif carrier_flow > 0.0:
+            elif denominator_mol_s > 0.0:
                 escape = math.inf
             else:
                 escape = None
             if conductance <= 0.0 or equilibrium_Pa <= 0.0:
                 flow = 0.0
-            elif carrier_flow <= 0.0:
+            elif denominator_mol_s <= 0.0:
                 flow = 0.0
             elif math.isinf(conductance):
                 raise OverheadConfigurationError(
@@ -4173,9 +4175,10 @@ class OverheadGasModel:
                 flow = (
                     conductance
                     * equilibrium_Pa
-                    * carrier_flow
-                    / (carrier_flow + conductance * total_pressure_Pa)
+                    * denominator_mol_s
+                    / (denominator_mol_s + conductance * total_pressure_Pa)
                 )
+                escape = denominator_mol_s / total_pressure_Pa
             raw_flows[species] = flow
             terms[species] = self._surface_balance_term(
                 conductance_mol_s_Pa=conductance,
@@ -4196,8 +4199,8 @@ class OverheadGasModel:
             else raw_flows
         )
         if flow_transform is not None:
-            # The law terms retain the raw HKL result. Outlet composition
-            # and O2 closure use the finite-inventory average, so publish both.
+            # The law terms retain the raw HKL result. Denominator and O2
+            # closure use the finite-inventory average, so publish both.
             for species, term in terms.items():
                 term['q_after_inventory_mol_s'] = flows.get(species, 0.0)
         oxygen_flow = max(
@@ -4207,13 +4210,9 @@ class OverheadGasModel:
                 for record in records
             ),
         )
-        # Derivation: outlet molar flow is carrier plus vapor plus the
-        # stoichiometric O2 coproduct. It sets mole fractions, not q's
-        # escape conductance, which is based on carrier_flow above.
-        denominator = carrier_flow + sum(flows.values()) + oxygen_flow
-        return flows, oxygen_flow, denominator, terms
+        return flows, oxygen_flow, terms
 
-    def _carrier_flows_at_oxygen(
+    def _solve_carrier_denominator(
         self,
         records: Sequence[Mapping[str, Any]],
         *,
@@ -4222,25 +4221,84 @@ class OverheadGasModel:
         oxygen_partial_Pa: float,
         area_m2: float,
         reference_film_pressure_Pa: float,
+        iteration_count: list[int],
         flow_transform: Callable[
             [Mapping[str, float]], Mapping[str, float]
         ] | None = None,
     ) -> dict[str, Any]:
-        flows, oxygen_flow, denominator, terms = (
-            self._carrier_flows_at_throughput(
+        def _flows(
+            denominator_mol_s: float,
+        ) -> tuple[
+            dict[str, float], float, dict[str, dict[str, float | None]]
+        ]:
+            return self._carrier_flows_at_denominator(
                 records,
-                carrier_flow=carrier_flow,
+                denominator_mol_s=denominator_mol_s,
                 total_pressure_Pa=total_pressure_Pa,
                 oxygen_partial_Pa=oxygen_partial_Pa,
                 area_m2=area_m2,
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
                 flow_transform=flow_transform,
             )
+
+        high_flow = carrier_flow
+        for record in records:
+            conductance = self._surface_species_conductance_mol_s_Pa(
+                record,
+                total_pressure_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+            )
+            equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
+                record, oxygen_partial_Pa
+            )
+            if math.isinf(conductance):
+                raise OverheadConfigurationError(
+                    'carrier balance has no finite flow at zero surface resistance'
+                )
+            species_max = max(0.0, conductance) * max(0.0, equilibrium_Pa)
+            nu = max(0.0, float(record['nu_o2']))
+            high_flow += (1.0 + nu) * species_max
+        holder: dict[str, Any] = {}
+
+        def _residual(denominator_mol_s: float) -> float:
+            flows, oxygen_flow, terms = _flows(float(denominator_mol_s))
+            holder['flows'] = flows
+            holder['oxygen_flow'] = oxygen_flow
+            holder['closed_form_terms'] = terms
+            return (
+                float(denominator_mol_s)
+                - carrier_flow
+                - sum(flows.values())
+                - oxygen_flow
+            )
+
+        high_flow = self._expand_increasing_residual_high_Pa(
+            low_Pa=carrier_flow,
+            high_Pa=high_flow,
+            residual_at_value=_residual,
+            crossover_Pa=high_flow,
+            level='carrier_denominator',
         )
+        root = self._bisect_monotone_surface(
+            low_Pa=carrier_flow,
+            high_Pa=high_flow,
+            residual_at_value=_residual,
+            iteration_count=iteration_count,
+            level='carrier_denominator',
+        )
+        if 'flows' not in holder:
+            flows, oxygen_flow, terms = _flows(carrier_flow)
+        else:
+            flows = holder['flows']
+            oxygen_flow = holder['oxygen_flow']
+            terms = holder['closed_form_terms']
+        denominator = float(root['partial_pressure_Pa'])
         return {
             'flows_mol_s': flows,
             'oxygen_flow_mol_s': oxygen_flow,
             'denominator_mol_s': denominator,
+            'root': root,
             'closed_form_terms': terms,
         }
 
@@ -4311,26 +4369,28 @@ class OverheadGasModel:
             )
 
         if not oxygen_depends_on_partial or cover_Pa <= 0.0:
-            solved = self._carrier_flows_at_oxygen(
+            solved = self._solve_carrier_denominator(
                 records,
                 carrier_flow=carrier_flow,
                 total_pressure_Pa=cover_Pa,
                 oxygen_partial_Pa=0.0,
                 area_m2=area_m2,
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
+                iteration_count=iteration_count,
                 flow_transform=flow_transform,
             )
             return _assemble(solved)
         holder: dict[str, Any] = {}
 
         def _oxygen_residual(oxygen_partial_Pa: float) -> float:
-            solved = self._carrier_flows_at_oxygen(
+            solved = self._solve_carrier_denominator(
                 records,
                 carrier_flow=carrier_flow,
                 total_pressure_Pa=cover_Pa,
                 oxygen_partial_Pa=float(oxygen_partial_Pa),
                 area_m2=area_m2,
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
+                iteration_count=iteration_count,
                 flow_transform=flow_transform,
             )
             holder['solved'] = solved

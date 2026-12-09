@@ -111,9 +111,9 @@ def test_carrier_balance_zero_pressure_zero_flow_uses_closed_limit():
         "reference_film_pressure_Pa": 1.0,
     }
 
-    closed_flows, _, _, closed_terms = (
-        sim.overhead_model._carrier_flows_at_throughput(
-            carrier_flow=0.0,
+    closed_flows, _, closed_terms = (
+        sim.overhead_model._carrier_flows_at_denominator(
+            denominator_mol_s=0.0,
             total_pressure_Pa=0.0,
             **solve_args,
         )
@@ -122,9 +122,9 @@ def test_carrier_balance_zero_pressure_zero_flow_uses_closed_limit():
     assert closed_terms["Na"]["q_mol_s"] == 0.0
     assert closed_terms["Na"]["C_mol_s_Pa"] is None
 
-    vacuum_flows, _, _, vacuum_terms = (
-        sim.overhead_model._carrier_flows_at_throughput(
-            carrier_flow=1.0,
+    vacuum_flows, _, vacuum_terms = (
+        sim.overhead_model._carrier_flows_at_denominator(
+            denominator_mol_s=1.0,
             total_pressure_Pa=0.0,
             **solve_args,
         )
