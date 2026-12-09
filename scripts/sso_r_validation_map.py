@@ -302,10 +302,10 @@ def gas_grid() -> list[GasPoint]:
 
 def _smoke_gases() -> tuple[GasPoint, ...]:
     return (
-        GasPoint(0.0, 0.0, "vacuum"),
         GasPoint(1.0e-6, 0.0, "managed_o2_no_n2"),
         GasPoint(1.0e-6, 10.0, "n2_carrier"),
         GasPoint(1.0, 10.0, "n2_carrier"),
+        GasPoint(10.0, 10.0, "n2_carrier"),
     )
 
 
@@ -499,7 +499,11 @@ def run_row(
     split = sim._apply_native_fe_saturation_split(sample_time_h=SAMPLE_TIME_H)
     sim._refresh_oxygen_reservoir_transport_pO2_for_vapor()
     equilibrium = sim._get_equilibrium()
-    raw_evap_flux = sim._calculate_evaporation(equilibrium)
+    # Match the production owner tick: the provider pressure and flux must use
+    # the same-hour implicit surface balance, including this batch's O2
+    # coproduct. An open-loop provider call reports the requested cover only
+    # and cannot establish live parity.
+    evap_flux = sim._calculate_surface_closed_evaporation(equilibrium)
     vapor_pressure_diagnostic = dict(
         getattr(sim, "_last_vapor_pressure_diagnostic", {}) or {}
     )
@@ -509,7 +513,6 @@ def run_row(
     freeze_gate_diagnostic = dict(
         getattr(sim, "_last_freeze_gate_diagnostic", {}) or {}
     )
-    evap_flux = sim._apply_analytic_evaporation_depletion(raw_evap_flux)
     if evap_flux.total_kg_hr > 0.0:
         sim._configure_condensation_operating_conditions(evap_flux)
         sim._apply_lab_surface_temperatures(sample_time_h=SAMPLE_TIME_H)
@@ -669,7 +672,7 @@ def run_row(
             evaporation_flux_kg_hr.get("SiO")
         ),
         "SiO_flux_pre_analytic_depletion_kg_hr": _positive(
-            raw_evap_flux.species_kg_hr.get("SiO", 0.0)
+            evaporation_flux_kg_hr.get("SiO")
         ),
         "SiO_flux_post_analytic_depletion_kg_hr": _positive(
             evap_flux.species_kg_hr.get("SiO", 0.0)
