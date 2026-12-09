@@ -3765,7 +3765,6 @@ class EvaporationMixin:
         from simulator.reduced_real_determinism import (
             GateCurveProviderOutcome,
             _gate_curve_live_publication,
-            _gate_curve_memo_acceptance_view,
             _identity_gate_curve,
             gate_curve_memo_is_cacheable,
             gate_curve_memo_record,
@@ -3841,9 +3840,7 @@ class EvaporationMixin:
                 )
             ):
                 held_record = held.get('record')
-                published = accept_stored_memo(
-                    _gate_curve_memo_acceptance_view(held_record), owner=self
-                )
+                published = accept_stored_memo(held_record, owner=self)
                 if published is not None:
                     record = copy.deepcopy(held_record)
                     if published:
@@ -3946,9 +3943,7 @@ class EvaporationMixin:
             )
         ):
             with bind_simulation_run(self):
-                published = accept_stored_memo(
-                    _gate_curve_memo_acceptance_view(cache), owner=self
-                )
+                published = accept_stored_memo(cache, owner=self)
                 if published is not None:
                     curve = dict(cached_curve)
                     for notice in cached_notices:
@@ -4024,10 +4019,7 @@ class EvaporationMixin:
                 )
             ):
                 with bind_simulation_run(self):
-                    published = accept_stored_memo(
-                        _gate_curve_memo_acceptance_view(process_cached),
-                        owner=self,
-                    )
+                    published = accept_stored_memo(process_cached, owner=self)
                     if published is not None:
                         curve = shared_value
                         for notice in shared_notices:

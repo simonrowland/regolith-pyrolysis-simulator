@@ -5431,12 +5431,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
             if verdict_matches and redox_state_matches:
                 return True, pinned_authority, False
-            # A floor fallback has no reusable provider curve to preserve.
-            self._melt_redox_gate_authority_this_tick = (
-                _RESOLVE_MELT_REDOX_GATE_AUTHORITY
-            )
-            self._melt_redox_gate_authority_tick_hour = None
-            self._melt_redox_gate_authority_tick_verdict_identity = None
+            # Preserve the same-hour floor pin until its replacement has
+            # resolved. A typed refusal must leave the next read able to retry.
             return False, None, True
 
         current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
@@ -5632,7 +5628,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         from simulator.reduced_real_determinism import (
             GATE_CURVE_DOMAIN_KEYS,
             GATE_CURVE_NOTICE_KEYS,
-            _gate_curve_memo_acceptance_view,
             _identity_gate_curve,
             _gate_curve_live_publication,
             gate_curve_memo_record,
@@ -5709,9 +5704,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # Same miss-or-replay gate as the evaporation slots. No field
             # is unknown, so this row is not a curve. A known field is
             # re-registered onto this session before the curve is used.
-            published_cache = accept_stored_memo(
-                _gate_curve_memo_acceptance_view(cache), owner=self
-            )
+            published_cache = accept_stored_memo(cache, owner=self)
             if published_cache is None:
                 cache_hit = False
         if not cache_hit:
@@ -5757,10 +5750,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     redox_state=redox_state,
                 )
             ):
-                published_memo = accept_stored_memo(
-                    _gate_curve_memo_acceptance_view(memoized_record),
-                    owner=self,
-                )
+                published_memo = accept_stored_memo(memoized_record, owner=self)
                 if published_memo is None:
                     memo.pop(key, None)
                 else:

@@ -5299,7 +5299,70 @@ def test_same_hour_floor_pin_is_bound_to_redox_control(
         redox_state=state_b,
     )
     assert other_control == (False, None, True)
-    assert sim._melt_redox_gate_authority_this_tick is not fallback
+    assert sim._melt_redox_gate_authority_this_tick is fallback
+
+
+def test_same_hour_floor_fallback_pin_retries_after_refused_replacement(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.melt_backend.magemin import MAGEMinDomainIdentity
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    pinned_verdict = MAGEMinDomainIdentity(
+        'in_band', 'clear', None, None,
+    )
+    current_verdict = MAGEMinDomainIdentity(
+        'extrapolated', 'clear', (30.0, 80.0), 'new bulk',
+    )
+    sim._freeze_gate_current_magemin_domain_identity = pinned_verdict
+    pinned = sim._melt_redox_liquidus_floor_fallback(
+        source='none:liquidus_unavailable',
+        reason='initial timeout',
+        liquidus_status='unavailable',
+    )
+    replacement = replace(
+        pinned,
+        reason='replacement floor',
+        verdict_identity=current_verdict,
+    )
+    sim._melt_redox_gate_authority_this_tick = pinned
+    sim._melt_redox_gate_authority_tick_hour = int(sim.melt.hour)
+    sim._melt_redox_gate_authority_tick_verdict_identity = pinned_verdict
+    monkeypatch.setattr(
+        sim,
+        '_melt_redox_gate_current_pin_verdict',
+        lambda: (current_verdict, True),
+    )
+
+    refresh_calls = []
+
+    def refresh(**_kwargs):
+        refresh_calls.append(None)
+        if len(refresh_calls) == 1:
+            raise EvaporationFluxRefusal(
+                'replacement unavailable', {'reason': 'temporary refusal'}
+            )
+        return replacement
+
+    monkeypatch.setattr(sim, '_melt_redox_liquidus_gate_record', refresh)
+
+    with pytest.raises(EvaporationFluxRefusal, match='replacement unavailable'):
+        sim.liquid_feo_domain_at(1400.0 + 273.15)
+    assert sim._melt_redox_gate_authority_this_tick is pinned
+
+    domain = sim.liquid_feo_domain_at(1400.0 + 273.15)
+    assert len(refresh_calls) == 2
+    assert domain.source == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    assert sim._melt_redox_gate_authority_this_tick is replacement
 
 
 def test_worker_timeout_last_good_matches_current_evaluated_silica_verdict(

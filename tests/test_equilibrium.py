@@ -632,6 +632,7 @@ def test_liquid_feo_floor_curve_publishes_exact_floor_and_reason():
         atom_ledger=SimpleNamespace(
             mol_by_account=lambda _account: {"SiO2": 1.0},
         ),
+        _kress91_floor_curve=PyrolysisSimulator._kress91_floor_curve,
     )
     internal_floor_curve = PyrolysisSimulator._freeze_gate_kress_floor_curve(
         floor_curve_host, None, [],

@@ -2355,12 +2355,20 @@ class PT0DeterminismStore:
                 existing = existing_admission.entry
                 existing_decoded = existing_admission.decoded_payload
         stale_payload = existing is not None and existing_decoded is None
+        auxiliary_diagnostic_replacement = False
         if existing is not None:
             if not stale_payload and existing["payload_hash"] != payload_hash:
-                raise PT0CacheCollision(
-                    f"PT-0 {artifact} key collision with different payload: "
-                    f"{key_hash}"
+                auxiliary_diagnostic_replacement = (
+                    artifact == "freeze_gate_curve"
+                    and _gate_curve_payloads_differ_only_in_auxiliary_refusal_diagnostics(
+                        existing["payload"], payload
+                    )
                 )
+                if not auxiliary_diagnostic_replacement:
+                    raise PT0CacheCollision(
+                        f"PT-0 {artifact} key collision with different payload: "
+                        f"{key_hash}"
+                    )
             try:
                 effective_notices_json = monotonic_repair_notices_json(
                     existing.get("repair_notices_json"),
@@ -2427,6 +2435,10 @@ class PT0DeterminismStore:
                     incoming_disclosures,
                 )
         if existing is not None and not stale_payload:
+            if auxiliary_diagnostic_replacement:
+                existing["payload"] = copy.deepcopy(payload)
+                existing["payload_hash"] = payload_hash
+                existing["payload_codec_version"] = payload_codec_version
             existing["repair_notices_json"] = effective_notices_json
             existing["law_disclosures"] = _prefer_law_disclosures(
                 existing.get("law_disclosures"),
@@ -5297,10 +5309,20 @@ class PT1PersistentEquilibriumStore:
                     entry["payload_hash"] != payload_hash
                     or canonical_json_bytes(entry["payload"]) != payload_bytes
                 ):
-                    raise PT1PersistentStoreCorrupt(
-                        "PT-1 payload conflict for identical cache key: "
-                        f"{artifact}: {key_hash}"
-                    )
+                    if (
+                        artifact == "freeze_gate_curve"
+                        and _gate_curve_payloads_differ_only_in_auxiliary_refusal_diagnostics(
+                            entry["payload"], stored_payload
+                        )
+                    ):
+                        # Refusal diagnostics are auxiliary to the unchanged
+                        # floor prediction. Keep the latest capture on replay.
+                        payload_replaced = True
+                    else:
+                        raise PT1PersistentStoreCorrupt(
+                            "PT-1 payload conflict for identical cache key: "
+                            f"{artifact}: {key_hash}"
+                        )
                 existing_notices_json = entry["repair_notices_json"]
                 effective_notices_json = monotonic_repair_notices_json(
                     existing_notices_json,
@@ -7327,6 +7349,46 @@ def _gate_curve_memo_value(curve: Mapping[str, Any]) -> dict[str, Any]:
     return value
 
 
+def _gate_curve_payloads_differ_only_in_auxiliary_refusal_diagnostics(
+    previous: Mapping[str, Any],
+    incoming: Mapping[str, Any],
+) -> bool:
+    """Allow recapture to replace diagnostics for the same qualified floor."""
+    previous_curve = previous.get("curve")
+    incoming_curve = incoming.get("curve")
+    if not isinstance(previous_curve, Mapping) or not isinstance(
+        incoming_curve, Mapping
+    ):
+        return False
+    from simulator.evaporation import _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+
+    if (
+        previous_curve.get("source")
+        != _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+        or incoming_curve.get("source")
+        != _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    ):
+        return False
+    previous_refusal = previous_curve.get("gate_provider_refusal")
+    incoming_refusal = incoming_curve.get("gate_provider_refusal")
+    if not (
+        isinstance(previous_refusal, Mapping)
+        and isinstance(incoming_refusal, Mapping)
+        and previous_refusal.get("qualification")
+        == "out_of_domain_kress91_floor_prediction"
+        and incoming_refusal.get("qualification")
+        == "out_of_domain_kress91_floor_prediction"
+    ):
+        return False
+    previous_identity = copy.deepcopy(dict(previous))
+    incoming_identity = copy.deepcopy(dict(incoming))
+    for payload in (previous_identity, incoming_identity):
+        refusal = payload["curve"]["gate_provider_refusal"]
+        refusal.pop("outcome", None)
+        refusal.pop("provider_diagnostic", None)
+    return previous != incoming and previous_identity == incoming_identity
+
+
 def gate_curve_memo_record(
     curve: Mapping[str, Any],
     origin: Mapping[str, Any] | None,
@@ -7355,36 +7417,6 @@ def gate_curve_memo_record(
         if copied_disclosures:
             record["law_disclosures"] = copied_disclosures
     return record
-
-
-def _gate_curve_memo_acceptance_view(
-    record: Mapping[str, Any] | None,
-) -> Mapping[str, Any] | None:
-    """Expose an omitted empty disclosure only for this process's live memo.
-
-    Empty disclosure lists stay out of the runtime record for green byte
-    identity. A current-process live memo is known to have been measured by
-    ``open_computation``; persisted and foreign-process rows remain unknown.
-    """
-    import os
-
-    if (
-        not isinstance(record, Mapping)
-        or "law_disclosures" in record
-        or record.get("disposition") not in {"live", "memo-hit"}
-    ):
-        return record
-    origin = record.get("origin")
-    producer_pid = (
-        origin.get("producer_pid") if isinstance(origin, Mapping) else None
-    )
-    if (
-        isinstance(producer_pid, bool)
-        or not isinstance(producer_pid, int)
-        or producer_pid != os.getpid()
-    ):
-        return record
-    return {**record, "law_disclosures": []}
 
 
 def _gate_curve_live_publication(

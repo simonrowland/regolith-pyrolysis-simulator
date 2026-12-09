@@ -76,6 +76,7 @@ import functools
 import hashlib
 import inspect
 import math
+import os
 import sqlite3
 import subprocess
 import threading
@@ -3499,19 +3500,17 @@ def test_core_liquidus_memo_misses_without_disclosure_and_replays_known(
     calls: list[str] = []
     host = _core_gate_host(calls, [])
     key = _production_freeze_gate_memo_key(host)
-    host._freeze_gate_liquid_fraction_cache = _core_memo_record(
-        host,
-        disclosures=None,
-    )
+    missing_disclosure = _core_memo_record(host, disclosures=None)
+    missing_disclosure["origin"]["producer_pid"] = os.getpid()
+    host._freeze_gate_liquid_fraction_cache = missing_disclosure
     missed, missed_record = _call(host)
     assert calls == ["recompute"]
     assert missed_record["curve"]["tag"] == "recomputed"
     assert missed.law_disclosures == ()
-    assert (
-        host._freeze_gate_liquid_fraction_curve_memo[key]["law_disclosures"]
-        == []
+    assert "law_disclosures" not in (
+        host._freeze_gate_liquid_fraction_curve_memo[key]
     )
-    assert "law_disclosures" in host._freeze_gate_liquid_fraction_cache
+    assert "law_disclosures" not in host._freeze_gate_liquid_fraction_cache
 
     calls = []
     host = _core_gate_host(calls, [])

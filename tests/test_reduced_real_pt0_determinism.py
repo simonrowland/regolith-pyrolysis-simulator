@@ -4379,16 +4379,20 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
         provider = sim._chem_registry.fallback_for(
             ChemistryIntent.GATE_LIQUID_FRACTION
         )
-        provider._backend.equilibrate = lambda **_kwargs: SimpleNamespace(
-            status="ok",
-            liquid_fraction=1.0,
-            solidus_T_C=1000.0,
-            liquidus_T_C=1300.0,
-            phase_masses_kg={},
-            liquid_composition_wt_pct={},
-            warnings=(),
-            diagnostics={},
+        backend = SimpleNamespace(
+            is_available=lambda: True,
+            equilibrate=lambda **_kwargs: SimpleNamespace(
+                status="ok",
+                liquid_fraction=1.0,
+                solidus_T_C=1000.0,
+                liquidus_T_C=1300.0,
+                phase_masses_kg={},
+                liquid_composition_wt_pct={},
+                warnings=(),
+                diagnostics={},
+            ),
         )
+        provider._ensure_backend = lambda: backend
         composition_mol = {
             species: amount
             / resolve_species_formula(
@@ -8537,6 +8541,62 @@ def test_pt1_domain_gate_prediction_replays_with_qualification(
     assert replay_sim._make_snapshot().liquid_fraction_gate['redox'][
         'gate_provider_refusal'
     ] == notice
+
+
+@pytest.mark.parametrize("persistent", (False, True))
+def test_qualified_floor_recapture_replaces_auxiliary_diagnostics(
+    tmp_path: Path,
+    persistent: bool,
+) -> None:
+    from simulator.evaporation import EvaporationMixin
+
+    def payload(detail: str) -> dict[str, Any]:
+        curve = EvaporationMixin._kress91_floor_curve()
+        curve["gate_provider_refusal"] = {
+            "reason": "silicate_window",
+            "authority": "extrapolated",
+            "qualification": "out_of_domain_kress91_floor_prediction",
+            "certified_band": {
+                "sio2_wt_pct": [30.0, 80.0],
+                "min_T_C": 1200.0,
+                "max_T_C": 1630.0,
+            },
+            "outcome": (
+                "stable_refusal" if detail == "first capture" else "failed"
+            ),
+            "provider_diagnostic": {"detail": detail},
+        }
+        return {"curve": rrd._curve_payload(curve)}
+
+    db_path = tmp_path / "qualified-floor-diagnostics.sqlite" if persistent else None
+    store = PT0DeterminismStore("capture", db_path=db_path)
+    key = _freeze_gate_key()
+    store._store(
+        "freeze_gate_curve", key, payload("first capture"), law_disclosures=[]
+    )
+    store._store(
+        "freeze_gate_curve", key, payload("second capture"), law_disclosures=[]
+    )
+
+    stored = (
+        store._entries[_key_hash(key)]["payload"]["curve"][
+            "gate_provider_refusal"
+        ]
+    )
+    assert stored["outcome"] == "failed"
+    assert stored["provider_diagnostic"] == {"detail": "second capture"}
+    if persistent:
+        key_bytes = canonical_json_bytes(key)
+        persisted = store.persistent_store.get(
+            artifact="freeze_gate_curve",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=rrd._sha256(key_bytes),
+        )
+        assert persisted is not None
+        assert persisted["payload"]["curve"]["gate_provider_refusal"][
+            "provider_diagnostic"
+        ] == {"detail": "second capture"}
 
 
 def test_replayed_kress_floor_curve_publishes_exact_public_liquidus(

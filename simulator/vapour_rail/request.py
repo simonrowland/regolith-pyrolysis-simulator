@@ -1524,13 +1524,23 @@ def refusal_closure(
                 source_floor_inversion_notice = provenance.get(
                     "floor_inversion_notice"
                 )
+                source_plural_value = any(
+                    isinstance(provenance.get(key), (list, tuple))
+                    for key in (
+                        "extrapolation_notice",
+                        "floor_inversion_notice",
+                    )
+                )
                 source_plural_only_notices = (
                     not isinstance(source_notice_value, Mapping)
                     and not isinstance(source_floor_inversion_notice, Mapping)
-                    and any(
-                        str(key).endswith("_notices")
-                        and isinstance(value, (list, tuple))
-                        for key, value in provenance.items()
+                    and (
+                        source_plural_value
+                        or any(
+                            str(key).endswith("_notices")
+                            and isinstance(value, (list, tuple))
+                            for key, value in provenance.items()
+                        )
                     )
                 )
                 source_notice = source_notice_value
@@ -1547,25 +1557,6 @@ def refusal_closure(
                         source_notice,
                     )
                 apply_public_carrier_notices(evaluation_extra, provenance)
-                if (
-                    "extrapolation_notice" not in evaluation_extra
-                    and "floor_inversion_notice" in evaluation_extra
-                ):
-                    floor = evaluation_extra["floor_inversion_notice"]
-                    if isinstance(floor, Mapping):
-                        floor_items = [floor]
-                    elif isinstance(floor, (list, tuple)):
-                        floor_items = [
-                            item for item in floor if isinstance(item, Mapping)
-                        ]
-                    else:
-                        floor_items = []
-                    for item in floor_items:
-                        merge_public_notice(
-                            evaluation_extra,
-                            "extrapolation_notice",
-                            item,
-                        )
                 apply_public_carrier_notices(evaluation_extra, evaluation)
                 if (
                     source_plural_only_notices
