@@ -2299,13 +2299,10 @@ def test_equilibrium_capture_strips_read_time_feo_qualification(
     sim._melt_redox_gate_authority_tick_hour = None
     sim._melt_redox_gate_authority_this_tick = object()
 
+    assert sim.liquid_feo_domain_at(temperature_K) is None
     unknown_payload = capture_with_current_domain()
-    unknown_notices = result.diagnostics['a_FeO_calphad']['notices']
-    assert [notice['kind'] for notice in unknown_notices] == [
-        'liquid_model_below_liquidus',
-    ]
-    assert unknown_notices[0]['authority'] == 'extrapolated'
-    assert unknown_notices[0]['source'] == 'kress91_liquid_calibration_floor'
+    unknown_notices = result.diagnostics['a_FeO_calphad'].get('notices')
+    assert unknown_notices is None
     assert rrd._sha256(rrd.canonical_json_bytes(measured_payload)) == (
         rrd._sha256(rrd.canonical_json_bytes(unknown_payload))
     )

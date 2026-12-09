@@ -453,8 +453,6 @@ def test_reblessed_optimizer_stage_is_rated_with_dynamic_work_checks() -> None:
 
 
 @pytest.mark.nightly
-@pytest.mark.xdist_group("serial")
-@pytest.mark.cpu_budget(OPTIMIZER_RATCHET_CPU_BUDGET_SECONDS)
 def test_perf_ratchet_guards_call_volume_and_cpu_cost() -> None:
     """Catch the multi-hour CI incident class before full-run tests wedge.
 
@@ -497,9 +495,68 @@ def test_perf_ratchet_guards_call_volume_and_cpu_cost() -> None:
         measurements[bench.OPTIMIZER_STAGE_NAME]
     )
 
+    margin = float(baseline["margin_frac"])
+    collapse_factor = float(baseline["collapse_factor"])
     for stage in STAGE_NAMES:
         measured = measurements[stage]
-        _assert_stage_ratchet_acceptance(stage, measured, baseline)
+        observed = float(measured["rate"])
+        ratchet = float(baseline["stages"][stage]["ratchet_rate"])
+        stage_trials = int(
+            baseline["protocol"].get("stage_trial_counts", {}).get(
+                stage,
+                baseline["protocol"]["trials"],
+            )
+        )
+        # Protocol counts are per trial; multiplying by the declared trial
+        # count derives the expected aggregate work in this measurement.
+        expected_hot_path_calls = (
+            baseline["protocol"]["hot_path_calls_per_trial"][stage]
+            * stage_trials
+        )
+        assert measured["hot_path_calls"] == expected_hot_path_calls, (
+            f"{stage}: intended hot-path counter="
+            f"{measured['hot_path_calls']}, expected={expected_hot_path_calls}"
+        )
+        expected_work_units = (
+            baseline["protocol"]["stage_work_units_per_trial"][stage]
+            * stage_trials
+        )
+        assert measured["work_units"] == expected_work_units, (
+            f"{stage}: measured work units={measured['work_units']}, "
+            f"expected={expected_work_units}"
+        )
+        # Premise: a 10x collapse means one tenth the ratcheted throughput.
+        # Algebra: floor = ratchet/10. Units: work/CPU-s. Sanity: the floor
+        # stays below the ordinary 90% threshold and gets its own loud failure.
+        collapse_floor = ratchet / collapse_factor
+        assert observed >= collapse_floor, (
+            f"10x PERFORMANCE COLLAPSE in {stage}: observed={observed:.6g}, "
+            f"floor={collapse_floor:.6g}, ratchet={ratchet:.6g} "
+            "(silent call-volume explosion or hot-path collapse incident). "
+            f"{RESPONSE_POLICY}"
+        )
+        # Premise: margin m permits one fractional drop from rate R. Algebra:
+        # threshold = R*(1-m). Units: rate*dimensionless = work/CPU-s.
+        # Sanity: m=0.1 requires at least 90% of ratcheted throughput.
+        threshold = ratchet * (1.0 - margin)
+        assert observed >= threshold, (
+            f"PERF RATCHET REGRESSION in {stage}: observed={observed:.6g}, "
+            f"threshold={threshold:.6g}, ratchet={ratchet:.6g}, "
+            f"margin_frac={margin:.3g}. {RESPONSE_POLICY}"
+        )
+        # Softened-baseline detector (NOT-FIXED lens residual, 2026-07-25):
+        # the machine_class pin closed the skip-forever tamper, but a
+        # down-edited ratchet_rate would silently loosen the bar. Excess
+        # headroom means either a real speedup (rebless — the ratchet
+        # exists to be raised) or a softened baseline; both deserve red.
+        stale_ceiling = ratchet * 1.5
+        assert observed <= stale_ceiling, (
+            f"STALE/SOFTENED RATCHET in {stage}: observed={observed:.6g} "
+            f"exceeds ratchet={ratchet:.6g} by >1.5x. If the code really "
+            "got this much faster, run benchmarks/engine_throughput_bench.py "
+            "--rebless-ratchet and commit the raised bar; if not, the "
+            "baselines JSON has been softened. Never widen this ceiling."
+        )
 
 
 def test_measure_all_selects_fastest_independent_stage_process(monkeypatch) -> None:

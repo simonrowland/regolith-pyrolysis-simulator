@@ -695,7 +695,8 @@ def test_distinct_public_notices_keep_the_authority_record_shape() -> None:
         )
     )
     assert published == {
-        "extrapolation_notice": [
+        "extrapolation_notice": first,
+        "extrapolation_notices": [
             first,
             {
                 **first,

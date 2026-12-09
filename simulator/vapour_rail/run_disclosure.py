@@ -330,22 +330,28 @@ def _extrapolated_provenance(
 
     status = getattr(evaluation, "status", None)
     status_text = str(status).strip() if status else ""
-    notice = _domain_extrapolation_notice(evaluation) or (
-        _domain_extrapolation_notice(source_domain_state)
-    )
-    reason = ""
-    if isinstance(notice, Mapping):
-        reason = str(notice.get("reason") or "").strip()
-        band = notice.get("certified_band")
-        if (
-            status_text == "out_of_range_conservative_continuation"
-            and isinstance(band, Mapping)
-            and "temperature_K" in band
-        ):
-            reason = ""
-    if status_text and reason and reason not in status_text:
-        return f"{status_text}; {reason}"
-    return status_text or reason or "out_of_range"
+    from simulator.vapour_rail.instrumentation import public_carrier_notices
+
+    reasons = []
+    for carrier in (evaluation, source_domain_state):
+        for items in public_carrier_notices(carrier).values():
+            for notice in items:
+                if notice.get("authority_level") != "extrapolated":
+                    continue
+                reason = str(notice.get("reason") or "").strip()
+                band = notice.get("certified_band")
+                if (
+                    status_text == "out_of_range_conservative_continuation"
+                    and isinstance(band, Mapping)
+                    and "temperature_K" in band
+                ):
+                    continue
+                if reason and reason not in reasons:
+                    reasons.append(reason)
+    reason_text = "; ".join(reasons)
+    if status_text and reason_text:
+        return f"{status_text}; {reason_text}"
+    return status_text or reason_text or "out_of_range"
 
 
 def _provenance_text(notice: Mapping[str, Any]) -> str:

@@ -4518,6 +4518,12 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                             ),
                         )
                     )
+                    oxide_vapor_extrapolations[name]["status"] = (
+                        evaluation.status
+                    )
+                    oxide_vapor_extrapolations[name]["acquisition_flag"] = (
+                        evaluation.acquisition_flag
+                    )
                     warnings.append(str(evaluation.status))
                     # Premise: the compiled evaluator's consequence-aware
                     # continuation is its best available point estimate; refusing

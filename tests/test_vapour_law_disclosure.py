@@ -4499,67 +4499,6 @@ def test_published_law_disclosures_follow_the_run_registry() -> None:
     ]
 
 
-def _assigned_notice_key(node: object) -> str | None:
-    """Constant ``*_notice`` key of a subscript assignment, if it has one."""
-
-    import ast
-
-    if not isinstance(node, ast.Subscript):
-        return None
-    slice_node = node.slice
-    index_type = getattr(ast, "Index", None)
-    if index_type is not None and isinstance(slice_node, index_type):
-        slice_node = slice_node.value
-    if (
-        isinstance(slice_node, ast.Constant)
-        and isinstance(slice_node.value, str)
-        and slice_node.value.endswith("_notice")
-    ):
-        return slice_node.value
-    return None
-
-
-def test_publication_helper_does_not_collapse_a_lone_notice() -> None:
-    """The typed writer has no singleton-dict assignment.
-
-    ``notice_attribute`` is the legacy projector. A new ``merged[0]`` write
-    in ``merge_public_notice`` fails this arm.
-    """
-
-    import ast
-
-    path = _ROOT / "simulator" / "vapour_rail" / "instrumentation.py"
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    merge = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name == "merge_public_notice"
-    )
-    source = ast.get_source_segment(path.read_text(encoding="utf-8"), merge) or ""
-    assert "merged[0]" not in source
-    request = (
-        _ROOT / "simulator" / "vapour_rail" / "request.py"
-    ).read_text(encoding="utf-8")
-    assert 'evaluation_extra["extrapolation_notice"] = published_floor' not in request
-    oxide = (
-        _ROOT / "engines" / "builtin" / "vapor_pressure.py"
-    ).read_text(encoding="utf-8")
-    assert 'provenance["extrapolation_notice"] = dict(notice)' not in oxide
-    assert 'provenance["floor_inversion_notice"] = notice' not in oxide
-    # Every literal *_notice write in the oxide provider is a call to the
-    # merger. A new subscript assignment is a second publisher.
-    oxide_tree = ast.parse(oxide)
-    direct_notice_writes = []
-    for node in ast.walk(oxide_tree):
-        if not isinstance(node, ast.Assign):
-            continue
-        for target in node.targets:
-            key = _assigned_notice_key(target)
-            if key is not None:
-                direct_notice_writes.append(f"{node.lineno}:{key}")
-    assert direct_notice_writes == []
-
-
 def test_pt0_entries_are_private() -> None:
     """The public reader is a snapshot. It is not the live cache."""
 

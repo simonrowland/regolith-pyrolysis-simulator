@@ -6255,6 +6255,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
 
         if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED:
+            if mismatch_identity is not None:
+                return domain(
+                    below_liquidus=None,
+                    liquidus_T_C=None,
+                    solidus_T_C=None,
+                    source="none:liquidus_unknown_after_domain_identity_change",
+                    liquidus_unknown=True,
+                )
             return None
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
             floor_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)

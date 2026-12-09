@@ -326,8 +326,7 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
                 ChemistryIntent.SILICATE_EQUILIBRIUM,
             }
         ):
-            is_available = getattr(backend, 'is_available', None)
-            if callable(is_available) and not is_available():
+            if not self._backend_available(backend):
                 backend = None
         if backend is None:
             backend_diagnostics = {}
@@ -673,6 +672,16 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
         self._backend_finalizer = backend_finalizer
         self._backend_initialised = True
         return backend
+
+    @staticmethod
+    def _backend_available(backend: Any) -> bool:
+        is_avail = getattr(backend, 'is_available', None)
+        if callable(is_avail):
+            try:
+                return bool(is_avail())
+            except Exception:
+                return False
+        return False
 
     def _initialize_backend(self, backend: Any) -> bool:
         """Return false for normal unavailability; retain raised init errors."""

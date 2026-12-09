@@ -1092,6 +1092,16 @@ class CompiledPressureEvaluator:
             log10_reference = self._out_of_domain_log10_continuation(
                 temperature_K, temperature_notice=temperature_notice,
             )
+            temperature_band = [float(low), float(high)]
+            temperature_notice.setdefault("temperature_K", float(temperature_K))
+            temperature_notice.setdefault("valid_range_K", temperature_band)
+            temperature_notice.setdefault("authority_level", "extrapolated")
+            temperature_notice.setdefault(
+                "certified_band", {"temperature_K": temperature_band}
+            )
+            temperature_notice.setdefault(
+                "reason", self.out_of_range_status
+            )
         else:
             log10_reference = self.reference_model.log10_pressure(temperature_K)
 

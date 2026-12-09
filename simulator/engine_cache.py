@@ -2404,12 +2404,12 @@ def cached_engine_call(
             or isinstance(hot, (list, tuple))
         ):
             raise TypeError("result has no declared HOT projection")
-        encoded_value = (
-            Provenance(storage_value)
-            if _engine_carries_disclosures(engine_id)
-            and disclosure_runtime is not None
-            else storage_value
-        )
+        encoded_value = storage_value
+        if _engine_carries_disclosures(engine_id) and disclosure_runtime is not None:
+            encoded_value = {
+                _ENGINE_CACHE_VALUE_KEY: storage_value[_ENGINE_CACHE_VALUE_KEY],
+                "law_disclosures": Provenance(storage_value["law_disclosures"]),
+            }
         hot_value, provenance = _encode_hot(encoded_value)
     except (TypeError, ValueError):
         with _LOCK:
