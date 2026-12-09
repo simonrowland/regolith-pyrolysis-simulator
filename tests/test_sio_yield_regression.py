@@ -1410,7 +1410,7 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     )
     setpoints_data = yaml.safe_load((data_dir / "setpoints.yaml").read_text())
 
-    def _evolved_sio_kg_one_tick(*, pO2_mbar: float):
+    def _committed_sio_rate_one_tick(*, pO2_mbar: float):
         sim = _build_sim(
             "lunar_mare_low_ti",
             vapor_pressure_data,
@@ -1418,29 +1418,16 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
             setpoints_data,
         )
         sim.start_campaign(CampaignPhase.C2A)
-        # 0.5.3 Phase A1 swap: drive the lever via CONTROLLED_O2, where
-        # the commanded-pO2 floor is live under finite-headspace ON.
+        # Drive the lever via CONTROLLED_O2, where commanded pO2 is the
+        # lower bound on the same-hour surface pressure.
         sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
         sim.melt.pO2_mbar = float(pO2_mbar)
         sim.melt.p_total_mbar = max(sim.melt.p_total_mbar, float(pO2_mbar))
         sim.melt.temperature_C = 1500.0
         # 2026-08-05 MC-4 wave 1B (a34318c): the SiO2(g) gas-exchange carrier
-        # draws from the same SiO2 pool but is pO2-insensitive
-        # (pO2_exponent 0.0), so the old SiO2-drawdown proxy no longer
-        # isolates the SiO channel the 1/sqrt(pO2) lever acts on (executed:
-        # SiO2_gas leg 6.3814e-05 mol in both modes; SiO leg ratio exactly
-        # 1.0e-3). b1113 condenses that SiO inside the tick, so the
-        # ledger-wide SiO species total is zero in both modes. The captured
-        # product is elemental Si on the train. Its mole ratio between
-        # 1 mbar and 1e-6 mbar is the same 1e-3 lever.
-        def _si_product_mol_total() -> float:
-            return sum(
-                float(payload.get("Si", 0.0))
-                for payload in sim.atom_ledger.mol_by_account().values()
-                if isinstance(payload, dict)
-            )
-
-        initial_si_mol = _si_product_mol_total()
+        # Track the committed SiO rate directly. A destination-account sum
+        # can be zero after same-hour capture even when the source flux is
+        # positive, so it is not the first-tick evaporation signal.
         cleaned_before = {
             str(oxide): float(kg)
             for oxide, kg in sim.atom_ledger.kg_by_account(
@@ -1449,9 +1436,6 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
         }
         snapshot = sim.step()
         deterministic_gate_payload(sim)
-        si_mol = max(0.0, _si_product_mol_total() - initial_si_mol)
-        from simulator.state import MOLAR_MASS
-        si_molar_mass_kg_mol = MOLAR_MASS["Si"] / 1000.0
         series = sim._last_evaporation_flux_diagnostic[
             "evaporation_series_resistance"
         ]["SiO"]
@@ -1470,35 +1454,31 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
         )
         sio_term = dict(terms.get("SiO") or {})
         return (
-            si_mol * si_molar_mass_kg_mol,
+            committed_kg_hr,
             float(sim._surface_backpressure_partials_Pa["O2"]) / 1.0e5,
             float(series["P_eq_Pa"]),
-            committed_kg_hr,
             sio_term,
             sio_record,
             _parent_depletion_factor(sim, cleaned_before, terms, "SiO2"),
         )
 
-    # pO2 ~vacuum: tiny floor, near hard-vacuum suppression.
+    # Command pO2 at 1 and 10 mbar so it dominates the co-evolved oxygen.
     (
-        no_suppress,
+        low_committed_kg_hr,
         low_surface_pO2_bar,
         low_P_eq_Pa,
-        low_committed_kg_hr,
         low_term,
         low_record,
         low_depletion,
-    ) = _evolved_sio_kg_one_tick(pO2_mbar=1.0e-6)
-    # pO2 = 1 mbar: the lever asserts the 1/sqrt(pO2) Ellingham suppression.
+    ) = _committed_sio_rate_one_tick(pO2_mbar=1.0)
     (
-        o2_mode,
+        high_committed_kg_hr,
         high_surface_pO2_bar,
         high_P_eq_Pa,
-        high_committed_kg_hr,
         high_term,
         high_record,
         high_depletion,
-    ) = _evolved_sio_kg_one_tick(pO2_mbar=1.0)
+    ) = _committed_sio_rate_one_tick(pO2_mbar=10.0)
 
     # Premise: the SiO source row declares pO2_exponent=-1/2, so at equal
     # temperature and activity P_eq=K*pO2**(-1/2). Dividing the two runs gives
@@ -1509,13 +1489,13 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     exponent = float(FROZEN_ANALYTICAL_FAMILIES["SiO"].pO2_exponent)
     assert low_surface_pO2_bar > 0.0
     assert high_surface_pO2_bar > low_surface_pO2_bar
-    # The same-step surface O2 partial is the physical pO2 boundary for the
-    # SiO pressure law, so use it to form the independent expected ratio.
-    expected_pressure_ratio = (
-        high_surface_pO2_bar / low_surface_pO2_bar
-    ) ** exponent
+    # The same-hour surface pressures follow the 10x commanded ratio. With
+    # P_eq proportional to pO2**-1/2, P_eq,high/P_eq,low is 10**-1/2.
+    assert high_surface_pO2_bar / low_surface_pO2_bar == pytest.approx(
+        10.0, rel=1.0e-8
+    )
     assert high_P_eq_Pa / low_P_eq_Pa == pytest.approx(
-        expected_pressure_ratio, rel=1.0e-8
+        10.0 ** exponent, rel=1.0e-8
     )
 
     def _assert_solve_used_exponent(term, record):
@@ -1555,9 +1535,9 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
         * (high_depletion / low_depletion),
         rel=1.0e-8,
     )
-    assert o2_mode < no_suppress, (
-        f"o2_mode={o2_mode}, no_suppress={no_suppress}, "
-        f"ratio={o2_mode / max(no_suppress, 1e-300)}, "
+    assert high_committed_kg_hr < low_committed_kg_hr, (
+        f"high_committed_kg_hr={high_committed_kg_hr}, "
+        f"low_committed_kg_hr={low_committed_kg_hr}, "
         f"surface_pO2_bar={low_surface_pO2_bar}->{high_surface_pO2_bar}"
     )
 
