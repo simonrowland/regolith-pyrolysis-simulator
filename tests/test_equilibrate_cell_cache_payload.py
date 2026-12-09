@@ -249,8 +249,8 @@ def test_hot_cell_version_record_with_disclosures_is_interned_once(
         # ee54a5e190 migrated this store to schema 4 when input species moved
         # into the dedicated engine_output_species table.
         assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
-        # The long version string and disclosure envelope are metadata records.
-        assert connection.execute("SELECT count(*) FROM provenance").fetchone()[0] == 2
+        # Both identical outputs share one interned provenance bundle.
+        assert connection.execute("SELECT count(*) FROM provenance").fetchone()[0] == 1
         rows = connection.execute("SELECT value,provenance_id FROM engine_outputs").fetchall()
         restored = engine_cache.unpack_hot(
             rows[0][0], engine_cache._read_provenance(connection, rows[0][1])

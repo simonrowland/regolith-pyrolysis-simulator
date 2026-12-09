@@ -1272,19 +1272,22 @@ class CompiledPressureEvaluator:
             if isinstance(receipt, Mapping)
             else {}
         )
-        # Temperature range remains the primary notice when present; oxygen
-        # receipt notices follow it in the plural collection.
-        extrapolation_items: list[Mapping[str, Any]] = []
-        if temperature_notice:
-            extrapolation_items.append(temperature_notice)
-        extrapolation_items.extend(
-            receipt_notices.get("extrapolation_notice") or ()
+        raw_o2_notice = (
+            receipt.get("extrapolation_notice")
+            if isinstance(receipt, Mapping)
+            else None
         )
-        self_notices = public_carrier_notices(self)
-        extrapolation_items.extend(
-            self_notices.get("extrapolation_notice") or ()
-        )
-        if not extrapolation_items:
+        if isinstance(raw_o2_notice, Mapping):
+            o2_notice = raw_o2_notice
+        elif isinstance(raw_o2_notice, (list, tuple)):
+            o2_notice = next(
+                (item for item in raw_o2_notice if isinstance(item, Mapping)),
+                None,
+            )
+        else:
+            o2_notice = None
+        floor_notice = None
+        if not o2_notice and not temperature_notice:
             floor_notice = _pO2_floor_inversion_notice(
                 species_id=self.species_id,
                 pressure_pa=pressure_pa,
@@ -1295,8 +1298,24 @@ class CompiledPressureEvaluator:
                 ),
                 was_clamped=False,
             )
-            if floor_notice is not None:
-                extrapolation_items.append(floor_notice)
+        primary_notice = o2_notice or temperature_notice or floor_notice
+
+        # Preserve the evaluator's green scalar precedence while the plural
+        # collection carries every distinct source and evaluator notice.
+        extrapolation_items: list[Mapping[str, Any]] = []
+        if primary_notice:
+            extrapolation_items.append(primary_notice)
+        if temperature_notice:
+            extrapolation_items.append(temperature_notice)
+        extrapolation_items.extend(
+            receipt_notices.get("extrapolation_notice") or ()
+        )
+        self_notices = public_carrier_notices(self)
+        extrapolation_items.extend(
+            self_notices.get("extrapolation_notice") or ()
+        )
+        if floor_notice:
+            extrapolation_items.append(floor_notice)
         distinct_extrapolation = notice_attribute(extrapolation_items)
         if isinstance(distinct_extrapolation, Mapping):
             extrapolation_items = [dict(distinct_extrapolation)]

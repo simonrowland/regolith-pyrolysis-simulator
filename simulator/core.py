@@ -5209,12 +5209,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'floor_T_C': KRESS91_LIQUID_CALIBRATION_MIN_T_C,
             }
         if isinstance(gate_authority, Mapping):
+            is_floor = gate_authority.get('is_liquidus_floor') is True
             return {
                 'kind': 'real',
                 'fallback_status': 'not_engaged',
                 'source': gate_authority.get('source', 'liquidus_solidus'),
                 'solidus_T_C': gate_authority.get('solidus_T_C'),
-                'liquidus_T_C': gate_authority.get('liquidus_T_C'),
+                'liquidus_T_C': (
+                    float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+                    if is_floor
+                    else gate_authority.get('liquidus_T_C')
+                ),
             }
         return {
             'kind': 'real',
@@ -6041,7 +6046,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'is_liquid': is_liquid,
             }
             return is_liquid
-        liquidus_T_C = float(curve['liquidus_T_C'])
+        is_floor = curve.get('is_liquidus_floor') is True
+        liquidus_T_C = (
+            float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+            if is_floor
+            else float(curve['liquidus_T_C'])
+        )
         threshold_T_C = max(
             liquidus_T_C,
             KRESS91_LIQUID_CALIBRATION_MIN_T_C,
@@ -6051,11 +6061,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             temperature_K=float(T_K),
             solidus_K=threshold_T_C + 273.15,
             epsilon=0.0,
-            solidus_boundary='liquid',
+            solidus_boundary='frozen' if is_floor else 'liquid',
             diagnostic=regime_diagnostic,
             diagnostic_site='core.redox_temperature_shift.liquidus_threshold',
             legacy_predicate=(
-                'temperature_C >= max(SILICATE_LIQUIDUS, '
+                'temperature_C > KRESS91_LIQUID_CALIBRATION_MIN_T_C'
+                if is_floor
+                else 'temperature_C >= max(SILICATE_LIQUIDUS, '
                 'KRESS91_LIQUID_CALIBRATION_MIN_T_C)'
             ),
         )
@@ -6214,16 +6226,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if not isinstance(mismatch_identity, MAGEMinDomainIdentity):
                 mismatch_identity = unknown_identity
             domain_identity = mismatch_identity
-            if submitted_bulk_passes:
-                # A retained replay belongs to the old evaluated bulk. Resolve
-                # authority through the same current-hour path as a fresh
-                # redox read so an extrapolated request gets its own flagged
-                # curve or typed floor fallback.
-                try:
-                    curve = self._resolved_melt_redox_gate_authority()
-                except Exception:
-                    curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
-            else:
+            # A retained replay belongs to the old evaluated bulk. Resolve
+            # authority through the same current-hour path as a fresh redox
+            # read so the changed identity gets its own flagged curve or
+            # typed floor fallback, including outside the certified domain.
+            try:
+                curve = self._resolved_melt_redox_gate_authority()
+            except EvaporationFluxRefusal:
+                raise
+            except ProviderUnavailableError:
                 curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
             # A second activity read in this hour must use the verdict just
             # resolved above, including an unknown result. Otherwise a failed

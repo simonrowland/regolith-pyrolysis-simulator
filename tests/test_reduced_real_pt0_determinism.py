@@ -2252,10 +2252,10 @@ def test_equilibrium_capture_strips_read_time_feo_qualification(
         db_path=tmp_path / 'equilibrium-feo-capture-domain.sqlite',
     )
     sim, result = _pt0_equilibrium_capture_context(store)
-    sim._liquid_fraction_provider = 'alphamelts'
+    sim._liquid_fraction_provider = 'analytical'
     temperature_K = float(result.temperature_C) + 273.15
     measured_curve = {
-        'source': 'liquidus_solidus:alphamelts:test',
+        'source': 'gate_liquid_fraction:fallback:internal-analytical',
         'solidus_T_C': float(result.temperature_C) - 100.0,
         'liquidus_T_C': float(result.temperature_C) + 100.0,
         'path': (
@@ -2264,10 +2264,9 @@ def test_equilibrium_capture_strips_read_time_feo_qualification(
         ),
         'is_liquidus_floor': False,
     }
-    sim._melt_redox_gate_authority_this_tick = {
-        'disposition': 'live',
-        'curve': measured_curve,
-    }
+    sim._melt_redox_gate_authority_this_tick = seed_gate_curve_memo_record(
+        sim, measured_curve
+    )
     sim._melt_redox_gate_authority_tick_hour = int(sim.melt.hour)
     sim._melt_redox_gate_authority_tick_verdict_identity = None
 
@@ -4457,6 +4456,20 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
         replay_sim._freeze_gate_current_magemin_domain_identity.silica_verdict
         == "extrapolated"
     )
+    original_dispatch_only = replay_sim._dispatch_only
+    provider_calls = []
+
+    def count_provider_dispatch(*args, **kwargs):
+        provider_calls.append(args[0])
+        return original_dispatch_only(*args, **kwargs)
+
+    monkeypatch.setattr(
+        replay_sim, "_dispatch_only", count_provider_dispatch
+    )
+    replacement_domain = replay_sim.liquid_feo_domain_at(1800.0 + 273.15)
+    assert ChemistryIntent.GATE_LIQUID_FRACTION in provider_calls
+    assert replacement_domain.liquidus_unknown is False
+    assert replacement_domain.liquidus_T_C is not None
     activity = replay_sim._native_fe_saturation_state(
         composition_wt_pct,
         fe3_over_sigma_fe=0.1,
@@ -4468,6 +4481,10 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
         notice
         for notice in activity["notices"]
         if notice.get("kind") == "magemin_domain_identity"
+    )
+    assert not any(
+        notice.get("kind") == "liquidus_unknown"
+        for notice in activity["notices"]
     )
     assert identity_notice["silica_verdict"] == "extrapolated"
     assert identity_notice["certified_band"] == {

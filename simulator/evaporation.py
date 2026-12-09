@@ -3192,6 +3192,9 @@ class EvaporationMixin:
                     dict(value) if isinstance(value, Mapping) else value
                 )
         self._last_freeze_gate_diagnostic.update(regime_diagnostic)
+        self._stamp_kress_floor_diagnostic(
+            self._last_freeze_gate_diagnostic
+        )
         return factor
 
     def _stamp_kress_floor_diagnostic(
@@ -3200,11 +3203,14 @@ class EvaporationMixin:
     ) -> None:
         """Mark a Kress-floor fraction as extrapolated, not a measured liquidus.
 
-        Reads the curve notice. A measured curve, and the generic
-        liquidus-unavailable floor, are left unchanged.
+        The open-side curve knot stays internal; published floor bounds use
+        the calibration constant. A measured curve is left unchanged.
         """
         if diagnostic.get('source') != _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE:
             return
+        floor_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+        diagnostic['solidus_T_C'] = floor_T_C
+        diagnostic['liquidus_T_C'] = floor_T_C
         notice = diagnostic.get('composition_projected_notice')
         if not isinstance(notice, Mapping):
             return

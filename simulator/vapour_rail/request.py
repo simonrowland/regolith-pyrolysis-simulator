@@ -1511,23 +1511,47 @@ def refusal_closure(
                 provenance = state.source_reaction_activity_provenance.get(
                     rule.species_id, {}
                 )
-                # Every *_notice on the source provenance and on the
-                # evaluation. A diagnostic admission that is the only notice
-                # on either carrier is included. Callers do not select
-                # extrapolation_notice by name. Floor inversion keeps its
-                # existing public alias: when the collected provenance has
-                # no extrapolation_notice, that notice is also published
-                # under extrapolation_notice. A notice already on that key
-                # is left in place.
+                # Carry every source and evaluator notice, but preserve the
+                # green primary order: an explicit source singular notice,
+                # then the evaluator's primary. Plural-only source notices
+                # remain in the plural collection and cannot displace it.
                 from simulator.vapour_rail.instrumentation import (
                     apply_public_carrier_notices,
                     merge_public_notice,
                 )
 
+                source_notice = provenance.get("extrapolation_notice")
+                if source_notice is None:
+                    source_notice = provenance.get("floor_inversion_notice")
+                if isinstance(source_notice, (list, tuple)):
+                    source_notice = next(
+                        (
+                            item
+                            for item in source_notice
+                            if isinstance(item, Mapping)
+                        ),
+                        None,
+                    )
+                if not isinstance(source_notice, Mapping):
+                    source_notice = getattr(
+                        evaluation, "extrapolation_notice", None
+                    )
+                    if isinstance(source_notice, (list, tuple)):
+                        source_notice = next(
+                            (
+                                item
+                                for item in source_notice
+                                if isinstance(item, Mapping)
+                            ),
+                            None,
+                        )
+                if isinstance(source_notice, Mapping):
+                    merge_public_notice(
+                        evaluation_extra,
+                        "extrapolation_notice",
+                        source_notice,
+                    )
                 apply_public_carrier_notices(evaluation_extra, provenance)
-                # Floor inversion keeps its public alias on the typed extra.
-                # The singular field stays the primary dict; the merger keeps
-                # the full distinct collection in extrapolation_notices.
                 if (
                     "extrapolation_notice" not in evaluation_extra
                     and "floor_inversion_notice" in evaluation_extra

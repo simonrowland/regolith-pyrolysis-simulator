@@ -1422,7 +1422,8 @@ def test_source_activity_floor_discloses_the_executed_compiled_law() -> None:
         ).get(name) or {}
         # 1e-310 is below the floor on every basis. Parent-oxide basis
         # publishes a(single)**cations, which is 0.0 when two cations
-        # square it. The notice records that parent activity, not 1e-310.
+        # square it. The notice records the executed floor; diagnostics keep
+        # the reported parent activity below.
         species_row = oxides.get(name) or {}
         parent_basis = species_row.get("source_activity_basis") == "parent_oxide"
         if parent_basis:
@@ -1440,7 +1441,7 @@ def test_source_activity_floor_discloses_the_executed_compiled_law() -> None:
                 "certified_band": {
                     "source_activity": (COMPILED_SOURCE_ACTIVITY_FLOOR, 1.0)
                 },
-                "source_activity_used": expected_reported,
+                "source_activity_used": COMPILED_SOURCE_ACTIVITY_FLOOR,
             }
         ]:
             mismatches.append(f"{name}: floor notice {floor!r}")
@@ -1755,7 +1756,7 @@ def test_parent_oxide_underflow_above_the_floor_uses_the_evaluator_floor() -> No
                     "certified_band": {
                         "source_activity": (COMPILED_SOURCE_ACTIVITY_FLOOR, 1.0)
                     },
-                    "source_activity_used": expected_parent,
+                    "source_activity_used": COMPILED_SOURCE_ACTIVITY_FLOOR,
                 }
             ]:
                 mismatches.append(f"{name}: floor notice {floor!r}")

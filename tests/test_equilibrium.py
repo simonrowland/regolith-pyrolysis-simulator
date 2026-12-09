@@ -635,15 +635,33 @@ def test_liquid_feo_floor_curve_publishes_exact_floor_and_reason():
         "is_liquidus_floor": True,
         "reason": "kress_floor_reason",
     }
+    host = _gate_host(curve)
 
     at_floor = PyrolysisSimulator.liquid_feo_domain_at(
-        _gate_host(curve), floor_C + 273.15,
+        host, floor_C + 273.15,
     )
 
     assert at_floor.liquidus_T_C == floor_C
     assert at_floor.reason == "kress_floor_reason"
     # The green resolved-curve path uses a strict comparison at its boundary.
     assert at_floor.below_liquidus is False
+    assert PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
+        host, floor_C + 273.15,
+    ) is False
+    regime_diagnostic = host._last_melt_regime_diagnostic
+    assert regime_diagnostic["liquidus_T_C"] == floor_C
+    assert regime_diagnostic["redox_temperature_shift_threshold_T_C"] == floor_C
+    assert PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
+        host, floor_C + 1.0e-3 + 273.15,
+    ) is True
+
+    public_diagnostic = {
+        "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+        "solidus_T_C": floor_C,
+        "liquidus_T_C": floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C),
+    }
+    PyrolysisSimulator._stamp_kress_floor_diagnostic(host, public_diagnostic)
+    assert public_diagnostic["liquidus_T_C"] == floor_C
 
 
 def _established_record_host(record):
