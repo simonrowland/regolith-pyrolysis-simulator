@@ -1363,7 +1363,10 @@ def test_typed_shadow_keeps_oxygen_receipt_as_primary_notice(monkeypatch) -> Non
     )
 
     notices = result["extrapolation_notices"]
-    assert result["extrapolation_notice"] == notices[0]
+    assert result["extrapolation_notice"] == notices
+    assert result["extrapolation_notice"][0]["reason"] == (
+        "pO2_outside_evaluator_band"
+    )
     assert notices[0]["reason"] == "pO2_outside_evaluator_band"
     assert notices[1]["marker"] == "temperature-continuation"
 

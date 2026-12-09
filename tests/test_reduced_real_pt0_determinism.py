@@ -8571,11 +8571,26 @@ def test_qualified_floor_recapture_replaces_auxiliary_diagnostics(
     db_path = tmp_path / "qualified-floor-diagnostics.sqlite" if persistent else None
     store = PT0DeterminismStore("capture", db_path=db_path)
     key = _freeze_gate_key()
+    first_payload = payload("first capture")
+    second_payload = payload("second capture")
+    assert rrd._gate_curve_payloads_differ_only_in_auxiliary_refusal_diagnostics(
+        first_payload,
+        second_payload,
+    )
+    changed_identity = copy.deepcopy(second_payload)
+    changed_identity["curve"]["path"][0]["liquid_fraction"] = 0
+    assert not rrd._gate_curve_payloads_differ_only_in_auxiliary_refusal_diagnostics(
+        first_payload,
+        changed_identity,
+    )
+    expected_persisted = {
+        "curve": rrd._identity_gate_curve(second_payload["curve"]),
+    }
     store._store(
-        "freeze_gate_curve", key, payload("first capture"), law_disclosures=[]
+        "freeze_gate_curve", key, first_payload, law_disclosures=[]
     )
     store._store(
-        "freeze_gate_curve", key, payload("second capture"), law_disclosures=[]
+        "freeze_gate_curve", key, second_payload, law_disclosures=[]
     )
 
     stored = (
@@ -8594,9 +8609,38 @@ def test_qualified_floor_recapture_replaces_auxiliary_diagnostics(
             key_hash=rrd._sha256(key_bytes),
         )
         assert persisted is not None
-        assert persisted["payload"]["curve"]["gate_provider_refusal"][
-            "provider_diagnostic"
-        ] == {"detail": "second capture"}
+        assert "outcome" not in persisted["payload"]["curve"][
+            "gate_provider_refusal"
+        ]
+        assert "provider_diagnostic" not in persisted["payload"]["curve"][
+            "gate_provider_refusal"
+        ]
+        with sqlite3.connect(db_path) as conn:
+            persisted_bytes = conn.execute(
+                f"SELECT payload_bytes FROM {PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (_key_hash(key),),
+            ).fetchone()[0]
+        assert bytes(persisted_bytes) == canonical_json_bytes(
+            expected_persisted
+        )
+
+
+def test_gate_curve_memo_record_distinguishes_empty_from_absent_disclosures() -> None:
+    from simulator.evaporation import EvaporationMixin
+
+    curve = EvaporationMixin._kress91_floor_curve()
+    unknown = rrd.gate_curve_memo_record(curve, None, (), "live")
+    measured_empty = rrd.gate_curve_memo_record(
+        curve,
+        None,
+        (),
+        "live",
+        law_disclosures=[],
+    )
+
+    assert "law_disclosures" not in unknown
+    assert measured_empty["law_disclosures"] == []
 
 
 def test_replayed_kress_floor_curve_publishes_exact_public_liquidus(

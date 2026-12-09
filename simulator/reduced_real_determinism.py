@@ -5159,6 +5159,17 @@ class PT1PersistentEquilibriumStore:
                 raise ValueError("payload bytes are not strict canonical JSON")
         except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError) as exc:
             raise UncacheablePayload(artifact, key_hash) from exc
+        if artifact == "freeze_gate_curve":
+            curve = stored_payload.get("curve")
+            if isinstance(curve, Mapping):
+                # PT-1 stores green's curve identity bytes. Per-attempt refusal
+                # diagnostics remain on live and in-memory memo curves only.
+                stored_payload = {
+                    **stored_payload,
+                    "curve": _identity_gate_curve(curve),
+                }
+                payload_bytes = canonical_json_bytes(stored_payload)
+                payload_hash = _sha256(payload_bytes)
         payload_codec_version = _payload_codec_version(artifact)
         incoming_disclosures = _resolve_law_disclosures(law_disclosures)
         incoming_law_disclosures_json = _law_disclosures_json(
@@ -7380,13 +7391,29 @@ def _gate_curve_payloads_differ_only_in_auxiliary_refusal_diagnostics(
         == "out_of_domain_kress91_floor_prediction"
     ):
         return False
-    previous_identity = copy.deepcopy(dict(previous))
-    incoming_identity = copy.deepcopy(dict(incoming))
-    for payload in (previous_identity, incoming_identity):
-        refusal = payload["curve"]["gate_provider_refusal"]
-        refusal.pop("outcome", None)
-        refusal.pop("provider_diagnostic", None)
-    return previous != incoming and previous_identity == incoming_identity
+
+    def identity_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+        result = copy.deepcopy(dict(payload))
+        curve = result.get("curve")
+        assert isinstance(curve, Mapping)
+        identity_refusal = _identity_gate_curve(curve).get(
+            "gate_provider_refusal"
+        )
+        normalized_curve = dict(curve)
+        if identity_refusal is None:
+            normalized_curve.pop("gate_provider_refusal", None)
+        else:
+            normalized_curve["gate_provider_refusal"] = identity_refusal
+        result["curve"] = normalized_curve
+        return result
+
+    previous_bytes = canonical_json_bytes(previous)
+    incoming_bytes = canonical_json_bytes(incoming)
+    return (
+        previous_bytes != incoming_bytes
+        and canonical_json_bytes(identity_payload(previous))
+        == canonical_json_bytes(identity_payload(incoming))
+    )
 
 
 def gate_curve_memo_record(
@@ -7400,8 +7427,9 @@ def gate_curve_memo_record(
 ) -> dict[str, Any]:
     """Build the runtime record shared by the producer and core reader.
 
-    Empty ``law_disclosures`` are omitted because no flagged law ran. A
-    non-empty value is stored with the record.
+    An explicitly supplied empty ``law_disclosures`` is a measured value and
+    stays distinct from an omitted field, which means the measurement is
+    unknown.
     """
 
     record = {
@@ -7414,7 +7442,7 @@ def gate_curve_memo_record(
         record["provider_outcome"] = GateCurveProviderOutcome(provider_outcome)
     if law_disclosures is not _LAW_DISCLOSURES_OMITTED:
         copied_disclosures = _copy_stored_law_disclosures(law_disclosures)
-        if copied_disclosures:
+        if copied_disclosures is not None:
             record["law_disclosures"] = copied_disclosures
     return record
 

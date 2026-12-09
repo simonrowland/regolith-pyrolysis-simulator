@@ -3843,10 +3843,7 @@ class EvaporationMixin:
                 published = accept_stored_memo(held_record, owner=self)
                 if published is not None:
                     record = copy.deepcopy(held_record)
-                    if published:
-                        record['law_disclosures'] = published
-                    else:
-                        record.pop('law_disclosures', None)
+                    record['law_disclosures'] = published
                     return _gate_curve_live_publication(
                         record, held_record['curve']
                     )
@@ -3958,8 +3955,7 @@ class EvaporationMixin:
                         'memo-hit',
                         provider_outcome=cache.get('provider_outcome'),
                     )
-                    if published:
-                        hit["law_disclosures"] = published
+                    hit["law_disclosures"] = published
                     if store is not None and getattr(store, 'capture_enabled', False):
                         if gate_curve_memo_is_cacheable(
                             self,
@@ -4034,8 +4030,7 @@ class EvaporationMixin:
                             'memo-hit',
                             provider_outcome=process_cached.get('provider_outcome'),
                         )
-                        if published:
-                            record["law_disclosures"] = published
+                        record["law_disclosures"] = published
                         self._freeze_gate_liquid_fraction_cache = {
                             **record,
                             'key': key,
@@ -4112,8 +4107,7 @@ class EvaporationMixin:
                     held_disclosures = [
                         dict(item) for item in gate_computation.snapshot()
                     ]
-                    if held_disclosures:
-                        record["law_disclosures"] = held_disclosures
+                    record["law_disclosures"] = held_disclosures
                     # Holds and first-call floors are tick-local, never solved memos.
                     self._freeze_gate_held_curve_record = {
                         'hour': int(self.melt.hour),
@@ -4259,24 +4253,15 @@ class EvaporationMixin:
                     self._freeze_gate_liquid_fraction_cache = previous_cache
                 self._freeze_gate_curve_in_progress = previous_in_progress
             disclosures = [dict(item) for item in gate_computation.snapshot()]
-            if disclosures:
-                record["law_disclosures"] = disclosures
-            else:
-                record.pop("law_disclosures", None)
+            record["law_disclosures"] = disclosures
             if cache_committed:
                 cached_record = self._freeze_gate_liquid_fraction_cache
                 if isinstance(cached_record, dict):
-                    if disclosures:
-                        cached_record["law_disclosures"] = disclosures
-                    else:
-                        cached_record.pop("law_disclosures", None)
+                    cached_record["law_disclosures"] = disclosures
                 if isinstance(shared_curve_cache, dict):
                     shared_value = shared_curve_cache.get(key)
                     if isinstance(shared_value, dict):
-                        if disclosures:
-                            shared_value["law_disclosures"] = disclosures
-                        else:
-                            shared_value.pop("law_disclosures", None)
+                        shared_value["law_disclosures"] = disclosures
             if (
                 store is not None
                 and getattr(store, 'capture_enabled', False)

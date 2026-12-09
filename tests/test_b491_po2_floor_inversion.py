@@ -387,12 +387,17 @@ def test_clean_in_band_timestep_publishes_without_floor_notice() -> None:
 
 
 @pytest.mark.parametrize(
-    ("source_key", "preserve_as_extrapolation_list"),
-    (("extrapolation_notice", True), ("floor_inversion_notices", False)),
+    ("source_key", "preserve_as_extrapolation_list", "floor_mapping_primary"),
+    (
+        ("extrapolation_notice", True, False),
+        ("floor_inversion_notices", False, False),
+        ("mixed", False, True),
+    ),
 )
 def test_plural_source_notices_do_not_promote_an_extrapolation_primary(
     source_key: str,
     preserve_as_extrapolation_list: bool,
+    floor_mapping_primary: bool,
 ) -> None:
     from simulator.vapour_rail.batch import (
         FLUX_ACTIVATION_EPOCH_PRE_RG,
@@ -417,7 +422,12 @@ def test_plural_source_notices_do_not_promote_an_extrapolation_primary(
     si_provenance = dict(provenance["Si"])
     si_provenance.pop("extrapolation_notice", None)
     si_provenance.pop("floor_inversion_notice", None)
-    si_provenance[source_key] = [notice]
+    list_notice = {**notice, "reason": "plural-only receipt notice"}
+    if floor_mapping_primary:
+        si_provenance["extrapolation_notice"] = [list_notice]
+        si_provenance["floor_inversion_notice"] = notice
+    else:
+        si_provenance[source_key] = [notice]
     provenance["Si"] = si_provenance
 
     catalog = provider._vapour_rail_catalog
@@ -448,10 +458,14 @@ def test_plural_source_notices_do_not_promote_an_extrapolation_primary(
         ),
     ).channel("Si")
 
-    assert "extrapolation_notice" not in answer.extra
-    if preserve_as_extrapolation_list:
+    if floor_mapping_primary:
+        assert answer.extra["extrapolation_notice"] == notice
+        assert answer.extra["extrapolation_notices"] == [notice, list_notice]
+    elif preserve_as_extrapolation_list:
+        assert "extrapolation_notice" not in answer.extra
         assert answer.extra["extrapolation_notices"] == [notice]
     else:
+        assert "extrapolation_notice" not in answer.extra
         assert answer.extra["floor_inversion_notice"] == [notice]
         assert "extrapolation_notices" not in answer.extra
 

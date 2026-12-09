@@ -1517,39 +1517,25 @@ def refusal_closure(
                 # remain in the plural collection and cannot displace it.
                 from simulator.vapour_rail.instrumentation import (
                     apply_public_carrier_notices,
+                    explicit_singular_notice,
                     merge_public_notice,
                 )
 
-                source_notice_value = provenance.get("extrapolation_notice")
-                source_floor_inversion_notice = provenance.get(
-                    "floor_inversion_notice"
+                source_notice = explicit_singular_notice(
+                    provenance,
+                    "extrapolation_notice",
                 )
-                source_plural_value = any(
-                    isinstance(provenance.get(key), (list, tuple))
-                    for key in (
-                        "extrapolation_notice",
+                if source_notice is None:
+                    source_notice = explicit_singular_notice(
+                        provenance,
                         "floor_inversion_notice",
                     )
+                evaluation_notice = explicit_singular_notice(
+                    evaluation,
+                    "extrapolation_notice",
                 )
-                source_plural_only_notices = (
-                    not isinstance(source_notice_value, Mapping)
-                    and not isinstance(source_floor_inversion_notice, Mapping)
-                    and (
-                        source_plural_value
-                        or any(
-                            str(key).endswith("_notices")
-                            and isinstance(value, (list, tuple))
-                            for key, value in provenance.items()
-                        )
-                    )
-                )
-                source_notice = source_notice_value
                 if source_notice is None:
-                    source_notice = source_floor_inversion_notice
-                if not isinstance(source_notice, Mapping):
-                    source_notice = getattr(
-                        evaluation, "extrapolation_notice", None
-                    )
+                    source_notice = evaluation_notice
                 if isinstance(source_notice, Mapping):
                     merge_public_notice(
                         evaluation_extra,
@@ -1559,11 +1545,15 @@ def refusal_closure(
                 apply_public_carrier_notices(evaluation_extra, provenance)
                 apply_public_carrier_notices(evaluation_extra, evaluation)
                 if (
-                    source_plural_only_notices
-                    and not isinstance(
-                        getattr(evaluation, "extrapolation_notice", None),
-                        Mapping,
-                    )
+                    explicit_singular_notice(
+                        provenance,
+                        "extrapolation_notice",
+                    ) is None
+                    and explicit_singular_notice(
+                        provenance,
+                        "floor_inversion_notice",
+                    ) is None
+                    and evaluation_notice is None
                 ):
                     evaluation_extra.pop("extrapolation_notice", None)
                 if _unit_activity_note is not None:

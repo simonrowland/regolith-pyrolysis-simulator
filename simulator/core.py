@@ -6050,14 +6050,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'is_liquid': is_liquid,
             }
             return is_liquid
-        is_floor = (
-            curve.get('source') == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
-        )
-        liquidus_T_C = (
-            float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
-            if is_floor
-            else float(curve['liquidus_T_C'])
-        )
+        liquidus_T_C = float(curve['liquidus_T_C'])
         threshold_T_C = max(
             liquidus_T_C,
             KRESS91_LIQUID_CALIBRATION_MIN_T_C,
@@ -6067,13 +6060,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             temperature_K=float(T_K),
             solidus_K=threshold_T_C + 273.15,
             epsilon=0.0,
-            solidus_boundary='frozen' if is_floor else 'liquid',
+            solidus_boundary='liquid',
             diagnostic=regime_diagnostic,
             diagnostic_site='core.redox_temperature_shift.liquidus_threshold',
             legacy_predicate=(
-                'temperature_C > KRESS91_LIQUID_CALIBRATION_MIN_T_C'
-                if is_floor
-                else 'temperature_C >= max(SILICATE_LIQUIDUS, '
+                'temperature_C >= max(SILICATE_LIQUIDUS, '
                 'KRESS91_LIQUID_CALIBRATION_MIN_T_C)'
             ),
         )
@@ -6235,16 +6226,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 raise
             except ProviderUnavailableError:
                 curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
-            # A second activity read in this hour must use the verdict just
-            # resolved above, including an unknown result. Otherwise a failed
-            # replay replacement repeats the same provider dispatch forever.
-            self._liquid_feo_resolved_curve_hour = hour
-            self._liquid_feo_resolved_curve = (
-                None
-                if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED
-                else curve
-            )
-            self._liquid_feo_resolved_curve_domain_identity = domain_identity
         elif (
             hour is not None
             and retained_hour == hour
@@ -6267,8 +6248,37 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 raise
             except EvaporationFluxRefusal:
                 raise
-            except Exception:
+            except ProviderUnavailableError:
                 curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
+
+        if (
+            curve is None
+            or curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED
+        ):
+            store_getter = getattr(self, '_pt0_store', None)
+            store = store_getter() if callable(store_getter) else None
+            if (
+                store is not None
+                and getattr(store, 'replay_enabled', False)
+                and getattr(store, 'cached_real_miss_policy', None)
+                != 'live-fill'
+            ):
+                replay_record = self._freeze_gate_curve_record()
+                curve = (
+                    replay_record.get('curve')
+                    if isinstance(replay_record, Mapping)
+                    else replay_record
+                )
+        if (
+            retained_identity_changed
+            and curve is not None
+            and curve is not _LIQUID_FEO_GATE_NOT_ESTABLISHED
+        ):
+            # Retain only an established replacement. A strict replay miss
+            # above exits before the old identity can be overwritten.
+            self._liquid_feo_resolved_curve_hour = hour
+            self._liquid_feo_resolved_curve = curve
+            self._liquid_feo_resolved_curve_domain_identity = domain_identity
 
         if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED:
             if mismatch_identity is not None:

@@ -670,8 +670,16 @@ def test_liquid_feo_floor_curve_publishes_exact_floor_and_reason():
         gate_authority=host._melt_redox_gate_authority_this_tick,
     ) is False
     regime_diagnostic = host._last_melt_regime_diagnostic
-    assert regime_diagnostic["liquidus_T_C"] == floor_C
-    assert regime_diagnostic["redox_temperature_shift_threshold_T_C"] == floor_C
+    internal_open_side = floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C)
+    assert regime_diagnostic["liquidus_T_C"] == internal_open_side
+    assert regime_diagnostic["redox_temperature_shift_threshold_T_C"] == (
+        internal_open_side
+    )
+    assert PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
+        host,
+        floor_C + 0.5e-6 + 273.15,
+        gate_authority=host._melt_redox_gate_authority_this_tick,
+    ) is False
     assert PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
         host, floor_C + 1.0e-3 + 273.15,
         gate_authority=host._melt_redox_gate_authority_this_tick,

@@ -3284,6 +3284,85 @@ def test_public_surface_publishes_diagnostic_only_carrier_notice(surface: str) -
     _assert_published_diagnostic_notice(_published_diagnostic_notice(surface))
 
 
+def test_plural_o2_receipt_never_becomes_the_primary_notice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.vapour_rail.activity import (
+        ActivityVerdictKind,
+        SourceReactionActivity,
+        StandardStateIdentity,
+    )
+    from tests.test_vapour_batch_request import _minimal_family, _u0_stub
+
+    catalog = compile_vapour_rail_catalog(
+        _minimal_family("K", validation_status="pending_validation"),
+        u0_manifest=_u0_stub("K"),
+    )
+    evaluator = catalog.species["K"].evaluator
+    assert evaluator is not None
+    notice = {
+        "reason": "plural-only oxygen receipt",
+        "authority_level": "extrapolated",
+        "certified_band": {"pO2_bar": [1.0e-30, 100.0]},
+    }
+    original_o2_potential = vapour_rail_catalog.o2_potential_from_pO2_bar
+
+    def plural_only_o2_receipt(**kwargs):
+        potential = original_o2_potential(**kwargs)
+        object.__setattr__(
+            potential,
+            "observation_or_setpoint_receipt",
+            {"extrapolation_notices": [notice]},
+        )
+        return potential
+
+    monkeypatch.setattr(
+        vapour_rail_catalog,
+        "o2_potential_from_pO2_bar",
+        plural_only_o2_receipt,
+    )
+    scalar = evaluator.evaluate(
+        1500.0,
+        source_activity=0.25,
+        pO2_bar=1.0,
+    )
+    assert scalar.extrapolation_notice is None
+    assert notice in scalar.extrapolation_notices
+
+    standard = StandardStateIdentity(
+        convention="raoultian_pure_endmember",
+        phase="liquid",
+        reference_pressure_bar=1.0,
+        component_basis="raoultian_pure_endmember",
+    )
+    activity = SourceReactionActivity(
+        component_id="KO0.5",
+        value=0.25,
+        ln_value=math.log(0.25),
+        verdict=ActivityVerdictKind.STATUS_BEARING_VALUE,
+        bound_direction=None,
+        reason="plural-only-receipt-primary-regression",
+        standard_state=standard,
+        phase_assemblage_ref="test:liquid_melt",
+        chemical_potential_ref="test:mu",
+        state_fingerprint="state:plural-only-receipt",
+        solve_group_id=None,
+        provider="test",
+        authority=False,
+        target_standard_state=standard,
+    )
+    shadow = evaluator.evaluate_typed_shadow(
+        2200.0,
+        activity=activity,
+        pO2_bar=200.0,
+        expected_component_id="KO0.5",
+        expected_standard_state=standard,
+        expected_state_fingerprint="state:plural-only-receipt",
+    )
+    assert shadow["extrapolation_notice"][0]["reason"] != notice["reason"]
+    assert notice in shadow["extrapolation_notice"]
+
+
 @pytest.mark.parametrize(
     "carrier",
     ["Fe", "FeO_association_gas", "K"],

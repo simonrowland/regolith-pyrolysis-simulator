@@ -1257,6 +1257,7 @@ class CompiledPressureEvaluator:
         # Keep the established primary extrapolation notice and expose every
         # distinct notice in the plural attribute for downstream publication.
         from simulator.vapour_rail.instrumentation import (
+            explicit_singular_notice,
             notice_attribute,
             public_carrier_notices,
         )
@@ -1272,20 +1273,10 @@ class CompiledPressureEvaluator:
             if isinstance(receipt, Mapping)
             else {}
         )
-        raw_o2_notice = (
-            receipt.get("extrapolation_notice")
-            if isinstance(receipt, Mapping)
-            else None
+        o2_notice = explicit_singular_notice(
+            receipt,
+            "extrapolation_notice",
         )
-        if isinstance(raw_o2_notice, Mapping):
-            o2_notice = raw_o2_notice
-        elif isinstance(raw_o2_notice, (list, tuple)):
-            o2_notice = next(
-                (item for item in raw_o2_notice if isinstance(item, Mapping)),
-                None,
-            )
-        else:
-            o2_notice = None
         floor_notice = None
         if not o2_notice and not temperature_notice:
             floor_notice = _pO2_floor_inversion_notice(
@@ -1326,7 +1317,7 @@ class CompiledPressureEvaluator:
         object.__setattr__(
             evaluation,
             "extrapolation_notice",
-            extrapolation_items[0] if extrapolation_items else None,
+            primary_notice,
         )
         object.__setattr__(evaluation, "extrapolation_notices", extrapolation_items)
         # Receipt notices and evaluator notices share a key. Assigning the
@@ -1500,13 +1491,19 @@ class CompiledPressureEvaluator:
         }
         from simulator.vapour_rail.instrumentation import (
             apply_public_carrier_notices,
-            merge_public_notice,
+            explicit_singular_notice,
+            notice_attribute,
             public_carrier_notices,
         )
 
         # Shadow has no behavior authority and is not a second registration
         # site. Extrapolation keeps the primary and plural publication fields.
-        if self.pO2_exponent and math.isfinite(ln_pressure):
+        receipt_notices = {}
+        source_primary = None
+        has_oxygen_evaluation = bool(
+            self.pO2_exponent and math.isfinite(ln_pressure)
+        )
+        if has_oxygen_evaluation:
             pressure_pa = math.exp(float(ln_pressure))
             receipt = o2_potential.observation_or_setpoint_receipt
             receipt_notices = (
@@ -1514,31 +1511,56 @@ class CompiledPressureEvaluator:
                 if isinstance(receipt, Mapping)
                 else {}
             )
-            extrapolation_items = receipt_notices.get("extrapolation_notice") or ()
-            if not extrapolation_items and not temperature_notice:
-                floor = _pO2_floor_inversion_notice(
-                    species_id=self.species_id,
-                    pressure_pa=pressure_pa,
-                    pO2_exponent=self.pO2_exponent,
-                    pO2_bar_used=oxygen,
-                    was_clamped=False,
-                )
-                if floor is not None:
-                    extrapolation_items = (floor,)
-            for item in extrapolation_items:
-                merge_public_notice(payload, "extrapolation_notice", item)
-            receipt_carrier = {
+            source_primary = explicit_singular_notice(
+                receipt,
+                "extrapolation_notice",
+            )
+        primary_notice = source_primary or temperature_notice or None
+        if primary_notice is None and has_oxygen_evaluation:
+            primary_notice = _pO2_floor_inversion_notice(
+                species_id=self.species_id,
+                pressure_pa=pressure_pa,
+                pO2_exponent=self.pO2_exponent,
+                pO2_bar_used=oxygen,
+                was_clamped=False,
+            )
+        self_notices = public_carrier_notices(self)
+        extrapolation_items = []
+        if primary_notice is not None:
+            extrapolation_items.append(primary_notice)
+        if temperature_notice:
+            extrapolation_items.append(temperature_notice)
+        extrapolation_items.extend(
+            receipt_notices.get("extrapolation_notice") or ()
+        )
+        extrapolation_items.extend(
+            self_notices.get("extrapolation_notice") or ()
+        )
+        distinct = notice_attribute(extrapolation_items)
+        if primary_notice is not None:
+            items = (
+                [dict(distinct)]
+                if isinstance(distinct, Mapping)
+                else list(distinct or ())
+            )
+            payload["extrapolation_notice"] = items
+            payload["extrapolation_notices"] = items
+        elif distinct is not None:
+            items = (
+                [dict(distinct)]
+                if isinstance(distinct, Mapping)
+                else list(distinct)
+            )
+            payload["extrapolation_notices"] = items
+
+        for carrier_notices in (receipt_notices, self_notices):
+            other_notices = {
                 key: list(items)
-                for key, items in receipt_notices.items()
+                for key, items in carrier_notices.items()
                 if key != "extrapolation_notice"
             }
-            if receipt_carrier:
-                apply_public_carrier_notices(payload, receipt_carrier)
-        if temperature_notice:
-            merge_public_notice(
-                payload, "extrapolation_notice", temperature_notice
-            )
-        apply_public_carrier_notices(payload, self)
+            if other_notices:
+                apply_public_carrier_notices(payload, other_notices)
         return MappingProxyType(payload)
 
     def _out_of_domain_log10_continuation(
