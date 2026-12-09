@@ -4952,7 +4952,16 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             malformed_bounds.append('solidus_T_C')
         if not math.isfinite(liquidus_T_C):
             malformed_bounds.append('liquidus_T_C')
-        if not malformed_bounds and not solidus_T_C < liquidus_T_C:
+        exact_floor_curve = (
+            curve.get('is_liquidus_floor') is True
+            and solidus_T_C == float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+            and liquidus_T_C == solidus_T_C
+        )
+        if (
+            not malformed_bounds
+            and not solidus_T_C < liquidus_T_C
+            and not exact_floor_curve
+        ):
             malformed_bounds.extend(('solidus_T_C', 'liquidus_T_C'))
         if malformed_bounds:
             self._refuse_malformed_melt_redox_liquidus_curve(
@@ -6113,7 +6122,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             'unknown', 'unknown', None, 'liquidus_domain_identity_unavailable',
         )
         domain_identity = not_applicable_identity
-        submitted_bulk_passes = True
         if magemin_provider:
             try:
                 provider_inputs = self._silicate_provider_melt_inputs(
@@ -6128,10 +6136,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         provider_inputs,
                     )
                 )
-                submitted_bulk_passes = (
-                    domain_identity.reusable
-                    and domain_identity.projection_threshold_verdict == 'clear'
-                )
             except Exception as exc:
                 domain_identity = MAGEMinDomainIdentity(
                     'unknown',
@@ -6139,7 +6143,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     None,
                     f'liquidus_domain_identity_unavailable:{type(exc).__name__}',
                 )
-                submitted_bulk_passes = False
             if not isinstance(domain_identity, MAGEMinDomainIdentity):
                 domain_identity = unknown_identity
 
@@ -6215,8 +6218,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 None,
             )
             retained_identity_matches = (
-                submitted_bulk_passes
-                and domain_identity.matches(retained_identity)
+                domain_identity.matches(retained_identity)
             )
             retained_identity_changed = not retained_identity_matches
 

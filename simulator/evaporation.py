@@ -3524,7 +3524,10 @@ class EvaporationMixin:
             )
             return None
         solidus_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
-        liquidus_T_C = solidus_T_C + _KRESS91_FLOOR_OPEN_SIDE_C
+        # The floor is one exact calibration boundary. Consumers apply their
+        # strict or inclusive comparison at that boundary; do not encode an
+        # epsilon into the curve or its replay payload.
+        liquidus_T_C = solidus_T_C
         source = _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
         curve = {
             'source': source,
@@ -3852,14 +3855,21 @@ class EvaporationMixin:
             and magemin_domain_reason is None
             and magemin_identity_reusable
         ):
+            from simulator.reduced_real_determinism import PT0CacheMiss
+
             # Same registry as the live solve. The store hit re-registers
             # into it before this returns.
-            with bind_simulation_run(self):
-                curve = store.replay_gate_curve(
-                    self,
-                    fO2_log=fO2_log,
-                    **redox_state_kwargs,
-                )
+            try:
+                with bind_simulation_run(self):
+                    curve = store.replay_gate_curve(
+                        self,
+                        fO2_log=fO2_log,
+                        **redox_state_kwargs,
+                    )
+            except PT0CacheMiss:
+                if getattr(store, 'cached_real_miss_policy', None) != 'live-fill':
+                    raise
+            else:
                 self._record_composition_projected_liquidus_notice_from_curve(curve)
                 replay_notices = getattr(
                     self, '_last_reduced_real_replay_notices', None

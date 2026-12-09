@@ -4425,6 +4425,9 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
     assert replay_sim._liquid_feo_resolved_curve_domain_identity.matches(
         retained_identity
     )
+    replay_count = len(replay.replay_sequence)
+    replay_sim.liquid_feo_domain_at(1800.0 + 273.15)
+    assert len(replay.replay_sequence) == replay_count
 
     composition_wt_pct.update({"SiO2": 80.001, "MgO": 9.999})
     composition_mol = {
@@ -4466,6 +4469,11 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
     monkeypatch.setattr(
         replay_sim, "_dispatch_only", count_provider_dispatch
     )
+    replay.cached_real_miss_policy = "fail-loud"
+    with pytest.raises(PT0CacheMiss):
+        replay_sim.liquid_feo_domain_at(1800.0 + 273.15)
+    assert provider_calls == []
+    replay.cached_real_miss_policy = "live-fill"
     replacement_domain = replay_sim.liquid_feo_domain_at(1800.0 + 273.15)
     assert ChemistryIntent.GATE_LIQUID_FRACTION in provider_calls
     assert replacement_domain.liquidus_unknown is False
@@ -8655,10 +8663,10 @@ def test_pt0_gate_curve_codec_misses_floor_rows_without_magemin_source(
         'curve': {
             'source': 'gate_liquid_fraction:fallback:magemin-shadow',
             'solidus_T_C': 1200.0,
-            'liquidus_T_C': 1200.000001,
+            'liquidus_T_C': 1200.0,
             'path': [
                 {'temperature_C': 1200.0, 'liquid_fraction': 0.0},
-                {'temperature_C': 1200.000001, 'liquid_fraction': 1.0},
+                {'temperature_C': 1200.0, 'liquid_fraction': 1.0},
             ],
             'is_liquidus_floor': True,
             'gate_provider_step_down': {
@@ -8701,10 +8709,10 @@ def test_pt0_gate_curve_codec_misses_floor_rows_without_magemin_source(
         'curve': {
             'source': 'gate_liquid_fraction:fallback:magemin-shadow',
             'solidus_T_C': 1200.0,
-            'liquidus_T_C': 1200.000001,
+            'liquidus_T_C': 1200.0,
             'path': [
                 {'temperature_C': 1200.0, 'liquid_fraction': 0.0},
-                {'temperature_C': 1200.000001, 'liquid_fraction': 1.0},
+                {'temperature_C': 1200.0, 'liquid_fraction': 1.0},
             ],
             'is_liquidus_floor': True,
             'gate_provider_step_down': {

@@ -52,6 +52,7 @@ from simulator.vapour_rail.batch import (
     FluxRefusal,
 )
 from simulator.vapour_rail.catalog import (
+    CompiledPressureEvaluator,
     OUT_OF_RANGE_STATUS,
     compile_vapour_rail_catalog,
 )
@@ -1312,6 +1313,59 @@ def test_t568_typed_evaluator_refuses_wrong_target_and_claimed_authority(
         **kwargs,
     )
     assert authority_result["refusal_code"] == "shadow_authority_violation"
+
+
+def test_typed_shadow_keeps_oxygen_receipt_as_primary_notice(monkeypatch) -> None:
+    payload = _minimal_family("K")
+    catalog = compile_vapour_rail_catalog(payload, u0_manifest=_u0_stub("K"))
+    evaluator = catalog._species["K"].evaluator
+    activity = SourceReactionActivity(
+        component_id="KO0.5",
+        value=0.25,
+        ln_value=math.log(0.25),
+        verdict=ActivityVerdictKind.STATUS_BEARING_VALUE,
+        bound_direction=None,
+        reason="typed_shadow_notice_precedence",
+        standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        phase_assemblage_ref="test:liquid_melt",
+        chemical_potential_ref="test:mu",
+        state_fingerprint="state:test",
+        solve_group_id=None,
+        provider="test",
+        authority=False,
+        target_standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+    )
+    original_continuation = (
+        CompiledPressureEvaluator._out_of_domain_log10_continuation
+    )
+
+    def temperature_notice(self, temperature_K, *, temperature_notice=None):
+        assert temperature_notice is not None
+        temperature_notice["marker"] = "temperature-continuation"
+        return original_continuation(
+            self,
+            temperature_K,
+            temperature_notice=temperature_notice,
+        )
+
+    monkeypatch.setattr(
+        CompiledPressureEvaluator,
+        "_out_of_domain_log10_continuation",
+        temperature_notice,
+    )
+    result = evaluator.evaluate_typed_shadow(
+        2001.0,
+        activity=activity,
+        pO2_bar=1.0e-31,
+        expected_component_id="KO0.5",
+        expected_standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        expected_state_fingerprint="state:test",
+    )
+
+    notices = result["extrapolation_notices"]
+    assert result["extrapolation_notice"] == notices[0]
+    assert notices[0]["reason"] == "pO2_outside_evaluator_band"
+    assert notices[1]["marker"] == "temperature-continuation"
 
 
 def test_out_of_domain_k_at_1650c_is_flux_eligible_but_non_authoritative() -> None:

@@ -3095,11 +3095,20 @@ def build_per_hour_summary(
             }
         )
         pressure_notices: dict[str, dict[str, Any]] = {}
+        extrapolation_notices: dict[str, dict[str, Any]] = {}
         channels = batch_report.get("channels_by_species", {})
         if isinstance(channels, Mapping):
             for species, channel in channels.items():
                 if not isinstance(channel, Mapping):
                     continue
+                extra = channel.get("extra")
+                notice = (
+                    extra.get("extrapolation_notice")
+                    if isinstance(extra, Mapping)
+                    else None
+                )
+                if isinstance(notice, Mapping) and notice:
+                    extrapolation_notices[str(species)] = dict(notice)
                 found = public_carrier_notices(channel)
                 if found:
                     published: dict[str, Any] = {}
@@ -3111,13 +3120,8 @@ def build_per_hour_summary(
                         else:
                             published[key] = copied
                     pressure_notices[str(species)] = published
-        # This established per-species summary keeps the primary notice. The
-        # plural collection is also carried with the other carrier notices.
-        extrapolation_notices = {
-            species: notices["extrapolation_notice"]
-            for species, notices in pressure_notices.items()
-            if notices.get("extrapolation_notice")
-        }
+        # Keep the legacy primary notice sourced from the channel's own extra,
+        # as it was before carrier notices were merged for disclosure.
         other_notices = {
             species: {
                 key: items

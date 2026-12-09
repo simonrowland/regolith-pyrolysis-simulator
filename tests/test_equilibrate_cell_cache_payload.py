@@ -228,16 +228,14 @@ def test_hot_cell_version_record_with_disclosures_is_interned_once(
     )
     legacy = cell.to_engine_cache_value()
     legacy[11][3] = "fallback"
-    legacy_hot, _ = engine_cache.pack_hot(legacy)
-    envelope_hot, _ = engine_cache.pack_hot(
+    wrapped_hot, _ = engine_cache.pack_hot(
         {
-            "_engine_cache_value": [],
+            "_engine_cache_value": legacy,
             "law_disclosures": engine_cache.Provenance(None),
         }
     )
-    empty_hot, _ = engine_cache.pack_hot([])
-    # The encoded empty envelope minus an empty HOT value derives wrapper cost.
-    wrapper_cost = len(envelope_hot) - len(empty_hot)
+    # Derive the bound from the real nested payload; the empty envelope omits
+    # the encoded HOT body and its provenance references.
     for temperature in (1700.0, 1800.0):
         engine_cache.cached_engine_call(
             cell.engine,
@@ -257,7 +255,7 @@ def test_hot_cell_version_record_with_disclosures_is_interned_once(
         )
     assert len(rows) == 2
     assert rows[0] == rows[1]
-    assert len(rows[0][0]) == len(legacy_hot) + wrapper_cost
+    assert len(rows[0][0]) == len(wrapped_hot)
     assert set(restored) == {"_engine_cache_value", "law_disclosures"}
     assert restored["law_disclosures"] is None
     assert restored["_engine_cache_value"] == cell.to_engine_cache_value()

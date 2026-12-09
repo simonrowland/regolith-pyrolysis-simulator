@@ -628,8 +628,22 @@ def test_liquid_feo_domain_floor_fallback_and_unresolved_gate():
 
 def test_liquid_feo_floor_curve_publishes_exact_floor_and_reason():
     floor_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+    floor_curve_host = SimpleNamespace(
+        atom_ledger=SimpleNamespace(
+            mol_by_account=lambda _account: {"SiO2": 1.0},
+        ),
+    )
+    published_floor = PyrolysisSimulator._freeze_gate_kress_floor_curve(
+        floor_curve_host, None, [],
+    )
+    assert published_floor["liquidus_T_C"] == floor_C
+    assert published_floor["path"] == ((floor_C, 0.0), (floor_C, 1.0))
+    assert PyrolysisSimulator._validated_melt_redox_liquidus_curve(
+        floor_curve_host, published_floor,
+    )["liquidus_T_C"] == floor_C
+
     curve = {
-        "liquidus_T_C": floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C),
+        "liquidus_T_C": floor_C,
         "solidus_T_C": floor_C,
         "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
         "is_liquidus_floor": True,
@@ -647,18 +661,20 @@ def test_liquid_feo_floor_curve_publishes_exact_floor_and_reason():
     assert at_floor.below_liquidus is False
     assert PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
         host, floor_C + 273.15,
+        gate_authority=host._melt_redox_gate_authority_this_tick,
     ) is False
     regime_diagnostic = host._last_melt_regime_diagnostic
     assert regime_diagnostic["liquidus_T_C"] == floor_C
     assert regime_diagnostic["redox_temperature_shift_threshold_T_C"] == floor_C
     assert PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
         host, floor_C + 1.0e-3 + 273.15,
+        gate_authority=host._melt_redox_gate_authority_this_tick,
     ) is True
 
     public_diagnostic = {
         "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
         "solidus_T_C": floor_C,
-        "liquidus_T_C": floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C),
+        "liquidus_T_C": floor_C,
     }
     PyrolysisSimulator._stamp_kress_floor_diagnostic(host, public_diagnostic)
     assert public_diagnostic["liquidus_T_C"] == floor_C

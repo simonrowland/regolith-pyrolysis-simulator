@@ -4457,9 +4457,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                                 1.0,
                             )
                         },
-                        "source_activity_used": float(
-                            COMPILED_SOURCE_ACTIVITY_FLOOR
-                        ),
+                        "source_activity_used": float(reported_activity),
                     }
                 try:
                     domain_transition = declared_domain_transition(

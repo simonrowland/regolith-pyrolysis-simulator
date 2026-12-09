@@ -1504,10 +1504,6 @@ class CompiledPressureEvaluator:
             public_carrier_notices,
         )
 
-        if temperature_notice:
-            merge_public_notice(
-                payload, "extrapolation_notice", temperature_notice
-            )
         # Shadow has no behavior authority and is not a second registration
         # site. Extrapolation keeps the primary and plural publication fields.
         if self.pO2_exponent and math.isfinite(ln_pressure):
@@ -1538,6 +1534,10 @@ class CompiledPressureEvaluator:
             }
             if receipt_carrier:
                 apply_public_carrier_notices(payload, receipt_carrier)
+        if temperature_notice:
+            merge_public_notice(
+                payload, "extrapolation_notice", temperature_notice
+            )
         apply_public_carrier_notices(payload, self)
         return MappingProxyType(payload)
 
