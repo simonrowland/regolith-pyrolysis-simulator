@@ -652,8 +652,12 @@ def test_headless_full_run_ledgers_and_product_story_web(
     # 0.21203524812024946 -> 0.21201159668960468 kg; cartridge-residue Cr
     # 0.05865474366785942 -> 0.05864971093132679 kg; stored chromia Cr2O3
     # 0.5785205341062426 -> 0.578731147083213 kg. Full-ledger Cr is
-    # conserved: 2.459768801802826 -> 2.459768801802823 kg. The cause of
-    # this redistribution among Cr-bearing accounts has not yet been traced.
+    # conserved: 2.459768801802826 -> 2.459768801802823 kg. The t-2079
+    # controller probe tools/probe_b776_cr_trace.py, Mac-Studio-256-3 traces
+    # this to ferric-first C3: end-of-C3 melt log fO2 is -9.179839 (car) vs
+    # -9.180401 (green), perturbing C4/C2A CrO evolution. Stored chromia gains
+    # +1.441e-4 kg Cr-eq from small losses elsewhere; total Cr closes at
+    # commit_batch's atom check (planner.py:960 -> validation.py:114).
     # Cr-equivalent account deltas (green -> car): process.cleaned_melt
     # -5.1306e-5 kg, terminal.offgas -5.6749e-5 kg,
     # process.condensation_train -2.3651e-5 kg,
@@ -681,9 +685,12 @@ def test_headless_full_run_ledgers_and_product_story_web(
     # gap to the full ledger total (2.459768801802826 -> 2.459768801802823 kg).
     # The replaced 2.46 kg subtotal centre was stale on green.
     # Green 2.359889656085942 -> car 2.3598970200420823 kg (+7.364e-6).
-    # The net increase is balanced by a matching decrease in
-    # process.wall_deposit_segment_*; the cause of that cross-account shift
-    # has not yet been traced.
+    # The t-2079 controller probe tools/probe_b776_cr_trace.py,
+    # Mac-Studio-256-3 traces the excluded wall losses to ferric-first C3's
+    # fO2 shift and subsequent C4/C2A CrO evolution. The wall losses explain
+    # the subset increase; small losses in other accounts offset stored
+    # chromia's +1.441e-4 kg Cr-eq gain, with full-ledger Cr closed by
+    # commit_batch's atom check (planner.py:960 -> validation.py:114).
     train_kg = sim.atom_ledger.project_account_kg(CONDENSATION_TRAIN_ACCOUNT)
     residue_kg = sim.atom_ledger.project_account_kg(
         ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT
