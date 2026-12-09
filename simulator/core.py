@@ -50,7 +50,7 @@ import inspect
 import copy
 import gc
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, is_dataclass
 import logging
 import math
 from pathlib import Path
@@ -63,6 +63,7 @@ from typing import (
     Mapping,
     Optional,
     Sequence,
+    TypedDict,
     Tuple,
 )
 
@@ -873,6 +874,21 @@ def _canonicalize_condenser_geometry_stage_keys(
 # the reason it could not be avoided before is that dto.py exported the ORDERING
 # but no TYPE -- so a caller needing the type had nowhere to get it.
 _MeltRedoxLiquidusStatus = BackendStatusRanked | Literal['invalid']
+
+
+class _NoAdmissibleLiquidusAuthorityNotice(TypedDict):
+    type: Literal['no_admissible_liquidus_authority']
+    status: Literal['action_withheld']
+    reason: Literal['no_admissible_liquidus_authority']
+    message: str
+    held_curve_rejection: Literal['identity_mismatch', 'no_matching_held_curve']
+    kress_floor_rejection: Literal['out_of_domain']
+    current_magemin_identity: Dict[str, Any] | None
+    held_magemin_identity: Dict[str, Any] | None
+    current_redox_state_identity: Dict[str, Any] | None
+    held_redox_state_identity: Dict[str, Any] | None
+    composition_wt_pct: Dict[str, float]
+    temperature_C: float
 
 
 @dataclass(frozen=True)
@@ -5997,6 +6013,109 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # so C_m_effective = C_m_full * liquid_fraction and tends to 0 at solidus.
         return C_m_full * liquid_fraction
 
+    def _no_admissible_liquidus_authority_notice(
+        self,
+        gate_authority: _MeltRedoxGateAuthority,
+        T_K: float,
+    ) -> _NoAdmissibleLiquidusAuthorityNotice:
+        previous = getattr(self, '_freeze_gate_last_good_curve', None)
+        current_domain_identity = getattr(
+            gate_authority,
+            'verdict_identity',
+            None,
+        )
+        if current_domain_identity is None:
+            current_domain_identity = getattr(
+                self,
+                '_freeze_gate_current_magemin_domain_identity',
+                None,
+            )
+        current_redox_state = getattr(
+            gate_authority,
+            'redox_state_identity',
+            None,
+        )
+        if current_redox_state is None:
+            current_fO2_reader = getattr(
+                self,
+                '_current_melt_redox_fO2_log',
+                None,
+            )
+            if callable(current_fO2_reader):
+                _, current_redox_state = normalize_redox_state(
+                    float(current_fO2_reader()),
+                )
+        held_domain_identity = (
+            previous.get('magemin_domain_identity')
+            if isinstance(previous, Mapping)
+            else None
+        )
+        held_redox_state = (
+            previous.get('redox_state_identity')
+            if isinstance(previous, Mapping)
+            else None
+        )
+
+        def _identity_payload(value: Any) -> Dict[str, Any] | None:
+            if value is None:
+                return None
+            if isinstance(value, Mapping):
+                return dict(value)
+            return asdict(value) if is_dataclass(value) else None
+
+        held_curve_rejected_for_identity = False
+        if isinstance(previous, Mapping):
+            matches = getattr(current_domain_identity, 'matches', None)
+            domain_identity_matches = (
+                bool(matches(held_domain_identity))
+                if callable(matches)
+                else current_domain_identity == held_domain_identity
+            )
+            redox_identity_mismatch = (
+                current_redox_state is not None
+                and held_redox_state is not None
+                and current_redox_state != held_redox_state
+            )
+            held_curve_rejected_for_identity = (
+                not domain_identity_matches
+                or redox_identity_mismatch
+            )
+        composition_reader = getattr(
+            getattr(self, 'melt', None), 'composition_wt_pct', None,
+        )
+        composition = composition_reader() if callable(composition_reader) else {}
+        return {
+            'type': 'no_admissible_liquidus_authority',
+            'status': 'action_withheld',
+            'reason': 'no_admissible_liquidus_authority',
+            'message': (
+                'Fe respeciation action withheld for lack of liquidus '
+                'authority; this does not assert that the melt is physically '
+                'solid.'
+            ),
+            'held_curve_rejection': (
+                'identity_mismatch'
+                if held_curve_rejected_for_identity
+                else 'no_matching_held_curve'
+            ),
+            'kress_floor_rejection': 'out_of_domain',
+            'current_magemin_identity': _identity_payload(
+                current_domain_identity
+            ),
+            'held_magemin_identity': _identity_payload(
+                held_domain_identity
+            ),
+            'current_redox_state_identity': _identity_payload(
+                current_redox_state
+            ),
+            'held_redox_state_identity': _identity_payload(held_redox_state),
+            'composition_wt_pct': {
+                str(oxide): float(value)
+                for oxide, value in composition.items()
+            },
+            'temperature_C': float(T_K) - 273.15,
+        }
+
     def _melt_redox_temperature_shift_is_liquid(
         self,
         T_K: float,
@@ -6005,30 +6124,80 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             _RESOLVE_MELT_REDOX_GATE_AUTHORITY
         ),
     ) -> bool:
+        self._last_melt_regime_diagnostic = {}
         curve = self._resolved_melt_redox_gate_authority(gate_authority)
         if curve is None:
             return False
         if isinstance(curve, Mapping):
             gate_refusal = curve.get('gate_provider_refusal')
-            if (
+            floor_is_out_of_domain = (
                 isinstance(gate_refusal, Mapping)
                 and gate_refusal.get('qualification')
                 == 'out_of_domain_kress91_floor_prediction'
+            )
+            notice = None
+            if (
+                floor_is_out_of_domain
+                or curve.get('source')
+                == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
             ):
-                # The Kress floor can support an evaporation prediction, but
-                # a MAGEMin out-of-domain refusal is not evidence that the
-                # melt is liquid for Fe redox respeciation.
+                notice = (
+                    PyrolysisSimulator._no_admissible_liquidus_authority_notice(
+                        self,
+                        curve,
+                        T_K,
+                    )
+                )
+            floor_rejected_with_held_identity = (
+                isinstance(notice, Mapping)
+                and notice.get('held_curve_rejection')
+                == 'identity_mismatch'
+            )
+            if floor_is_out_of_domain or floor_rejected_with_held_identity:
+                # d-496 (regolith-physics, 2026-12-09): this floor is out of
+                # domain for Fe respeciation. It withholds an action for want
+                # of authority; it does not claim the rump is physically solid.
+                # t-2084's certified refractory-residue liquidus will replace
+                # this null action when available. Evaporation keeps its own
+                # floor chain.
+                assert isinstance(notice, Mapping)
                 self._last_melt_regime_diagnostic = {
                     'status': 'liquidus_unavailable_domain_refusal',
                     'source': curve.get('source', 'liquidus_solidus'),
-                    'reason': gate_refusal.get('reason'),
+                    'reason': (
+                        gate_refusal.get('reason')
+                        if isinstance(gate_refusal, Mapping)
+                        else 'held_curve_identity_mismatch'
+                    ),
                     'liquidus_status': 'out_of_domain',
                     'temperature_C': float(T_K) - 273.15,
                     'is_liquid': False,
+                    'liquidus_authority_notice': notice,
                 }
                 return False
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
             temperature_C = float(T_K) - 273.15
+            if curve.liquidus_status == 'out_of_domain':
+                # A typed floor fallback has no phase-equilibrium authority.
+                # Keep the legacy activity floor for its own calculations, but
+                # withhold this Fe respeciation action pending t-2084.
+                notice = (
+                    PyrolysisSimulator._no_admissible_liquidus_authority_notice(
+                        self,
+                        curve,
+                        T_K,
+                    )
+                )
+                self._last_melt_regime_diagnostic = {
+                    'status': 'liquidus_unavailable_no_admissible_authority',
+                    'source': curve.source,
+                    'reason': curve.reason,
+                    'liquidus_status': curve.liquidus_status,
+                    'temperature_C': temperature_C,
+                    'is_liquid': False,
+                    'liquidus_authority_notice': notice,
+                }
+                return False
             is_liquid = temperature_C > KRESS91_LIQUID_CALIBRATION_MIN_T_C
             self._last_melt_regime_diagnostic = {
                 'status': 'liquidus_unavailable_floor_fallback',
@@ -7365,14 +7534,30 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             T_K,
             gate_authority=gate_authority,
         ):
-            diagnostic = {
-                'respeciation_status': 'skipped_solid',
-                'status': 'ok',
-                'direction': 'none',
-                'reason': 'fe_redox_respeciation_not_liquid',
-                'oxygen_source': oxygen_source,
-                'internal_o2_capacity_mol': buffer_capacity_mol,
-            }
+            authority_notice = (
+                getattr(self, '_last_melt_regime_diagnostic', {}) or {}
+            ).get('liquidus_authority_notice')
+            if isinstance(authority_notice, Mapping):
+                diagnostic = {
+                    'respeciation_status': (
+                        'withheld_no_admissible_liquidus_authority'
+                    ),
+                    'status': 'ok',
+                    'direction': 'none',
+                    'reason': 'no_admissible_liquidus_authority',
+                    'liquidus_authority_notice': dict(authority_notice),
+                    'oxygen_source': oxygen_source,
+                    'internal_o2_capacity_mol': buffer_capacity_mol,
+                }
+            else:
+                diagnostic = {
+                    'respeciation_status': 'skipped_solid',
+                    'status': 'ok',
+                    'direction': 'none',
+                    'reason': 'fe_redox_respeciation_not_liquid',
+                    'oxygen_source': oxygen_source,
+                    'internal_o2_capacity_mol': buffer_capacity_mol,
+                }
             self._sync_oxygen_reservoir_mirror()
             divergence = self._ledger_ferric_fraction_diagnostic()
             if divergence.get('warning'):

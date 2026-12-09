@@ -287,7 +287,7 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     sim = session.simulator
     hot_hours = set()
     c6_releases = []
-    c6_solid_refusal_seen = False
+    c6_no_liquidus_authority_notice_seen = False
     initial_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -323,16 +323,16 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                         # Fe2O3 -> 2 FeO + 1/2 O2; mol O2 = mol Fe2O3 / 2.
                         assert o2 == pytest.approx(ferric_debit / 2.0, abs=1e-12)
             for diagnostic in sim._fe_redox_respeciation_diagnostics_this_hr:
-                if diagnostic.get("reason") == "fe_redox_respeciation_not_liquid":
-                    c6_solid_refusal_seen = True
+                notice = diagnostic.get("liquidus_authority_notice", {})
+                if notice.get("reason") == "no_admissible_liquidus_authority":
+                    c6_no_liquidus_authority_notice_seen = True
         transition_count = len(sim.atom_ledger.transitions)
     assert sim.is_complete()
     assert hot_hours == {167, 168}
-    # The d-019/t-1567 diagnosis found that the old Kress floor treated a
-    # 0.14 wt% SiO2 solid residue as liquid. The MAGEMin silica-domain gate
-    # correctly refuses that extrapolation, so C6 leaves Fe2O3 unreduced and
-    # releases no respeciation O2.
-    assert c6_solid_refusal_seen
+    # d-496 retargets this observation: C6 withholds Fe respeciation for lack
+    # of liquidus authority; the notice does not claim the rump is physically
+    # solid. t-2084 is the planned certified refractory-residue liquidus.
+    assert c6_no_liquidus_authority_notice_seen
     assert not c6_releases
     final_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
