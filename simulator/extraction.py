@@ -2274,19 +2274,8 @@ class ExtractionMixin:
         if self.record is None:
             mass_balance_error_pct = 0.0
         else:
-            mass_in = (
-                self.record.batch_mass_kg
-                + sum(self.record.additives_kg.values())
-                + sum(self.inventory.stage0_external_inputs_kg.values())
-                + float(getattr(self, '_c7_al_credit_input_kg', 0.0) or 0.0)
-                + float(
-                    getattr(
-                        self,
-                        '_o2_bubbler_injected_cumulative_kg',
-                        0.0,
-                    )
-                    or 0.0
-                )
+            mass_in = sum(
+                self.atom_ledger.external_load_mass_kg_by_origin().values()
             )
             mass_out = self._flow_mass_out_kg()
             mass_balance_error_pct = (
