@@ -11527,13 +11527,24 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # F-B1: VAPOR_PRESSURE is read-only -- no commit_batch follows.
         # The shared dispatch uses the same current melt controls for initial
         # publication and a later carrier-local re-evaluation.
-        kernel_result, consumed_transport_pO2_bar = (
-            self._dispatch_vapor_pressure_kernel_at_current_state(
+        dispatch_current = getattr(
+            self, '_dispatch_vapor_pressure_kernel_at_current_state', None
+        )
+        if callable(dispatch_current):
+            kernel_result, consumed_transport_pO2_bar = dispatch_current(
                 result,
                 include_diagnostic_shadows=include_diagnostic_shadows,
                 observation_pO2_bar=observation_pO2_bar,
             )
-        )
+        else:
+            kernel_result, consumed_transport_pO2_bar = (
+                PyrolysisSimulator._dispatch_vapor_pressure_kernel_at_current_state(
+                    self,
+                    result,
+                    include_diagnostic_shadows=include_diagnostic_shadows,
+                    observation_pO2_bar=observation_pO2_bar,
+                )
+            )
         diagnostic = dict(kernel_result.diagnostic or {})
 
         def append_kernel_warnings(

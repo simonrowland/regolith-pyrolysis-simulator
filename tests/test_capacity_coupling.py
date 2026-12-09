@@ -867,6 +867,167 @@ def test_cap_zero_candidate_is_reproved_for_live_mode_and_cap(
         assert "Fe" not in controls["vapour_batch_flux_pressures_Pa"]
 
 
+def test_capacity_six_value_handoff_reopens_cap_zero_with_current_provenance(
+    monkeypatch,
+):
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    equilibrium = copy.deepcopy(sim._get_equilibrium())
+    _install_b1318_cap_zero_input(sim, ("Fe", "SiO"))
+    sim.setpoints.setdefault("chemistry_kernel", {})[
+        "evaporation_series_resistance"
+    ] = {"gas_resistance_enabled": True}
+    sim.vapor_pressures["metals"]["Fe"].pop("gas_transport_model", None)
+    sim._last_vapor_pressure_diagnostic[
+        "vapor_pressure_numerator_provenance"
+    ]["SiO"]["P_reference_Antoine_Pa"] = 200000.0
+    stale_diagnostic = copy.deepcopy(sim._last_vapor_pressure_diagnostic)
+    stale_diagnostic["vapor_pressure_numerator_provenance"]["Fe"][
+        "P_reference_Antoine_Pa"
+    ] = 1000.0
+    current_provenance = copy.deepcopy(
+        stale_diagnostic["vapor_pressure_numerator_provenance"]["Fe"]
+    )
+    current_provenance["P_reference_Antoine_Pa"] = 2000.0
+    current_pressure_diagnostic = {
+        "vapor_pressures_Pa": {"Fe": 2000.0},
+        "vapor_pressure_numerator_provenance": {
+            "Fe": current_provenance,
+        },
+    }
+    overlay = {
+        "selected_runtime_pa_by_species": {"SiO": 100000.0},
+        "batch_channel_states": {"SiO": "eligible"},
+        "net_driving_force_by_species": {},
+        "notices": [],
+    }
+    sim._last_vapour_batch_terminal_outcome = None
+
+    def resolve_six_value_seam(*_args, **_kwargs):
+        return (
+            {"SiO": 100000.0},
+            copy.deepcopy(overlay),
+            None,
+            {},
+            copy.deepcopy(stale_diagnostic),
+            EffectivePressureSource("round34-test", {}),
+        )
+
+    monkeypatch.setattr(
+        sim,
+        "_resolve_evaporation_batch_flux_state",
+        resolve_six_value_seam,
+    )
+    reopen_dispatches = []
+
+    def dispatch_current(**kwargs):
+        reopen_dispatches.append(dict(kwargs))
+        return SimpleNamespace(diagnostic=current_pressure_diagnostic), None
+
+    monkeypatch.setattr(
+        sim,
+        "_dispatch_vapor_pressure_kernel_at_current_state",
+        dispatch_current,
+    )
+    sim._langmuir_flux_closure_context = {
+        "film_partials_Pa": {"Fe": 1500.0, "SiO": 50000.0},
+        "film_pressure_Pa": 110000.0,
+    }
+    candidate = {
+        "capped_equilibrium_pressure_Pa": 1000.0,
+        "headspace_partial_pressure_Pa": 1500.0,
+        "bulk_backpressure_Pa": 1500.0,
+        "driving_force_Pa": -500.0,
+        "driving_force_sign": "non_positive",
+    }
+
+    flux = sim._calculate_evaporation(
+        equilibrium,
+        overhead_partials_override_Pa={
+            "Fe": 1500.0,
+            "SiO": 50000.0,
+        },
+        cap_proven_zero_proofs={"Fe": candidate},
+    )
+
+    assert reopen_dispatches == [{"include_diagnostic_shadows": False}]
+    assert flux.species_kg_hr["Fe"] > 0.0
+    assert flux.species_kg_hr["SiO"] > 0.0
+    assert sim._last_vapour_batch_flux_overlay["batch_channel_states"][
+        "Fe"
+    ] == "eligible"
+    assert sim._last_vapor_pressure_diagnostic[
+        "vapor_pressure_numerator_provenance"
+    ]["Fe"]["P_reference_Antoine_Pa"] == 2000.0
+    assert not hasattr(sim, "_last_langmuir_surface_oxygen")
+
+
+def test_cap_zero_reopen_falls_back_to_result_pressure_attribute(monkeypatch):
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    sim._get_equilibrium()
+    _install_b1318_cap_zero_input(sim, "Fe")
+    sim._last_vapor_pressure_diagnostic[
+        "vapor_pressure_numerator_provenance"
+    ]["Fe"]["P_reference_Antoine_Pa"] = 1000.0
+    current_provenance = copy.deepcopy(
+        sim._last_vapor_pressure_diagnostic[
+            "vapor_pressure_numerator_provenance"
+        ]["Fe"]
+    )
+    current_provenance["P_reference_Antoine_Pa"] = 2000.0
+    monkeypatch.setattr(
+        sim,
+        "_dispatch_vapor_pressure_kernel_at_current_state",
+        lambda **_kwargs: (
+            SimpleNamespace(
+                diagnostic={
+                    "vapor_pressure_numerator_provenance": {
+                        "Fe": current_provenance,
+                    },
+                },
+                vapor_pressures_Pa={"Fe": 2000.0},
+            ),
+            None,
+        ),
+    )
+    proof = {
+        "capped_equilibrium_pressure_Pa": 1000.0,
+        "headspace_partial_pressure_Pa": 1500.0,
+        "bulk_backpressure_Pa": 1500.0,
+        "driving_force_Pa": -500.0,
+        "driving_force_sign": "non_positive",
+    }
+    overlay = {
+        "selected_runtime_pa_by_species": {},
+        "batch_channel_states": {"Fe": "zero_by_physics"},
+        "net_driving_force_by_species": {"Fe": proof},
+        "notices": [],
+    }
+
+    controls = EvaporationMixin._evaporation_provider_controls_for_state(
+        sim,
+        {},
+        overhead_partials_Pa={"Fe": 1500.0},
+        overhead_pressure_pa=None,
+        flux_pressures={},
+        flux_overlay=overlay,
+        surface_oxygen_bound=False,
+        vapor_pressure_diagnostic=sim._last_vapor_pressure_diagnostic,
+    )
+
+    assert controls["vapour_batch_flux_pressures_Pa"] == {"Fe": 2000.0}
+    assert overlay["batch_channel_states"]["Fe"] == "eligible"
+    assert sim._last_vapor_pressure_diagnostic[
+        "vapor_pressures_Pa"
+    ]["Fe"] == 2000.0
+    assert sim._last_vapor_pressure_diagnostic[
+        "vapor_pressure_numerator_provenance"
+    ]["Fe"]["P_reference_Antoine_Pa"] == 2000.0
+
+
 def test_capacity_cap_zero_filter_recomputes_for_each_trial_headspace(
     monkeypatch,
 ):
