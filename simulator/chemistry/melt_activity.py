@@ -783,6 +783,7 @@ class OxideActivityVapour:
     band: str | None
     certified_band_wt_pct: tuple[float, float] | None
     detail: str | None = None
+    temperature_band_K: tuple[float, float] | None = None
 
 
 class _InputRefusal(Exception):
@@ -972,20 +973,71 @@ def _declared_parent_oxide(
     return None
 
 
+_PARENT_OXIDE_SOURCE_BASIS = "parent_oxide"
+
+
+def _row_uses_parent_oxide_basis(row: Mapping[str, Any]) -> bool:
+    """The one read of ``source_activity_basis``.
+
+    The builtin vapour engine and this bridge both pass the result to a
+    compiled evaluator that applies its own exponent. A second read would
+    let one caller pre-raise Al2O while the other passes a_AlO1.5.
+    """
+
+    return row.get("source_activity_basis") == _PARENT_OXIDE_SOURCE_BASIS
+
+
+def vapour_compiled_source_activity(
+    resolved: MeltOxideActivity,
+    row: Mapping[str, Any],
+) -> float:
+    """Activity a compiled vapour evaluator raises to its own power.
+
+    Default rows, including M2O3 and M2O gases whose component is the
+    single-cation oxide, pass ``gamma * x`` on that component. Al2O is
+    ``a_AlO1.5^2``: the evaluator stores the square. ``source_activity_basis:
+    parent_oxide`` passes ``a_single**cations`` (``thermodynamic_parent_activity``)
+    and the evaluator still applies its exponent once. Raising to the cation
+    count before a default row stores ``a**(cations * exponent)``.
+
+    Both activities are dimensionless. ``a_single = 1`` is source activity 1
+    on either basis, so a pure oxide recovers the table pressure.
+    """
+
+    if _row_uses_parent_oxide_basis(row):
+        return float(resolved.thermodynamic_parent_activity())
+    return float(resolved.activity)
+
+
+def vapour_legacy_oxide_activity(
+    resolved: MeltOxideActivity,
+    row: Mapping[str, Any],
+    exponent: float,
+) -> float:
+    """Legacy Antoine base. The parent-oxide basis is the compiled source.
+
+    A default legacy row declares an exponent-adjusted compatibility base:
+    ``a_single ** (1/exponent)``, so raising to ``exponent`` returns
+    ``a_single`` once. The compiled path does not use this value.
+    """
+
+    if _row_uses_parent_oxide_basis(row):
+        return vapour_compiled_source_activity(resolved, row)
+    return float(resolved.equivalent_parent_activity(exponent))
+
+
 def _parent_activity_rows(
     account_mol: Mapping[str, float],
     fractions: Mapping[str, float],
     temperature_K: float,
-) -> dict[str, tuple[MeltOxideActivity, float]]:
-    """Thermodynamic parent activity a_single**cations for each placed oxide.
+) -> dict[str, MeltOxideActivity]:
+    """Single-cation activity for each placed oxide. No cation-power here.
 
-    ``MeltOxideActivity.thermodynamic_parent_activity`` uses a cation count
-    of 1 for oxides absent from the shipped table, which is wrong for Ce2O3.
-    The parsed count is used here instead. The gamma is still the existing
+    The species row chooses the source activity. Gamma is the existing
     table, or 1 when that table has no row.
     """
 
-    rows: dict[str, tuple[MeltOxideActivity, float]] = {}
+    rows: dict[str, MeltOxideActivity] = {}
     for oxide in fractions:
         resolved = melt_oxide_activity(
             oxide,
@@ -995,35 +1047,46 @@ def _parent_activity_rows(
         )
         if resolved is None or resolved.activity <= 0.0:
             continue
-        cations = _cations_per_oxide(oxide, parse_untabulated_oxides=True)
-        if cations is None:
+        if not math.isfinite(resolved.activity):
             continue
-        parent_activity = float(resolved.activity) ** float(cations)
-        if not math.isfinite(parent_activity) or parent_activity < 0.0:
-            continue
-        rows[oxide] = (resolved, parent_activity)
+        rows[oxide] = resolved
     return rows
+
+
+def _continuation_band(
+    continuation: list[tuple[bool, tuple[float, float]]],
+) -> tuple[float, float] | None:
+    """Catalog temperature band when this evaluation continued out of range."""
+
+    if not continuation or not continuation[0][0]:
+        return None
+    low, high = continuation[0][1]
+    return (float(low), float(high))
 
 
 def _activity_corrected_pressure_Pa(
     species_key: str,
     temperature_K: float,
     pO2_bar: float,
-    parent_activity: float,
+    source_activity: float,
     vapor_pressure_data: Mapping[str, Any],
-) -> float:
+) -> tuple[float, tuple[float, float] | None]:
     """Catalog pressure, with one congruent a^1 extension when a is ignored.
 
-    The catalog applies ``activity_exponent * log10(a)`` only when the
-    exponent is non-zero. A second call at a=1 that returns the same
-    pressure is that ignored-activity case. Multiplying once by a is the
-    congruent oxide-gas extension. A pressure that already moved with a
-    already contains a^ν and must not be multiplied again. a=1 is identity.
+    ``source_activity`` is ``vapour_compiled_source_activity``: the evaluator
+    applies its exponent. The catalog applies ``activity_exponent * log10(a)``
+    only when the exponent is non-zero. A second call at a=1 that returns
+    the same pressure is that ignored-activity case. Multiplying once by the
+    source activity is the congruent extension. A pressure that already moved
+    with a already contains a^ν and must not be multiplied again. a=1 is
+    identity. The temperature band is the compiled evaluator's certified
+    range when the evaluation continued outside it.
     """
 
     from simulator.chemistry.ellingham_graph import effective_equilibrium_pressure_Pa
 
-    activity = float(parent_activity)
+    activity = float(source_activity)
+    continuation: list[tuple[bool, tuple[float, float]]] = []
     pressure = float(
         effective_equilibrium_pressure_Pa(
             species_key,
@@ -1031,10 +1094,12 @@ def _activity_corrected_pressure_Pa(
             pO2_bar,
             vapor_pressure_data=vapor_pressure_data,
             a_oxide=activity,
+            continuation=continuation,
         )
     )
+    band = _continuation_band(continuation)
     if activity == 1.0:
-        return pressure
+        return pressure, band
     pure = float(
         effective_equilibrium_pressure_Pa(
             species_key,
@@ -1045,17 +1110,17 @@ def _activity_corrected_pressure_Pa(
         )
     )
     if pressure == pure:
-        return pure * activity
-    return pressure
+        return pure * activity, band
+    return pressure, band
 
 
 def _table_pressure_Pa(
     species_key: str,
     temperature_K: float,
     pO2_bar: float,
-    parent_activity: float,
+    source_activity: float,
     vapor_pressure_data: Mapping[str, Any],
-) -> float:
+) -> tuple[float, tuple[float, float] | None]:
     from simulator.chemistry.ellingham_graph import EllinghamPressureRefusal
     from simulator.vapour_rail.catalog import CatalogCompileError, HotTrainInapplicable
 
@@ -1064,7 +1129,7 @@ def _table_pressure_Pa(
             species_key,
             temperature_K,
             pO2_bar,
-            parent_activity,
+            source_activity,
             vapor_pressure_data,
         )
     except HotTrainInapplicable as exc:
@@ -1129,15 +1194,18 @@ def _bridge_notice_text(
 
 def _balance_gases(
     legacy: Mapping[str, Any],
-    parent_activities: Mapping[str, float],
+    parent_rows: Mapping[str, MeltOxideActivity],
     temperature_K: float,
     vapor_pressure_data: Mapping[str, Any],
 ) -> list[tuple[str, str, float, str]]:
     """Hot-train gases whose parent oxide is in the bulk and that evaluate.
 
-    O2 is the balance variable and is not taken from the vapour table.
-    A species that raises at the probe pO2 is omitted. A later raise is the
-    caller's oxygen_balance_unsolved refusal.
+    Each gas passes ``vapour_compiled_source_activity`` for its own row.
+    A default M2O or M2O3 row passes the single-cation activity. A
+    ``parent_oxide`` row passes ``a_single**cations``. O2 is the balance
+    variable and is not taken from the vapour table. A species that raises
+    at the probe pO2 is omitted. A later raise is the caller's
+    oxygen_balance_unsolved refusal.
     """
 
     included: list[tuple[str, str, float, str]] = []
@@ -1150,7 +1218,7 @@ def _balance_gases(
             if str(row.get("consumer_status") or "").lower() == "inactive":
                 continue
             parent = row.get("parent_oxide")
-            if not isinstance(parent, str) or parent not in parent_activities:
+            if not isinstance(parent, str) or parent not in parent_rows:
                 continue
             formula = str(row.get("formula") or "")
             if (
@@ -1160,9 +1228,9 @@ def _balance_gases(
                 or _SIMPLE_GAS_FORMULA.fullmatch(formula) is None
             ):
                 continue
-            activity = parent_activities[parent]
+            activity = vapour_compiled_source_activity(parent_rows[parent], row)
             try:
-                probe = _table_pressure_Pa(
+                probe, _band = _table_pressure_Pa(
                     str(key),
                     temperature_K,
                     1.0e-8,
@@ -1235,11 +1303,18 @@ def predict_oxide_activity_vapour(
     CaO(l) ⇌ CaO(g) has no O2 term, so p_CaO = K(T) * a_CaO. a_MO and
     pO2/P0 are dimensionless; the catalog returns pascals.
 
-    a_i = gamma_i * x_i on the single-cation basis. gamma_i is the existing
-    table, or 1 when the table has no row. The score path passes the MELTS
-    SiO2 certified band; this function does not re-hardcode it. a_MO = 1
-    recovers the pure-oxide table because the endmember shell forces
-    a_single → 1 as X → 1, so a_parent → 1 and the catalog factor a^ν is 1.
+    a_i = gamma_i * x_i is the single-cation activity. gamma_i is the
+    existing table, or 1 when the table has no row. A row without
+    ``source_activity_basis: parent_oxide`` passes a_i, and the evaluator
+    applies its exponent once: Al2O is a_AlO1.5^2, so this function does
+    not square first. M2O and M2O3 gases on that default basis are the
+    same rule. A parent_oxide row passes a_i**cations
+    (``thermodynamic_parent_activity``); the evaluator still applies its
+    own exponent once. a_i = 1 is source activity 1 on either basis, so a
+    pure oxide recovers the table. The score path passes the MELTS SiO2
+    certified band; this function does not re-hardcode it. A catalog
+    temperature outside the species band is returned on
+    ``temperature_band_K`` and the authority is extrapolated.
 
     ``oxygen_balance(species_parents, model_pa)`` returns pO2 in bar.
     ``model_pa(pO2_bar)`` returns partial pressures in pascals, including
@@ -1298,15 +1373,15 @@ def predict_oxide_activity_vapour(
         return _refused_oxide_activity_vapour(
             reason_text, "no_usable_composition", "parent_oxide_absent"
         )
-    resolved_activity, parent_activity = activity_rows[parent]
-    authority, ideal = _vapour_authority(parent, temperature, resolved_activity)
-    parent_activities = {
-        oxide: activity for oxide, (_row, activity) in activity_rows.items()
-    }
+    resolved = activity_rows[parent]
+    source_activity = vapour_compiled_source_activity(resolved, row)
+    authority, ideal = _vapour_authority(parent, temperature, resolved)
 
-    def pressure_at(p_bar: float) -> float:
+    def pressure_at(
+        p_bar: float,
+    ) -> tuple[float, tuple[float, float] | None]:
         return _table_pressure_Pa(
-            species_key, temperature, p_bar, parent_activity, payload
+            species_key, temperature, p_bar, source_activity, payload
         )
 
     try:
@@ -1314,7 +1389,7 @@ def predict_oxide_activity_vapour(
             used_pO2 = supplied_pO2
         elif oxygen_balance is not None:
             included = _balance_gases(
-                legacy, parent_activities, temperature, payload
+                legacy, activity_rows, temperature, payload
             )
             # Parents are the oxide each gas was admitted under. O2 is the
             # balance variable, parentless, so its exponent is y/2.
@@ -1328,7 +1403,7 @@ def predict_oxide_activity_vapour(
                 oxygen = float(commanded_pO2_bar)
                 pressures: dict[str, float] = {}
                 for formula, key, activity, _gas_parent in included:
-                    gas_pressure = _activity_corrected_pressure_Pa(
+                    gas_pressure, _band = _activity_corrected_pressure_Pa(
                         key, temperature, oxygen, activity, payload
                     )
                     if not math.isfinite(gas_pressure) or gas_pressure < 0.0:
@@ -1361,14 +1436,14 @@ def predict_oxide_activity_vapour(
             # including an SiO row whose stored exponent is 0 but whose
             # pressure still moves. A dummy pO2 is then safe. A difference
             # is a missing oxygen fugacity, not a default.
-            low = pressure_at(1.0e-6)
-            high = pressure_at(1.0e-3)
+            low, _low_band = pressure_at(1.0e-6)
+            high, _high_band = pressure_at(1.0e-3)
             if low != high:
                 return _refused_oxide_activity_vapour(
                     reason_text, "missing_pO2", species_key
                 )
             used_pO2 = 1.0
-        pressure = pressure_at(used_pO2)
+        pressure, temperature_band = pressure_at(used_pO2)
     except _MissingPO2 as exc:
         return _refused_oxide_activity_vapour(
             reason_text, "missing_pO2", str(exc)
@@ -1381,6 +1456,10 @@ def predict_oxide_activity_vapour(
         return _refused_oxide_activity_vapour(
             reason_text, "non_numeric", f"pressure_Pa={pressure!r}"
         )
+    if temperature_band is not None:
+        # The catalog continued outside its certified temperature band.
+        # A gamma citation inside its own range does not restore bridge.
+        authority = "extrapolated"
 
     ideal_oxides = tuple(
         sorted(
@@ -1397,9 +1476,9 @@ def predict_oxide_activity_vapour(
         ideal_oxides=ideal_oxides,
     )
     gamma = (
-        resolved_activity.gamma
-        if resolved_activity.effective_gamma is None
-        else resolved_activity.effective_gamma
+        resolved.gamma
+        if resolved.effective_gamma is None
+        else resolved.effective_gamma
     )
     return OxideActivityVapour(
         pressure_Pa=pressure,
@@ -1407,16 +1486,17 @@ def predict_oxide_activity_vapour(
         ideal=ideal,
         original_reason=reason_text,
         parent_oxide=parent,
-        activity=parent_activity,
+        activity=source_activity,
         refusal_reason=None,
         notice=notice,
         species_key=species_key,
         gamma=gamma,
-        citation=resolved_activity.citation,
+        citation=resolved.citation,
         pO2_bar=used_pO2,
         band=band,
         certified_band_wt_pct=(low_wt, high_wt),
         detail=None,
+        temperature_band_K=temperature_band,
     )
 
 

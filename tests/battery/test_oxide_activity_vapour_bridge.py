@@ -1,8 +1,9 @@
 """d-460 oxide-activity vapour bridge for bulks MELTS refuses before launch.
 
 The bridge is predict-and-flag. These tests pin the notice, the typed
-refusals, and the three mutations (dropped notice, re-refusal, MELTS launch).
-Residuals are printed and not tuned.
+refusals, the single-cation activity basis, the catalog temperature
+notice, and the mutations (dropped notice, re-refusal, MELTS launch,
+cation-power restored). Residuals are printed and not tuned.
 """
 
 from __future__ import annotations
@@ -122,8 +123,18 @@ def test_shornikov_cao_tio2_row_is_a_flagged_extrapolated_pressure(bridge_contex
         if notice.origin
         == "simulator.chemistry.melt_activity.predict_oxide_activity_vapour"
     ]
-    assert len(bridge) == 1
-    assert bridge[0].band == band
+    sentence = [notice for notice in bridge if notice.band == band]
+    assert len(sentence) == 1
+    assert sentence[0].band == band
+    temperature = [
+        notice
+        for notice in bridge
+        if notice.reason == "catalog_temperature_extrapolated"
+    ]
+    assert len(temperature) == 1
+    assert temperature[0].band == "[1757, 2273.15] K"
+    assert temperature[0].authority is Authority.EXTRAPOLATED
+    assert "ideal (gamma=1)" not in temperature[0].reason
     stored = prediction.certified_band
     assert stored is not None
     low, high = DEFAULT_SILICATE_NETWORK_BAND_WT_PCT
@@ -224,6 +235,7 @@ def test_pure_cao_recovers_the_table_vapour_pressure():
     assert result.refusal_reason is None
     assert result.pressure_Pa == table
     assert result.authority == "extrapolated"
+    assert result.temperature_band_K is None
     assert "ideal (gamma=1)" not in result.notice
     mixture = predict_oxide_activity_vapour(
         "CaO",
@@ -235,6 +247,175 @@ def test_pure_cao_recovers_the_table_vapour_pressure():
     )
     assert mixture.pressure_Pa is not None
     assert mixture.pressure_Pa != table
+    assert mixture.temperature_band_K is None
+
+
+def _resolved_parent(parent_oxide: str, composition: dict[str, float], temperature_K: float):
+    account = project_oxide_composition(composition, source_basis="wt_pct")
+    fractions = single_cation_mole_fractions(
+        account, parse_untabulated_oxides=True
+    )
+    resolved = melt_oxide_activity(
+        parent_oxide,
+        account,
+        cation_mol_fraction=fractions,
+        temperature_K=temperature_K,
+    )
+    assert resolved is not None
+    return resolved
+
+
+def _catalog_pressure(species_key: str, temperature_K: float, pO2_bar: float, activity: float) -> float:
+    return float(
+        effective_equilibrium_pressure_Pa(
+            species_key,
+            temperature_K,
+            pO2_bar,
+            vapor_pressure_data=_load_default_vapor_pressure_data(),
+            a_oxide=activity,
+        )
+    )
+
+
+def test_al2o_uses_the_single_cation_activity_once():
+    """60 wt% Al2O3 + 40 wt% SrO. Al2O is a_AlO1.5^2, not a^4."""
+
+    composition = {"Al2O3": 60.0, "SrO": 40.0}
+    temperature_K = 1800.0
+    pO2_bar = 1.0e-8
+    resolved = _resolved_parent("Al2O3", composition, temperature_K)
+    assert resolved.activity != 1.0
+    result = predict_oxide_activity_vapour(
+        "Al2O",
+        composition,
+        temperature_K,
+        pO2_bar,
+        original_reason="forbidden_species",
+        certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+    )
+    assert result.refusal_reason is None
+    assert result.species_key is not None
+    expected = _catalog_pressure(
+        result.species_key, temperature_K, pO2_bar, resolved.activity
+    )
+    doubled = _catalog_pressure(
+        result.species_key,
+        temperature_K,
+        pO2_bar,
+        resolved.thermodynamic_parent_activity(),
+    )
+    assert result.activity == pytest.approx(resolved.activity)
+    assert result.pressure_Pa == expected
+    assert result.pressure_Pa != doubled
+    assert expected == pytest.approx(2.981e-12, rel=1.0e-3)
+    assert doubled == pytest.approx(1.752e-13, rel=1.0e-3)
+    ratio = doubled / expected
+    assert math.log10(ratio) == pytest.approx(-1.2307, abs=1.0e-3)
+    assert math.sqrt(ratio) == pytest.approx(resolved.activity)
+
+
+def test_pre_raising_the_cation_count_fails_the_al2o_pin(monkeypatch):
+    import simulator.chemistry.melt_activity as melt_activity
+
+    def raised(resolved, _row):
+        return float(resolved.thermodynamic_parent_activity())
+
+    monkeypatch.setattr(
+        melt_activity, "vapour_compiled_source_activity", raised
+    )
+    composition = {"Al2O3": 60.0, "SrO": 40.0}
+    temperature_K = 1800.0
+    pO2_bar = 1.0e-8
+    resolved = _resolved_parent("Al2O3", composition, temperature_K)
+    patched = melt_activity.vapour_compiled_source_activity(resolved, {})
+    assert patched == pytest.approx(resolved.thermodynamic_parent_activity())
+    assert patched != pytest.approx(resolved.activity)
+    result = predict_oxide_activity_vapour(
+        "Al2O",
+        composition,
+        temperature_K,
+        pO2_bar,
+        original_reason="forbidden_species",
+        certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+    )
+    assert result.species_key is not None
+    expected = _catalog_pressure(
+        result.species_key, temperature_K, pO2_bar, resolved.activity
+    )
+    doubled = _catalog_pressure(
+        result.species_key,
+        temperature_K,
+        pO2_bar,
+        resolved.thermodynamic_parent_activity(),
+    )
+    assert result.pressure_Pa == doubled
+    with pytest.raises(AssertionError):
+        assert result.pressure_Pa == expected
+
+
+def test_na2_parent_oxide_basis_passes_a_single_to_the_cation_count():
+    """Na2 declares source_activity_basis parent_oxide and exponent 1.
+
+    The source activity is a_NaO0.5**2. Passing the single-cation
+    activity would drop that square.
+    """
+
+    composition = {"Na2O": 40.0, "SiO2": 60.0}
+    temperature_K = 1800.0
+    pO2_bar = 1.0e-8
+    resolved = _resolved_parent("Na2O", composition, temperature_K)
+    parent_activity = resolved.thermodynamic_parent_activity()
+    assert parent_activity != pytest.approx(resolved.activity)
+    result = predict_oxide_activity_vapour(
+        "Na2",
+        composition,
+        temperature_K,
+        pO2_bar,
+        original_reason="forbidden_species",
+        certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+    )
+    assert result.refusal_reason is None
+    assert result.species_key == "Na2"
+    expected = _catalog_pressure(
+        "Na2", temperature_K, pO2_bar, parent_activity
+    )
+    single = _catalog_pressure(
+        "Na2", temperature_K, pO2_bar, resolved.activity
+    )
+    assert result.activity == pytest.approx(parent_activity)
+    assert result.pressure_Pa == expected
+    assert result.pressure_Pa != single
+
+
+def test_cao_gas_outside_the_catalog_band_keeps_that_band():
+    temperature_K = 2278.0
+    pO2_bar = 1.0e-8
+    result = predict_oxide_activity_vapour(
+        "CaO",
+        {"CaO": 100.0},
+        temperature_K,
+        pO2_bar,
+        original_reason="silicate_window",
+        certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+    )
+    continuation: list[tuple[bool, tuple[float, float]]] = []
+    effective_equilibrium_pressure_Pa(
+        "CaO_gas",
+        temperature_K,
+        pO2_bar,
+        vapor_pressure_data=_load_default_vapor_pressure_data(),
+        a_oxide=1.0,
+        continuation=continuation,
+    )
+    assert result.refusal_reason is None
+    assert continuation and continuation[0][0] is True
+    assert result.temperature_band_K == continuation[0][1]
+    assert result.authority == "extrapolated"
+    assert result.temperature_band_K is not None
+    low, high = result.temperature_band_K
+    assert f"[{low:g}, {high:g}] K" == "[1757, 2273.15] K"
+    assert "authority=extrapolated" in result.notice
+    assert "ideal (gamma=1)" not in result.notice
 
 
 def test_missing_vapour_pressure_row_is_a_typed_refusal():
@@ -418,32 +599,16 @@ def test_the_bridge_does_not_launch_melts(bridge_context, monkeypatch):
         alphamelts._run_alphamelts_subprocess()
 
 
-def test_shornikov_cao_gas_residual_sample(bridge_context):
-    rows = sorted(
-        (
-            row
-            for row in bridge_context.observations.values()
-            if "cao_gas_partial_pressure" in row.observation_id
-            and row.value.point is not None
-        ),
-        key=lambda row: row.observation_id,
-    )
-    assert len(rows) >= 10
-    for row in rows[:10]:
-        prediction = _predict(bridge_context, row)
-        measured = float(row.value.point)
-        if (
-            prediction.value is None
-            or measured <= 0.0
-            or float(prediction.value) <= 0.0
-        ):
-            reason = (prediction.refusal_detail or {}).get("reason")
-            line = f"RESIDUAL_DEX {row.observation_id} REFUSED {reason}"
-            print(line)
-            # The gate profile rejects pytest -s, so the warning summary is
-            # the receipt. The line is not an assertion.
-            warnings.warn(line, stacklevel=1)
-            continue
+def _warn_residual(row, prediction) -> None:
+    measured = float(row.value.point)
+    if (
+        prediction.value is None
+        or measured <= 0.0
+        or float(prediction.value) <= 0.0
+    ):
+        reason = (prediction.refusal_detail or {}).get("reason")
+        line = f"RESIDUAL_DEX {row.observation_id} REFUSED {reason}"
+    else:
         predicted = float(prediction.value)
         dex = math.log10(predicted / measured)
         line = (
@@ -453,5 +618,34 @@ def test_shornikov_cao_gas_residual_sample(bridge_context):
             f" meas_Pa={measured:.6e}"
             f" dex={dex:.4f}"
         )
-        print(line)
-        warnings.warn(line, stacklevel=1)
+    print(line)
+    # The gate profile rejects pytest -s, so the warning summary is the
+    # receipt. The line is not an assertion.
+    warnings.warn(line, stacklevel=2)
+
+
+def _residual_rows(context, marker: str):
+    return sorted(
+        (
+            row
+            for row in context.observations.values()
+            if marker in row.observation_id and row.value.point is not None
+        ),
+        key=lambda row: row.observation_id,
+    )
+
+
+def test_shornikov_cao_gas_residual_sample(bridge_context):
+    rows = _residual_rows(bridge_context, "cao_gas_partial_pressure")
+    assert len(rows) >= 10
+    for row in rows[:10]:
+        _warn_residual(row, _predict(bridge_context, row))
+
+
+def test_stolyarova_polycation_residual_sample(bridge_context):
+    al2o = _residual_rows(bridge_context, "al2o_partial_pressure")
+    alo = _residual_rows(bridge_context, "alo_partial_pressure")
+    assert al2o
+    assert alo
+    for row in (*al2o[:5], *alo[:3]):
+        _warn_residual(row, _predict(bridge_context, row))

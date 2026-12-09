@@ -16358,13 +16358,10 @@ def _catalog_evaluated_prediction(
     if evaluation.out_of_range:
         authority = Authority.EXTRAPOLATED
         notices = (
-            Notice(
-                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
-                affected_quantities=(quantity,),
-                reason="catalog_temperature_extrapolated",
+            _catalog_temperature_extrapolated_notice(
+                quantity=quantity,
                 origin=observation.observation_id or "catalog_evaluator",
-                band=f"[{low:g}, {high:g}] K",
-                authority=Authority.EXTRAPOLATED,
+                valid_temperature_K=(float(low), float(high)),
             ),
         )
     elif evaluation.status:
@@ -29873,6 +29870,31 @@ def _eliezer_howald_figure1_scoring_preset(
     return {figure_experiment_id: figure_experiment}, score_observations
 
 
+def _catalog_temperature_extrapolated_notice(
+    *,
+    quantity: Quantity,
+    origin: str,
+    valid_temperature_K: tuple[float, float],
+) -> Notice:
+    """The catalog temperature-continuation notice.
+
+    ``_catalog_evaluated_prediction`` and the oxide-activity vapour bridge
+    both flag the same continuation. The band is the evaluator's certified
+    range, formatted once. A second builder would let one path drop the
+    band the other still prints.
+    """
+
+    low, high = valid_temperature_K
+    return Notice(
+        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+        affected_quantities=(quantity,),
+        reason="catalog_temperature_extrapolated",
+        origin=origin,
+        band=f"[{float(low):g}, {float(high):g}] K",
+        authority=Authority.EXTRAPOLATED,
+    )
+
+
 def _oxide_activity_vapour_bridge_prediction(
     *,
     engine: Engine,
@@ -30028,6 +30050,9 @@ def _oxide_activity_vapour_bridge_prediction(
         else Authority.EXTRAPOLATED
     )
     notices = tuple(prior_notices)
+    bridge_origin = (
+        "simulator.chemistry.melt_activity.predict_oxide_activity_vapour"
+    )
     if result.notice:
         notices = union_notices(
             notices,
@@ -30036,12 +30061,20 @@ def _oxide_activity_vapour_bridge_prediction(
                     kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
                     affected_quantities=(quantity,),
                     reason=result.notice,
-                    origin=(
-                        "simulator.chemistry.melt_activity"
-                        ".predict_oxide_activity_vapour"
-                    ),
+                    origin=bridge_origin,
                     band=result.band,
                     authority=authority,
+                ),
+            ),
+        )
+    if result.temperature_band_K is not None:
+        notices = union_notices(
+            notices,
+            (
+                _catalog_temperature_extrapolated_notice(
+                    quantity=quantity,
+                    origin=bridge_origin,
+                    valid_temperature_K=result.temperature_band_K,
                 ),
             ),
         )
