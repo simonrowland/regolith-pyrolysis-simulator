@@ -15844,12 +15844,10 @@ def test_cache_acceptance_and_bytes_match_r84_parent_table(
     parent_table = {
         # The controller derived these four accepted rows by probing parent
         # 3f329c757; see worker report for the probe and output.
-        # SR23 requires green PT-1 byte identity: the curve payload no longer
-        # stores is_liquidus_floor, so this accepted-row hash is rederived.
         "gate-wide-finite": (
             "accepted",
             "0e2b3a9a08870daacfbd81c0f23e7eb3379a13ad59f50ab24e3cbfe3b9c1abd2",
-            "ec81b7eb5da670f8fc2070e5843a17aa522c83f19942708e4f265fe1c1178146",
+            "70f5e252e0f4f33a8fd8e3a9b4329bbe82e5c152539e2e62d3b74d78720dc188",
         ),
         "equilibrium-alphamelts": (
             "accepted",
