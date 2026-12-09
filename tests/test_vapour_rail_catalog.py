@@ -3334,8 +3334,9 @@ def test_plural_o2_receipt_never_becomes_the_primary_notice(
         source_activity=0.25,
         pO2_bar=1.0,
     )
-    assert scalar.extrapolation_notice == floor_notice
+    assert scalar.extrapolation_notice not in (floor_notice, notice)
     assert notice in scalar.extrapolation_notices
+    assert scalar.floor_inversion_notice == floor_notice
 
     standard = StandardStateIdentity(
         convention="raoultian_pure_endmember",
@@ -3367,8 +3368,8 @@ def test_plural_o2_receipt_never_becomes_the_primary_notice(
         expected_standard_state=standard,
         expected_state_fingerprint="state:plural-only-receipt",
     )
-    assert shadow["extrapolation_notice"] == floor_notice
-    assert floor_notice in shadow["extrapolation_notices"]
+    assert shadow["extrapolation_notice"]["temperature_K"] == 2200.0
+    assert shadow["floor_inversion_notice"] == [floor_notice]
     assert notice in shadow["extrapolation_notices"]
 
 

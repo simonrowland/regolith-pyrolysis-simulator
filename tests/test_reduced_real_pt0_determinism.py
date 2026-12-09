@@ -4502,9 +4502,26 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
         _RESOLVE_MELT_REDOX_GATE_AUTHORITY,
     )
 
+    replay.cached_real_miss_policy = "live-fill"
+    retained_refresh_domain = replay_sim.liquid_feo_domain_at(
+        1800.0 + 273.15
+    )
+    assert ChemistryIntent.GATE_LIQUID_FRACTION in provider_calls
+    assert retained_refresh_domain.liquidus_unknown is False
+    assert retained_refresh_domain.liquidus_T_C is not None
+    assert replay_sim._liquid_feo_resolved_curve_hour == int(
+        replay_sim.melt.hour
+    )
+    provider_calls.clear()
+
+    # Keep the original cold live-fill check separately: remove every local
+    # authority produced by the retained refresh before entering the same hour.
     replay_sim._liquid_feo_resolved_curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
     replay_sim._liquid_feo_resolved_curve_hour = None
     replay_sim._liquid_feo_resolved_curve_domain_identity = None
+    replay_sim._freeze_gate_liquid_fraction_cache = None
+    replay_sim._freeze_gate_liquid_fraction_curve_memo = {}
+    replay_sim._freeze_gate_held_curve_record = None
     replay_sim._melt_redox_gate_authority_this_tick = (
         _RESOLVE_MELT_REDOX_GATE_AUTHORITY
     )

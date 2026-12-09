@@ -1394,6 +1394,127 @@ def test_request_primary_uses_explicit_floor_notice_over_plural_source() -> None
     assert plural_notice in extra["extrapolation_notices"]
 
 
+def test_floor_and_temperature_notice_precedence_matches_each_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The evaluator, shadow, and request path retain green's primary order."""
+    import simulator.vapour_rail.catalog as catalog_module
+
+    floor_notice = {"reason": "oxygen floor inversion"}
+    expected_temperature_notice = {
+        "reason": "temperature continuation",
+        "temperature_K": 2200.0,
+    }
+    original_o2_potential = catalog_module.o2_potential_from_pO2_bar
+    original_continuation = (
+        CompiledPressureEvaluator._out_of_domain_log10_continuation
+    )
+
+    def floor_only_receipt(**kwargs):
+        potential = original_o2_potential(**kwargs)
+        object.__setattr__(
+            potential,
+            "observation_or_setpoint_receipt",
+            {"floor_inversion_notice": floor_notice},
+        )
+        return potential
+
+    def temperature_continuation(
+        evaluator,
+        temperature_K,
+        *,
+        temperature_notice=None,
+    ):
+        result = original_continuation(
+            evaluator,
+            temperature_K,
+            temperature_notice=temperature_notice,
+        )
+        if temperature_notice is not None:
+            temperature_notice.update(expected_temperature_notice)
+        return result
+
+    monkeypatch.setattr(
+        catalog_module,
+        "o2_potential_from_pO2_bar",
+        floor_only_receipt,
+    )
+    monkeypatch.setattr(
+        CompiledPressureEvaluator,
+        "_out_of_domain_log10_continuation",
+        temperature_continuation,
+    )
+    catalog = compile_vapour_rail_catalog(
+        _minimal_family("K"),
+        u0_manifest=_u0_stub("K"),
+    )
+    evaluator = catalog.species["K"].evaluator
+    assert evaluator is not None
+    scalar = evaluator.evaluate(
+        2200.0,
+        source_activity=0.25,
+        pO2_bar=1.0,
+    )
+    activity = SourceReactionActivity(
+        component_id="KO0.5",
+        value=0.25,
+        ln_value=math.log(0.25),
+        verdict=ActivityVerdictKind.STATUS_BEARING_VALUE,
+        bound_direction=None,
+        reason="path-specific-notice-precedence",
+        standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        phase_assemblage_ref="test:liquid_melt",
+        chemical_potential_ref="test:mu",
+        state_fingerprint="state:path-specific-notice-precedence",
+        solve_group_id=None,
+        provider="test",
+        authority=False,
+        target_standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+    )
+    shadow = evaluator.evaluate_typed_shadow(
+        2200.0,
+        activity=activity,
+        pO2_bar=1.0,
+        expected_component_id="KO0.5",
+        expected_standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        expected_state_fingerprint="state:path-specific-notice-precedence",
+    )
+
+    request_species = _selector_catalog_species("K")
+    request_species["K"].evaluator.evaluate = lambda *_args, **_kwargs: (
+        SimpleNamespace(
+            pressure_pa=10.0,
+            out_of_range=True,
+            extrapolation_notice=expected_temperature_notice,
+        )
+    )
+    request = refusal_closure(
+        requested=frozenset({"K"}),
+        rules=(_selector_rule("K"),),
+        ledger_snapshot={"process.cleaned_melt": {"P": 1.0}},
+        state=VapourResolveState(
+            temperature_K=2200.0,
+            source_reaction_activity_provenance={
+                "K": {"floor_inversion_notice": floor_notice},
+            },
+        ),
+        catalog_species=request_species,
+    )
+    request_primary = request.answers["K"].extra["extrapolation_notice"]
+
+    observed = (
+        ("main evaluator", scalar.extrapolation_notice["reason"]),
+        ("typed shadow", shadow["extrapolation_notice"]["reason"]),
+        ("request provenance", request_primary["reason"]),
+    )
+    expected = (
+        ("main evaluator", "temperature continuation"),
+        ("typed shadow", "temperature continuation"),
+        ("request provenance", "oxygen floor inversion"),
+    )
+    assert observed == expected
+
+
 def test_out_of_domain_k_at_1650c_is_flux_eligible_but_non_authoritative() -> None:
     """An OOD point answer keeps K flux-eligible without certifying its value."""
     payload = _minimal_family("K")

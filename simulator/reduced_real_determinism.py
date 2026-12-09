@@ -2427,10 +2427,6 @@ class PT0DeterminismStore:
                     incoming_disclosures,
                 )
         if existing is not None and not stale_payload:
-            if auxiliary_diagnostic_replacement:
-                existing["payload"] = copy.deepcopy(payload)
-                existing["payload_hash"] = payload_hash
-                existing["payload_codec_version"] = payload_codec_version
             existing["repair_notices_json"] = effective_notices_json
             existing["law_disclosures"] = _prefer_law_disclosures(
                 existing.get("law_disclosures"),

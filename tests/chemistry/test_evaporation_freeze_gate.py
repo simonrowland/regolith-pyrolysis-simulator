@@ -3834,6 +3834,48 @@ def test_invalid_projected_bounds_without_any_authority_is_typed_refusal(
     assert run_notice['notices'][0]['projected_bounds'] == 'invalid'
 
 
+def test_cold_live_fill_invalid_projection_propagates_typed_refusal(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    """A cold live-fill cannot turn invalid projection bounds into no gate."""
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+    )
+    store = PT0DeterminismStore('replay')
+    store.cached_real_miss_policy = 'live-fill'
+    sim.configure_pt0_determinism_store(store)
+    diagnostic, _notice = _lunar_composition_projected_diagnostic(sim)
+    monkeypatch.setattr(
+        sim,
+        '_dispatch_only',
+        _dispatch_projected_without_bounds(diagnostic),
+    )
+    sim.backend.find_liquidus_solidus = None
+    monkeypatch.setattr(
+        sim.atom_ledger,
+        'mol_by_account',
+        lambda *_args, **_kwargs: {},
+    )
+    sim.melt.temperature_C = 1500.0
+
+    with pytest.raises(
+        EvaporationFluxRefusal,
+        match='composition_projected',
+    ) as exc:
+        sim.liquid_feo_domain_at(1500.0 + 273.15)
+
+    assert exc.value.diagnostic['reason_refused'] == (
+        'freeze_gate_no_liquidus_authority'
+    )
+    assert exc.value.diagnostic['bounds_source'] == 'refused'
+
+
 def test_invalid_projected_notice_missing_is_typed_refusal(
     monkeypatch,
     vapor_pressure_data,

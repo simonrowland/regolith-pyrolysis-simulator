@@ -1275,7 +1275,7 @@ class CompiledPressureEvaluator:
         )
         o2_notice = explicit_singular_notice(
             receipt,
-            ("extrapolation_notice", "floor_inversion_notice"),
+            "extrapolation_notice",
         )
         floor_notice = None
         if not o2_notice and not temperature_notice:
@@ -1513,7 +1513,7 @@ class CompiledPressureEvaluator:
             )
             source_primary = explicit_singular_notice(
                 receipt,
-                ("extrapolation_notice", "floor_inversion_notice"),
+                "extrapolation_notice",
             )
         primary_notice = source_primary or temperature_notice or None
         if primary_notice is None and has_oxygen_evaluation:

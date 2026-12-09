@@ -6274,6 +6274,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     curve = (
                         self._establish_melt_redox_gate_authority_for_current_hour()
                     )
+                except EvaporationFluxRefusal:
+                    raise
                 except ProviderUnavailableError:
                     curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
             else:
