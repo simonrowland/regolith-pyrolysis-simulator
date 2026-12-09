@@ -6330,10 +6330,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         ),
                     }],
                 )
-        if (
-            isinstance(curve, _MeltRedoxLiquidusFloorFallback)
-            and curve.liquidus_status == 'out_of_domain'
-        ):
+        if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
             notice = (
                 PyrolysisSimulator._no_admissible_liquidus_authority_notice(
                     self,
@@ -8482,6 +8479,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     include_unresolved_notices=True,
                     requested_species_ids=None,
                     capacity_solve=True,
+                    vapor_pressure_diagnostic=_diagnostic,
                 )
             assert outcome.refusal is not None
             raise outcome.refusal
@@ -8563,6 +8561,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         )
                     ),
                     capacity_solve=True,
+                    vapor_pressure_diagnostic=vapor_pressure_diagnostic,
                 )
             initial_channel_states = batch_flux_overlay.get(
                 'batch_channel_states', {}
@@ -8726,6 +8725,25 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 (str(species), float(pressure))
                 for species, pressure in partials_Pa.items()
             ))
+            frozen_trial = (
+                self._freeze_gate_enabled()
+                and melt_regime(
+                    liquid_fraction=liquid_fraction_factor
+                ) is MeltRegime.FROZEN
+            )
+            if (
+                zero_liquid
+                or temperature_K < 400.0
+                or frozen_trial
+            ):
+                capacity_flux_overlay = copy.deepcopy(batch_flux_overlay)
+                accepted_bound_notice = None
+                rates_cache[cache_key] = (
+                    {},
+                    copy.deepcopy(batch_flux_overlay),
+                    None,
+                )
+                return {}
             if cache_key in rates_cache:
                 rates, cached_overlay, cached_bound = rates_cache[cache_key]
                 capacity_flux_overlay = copy.deepcopy(cached_overlay)
@@ -8809,6 +8827,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     ),
                     capacity_solve=True,
                     headspace_partials_Pa=partials_Pa,
+                    vapor_pressure_diagnostic=trial_vapor_pressure_diagnostic,
                 )
             if not iteration_flux_pressures:
                 resolved_zero_species = set(
@@ -8880,6 +8899,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 cleaned_melt_kg=frozen_cleaned_melt_kg,
                 available_o2_kg=frozen_overhead_o2_kg,
                 headspace_partials_Pa=partials_Pa,
+                vapor_pressure_diagnostic=trial_vapor_pressure_diagnostic,
                 provider_warnings=getattr(result, 'warnings', ()) or (),
             )
             rates = dict(provider_decision.rates_for_capacity_solve)

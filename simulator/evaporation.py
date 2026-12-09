@@ -1840,6 +1840,7 @@ def _provider_resolved_flux_species(
     headspace_partials_Pa: Mapping[str, float] | None = None,
     host: Any | None = None,
     flux_pressures: Mapping[str, float] | None = None,
+    vapor_pressure_diagnostic: Mapping[str, Any] | None = None,
 ) -> frozenset[str]:
     """Return ok-response rates and independent selector zero proofs."""
     supply = (
@@ -1874,6 +1875,7 @@ def _provider_resolved_flux_species(
                 headspace_partials_Pa,
                 host=host,
                 flux_pressures=flux_pressures,
+                vapor_pressure_diagnostic=vapor_pressure_diagnostic,
             )
         )
     return frozenset(resolved)
@@ -2252,6 +2254,7 @@ def _capacity_provider_trial_decision(
     cleaned_melt_kg: Mapping[str, float],
     available_o2_kg: float,
     headspace_partials_Pa: Mapping[str, float] | None = None,
+    vapor_pressure_diagnostic: Mapping[str, Any] | None = None,
     provider_warnings: Iterable[str] = (),
 ) -> _CapacityProviderTrialDecision:
     """Own post-dispatch availability, resolved evidence, bound, and refusal."""
@@ -2282,6 +2285,7 @@ def _capacity_provider_trial_decision(
             if isinstance(overlay, Mapping)
             else None
         ),
+        vapor_pressure_diagnostic=vapor_pressure_diagnostic,
     )
     unavailable = _record_unavailable_provider_flux_channels(
         host,
@@ -2326,6 +2330,7 @@ def _capacity_provider_trial_decision(
             include_unresolved_notices=bool(capacity_unavailable),
             capacity_solve=True,
             headspace_partials_Pa=headspace_partials_Pa,
+            vapor_pressure_diagnostic=vapor_pressure_diagnostic,
         )
         refusal = outcome.refusal
         final_resolved = outcome.resolved_species
@@ -2882,6 +2887,7 @@ class EvaporationMixin:
         surface_closure_failures: Mapping[str, str] | None = None,
         capacity_solve: bool = False,
         headspace_partials_Pa: Mapping[str, float] | None = None,
+        vapor_pressure_diagnostic: Mapping[str, Any] | None = None,
     ) -> _VapourBatchResolutionOutcome:
         """Own the shared resolved, physical-zero, and refusal decision."""
         error = dict(resolve_error or {})
@@ -2918,6 +2924,7 @@ class EvaporationMixin:
                 headspace_partials_Pa,
                 host=self,
                 flux_pressures=pressures,
+                vapor_pressure_diagnostic=vapor_pressure_diagnostic,
             )
         }
         invalid_zero_species = zero_species - resolved_zero_species
@@ -2956,6 +2963,7 @@ class EvaporationMixin:
                 headspace_partials_Pa=headspace_partials_Pa,
                 host=self,
                 flux_pressures=pressures,
+                vapor_pressure_diagnostic=vapor_pressure_diagnostic,
             )
         notices = [
             notice
@@ -3476,6 +3484,27 @@ class EvaporationMixin:
             )
             else {}
         )
+        if closure_failures:
+            channel_states = flux_overlay.get('batch_channel_states', {})
+            channel_states = (
+                dict(channel_states)
+                if isinstance(channel_states, Mapping)
+                else {}
+            )
+            refusal_codes = flux_overlay.get(
+                'batch_channel_refusal_codes', {}
+            )
+            refusal_codes = (
+                dict(refusal_codes)
+                if isinstance(refusal_codes, Mapping)
+                else {}
+            )
+            for species, reason in closure_failures.items():
+                if channel_states.get(str(species)) == 'eligible':
+                    channel_states[str(species)] = 'refusal'
+                    refusal_codes[str(species)] = str(reason)
+            flux_overlay['batch_channel_states'] = channel_states
+            flux_overlay['batch_channel_refusal_codes'] = refusal_codes
         outcome = EvaporationMixin._vapour_batch_resolution_outcome(
             self,
             resolve_error,
@@ -3492,6 +3521,7 @@ class EvaporationMixin:
             surface_closure_failures=closure_failures,
             capacity_solve=capacity_solve,
             headspace_partials_Pa=overhead_partials_Pa,
+            vapor_pressure_diagnostic=vapor_pressure_diagnostic,
         )
         return pressures, dict(closure_failures), outcome, provider_controls
 
@@ -3833,6 +3863,16 @@ class EvaporationMixin:
         solver_species.difference_update(unavailable_by_species)
         solver_species.intersection_update(vapor_pressures)
         flux_overlay_report['n_flux_pressures'] = len(vapor_pressures)
+        catalog_continuation_species = frozenset(
+            str(species)
+            for species in flux_overlay_report.get(
+                'catalog_continuation_flux_species', ()
+            ) or ()
+        )
+        batch_admitted_pressures = dict(vapor_pressures)
+        batch_admitted_provenance = vapor_pressure_diagnostic.get(
+            'vapor_pressure_numerator_provenance', {}
+        )
         # Preserve input-side membership and notices before the first
         # surface closure. Each capacity trial re-evaluates cap proofs
         # against its own pressure vector from this uncapped baseline.
@@ -4108,6 +4148,19 @@ class EvaporationMixin:
                 ):
                     updated_publication[species] = float(pressure)
                     continue
+                batch_pressure = batch_admitted_pressures.get(species)
+                if (
+                    species in catalog_continuation_species
+                    and isinstance(batch_pressure, Real)
+                    and not isinstance(batch_pressure, bool)
+                    and math.isfinite(float(batch_pressure))
+                    and float(batch_pressure) > 0.0
+                ):
+                    # The batch already admitted this flagged catalog value
+                    # under predict-and-flag. A fresh provider omission cannot
+                    # turn that resolved value into a species refusal.
+                    updated_publication[species] = float(batch_pressure)
+                    continue
                 outcome = (
                     fresh_provider_outcomes.get(species)
                     if isinstance(fresh_provider_outcomes, Mapping)
@@ -4171,9 +4224,7 @@ class EvaporationMixin:
                 'source_reaction_activities',
             ):
                 merged_diagnostic[key] = fresh_diagnostic.get(key)
-            prior_provenance = merged_diagnostic.get(
-                'vapor_pressure_numerator_provenance', {}
-            )
+            prior_provenance = batch_admitted_provenance
             fresh_provenance = fresh_diagnostic.get(
                 'vapor_pressure_numerator_provenance', {}
             )
@@ -4183,7 +4234,14 @@ class EvaporationMixin:
                 else {}
             )
             for species in active_species:
-                merged_provenance.pop(species, None)
+                if (
+                    species not in catalog_continuation_species
+                    or (
+                        isinstance(fresh_provenance, Mapping)
+                        and isinstance(fresh_provenance.get(species), Mapping)
+                    )
+                ):
+                    merged_provenance.pop(species, None)
             if isinstance(fresh_provenance, Mapping):
                 merged_provenance.update({
                     str(species): value
@@ -4195,14 +4253,11 @@ class EvaporationMixin:
             )
             iteration_diagnostic = merged_diagnostic
             iteration_provenance = merged_provenance
-            source_reaction_fO2_bar = iteration_diagnostic.get(
-                'source_reaction_fO2_bar'
-            )
             transport_pO2_bar = iteration_transport_pO2
             capacity = (
                 capacity_reader(
                     temperature_K=temperature_K,
-                    eval_pO2_bar=iteration_diagnostic.get('pO2_bar'),
+                    eval_pO2_bar=eval_pO2_bar,
                 )
                 if callable(capacity_reader)
                 else None
@@ -4306,6 +4361,7 @@ class EvaporationMixin:
                 EvaporationMixin._classify_hour_vapour_availability(
                     self,
                     equilibrium,
+                    vapor_pressures,
                     selector_flux_overlay,
                     unresolved_notice_reasons,
                     observed_unavailable_by_species=closure_failures,
@@ -4354,6 +4410,7 @@ class EvaporationMixin:
                         surface_closure_failures=closure_failures,
                         capacity_solve=capacity_solve,
                         headspace_partials_Pa=partials,
+                        vapor_pressure_diagnostic=iteration_diagnostic,
                     )
                 )
                 converged = True
@@ -4405,6 +4462,7 @@ class EvaporationMixin:
                     ),
                     capacity_solve=capacity_solve,
                     headspace_partials_Pa=partials,
+                    vapor_pressure_diagnostic=vapor_pressure_diagnostic,
                 )
             )
         if langmuir_surface is not None and langmuir_surface.applied:
@@ -5373,6 +5431,7 @@ class EvaporationMixin:
                 effective_pressure_zero_reason=effective_pressure_zero_reason,
                 surface_closure_failures=surface_closure_failures,
                 headspace_partials_Pa=current_headspace_partials,
+                vapor_pressure_diagnostic=vapor_pressure_diagnostic,
             )
         capacity_bound = None
         if (
@@ -5726,6 +5785,7 @@ class EvaporationMixin:
             headspace_partials_Pa=current_headspace_partials,
             host=self,
             flux_pressures=vapor_pressures,
+            vapor_pressure_diagnostic=vapor_pressure_diagnostic,
         )
         _record_unavailable_provider_flux_channels(
             self,
@@ -5765,6 +5825,7 @@ class EvaporationMixin:
             effective_pressure_zero_reason=effective_pressure_zero_reason,
             surface_closure_failures=surface_closure_failures,
             headspace_partials_Pa=current_headspace_partials,
+            vapor_pressure_diagnostic=vapor_pressure_diagnostic,
         )
         if final_provider_outcome.refusal is not None:
             refusal_diagnostic = {
