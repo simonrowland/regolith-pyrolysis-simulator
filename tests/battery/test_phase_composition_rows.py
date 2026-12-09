@@ -1040,7 +1040,10 @@ def test_phase_row_uses_flagged_ambient_air_fO2_when_unprinted(
         composition_kg,
         fO2_log,
         pressure_bar,
+        solute_fugacity_bar=None,
+        solute_fugacity_parameter=None,
         handles=None,
+        redox_mode=None,
     ):
         calls.append({"fO2_log": fO2_log, "pressure_bar": pressure_bar})
         return EquilibriumResult(
@@ -1125,7 +1128,10 @@ def test_vacuum_pump_text_without_bound_uses_one_bar_and_blocks_ambient(
         composition_kg,
         fO2_log,
         pressure_bar,
+        solute_fugacity_bar=None,
+        solute_fugacity_parameter=None,
         handles=None,
+        redox_mode=None,
     ):
         calls.append({"fO2_log": fO2_log, "pressure_bar": pressure_bar})
         return EquilibriumResult(
@@ -1516,7 +1522,10 @@ def test_vacuum_pressure_route_supplies_the_phase_pressure_bound(
         composition_kg,
         fO2_log,
         pressure_bar,
+        solute_fugacity_bar=None,
+        solute_fugacity_parameter=None,
         handles=None,
+        redox_mode=None,
     ):
         calls.append({"fO2_log": fO2_log, "pressure_bar": pressure_bar})
         return EquilibriumResult(
@@ -2239,7 +2248,10 @@ def test_non_phase_engines_refuse_and_the_refusal_is_counted(
         composition_kg,
         fO2_log,
         pressure_bar,
+        solute_fugacity_bar=None,
+        solute_fugacity_parameter=None,
         handles=None,
+        redox_mode=None,
     ):
         calls.append({"engine": engine, "pressure_bar": pressure_bar})
         return EquilibriumResult(
