@@ -365,3 +365,27 @@ def test_loadgroup_suffixed_row_matches_with_and_without_the_suffix(
         guard._ALLOWLIST = previous_allowlist
         guard._LIVE_ALLOWLISTED_VIOLATIONS = previous_live
         guard._CURRENT_NODEID = previous_nodeid
+
+
+@pytest.mark.skipif(_CENSUS_MODE, reason="census mode disables stale-row assertions")
+@pytest.mark.parametrize("live_suffix", ["@serial", ""])
+def test_loadgroup_suffixed_row_is_stale_with_and_without_the_suffix(
+    live_suffix: str,
+):
+    """The stale-row check must see a suffixed row from either nodeid form."""
+
+    import tests._monkeypatch_signature_guard as guard
+
+    base_nodeid = "tests/test_example.py::test_grouped[case]"
+    previous_allowlist = guard._ALLOWLIST
+    previous_live = guard._LIVE_ALLOWLISTED_VIOLATIONS
+    guard._ALLOWLIST = guard._parse_allowlist(
+        f"{base_nodeid}@serial::simulator.engine_cache.engine_cache_key\n"
+    )
+    guard._LIVE_ALLOWLISTED_VIOLATIONS = set()
+    try:
+        with pytest.raises(AssertionError, match="stale monkeypatch signature"):
+            assert_allowlist_rows_were_violated(base_nodeid + live_suffix)
+    finally:
+        guard._ALLOWLIST = previous_allowlist
+        guard._LIVE_ALLOWLISTED_VIOLATIONS = previous_live
