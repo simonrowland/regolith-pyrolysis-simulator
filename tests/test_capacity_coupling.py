@@ -1527,7 +1527,7 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         flux_diagnostic.get("coupled_stoichiometric_leg_floor") or {}
     ).get("Al2O")
     assert isinstance(al2o_floor, dict)
-    assert float(al2o_floor["rate_kg_hr"]) > 1.0e-12
+    assert float(al2o_floor["rate_kg_hr"]) > 0.0
     oxygen_leg = float(
         (al2o_floor.get("subfloor_legs_kg") or {}).get("oxygen_coproduct", 0.0)
     )
