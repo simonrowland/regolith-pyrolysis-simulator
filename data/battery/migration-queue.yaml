@@ -496216,38 +496216,50 @@ entries:
       record: high-temperature-p192
 - work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
   source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p193
-    locator:
-      note: high-temperature-p193
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p193
-    locator:
-      note: high-temperature-p193
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json
-  why: source does not state phase
+  why: temperature is outside every printed phase-window bound
   axes:
   - phase
   observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p193
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p193:S:entropy:uncovered
     locator:
-      note: high-temperature-p193; formula 'high-temperature-p193' has no parsed formation composition
+      published_page: 193
+      pdf_page_index: 199
+      table: high-temperature-p193
+      note: outside printed phase windows
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p193:log10_Kf
+      record: high-temperature-p193
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p193:cp:uncovered
     locator:
-      note: high-temperature-p193; formula 'high-temperature-p193' has no parsed formation composition
+      published_page: 193
+      pdf_page_index: 199
+      table: high-temperature-p193
+      note: outside printed phase windows
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json
+      record: high-temperature-p193
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p193:delta_fG:uncovered
+    locator:
+      published_page: 193
+      pdf_page_index: 199
+      table: high-temperature-p193
+      note: outside printed phase windows; ocr_suspect cells=2
+      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json
+      record: high-temperature-p193
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p193:delta_fH:uncovered
+    locator:
+      published_page: 193
+      pdf_page_index: 199
+      table: high-temperature-p193
+      note: outside printed phase windows
+      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json
+      record: high-temperature-p193
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p193:log10_Kf:uncovered
+    locator:
+      published_page: 193
+      pdf_page_index: 199
+      table: high-temperature-p193
+      note: outside printed phase windows
+      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json
+      record: high-temperature-p193
 - work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
   source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p200.json
   why: temperature is outside every printed phase-window bound
@@ -496469,40 +496481,6 @@ entries:
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p218.json
       record: high-temperature-p218
 - work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p227.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p227
-    locator:
-      note: high-temperature-p227
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p227.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p227.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p227
-    locator:
-      note: high-temperature-p227
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p227.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p227.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p227
-    locator:
-      note: high-temperature-p227; formula 'high-temperature-p227' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p227.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p227:log10_Kf
-    locator:
-      note: high-temperature-p227; formula 'high-temperature-p227' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p227.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
   source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p232.json
   why: temperature is outside every printed phase-window bound
   axes:
@@ -496703,142 +496681,6 @@ entries:
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p280.json
       record: high-temperature-p280
 - work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p281.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p281
-    locator:
-      note: high-temperature-p281
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p281.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p281.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p281
-    locator:
-      note: high-temperature-p281
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p281.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p281.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p281
-    locator:
-      note: high-temperature-p281; formula 'high-temperature-p281' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p281.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p281:log10_Kf
-    locator:
-      note: high-temperature-p281; formula 'high-temperature-p281' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p281.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p290.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p290
-    locator:
-      note: high-temperature-p290
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p290.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p290.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p290
-    locator:
-      note: high-temperature-p290
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p290.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p290.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p290
-    locator:
-      note: high-temperature-p290; formula 'high-temperature-p290' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p290.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p290:log10_Kf
-    locator:
-      note: high-temperature-p290; formula 'high-temperature-p290' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p290.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p291.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p291
-    locator:
-      note: high-temperature-p291
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p291.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p291.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p291
-    locator:
-      note: high-temperature-p291
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p291.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p291.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p291
-    locator:
-      note: high-temperature-p291; formula 'high-temperature-p291' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p291.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p291:log10_Kf
-    locator:
-      note: high-temperature-p291; formula 'high-temperature-p291' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p291.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p295.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p295
-    locator:
-      note: high-temperature-p295
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p295.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p295.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p295
-    locator:
-      note: high-temperature-p295
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p295.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p295.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p295
-    locator:
-      note: high-temperature-p295; formula 'high-temperature-p295' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p295.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p295:log10_Kf
-    locator:
-      note: high-temperature-p295; formula 'high-temperature-p295' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p295.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
   source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p299.json
   why: temperature is outside every printed phase-window bound
   axes:
@@ -496889,278 +496731,6 @@ entries:
         transition at 855 K. $\\beta$ -crystals 855 to 1000 K.''; outside printed phase windows'
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p299.json
       record: high-temperature-p299
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p303.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p303
-    locator:
-      note: high-temperature-p303
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p303.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p303.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p303
-    locator:
-      note: high-temperature-p303
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p303.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p303.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p303
-    locator:
-      note: high-temperature-p303; formula 'high-temperature-p303' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p303.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p303:log10_Kf
-    locator:
-      note: high-temperature-p303; formula 'high-temperature-p303' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p303.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p307.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p307
-    locator:
-      note: high-temperature-p307
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p307.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p307.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p307
-    locator:
-      note: high-temperature-p307
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p307.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p307.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p307
-    locator:
-      note: high-temperature-p307; formula 'high-temperature-p307' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p307.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p307:log10_Kf
-    locator:
-      note: high-temperature-p307; formula 'high-temperature-p307' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p307.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p311.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p311
-    locator:
-      note: high-temperature-p311
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p311.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p311.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p311
-    locator:
-      note: high-temperature-p311
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p311.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p311.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p311
-    locator:
-      note: high-temperature-p311; formula 'high-temperature-p311' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p311.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p311:log10_Kf
-    locator:
-      note: high-temperature-p311; formula 'high-temperature-p311' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p311.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p312.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p312
-    locator:
-      note: high-temperature-p312
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p312.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p312.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p312
-    locator:
-      note: high-temperature-p312
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p312.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p312.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p312
-    locator:
-      note: high-temperature-p312; formula 'high-temperature-p312' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p312.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p312:log10_Kf
-    locator:
-      note: high-temperature-p312; formula 'high-temperature-p312' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p312.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p313.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p313
-    locator:
-      note: high-temperature-p313
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p313.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p313.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p313
-    locator:
-      note: high-temperature-p313
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p313.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p313.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p313
-    locator:
-      note: high-temperature-p313; formula 'high-temperature-p313' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p313.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p313:log10_Kf
-    locator:
-      note: high-temperature-p313; formula 'high-temperature-p313' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p313.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p315.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p315
-    locator:
-      note: high-temperature-p315
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p315.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p315.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p315
-    locator:
-      note: high-temperature-p315
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p315.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p315.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p315
-    locator:
-      note: high-temperature-p315; formula 'high-temperature-p315' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p315.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p315:log10_Kf
-    locator:
-      note: high-temperature-p315; formula 'high-temperature-p315' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p315.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p316.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p316
-    locator:
-      note: high-temperature-p316
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p316.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p316.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p316
-    locator:
-      note: high-temperature-p316
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p316.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p316.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p316
-    locator:
-      note: high-temperature-p316; formula 'high-temperature-p316' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p316.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p316:log10_Kf
-    locator:
-      note: high-temperature-p316; formula 'high-temperature-p316' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p316.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p319.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p319
-    locator:
-      note: high-temperature-p319
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p319.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p319.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p319
-    locator:
-      note: high-temperature-p319
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p319.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p319.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p319
-    locator:
-      note: high-temperature-p319; formula 'high-temperature-p319' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p319.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p319:log10_Kf
-    locator:
-      note: high-temperature-p319; formula 'high-temperature-p319' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p319.json
 - work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
   source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p321.json
   why: temperature is outside every printed phase-window bound
@@ -497264,243 +496834,51 @@ entries:
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p324.json
       record: high-temperature-p324
 - work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p327.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p327
-    locator:
-      note: high-temperature-p327
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p327.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p327.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p327
-    locator:
-      note: high-temperature-p327
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p327.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p327.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p327
-    locator:
-      note: high-temperature-p327; formula 'high-temperature-p327' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p327.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p327:log10_Kf
-    locator:
-      note: high-temperature-p327; formula 'high-temperature-p327' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p327.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p328.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p328
-    locator:
-      note: high-temperature-p328
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p328.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p328.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p328
-    locator:
-      note: high-temperature-p328
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p328.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p328.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p328
-    locator:
-      note: high-temperature-p328; formula 'high-temperature-p328' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p328.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p328:log10_Kf
-    locator:
-      note: high-temperature-p328; formula 'high-temperature-p328' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p328.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p329.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p329
-    locator:
-      note: high-temperature-p329
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p329.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p329.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p329
-    locator:
-      note: high-temperature-p329
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p329.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p329.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p329
-    locator:
-      note: high-temperature-p329; formula 'high-temperature-p329' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p329.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p329:log10_Kf
-    locator:
-      note: high-temperature-p329; formula 'high-temperature-p329' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p329.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p330.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p330
-    locator:
-      note: high-temperature-p330
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p330.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p330.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p330
-    locator:
-      note: high-temperature-p330
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p330.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p330.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p330
-    locator:
-      note: high-temperature-p330; formula 'high-temperature-p330' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p330.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p330:log10_Kf
-    locator:
-      note: high-temperature-p330; formula 'high-temperature-p330' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p330.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p333.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p333
-    locator:
-      note: high-temperature-p333
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p333.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p333.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p333
-    locator:
-      note: high-temperature-p333
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p333.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p333.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p333
-    locator:
-      note: high-temperature-p333; formula 'high-temperature-p333' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p333.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p333:log10_Kf
-    locator:
-      note: high-temperature-p333; formula 'high-temperature-p333' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p333.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p336.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p336
-    locator:
-      note: high-temperature-p336
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p336.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p336.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p336
-    locator:
-      note: high-temperature-p336
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p336.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p336.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p336
-    locator:
-      note: high-temperature-p336; formula 'high-temperature-p336' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p336.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p336:log10_Kf
-    locator:
-      note: high-temperature-p336; formula 'high-temperature-p336' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p336.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
   source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p337
-    locator:
-      note: high-temperature-p337
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p337
-    locator:
-      note: high-temperature-p337
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json
-  why: source does not state phase
+  why: phase window 'Glass' does not name one of crystal, liquid, gas
   axes:
   - phase
   observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p337
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p337:S:entropy
     locator:
-      note: high-temperature-p337; formula 'high-temperature-p337' has no parsed formation composition
+      published_page: 337
+      pdf_page_index: 343
+      table: high-temperature-p337
+      note: Glass 298.15 to 1020 K; ocr_suspect cells=3
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json
+      record: high-temperature-p337
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p337:cp
+    locator:
+      published_page: 337
+      pdf_page_index: 343
+      table: high-temperature-p337
+      note: Glass 298.15 to 1020 K
+      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json
+      record: high-temperature-p337
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p337:delta_fG
+    locator:
+      published_page: 337
+      pdf_page_index: 343
+      table: high-temperature-p337
+      note: Glass 298.15 to 1020 K; ocr_suspect cells=1
+      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json
+      record: high-temperature-p337
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p337:delta_fH
+    locator:
+      published_page: 337
+      pdf_page_index: 343
+      table: high-temperature-p337
+      note: Glass 298.15 to 1020 K; ocr_suspect cells=1
+      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json
+      record: high-temperature-p337
   - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p337:log10_Kf
     locator:
-      note: high-temperature-p337; formula 'high-temperature-p337' has no parsed formation composition
+      published_page: 337
+      pdf_page_index: 343
+      table: high-temperature-p337
+      note: Glass 298.15 to 1020 K
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json
+      record: high-temperature-p337
 - work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
   source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p344.json
   why: phase window 'Glass' does not name one of crystal, liquid, gas
@@ -497554,38 +496932,50 @@ entries:
       record: high-temperature-p344
 - work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
   source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p348
-    locator:
-      note: high-temperature-p348
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p348
-    locator:
-      note: high-temperature-p348
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json
-  why: source does not state phase
+  why: phase window 'Glass' does not name one of crystal, liquid, gas
   axes:
   - phase
   observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p348
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p348:S:entropy
     locator:
-      note: high-temperature-p348; formula 'high-temperature-p348' has no parsed formation composition
+      published_page: 348
+      pdf_page_index: 354
+      table: high-temperature-p348
+      note: Glass 298.15 to 1400 K
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json
+      record: high-temperature-p348
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p348:cp
+    locator:
+      published_page: 348
+      pdf_page_index: 354
+      table: high-temperature-p348
+      note: Glass 298.15 to 1400 K
+      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json
+      record: high-temperature-p348
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p348:delta_fG
+    locator:
+      published_page: 348
+      pdf_page_index: 354
+      table: high-temperature-p348
+      note: Glass 298.15 to 1400 K; ocr_suspect cells=5
+      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json
+      record: high-temperature-p348
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p348:delta_fH
+    locator:
+      published_page: 348
+      pdf_page_index: 354
+      table: high-temperature-p348
+      note: Glass 298.15 to 1400 K; ocr_suspect cells=7
+      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json
+      record: high-temperature-p348
   - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p348:log10_Kf
     locator:
-      note: high-temperature-p348; formula 'high-temperature-p348' has no parsed formation composition
+      published_page: 348
+      pdf_page_index: 354
+      table: high-temperature-p348
+      note: Glass 298.15 to 1400 K
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json
+      record: high-temperature-p348
 - work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
   source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p354.json
   why: phase window 'Ilmenite structure form stable only at high pressure' does not name one of crystal, liquid, gas
@@ -497639,175 +497029,51 @@ entries:
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p354.json
       record: high-temperature-p354
 - work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p358.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p358
-    locator:
-      note: high-temperature-p358
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p358.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p358.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p358
-    locator:
-      note: high-temperature-p358
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p358.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p358.json
-  why: source does not state phase
+  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json
+  why: phase window 'Glass' does not name one of crystal, liquid, gas
   axes:
   - phase
   observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p358
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p363:S:entropy
     locator:
-      note: high-temperature-p358; formula 'high-temperature-p358' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p358.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p358:log10_Kf
-    locator:
-      note: high-temperature-p358; formula 'high-temperature-p358' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p358.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p361.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p361
-    locator:
-      note: high-temperature-p361
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p361.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p361.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p361
-    locator:
-      note: high-temperature-p361
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p361.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p361.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p361
-    locator:
-      note: high-temperature-p361; formula 'high-temperature-p361' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p361.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p361:log10_Kf
-    locator:
-      note: high-temperature-p361; formula 'high-temperature-p361' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p361.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p363
-    locator:
-      note: high-temperature-p363
+      published_page: 363
+      pdf_page_index: 369
+      table: high-temperature-p363
+      note: Glass 298.15 to 1500 K; ocr_suspect cells=7
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p363
+      record: high-temperature-p363
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p363:cp
     locator:
-      note: high-temperature-p363
+      published_page: 363
+      pdf_page_index: 369
+      table: high-temperature-p363
+      note: Glass 298.15 to 1500 K; ocr_suspect cells=7
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p363
+      record: high-temperature-p363
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p363:delta_fG
     locator:
-      note: high-temperature-p363; formula 'high-temperature-p363' has no parsed formation composition
+      published_page: 363
+      pdf_page_index: 369
+      table: high-temperature-p363
+      note: Glass 298.15 to 1500 K; ocr_suspect cells=7
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json
+      record: high-temperature-p363
+  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p363:delta_fH
+    locator:
+      published_page: 363
+      pdf_page_index: 369
+      table: high-temperature-p363
+      note: Glass 298.15 to 1500 K; ocr_suspect cells=6
+      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json
+      record: high-temperature-p363
   - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p363:log10_Kf
     locator:
-      note: high-temperature-p363; formula 'high-temperature-p363' has no parsed formation composition
+      published_page: 363
+      pdf_page_index: 369
+      table: high-temperature-p363
+      note: Glass 298.15 to 1500 K; ocr_suspect cells=7
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p364.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p364
-    locator:
-      note: high-temperature-p364
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p364.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p364.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p364
-    locator:
-      note: high-temperature-p364
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p364.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p364.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p364
-    locator:
-      note: high-temperature-p364; formula 'high-temperature-p364' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p364.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p364:log10_Kf
-    locator:
-      note: high-temperature-p364; formula 'high-temperature-p364' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p364.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p365.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p365
-    locator:
-      note: high-temperature-p365
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p365.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p365.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p365
-    locator:
-      note: high-temperature-p365
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p365.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p365.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p365
-    locator:
-      note: high-temperature-p365; formula 'high-temperature-p365' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p365.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p365:log10_Kf
-    locator:
-      note: high-temperature-p365; formula 'high-temperature-p365' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p365.json
+      record: high-temperature-p363
 - work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
   source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p368.json
   why: phase window 'Glass' does not name one of crystal, liquid, gas
@@ -498114,380 +497380,6 @@ entries:
         966 K; cubic crystals 966 to melting point 1799 K.''; outside printed phase windows'
       source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p377.json
       record: high-temperature-p377
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p381.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p381
-    locator:
-      note: high-temperature-p381
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p381.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p381.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p381
-    locator:
-      note: high-temperature-p381
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p381.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p381.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p381
-    locator:
-      note: high-temperature-p381; formula 'high-temperature-p381' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p381.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p381:log10_Kf
-    locator:
-      note: high-temperature-p381; formula 'high-temperature-p381' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p381.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p383.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p383
-    locator:
-      note: high-temperature-p383
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p383.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p383.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p383
-    locator:
-      note: high-temperature-p383
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p383.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p383.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p383
-    locator:
-      note: high-temperature-p383; formula 'high-temperature-p383' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p383.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p383:log10_Kf
-    locator:
-      note: high-temperature-p383; formula 'high-temperature-p383' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p383.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p384.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p384
-    locator:
-      note: high-temperature-p384
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p384.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p384.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p384
-    locator:
-      note: high-temperature-p384
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p384.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p384.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p384
-    locator:
-      note: high-temperature-p384; formula 'high-temperature-p384' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p384.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p384:log10_Kf
-    locator:
-      note: high-temperature-p384; formula 'high-temperature-p384' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p384.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p385.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p385
-    locator:
-      note: high-temperature-p385
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p385.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p385.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p385
-    locator:
-      note: high-temperature-p385
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p385.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p385.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p385
-    locator:
-      note: high-temperature-p385; formula 'high-temperature-p385' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p385.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p385:log10_Kf
-    locator:
-      note: high-temperature-p385; formula 'high-temperature-p385' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p385.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p386.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p386
-    locator:
-      note: high-temperature-p386
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p386.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p386.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p386
-    locator:
-      note: high-temperature-p386
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p386.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p386.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p386
-    locator:
-      note: high-temperature-p386; formula 'high-temperature-p386' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p386.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p386:log10_Kf
-    locator:
-      note: high-temperature-p386; formula 'high-temperature-p386' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p386.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p387.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p387
-    locator:
-      note: high-temperature-p387
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p387.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p387.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p387
-    locator:
-      note: high-temperature-p387
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p387.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p387.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p387
-    locator:
-      note: high-temperature-p387; formula 'high-temperature-p387' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p387.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p387:log10_Kf
-    locator:
-      note: high-temperature-p387; formula 'high-temperature-p387' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p387.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p388.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p388
-    locator:
-      note: high-temperature-p388
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p388.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p388.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p388
-    locator:
-      note: high-temperature-p388
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p388.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p388.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p388
-    locator:
-      note: high-temperature-p388; formula 'high-temperature-p388' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p388.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p388:log10_Kf
-    locator:
-      note: high-temperature-p388; formula 'high-temperature-p388' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p388.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p389.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p389
-    locator:
-      note: high-temperature-p389
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p389.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p389.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p389
-    locator:
-      note: high-temperature-p389
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p389.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p389.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p389
-    locator:
-      note: high-temperature-p389; formula 'high-temperature-p389' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p389.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p389:log10_Kf
-    locator:
-      note: high-temperature-p389; formula 'high-temperature-p389' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p389.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p390.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p390
-    locator:
-      note: high-temperature-p390
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p390.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p390.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p390
-    locator:
-      note: high-temperature-p390
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p390.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p390.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p390
-    locator:
-      note: high-temperature-p390; formula 'high-temperature-p390' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p390.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p390:log10_Kf
-    locator:
-      note: high-temperature-p390; formula 'high-temperature-p390' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p390.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p393.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p393
-    locator:
-      note: high-temperature-p393
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p393.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p393.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p393
-    locator:
-      note: high-temperature-p393
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p393.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p393.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p393
-    locator:
-      note: high-temperature-p393; formula 'high-temperature-p393' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p393.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p393:log10_Kf
-    locator:
-      note: high-temperature-p393; formula 'high-temperature-p393' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p393.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p396.json
-  why: printed compilation column enthalpy_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p396
-    locator:
-      note: high-temperature-p396
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p396.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p396.json
-  why: printed compilation column gibbs_function is not mapped to a closed Quantity
-  axes:
-  - value
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p396
-    locator:
-      note: high-temperature-p396
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p396.json
-- work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
-  source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p396.json
-  why: source does not state phase
-  axes:
-  - phase
-  observations:
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p396
-    locator:
-      note: high-temperature-p396; formula 'high-temperature-p396' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p396.json
-  - observation_id: robie-hemingway-1995-usgs-b2131:high-temperature-p396:log10_Kf
-    locator:
-      note: high-temperature-p396; formula 'high-temperature-p396' has no parsed formation composition
-      source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p396.json
 - work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
   source: data/literature/compilations/robie-hemingway-1995-usgs-b2131/summary/cp-p041-01.json
   why: phase string "['(crystal)']" is not in the closed automatic map
@@ -644997,13 +643889,13 @@ entries:
     locator:
       note: file=source/mineru/pankratz-1984-usbm-b677-p121-p160.md; table_index=85; table_sha256=f74f759554448a53a2ffe78581270469de30f1ad5293635d7de9b9b066db69e7;
         note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=28b04f83a9f485fce5601f4c17f69563f7d93d1d5e1e59a2e291eec22ac008d5;
-        bbox=[496, 580, 901, 722]; formula 'PuC.82' has no parsed formation composition
+        bbox=[496, 580, 901, 722]; element reference reaction changes inside this series
       source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0430.json
   - observation_id: pankratz-1984-usbm-b677:table-0430:delta_fH
     locator:
       note: file=source/mineru/pankratz-1984-usbm-b677-p121-p160.md; table_index=85; table_sha256=f74f759554448a53a2ffe78581270469de30f1ad5293635d7de9b9b066db69e7;
         note_block_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; complete_source_block_sha256=28b04f83a9f485fce5601f4c17f69563f7d93d1d5e1e59a2e291eec22ac008d5;
-        bbox=[496, 580, 901, 722]; formula 'PuC.82' has no parsed formation composition
+        bbox=[496, 580, 901, 722]; element reference reaction changes inside this series
       source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0430.json
 - work_id: e39404440aa5d50e5d0702998c739843f256cf837fa93009f6dfa87301ca4bab
   source: data/literature/compilations/pankratz-1984-usbm-b677/records/table-0433.json
@@ -652983,13 +651875,13 @@ entries:
     locator:
       note: file=source/mineru/pankratz-1984-usbm-b677-p241-p280.md; table_index=175; table_sha256=c9572e4d750a33794055c27ff6c51de588007d228976511a5f099cd91714b828;
         note_block_sha256=922b172e5ae71fa79c146f8c195886830902b2e96e7e80edcf9c38e459f5b70b; complete_source_block_sha256=664d49fac0869fad1a4c679a727ac6ab03decb44cc48963df2108dd7aef2490c;
-        bbox=[532, 114, 935, 311]; formula 'Fe.9470' has no parsed formation composition
+        bbox=[532, 114, 935, 311]; B677 table-0069 Fe phase cr at 298.0 K; B677 table-0127 O2 phase g at 298.0 K
       source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-1174.json
   - observation_id: pankratz-1984-usbm-b677:table-1174:delta_fH
     locator:
       note: file=source/mineru/pankratz-1984-usbm-b677-p241-p280.md; table_index=175; table_sha256=c9572e4d750a33794055c27ff6c51de588007d228976511a5f099cd91714b828;
         note_block_sha256=922b172e5ae71fa79c146f8c195886830902b2e96e7e80edcf9c38e459f5b70b; complete_source_block_sha256=664d49fac0869fad1a4c679a727ac6ab03decb44cc48963df2108dd7aef2490c;
-        bbox=[532, 114, 935, 311]; formula 'Fe.9470' has no parsed formation composition
+        bbox=[532, 114, 935, 311]; B677 table-0069 Fe phase cr at 298.0 K; B677 table-0127 O2 phase g at 298.0 K
       source_path: data/literature/compilations/pankratz-1984-usbm-b677/records/table-1174.json
 - work_id: e39404440aa5d50e5d0702998c739843f256cf837fa93009f6dfa87301ca4bab
   source: data/literature/compilations/pankratz-1984-usbm-b677/records/table-1183.json

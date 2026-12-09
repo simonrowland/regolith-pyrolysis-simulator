@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+      value: d4141b757b69e682eecf2566b47a9a2c10f9ade5
     files:
     - asset_id: pdf:robie-hemingway-1995-usgs-b2131
       role: pdf
@@ -6488,6 +6488,41 @@ experiments:
       temperature 950 K. Hexagonal crystals 950 to 1800 K.''; outside printed phase windows'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p192.json
     record: high-temperature-p192
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p193:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 193
+    pdf_page_index: 199
+    table: high-temperature-p193
+    note: outside printed phase windows
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json
+    record: high-temperature-p193
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p194:tabulation
   kind: literature
   method:
@@ -7670,6 +7705,41 @@ experiments:
       crystals 298.15 to 1800 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p226.json
     record: high-temperature-p226
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p227:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 227
+    pdf_page_index: 233
+    table: high-temperature-p227
+    note: Hexagonal crystals 298.15 to 1800 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p227.json
+    record: high-temperature-p227
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p228:tabulation
   kind: literature
   method:
@@ -9563,6 +9633,41 @@ experiments:
       at 305.3, 357.4, 398.4 K. It melts at 442.8 K.''; phase sentence has no printed temperature bounds'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p280.json
     record: high-temperature-p280
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p281:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 281
+    pdf_page_index: 287
+    table: high-temperature-p281
+    note: α-crystals 298.15 to 549.2 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p281.json
+    record: high-temperature-p281
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p282:tabulation
   kind: literature
   method:
@@ -9852,6 +9957,76 @@ experiments:
       to 1000 K.''; Hexagonal crystals 298.15 to 1000 K; ocr_suspect cells=1'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p289.json
     record: high-temperature-p289
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p290:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 290
+    pdf_page_index: 296
+    table: high-temperature-p290
+    note: Crystals 298.15 to 700 K; ocr_suspect cells=1
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p290.json
+    record: high-temperature-p290
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p291:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 291
+    pdf_page_index: 297
+    table: high-temperature-p291
+    note: Cubic crystals 298.15 to 1203 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p291.json
+    record: high-temperature-p291
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p292:tabulation
   kind: literature
   method:
@@ -9960,6 +10135,41 @@ experiments:
       298.15 to 600 K.''; Orthorhombic crystals 298.15 to 600 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p294.json
     record: high-temperature-p294
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p295:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 295
+    pdf_page_index: 301
+    table: high-temperature-p295
+    note: Orthorhombic crystals (V) 298.15 to 450 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p295.json
+    record: high-temperature-p295
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p296:tabulation
   kind: literature
   method:
@@ -10212,6 +10422,41 @@ experiments:
       crystals 298.15 to 1500 K.''; Hexagonal crystals 298.15 to 1500 K; ocr_suspect cells=1'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p302.json
     record: high-temperature-p302
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p303:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 303
+    pdf_page_index: 309
+    table: high-temperature-p303
+    note: Orthorhombic crystals 298.15 to 1000 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p303.json
+    record: high-temperature-p303
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p304:tabulation
   kind: literature
   method:
@@ -10320,6 +10565,41 @@ experiments:
       to 1800 K.''; Orthorhombic crystals 298.15 to 1800 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p306.json
     record: high-temperature-p306
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p307:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 307
+    pdf_page_index: 313
+    table: high-temperature-p307
+    note: Orthorhombic crystals 298.15 to 1800 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p307.json
+    record: high-temperature-p307
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p308:tabulation
   kind: literature
   method:
@@ -10427,6 +10707,111 @@ experiments:
       K. Decomposes to BeO and $SiO_{2}$ above 1833 K.''; Hexagonal crystals 298.15 to 1800 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p310.json
     record: high-temperature-p310
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p311:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 311
+    pdf_page_index: 317
+    table: high-temperature-p311
+    note: Hexagonal crystals 298.15 to 1800 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p311.json
+    record: high-temperature-p311
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p312:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 312
+    pdf_page_index: 318
+    table: high-temperature-p312
+    note: Crystals 298.15 to 1400 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p312.json
+    record: high-temperature-p312
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p313:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 313
+    pdf_page_index: 319
+    table: high-temperature-p313
+    note: $ Crystals 298.15 to 600 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p313.json
+    record: high-temperature-p313
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p314:tabulation
   kind: literature
   method:
@@ -10463,6 +10848,76 @@ experiments:
       298.15 to incongruent melting point at 1866 K.''; Tetragonal crystals 298.15 to 1866 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p314.json
     record: high-temperature-p314
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p315:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 315
+    pdf_page_index: 321
+    table: high-temperature-p315
+    note: Orthorhombic crystals 298.15 to 1200 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p315.json
+    record: high-temperature-p315
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p316:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 316
+    pdf_page_index: 322
+    table: high-temperature-p316
+    note: Cubic crystals 298.15 to 1200 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p316.json
+    record: high-temperature-p316
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p317:tabulation
   kind: literature
   method:
@@ -10534,6 +10989,41 @@ experiments:
     note: Monoclinic crystals 298.15 to 900 K
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p318.json
     record: high-temperature-p318
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p319:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 319
+    pdf_page_index: 325
+    table: high-temperature-p319
+    note: Cubic crystals 298.15 to 1000 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p319.json
+    record: high-temperature-p319
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p320:tabulation
   kind: literature
   method:
@@ -10785,6 +11275,146 @@ experiments:
       K.''; Triclinic crystals 298.15 to 1800 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p326.json
     record: high-temperature-p326
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p327:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 327
+    pdf_page_index: 333
+    table: high-temperature-p327
+    note: Monoclinic crystals 298.15 to 1400 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p327.json
+    record: high-temperature-p327
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p328:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 328
+    pdf_page_index: 334
+    table: high-temperature-p328
+    note: Triclinic crystals 298.15 to 1800 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p328.json
+    record: high-temperature-p328
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p329:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 329
+    pdf_page_index: 335
+    table: high-temperature-p329
+    note: Crystals 298.15 to 1300 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p329.json
+    record: high-temperature-p329
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p330:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 330
+    pdf_page_index: 336
+    table: high-temperature-p330
+    note: Monoclinic crystals 298.15 to 1200 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p330.json
+    record: high-temperature-p330
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p331:tabulation
   kind: literature
   method:
@@ -10857,6 +11487,41 @@ experiments:
       1490 K. Fayalite melts incongruently at 1490 K. Liquid 1490 to 1800 K.''; Orthorhombic crystals 298.15 to 1490 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p332.json
     record: high-temperature-p332
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p333:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 333
+    pdf_page_index: 339
+    table: high-temperature-p333
+    note: Cubic crystals 298.15 to 1200 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p333.json
+    record: high-temperature-p333
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p334:tabulation
   kind: literature
   method:
@@ -10929,6 +11594,76 @@ experiments:
       1800 K.''; Orthorhombic crystals 298.15 to 1800 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p335.json
     record: high-temperature-p335
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p336:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 336
+    pdf_page_index: 342
+    table: high-temperature-p336
+    note: Cubic crystals 298.15 to 1570 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p336.json
+    record: high-temperature-p336
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p337:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 337
+    pdf_page_index: 343
+    table: high-temperature-p337
+    note: Glass 298.15 to 1020 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json
+    record: high-temperature-p337
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p338:tabulation
   kind: literature
   method:
@@ -11288,6 +12023,41 @@ experiments:
       to incongruent melting point at 1668 K.''; Monoclinic crystals 298.15 to 1668 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p347.json
     record: high-temperature-p347
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p348:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 348
+    pdf_page_index: 354
+    table: high-temperature-p348
+    note: Glass 298.15 to 1400 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json
+    record: high-temperature-p348
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p349:tabulation
   kind: literature
   method:
@@ -11612,6 +12382,41 @@ experiments:
       to 1300 K.''; Monoclinic crystals 298.15 to 1300 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p357.json
     record: high-temperature-p357
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p358:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 358
+    pdf_page_index: 364
+    table: high-temperature-p358
+    note: Monoclinic crystals 298.15 to 1000 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p358.json
+    record: high-temperature-p358
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p359:tabulation
   kind: literature
   method:
@@ -11684,6 +12489,41 @@ experiments:
       Monoclinic crystals 298.15 to 1200 K.''; Monoclinic crystals 298.15 to 1200 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p360.json
     record: high-temperature-p360
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p361:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 361
+    pdf_page_index: 367
+    table: high-temperature-p361
+    note: Monoclinic crystals 298.15 to 1200 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p361.json
+    record: high-temperature-p361
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p362:tabulation
   kind: literature
   method:
@@ -11721,6 +12561,111 @@ experiments:
       510 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p362.json
     record: high-temperature-p362
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p363:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 363
+    pdf_page_index: 369
+    table: high-temperature-p363
+    note: Glass 298.15 to 1500 K; ocr_suspect cells=7
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json
+    record: high-temperature-p363
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p364:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 364
+    pdf_page_index: 370
+    table: high-temperature-p364
+    note: Cubic crystals 298.15 to 1800 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p364.json
+    record: high-temperature-p364
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p365:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 365
+    pdf_page_index: 371
+    table: high-temperature-p365
+    note: Tetragonal crystals 298.15 to 1200 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p365.json
+    record: high-temperature-p365
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p366:tabulation
   kind: literature
   method:
@@ -12261,6 +13206,41 @@ experiments:
       1000 K.''; Cubic crystals 298.15 to 1000 K'
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p380.json
     record: high-temperature-p380
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p381:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 381
+    pdf_page_index: 387
+    table: high-temperature-p381
+    note: Triclinic crystals 298.15 to 900 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p381.json
+    record: high-temperature-p381
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p382:tabulation
   kind: literature
   method:
@@ -12296,6 +13276,286 @@ experiments:
     note: Triclinic crystals 298.15 to 800 K
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p382.json
     record: high-temperature-p382
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p383:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 383
+    pdf_page_index: 389
+    table: high-temperature-p383
+    note: Monoclinic crystals 298.15 to 800 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p383.json
+    record: high-temperature-p383
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p384:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 384
+    pdf_page_index: 390
+    table: high-temperature-p384
+    note: Monoclinic crystals 298.15 to 1200 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p384.json
+    record: high-temperature-p384
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p385:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 385
+    pdf_page_index: 391
+    table: high-temperature-p385
+    note: Orthorhombic crystals 298.15 to 1200 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p385.json
+    record: high-temperature-p385
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p386:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 386
+    pdf_page_index: 392
+    table: high-temperature-p386
+    note: Crystals 298.15 to 1000 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p386.json
+    record: high-temperature-p386
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p387:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 387
+    pdf_page_index: 393
+    table: high-temperature-p387
+    note: Monoclinic crystals 298.15 to 1000 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p387.json
+    record: high-temperature-p387
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p388:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 388
+    pdf_page_index: 394
+    table: high-temperature-p388
+    note: Crystals 298.15 to 1000 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p388.json
+    record: high-temperature-p388
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p389:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 389
+    pdf_page_index: 395
+    table: high-temperature-p389
+    note: Crystals 298.15 to 1000 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p389.json
+    record: high-temperature-p389
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p390:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 390
+    pdf_page_index: 396
+    table: high-temperature-p390
+    note: Monoclinic crystals 298.15 to 1000 K; ocr_suspect cells=1
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p390.json
+    record: high-temperature-p390
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p391:tabulation
   kind: literature
   method:
@@ -12366,6 +13626,41 @@ experiments:
     note: Crystals 298.15 to 1700 K
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p392.json
     record: high-temperature-p392
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p393:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 393
+    pdf_page_index: 399
+    table: high-temperature-p393
+    note: Monoclinic crystals 298.15 to 800 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p393.json
+    record: high-temperature-p393
 - experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p394:tabulation
   kind: literature
   method:
@@ -12437,6 +13732,41 @@ experiments:
     note: Monoclinic crystals 298.15 to 800 K
     source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p395.json
     record: high-temperature-p395
+- experiment_id: robie-hemingway-1995-usgs-b2131:high-temperature-p396:tabulation
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 8d829570c3bec21d43926586320093f4d0ab80eedd92523a358163c4f015f625
+  locator:
+    published_page: 396
+    pdf_page_index: 402
+    table: high-temperature-p396
+    note: Monoclinic crystals 298.15 to 800 K
+    source_path: data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p396.json
+    record: high-temperature-p396
 - experiment_id: robie-hemingway-1995-usgs-b2131:reference-p005-01:tabulation
   kind: literature
   method:

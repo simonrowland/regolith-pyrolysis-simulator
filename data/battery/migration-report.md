@@ -1,12 +1,12 @@
 # Battery v2.1 migration report
 
 rows in: 95408
-records out (observations): 194655
+records out (observations): 194794
 works: 869
-experiments: 8158
-queue size: 125549
+experiments: 8196
+queue size: 125417
 queue backlog: 101143
-reference inputs: 24406
+reference inputs: 24274
 identical-payload dedupe aliases: 342
 metadata files: 51
 index sources: 868
@@ -213,7 +213,7 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | gibbs_reference_pressures | 1617 | 1941 (mismatch) |
 | gibbs_reference_100000 | 1023 | 1242 (mismatch) |
 | gibbs_reference_101325 | 594 | 659 (mismatch) |
-| formulas | 1625 | 23432 (mismatch) |
+| formulas | 1625 | 23449 (mismatch) |
 | equipment_payloads | 670 | 940 (mismatch) |
 | absent_admissions | 3511 | 19123 (mismatch) |
 | absent_classes | 2174 | 2095 (mismatch) |
@@ -16428,7 +16428,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p190.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p191.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p192.json` | 1 | 10 | 0 | 5 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json` | 1 | 10 | 0 | 5 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p194.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p195.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p196.json` | 1 | 5 | 0 | 0 |
@@ -16462,7 +16462,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p224.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p225.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p226.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p227.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p227.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p228.json` | 1 | 10 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p229.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p230.json` | 1 | 5 | 0 | 0 |
@@ -16516,7 +16516,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p278.json` | 1 | 15 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p279.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p280.json` | 1 | 5 | 0 | 5 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p281.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p281.json` | 1 | 10 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p282.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p283.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p284.json` | 1 | 5 | 0 | 0 |
@@ -16525,12 +16525,12 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p287.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p288.json` | 1 | 15 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p289.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p290.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p291.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p290.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p291.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p292.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p293.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p294.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p295.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p295.json` | 1 | 20 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p296.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p297.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p298.json` | 1 | 5 | 0 | 0 |
@@ -16538,23 +16538,23 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p300.json` | 1 | 10 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p301.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p302.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p303.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p303.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p304.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p305.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p306.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p307.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p307.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p308.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p309.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p310.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p311.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p312.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p313.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p311.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p312.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p313.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p314.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p315.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p316.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p315.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p316.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p317.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p318.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p319.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p319.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p320.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p321.json` | 1 | 10 | 0 | 5 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p322.json` | 1 | 5 | 0 | 0 |
@@ -16562,17 +16562,17 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p324.json` | 1 | 15 | 0 | 5 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p325.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p326.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p327.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p328.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p329.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p330.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p327.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p328.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p329.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p330.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p331.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p332.json` | 1 | 10 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p333.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p333.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p334.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p335.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p336.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p336.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json` | 1 | 5 | 0 | 5 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p338.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p339.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p340.json` | 1 | 5 | 0 | 0 |
@@ -16583,7 +16583,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p345.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p346.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p347.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json` | 1 | 5 | 0 | 5 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p349.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p350.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p351.json` | 1 | 5 | 0 | 0 |
@@ -16593,14 +16593,14 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p355.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p356.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p357.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p358.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p358.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p359.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p360.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p361.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p361.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p362.json` | 1 | 10 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p364.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p365.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json` | 1 | 5 | 0 | 5 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p364.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p365.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p366.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p367.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p368.json` | 1 | 5 | 0 | 5 |
@@ -16616,22 +16616,22 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p378.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p379.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p380.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p381.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p381.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p382.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p383.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p384.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p385.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p386.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p387.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p388.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p389.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p390.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p383.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p384.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p385.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p386.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p387.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p388.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p389.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p390.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p391.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p392.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p393.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p393.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p394.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p395.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p396.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p396.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/source/sidecar.yaml` | 0 | 0 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/summary/cp-p041-01.json` | 1 | 1 | 0 | 3 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/summary/cp-p041-02.json` | 1 | 1 | 0 | 3 |
@@ -19929,7 +19929,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `pankratz-1984-usbm-b677` | 2004 |
 | `pankratz-1987-usbm-b689` | 1177 |
 | `pankratz-1994-usbm-b696` | 54 |
-| `robie-hemingway-1995-usgs-b2131` | 3701 |
+| `robie-hemingway-1995-usgs-b2131` | 3569 |
 | `robie-waldbaum-1968-usgs-b1259` | 628 |
 | `sgte-unary-5.0` | 1203 |
 
@@ -20001,11 +20001,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 310250
+advisory issues: 310511
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 310250 |
+| `identity_incomplete` | 310511 |
 
 ## Notices
 
