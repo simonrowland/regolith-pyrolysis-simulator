@@ -2000,6 +2000,8 @@ class CampaignManager:
         self,
         vapour_overlay: Mapping[str, object] | None = None,
         species: str | None = None,
+        *,
+        ignore_missing_channel_contract: bool = False,
     ) -> bool:
         notices = (
             vapour_overlay.get('notices', ())
@@ -2010,6 +2012,11 @@ class CampaignManager:
             if not isinstance(notice, Mapping):
                 continue
             if notice.get('kind') != 'vapour_batch_unresolved':
+                continue
+            if (
+                ignore_missing_channel_contract
+                and notice.get('reason') == 'missing_channel_contract'
+            ):
                 continue
             notice_species = notice.get('species')
             if species is None or notice_species is None or notice_species == species:
@@ -3105,7 +3112,10 @@ class CampaignManager:
             # (C4 signal_armed pattern). Continuous sub-threshold / never-
             # armed flux must not complete as if depletion occurred.
             signal_armed = (
-                not self._current_vapour_species_unresolved(vapour_overlay)
+                not self._current_vapour_species_unresolved(
+                    vapour_overlay,
+                    ignore_missing_channel_contract=True,
+                )
                 and self._evap_total_signal_armed(
                     record,
                     CampaignPhase.C2A,
