@@ -127,11 +127,13 @@ MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
     # Na-rich relative to lunar basalt; their same-order comparison with
     # Sossi's 1.0e-3 point is a sanity check, not a replacement anchor.
     # Rego et al. 1988 also stops at 1400 C (1673 K). Zaitsev et al. 1999
-    # (Table 1 p. 1901, DOI 10.1039/A809003C) reaches 1719 K, but its binary
-    # 19.5-61.8 mol% Na2O range does not cover lunar-basalt compositions.
-    # Pak, Ito & Fruehan 1989 (DOI 10.2355/isijinternational.29.318) has EMF
-    # data at 1400 C and one 1500 C ladle-slag point, but the steel-slag
-    # composition does not cover lunar-basalt melts.
+    # (Table 1 p. 1901, DOI 10.1039/A809003C) covers binary Na2O-SiO2 at
+    # 19.5-65.1 mol% Na2O (Table 1 T up to 1673 K; the experimental range
+    # reaches 1719 K), which does not cover lunar-basalt compositions.
+    # Pak, Ito & Fruehan 1989 (ISIJ Int. 29(4) 318-323, DOI
+    # 10.2355/isijinternational.29.318) has binary EMF data at 1400 and 1500 C
+    # and a 1500 C ladle-slag series (50CaO-40Al2O3-10SiO2 wt%, up to 20 wt%
+    # Na2O); neither is a lunar-basalt melt.
     # DeMaria et al. 1971 has lunar KEMS data to higher furnace temperatures,
     # but the checked pO2/Na overlap is only 1396-1499 K (Wolf et al. 2023,
     # DOI 10.3847/1538-4357/acbcc7), so it provides no high-side gamma point.
