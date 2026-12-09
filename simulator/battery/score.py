@@ -13340,6 +13340,20 @@ def _printed_fo2_log10_bar(identity: Identity) -> float | None:
     return float(pa.log10() - PA_PER_BAR_DEC.log10())
 
 
+def _phase_names_for_role(names: Iterable[str], role: PhaseRole) -> list[str]:
+    exact = [name for name in names if name.casefold() == role.value]
+    if exact:
+        return exact
+    if role in {PhaseRole.MELT, PhaseRole.SLAG, PhaseRole.GLASS}:
+        return [name for name in names if name.casefold() in _LIQUID_PHASE_NAMES]
+    needles = ("metal", "alloy") if role is PhaseRole.METAL else ("matte", "sulfide")
+    return [
+        name
+        for name in names
+        if any(needle in name.casefold() for needle in needles)
+    ]
+
+
 def _select_phase_composition(
     result: EquilibriumResult, role: PhaseRole
 ) -> tuple[Mapping[str, float] | None, str | None]:
@@ -13349,27 +13363,18 @@ def _select_phase_composition(
     ):
         return None, "phase_assemblage_unavailable"
     comps = dict(result.phase_compositions or {})
-    exact = [name for name in comps if name.casefold() == role.value]
-    if len(exact) > 1:
+    matches = _phase_names_for_role(comps, role)
+    if len(matches) > 1:
         return None, "ambiguous_phase"
-    if len(exact) == 1:
-        return comps[exact[0]], None
+    if len(matches) == 1:
+        return comps[matches[0]], None
     if role in {PhaseRole.MELT, PhaseRole.SLAG, PhaseRole.GLASS}:
-        liquids = [name for name in comps if name.casefold() in _LIQUID_PHASE_NAMES]
-        if len(liquids) > 1:
-            return None, "ambiguous_phase"
-        if len(liquids) == 1:
-            return comps[liquids[0]], None
         liquid = dict(result.liquid_composition_wt_pct or {})
         if liquid:
             return liquid, None
-        return None, "phase_not_in_assemblage"
-    needles = ("metal", "alloy") if role is PhaseRole.METAL else ("matte", "sulfide")
-    hits = [name for name in comps if any(needle in name.casefold() for needle in needles)]
-    if len(hits) > 1:
-        return None, "ambiguous_phase"
-    if len(hits) == 1:
-        return comps[hits[0]], None
+    stable_phases = tuple(getattr(result, "phases_present", ()) or ())
+    if stable_phases and not _phase_names_for_role(stable_phases, role):
+        return None, "predicted_phase_absent"
     return None, "phase_not_in_assemblage"
 
 
@@ -13398,6 +13403,12 @@ def _phase_selection_refusal_detail(
         )
         if isinstance(backend_reason, str) and backend_reason:
             detail["backend_status_reason"] = backend_reason
+    elif issue == "predicted_phase_absent":
+        detail["phase"] = role.value
+        detail["converged"] = True
+        detail["predicted_assemblage"] = sorted(
+            str(name) for name in (getattr(result, "phases_present", ()) or ())
+        )
     return detail
 
 

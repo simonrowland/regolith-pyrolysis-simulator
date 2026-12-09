@@ -871,6 +871,47 @@ def test_unmodelled_phase_component_never_scores_as_zero(
     assert prediction.value is None
 
 
+def test_absent_glass_is_a_typed_phase_assemblage_disagreement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    predicted_assemblage = ["olivine", "orthopyroxene"]
+    monkeypatch.setattr(
+        "simulator.battery.score._equilibrate_phase_assemblage",
+        lambda *_args, **_kwargs: EquilibriumResult(
+            phases_present=predicted_assemblage,
+            phase_compositions={
+                "olivine": {"SiO2": 40.0},
+                "orthopyroxene": {"SiO2": 50.0},
+            },
+            liquid_fraction=0.0,
+        ),
+    )
+    identity = _phase_identity(
+        "SiO2", Quantity.EQUILIBRIUM_PHASE_COMPOSITION, role=PhaseRole.GLASS
+    )
+    observation = F.observation(
+        "predicted-glass-absent",
+        "sample-1",
+        identity,
+        Decimal("65.4"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="fixture-phase-source",
+    )
+
+    prediction = predict_with_engine(Engine.ALPHAMELTS, observation)
+
+    assert prediction.refusal_reason is RefusalReason.UNSUPPORTED
+    assert prediction.value is None
+    assert prediction.refusal_detail == {
+        "reason": "predicted_phase_absent",
+        "phase_role": "glass",
+        "engine": "alphamelts",
+        "phase": "glass",
+        "converged": True,
+        "predicted_assemblage": predicted_assemblage,
+    }
+
+
 def _without_experiment_pressure(experiment):
     return replace(
         experiment,
