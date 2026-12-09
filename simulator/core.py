@@ -3307,9 +3307,44 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
         external_cation_mol = 0.0
         external_oxygen_o2_equiv_mol = 0.0
+        retained_redox_credit = False
         # Products credited outside the cleaned melt and fO2 buffer have left
         # the redox-active reservoir. This includes vapor collected in the
         # train and O2 in the overhead; buffer O2 is retained for melt exchange.
+        for lot in transition.credits:
+            if lot.account not in retained_accounts:
+                continue
+            for species, kg in lot.species_kg.items():
+                formula = resolve_species_formula(
+                    str(species), self.species_formula_registry,
+                )
+                if float(kg) <= 0.0:
+                    continue
+                if (
+                    float(formula.elements.get('O', 0.0) or 0.0) > 0.0
+                    or any(
+                        element in parent_cations
+                        and float(atoms_per_molecule) > 0.0
+                        for element, atoms_per_molecule in formula.elements.items()
+                    )
+                ):
+                    retained_redox_credit = True
+                    break
+            if retained_redox_credit:
+                break
+
+        # Fully external evaporation has no redox-active product. Its O/cation
+        # balance is exact by the transition's stoichiometry, but recomputing
+        # that identity through kg-to-mol conversions can leave roundoff such
+        # as -7e-15 mol O2. Premise: the only source term here is an oxygen
+        # change retained in the melt/buffer; when no O- or parent-cation
+        # product is retained, that term is structurally zero. Units: mol O2
+        # equivalent. Sanity: TiO2 -> TiO2(g) credits no retained product and
+        # returns {}, while Fe2O3 -> 2FeO + 1/2O2 retains FeO and is evaluated
+        # below as -0.5 mol O2 equivalent per mol Fe2O3.
+        if not retained_redox_credit:
+            return {}
+
         for side, sign in (('debits', -1.0), ('credits', 1.0)):
             lots = transition.debits if side == 'debits' else transition.credits
             for lot in lots:
