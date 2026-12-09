@@ -693,14 +693,12 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # IA stateless: the 7 hour-16 certified-gamma certificates carry hour/window_K/composition_window_L1 = null (21 leaves);
         # the history-dependent cap-step seam notice is gone (1 notice); 2 keys reordered; 0 numeric leaves changed. Payload = runner C0 fixture bytes.
         # Recomputed with produce_coating_golden on the merged production tree.
-        # fold10: post wall-supply publish, remeasured on 13c95d7bb0.
-        # b-1338 fold12. Cover-oxygen SiO law. Engagement stayed False
-        # (total_count 0).
-        # b-1338 fold15. The condenser operating pressure is the chamber
-        # total, so the wall total is no longer the vapour-partial sum.
-        # fold43: car regen at b9a9173185 on Mac-Studio-256-3 (f42diagC2).
-        # NEW_SHA256 282ffe7f8dde9a3d0d6c5b9b8a821ff6f1db7a4ca64c50d3d285466927f3a7aa.
-        "282ffe7f8dde9a3d0d6c5b9b8a821ff6f1db7a4ca64c50d3d285466927f3a7aa"
+        # t-220: green->car changes only per_hour_summary[*].mass_balance_pct:
+        # hours 1-3 move tiny->0.0, hours 4-24 move 0.0->tiny, where tiny is
+        # 1.1368683772161604e-14. These are ledger-closure rounding leaves;
+        # balance-neutral SHA256 stays 382facd8..., so all other coating
+        # output is fixed.
+        "0fa6a2840709108a600ed15931ddc851fb075d40898c8ab7ad31ace7001aa8cb"
     )
 
 
@@ -836,11 +834,8 @@ def test_shadow_rate_shares_species_supply_across_segments() -> None:
         and record["supersaturated"] is False
         for record in records_by_species["Na"]
     )
-    # t-1217 held one SiO segment while the vapour-partial sum was the
-    # wall total, so the first wall took the supply. The chamber total
-    # is larger than that sum, the SiO partial fraction drops, and the
-    # supply is recorded on three segments. Green and 5bda: 1. This tip: 3.
-    assert len(records_by_species["SiO"]) == 3
+    # t-1217: complete first-wall SiO capture leaves one segment with positive supply.
+    assert len(records_by_species["SiO"]) == 1
     for species, records in records_by_species.items():
         available_supply_mol_s = max(
             float(record["available_supply_mol_s"])
