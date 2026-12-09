@@ -195,9 +195,27 @@ def _campaign_post_onset_steady_window(
         ordered = sorted(ticks, key=lambda item: int(item["hour"]))
         if len(ordered) < 5:
             continue
-        steady_samples = [
-            (int(tick["hour"]), _nbytes(tick)) for tick in ordered[1:-1]
-        ]
+        steady_samples = []
+        for tick in ordered[1:-1]:
+            # These ledger-closure values remain faithful in the emitted tick.
+            # Their repr alone flips by 19 bytes between 0.0 and the noise-level
+            # 1.1368683772161604e-14, so neutralize them only in this size copy.
+            # At hours 2-4 the two-leaf transition moves the raw slope 71->109.
+            size_payload = dict(tick)
+            if "mass_balance_error_pct" in size_payload:
+                size_payload["mass_balance_error_pct"] = None
+            summary_delta = size_payload.get("per_hour_summary_delta")
+            if (
+                isinstance(summary_delta, dict)
+                and "mass_balance_pct" in summary_delta
+            ):
+                size_payload["per_hour_summary_delta"] = {
+                    **summary_delta,
+                    "mass_balance_pct": None,
+                }
+            steady_samples.append(
+                (int(tick["hour"]), _nbytes(size_payload))
+            )
         onset = _evaporation_onset_hour(ordered)
         if onset is None:
             post_onset = list(steady_samples)
