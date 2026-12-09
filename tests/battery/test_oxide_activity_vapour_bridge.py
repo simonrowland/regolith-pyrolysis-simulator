@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 import math
 from pathlib import Path
+import warnings
 
 import pytest
 
@@ -437,14 +438,20 @@ def test_shornikov_cao_gas_residual_sample(bridge_context):
             or float(prediction.value) <= 0.0
         ):
             reason = (prediction.refusal_detail or {}).get("reason")
-            print(f"RESIDUAL_DEX {row.observation_id} REFUSED {reason}")
+            line = f"RESIDUAL_DEX {row.observation_id} REFUSED {reason}"
+            print(line)
+            # The gate profile rejects pytest -s, so the warning summary is
+            # the receipt. The line is not an assertion.
+            warnings.warn(line, stacklevel=1)
             continue
         predicted = float(prediction.value)
         dex = math.log10(predicted / measured)
-        print(
+        line = (
             "RESIDUAL_DEX"
             f" {row.observation_id}"
             f" pred_Pa={predicted:.6e}"
             f" meas_Pa={measured:.6e}"
             f" dex={dex:.4f}"
         )
+        print(line)
+        warnings.warn(line, stacklevel=1)
