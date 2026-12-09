@@ -633,17 +633,22 @@ def test_liquid_feo_floor_curve_publishes_exact_floor_and_reason():
             mol_by_account=lambda _account: {"SiO2": 1.0},
         ),
     )
-    published_floor = PyrolysisSimulator._freeze_gate_kress_floor_curve(
+    internal_floor_curve = PyrolysisSimulator._freeze_gate_kress_floor_curve(
         floor_curve_host, None, [],
     )
-    assert published_floor["liquidus_T_C"] == floor_C
-    assert published_floor["path"] == ((floor_C, 0.0), (floor_C, 1.0))
+    assert internal_floor_curve["liquidus_T_C"] == floor_C + float(
+        _KRESS91_FLOOR_OPEN_SIDE_C
+    )
+    assert internal_floor_curve["path"] == (
+        (floor_C, 0.0),
+        (floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C), 1.0),
+    )
     assert PyrolysisSimulator._validated_melt_redox_liquidus_curve(
-        floor_curve_host, published_floor,
-    )["liquidus_T_C"] == floor_C
+        floor_curve_host, internal_floor_curve,
+    )["liquidus_T_C"] == floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C)
 
     curve = {
-        "liquidus_T_C": floor_C,
+        "liquidus_T_C": floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C),
         "solidus_T_C": floor_C,
         "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
         "is_liquidus_floor": True,
@@ -674,7 +679,7 @@ def test_liquid_feo_floor_curve_publishes_exact_floor_and_reason():
     public_diagnostic = {
         "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
         "solidus_T_C": floor_C,
-        "liquidus_T_C": floor_C,
+        "liquidus_T_C": floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C),
     }
     PyrolysisSimulator._stamp_kress_floor_diagnostic(host, public_diagnostic)
     assert public_diagnostic["liquidus_T_C"] == floor_C

@@ -4952,16 +4952,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             malformed_bounds.append('solidus_T_C')
         if not math.isfinite(liquidus_T_C):
             malformed_bounds.append('liquidus_T_C')
-        exact_floor_curve = (
-            curve.get('is_liquidus_floor') is True
-            and solidus_T_C == float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
-            and liquidus_T_C == solidus_T_C
-        )
-        if (
-            not malformed_bounds
-            and not solidus_T_C < liquidus_T_C
-            and not exact_floor_curve
-        ):
+        if not malformed_bounds and not solidus_T_C < liquidus_T_C:
             malformed_bounds.extend(('solidus_T_C', 'liquidus_T_C'))
         if malformed_bounds:
             self._refuse_malformed_melt_redox_liquidus_curve(

@@ -3524,10 +3524,7 @@ class EvaporationMixin:
             )
             return None
         solidus_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
-        # The floor is one exact calibration boundary. Consumers apply their
-        # strict or inclusive comparison at that boundary; do not encode an
-        # epsilon into the curve or its replay payload.
-        liquidus_T_C = solidus_T_C
+        liquidus_T_C = solidus_T_C + _KRESS91_FLOOR_OPEN_SIDE_C
         source = _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
         curve = {
             'source': source,

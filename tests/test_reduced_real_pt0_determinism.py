@@ -8512,6 +8512,45 @@ def test_pt1_domain_gate_prediction_replays_with_qualification(
     ] == [('liquid_model_below_liquidus', 'extrapolated', 'silicate_window')]
 
 
+def test_replayed_kress_floor_curve_publishes_exact_public_liquidus(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.evaporation import _KRESS91_FLOOR_OPEN_SIDE_C
+    from simulator.fe_redox import KRESS91_LIQUID_CALIBRATION_MIN_T_C
+
+    floor_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+    db_path = tmp_path / 'replayed-floor-publication.db'
+    capture = PT0DeterminismStore('capture', db_path=db_path)
+    sim = _build_pt0_sim(capture)
+    monkeypatch.setattr(sim, '_dispatch_only', lambda intent, **kw: IntentResult(
+        intent=intent, status='out_of_domain', transition=None,
+        diagnostic={'backend_status_reason': 'silicate_window'},
+    ))
+    curve = sim._melt_redox_liquidus_gate_curve()
+    expected_internal_liquidus = floor_C + _KRESS91_FLOOR_OPEN_SIDE_C
+    assert curve['liquidus_T_C'] == expected_internal_liquidus
+    seed_gate_curve_memo_record(sim, curve)
+    capture.capture_gate_curve(
+        sim,
+        fO2_log=sim._current_melt_redox_fO2_log(),
+        curve=curve,
+    )
+
+    replay = PT0DeterminismStore('replay', db_path=db_path)
+    replay_sim = _build_pt0_sim(replay)
+    replayed_curve = (
+        replay_sim._establish_melt_redox_gate_authority_for_current_hour()
+    )
+    assert replay.hits == 1
+    assert replayed_curve['liquidus_T_C'] == expected_internal_liquidus
+
+    domain = replay_sim.liquid_feo_domain_at(floor_C + 273.15)
+    assert domain.liquidus_T_C == floor_C
+    assert domain.below_liquidus is False
+    snapshot = replay_sim._make_snapshot()
+    assert snapshot.liquid_fraction_gate['redox']['liquidus_T_C'] == floor_C
+
+
 def _store_raw_replay_payload(
     store: PT0DeterminismStore,
     artifact: str,
@@ -8663,10 +8702,10 @@ def test_pt0_gate_curve_codec_misses_floor_rows_without_magemin_source(
         'curve': {
             'source': 'gate_liquid_fraction:fallback:magemin-shadow',
             'solidus_T_C': 1200.0,
-            'liquidus_T_C': 1200.0,
+            'liquidus_T_C': 1200.000001,
             'path': [
                 {'temperature_C': 1200.0, 'liquid_fraction': 0.0},
-                {'temperature_C': 1200.0, 'liquid_fraction': 1.0},
+                {'temperature_C': 1200.000001, 'liquid_fraction': 1.0},
             ],
             'is_liquidus_floor': True,
             'gate_provider_step_down': {
@@ -8709,10 +8748,10 @@ def test_pt0_gate_curve_codec_misses_floor_rows_without_magemin_source(
         'curve': {
             'source': 'gate_liquid_fraction:fallback:magemin-shadow',
             'solidus_T_C': 1200.0,
-            'liquidus_T_C': 1200.0,
+            'liquidus_T_C': 1200.000001,
             'path': [
                 {'temperature_C': 1200.0, 'liquid_fraction': 0.0},
-                {'temperature_C': 1200.0, 'liquid_fraction': 1.0},
+                {'temperature_C': 1200.000001, 'liquid_fraction': 1.0},
             ],
             'is_liquidus_floor': True,
             'gate_provider_step_down': {
