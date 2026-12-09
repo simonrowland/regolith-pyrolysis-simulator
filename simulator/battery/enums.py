@@ -1022,4 +1022,16 @@ EXTENSIVE_YIELD_QUANTITIES = frozenset(
         Quantity.WALL_DEPOSIT_MASS,
     }
 )
+# The pyrolysis-yield rail. Mass-loss fraction is the only member whose
+# predictor reads exposed area. The other four stay on the rail so an
+# unused apparatus fact is not treated as a missing input.
+PYROLYSIS_YIELD_QUANTITIES = frozenset(
+    {
+        Quantity.YIELD_FRACTION,
+        Quantity.O2_YIELD,
+        Quantity.MASS_LOSS_FRACTION,
+        Quantity.MASS_LOSS_FRACTION_VS_T,
+        Quantity.EVOLVED_GAS_YIELD,
+    }
+)
 CONDENSED_PHASES = frozenset({Phase.CR, Phase.L, Phase.GLASS, Phase.SUPERCOOLED_L})
