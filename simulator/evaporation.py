@@ -6,7 +6,7 @@ import copy
 import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from dataclasses import asdict, dataclass, is_dataclass
+from dataclasses import asdict, dataclass, is_dataclass, replace
 from numbers import Real
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -1617,6 +1617,7 @@ def _append_vapour_batch_unresolved_notice(
     *,
     species: str | None,
     reason: str,
+    detail: str | None = None,
 ) -> None:
     """Publish an unresolved species as unavailable on the flux overlay."""
     raw_hour = getattr(getattr(host, "melt", None), "hour", None)
@@ -1631,6 +1632,8 @@ def _append_vapour_batch_unresolved_notice(
         "hour": hour,
         "reason": str(reason),
     }
+    if detail:
+        notice['detail'] = str(detail)
     if any(
         isinstance(existing, Mapping)
         and existing.get("kind") == "vapour_batch_unresolved"
@@ -1670,15 +1673,38 @@ def _zero_channel_is_valid(
     hkl_upper_bound: bool | None = None,
     surface_oxygen_bound: bool | None = None,
     vapor_pressure_diagnostic: Mapping[str, Any] | None = None,
+    carrier_snapshots: Mapping[str, Any] | None = None,
 ) -> bool:
     # Preserve an explicit batch-owned physical zero. It needs no cap
     # re-proof; cap-derived zeroes carry a driving-force record and are
     # revalidated by the active-set resolver for each trial.
-    if _batch_owned_physical_zero(flux_overlay, species):
+    snapshot = (
+        carrier_snapshots.get(str(species))
+        if isinstance(carrier_snapshots, Mapping)
+        else None
+    )
+    if snapshot is not None:
+        snapshot_state = getattr(snapshot, 'channel_state', None)
+        if snapshot_state != 'zero_by_physics':
+            return False
+        if getattr(snapshot, 'cap_proof', None) is None:
+            return (
+                getattr(snapshot, 'pressure_Pa', None) == 0.0
+                and _batch_owned_physical_zero(flux_overlay, species)
+            )
+    elif _batch_owned_physical_zero(flux_overlay, species):
         return True
     forces = flux_overlay.get('net_driving_force_by_species', {})
-    if isinstance(forces, Mapping) and str(species) in forces:
-        proof = forces.get(str(species))
+    snapshot_proof = getattr(snapshot, 'cap_proof', None)
+    if (
+        isinstance(snapshot_proof, Mapping)
+        or (isinstance(forces, Mapping) and str(species) in forces)
+    ):
+        proof = (
+            snapshot_proof
+            if isinstance(snapshot_proof, Mapping)
+            else forces.get(str(species))
+        )
         if not isinstance(proof, Mapping) or not isinstance(
             headspace_partials_Pa, Mapping
         ):
@@ -1713,8 +1739,12 @@ def _zero_channel_is_valid(
         current_cap = current_capped_pressure_Pa
         if current_cap is None:
             pressure_maps = (
-                flux_overlay.get('selected_runtime_pa_by_species', {}),
-                flux_pressures or {},
+                ({str(species): getattr(snapshot, 'pressure_Pa', None)},)
+                if snapshot is not None
+                else (
+                    flux_overlay.get('selected_runtime_pa_by_species', {}),
+                    flux_pressures or {},
+                )
             )
             current_pressure = None
             for pressure_map in pressure_maps:
@@ -1731,19 +1761,22 @@ def _zero_channel_is_valid(
                 ):
                     current_pressure = float(candidate)
                     break
-            diagnostic = (
-                vapor_pressure_diagnostic
-                if isinstance(vapor_pressure_diagnostic, Mapping)
-                else getattr(host, '_last_vapor_pressure_diagnostic', {}) or {}
-            )
-            provenance = diagnostic.get(
-                'vapor_pressure_numerator_provenance', {}
-            ) or {}
-            species_provenance = (
-                provenance.get(str(species))
-                if isinstance(provenance, Mapping)
-                else None
-            )
+            if snapshot is not None:
+                species_provenance = getattr(snapshot, 'provenance', None)
+            else:
+                diagnostic = (
+                    vapor_pressure_diagnostic
+                    if isinstance(vapor_pressure_diagnostic, Mapping)
+                    else getattr(host, '_last_vapor_pressure_diagnostic', {}) or {}
+                )
+                provenance = diagnostic.get(
+                    'vapor_pressure_numerator_provenance', {}
+                ) or {}
+                species_provenance = (
+                    provenance.get(str(species))
+                    if isinstance(provenance, Mapping)
+                    else None
+                )
             if current_pressure is None or not isinstance(
                 species_provenance, Mapping
             ):
@@ -1841,6 +1874,7 @@ def _provider_resolved_flux_species(
     host: Any | None = None,
     flux_pressures: Mapping[str, float] | None = None,
     vapor_pressure_diagnostic: Mapping[str, Any] | None = None,
+    carrier_snapshots: Mapping[str, Any] | None = None,
 ) -> frozenset[str]:
     """Return ok-response rates and independent selector zero proofs."""
     supply = (
@@ -1855,6 +1889,15 @@ def _provider_resolved_flux_species(
         else set()
     )
     channel_states = (flux_overlay or {}).get('batch_channel_states', {})
+    if isinstance(carrier_snapshots, Mapping):
+        channel_states = {
+            **(dict(channel_states) if isinstance(channel_states, Mapping) else {}),
+            **{
+                str(species): getattr(snapshot, 'channel_state')
+                for species, snapshot in carrier_snapshots.items()
+                if getattr(snapshot, 'channel_state', None) is not None
+            },
+        }
     unavailable_species = {
         str(notice.get('species'))
         for notice in (flux_overlay or {}).get('notices', ()) or ()
@@ -1876,6 +1919,7 @@ def _provider_resolved_flux_species(
                 host=host,
                 flux_pressures=flux_pressures,
                 vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                carrier_snapshots=carrier_snapshots,
             )
         )
     return frozenset(resolved)
@@ -2241,6 +2285,19 @@ class _CapacityProviderTrialDecision:
     rates_for_capacity_solve: Mapping[str, float]
 
 
+@dataclass(frozen=True)
+class _VapourCarrierSnapshot:
+    """One carrier's pressure evidence from one provider evaluation."""
+
+    pressure_Pa: float | None
+    provenance: Mapping[str, Any] | None
+    channel_state: str
+    cap_proof: Mapping[str, Any] | None
+    source_reaction_fO2_bar: float | None
+    transport_pO2_bar: float | None
+    fresh_required: bool = False
+
+
 def _capacity_provider_trial_decision(
     host: Any,
     status: Any,
@@ -2255,6 +2312,7 @@ def _capacity_provider_trial_decision(
     available_o2_kg: float,
     headspace_partials_Pa: Mapping[str, float] | None = None,
     vapor_pressure_diagnostic: Mapping[str, Any] | None = None,
+    carrier_snapshots: Mapping[str, Any] | None = None,
     provider_warnings: Iterable[str] = (),
 ) -> _CapacityProviderTrialDecision:
     """Own post-dispatch availability, resolved evidence, bound, and refusal."""
@@ -2281,11 +2339,16 @@ def _capacity_provider_trial_decision(
         headspace_partials_Pa=headspace_partials_Pa,
         host=host,
         flux_pressures=(
-            overlay.get('selected_runtime_pa_by_species')
-            if isinstance(overlay, Mapping)
-            else None
+            None
+            if isinstance(carrier_snapshots, Mapping)
+            else (
+                overlay.get('selected_runtime_pa_by_species')
+                if isinstance(overlay, Mapping)
+                else None
+            )
         ),
         vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+        carrier_snapshots=carrier_snapshots,
     )
     unavailable = _record_unavailable_provider_flux_channels(
         host,
@@ -2331,6 +2394,7 @@ def _capacity_provider_trial_decision(
             capacity_solve=True,
             headspace_partials_Pa=headspace_partials_Pa,
             vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+            carrier_snapshots=carrier_snapshots,
         )
         refusal = outcome.refusal
         final_resolved = outcome.resolved_species
@@ -2888,8 +2952,13 @@ class EvaporationMixin:
         capacity_solve: bool = False,
         headspace_partials_Pa: Mapping[str, float] | None = None,
         vapor_pressure_diagnostic: Mapping[str, Any] | None = None,
+        carrier_snapshots: Mapping[str, Any] | None = None,
     ) -> _VapourBatchResolutionOutcome:
         """Own the shared resolved, physical-zero, and refusal decision."""
+        from engines.builtin.vapor_pressure import (
+            BUILTIN_VAPOR_BELOW_400K_LIMIT_K,
+        )
+
         error = dict(resolve_error or {})
         overlay = dict(flux_overlay or {})
         selector = dict(
@@ -2905,6 +2974,12 @@ class EvaporationMixin:
                 if isinstance(stored_partials, Mapping):
                     headspace_partials_Pa = stored_partials
         channel_states = dict(overlay.get('batch_channel_states', {}) or {})
+        if isinstance(carrier_snapshots, Mapping):
+            channel_states.update({
+                str(species): str(snapshot.channel_state)
+                for species, snapshot in carrier_snapshots.items()
+                if getattr(snapshot, 'channel_state', None) is not None
+            })
         refusal_codes = dict(
             overlay.get('batch_channel_refusal_codes', {}) or {}
         )
@@ -2925,6 +3000,7 @@ class EvaporationMixin:
                 host=self,
                 flux_pressures=pressures,
                 vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                carrier_snapshots=carrier_snapshots,
             )
         }
         invalid_zero_species = zero_species - resolved_zero_species
@@ -2964,6 +3040,7 @@ class EvaporationMixin:
                 host=self,
                 flux_pressures=pressures,
                 vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                carrier_snapshots=carrier_snapshots,
             )
         notices = [
             notice
@@ -3099,7 +3176,7 @@ class EvaporationMixin:
                 )
             if (
                 temperature_K is not None
-                and 0.0 < temperature_K < 400.0
+                and 0.0 < temperature_K < BUILTIN_VAPOR_BELOW_400K_LIMIT_K
                 and equilibrium_status == 'ok'
                 and equilibrium_zero_reason
                 == 'internal_analytical_below_400K'
@@ -3114,7 +3191,7 @@ class EvaporationMixin:
                 )
             if (
                 temperature_K is not None
-                and 0.0 < temperature_K < 400.0
+                and 0.0 < temperature_K < BUILTIN_VAPOR_BELOW_400K_LIMIT_K
                 and not notices
             ):
                 return _VapourBatchResolutionOutcome(
@@ -3392,17 +3469,18 @@ class EvaporationMixin:
             ):
                 continue
             detail = refused_species.get(species_id)
-            reason = detail or (
+            code = (
                 refusal_codes.get(species_id)
                 if isinstance(refusal_codes, Mapping)
                 else None
             ) or 'langmuir_surface_oxygen_balance_not_closed'
-            closure_unavailable[species_id] = str(reason)
+            closure_unavailable[species_id] = str(code)
             _append_vapour_batch_unresolved_notice(
                 self,
                 flux_overlay,
                 species=species_id,
-                reason=str(reason),
+                reason=str(code),
+                detail=(str(detail) if detail else None),
             )
         return closure_unavailable
 
@@ -3424,6 +3502,7 @@ class EvaporationMixin:
         equilibrium_zero_reason: Any = None,
         effective_pressure_zero_reason: str | None = None,
         capacity_solve: bool = False,
+        carrier_snapshots: Mapping[str, Any] | None = None,
     ) -> tuple[
         dict[str, float],
         dict[str, str],
@@ -3460,6 +3539,7 @@ class EvaporationMixin:
             vapor_pressure_diagnostic=vapor_pressure_diagnostic,
             surface=surface,
             reproof_cap_zero=True,
+            carrier_snapshots=carrier_snapshots,
         )
         # Keep terminal cap-proof validation on the same closed operands.
         # This metadata is not the flux request or the returned price map.
@@ -3522,6 +3602,7 @@ class EvaporationMixin:
             capacity_solve=capacity_solve,
             headspace_partials_Pa=overhead_partials_Pa,
             vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+            carrier_snapshots=carrier_snapshots,
         )
         return pressures, dict(closure_failures), outcome, provider_controls
 
@@ -3616,6 +3697,7 @@ class EvaporationMixin:
         )
         self._last_vapour_batch_terminal_outcome = None
         self._last_vapour_batch_selector_overlay = None
+        self._last_vapour_carrier_snapshots = {}
         if interpolated_provenance is None:
             interpolated_provenance = _is_interpolated_vapour_equilibrium(
                 equilibrium,
@@ -3850,6 +3932,63 @@ class EvaporationMixin:
                 if state == 'zero_by_physics'
             )
         vapor_pressures = dict(vapor_pressures)
+        initial_states = flux_overlay_report.get('batch_channel_states', {})
+        initial_forces = flux_overlay_report.get(
+            'net_driving_force_by_species', {}
+        )
+        initial_provenance = vapor_pressure_diagnostic.get(
+            'vapor_pressure_numerator_provenance', {}
+        )
+        initial_source_fO2 = vapor_pressure_diagnostic.get(
+            'source_reaction_fO2_bar'
+        )
+        initial_transport_pO2 = vapor_pressure_diagnostic.get('pO2_bar')
+        snapshots: dict[str, _VapourCarrierSnapshot] = {}
+        snapshot_species = set(str(s) for s in requested_species_ids)
+        if not snapshot_species:
+            snapshot_species.update(str(s) for s in solver_species)
+        for raw_species in sorted(snapshot_species):
+            species = str(raw_species)
+            raw_pressure = vapor_pressures.get(species)
+            try:
+                pressure = float(raw_pressure)
+            except (TypeError, ValueError, OverflowError):
+                pressure = None
+            if pressure is not None and (
+                not math.isfinite(pressure) or pressure < 0.0
+            ):
+                pressure = None
+            provenance = (
+                initial_provenance.get(species)
+                if isinstance(initial_provenance, Mapping)
+                else None
+            )
+            proof = (
+                initial_forces.get(species)
+                if isinstance(initial_forces, Mapping)
+                else None
+            )
+            state = (
+                str(initial_states.get(species, 'eligible'))
+                if isinstance(initial_states, Mapping)
+                else 'eligible'
+            )
+            if (
+                state == 'zero_by_physics'
+                and not isinstance(proof, Mapping)
+                and _batch_owned_physical_zero(flux_overlay_report, species)
+            ):
+                pressure = 0.0
+            snapshots[species] = _VapourCarrierSnapshot(
+                pressure_Pa=pressure,
+                provenance=(copy.deepcopy(provenance) if isinstance(provenance, Mapping) else None),
+                channel_state=state,
+                cap_proof=(copy.deepcopy(proof) if isinstance(proof, Mapping) else None),
+                source_reaction_fO2_bar=initial_source_fO2,
+                transport_pO2_bar=initial_transport_pO2,
+                fresh_required=state == 'zero_by_physics',
+            )
+        self._last_vapour_carrier_snapshots = snapshots
         unavailable_by_species = (
             EvaporationMixin._classify_hour_vapour_availability(
                 self,
@@ -3858,8 +3997,30 @@ class EvaporationMixin:
                 flux_overlay_report,
                 unresolved_notice_reasons,
                 requested_species_ids=requested_species_ids,
+                carrier_snapshots=snapshots,
             )
         )
+        classified_states = flux_overlay_report.get('batch_channel_states', {})
+        classified_forces = flux_overlay_report.get(
+            'net_driving_force_by_species', {}
+        )
+        for species, snapshot in tuple(snapshots.items()):
+            state = (
+                str(classified_states.get(species, snapshot.channel_state))
+                if isinstance(classified_states, Mapping)
+                else snapshot.channel_state
+            )
+            proof = (
+                classified_forces.get(species)
+                if isinstance(classified_forces, Mapping)
+                else None
+            )
+            snapshots[species] = replace(
+                snapshot,
+                channel_state=state,
+                cap_proof=(copy.deepcopy(proof) if isinstance(proof, Mapping) else None),
+                fresh_required=(snapshot.fresh_required or state == 'zero_by_physics'),
+            )
         solver_species.difference_update(unavailable_by_species)
         solver_species.intersection_update(vapor_pressures)
         flux_overlay_report['n_flux_pressures'] = len(vapor_pressures)
@@ -3868,10 +4029,6 @@ class EvaporationMixin:
             for species in flux_overlay_report.get(
                 'catalog_continuation_flux_species', ()
             ) or ()
-        )
-        batch_admitted_pressures = dict(vapor_pressures)
-        batch_admitted_provenance = vapor_pressure_diagnostic.get(
-            'vapor_pressure_numerator_provenance', {}
         )
         # Preserve input-side membership and notices before the first
         # surface closure. Each capacity trial re-evaluates cap proofs
@@ -3883,29 +4040,11 @@ class EvaporationMixin:
             del self._last_langmuir_surface_oxygen
         self._langmuir_flux_closure_context = None
 
-        source_reaction_fO2_bar = vapor_pressure_diagnostic.get(
-            "source_reaction_fO2_bar"
-        )
-        try:
-            eval_pO2_bar = float(source_reaction_fO2_bar)
-        except (TypeError, ValueError):
-            eval_pO2_bar = None
-        else:
-            if not math.isfinite(eval_pO2_bar) or eval_pO2_bar <= 0.0:
-                eval_pO2_bar = None
         # Namespace fakes bind this resolver without the mixin helpers.
         # A missing reader is not a measurement: capacity stays unknown
         # (not ``C_m ~ 0``) and there is no headspace partial.
         capacity_reader = getattr(
             self, "_langmuir_melt_redox_capacity_mol_per_ln_fO2", None
-        )
-        capacity = (
-            capacity_reader(
-                temperature_K=temperature_K,
-                eval_pO2_bar=eval_pO2_bar,
-            )
-            if callable(capacity_reader)
-            else None
         )
         if overhead_partials_Pa is None:
             # Call the mixin directly. A namespace host binds the
@@ -3929,13 +4068,7 @@ class EvaporationMixin:
                     continue
                 if math.isfinite(number):
                     partials[str(species)] = number
-        provenance = (
-            vapor_pressure_diagnostic.get(
-                "vapor_pressure_numerator_provenance"
-            )
-            or {}
-        )
-        transport_pO2_bar = vapor_pressure_diagnostic.get("pO2_bar")
+        initial_transport_pO2_bar = vapor_pressure_diagnostic.get('pO2_bar')
         # One film. The publisher reads these two fields. It does not
         # rebuild the vector from the vapor-map keys.
         partials, film_pressure = EvaporationMixin._langmuir_film(
@@ -4035,6 +4168,14 @@ class EvaporationMixin:
                     hinted_states[species_id] = 'eligible'
                     hinted_forces.pop(species_id, None)
                     hinted_refusals.pop(species_id, None)
+                    previous_snapshot = snapshots.get(species_id)
+                    if previous_snapshot is not None:
+                        snapshots[species_id] = replace(
+                            previous_snapshot,
+                            channel_state='eligible',
+                            cap_proof=None,
+                            fresh_required=True,
+                        )
             flux_overlay_report['batch_channel_states'] = hinted_states
             flux_overlay_report['net_driving_force_by_species'] = hinted_forces
             flux_overlay_report['batch_channel_refusal_codes'] = hinted_refusals
@@ -4043,11 +4184,49 @@ class EvaporationMixin:
             str(species)
             for species in proof_hint_species
         )
+        for species in proof_hint_species:
+            snapshot = snapshots.get(species)
+            if snapshot is not None:
+                snapshots[species] = replace(
+                    snapshot,
+                    channel_state='eligible',
+                    cap_proof=None,
+                    fresh_required=True,
+                )
         closed_pressures: dict[str, float] = {}
         langmuir_surface = None
         failed_root_diagnostic = None
         initial_closure_outcome = None
         max_closure_passes = max(1, len(requested_candidates) + 1)
+
+        def snapshot_operand(attribute: str) -> float | None:
+            operands: set[float | None] = set()
+            for species in active_species:
+                snapshot = snapshots.get(species)
+                value = getattr(snapshot, attribute, None)
+                if value is None:
+                    operands.add(None)
+                    continue
+                try:
+                    number = float(value)
+                except (TypeError, ValueError, OverflowError):
+                    operands.add(None)
+                    continue
+                operands.add(number if math.isfinite(number) and number > 0.0 else None)
+            if len(operands) > 1:
+                raise EvaporationFluxRefusal(
+                    'vapour_batch_inconsistent_carrier_evaluations',
+                    {
+                        'reason': 'joint closure received carrier snapshots with different shared fugacity operands',
+                        'operand': attribute,
+                        'carriers': {
+                            species: getattr(snapshots.get(species), attribute, None)
+                            for species in sorted(active_species)
+                        },
+                    },
+                )
+            return next(iter(operands), None)
+
         converged = False
         for _pass in range(max_closure_passes):
             if not active_species:
@@ -4109,7 +4288,7 @@ class EvaporationMixin:
             provider_result = None
             fresh_diagnostic: Mapping[str, Any] = {}
             fresh_pressures: Mapping[str, Any] = {}
-            iteration_transport_pO2 = transport_pO2_bar
+            iteration_transport_pO2 = initial_transport_pO2_bar
             if callable(dispatch_current):
                 try:
                     provider_result, iteration_transport_pO2 = dispatch_current(
@@ -4133,12 +4312,19 @@ class EvaporationMixin:
                         pressure_value if isinstance(pressure_value, Mapping) else {}
                     )
 
-            updated_publication: dict[str, float] = {}
+            iteration_snapshots: dict[str, _VapourCarrierSnapshot] = {}
             missing_provider_species: dict[str, str] = {}
             fresh_provider_outcomes = fresh_diagnostic.get(
                 'provider_outcomes_by_species', {}
             )
+            fresh_provenance = fresh_diagnostic.get(
+                'vapor_pressure_numerator_provenance', {}
+            )
+            fresh_source_fO2 = fresh_diagnostic.get(
+                'source_reaction_fO2_bar'
+            )
             for species in sorted(active_species):
+                previous_snapshot = snapshots.get(species)
                 pressure = fresh_pressures.get(species)
                 if (
                     isinstance(pressure, Real)
@@ -4146,20 +4332,45 @@ class EvaporationMixin:
                     and math.isfinite(float(pressure))
                     and float(pressure) > 0.0
                 ):
-                    updated_publication[species] = float(pressure)
+                    species_provenance = (
+                        fresh_provenance.get(species)
+                        if isinstance(fresh_provenance, Mapping)
+                        else None
+                    )
+                    iteration_snapshots[species] = _VapourCarrierSnapshot(
+                        pressure_Pa=float(pressure),
+                        provenance=(
+                            copy.deepcopy(species_provenance)
+                            if isinstance(species_provenance, Mapping)
+                            else None
+                        ),
+                        channel_state='eligible',
+                        cap_proof=None,
+                        source_reaction_fO2_bar=fresh_source_fO2,
+                        transport_pO2_bar=iteration_transport_pO2,
+                    )
                     continue
-                batch_pressure = batch_admitted_pressures.get(species)
                 if (
                     species in catalog_continuation_species
-                    and isinstance(batch_pressure, Real)
-                    and not isinstance(batch_pressure, bool)
-                    and math.isfinite(float(batch_pressure))
-                    and float(batch_pressure) > 0.0
+                    and previous_snapshot is not None
+                    and not previous_snapshot.fresh_required
+                    and isinstance(previous_snapshot.pressure_Pa, Real)
+                    and previous_snapshot.pressure_Pa > 0.0
                 ):
-                    # The batch already admitted this flagged catalog value
-                    # under predict-and-flag. A fresh provider omission cannot
-                    # turn that resolved value into a species refusal.
-                    updated_publication[species] = float(batch_pressure)
+                    # Retain the complete admitted evaluation. In particular,
+                    # its provenance and fugacity operands travel with its price.
+                    iteration_snapshots[species] = previous_snapshot
+                    continue
+                if (
+                    provider_result is None
+                    and previous_snapshot is not None
+                    and not previous_snapshot.fresh_required
+                    and isinstance(previous_snapshot.pressure_Pa, Real)
+                    and previous_snapshot.pressure_Pa > 0.0
+                ):
+                    # An unavailable dispatcher invalidates only carriers that
+                    # needed the re-dispatch; resolved peers keep their snapshot.
+                    iteration_snapshots[species] = previous_snapshot
                     continue
                 outcome = (
                     fresh_provider_outcomes.get(species)
@@ -4174,6 +4385,27 @@ class EvaporationMixin:
                 if provider_result is None:
                     reason = 'vapor_pressure_provider_unavailable'
                 missing_provider_species[species] = reason
+                iteration_snapshots[species] = _VapourCarrierSnapshot(
+                    pressure_Pa=None,
+                    provenance=(
+                        previous_snapshot.provenance
+                        if previous_snapshot is not None
+                        else None
+                    ),
+                    channel_state='refusal',
+                    cap_proof=None,
+                    source_reaction_fO2_bar=(
+                        previous_snapshot.source_reaction_fO2_bar
+                        if previous_snapshot is not None
+                        else None
+                    ),
+                    transport_pO2_bar=(
+                        previous_snapshot.transport_pO2_bar
+                        if previous_snapshot is not None
+                        else None
+                    ),
+                    fresh_required=True,
+                )
             if missing_provider_species:
                 states_now = flux_overlay_report.get(
                     'batch_channel_states', {}
@@ -4206,54 +4438,38 @@ class EvaporationMixin:
                         species=species,
                         reason=reason,
                     )
+                for species, snapshot in iteration_snapshots.items():
+                    snapshots[species] = snapshot
                 active_species.difference_update(missing_provider_species)
                 continue
 
-            iteration_publication = updated_publication
-            merged_diagnostic = dict(vapor_pressure_diagnostic)
-            merged_diagnostic.update(dict(fresh_diagnostic))
-            merged_diagnostic['vapor_pressures_Pa'] = dict(
-                iteration_publication
+            for species, snapshot in iteration_snapshots.items():
+                snapshots[species] = snapshot
+            iteration_publication = {
+                species: float(snapshots[species].pressure_Pa)
+                for species in active_species
+                if isinstance(snapshots.get(species), _VapourCarrierSnapshot)
+                and isinstance(snapshots[species].pressure_Pa, Real)
+                and snapshots[species].pressure_Pa > 0.0
+            }
+            iteration_provenance = {
+                species: copy.deepcopy(snapshots[species].provenance)
+                for species in active_species
+                if isinstance(snapshots.get(species), _VapourCarrierSnapshot)
+                and isinstance(snapshots[species].provenance, Mapping)
+            }
+            source_reaction_fO2_bar = snapshot_operand(
+                'source_reaction_fO2_bar'
             )
-            for key in (
-                'pO2_bar',
-                'source_reaction_fO2_bar',
-                'source_reaction_activity_pressure_bar',
-                'source_reaction_redox_model_id',
-                'source_reaction_composition_wt_pct',
-                'source_reaction_activities',
-            ):
-                merged_diagnostic[key] = fresh_diagnostic.get(key)
-            prior_provenance = batch_admitted_provenance
-            fresh_provenance = fresh_diagnostic.get(
-                'vapor_pressure_numerator_provenance', {}
-            )
-            merged_provenance = (
-                dict(prior_provenance)
-                if isinstance(prior_provenance, Mapping)
-                else {}
-            )
-            for species in active_species:
-                if (
-                    species not in catalog_continuation_species
-                    or (
-                        isinstance(fresh_provenance, Mapping)
-                        and isinstance(fresh_provenance.get(species), Mapping)
-                    )
-                ):
-                    merged_provenance.pop(species, None)
-            if isinstance(fresh_provenance, Mapping):
-                merged_provenance.update({
-                    str(species): value
-                    for species, value in fresh_provenance.items()
-                    if species in active_species and isinstance(value, Mapping)
-                })
-            merged_diagnostic['vapor_pressure_numerator_provenance'] = (
-                merged_provenance
-            )
-            iteration_diagnostic = merged_diagnostic
-            iteration_provenance = merged_provenance
-            transport_pO2_bar = iteration_transport_pO2
+            transport_pO2_bar = snapshot_operand('transport_pO2_bar')
+            iteration_diagnostic = dict(fresh_diagnostic)
+            iteration_diagnostic.update({
+                'vapor_pressures_Pa': dict(iteration_publication),
+                'vapor_pressure_numerator_provenance': iteration_provenance,
+                'source_reaction_fO2_bar': source_reaction_fO2_bar,
+                'pO2_bar': transport_pO2_bar,
+            })
+            eval_pO2_bar = source_reaction_fO2_bar
             capacity = (
                 capacity_reader(
                     temperature_K=temperature_K,
@@ -4278,7 +4494,7 @@ class EvaporationMixin:
                 'temperature_K': float(temperature_K),
                 'provenance_by_species': iteration_provenance,
                 'source_reaction_fO2_bar': source_reaction_fO2_bar,
-                'transport_pO2_bar': iteration_transport_pO2,
+                'transport_pO2_bar': transport_pO2_bar,
                 'melt_redox_capacity_mol_per_ln_fO2': capacity,
                 'film_partials_Pa': partials,
                 'film_pressure_Pa': film_pressure,
@@ -4291,7 +4507,7 @@ class EvaporationMixin:
                 overhead_partials_Pa=partials,
                 provenance_by_species=iteration_provenance,
                 source_reaction_fO2_bar=source_reaction_fO2_bar,
-                transport_pO2_bar=iteration_transport_pO2,
+                transport_pO2_bar=transport_pO2_bar,
                 melt_redox_capacity_mol_per_ln_fO2=capacity,
                 overhead_pressure_Pa=film_pressure,
             )
@@ -4332,7 +4548,44 @@ class EvaporationMixin:
                 effective_pressure_zero_reason=(
                     effective_pressure_source.physical_zero_reason
                 ),
+                carrier_snapshots=snapshots,
             )
+            forces_after_closure = flux_overlay_report.get(
+                'net_driving_force_by_species', {}
+            )
+            states_after_closure = flux_overlay_report.get(
+                'batch_channel_states', {}
+            )
+            for species in active_species:
+                snapshot = snapshots.get(species)
+                if snapshot is None:
+                    continue
+                state = (
+                    str(states_after_closure.get(species, 'eligible'))
+                    if isinstance(states_after_closure, Mapping)
+                    else 'eligible'
+                )
+                proof = (
+                    forces_after_closure.get(species)
+                    if isinstance(forces_after_closure, Mapping)
+                    else None
+                )
+                closed_pressure = (
+                    closed_pressures.get(species)
+                    if state in {'eligible', 'zero_by_physics'}
+                    else None
+                )
+                snapshots[species] = replace(
+                    snapshot,
+                    pressure_Pa=closed_pressure,
+                    channel_state=state,
+                    cap_proof=(
+                        copy.deepcopy(proof)
+                        if isinstance(proof, Mapping)
+                        else None
+                    ),
+                    fresh_required=False,
+                )
             channel_states = flux_overlay_report.get(
                 'batch_channel_states', {}
             )
@@ -4357,14 +4610,7 @@ class EvaporationMixin:
                     flux_overlay_report,
                     unresolved_notice_reasons,
                     observed_unavailable_by_species=closure_failures,
-                )
-                EvaporationMixin._classify_hour_vapour_availability(
-                    self,
-                    equilibrium,
-                    vapor_pressures,
-                    selector_flux_overlay,
-                    unresolved_notice_reasons,
-                    observed_unavailable_by_species=closure_failures,
+                    carrier_snapshots=snapshots,
                 )
             availability_after_proof = _current_vapour_batch_hour_availability(
                 self
@@ -4380,7 +4626,9 @@ class EvaporationMixin:
             active_after_proof = {
                 species
                 for species in requested_candidates
-                if isinstance(channel_states, Mapping)
+                if isinstance(snapshots.get(species), _VapourCarrierSnapshot)
+                and snapshots[species].channel_state == 'eligible'
+                and isinstance(channel_states, Mapping)
                 and channel_states.get(species) == 'eligible'
                 and species not in unavailable_after_proof
                 and species not in closure_failures
@@ -4411,6 +4659,7 @@ class EvaporationMixin:
                         capacity_solve=capacity_solve,
                         headspace_partials_Pa=partials,
                         vapor_pressure_diagnostic=iteration_diagnostic,
+                        carrier_snapshots=snapshots,
                     )
                 )
                 converged = True
@@ -4463,6 +4712,7 @@ class EvaporationMixin:
                     capacity_solve=capacity_solve,
                     headspace_partials_Pa=partials,
                     vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                    carrier_snapshots=snapshots,
                 )
             )
         if langmuir_surface is not None and langmuir_surface.applied:
@@ -4475,6 +4725,7 @@ class EvaporationMixin:
         self._last_vapour_batch_selector_overlay = copy.deepcopy(
             selector_flux_overlay
         )
+        self._last_vapour_carrier_snapshots = snapshots
         self._last_vapour_batch_terminal_outcome = initial_closure_outcome
         return (
             vapor_pressures,
@@ -4494,6 +4745,7 @@ class EvaporationMixin:
         *,
         requested_species_ids: Iterable[str] | None = None,
         observed_unavailable_by_species: Mapping[str, str] | None = None,
+        carrier_snapshots: Mapping[str, Any] | None = None,
     ) -> dict[str, str]:
         """Freeze input-side unavailable species once for this simulation hour.
 
@@ -4517,6 +4769,11 @@ class EvaporationMixin:
             if isinstance(raw_refusal_codes, Mapping)
             else {}
         )
+        if isinstance(carrier_snapshots, Mapping):
+            for species, snapshot in carrier_snapshots.items():
+                state = getattr(snapshot, 'channel_state', None)
+                if state is not None:
+                    channel_states[str(species)] = str(state)
         if (
             isinstance(cached, Mapping)
             and isinstance(cached.get('unavailable_by_species'), Mapping)
@@ -4726,14 +4983,6 @@ class EvaporationMixin:
                         str(notice.get('reason') or 'unavailable'),
                     )
 
-            pressure_diagnostic = getattr(
-                self, '_last_vapor_pressure_diagnostic', {}
-            )
-            pressure_diagnostic = (
-                pressure_diagnostic
-                if isinstance(pressure_diagnostic, Mapping)
-                else {}
-            )
         for species, reason in (observed_unavailable_by_species or {}).items():
             unavailable.setdefault(str(species), str(reason))
         restored_typed_refusal = False
@@ -4919,6 +5168,9 @@ class EvaporationMixin:
             flux_overlay,
             {},
             observed_unavailable_by_species=fresh,
+            carrier_snapshots=getattr(
+                self, '_last_vapour_carrier_snapshots', None
+            ),
         )
         return fresh
 
@@ -5357,26 +5609,33 @@ class EvaporationMixin:
         closure_context = getattr(
             self, '_langmuir_flux_closure_context', None
         )
-        if isinstance(overhead_partials_override_Pa, Mapping):
+        closure_partials = (
+            closure_context.get('film_partials_Pa')
+            if isinstance(closure_context, Mapping)
+            else None
+        )
+        if isinstance(closure_partials, Mapping):
+            current_headspace_partials = dict(closure_partials)
+        elif isinstance(overhead_partials_override_Pa, Mapping):
             current_headspace_partials = dict(
                 overhead_partials_override_Pa
             )
         else:
             current_headspace_partials = (
-                closure_context.get('film_partials_Pa')
-                if isinstance(closure_context, Mapping)
-                else None
-            )
-            if not isinstance(current_headspace_partials, Mapping):
-                current_headspace_partials = (
-                    EvaporationMixin._langmuir_headspace_partials_Pa(
-                        self, vapor_pressures
-                    )
+                EvaporationMixin._langmuir_headspace_partials_Pa(
+                    self, vapor_pressures
                 )
+            )
+        snapshots = getattr(self, '_last_vapour_carrier_snapshots', None)
+        zero_species = (
+            snapshots.keys()
+            if isinstance(snapshots, Mapping)
+            else vapor_pressures
+        )
         current_headspace_partials, _ = EvaporationMixin._langmuir_film(
             self,
             current_headspace_partials,
-            zero_species=vapor_pressures,
+            zero_species=zero_species,
         )
         selector_flux_overlay = _take_vapour_batch_selector_overlay(
             self, flux_overlay_report
@@ -5432,6 +5691,9 @@ class EvaporationMixin:
                 surface_closure_failures=surface_closure_failures,
                 headspace_partials_Pa=current_headspace_partials,
                 vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                carrier_snapshots=getattr(
+                    self, '_last_vapour_carrier_snapshots', None
+                ),
             )
         capacity_bound = None
         if (
@@ -5648,9 +5910,18 @@ class EvaporationMixin:
             )
             self._last_evaporation_flux_diagnostic = {
                 **dict(outcome.evidence),
+                'batch_channel_states': dict(
+                    flux_overlay_report.get('batch_channel_states', {}) or {}
+                ),
+                'net_driving_force_by_species': dict(
+                    flux_overlay_report.get(
+                        'net_driving_force_by_species', {}
+                    ) or {}
+                ),
                 'reason': 'vapour_batch_all_channels_non_debiting',
                 'evaporation_flux_kg_hr': {},
                 'vapour_batch': batch_report,
+                'vapour_batch_flux_overlay': flux_overlay_report,
             }
             return flux
         partial_melt_diagnostic_builder = getattr(
@@ -5683,7 +5954,7 @@ class EvaporationMixin:
             EvaporationMixin._evaporation_publisher_film(
                 self,
                 vapor_pressures,
-                overhead_partials_override_Pa,
+                current_headspace_partials,
             )
         )
 
@@ -5786,6 +6057,9 @@ class EvaporationMixin:
             host=self,
             flux_pressures=vapor_pressures,
             vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+            carrier_snapshots=getattr(
+                self, '_last_vapour_carrier_snapshots', None
+            ),
         )
         _record_unavailable_provider_flux_channels(
             self,
@@ -5826,6 +6100,9 @@ class EvaporationMixin:
             surface_closure_failures=surface_closure_failures,
             headspace_partials_Pa=current_headspace_partials,
             vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+            carrier_snapshots=getattr(
+                self, '_last_vapour_carrier_snapshots', None
+            ),
         )
         if final_provider_outcome.refusal is not None:
             refusal_diagnostic = {
@@ -9226,6 +9503,9 @@ class EvaporationMixin:
             surface_oxygen_bound=surface_oxygen_bound,
             vapor_pressure_diagnostic=vapor_pressure_diagnostic,
             surface=getattr(self, '_last_langmuir_surface_oxygen', None),
+            carrier_snapshots=getattr(
+                self, '_last_vapour_carrier_snapshots', None
+            ),
         )
         return _EvaporationFluxControlResult(
             controls=controls,
@@ -9246,6 +9526,7 @@ class EvaporationMixin:
         vapor_pressure_diagnostic: Mapping[str, Any] | None = None,
         surface: Any = None,
         reproof_cap_zero: bool = False,
+        carrier_snapshots: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Build flux controls; only the active-set resolver may prove caps."""
         from simulator.langmuir_surface_oxygen import (
@@ -9269,9 +9550,37 @@ class EvaporationMixin:
                 if isinstance(raw_refusal_codes, Mapping)
                 else {}
             )
+            snapshots = (
+                carrier_snapshots
+                if isinstance(carrier_snapshots, dict)
+                else None
+            )
+            if snapshots is not None:
+                for species_id, snapshot in snapshots.items():
+                    state = getattr(snapshot, 'channel_state', None)
+                    if state is not None:
+                        states[str(species_id)] = str(state)
             selected_raw = overlay.get('selected_runtime_pa_by_species', {})
             selected = (
-                dict(selected_raw) if isinstance(selected_raw, Mapping) else {}
+                {
+                    str(species_id): float(
+                        getattr(snapshot, 'pressure_Pa')
+                    )
+                    for species_id, snapshot in snapshots.items()
+                    if isinstance(
+                        getattr(snapshot, 'pressure_Pa', None), Real
+                    )
+                    and not isinstance(
+                        getattr(snapshot, 'pressure_Pa', None), bool
+                    )
+                    and math.isfinite(
+                        float(getattr(snapshot, 'pressure_Pa'))
+                    )
+                }
+                if snapshots is not None
+                else dict(selected_raw)
+                if isinstance(selected_raw, Mapping)
+                else {}
             )
             prior_driving_forces_raw = overlay.get(
                 'net_driving_force_by_species', {}
@@ -9281,6 +9590,12 @@ class EvaporationMixin:
                 if isinstance(prior_driving_forces_raw, Mapping)
                 else {}
             )
+            if snapshots is not None:
+                prior_driving_forces = {
+                    str(species_id): copy.deepcopy(snapshot.cap_proof)
+                    for species_id, snapshot in snapshots.items()
+                    if isinstance(snapshot.cap_proof, Mapping)
+                }
             # Cap proof and terminal validation consume this same closed map.
             # Provider prices stay in diagnostics and never enter the request.
             selected.update(request_pressures)
@@ -9290,9 +9605,17 @@ class EvaporationMixin:
                 if isinstance(vapor_pressure_diagnostic, Mapping)
                 else getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
             )
-            provenance = diagnostic.get(
-                'vapor_pressure_numerator_provenance', {}
-            ) or {}
+            provenance = (
+                {
+                    str(species_id): snapshot.provenance
+                    for species_id, snapshot in snapshots.items()
+                    if isinstance(snapshot.provenance, Mapping)
+                }
+                if snapshots is not None
+                else diagnostic.get(
+                    'vapor_pressure_numerator_provenance', {}
+                ) or {}
+            )
             surface = (
                 surface
                 if surface is not None
@@ -9409,11 +9732,21 @@ class EvaporationMixin:
                         ),
                         surface_oxygen_bound=surface_oxygen_bound,
                         vapor_pressure_diagnostic=diagnostic,
+                        carrier_snapshots=snapshots,
                     ):
                         driving_forces[species_id] = dict(proof)
                         continue
                     states[species_id] = 'eligible'
                     refusal_codes.pop(species_id, None)
+                    if snapshots is not None:
+                        snapshot = snapshots.get(species_id)
+                        if snapshot is not None:
+                            snapshots[species_id] = replace(
+                                snapshot,
+                                channel_state='eligible',
+                                cap_proof=None,
+                                fresh_required=True,
+                            )
                     notices = overlay.get('notices')
                     if isinstance(notices, list):
                         overlay['notices'] = [
@@ -9498,6 +9831,16 @@ class EvaporationMixin:
                     # +1000 Pa, gas-on gives -500 Pa, and HKL gives +1000 Pa
                     # under either gas flag.
                     if drive <= 0.0:
+                        if snapshots is not None:
+                            snapshot = snapshots.get(species_id)
+                            if snapshot is not None:
+                                snapshots[species_id] = replace(
+                                    snapshot,
+                                    pressure_Pa=float(pressure),
+                                    channel_state='zero_by_physics',
+                                    cap_proof=force,
+                                    fresh_required=False,
+                                )
                         proof_overlay = dict(overlay)
                         proof_overlay['net_driving_force_by_species'] = {
                             species_id: force,
@@ -9518,6 +9861,7 @@ class EvaporationMixin:
                             ),
                             surface_oxygen_bound=surface_oxygen_bound,
                             vapor_pressure_diagnostic=diagnostic,
+                            carrier_snapshots=snapshots,
                         ):
                             driving_forces[species_id] = force
                             states[species_id] = 'zero_by_physics'
@@ -9536,6 +9880,16 @@ class EvaporationMixin:
                                 ]
                         else:
                             states[species_id] = 'eligible'
+                            if snapshots is not None:
+                                snapshot = snapshots.get(species_id)
+                                if snapshot is not None:
+                                    snapshots[species_id] = replace(
+                                        snapshot,
+                                        pressure_Pa=float(pressure),
+                                        channel_state='eligible',
+                                        cap_proof=None,
+                                        fresh_required=True,
+                                    )
                     elif (
                         failed_surface_root
                         and isinstance(refused_species, Mapping)
@@ -9545,6 +9899,16 @@ class EvaporationMixin:
                         == LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED
                     ):
                         driving_forces[species_id] = force
+                    if drive > 0.0 and snapshots is not None:
+                        snapshot = snapshots.get(species_id)
+                        if snapshot is not None:
+                            snapshots[species_id] = replace(
+                                snapshot,
+                                pressure_Pa=float(pressure),
+                                channel_state='eligible',
+                                cap_proof=None,
+                                fresh_required=False,
+                            )
             overlay['net_driving_force_by_species'] = driving_forces
             overlay['batch_channel_states'] = states
             overlay['batch_channel_refusal_codes'] = refusal_codes

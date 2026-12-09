@@ -32,6 +32,7 @@ DISCLOSURE_CARRYING = frozenset({
     "store:simulator/core.py:_freeze_gate_liquid_fraction_cache",
     "store:simulator/core.py:_freeze_gate_held_curve_record",
     "store:simulator/core.py:_freeze_gate_liquid_fraction_curve_memo",
+    "store:simulator/core.py:held_curve",
     "store:simulator/evaporation.py:_freeze_gate_liquid_fraction_cache",
     "store:simulator/evaporation.py:_freeze_gate_held_curve_record",
     "attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache",
@@ -218,6 +219,32 @@ def scan_cache_sites(root: Path | None = None) -> dict[str, dict[str, Any]]:
                     )
     return found
 
+
+def _source_literal_line(path: str, literal: str) -> int:
+    source = (_repo_root() / path).read_text(encoding="utf-8")
+    matches = [
+        node.lineno
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Constant) and node.value == literal
+    ]
+    if not matches:
+        raise RuntimeError(f"cache inventory source literal is missing: {literal}")
+    return min(matches)
+
+
+def _source_assignment_line(path: str, name: str) -> int:
+    source = (_repo_root() / path).read_text(encoding="utf-8")
+    matches = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+            continue
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        if any(isinstance(target, ast.Name) and target.id == name for target in targets):
+            matches.append(node.lineno)
+    if not matches:
+        raise RuntimeError(f"cache inventory assignment is missing: {name}")
+    return min(matches)
+
 CACHE_SITES: dict[str, dict[str, Any]] = {
     'lru:simulator/engine_cache.py:_string_bytes': {
         "path": 'simulator/engine_cache.py',
@@ -277,7 +304,9 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 7150,
+        "line": _source_literal_line(
+            'simulator/evaporation.py', '_freeze_gate_shared_curve_cache'
+        ),
         "kind": 'attr',
         "name": '_freeze_gate_shared_curve_cache',
         "carries_disclosure": True,
@@ -914,6 +943,14 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "name": '_freeze_gate_liquid_fraction_cache',
         "carries_disclosure": True,
         "how": 'Core liquidus local slot. _melt_redox_liquidus_gate_record reads it through accept_stored_memo.',
+    },
+    'store:simulator/core.py:held_curve': {
+        "path": 'simulator/core.py',
+        "line": _source_assignment_line('simulator/core.py', 'held_curve'),
+        "kind": 'store',
+        "name": 'held_curve',
+        "carries_disclosure": True,
+        "how": 'Transient copy of the validated held gate curve; it preserves the curve’s law disclosures while removing only the refused provider marker for the Fe liquid predicate.',
     },
     'store:simulator/core.py:_freeze_gate_liquid_fraction_curve_memo': {
         "path": 'simulator/core.py',

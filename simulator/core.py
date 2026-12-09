@@ -53,6 +53,7 @@ from collections import deque
 from dataclasses import asdict, dataclass, field, is_dataclass
 import logging
 import math
+from numbers import Real
 from pathlib import Path
 from types import MappingProxyType
 from typing import (
@@ -3432,10 +3433,25 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # Its ledger debit, not C_m * Δln(fO2), owns the absorbed atoms.
             # At zero Fe uptake all the credited O2 leaves to overhead; no second
             # source or parallel redox inventory is introduced.
+            temperature_K = (
+                float(self.melt.temperature_C) + CELSIUS_TO_KELVIN_OFFSET
+            )
+            liquid_temperature = self._melt_redox_temperature_shift_is_liquid(
+                temperature_K
+            )
             diagnostic = self._apply_fe_redox_respeciation(
                 oxygen_source=FE_REDOX_OXYGEN_SOURCE_EVAPORATIVE_METAL_LOSS,
                 fO2_log_override=self._melt_redox_fO2_upper_bound_log(),
             )
+            if liquid_temperature:
+                # Saturated source oxygen cannot imply an intrinsic fO2 above
+                # the total-pressure ceiling, even when d-496 withholds the
+                # separate Fe respeciation action for missing gate authority.
+                upper_bound = self._melt_redox_fO2_upper_bound_log()
+                if reservoir.melt_intrinsic_fO2_log > upper_bound:
+                    reservoir.melt_intrinsic_fO2_log = upper_bound
+                    reservoir.reference_T_K = temperature_K
+                    self._sync_oxygen_reservoir_mirror()
             excess_o2_mol = max(0.0, float(
                 self.atom_ledger.mol_by_account(FO2_BUFFER_ACCOUNT).get(OXYGEN_SPECIES, 0.0)
             ))
@@ -8387,6 +8403,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # not re-close this hour on that map.
         self._langmuir_flux_closure_context = None
         self._last_vapour_batch_flux_overlay = {}
+        self._last_vapour_carrier_snapshots = {}
         self._last_capacity_solve_exclusion_notice = None
         from engines.builtin.evaporation_flux import (
             BuiltinEvaporationFluxProvider,
@@ -8422,6 +8439,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         from simulator.vapour_rail.instrumentation import serialize_vapour_batch
         from simulator.vapour_rail.instrumentation import CONTROL_FLUX_PRESSURES_KEY
+        from engines.builtin.vapor_pressure import (
+            BUILTIN_VAPOR_BELOW_400K_LIMIT_K,
+        )
 
         capacity, cold_train = self._cold_train_capacity_policy()
         if not isinstance(capacity, FiniteCapacity) or cold_train is None:
@@ -8451,7 +8471,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             not interpolated_provenance
             and _zero_liquid_precedes_interpolation(equilibrium)
         )
-        if interpolated_provenance:
+        liquid_fraction_factor = (
+            self._freeze_gate_liquid_fraction_factor()
+            if self._freeze_gate_enabled()
+            else 1.0
+        )
+        frozen_capacity = bool(
+            self._freeze_gate_enabled()
+            and melt_regime(
+                liquid_fraction=liquid_fraction_factor
+            ) is MeltRegime.FROZEN
+        )
+        if interpolated_provenance and not frozen_capacity:
             self._last_vapour_batch_selector_overlay = None
             (
                 _pressures,
@@ -8493,7 +8524,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             temperature_K=headspace_temperature_K,
             volume_m3=headspace_volume_m3,
         )
-        if zero_liquid:
+        if zero_liquid or frozen_capacity:
             self._last_vapour_batch = None
             self._last_vapour_batch_report = None
             self._last_vapour_batch_flux_overlay = {}
@@ -8512,7 +8543,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         vapor_pressure_diagnostic: dict[str, Any] = {}
         vapour_batch = None
         outcome = None
-        if not zero_liquid and temperature_K >= 400.0:
+        if (
+            not zero_liquid
+            and not frozen_capacity
+            and temperature_K >= BUILTIN_VAPOR_BELOW_400K_LIMIT_K
+        ):
             self._last_vapour_batch_selector_overlay = None
             (
                 batch_flux_pressures,
@@ -8562,6 +8597,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     ),
                     capacity_solve=True,
                     vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                    carrier_snapshots=getattr(
+                        self, '_last_vapour_carrier_snapshots', None
+                    ),
                 )
             initial_channel_states = batch_flux_overlay.get(
                 'batch_channel_states', {}
@@ -8593,7 +8631,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             capacity_flux_overlay = copy.deepcopy(batch_flux_overlay)
         else:
             capacity_flux_overlay = {}
-        if zero_liquid:
+        if zero_liquid or frozen_capacity:
             from types import SimpleNamespace
 
             control_equilibrium = SimpleNamespace(
@@ -8606,10 +8644,34 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         else:
             control_equilibrium = equilibrium
             control_vapor_pressure_diagnostic = None
+        initial_closure_context = getattr(
+            self, '_langmuir_flux_closure_context', None
+        )
+        initial_closure_partials = (
+            initial_closure_context.get('film_partials_Pa')
+            if isinstance(initial_closure_context, Mapping)
+            else None
+        )
+        control_partials = (
+            dict(initial_closure_partials)
+            if isinstance(initial_closure_partials, Mapping)
+            else dict(initial_partials)
+        )
+        initial_snapshots = getattr(
+            self, '_last_vapour_carrier_snapshots', None
+        )
+        control_partials, _ = self._langmuir_film(
+            control_partials,
+            zero_species=(
+                initial_snapshots.keys()
+                if isinstance(initial_snapshots, Mapping)
+                else batch_flux_pressures or ()
+            ),
+        )
         pre_aux_batch_flux_pressures = dict(batch_flux_pressures or {})
         control_result = self._evaporation_flux_control_inputs(
             control_equilibrium,
-            overhead_partials_Pa=initial_partials,
+            overhead_partials_Pa=control_partials,
             vapour_batch_flux_pressures_Pa=batch_flux_pressures,
             vapour_batch_report=(
                 serialize_vapour_batch(vapour_batch)
@@ -8680,11 +8742,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             profile.declared_accounts,
             self.species_formula_registry,
         )
-        liquid_fraction_factor = (
-            self._freeze_gate_liquid_fraction_factor()
-            if self._freeze_gate_enabled()
-            else 1.0
-        )
         frozen_cleaned_melt_kg = self.atom_ledger.kg_by_account(
             'process.cleaned_melt'
         )
@@ -8725,15 +8782,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 (str(species), float(pressure))
                 for species, pressure in partials_Pa.items()
             ))
-            frozen_trial = (
-                self._freeze_gate_enabled()
-                and melt_regime(
-                    liquid_fraction=liquid_fraction_factor
-                ) is MeltRegime.FROZEN
-            )
+            frozen_trial = frozen_capacity
             if (
                 zero_liquid
-                or temperature_K < 400.0
+                or temperature_K < BUILTIN_VAPOR_BELOW_400K_LIMIT_K
                 or frozen_trial
             ):
                 capacity_flux_overlay = copy.deepcopy(batch_flux_overlay)
@@ -8769,6 +8821,27 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             closure_context = getattr(
                 self, '_langmuir_flux_closure_context', None
             )
+            closure_partials = (
+                closure_context.get('film_partials_Pa')
+                if isinstance(closure_context, Mapping)
+                else None
+            )
+            trial_partials = (
+                dict(closure_partials)
+                if isinstance(closure_partials, Mapping)
+                else dict(partials_Pa)
+            )
+            trial_snapshots = getattr(
+                self, '_last_vapour_carrier_snapshots', None
+            )
+            trial_partials, _ = self._langmuir_film(
+                trial_partials,
+                zero_species=(
+                    trial_snapshots.keys()
+                    if isinstance(trial_snapshots, Mapping)
+                    else iteration_flux_pressures
+                ),
+            )
             owns_oxygen_drive = bool(
                 isinstance(closure_context, Mapping)
                 and closure_context.get('root_closed')
@@ -8776,13 +8849,16 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             iteration_controls = EvaporationMixin._evaporation_provider_controls_for_state(
                 self,
                 controls,
-                overhead_partials_Pa=partials_Pa,
+                overhead_partials_Pa=trial_partials,
                 overhead_pressure_pa=None,
                 flux_pressures=iteration_flux_pressures,
                 flux_overlay=iteration_overlay,
                 surface_oxygen_bound=owns_oxygen_drive,
                 vapor_pressure_diagnostic=trial_vapor_pressure_diagnostic,
                 surface=trial_surface,
+                carrier_snapshots=getattr(
+                    self, '_last_vapour_carrier_snapshots', None
+                ),
             )
             _publish_transport_parameter_notices(
                 iteration_overlay,
@@ -8826,8 +8902,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         )
                     ),
                     capacity_solve=True,
-                    headspace_partials_Pa=partials_Pa,
+                    headspace_partials_Pa=trial_partials,
                     vapor_pressure_diagnostic=trial_vapor_pressure_diagnostic,
+                    carrier_snapshots=getattr(
+                        self, '_last_vapour_carrier_snapshots', None
+                    ),
                 )
             if not iteration_flux_pressures:
                 resolved_zero_species = set(
@@ -8898,8 +8977,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 fe_residual_kg_hr=fe_residual_kg_hr,
                 cleaned_melt_kg=frozen_cleaned_melt_kg,
                 available_o2_kg=frozen_overhead_o2_kg,
-                headspace_partials_Pa=partials_Pa,
+                headspace_partials_Pa=trial_partials,
                 vapor_pressure_diagnostic=trial_vapor_pressure_diagnostic,
+                carrier_snapshots=getattr(
+                    self, '_last_vapour_carrier_snapshots', None
+                ),
                 provider_warnings=getattr(result, 'warnings', ()) or (),
             )
             rates = dict(provider_decision.rates_for_capacity_solve)
@@ -11780,6 +11862,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     self, '_high_t_melt_activity', 'openimcc'
                 ),
             }
+        redox_state = (
+            RedoxState.absolute(intrinsic_fO2_log)
+            if intrinsic_fO2_log is not None
+            else None
+        )
         dispatch_kwargs = {
             'control_inputs': {
                 'pO2_bar': pO2_bar,
@@ -11795,7 +11882,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'liquid_feo_domain': self.liquid_feo_domain_at(T_C + 273.15),
                 **high_t_control_inputs,
             },
-            'fO2_log': intrinsic_fO2_log,
+            'redox_state': redox_state,
         }
         if not include_diagnostic_shadows:
             # Keep the default dispatch signature for substituted dispatchers;
@@ -17953,7 +18040,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._effective_transport_capacity_this_tick = (
                 effective_transport_capacity
             )
-        if evap_flux.alpha_authority_status_by_species:
+        committed_alpha_authority_status = {
+            species: status
+            for species, status in (
+                evap_flux.alpha_authority_status_by_species.items()
+            )
+            if species in evap_flux.species_kg_hr
+        }
+        if committed_alpha_authority_status:
             engaged_alpha_authority = dict(
                 getattr(
                     self,
@@ -17963,7 +18057,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 or {}
             )
             engaged_alpha_authority.update(
-                evap_flux.alpha_authority_status_by_species
+                committed_alpha_authority_status
             )
             self._alpha_authority_status_by_species_engaged = dict(
                 sorted(engaged_alpha_authority.items())
