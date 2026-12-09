@@ -6071,10 +6071,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 if callable(matches)
                 else current_domain_identity == held_domain_identity
             )
-            redox_identity_mismatch = (
-                current_redox_state is not None
-                and held_redox_state is not None
-                and current_redox_state != held_redox_state
+            redox_identity_mismatch = not redox_state_cache_identity_matches(
+                current_redox_state,
+                held_redox_state,
             )
             held_curve_rejected_for_identity = (
                 not domain_identity_matches
@@ -6113,8 +6112,99 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 str(oxide): float(value)
                 for oxide, value in composition.items()
             },
-            'temperature_C': float(T_K) - 273.15,
+            'temperature_C': (
+                float(T_K) - CELSIUS_TO_KELVIN_OFFSET
+            ),
         }
+
+    def _fe_redox_respeciation_has_liquid_authority(
+        self,
+        T_K: float,
+        *,
+        gate_authority: _MeltRedoxGateAuthority | object = (
+            _RESOLVE_MELT_REDOX_GATE_AUTHORITY
+        ),
+    ) -> bool:
+        """Apply d-496's no-authority action only to Fe respeciation."""
+        curve = self._resolved_melt_redox_gate_authority(gate_authority)
+        if curve is None:
+            return False
+        if isinstance(curve, Mapping):
+            gate_refusal = curve.get('gate_provider_refusal')
+            floor_is_out_of_domain = (
+                isinstance(gate_refusal, Mapping)
+                and gate_refusal.get('qualification')
+                == 'out_of_domain_kress91_floor_prediction'
+            )
+            is_floor = (
+                curve.get('source')
+                == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+            )
+            notice = (
+                PyrolysisSimulator._no_admissible_liquidus_authority_notice(
+                    self,
+                    curve,
+                    T_K,
+                )
+                if floor_is_out_of_domain or is_floor
+                else None
+            )
+            held_curve_rejected_for_identity = (
+                isinstance(notice, Mapping)
+                and notice.get('held_curve_rejection')
+                == 'identity_mismatch'
+            )
+            if floor_is_out_of_domain or held_curve_rejected_for_identity:
+                # d-496 (regolith-physics, 2026-12-09) limits this null
+                # action to Fe respeciation when neither candidate has
+                # admissible liquidus authority. It does not assert that the
+                # rump is physically solid. t-2084's certified refractory-
+                # residue liquidus will replace this action; evaporation and
+                # other melt-redox actions keep their existing floor behavior.
+                assert isinstance(notice, Mapping)
+                self._last_melt_regime_diagnostic = {
+                    'status': 'liquidus_unavailable_domain_refusal',
+                    'source': curve.get('source', 'liquidus_solidus'),
+                    'reason': (
+                        gate_refusal.get('reason')
+                        if isinstance(gate_refusal, Mapping)
+                        else 'held_curve_identity_mismatch'
+                    ),
+                    'liquidus_status': 'out_of_domain',
+                    'temperature_C': (
+                        float(T_K) - CELSIUS_TO_KELVIN_OFFSET
+                    ),
+                    'is_liquid': False,
+                    'liquidus_authority_notice': notice,
+                }
+                return False
+        if (
+            isinstance(curve, _MeltRedoxLiquidusFloorFallback)
+            and curve.liquidus_status == 'out_of_domain'
+        ):
+            notice = (
+                PyrolysisSimulator._no_admissible_liquidus_authority_notice(
+                    self,
+                    curve,
+                    T_K,
+                )
+            )
+            self._last_melt_regime_diagnostic = {
+                'status': 'liquidus_unavailable_no_admissible_authority',
+                'source': curve.source,
+                'reason': curve.reason,
+                'liquidus_status': curve.liquidus_status,
+                'temperature_C': (
+                    float(T_K) - CELSIUS_TO_KELVIN_OFFSET
+                ),
+                'is_liquid': False,
+                'liquidus_authority_notice': notice,
+            }
+            return False
+        return self._melt_redox_temperature_shift_is_liquid(
+            T_K,
+            gate_authority=curve,
+        )
 
     def _melt_redox_temperature_shift_is_liquid(
         self,
@@ -6128,76 +6218,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         curve = self._resolved_melt_redox_gate_authority(gate_authority)
         if curve is None:
             return False
-        if isinstance(curve, Mapping):
-            gate_refusal = curve.get('gate_provider_refusal')
-            floor_is_out_of_domain = (
-                isinstance(gate_refusal, Mapping)
-                and gate_refusal.get('qualification')
-                == 'out_of_domain_kress91_floor_prediction'
-            )
-            notice = None
-            if (
-                floor_is_out_of_domain
-                or curve.get('source')
-                == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
-            ):
-                notice = (
-                    PyrolysisSimulator._no_admissible_liquidus_authority_notice(
-                        self,
-                        curve,
-                        T_K,
-                    )
-                )
-            floor_rejected_with_held_identity = (
-                isinstance(notice, Mapping)
-                and notice.get('held_curve_rejection')
-                == 'identity_mismatch'
-            )
-            if floor_is_out_of_domain or floor_rejected_with_held_identity:
-                # d-496 (regolith-physics, 2026-12-09): this floor is out of
-                # domain for Fe respeciation. It withholds an action for want
-                # of authority; it does not claim the rump is physically solid.
-                # t-2084's certified refractory-residue liquidus will replace
-                # this null action when available. Evaporation keeps its own
-                # floor chain.
-                assert isinstance(notice, Mapping)
-                self._last_melt_regime_diagnostic = {
-                    'status': 'liquidus_unavailable_domain_refusal',
-                    'source': curve.get('source', 'liquidus_solidus'),
-                    'reason': (
-                        gate_refusal.get('reason')
-                        if isinstance(gate_refusal, Mapping)
-                        else 'held_curve_identity_mismatch'
-                    ),
-                    'liquidus_status': 'out_of_domain',
-                    'temperature_C': float(T_K) - 273.15,
-                    'is_liquid': False,
-                    'liquidus_authority_notice': notice,
-                }
-                return False
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
-            temperature_C = float(T_K) - 273.15
-            if curve.liquidus_status == 'out_of_domain':
-                # A typed floor fallback has no phase-equilibrium authority.
-                # Keep the legacy activity floor for its own calculations, but
-                # withhold this Fe respeciation action pending t-2084.
-                notice = (
-                    PyrolysisSimulator._no_admissible_liquidus_authority_notice(
-                        self,
-                        curve,
-                        T_K,
-                    )
-                )
-                self._last_melt_regime_diagnostic = {
-                    'status': 'liquidus_unavailable_no_admissible_authority',
-                    'source': curve.source,
-                    'reason': curve.reason,
-                    'liquidus_status': curve.liquidus_status,
-                    'temperature_C': temperature_C,
-                    'is_liquid': False,
-                    'liquidus_authority_notice': notice,
-                }
-                return False
+            temperature_C = (
+                float(T_K) - CELSIUS_TO_KELVIN_OFFSET
+            )
             is_liquid = temperature_C > KRESS91_LIQUID_CALIBRATION_MIN_T_C
             self._last_melt_regime_diagnostic = {
                 'status': 'liquidus_unavailable_floor_fallback',
@@ -7530,7 +7554,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'Fe redox respeciation buffer oxygen capacity must be finite; '
                 f'got {internal_o2_capacity_mol!r}'
             )
-        if not self._melt_redox_temperature_shift_is_liquid(
+        if not self._fe_redox_respeciation_has_liquid_authority(
             T_K,
             gate_authority=gate_authority,
         ):
@@ -11521,17 +11545,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         if intrinsic_fO2_log is None:
             intrinsic_fO2_log = getattr(self.melt, 'melt_fO2_log', None)
-        if intrinsic_fO2_log is None:
-            current_fO2 = getattr(self, '_current_melt_redox_fO2_log', None)
-            if callable(current_fO2):
-                intrinsic_fO2_log = current_fO2()
-            else:
-                intrinsic_fO2_log = getattr(
-                    result,
-                    'fO2_log',
-                    getattr(self.melt, 'fO2_log', -9.0),
-                )
-        intrinsic_fO2_log = float(intrinsic_fO2_log)
+        if intrinsic_fO2_log is not None:
+            intrinsic_fO2_log = float(intrinsic_fO2_log)
         vacuum_floor = (
             float(self._oxygen_numerical_floor_bar())
             if callable(getattr(self, '_oxygen_numerical_floor_bar', None))

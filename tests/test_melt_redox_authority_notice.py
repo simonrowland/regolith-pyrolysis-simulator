@@ -87,3 +87,52 @@ def test_changed_magemin_identity_withholds_respeciation_but_keeps_evaporation_f
     assert sim._last_freeze_gate_diagnostic['source'] == (
         'kress91_liquid_calibration_floor'
     )
+
+
+def test_absolute_fo2_change_is_not_a_held_curve_identity_mismatch(
+    monkeypatch,
+) -> None:
+    sim = _make_sim()
+    sim.melt.temperature_C = 1400.0
+    current_redox_state = RedoxState.absolute(
+        sim._current_melt_redox_fO2_log(),
+    )
+    held_redox_state = RedoxState.absolute(
+        float(current_redox_state.log_fO2) + 0.1,
+    )
+    identity = MAGEMinDomainIdentity(
+        'in_band', 'clear', (0.0, 20.0), None,
+    )
+    sim._freeze_gate_last_good_curve = {
+        'curve': {'source': 'gate_liquid_fraction:magemin'},
+        'magemin_domain_identity': identity,
+        'redox_state_identity': held_redox_state,
+    }
+    sim._freeze_gate_current_magemin_domain_identity = identity
+    floor_curve = {
+        'source': 'kress91_liquid_calibration_floor',
+        'solidus_T_C': 1200.0,
+        'liquidus_T_C': 1200.000001,
+        'path': ((1200.0, 0.0), (1200.000001, 1.0)),
+        'gate_provider_refusal': {
+            'qualification': None,
+            'reason': 'no current liquidus record',
+        },
+    }
+    monkeypatch.setattr(
+        sim,
+        '_resolved_melt_redox_gate_authority',
+        lambda authority: authority,
+    )
+
+    notice = sim._no_admissible_liquidus_authority_notice(
+        floor_curve,
+        sim.melt.temperature_C + 273.15,
+    )
+    assert notice['held_curve_rejection'] == 'no_matching_held_curve'
+    assert notice['current_redox_state_identity']['kind'] == 'absolute'
+    assert notice['held_redox_state_identity']['kind'] == 'absolute'
+    assert sim._fe_redox_respeciation_has_liquid_authority(
+        sim.melt.temperature_C + 273.15,
+        gate_authority=floor_curve,
+    )

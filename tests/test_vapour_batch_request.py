@@ -1418,8 +1418,13 @@ def test_missing_activity_is_flagged_value_or_declared_henrian_upper_bound() -> 
     assert activity.verdict is ActivityVerdictKind.STATUS_BEARING_VALUE
     assert activity.reason == ActivityRefusalCode.MISSING_EVIDENCE.value
     assert activity.refusal_code is ActivityRefusalCode.MISSING_EVIDENCE
-    assert activity.value == pytest.approx(
-        activity.derivation["input_parent_oxide_mole_fraction"]
+    cleaned_melt_moles = ledger['process.cleaned_melt']
+    expected_parent_oxide_x = cleaned_melt_moles['K2O'] / (
+        cleaned_melt_moles['K2O'] + cleaned_melt_moles['KO0.5']
+    )
+    assert activity.value == pytest.approx(expected_parent_oxide_x)
+    assert activity.derivation["input_parent_oxide_mole_fraction"] == pytest.approx(
+        expected_parent_oxide_x
     )
     assert activity.authority is False
     assert activity.domain_status == "out_of_gamma_domain"

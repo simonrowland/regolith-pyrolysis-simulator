@@ -3,11 +3,16 @@ from types import SimpleNamespace
 from simulator.core import PyrolysisSimulator
 
 
-def _redox_liquid_predicate(curve):
+def _redox_liquid_predicate(curve, *, fe_respeciation=True):
     simulator = SimpleNamespace(
         _resolved_melt_redox_gate_authority=lambda _authority: curve,
     )
-    result = PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
+    predicate = (
+        PyrolysisSimulator._fe_redox_respeciation_has_liquid_authority
+        if fe_respeciation
+        else PyrolysisSimulator._melt_redox_temperature_shift_is_liquid
+    )
+    result = predicate(
         simulator,
         1400.0 + 273.15,
         gate_authority=curve,
@@ -64,6 +69,14 @@ def test_out_of_domain_kress_floor_does_not_authorize_fe_redox_liquid():
     assert notice["current_redox_state_identity"]["kind"] == "absolute"
     assert notice["current_redox_state_identity"]["log_fO2"] == -8.5
     assert notice["composition_wt_pct"] == composition
+
+    # d-496's no-authority action is specific to Fe respeciation. Other
+    # melt-redox actions retain the Kress floor behavior above its threshold.
+    is_liquid, _diagnostic = _redox_liquid_predicate(
+        _kress_floor_curve("out_of_domain_kress91_floor_prediction"),
+        fe_respeciation=False,
+    )
+    assert is_liquid
 
     is_liquid, _diagnostic = _redox_liquid_predicate(
         _kress_floor_curve("first_call_kress91_floor_prediction")

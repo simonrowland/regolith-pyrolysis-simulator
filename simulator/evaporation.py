@@ -3873,7 +3873,15 @@ class EvaporationMixin:
             isinstance(availability, Mapping)
             and bool(availability.get('unavailable_by_species'))
         )
-        for _pass in range(max(1, len(active_species))):
+        initial_cap_zero_count = sum(
+            state == 'zero_by_physics'
+            for state in channel_states.values()
+        ) if isinstance(channel_states, Mapping) else 0
+        max_closure_passes = max(
+            1,
+            len(active_species) + initial_cap_zero_count + 1,
+        )
+        for _pass in range(max_closure_passes):
             if not active_species and not has_unavailability:
                 break
             current_publication = {
@@ -3966,12 +3974,22 @@ class EvaporationMixin:
                 'batch_channel_states', {}
             )
             if isinstance(channel_states, Mapping):
-                active_species.update(
+                reopened_species = {
                     species
                     for species in cap_zero_candidates
                     if channel_states.get(species) == 'eligible'
                     and species in closed_pressures
-                )
+                    and species not in active_species
+                }
+                if reopened_species:
+                    active_species.update(reopened_species)
+                    for species in reopened_species:
+                        closure_publication[species] = closed_pressures[
+                            species
+                        ]
+                    # The just-reopened carrier changes the O-balance root.
+                    # Close the full carrier set before publishing any flux.
+                    continue
             closure_failures = {
                 species: reason
                 for species, reason in closure_failures.items()
@@ -5084,6 +5102,7 @@ class EvaporationMixin:
                     for species, state in candidate_states.items()
                 )
             )
+            reopened_closure_failures = {}
             if has_cap_zero_candidate:
                 provider_controls = (
                     EvaporationMixin._evaporation_provider_controls_for_state(
@@ -5110,12 +5129,46 @@ class EvaporationMixin:
                         str(species): float(pressure)
                         for species, pressure in reopened_pressures.items()
                     }
+                    channel_states = flux_overlay_report.get(
+                        'batch_channel_states', {}
+                    )
+                    if isinstance(channel_states, Mapping):
+                        reopened_closure_failures = {
+                            species: reason
+                            for species, reason in surface_closure_failures.items()
+                            if channel_states.get(str(species)) == 'eligible'
+                            and float(vapor_pressures.get(str(species), 0.0)) > 0.0
+                        }
+                    if reopened_closure_failures:
+                        for overlay in (
+                            flux_overlay_report,
+                            selector_flux_overlay,
+                        ):
+                            notices = overlay.get('notices')
+                            if not isinstance(notices, list):
+                                continue
+                            overlay['notices'] = [
+                                notice
+                                for notice in notices
+                                if not (
+                                    isinstance(notice, Mapping)
+                                    and notice.get('kind')
+                                    == 'vapour_batch_unresolved'
+                                    and str(notice.get('species'))
+                                    in reopened_closure_failures
+                                    and notice.get('reason')
+                                    == reopened_closure_failures[
+                                        str(notice.get('species'))
+                                    ]
+                                )
+                            ]
             channel_states = flux_overlay_report.get(
                 'batch_channel_states', {}
             )
             surface_closure_failures = {
                 species: reason
                 for species, reason in surface_closure_failures.items()
+                if species not in reopened_closure_failures
                 if not (
                     isinstance(channel_states, Mapping)
                     and channel_states.get(str(species)) == 'zero_by_physics'
