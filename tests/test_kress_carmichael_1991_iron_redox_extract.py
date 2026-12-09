@@ -853,6 +853,164 @@ def test_missing_run_composition_remains_typed_and_does_not_spread() -> None:
         assert waypoint.absence is not None
         assert waypoint.absence.reason is GapReason.UNSUPPORTED_PRINT_FORM
 
+
+@pytest.fixture(scope="module")
+def migrated_kress():
+    return _migrated()[1]
+
+
+def test_table3_final_uses_real_initial_analysis_as_engine_input(
+    migrated_kress, monkeypatch
+) -> None:
+    from simulator.battery.enums import Engine
+    from simulator.battery.score import composition_wt_pct, predict_with_engine
+    from simulator.melt_backend.base import EquilibriumResult
+
+    observation = migrated_kress.result.observations[
+        f"{SOURCE_ID}::kc91_t3_0011_0014_final_SiO2"
+    ]
+    experiment = migrated_kress.result.experiments[observation.experiment_id]
+    calls = []
+
+    def capture_input(
+        _engine,
+        *,
+        composition_kg,
+        **_kwargs,
+    ):
+        calls.append(dict(composition_kg))
+        return EquilibriumResult(
+            liquid_fraction=0.4,
+            phase_compositions={"liquid": {"SiO2": 10.0}},
+        )
+
+    monkeypatch.setattr(
+        "simulator.battery.score._equilibrate_phase_assemblage", capture_input
+    )
+    prediction = predict_with_engine(
+        Engine.ALPHAMELTS,
+        observation,
+        experiment=experiment,
+        isolated=False,
+    )
+
+    initial = experiment.sample.initial_composition
+    assert initial is not None and initial.state.is_value
+    expected = {
+        name: float(amount) / 1000.0
+        for name, amount in composition_wt_pct(initial.state.value).items()
+    }
+    assert calls == [expected]
+    assert observation.identity.composition.value.input_provenance == PRINTED_STARTING_BULK
+    assert prediction.refusal_reason is None
+    assert prediction.value == Decimal("10")
+
+
+def test_phase_row_refuses_when_independent_initial_analysis_is_absent(
+    migrated_kress, monkeypatch
+) -> None:
+    from simulator.battery.enums import Engine, RefusalReason
+    from simulator.battery.score import predict_with_engine
+
+    observation = migrated_kress.result.observations[
+        f"{SOURCE_ID}::kc91_t3_0011_0014_final_SiO2"
+    ]
+    experiment = migrated_kress.result.experiments[observation.experiment_id]
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            composition=State.unknown("initial glass analysis not available"),
+        ),
+    )
+    experiment = replace(
+        experiment,
+        sample=replace(experiment.sample, initial_composition=None),
+    )
+    monkeypatch.setattr(
+        "simulator.battery.score._equilibrate_phase_assemblage",
+        lambda *_args, **_kwargs: pytest.fail("an absent bulk must not reach the engine"),
+    )
+
+    prediction = predict_with_engine(
+        Engine.ALPHAMELTS,
+        observation,
+        experiment=experiment,
+        isolated=False,
+    )
+
+    assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
+    assert prediction.refusal_detail["reason"] == "missing_input"
+    assert prediction.refusal_detail["input"] == "initial glass analysis not available"
+
+
+def _assert_missing_mno_refusal(prediction) -> None:
+    assert prediction.refusal_detail["reason"] == "missing_input"
+    assert "MnO" in prediction.refusal_detail["input"]
+
+
+def test_table3_unanalysed_mno_pairs_remain_precisely_refused(
+    migrated_kress, monkeypatch
+) -> None:
+    from simulator.battery.enums import Engine, RefusalReason
+    from simulator.battery.score import predict_with_engine
+
+    affected_runs = ("kc91_t3_171_174", "kc91_t3_201_206", "kc91_t3_211_213")
+    final_rows = [
+        (key, observation)
+        for key, observation in migrated_kress.result.observations.items()
+        if any(f"{run}_final_" in key for run in affected_runs)
+    ]
+    assert len(final_rows) == 27
+    monkeypatch.setattr(
+        "simulator.battery.score._equilibrate_phase_assemblage",
+        lambda *_args, **_kwargs: pytest.fail("missing MnO must keep the bulk refused"),
+    )
+
+    for _key, observation in final_rows:
+        prediction = predict_with_engine(
+            Engine.ALPHAMELTS,
+            observation,
+            experiment=migrated_kress.result.experiments[observation.experiment_id],
+            isolated=False,
+        )
+        assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
+        _assert_missing_mno_refusal(prediction)
+
+
+def test_missing_component_diagnostic_mutation_probe(migrated_kress, monkeypatch) -> None:
+    import simulator.battery.score as score_module
+    from simulator.battery.enums import Engine
+    from simulator.battery.score import predict_with_engine
+
+    observation = migrated_kress.result.observations[
+        f"{SOURCE_ID}::kc91_t3_171_174_final_SiO2"
+    ]
+    experiment = migrated_kress.result.experiments[observation.experiment_id]
+    production_predict_phase_row = score_module._predict_phase_row
+
+    def restore_generic_composition_refusal(*args, **kwargs):
+        prediction = production_predict_phase_row(*args, **kwargs)
+        if prediction.refusal_detail.get("reason") == "missing_input":
+            detail = dict(prediction.refusal_detail)
+            detail["input"] = "composition"
+            return replace(prediction, refusal_detail=detail)
+        return prediction
+
+    monkeypatch.setattr(
+        score_module, "_predict_phase_row", restore_generic_composition_refusal
+    )
+    prediction = predict_with_engine(
+        Engine.ALPHAMELTS,
+        observation,
+        experiment=experiment,
+        isolated=False,
+    )
+
+    with pytest.raises(AssertionError, match="MnO"):
+        _assert_missing_mno_refusal(prediction)
+
+
 def test_isolated_migration_preserves_species_conditions_and_reduced_ratios() -> None:
     document, migrator = _migrated()
     records = migrator.result.observations
