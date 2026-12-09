@@ -10359,11 +10359,13 @@ def _langmuir_prediction_identity(
     mass_kg: Decimal,
     pressure_pa: Decimal,
     duration_s: Decimal,
+    fo2_pa: Decimal | None = None,
+    congruent_vacuum_preset: bool = False,
 ) -> Identity:
     """Identity of the coordinate the integrator actually ran.
 
-    Unknown fO2 stays not applicable: this route does not parse a buffer
-    label into pascals, and the integrator keeps its congruent oxygen balance.
+    The congruent vacuum preset does not consume a located fO2. Every other
+    row records the method owner's oxygen potential in pascals.
     """
 
     identity = reference.identity
@@ -10375,11 +10377,14 @@ def _langmuir_prediction_identity(
     if not _axis_resolved(identity.total_pressure_Pa):
         updates["total_pressure_Pa"] = State.of(pressure_pa)
     if not _axis_resolved(identity.fO2_Pa):
-        updates["fO2_Pa"] = State.not_applicable(
-            "langmuir residue route does not take located fO2_Pa; "
-            "a printed buffer stays on the observation notice; "
-            "the integrator keeps congruent oxygen balance"
-        )
+        if congruent_vacuum_preset:
+            updates["fO2_Pa"] = State.not_applicable(
+                "langmuir residue route does not take located fO2_Pa; "
+                "a printed buffer stays on the observation notice; "
+                "the integrator keeps congruent oxygen balance"
+            )
+        elif fo2_pa is not None:
+            updates["fO2_Pa"] = State.of(fo2_pa)
     exposure_state = identity.exposure
     current = (
         exposure_state.value
@@ -10407,18 +10412,29 @@ def _langmuir_prediction_identity(
     return replace(identity, **updates)
 
 
+def _printed_total_pressure_pa(located: object) -> Decimal | None:
+    """Printed point or admitted upper bound, in Pa. Unusable stays unset."""
+
+    if not _pressure_is_usable(located):
+        return None
+    value = located.state.value
+    if isinstance(value, Value) and value.kind is ValueKind.POINT and value.point is not None:
+        return value.point
+    if isinstance(value, Value) and value.bound_value is not None:
+        return value.bound_value
+    return None
+
+
 def _langmuir_evaluated_pressure_pa(
     experiment: Experiment, observation: Observation
 ) -> Decimal:
-    """Pressure the integrator evaluates, via the same owners it calls."""
+    """Vacuum-preset pressure: the printed value, else the 1e-6 bar default."""
 
-    located = experiment.pressure_environment.total_pressure_Pa
-    if _pressure_is_usable(located):
-        value = located.state.value
-        if isinstance(value, Value) and value.kind is ValueKind.POINT and value.point is not None:
-            return value.point
-        if isinstance(value, Value) and value.bound_value is not None:
-            return value.bound_value
+    printed = _printed_total_pressure_pa(
+        experiment.pressure_environment.total_pressure_Pa
+    )
+    if printed is not None:
+        return printed
     from simulator.diagnostic_helpers.binary_pot_battery import (
         _DEFAULT_PRESSURE_BAR,
     )
@@ -10431,6 +10447,50 @@ def _langmuir_evaluated_pressure_pa(
 
         raise ResidueInventoryRefusal(invalid)
     return Decimal(str(_DEFAULT_PRESSURE_BAR)) * PA_PER_BAR_DEC
+
+
+def _langmuir_route_pressure_pa(
+    experiment: Experiment,
+    observation: Observation,
+    decision: object,
+    *,
+    congruent_vacuum_preset: bool,
+) -> Decimal:
+    """Total pressure this residue route records.
+
+    Premise: an unprinted total pressure is not a vacuum. The far-field
+    species pressure is not this total; the method owner keeps that at
+    0 Pa unless the row is a vacuum congruent preset.
+    Relation: a printed point or upper bound wins. The congruent vacuum
+    preset otherwise uses the existing 1e-6 bar scorer default. Every
+    other unprinted pressure uses the method owner's flagged 101325 Pa
+    and does not call total_pressure_bar_for_score.
+    Units: both owners return Pa. 101325 Pa = 1.01325 bar. 1e-6 bar = 0.1 Pa.
+    Limit: a vacuum Langmuir source with a printed ceiling, such as
+    Zhang at 0.0001 Pa, still returns that ceiling.
+    """
+
+    from simulator.battery.residue import ResidueInventoryRefusal
+
+    if congruent_vacuum_preset:
+        return _langmuir_evaluated_pressure_pa(experiment, observation)
+    printed = _printed_total_pressure_pa(
+        experiment.pressure_environment.total_pressure_Pa
+    )
+    if printed is not None:
+        return printed
+    total = getattr(decision, "total_pressure_Pa", None)
+    if (
+        isinstance(total, (int, float))
+        and not isinstance(total, bool)
+        and math.isfinite(float(total))
+        and float(total) >= 0.0
+    ):
+        return Decimal(str(total))
+    raise ResidueInventoryRefusal(
+        "total_pressure_not_stated",
+        "non-vacuum mass-loss decision left total pressure unset",
+    )
 
 
 def _comparison_identity(
@@ -19144,10 +19204,9 @@ def _hashimoto_residue_prediction(
             )
         from simulator.battery.residue import (
             ResidueInventoryRefusal,
-            _element_retention_ratio_from_inventories,
             _hashimoto_project_oxide_wt_pct,
             _printed_fm_definition,
-            _require_element_retention_transport_inputs,
+            _projected_element_retention_ratio,
         )
 
         formula = reference.identity.species.formula
@@ -19155,7 +19214,12 @@ def _hashimoto_residue_prediction(
             definition, definition_record = _printed_fm_definition(
                 (reference.point_conditions or {}).get("fm_definition")
             )
-            _require_element_retention_transport_inputs(
+            if primary.primary_inventory_mol is None:
+                raise ResidueInventoryRefusal(
+                    "element_inventory_unavailable",
+                    "Hashimoto integrator did not expose its final inventory",
+                )
+            value = _projected_element_retention_ratio(
                 {
                     "duration": primary_provenance.get("duration_s"),
                     "temperature": primary_provenance.get("temperature_K"),
@@ -19172,19 +19236,15 @@ def _hashimoto_residue_prediction(
                             "oxygen_boundary"
                         ),
                     },
-                }
-            )
-            if primary.primary_inventory_mol is None:
-                raise ResidueInventoryRefusal(
-                    "element_inventory_unavailable",
-                    "Hashimoto integrator did not expose its final inventory",
-                )
-            value = _element_retention_ratio_from_inventories(
+                },
                 primary.initial_inventory_mol,
                 primary.primary_inventory_mol,
                 formula,
                 definition,
                 concentration_basis=definition_record.get("concentration_basis"),
+                nonpositive_detail=(
+                    f"no positive Hashimoto {formula} retention"
+                ),
             )
             band = None
         else:
@@ -19234,10 +19294,6 @@ def _hashimoto_residue_prediction(
             band = primary.sensitivity_band_wt_pct.get(formula)
         if value is None or (band is None and not is_retention):
             raise ValueError("hashimoto_oxide_prediction_missing:" + formula)
-        if is_retention and value <= 0.0:
-            raise ResidueInventoryRefusal(
-                "residue_metric_domain", f"no positive Hashimoto {formula} retention"
-            )
         notices = [
             Notice(
                 kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
@@ -19385,11 +19441,10 @@ def _knudsen_residue_prediction(
     reported_quantity = quantity or Quantity.RESIDUE_COMPONENT_COMPOSITION
     from simulator.battery.residue import (
         ResidueEngineNonconvergence, ResidueInventoryRefusal,
-        _element_retention_ratio_from_inventories,
         _duration_seconds_with_source,
         _printed_fm_definition,
+        _projected_element_retention_ratio,
         predict_knudsen_residue_composition,
-        _require_element_retention_transport_inputs,
     )
 
     experiment = context.experiments.get(reference.experiment_id)
@@ -19442,7 +19497,9 @@ def _knudsen_residue_prediction(
                             else control.gas_ratio.value
                         )
                     )
-            _require_element_retention_transport_inputs(
+            provenance["duration_s"] = duration_s
+            provenance["duration_source"] = duration_source
+            value = _projected_element_retention_ratio(
                 {
                     "duration": duration_s,
                     "temperature": reference.identity.temperature_K,
@@ -19459,11 +19516,7 @@ def _knudsen_residue_prediction(
                             "sweep_gas": pressure_environment.sweep_gas,
                         }
                     ),
-                }
-            )
-            provenance["duration_s"] = duration_s
-            provenance["duration_source"] = duration_source
-            value = _element_retention_ratio_from_inventories(
+                },
                 result.get("initial_inventory_mol") or {},
                 result.get("final_inventory_mol") or {},
                 reference.identity.species.formula,
@@ -19472,12 +19525,11 @@ def _knudsen_residue_prediction(
                 final_bulk_mass_adjustment_kg=float(
                     result.get("final_bulk_mass_adjustment_kg") or 0.0
                 ),
+                nonpositive_detail=(
+                    "no positive Knudsen "
+                    f"{reference.identity.species.formula} retention"
+                ),
             )
-            if value <= 0.0:
-                raise ResidueInventoryRefusal(
-                    "residue_metric_domain",
-                    f"no positive Knudsen {reference.identity.species.formula} retention",
-                )
             provenance["fm_definition"] = dict(definition_record)
             provenance["predicted_element_retention_ratio"] = value
         else:
@@ -19565,10 +19617,9 @@ def _sossi_residue_prediction(
     try:
         from simulator.battery.residue import (
             ResidueInventoryRefusal,
-            _element_retention_ratio_from_inventories,
             _printed_fm_definition,
             _predict_sossi_residue_cohort,
-            _require_element_retention_transport_inputs,
+            _projected_element_retention_ratio,
         )
 
         if engine not in {Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC}:
@@ -19692,28 +19743,28 @@ def _sossi_residue_prediction(
                 if pressure is not None and buffered_fO2 is not None
                 else None
             )
-            transport_inputs = {
-                "duration": provenance.get("duration_s"),
-                "temperature": provenance.get("temperature_K"),
-                "fO2": provenance.get("buffered_fO2_log"),
-                "starting_composition": provenance.get("initial_inventory_mol"),
-                "sample_area_or_geometry": (reference.point_conditions or {}).get(
-                    "sample_area_or_geometry"
-                ),
-                "gas_conditions": gas_conditions,
-            }
-            _require_element_retention_transport_inputs(transport_inputs)
             final_buffer_exchange = (
                 provenance.get("buffer_oxygen_exchange_mol_by_geometry", {})
                 .get(str(provenance.get("geometry_policy_id") or ""), 0.0)
             )
-            value = _element_retention_ratio_from_inventories(
+            value = _projected_element_retention_ratio(
+                {
+                    "duration": provenance.get("duration_s"),
+                    "temperature": provenance.get("temperature_K"),
+                    "fO2": provenance.get("buffered_fO2_log"),
+                    "starting_composition": provenance.get("initial_inventory_mol"),
+                    "sample_area_or_geometry": (reference.point_conditions or {}).get(
+                        "sample_area_or_geometry"
+                    ),
+                    "gas_conditions": gas_conditions,
+                },
                 provenance.get("initial_inventory_mol") or {},
                 provenance.get("integrated_inventory_mol") or {},
                 formula,
                 definition,
                 concentration_basis=definition_record.get("concentration_basis"),
                 final_oxygen_exchange_mol=float(final_buffer_exchange),
+                nonpositive_detail=f"no positive Sossi {formula} prediction",
             )
             band = None
         else:
@@ -20383,7 +20434,15 @@ def _langmuir_scoring_experiment(
     area_m2: Decimal,
     area_locator: Locator | None,
     pressure: Located[Any] | None,
+    congruent_vacuum_preset: bool = False,
 ) -> tuple[Experiment, str]:
+    """Copy the run onto the integrator's sample and apparatus fields.
+
+    Only a declared vacuum Langmuir source replaces the method. An unclaimed
+    row keeps the printed method: forcing Langmuir makes the vacuum owner
+    treat the open-system token as a printed vacuum and skip fO2.
+    """
+
     method_state = experiment.method
     printed_method = (
         str(getattr(method_state.value, "value", method_state.value))
@@ -20409,12 +20468,12 @@ def _langmuir_scoring_experiment(
         if experiment.apparatus is None
         else replace(experiment.apparatus, geometry=geometry)
     )
-    scoring = replace(
-        experiment,
-        method=State.of(MethodToken.LANGMUIR_FREE_EVAPORATION),
-        sample=sample,
-        apparatus=apparatus,
-    )
+    scoring = replace(experiment, sample=sample, apparatus=apparatus)
+    if congruent_vacuum_preset:
+        scoring = replace(
+            scoring,
+            method=State.of(MethodToken.LANGMUIR_FREE_EVAPORATION),
+        )
     if pressure is not None and not _pressure_is_usable(
         experiment.pressure_environment.total_pressure_Pa
     ):
@@ -20533,6 +20592,7 @@ def _langmuir_preset_notices(
     printed_method: str,
     *,
     geometry_default: bool,
+    congruent_vacuum_preset: bool = False,
 ) -> tuple[Notice, ...]:
     from simulator.battery.residue import (
         _HASHIMOTO_DENSITY_KG_M3,
@@ -20552,36 +20612,43 @@ def _langmuir_preset_notices(
             "initial area is the printed exposed area; the 2700 kg/m3 "
             "sphere default is not used"
         )
-    notices = [
-        Notice(
-            kind=NoticeKind.FALLBACK,
-            affected_quantities=(quantity,),
-            reason=(
-                f"printed method={printed_method}; scoring preset uses "
-                "langmuir_free_evaporation on a copy of the experiment; "
-                "the stored method is unchanged; Hertz-Knudsen free "
-                "evaporation with no gas film (gas_resistance_enabled is "
-                "false on this integrator; series_flux is not applied)"
-            ),
-            origin=_LANGMUIR_PRESET_ORIGIN,
-        ),
+    notices = []
+    if congruent_vacuum_preset:
+        notices.append(
+            Notice(
+                kind=NoticeKind.FALLBACK,
+                affected_quantities=(quantity,),
+                reason=(
+                    f"printed method={printed_method}; scoring preset uses "
+                    "langmuir_free_evaporation on a copy of the experiment; "
+                    "the stored method is unchanged; Hertz-Knudsen free "
+                    "evaporation with no gas film (gas_resistance_enabled is "
+                    "false on this integrator; series_flux is not applied)"
+                ),
+                origin=_LANGMUIR_PRESET_ORIGIN,
+            )
+        )
+    notices.append(
         Notice(
             kind=NoticeKind.FALLBACK if geometry_default else NoticeKind.ENGINE_MODEL_CAVEAT,
             affected_quantities=(quantity,),
             reason=geometry_reason,
             origin=_LANGMUIR_PRESET_ORIGIN,
-        ),
-        Notice(
-            kind=NoticeKind.ENGINE_MODEL_CAVEAT,
-            affected_quantities=(quantity,),
-            reason=(
-                "no located fO2_Pa is passed to the integrator; a printed "
-                "buffer label, if any, is not parsed into pascals; the "
-                "integrator keeps its congruent oxygen balance"
-            ),
-            origin=_LANGMUIR_PRESET_ORIGIN,
-        ),
-    ]
+        )
+    )
+    if congruent_vacuum_preset:
+        notices.append(
+            Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(quantity,),
+                reason=(
+                    "no located fO2_Pa is passed to the integrator; a printed "
+                    "buffer label, if any, is not parsed into pascals; the "
+                    "integrator keeps its congruent oxygen balance"
+                ),
+                origin=_LANGMUIR_PRESET_ORIGIN,
+            )
+        )
     for flag in flags:
         if flag.startswith("mass_loss_bound:") or flag.startswith(
             "mass_loss_area_self_similarity:"
@@ -20589,10 +20656,16 @@ def _langmuir_preset_notices(
             continue
         if flag.startswith("mass_loss_total_pressure_assumption:"):
             kind = NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
-            reason = (
-                flag.split(": ", 1)[1]
-                + "; this is the scorer's unprinted-pressure default, not 1 atm"
-            )
+            body = flag.split(": ", 1)[1]
+            # The vacuum preset's 1e-6 bar default is not 1 atm. The ambient
+            # owner's 101325 Pa flag already names that default.
+            if "101325" in body or "1 atm" in body:
+                reason = body
+            else:
+                reason = (
+                    body
+                    + "; this is the scorer's unprinted-pressure default, not 1 atm"
+                )
         elif flag.startswith("mass_loss_alpha_assumed_unity:"):
             kind = NoticeKind.FALLBACK
             reason = (
@@ -20628,6 +20701,48 @@ def _langmuir_preset_notices(
     return tuple(notices)
 
 
+def _langmuir_not_modelled_oxides(metadata: object) -> frozenset[str]:
+    """Oxides the integrator kept because they have no evaporation channel."""
+
+    if not isinstance(metadata, Mapping):
+        return frozenset()
+    encoded = metadata.get("not_modelled_oxides")
+    if isinstance(encoded, str):
+        parsed = json.loads(encoded)
+    elif isinstance(encoded, (list, tuple, set, frozenset)):
+        parsed = list(encoded)
+    else:
+        return frozenset()
+    if not isinstance(parsed, list):
+        return frozenset()
+    return frozenset(str(oxide) for oxide in parsed)
+
+
+def _element_oxides_lack_evaporation_channel(
+    element: str,
+    initial_inventory_mol: Mapping[str, object],
+    not_modelled: frozenset[str],
+) -> bool:
+    """True when every positive host oxide of the element has no channel."""
+
+    from simulator.battery.residue import _formula_terms
+
+    if not not_modelled:
+        return False
+    hosts: list[str] = []
+    for oxide, amount in initial_inventory_mol.items():
+        try:
+            moles = float(amount)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(moles) or moles <= 0.0:
+            continue
+        atoms, _molar_mass = _formula_terms(str(oxide))
+        if atoms.get(element, 0.0) > 0.0:
+            hosts.append(str(oxide))
+    return bool(hosts) and all(oxide in not_modelled for oxide in hosts)
+
+
 def _langmuir_residue_prediction(
     context: ScoreContext,
     reference: Observation,
@@ -20635,8 +20750,14 @@ def _langmuir_residue_prediction(
     cache: dict[
         tuple[str, Engine, frozenset[str] | None], Mapping[str, object]
     ],
+    *,
+    congruent_vacuum_preset: bool = False,
 ) -> EnginePrediction:
-    """Project one residue cell from the free-evaporation integrator."""
+    """Project one residue cell from the free-evaporation integrator.
+
+    A declared vacuum Langmuir source may pass congruent_vacuum_preset.
+    An unclaimed row leaves it false and is scored on the printed method.
+    """
 
     from simulator.battery.residue import (
         ResidueEngineNonconvergence,
@@ -20716,6 +20837,11 @@ def _langmuir_residue_prediction(
                         "" if temperature is None else format(temperature, "f"),
                         _condition_point_token(reference, "duration_s"),
                         _condition_point_token(reference, "duration_h"),
+                        "congruent" if congruent_vacuum_preset else "printed-method",
+                        _condition_point_token(reference, "fO2_log"),
+                        _condition_point_token(reference, "fO2_Pa"),
+                        _condition_point_token(reference, "oxygen_partial_pressure_Pa"),
+                        _condition_point_token(reference, "total_pressure_Pa"),
                     )
                 )
             }
@@ -20766,9 +20892,11 @@ def _langmuir_residue_prediction(
                 area_m2=area_m2,
                 area_locator=area_locator,
                 pressure=pressure,
+                congruent_vacuum_preset=congruent_vacuum_preset,
             )
             from simulator.battery.residue import (
                 IsolatedOpenImccWorkerError,
+                _mass_loss_method_for_prediction,
                 predict_mass_loss_fraction,
             )
             from simulator.melt_backend.openimcc_bridge import (
@@ -20776,7 +20904,24 @@ def _langmuir_residue_prediction(
             )
 
             try:
-                pressure_pa = _langmuir_evaluated_pressure_pa(scoring, scoring_row)
+                decision = _mass_loss_method_for_prediction(
+                    scoring,
+                    observation=scoring_row,
+                    temperature_K=(
+                        None if temperature is None else float(temperature)
+                    ),
+                )
+                if decision is None:
+                    raise ResidueInventoryRefusal(
+                        "residue_method_unsupported",
+                        "mass-loss method owner returned no decision",
+                    )
+                pressure_pa = _langmuir_route_pressure_pa(
+                    scoring,
+                    scoring_row,
+                    decision,
+                    congruent_vacuum_preset=congruent_vacuum_preset,
+                )
                 duration_amount = None
                 for condition_name, scale in _PRINTED_DURATION_FIELD_SCALES:
                     found = _observation_condition_amount(scoring_row, condition_name, scale)
@@ -20808,6 +20953,37 @@ def _langmuir_residue_prediction(
                     "detail": str(exc.detail or ""),
                 }
             else:
+                buffered = getattr(decision, "buffered_fO2_log", None)
+                fo2_pa = None
+                if (
+                    not congruent_vacuum_preset
+                    and isinstance(buffered, (int, float))
+                    and not isinstance(buffered, bool)
+                    and math.isfinite(float(buffered))
+                ):
+                    # Owner log is log10(pO2_Pa / bar). Pa = 10**log * 1e5 Pa/bar.
+                    fo2_pa = (
+                        Decimal(str(10 ** float(buffered))) * PA_PER_BAR_DEC
+                    )
+                if congruent_vacuum_preset and fo2_pa is None:
+                    fo2_transport: object = "congruent_vacuum_oxygen_balance"
+                elif (
+                    isinstance(buffered, (int, float))
+                    and not isinstance(buffered, bool)
+                    and math.isfinite(float(buffered))
+                ):
+                    fo2_transport = float(buffered)
+                else:
+                    fo2_transport = None
+                backpressure = getattr(decision, "species_backpressure_Pa", None)
+                flag_list = list(tuple(getattr(result, "engine_flags", ()) or ()))
+                for extra in (
+                    getattr(decision, "assumption", None),
+                    getattr(decision, "pressure_assumption", None),
+                    *tuple(getattr(decision, "flags", ()) or ()),
+                ):
+                    if isinstance(extra, str) and extra and extra not in flag_list:
+                        flag_list.append(extra)
                 cached = {
                     "composition_wt_pct": dict(result.composition_wt_pct or {}),
                     "final_inventory_mol": dict(result.final_inventory_mol or {}),
@@ -20815,13 +20991,34 @@ def _langmuir_residue_prediction(
                         {str(name): float(amount) for name, amount in weights.items()},
                         float(mass_kg),
                     ),
-                    "flags": tuple(result.engine_flags),
+                    "flags": tuple(flag_list),
                     "printed_method": printed_method,
                     "geometry_default": geometry_default,
                     "mass_kg": format(mass_kg, "f"),
                     "pressure_Pa": format(pressure_pa, "f"),
                     "duration_s": (
                         None if duration_amount is None else format(duration_amount, "f")
+                    ),
+                    "fo2_pa": None if fo2_pa is None else format(fo2_pa, "f"),
+                    "fo2_transport": fo2_transport,
+                    "congruent_vacuum_preset": congruent_vacuum_preset,
+                    "regime": str(getattr(decision, "regime", "") or ""),
+                    "area_m2": format(area_m2, "f"),
+                    "temperature_K": (
+                        None if temperature is None else format(temperature, "f")
+                    ),
+                    "species_backpressure_Pa": (
+                        None
+                        if not isinstance(backpressure, (int, float))
+                        or isinstance(backpressure, bool)
+                        else float(backpressure)
+                    ),
+                    "not_modelled_oxides": tuple(
+                        sorted(
+                            _langmuir_not_modelled_oxides(
+                                getattr(result, "engine_metadata", None)
+                            )
+                        )
                     ),
                     "error": None,
                 }
@@ -20846,10 +21043,12 @@ def _langmuir_residue_prediction(
         inventory = cached.get("final_inventory_mol")
         if not isinstance(composition_wt, Mapping) or not isinstance(inventory, Mapping):
             raise ResidueInventoryRefusal("residue_metric_domain", formula)
+        not_modelled = frozenset(cached.get("not_modelled_oxides") or ())
+        initial_inventory = cached.get("initial_inventory_mol")
         if is_retention:
             from simulator.battery.residue import (
-                _element_retention_ratio_from_inventories,
                 _printed_fm_definition,
+                _projected_element_retention_ratio,
             )
 
             definition, definition_record = _printed_fm_definition(
@@ -20860,33 +21059,74 @@ def _langmuir_residue_prediction(
                     "fo_definition_mismatch",
                     f"identity subtype={subtype}; fm_definition={definition}",
                 )
-            initial_inventory = cached.get("initial_inventory_mol")
             if not isinstance(initial_inventory, Mapping):
                 raise ResidueInventoryRefusal(
                     "element_inventory_unavailable", "initial inventory is unavailable"
                 )
-            retention = _element_retention_ratio_from_inventories(
+            if _element_oxides_lack_evaporation_channel(
+                formula, initial_inventory, not_modelled
+            ):
+                raise ResidueInventoryRefusal(
+                    "channel_missing",
+                    f"no evaporation channel for {formula}",
+                )
+            gas_conditions: dict[str, object] = {
+                "regime": str(cached.get("regime") or ""),
+            }
+            if cached.get("pressure_Pa") is not None:
+                gas_conditions["total_pressure_Pa"] = float(cached["pressure_Pa"])
+            if cached.get("species_backpressure_Pa") is not None:
+                gas_conditions["species_backpressure_Pa"] = float(
+                    cached["species_backpressure_Pa"]
+                )
+            retention = _projected_element_retention_ratio(
+                {
+                    "duration": (
+                        None
+                        if cached.get("duration_s") is None
+                        else float(cached["duration_s"])
+                    ),
+                    "temperature": (
+                        None
+                        if cached.get("temperature_K") is None
+                        else float(cached["temperature_K"])
+                    ),
+                    "fO2": cached.get("fo2_transport"),
+                    "starting_composition": initial_inventory,
+                    "sample_area_or_geometry": (
+                        None
+                        if cached.get("area_m2") is None
+                        else float(cached["area_m2"])
+                    ),
+                    "gas_conditions": gas_conditions,
+                },
                 initial_inventory,
                 inventory,
                 formula,
                 definition,
                 concentration_basis=definition_record.get("concentration_basis"),
+                nonpositive_detail=f"no positive {formula} retention",
             )
-            if not math.isfinite(retention) or retention <= 0.0:
-                raise ResidueInventoryRefusal(
-                    "element_unavailable", f"no positive {formula} retention"
-                )
             value = Decimal(str(retention))
         elif subtype == "oxide_wt_percent":
+            if formula in not_modelled:
+                raise ResidueInventoryRefusal(
+                    "channel_missing",
+                    f"no evaporation channel for {formula}",
+                )
             predicted = composition_wt.get(formula)
             if (
                 not isinstance(predicted, (int, float))
                 or isinstance(predicted, bool)
                 or not math.isfinite(float(predicted))
-                or float(predicted) <= 0.0
             ):
                 raise ResidueInventoryRefusal(
                     "oxide_not_in_integrator_inventory", formula
+                )
+            if float(predicted) <= 0.0:
+                raise ResidueInventoryRefusal(
+                    "residue_metric_domain",
+                    f"no positive {formula} residue",
                 )
             value = Decimal(str(predicted))
         else:
@@ -20894,12 +21134,26 @@ def _langmuir_residue_prediction(
                 _inventory_bulk_and_element_masses_kg,
             )
 
+            if isinstance(initial_inventory, Mapping) and (
+                _element_oxides_lack_evaporation_channel(
+                    formula, initial_inventory, not_modelled
+                )
+            ):
+                raise ResidueInventoryRefusal(
+                    "channel_missing",
+                    f"no evaporation channel for {formula}",
+                )
             total_kg, masses = _inventory_bulk_and_element_masses_kg(
                 inventory, 0.0, (formula,)
             )
             ppm = masses[formula] / total_kg * 1.0e6
-            if not math.isfinite(ppm) or ppm <= 0.0:
+            if not math.isfinite(ppm):
                 raise ResidueInventoryRefusal("element_unavailable", formula)
+            if ppm <= 0.0:
+                raise ResidueInventoryRefusal(
+                    "residue_metric_domain",
+                    f"no positive {formula} residue",
+                )
             value = Decimal(str(ppm))
         flags = cached.get("flags")
         flag_tuple = tuple(flags) if isinstance(flags, tuple) else ()
@@ -20910,11 +21164,14 @@ def _langmuir_residue_prediction(
             and cached.get("pressure_Pa") is not None
             and cached.get("duration_s") is not None
         ):
+            stored_fo2 = cached.get("fo2_pa")
             filled_identity = _langmuir_prediction_identity(
                 reference,
                 mass_kg=Decimal(str(cached["mass_kg"])),
                 pressure_pa=Decimal(str(cached["pressure_Pa"])),
                 duration_s=Decimal(str(cached["duration_s"])),
+                fo2_pa=None if stored_fo2 is None else Decimal(str(stored_fo2)),
+                congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
             )
         return _langmuir_cell_prediction(
             engine,
@@ -20931,6 +21188,7 @@ def _langmuir_residue_prediction(
                 flag_tuple,
                 printed_method,
                 geometry_default=bool(cached.get("geometry_default")),
+                congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
             ),
         )
     except ResidueInventoryRefusal as exc:

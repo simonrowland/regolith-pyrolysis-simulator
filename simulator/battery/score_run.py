@@ -614,6 +614,7 @@ def _score_store_with_decisions(
                                 point,
                                 engine,
                                 residue_prediction_cache,
+                                congruent_vacuum_preset=True,
                             )
                         if (
                             _shard_failure_reason is None
@@ -643,8 +644,9 @@ def _score_store_with_decisions(
                             }
                             and engine in {Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL}
                         ):
-                            # The free-evaporation owner can predict these cells;
-                            # source-specific presets above only override its defaults.
+                            # Unclaimed rows keep the printed method. The mass-loss
+                            # owner applies printed fO2 or DP-010. Do not pass
+                            # congruent_vacuum_preset here.
                             prediction = _langmuir_residue_prediction(
                                 context,
                                 point,

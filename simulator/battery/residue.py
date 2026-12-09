@@ -3069,6 +3069,56 @@ def _mass_loss_row_carrier_gas(observation: object | None) -> str | None:
     }.get(carrier.casefold(), carrier) or None
 
 
+def _mass_loss_vacuum_printed(experiment: object, observation: object | None) -> bool:
+    """Whether the printed record is a vacuum study.
+
+    The method owner calls this before a defaulted Langmuir regime can be
+    mistaken for a printed vacuum method. A partial test double is not a
+    vacuum record.
+    """
+
+    from simulator.battery.records import Experiment
+    from simulator.battery.waypoints import _is_vacuum_study
+
+    if not isinstance(experiment, Experiment):
+        return False
+    return _is_vacuum_study(experiment, None, observation)
+
+
+def _species_far_field_background_Pa(
+    species_backpressure_Pa: float | None,
+    total_pressure_Pa: float | None,
+    *,
+    zero_background: bool,
+) -> float:
+    """Species ceiling subtracted in the Hertz-Knudsen far field.
+
+    Premise: the flux is J_i = alpha_i * (P_i,eq - P_i,far) /
+    sqrt(2*pi*M_i*R*T). P_i,far is that species' partial pressure. The
+    carrier total pressure is a separate gas-film input and is not P_i,far.
+    Relation: an open sink uses P_i,far = 0. A vacuum congruent preset
+    leaves the species back-pressure unset and may use P_total only when
+    P_total is at or below the vacuum ceiling, 1 Pa.
+    Units: Pa - Pa = Pa. Using 101325 Pa as P_i,far exceeds oxide vapour
+    pressures and zeroes the flux; 0 Pa does not.
+    Limit: P_total <= 1 Pa is returned unchanged when the species
+    back-pressure was left unset, so a vacuum Langmuir source is unchanged.
+    """
+
+    if zero_background:
+        return 0.0
+    if species_backpressure_Pa is not None:
+        return float(species_backpressure_Pa)
+    from simulator.battery.waypoints import _VACUUM_PRESSURE_THRESHOLD_PA
+
+    if (
+        total_pressure_Pa is not None
+        and total_pressure_Pa <= float(_VACUUM_PRESSURE_THRESHOLD_PA)
+    ):
+        return float(total_pressure_Pa)
+    return 0.0
+
+
 def _mass_loss_method_for_prediction(
     experiment: object,
     *,
@@ -3174,7 +3224,17 @@ def _mass_loss_method_for_prediction(
     if pressure_is_bound:
         total_pressure_Pa = float(pressure_value.bound_value)
 
-    if regime == "legacy_free_molecular":
+    # Premise: a defaulted Langmuir method is not a printed vacuum. Oxygen
+    # potential is the printed fO2, or DP-010 ambient air
+    # (pO2 = 0.21 * P_total) when fO2 is absent and vacuum is not printed.
+    # Relation: that fO2 is the block below; P_far stays 0 Pa rather than
+    # P_total. Units: 0.21 * 101325 Pa = 21278.25 Pa = 0.2127825 bar,
+    # log10(pO2/bar) = log10(0.2127825). Limit: an explicit Langmuir method,
+    # or any row whose printed record is vacuum, returns here and keeps the
+    # congruent preset.
+    if regime == "legacy_free_molecular" and (
+        assumption is None or _mass_loss_vacuum_printed(experiment, observation)
+    ):
         return _MassLossMethodDecision(
             method=method_value,
             regime=regime,
@@ -3348,6 +3408,34 @@ def _mass_loss_method_for_prediction(
                     "mass_loss_co2_carrier_redox_unbuffered_open_sink: "
                     f"pO2_bar={pO2_bar}; basis=CO2 dissociation result unavailable"
                 )
+
+    if regime == "legacy_free_molecular":
+        # The printed method had no vacuum adapter. Keep the flagged Langmuir
+        # kinetic default (no gas film) but do not skip the fO2 block above
+        # and do not put P_total on the species ceiling.
+        if buffered_fO2_log is None and source_pressure > 0.0:
+            pO2_Pa = cover_gas_partial_pressures("air", source_pressure)["O2"]
+            buffered_fO2_log = math.log10(pO2_Pa / PA_PER_BAR)
+            flags.append(
+                "mass_loss_ambient_air_redox_default: pO2=0.21*P_total; "
+                f"pO2_Pa={pO2_Pa:.17g}; basis=DP-010"
+            )
+        if hydrogen_ambient:
+            flags.append(
+                "mass_loss_far_field_species_backpressure_zero_open_sweep: "
+                "ambient=H2; default=0 Pa; basis=unreacted carrier-gas sink"
+            )
+        return _MassLossMethodDecision(
+            method=method_value,
+            regime="legacy_free_molecular",
+            assumption=assumption,
+            total_pressure_Pa=source_pressure,
+            pressure_is_bound=pressure_is_bound,
+            species_backpressure_Pa=0.0,
+            buffered_fO2_log=buffered_fO2_log,
+            pressure_assumption=pressure_assumption,
+            flags=tuple(flags),
+        )
 
     bridge_flag = (
         "method_bridge_tga_gas_film"
@@ -3797,6 +3885,15 @@ def _predict_mass_loss_fraction_after_duration(
     if pressure_assumption_flag is not None:
         provenance["pressure_assumption"] = pressure_assumption_flag
     if total_pressure_Pa is None:
+        # Only the vacuum congruent preset leaves pressure unset. Its scorer
+        # default is 1e-6 bar, and the notice names that default. A non-vacuum
+        # decision sets 101325 Pa in the method owner and must not take this
+        # vacuum default.
+        if method_decision.regime not in {"legacy_free_molecular", "free_molecular"}:
+            raise ResidueInventoryRefusal(
+                "total_pressure_not_stated",
+                "non-vacuum mass-loss decision left total pressure unset",
+            )
         (
             total_pressure_Pa,
             _pressure_assumption_notice,
@@ -4053,11 +4150,10 @@ def _predict_mass_loss_fraction_after_duration(
                 duration_s=seconds, steps=min(_HASHIMOTO_N_CAP, max(1, math.ceil(seconds / 60.0))),
                 geometry_policy_id="sphere_constant" if rectangle else "sphere_shrinking",
                 initial_area_m2=area_m2, initial_sample_mass_kg=sample_mass_kg,
-                background_pressure_Pa=(
-                    0.0 if zero_background
-                    else method_decision.species_backpressure_Pa
-                    if method_decision.species_backpressure_Pa is not None
-                    else total_pressure_Pa
+                background_pressure_Pa=_species_far_field_background_Pa(
+                    method_decision.species_backpressure_Pa,
+                    total_pressure_Pa,
+                    zero_background=zero_background,
                 ),
                 **(
                     {
@@ -4324,6 +4420,8 @@ def _predict_mass_loss_fraction_after_duration(
         payload = omission_payload()
         if payload is not None:
             metadata["below_threshold_omissions"] = payload
+        if not_modelled:
+            metadata["not_modelled_oxides"] = json.dumps(sorted(not_modelled))
         composition_wt_pct = None
         final_inventory_mol = None
         if project_composition:
@@ -5625,6 +5723,43 @@ def _element_retention_ratio_from_inventories(
     if not math.isfinite(bulk_mass_factor) or bulk_mass_factor <= 0.0:
         raise ResidueInventoryRefusal("residue_bulk_mass_invalid")
     return mass_retention / bulk_mass_factor
+
+
+def _projected_element_retention_ratio(
+    transport_inputs: Mapping[str, object],
+    initial_inventory_mol: Mapping[str, float],
+    final_inventory_mol: Mapping[str, float],
+    element: str,
+    definition: str,
+    *,
+    concentration_basis: str | None = None,
+    initial_oxygen_exchange_mol: float = 0.0,
+    final_oxygen_exchange_mol: float = 0.0,
+    initial_bulk_mass_adjustment_kg: float = 0.0,
+    final_bulk_mass_adjustment_kg: float = 0.0,
+    nonpositive_detail: str,
+) -> float:
+    """Project one retention ratio through the shared gate and ratio owner.
+
+    Hashimoto, Knudsen, Sossi and the residue route all call this. A computed
+    non-positive ratio is residue_metric_domain, not an unsupported species.
+    """
+
+    _require_element_retention_transport_inputs(transport_inputs)
+    value = _element_retention_ratio_from_inventories(
+        initial_inventory_mol,
+        final_inventory_mol,
+        element,
+        definition,
+        concentration_basis=concentration_basis,
+        initial_oxygen_exchange_mol=initial_oxygen_exchange_mol,
+        final_oxygen_exchange_mol=final_oxygen_exchange_mol,
+        initial_bulk_mass_adjustment_kg=initial_bulk_mass_adjustment_kg,
+        final_bulk_mass_adjustment_kg=final_bulk_mass_adjustment_kg,
+    )
+    if not math.isfinite(value) or value <= 0.0:
+        raise ResidueInventoryRefusal("residue_metric_domain", nonpositive_detail)
+    return value
 
 
 def _sossi_project_element_ppm(

@@ -332,6 +332,88 @@ def test_unclaimed_residue_route_removal_is_mutation_killed(
     assert calls
 
 
+def _state_amount(state) -> float:
+    raw = state.value
+    point = getattr(raw, "point", None)
+    if point is not None:
+        return float(point)
+    return float(raw)
+
+
+@pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
+def test_unclaimed_row_keeps_printed_method_and_owner_fo2(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An unclaimed row is not rewritten to Langmuir and not left without fO2.
+
+    DP-010 is pO2 = 0.21 * P_total. Neuman prints no chamber pressure and no
+    numeric fO2, so P_total is the flagged 101325 Pa and pO2 is 0.21 of that.
+    """
+
+    from dataclasses import replace
+
+    import simulator.battery.residue as residue
+    import simulator.battery.score as score_module
+    import simulator.battery.score_run as score_run
+
+    neuman = load_score_context(sources=(NEUMAN_SOURCE,))
+    cao = neuman.observations[NEUMAN_CAO]
+    monkeypatch.setattr(score_run, "declared_residue_predictor", lambda _source_id: None)
+
+    def assert_printed_conditions() -> None:
+        calls: list[tuple[object, object, dict[str, object]]] = []
+        monkeypatch.setattr(
+            residue,
+            "predict_mass_loss_fraction",
+            _stub(12.5, calls, engine_flags=("mass_loss_alpha_assumed_unity:Ca",)),
+        )
+        residual = _score_single(neuman, cao, engine)
+        assert calls
+        method = calls[-1][1].method
+        assert method.is_value
+        assert method.value.value == "aerodynamic_levitation_laser_heating"
+        reasons = "\n".join(notice.reason for notice in residual.notices)
+        assert "mass_loss_ambient_air_redox_default" in reasons
+        assert "101325" in reasons
+        assert "congruent oxygen balance" not in reasons
+        assert "scoring preset uses langmuir_free_evaporation" not in reasons
+        assert "1e-06" not in reasons
+        prediction = score_module._langmuir_residue_prediction(
+            neuman, cao, engine, {}
+        )
+        assert prediction.value is not None
+        identity = prediction.identity
+        assert identity.fO2_Pa is not None and identity.fO2_Pa.is_value
+        assert identity.total_pressure_Pa is not None and identity.total_pressure_Pa.is_value
+        assert _state_amount(identity.fO2_Pa) == pytest.approx(0.21 * 101325.0)
+        assert _state_amount(identity.total_pressure_Pa) == pytest.approx(101325.0)
+
+    assert_printed_conditions()
+    real_scoring = score_module._langmuir_scoring_experiment
+
+    def force_langmuir(*args, **kwargs):
+        kwargs["congruent_vacuum_preset"] = True
+        return real_scoring(*args, **kwargs)
+
+    monkeypatch.setattr(score_module, "_langmuir_scoring_experiment", force_langmuir)
+    with pytest.raises(AssertionError):
+        assert_printed_conditions()
+    monkeypatch.setattr(score_module, "_langmuir_scoring_experiment", real_scoring)
+    real_owner = residue._mass_loss_method_for_prediction
+
+    def drop_fo2(*args, **kwargs):
+        decision = real_owner(*args, **kwargs)
+        kept = tuple(
+            flag for flag in decision.flags
+            if "mass_loss_ambient_air_redox_default" not in flag
+        )
+        return replace(decision, buffered_fO2_log=None, flags=kept)
+
+    monkeypatch.setattr(residue, "_mass_loss_method_for_prediction", drop_fo2)
+    with pytest.raises(AssertionError):
+        assert_printed_conditions()
+
+
 @pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
 def test_unmodelled_species_is_typed_and_never_scores_as_zero(
     engine: Engine, monkeypatch: pytest.MonkeyPatch
@@ -397,6 +479,204 @@ def test_unmodelled_oxide_wt_percent_is_typed_and_never_zero(
     assert residual.numeric is None
     assert residual.refusal is not None
     assert residual.refusal.detail["reason"] == "oxide_not_in_starting_charge"
+
+
+def _no_channel_stub(calls: list):
+    def predict(_engine, experiment, **kwargs):
+        calls.append((_engine, experiment, kwargs))
+        return SimpleNamespace(
+            composition_wt_pct={"CaO": 12.5, "SiO2": 45.0},
+            final_inventory_mol={"CaO": 1.0, "SiO2": 1.0},
+            engine_flags=(
+                "mass_loss_not_modelled: missing evaporation channel; "
+                "retain at initial inventory",
+            ),
+            engine_metadata={"not_modelled_oxides": '["CaO"]'},
+        )
+
+    return predict
+
+
+@pytest.mark.parametrize(
+    "cell",
+    ("oxide_wt_percent", "element_ppm_by_mass", "mass_retention"),
+)
+@pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
+def test_no_channel_oxide_in_the_charge_is_refused(
+    engine: Engine,
+    cell: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CaO is in the starting charge and the integrator names it unmodelled.
+
+    The cell must refuse for wt%, ppm and retention. A mutation that drops
+    the unmodelled set emits the retained number and fails this assertion.
+    """
+
+    from dataclasses import replace
+
+    import simulator.battery.residue as residue
+    import simulator.battery.score as score_module
+    from simulator.battery.enums import Phase, Quantity
+    from simulator.battery.records import Located, Locator, Species, State
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    source_row = context.observations[NEUMAN_CAO]
+    weights, _locator = score_module._starting_oxide_weights(source_row)
+    assert "CaO" in weights
+    if cell == "oxide_wt_percent":
+        reference = source_row
+    elif cell == "element_ppm_by_mass":
+        reference = replace(
+            source_row,
+            identity=replace(
+                source_row.identity,
+                subtype=State.of("element_ppm_by_mass"),
+                species=Species("Ca", Phase.L),
+            ),
+        )
+    else:
+        reference = replace(
+            source_row,
+            identity=replace(
+                source_row.identity,
+                quantity=Quantity.ELEMENT_RETENTION_RATIO,
+                subtype=State.of("mass_retention"),
+                species=Species("Ca", Phase.L),
+            ),
+            point_conditions={
+                **(source_row.point_conditions or {}),
+                "fm_definition": Located(
+                    State.of(
+                        {
+                            "definition": "mass_retention",
+                            "quote": "synthetic no-channel probe",
+                            "page": 1,
+                        }
+                    ),
+                    locator=Locator(page=1),
+                ),
+            },
+        )
+    context = replace(
+        context,
+        observations={**context.observations, source_row.observation_id: reference},
+    )
+
+    def assert_channel_refusal() -> None:
+        calls: list = []
+        monkeypatch.setattr(residue, "predict_mass_loss_fraction", _no_channel_stub(calls))
+        prediction = score_module._langmuir_residue_prediction(
+            context, reference, engine, {}
+        )
+        assert calls, "the oxide never reached the integrator"
+        assert prediction.value is None
+        assert prediction.refusal_detail["reason"] == "channel_missing"
+
+    assert_channel_refusal()
+    monkeypatch.setattr(
+        score_module, "_langmuir_not_modelled_oxides", lambda _metadata: frozenset()
+    )
+    with pytest.raises(AssertionError):
+        assert_channel_refusal()
+
+
+@pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
+def test_computed_zero_is_metric_domain_not_unsupported_species(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dataclasses import replace
+
+    import simulator.battery.residue as residue
+    import simulator.battery.score as score_module
+    from simulator.battery.enums import ExecutionState, Phase, Quantity, RefusalReason
+    from simulator.battery.records import Located, Locator, Species, State
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    source_row = context.observations[NEUMAN_CAO]
+
+    def predict_zero(_engine, _experiment, **_kwargs):
+        return SimpleNamespace(
+            composition_wt_pct={"CaO": 0.0, "SiO2": 50.0},
+            final_inventory_mol={"CaO": 0.0, "SiO2": 1.0},
+            engine_flags=(),
+        )
+
+    def predict_missing(_engine, _experiment, **_kwargs):
+        return SimpleNamespace(
+            composition_wt_pct={"SiO2": 50.0},
+            final_inventory_mol={"SiO2": 1.0},
+            engine_flags=(),
+        )
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict_zero)
+    zero = score_module._langmuir_residue_prediction(
+        context, source_row, engine, {}
+    )
+    assert zero.value is None
+    assert zero.refusal_detail["reason"] == "residue_metric_domain"
+    assert zero.refusal_reason is RefusalReason.UNSUPPORTED
+    assert zero.execution.state is ExecutionState.NOT_PROBED
+    assert zero.refusal_reason is not RefusalReason.OUTSIDE_SUPPORTED_SPECIES
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict_missing)
+    missing = score_module._langmuir_residue_prediction(
+        context, source_row, engine, {}
+    )
+    assert missing.refusal_detail["reason"] == "oxide_not_in_integrator_inventory"
+    assert missing.refusal_reason is RefusalReason.OUTSIDE_SUPPORTED_SPECIES
+
+    ppm_row = replace(
+        source_row,
+        identity=replace(
+            source_row.identity,
+            subtype=State.of("element_ppm_by_mass"),
+            species=Species("Ca", Phase.L),
+        ),
+    )
+    context = replace(
+        context,
+        observations={**context.observations, source_row.observation_id: ppm_row},
+    )
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict_zero)
+    ppm = score_module._langmuir_residue_prediction(context, ppm_row, engine, {})
+    assert ppm.refusal_detail["reason"] == "residue_metric_domain"
+    assert ppm.refusal_reason is not RefusalReason.OUTSIDE_SUPPORTED_SPECIES
+
+    retention_row = replace(
+        ppm_row,
+        identity=replace(
+            ppm_row.identity,
+            quantity=Quantity.ELEMENT_RETENTION_RATIO,
+            subtype=State.of("mass_retention"),
+        ),
+        point_conditions={
+            **(source_row.point_conditions or {}),
+            "fm_definition": Located(
+                State.of(
+                    {
+                        "definition": "mass_retention",
+                        "quote": "synthetic zero-retention probe",
+                        "page": 1,
+                    }
+                ),
+                locator=Locator(page=1),
+            ),
+        },
+    )
+    context = replace(
+        context,
+        observations={
+            **context.observations,
+            source_row.observation_id: retention_row,
+        },
+    )
+    retention = score_module._langmuir_residue_prediction(
+        context, retention_row, engine, {}
+    )
+    assert retention.refusal_detail["reason"] == "residue_metric_domain"
+    assert retention.refusal_detail["detail"] == "no positive Ca retention"
+    assert retention.refusal_reason is not RefusalReason.OUTSIDE_SUPPORTED_SPECIES
 
 
 @pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
