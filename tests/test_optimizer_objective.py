@@ -4569,6 +4569,88 @@ def test_refused_interval_contributes_the_activity_one_bound() -> None:
     assert zero_bounds.supply_interval_upper_bound_used == {species: 1}
 
 
+@pytest.mark.parametrize(
+    ("lower_pressure_flag", "expected_kind"),
+    (
+        pytest.param(False, "supply_interval_upper_bound", id="unflagged"),
+        pytest.param(True, "unavailable", id="flagged-lower-pressure"),
+    ),
+)
+def test_diagnostic_alpha_ceiling_requires_a_pressure_upper_bound(
+    lower_pressure_flag: bool,
+    expected_kind: str,
+) -> None:
+    species = "Cr"
+    pressure_pa = 10.0
+    snapshot = _activity_one_refusal_snapshot(
+        species, hour=1, pressure_pa=pressure_pa
+    )
+    record = snapshot.evap_flux.carrier_authority_by_species[species]
+    record["pressure"] = {
+        "kind": "value" if lower_pressure_flag else "upper_bound",
+        "pa": pressure_pa,
+    }
+    record["flux"] = {
+        "kind": "diagnostic_upper_bound",
+        "alpha_ref": f"alpha:{species}",
+        "reaction_id": "henrian_lower_bound_test",
+    }
+    record["is_refused"] = False
+    record["is_flux_active"] = False
+    record["extra"] = {}
+    if lower_pressure_flag:
+        record["extra"]["pressure_bound_flag"] = {
+            "direction": "lower",
+            "relationship": "true_value_gte_reported",
+            "reason": "Henrian gamma>1 lower-bound pressure",
+        }
+
+    interval = _classify_wall_supply_interval(snapshot, species)
+    assert interval.kind == expected_kind
+    bounds = _optimizer_refused_flux_bounds(
+        (snapshot,),
+        (species,),
+        campaigns_elapsed=1.0,
+    )
+    execution = _refused_supply_execution(
+        (snapshot,),
+        ((species, "hot_wall"),),
+    )
+    booked = objective_module._book_wall_deposits_at_vapour_supply(
+        {}, execution.trace.wall_deposit_sticking_authority, execution
+    )
+
+    if lower_pressure_flag:
+        reason = (
+            "lower_bound_pressure_direction_undetermined_"
+            "no_certified_supply_ceiling"
+        )
+        assert interval.evidence == reason
+        assert species not in bounds
+        assert bounds.supply_interval_upper_bound_used == {}
+        assert bounds.supply_unavailable[species] == [reason]
+        assert booked["bookings"] == ()
+        assert species not in booked["deposit"]
+        assert booked["notice_authority"][SUPPLY_UNAVAILABLE][species] == [
+            reason
+        ]
+        assert SUPPLY_INTERVAL_UPPER_BOUND_USED not in booked[
+            "notice_authority"
+        ]
+        assert record["extra"]["pressure_bound_flag"]["direction"] == "lower"
+        assert all(
+            "supply_upper_bound_kg" not in item
+            for item in booked["bookings"]
+        )
+    else:
+        expected_rate = _activity_one_j_max_kg_hr(pressure_pa=pressure_pa)
+        assert interval.rate_kg_hr == _approx_kg(expected_rate)
+        assert bounds[species] == _approx_kg(expected_rate)
+        assert bounds.supply_interval_upper_bound_used == {species: 1}
+        booking, = booked["bookings"]
+        assert booking["supply_upper_bound_kg"] == _approx_kg(expected_rate)
+
+
 # Sanity value from the parent-oxide debit. M(K) = 39.0983 g/mol and
 # M(K2O) = 94.1956 g/mol, so 1 kg of K2O is 0.8301513021839662 kg of K.
 # M(Na) = 22.98976928 g/mol and M(O) = 15.999 g/mol, so M(Na2O) is
