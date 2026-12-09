@@ -93,6 +93,7 @@ def test_runner_section_layout_matches_pinned_expectations(generated_runner_sect
     # metal_phase, metal_phase_bottom_pool, and seven late stratification
     # records from hours 18-24 because no Fe0 pool forms. Mars and CI keep their
     # section counts.
+    # Regenerated again on Mac-Studio-256-3 at ff8e137536 over green 8d957d27e2.
     for scenario, (_, directory) in generated_runner_sections.items():
         files = read_sections(directory)
         # Content pins certify the historical migration, not future golden values.

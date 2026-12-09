@@ -124,6 +124,7 @@ SCENARIO_FLUX_LEDGER_PINS = {
         # b-776: regenerated on Mac-Studio-256-3 at db85dfc36a over green
         # 8dcfaf14dd; moves start at hour 18 (C3_NA), with unrecovered Fe
         # 0.058 → 0 kg (ferric-first).
+        # regenerated again on Mac-Studio-256-3 at ff8e137536 over green 8d957d27e2.
         "flux_maps_sha256": "9607147bf5cf45309e4d8e756736266ac31e357bbe4e48c94b02fe484afe82ae",
         "ledger_sha256": "6bd6e017827cf6134774d3bf0e2038a07945ad2e4b6b35e75508c8351e064acc",
     },

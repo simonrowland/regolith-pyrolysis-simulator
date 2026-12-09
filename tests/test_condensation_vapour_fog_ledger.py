@@ -36,6 +36,7 @@ _LEDGER_DIGEST = {
     # b-776: regenerated on Mac-Studio-256-3 at db85dfc36a over green
     # 8dcfaf14dd; moves start at hour 18 (C3_NA), with unrecovered Fe
     # 0.058 → 0 kg (ferric-first).
+    # regenerated again on Mac-Studio-256-3 at ff8e137536 over green 8d957d27e2.
     "lunar_c0_24h": "edf4b7c887d513a261210700cc12b1a243f634865359e802254df4f0617aae58",
 }
 
