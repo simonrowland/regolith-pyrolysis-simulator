@@ -207,6 +207,13 @@ def test_parallel_warm_worker_counters_are_summed_per_engine(
             self.static_refusal_counts: dict = {}
             self.selected_reference_ids: set[str] = set()
             self._database = None
+            # The parallel path asks the stream which refs stay public.
+            # These stand-in rows are not held out.
+            self.catalog = {}
+            self.panel_identity_resolver = SimpleNamespace(
+                exposures={},
+                source_class=lambda _row: "public",
+            )
 
         def append_payload_line(self, *_args: Any, **_kwargs: Any) -> None:
             self.count += 1
