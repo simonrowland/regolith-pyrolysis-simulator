@@ -3825,20 +3825,9 @@ def _predict_mass_loss_fraction_after_duration(
         )
         provenance["gas_film_length_assumption"] = gas_film_length_assumption
 
-    total_wt_pct = math.fsum(wt_pct.values())
-    if (
-        not math.isfinite(total_wt_pct)
-        or total_wt_pct <= 0.0
-        or any(not math.isfinite(value) or value < 0.0 for value in wt_pct.values())
-    ):
-        raise ResidueInventoryRefusal("initial_composition_invalid")
-    # Printed oxide wt% are normalized only for source rounding: each m_i is
-    # m0*w_i/Σw. Dividing kg by kg mol^-1 yields mol on the sample-mass basis.
-    initial_inventory_mol = {
-        oxide: sample_mass_kg * (amount / total_wt_pct)
-        / _formula_terms(oxide)[1]
-        for oxide, amount in wt_pct.items()
-    }
+    initial_inventory_mol = _mass_loss_initial_inventory_mol(
+        wt_pct, sample_mass_kg
+    )
     try:
         from openimcc import load_gas_datapack
     except ImportError as exc:
@@ -4352,6 +4341,27 @@ def _predict_mass_loss_fraction_after_duration(
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
         attach_omissions(exc)
         raise
+
+
+def _mass_loss_initial_inventory_mol(
+    wt_pct: Mapping[str, float], sample_mass_kg: float
+) -> dict[str, float]:
+    """Map the printed oxide charge to moles on the stated sample-mass basis."""
+    total_wt_pct = math.fsum(wt_pct.values())
+    if (
+        not math.isfinite(total_wt_pct)
+        or total_wt_pct <= 0.0
+        or any(not math.isfinite(value) or value < 0.0 for value in wt_pct.values())
+    ):
+        raise ResidueInventoryRefusal("initial_composition_invalid")
+    # Premise: printed oxide mass percentages may miss 100 by source rounding.
+    # Normalize each amount w_i by Σw, then n_i=m0*(w_i/Σw)/M_i. The units are
+    # kg * 1 / (kg mol^-1) = mol; the R-11 regression checks Σ(n_i M_i)=m0.
+    return {
+        oxide: sample_mass_kg * (amount / total_wt_pct)
+        / _formula_terms(oxide)[1]
+        for oxide, amount in wt_pct.items()
+    }
 
 
 def _hashimoto_table_row(table: Any, key: str, temperature_K: float) -> Mapping[str, Any]:

@@ -328,6 +328,10 @@ def test_richter_r11_integrator_uses_starting_glass_and_printed_hold(
         oxide: sample_mass_kg * float(amount) / starting_molar_mass
         for oxide, amount in starting_moles.items()
     }
+    assert math.fsum(
+        amount * residue._formula_terms(oxide)[1]
+        for oxide, amount in integrated_start.items()
+    ) == pytest.approx(sample_mass_kg, rel=1.0e-12)
     assert integrated_start == pytest.approx(expected_inventory, rel=1.0e-12)
 
     initial_wt_pct = residue._initial_oxide_wt_percent(sample)

@@ -33,6 +33,7 @@ from simulator.battery.score import (
 
 ROOT = Path(__file__).resolve().parents[2]
 ZHANG_EXTRACT = ROOT / "data/literature/extracts/zhang-2021-acsesc-si.yaml"
+NORRIS_EXTRACT = ROOT / "data/literature/extracts/norris-2016-trace-volatility-thesis.yaml"
 NEUMAN_SOURCE = "neuman-2026-levitation-k-isotopes"
 ZHANG_SOURCE = "zhang-2021-acsesc-si"
 NEUMAN_CAO = (
@@ -66,6 +67,15 @@ def _narrow(context: ScoreContext, rows: dict[str, object]) -> ScoreContext:
     )
 
 
+def _score_single(context: ScoreContext, row, engine: Engine):
+    residuals, _candidates = score_store(
+        _narrow(context, {row.observation_id: row}),
+        engines=(engine,),
+        rail=Rail.RESIDUE_COMPOSITION,
+    )
+    return next(residual for residual in residuals if residual.reference == row.observation_id)
+
+
 def _zhang_context() -> ScoreContext:
     migrator = Migrator(ROOT)
     migrator._migrate_extract(ZHANG_EXTRACT)
@@ -94,7 +104,12 @@ def _by_engine(residuals, observation_id: str) -> dict[str, object]:
     return found
 
 
-def _stub(cao: float, calls: list[tuple[object, object, dict[str, object]]]):
+def _stub(
+    cao: float,
+    calls: list[tuple[object, object, dict[str, object]]],
+    *,
+    engine_flags: tuple[str, ...] = (),
+):
     oxides = {
         "SiO2": 45.0,
         "TiO2": 1.9,
@@ -114,7 +129,7 @@ def _stub(cao: float, calls: list[tuple[object, object, dict[str, object]]]):
         return SimpleNamespace(
             composition_wt_pct=dict(oxides),
             final_inventory_mol={"CaO": 1.0, "SiO2": 1.0},
-            engine_flags=(),
+            engine_flags=engine_flags,
         )
 
     return predict
@@ -266,10 +281,38 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
     )
 
 
-def test_removing_the_declaration_restores_quantity_not_predicted(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
+def test_unclaimed_residue_uses_defaulted_free_evaporation_route(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import simulator.battery.residue as residue
+    import simulator.battery.score_run as score_run
+
+    calls: list[tuple[object, object, dict[str, object]]] = []
+    monkeypatch.setattr(score_run, "declared_residue_predictor", lambda _source_id: None)
+    monkeypatch.setattr(
+        residue,
+        "predict_mass_loss_fraction",
+        _stub(12.5, calls, engine_flags=("mass_loss_alpha_assumed_unity:Ca",)),
+    )
+    neuman = load_score_context(sources=(NEUMAN_SOURCE,))
+    cao = neuman.observations[NEUMAN_CAO]
+    residual = _score_single(neuman, cao, engine)
+    assert residual.numeric is not None
+    assert calls
+    assert any(
+        notice.kind is NoticeKind.FALLBACK
+        and notice.reason.startswith("stated default: evaporation alpha=1")
+        for notice in residual.notices
+    )
+
+
+@pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
+def test_unclaimed_residue_route_removal_is_mutation_killed(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.residue as residue
+    import simulator.battery.score as score_module
     import simulator.battery.score_run as score_run
 
     calls: list[tuple[object, object, dict[str, object]]] = []
@@ -277,15 +320,241 @@ def test_removing_the_declaration_restores_quantity_not_predicted(
     monkeypatch.setattr(residue, "predict_mass_loss_fraction", _stub(12.5, calls))
     neuman = load_score_context(sources=(NEUMAN_SOURCE,))
     cao = neuman.observations[NEUMAN_CAO]
-    residuals, _candidates = score_store(
-        _narrow(neuman, {cao.observation_id: cao}),
-        engines=(Engine.INTERNAL_ANALYTICAL,),
-        rail=Rail.RESIDUE_COMPOSITION,
+
+    def assert_routed() -> None:
+        residual = _score_single(neuman, cao, engine)
+        assert residual.numeric is not None
+
+    assert_routed()
+    monkeypatch.setattr(score_module, "_langmuir_residue_prediction", lambda *_args: None)
+    with pytest.raises(AssertionError):
+        assert_routed()
+    assert calls
+
+
+@pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
+def test_unmodelled_species_is_typed_and_never_scores_as_zero(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import simulator.battery.residue as residue
+    import simulator.battery.score_run as score_run
+
+    monkeypatch.setattr(score_run, "declared_residue_predictor", lambda _source_id: None)
+
+    def should_not_integrate(*_args, **_kwargs):
+        raise AssertionError("an unmodelled element reached the integrator")
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", should_not_integrate)
+    neuman = load_score_context(sources=(NEUMAN_SOURCE,))
+    barium = next(
+        row
+        for row in _residue_rows(neuman, NEUMAN_SOURCE).values()
+        if row.identity.species.formula == "Ba"
+        and row.identity.subtype.is_value
+        and row.identity.subtype.value == "element_ppm_by_mass"
     )
-    residual = next(row for row in residuals if row.reference == NEUMAN_CAO)
+
+    residual = _score_single(neuman, barium, engine)
     assert residual.numeric is None
-    assert residual.refusal.detail["reason"] == "quantity_not_predicted"
-    assert calls == []
+    assert residual.refusal is not None
+    assert residual.refusal.detail["reason"] == "element_unavailable"
+
+
+@pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
+def test_unmodelled_oxide_wt_percent_is_typed_and_never_zero(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dataclasses import replace
+
+    import simulator.battery.residue as residue
+    import simulator.battery.score_run as score_run
+    from simulator.battery.enums import Phase
+    from simulator.battery.records import Species
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    calcium_oxide = _residue_rows(context, NEUMAN_SOURCE)[NEUMAN_CAO]
+    unsupported_oxide = replace(
+        calcium_oxide,
+        identity=replace(
+            calcium_oxide.identity,
+            species=Species("BaO", Phase.L),
+        ),
+    )
+    context = replace(
+        context,
+        observations={
+            **context.observations,
+            unsupported_oxide.observation_id: unsupported_oxide,
+        },
+    )
+    monkeypatch.setattr(score_run, "declared_residue_predictor", lambda _source_id: None)
+
+    def should_not_integrate(*_args, **_kwargs):
+        raise AssertionError("an absent oxide reached the integrator")
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", should_not_integrate)
+    residual = _score_single(context, unsupported_oxide, engine)
+    assert residual.numeric is None
+    assert residual.refusal is not None
+    assert residual.refusal.detail["reason"] == "oxide_not_in_starting_charge"
+
+
+@pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
+def test_generic_retention_route_preserves_typed_species_refusal(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.score as score_module
+    import simulator.battery.score_run as score_run
+    from simulator.battery.enums import Quantity
+
+    migrator = Migrator(ROOT)
+    migrator._migrate_extract(NORRIS_EXTRACT)
+    migrator.finalize()
+    result = migrator.result
+    context = ScoreContext(
+        works=result.works,
+        experiments=result.experiments,
+        observations=result.observations,
+        root=ROOT,
+    )
+    reference = next(
+        row
+        for row in context.observations.values()
+        if row.source_id == "norris-2016-trace-volatility-thesis"
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.ELEMENT_RETENTION_RATIO
+    )
+    monkeypatch.setattr(score_run, "declared_residue_predictor", lambda _source_id: None)
+
+    def assert_typed_refusal() -> None:
+        residual = _score_single(context, reference, engine)
+        assert residual.numeric is None
+        assert residual.refusal is not None
+        assert residual.refusal.detail.get("reason") != "quantity_not_predicted"
+
+    assert_typed_refusal()
+    monkeypatch.setattr(score_module, "_langmuir_residue_prediction", lambda *_args: None)
+    with pytest.raises(AssertionError):
+        assert_typed_refusal()
+
+
+@pytest.mark.parametrize(
+    ("definition", "concentration_basis"),
+    (
+        ("mass_retention", None),
+        ("concentration_retention", "mole_fraction_single_cation_oxide"),
+    ),
+)
+@pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
+def test_retention_mapping_uses_printed_basis_and_mutation_kills_flip(
+    engine: Engine,
+    definition: str,
+    concentration_basis: str | None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dataclasses import replace
+
+    import simulator.battery.residue as residue
+    import simulator.battery.score as score_module
+    import simulator.battery.score_run as score_run
+    from simulator.battery.enums import Phase, Quantity
+    from simulator.battery.records import Located, Locator, Species, State, Value
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    source_row = _residue_rows(context, NEUMAN_SOURCE)[NEUMAN_CAO]
+    reference = replace(
+        source_row,
+        identity=replace(
+            source_row.identity,
+            quantity=Quantity.ELEMENT_RETENTION_RATIO,
+            subtype=State.of(definition),
+            species=Species("Ca", Phase.L),
+        ),
+        value=Value.point_of(Decimal("0.75")),
+        point_conditions={
+            **(source_row.point_conditions or {}),
+            "fm_definition": Located(
+                State.of(
+                    {
+                        "definition": definition,
+                        "concentration_basis": concentration_basis,
+                        "quote": "synthetic mapping probe",
+                        "page": 1,
+                    }
+                ),
+                locator=Locator(page=1),
+            ),
+        },
+    )
+    context = replace(
+        context,
+        observations={**context.observations, source_row.observation_id: reference},
+    )
+    weights, _locator = score_module._starting_oxide_weights(reference)
+    sample_token = score_module._residue_sample_token(reference)
+    assert sample_token is not None
+    mass_kg, _mass_locator = score_module._resolved_mass_kg(reference, sample_token)
+    initial = residue._mass_loss_initial_inventory_mol(
+        {str(name): float(amount) for name, amount in weights.items()},
+        float(mass_kg),
+    )
+    final = {
+        oxide: amount
+        * (
+            0.8
+            if residue._formula_terms(oxide)[0].get("Ca", 0.0) > 0.0
+            else 0.4
+        )
+        for oxide, amount in initial.items()
+    }
+    definition, definition_record = residue._printed_fm_definition(
+        (reference.point_conditions or {}).get("fm_definition")
+    )
+    expected_fm = residue._element_retention_ratio_from_inventories(
+        initial,
+        final,
+        "Ca",
+        definition,
+        concentration_basis=definition_record.get("concentration_basis"),
+    )
+    flipped_fm = residue._element_retention_ratio_from_inventories(
+        initial,
+        final,
+        "Ca",
+        "concentration_retention",
+        concentration_basis="mass_fraction",
+    )
+    assert not math.isclose(expected_fm, flipped_fm, rel_tol=1e-12)
+
+    calls = []
+
+    def predict(_engine, _experiment, **_kwargs):
+        calls.append(_engine)
+        return SimpleNamespace(
+            composition_wt_pct={name: float(value) for name, value in weights.items()},
+            final_inventory_mol=dict(final),
+            engine_flags=(),
+        )
+
+    monkeypatch.setattr(score_run, "declared_residue_predictor", lambda _source_id: None)
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict)
+
+    def assert_projection() -> None:
+        prediction = score_module._langmuir_residue_prediction(
+            context, reference, engine, {}
+        )
+        assert prediction.value is not None, prediction.refusal_detail
+        assert float(prediction.value) == pytest.approx(expected_fm, rel=1e-12)
+
+    assert_projection()
+    monkeypatch.setattr(
+        residue,
+        "_element_retention_ratio_from_inventories",
+        lambda *_args, **_kwargs: flipped_fm,
+    )
+    with pytest.raises(AssertionError):
+        assert_projection()
+    assert calls
 
 
 def test_integrator_output_moves_the_production_residual(
