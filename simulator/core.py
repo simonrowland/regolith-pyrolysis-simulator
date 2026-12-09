@@ -3283,61 +3283,75 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         prefix = 'evaporate_'
         if not transition.name.startswith(prefix):
             return {}
-        vapor_species = transition.name[len(prefix):]
-        vapor_formula = resolve_species_formula(
-            vapor_species,
-            self.species_formula_registry,
-        )
-        vapor_oxygen_atoms = float(vapor_formula.elements.get('O', 0.0) or 0.0)
-        overhead_o2_credit_mol = self._transition_species_mol(
-            transition,
-            side='credits',
-            account='process.overhead_gas',
-            species=OXYGEN_SPECIES,
-        )
-        overhead_o2_debit_mol = self._transition_species_mol(
-            transition,
-            side='debits',
-            account='process.overhead_gas',
-            species=OXYGEN_SPECIES,
-        )
-        net_overhead_o2_mol = overhead_o2_credit_mol - overhead_o2_debit_mol
-        # Actual ledger destination outranks carrier class. Premise: when a
-        # channel credits/debits O2 in process.overhead_gas, that physical O2
-        # transfer is the redox source even if the vapor itself is elemental
-        # (Ti is explicitly co-routed with TiO/TiO2). Algebra uses
-        # source=-net_overhead_O2 so release is reducing (negative) and uptake
-        # is oxidising (positive). Units remain mol O2 equivalent. Sanity:
-        # legacy Na/K buffer-routed channels have net=0 and retain the metal-loss
-        # branch; TiO2(g) has net=0 and no spurious source.
-        if abs(net_overhead_o2_mol) > OXYGEN_RESERVOIR_NOOP_MOL:
-            return {'redox_source:evaporative_oxygen_loss': -net_overhead_o2_mol}
-        if vapor_oxygen_atoms > 0.0:
+        retained_accounts = {'process.cleaned_melt', 'reservoir.fo2_buffer'}
+        parent_cation_mol = 0.0
+        parent_oxygen_o2_equiv_mol = 0.0
+        parent_cations: set[str] = set()
+        for lot in transition.debits:
+            if lot.account != 'process.cleaned_melt':
+                continue
+            for species, kg in lot.species_kg.items():
+                formula = resolve_species_formula(
+                    str(species), self.species_formula_registry,
+                )
+                species_mol = float(kg) / formula.molar_mass_kg_per_mol()
+                oxygen_atoms = float(formula.elements.get('O', 0.0) or 0.0)
+                parent_oxygen_o2_equiv_mol += 0.5 * oxygen_atoms * species_mol
+                for element, atoms_per_molecule in formula.elements.items():
+                    if element == 'O':
+                        continue
+                    parent_cations.add(str(element))
+                    parent_cation_mol += float(atoms_per_molecule) * species_mol
+        if parent_cation_mol <= 0.0:
             return {}
 
-        # Elemental vapor classes (Na/K/Fe/Mg/Ca in current data) are
-        # ledger-balanced as parent oxide -> metal vapor + O2.  The metal
-        # loss leaves the debited oxide oxygen behind in the melt redox
-        # couple, so the fO2 source is positive and derives from the actual
-        # cleaned-melt debit.  If a future provider debits a reduced metal
-        # species directly, this term naturally falls to zero.
-        cleaned_melt_debit_o2_equiv_mol = self._transition_account_o2_equiv_mol(
-            transition,
-            side='debits',
-            account='process.cleaned_melt',
+        external_cation_mol = 0.0
+        external_oxygen_o2_equiv_mol = 0.0
+        # Products credited outside the cleaned melt and fO2 buffer have left
+        # the redox-active reservoir. This includes vapor collected in the
+        # train and O2 in the overhead; buffer O2 is retained for melt exchange.
+        for side, sign in (('debits', -1.0), ('credits', 1.0)):
+            lots = transition.debits if side == 'debits' else transition.credits
+            for lot in lots:
+                if lot.account in retained_accounts:
+                    continue
+                for species, kg in lot.species_kg.items():
+                    formula = resolve_species_formula(
+                        str(species), self.species_formula_registry,
+                    )
+                    species_mol = float(kg) / formula.molar_mass_kg_per_mol()
+                    oxygen_atoms = float(formula.elements.get('O', 0.0) or 0.0)
+                    external_oxygen_o2_equiv_mol += (
+                        sign * 0.5 * oxygen_atoms * species_mol
+                    )
+                    external_cation_mol += sign * math.fsum(
+                        float(formula.elements.get(element, 0.0) or 0.0)
+                        * species_mol
+                        for element in parent_cations
+                    )
+
+        # Premise: oxide oxygen follows parent cations at the oxide O/cation
+        # ratio, but only for cations that leave the melt. Algebra: source =
+        # (parent O2-equivalent / parent cation mol) * outgoing cation mol -
+        # external O2-equivalent output (vapor O atoms + net overhead O2).
+        # O2 in reservoir.fo2_buffer is retained and excluded. Units: mol O2
+        # equivalent. Limits: congruent SiO, CrO, and TiO2 output gives zero;
+        # elemental Na with retained oxide oxygen is positive; O2 leaving while
+        # Fe remains in FeO is negative.
+        redox_source_o2_equiv_mol = (
+            parent_oxygen_o2_equiv_mol
+            / parent_cation_mol
+            * external_cation_mol
+            - external_oxygen_o2_equiv_mol
         )
-        cleaned_melt_credit_o2_equiv_mol = self._transition_account_o2_equiv_mol(
-            transition,
-            side='credits',
-            account='process.cleaned_melt',
-        )
-        metal_loss_o2_equiv_mol = (
-            cleaned_melt_debit_o2_equiv_mol
-            - cleaned_melt_credit_o2_equiv_mol
-        )
-        if abs(metal_loss_o2_equiv_mol) <= OXYGEN_RESERVOIR_NOOP_MOL:
+        if abs(redox_source_o2_equiv_mol) <= OXYGEN_RESERVOIR_NOOP_MOL:
             return {}
-        return {'redox_source:evaporative_metal_loss': metal_loss_o2_equiv_mol}
+        label = (
+            'redox_source:evaporative_metal_loss'
+            if redox_source_o2_equiv_mol > 0.0
+            else 'redox_source:evaporative_oxygen_loss'
+        )
+        return {label: redox_source_o2_equiv_mol}
 
     def _apply_evaporative_redox_source_terms(
         self,

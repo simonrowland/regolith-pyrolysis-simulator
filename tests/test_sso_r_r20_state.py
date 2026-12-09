@@ -16,7 +16,12 @@ from simulator.account_ids import (
     OXYGEN_MRE_ANODE_ACCOUNT,
     SPENT_REDUCTANT_RESIDUE_ACCOUNT,
 )
-from simulator.accounting import AccountingError, resolve_species_formula
+from simulator.accounting import (
+    AccountingError,
+    LedgerTransition,
+    MaterialLot,
+    resolve_species_formula,
+)
 from simulator.accounting.formulas import ATOMIC_WEIGHTS_G_PER_MOL
 from simulator.chemistry.kernel.capabilities import ChemistryIntent
 from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
@@ -2233,7 +2238,8 @@ def test_c7_transport_refusal_preserves_preexisting_overhead_ca(monkeypatch) -> 
     assert balances_after["process.overhead_gas"]["Ca"] == overhead_ca_before
 
 
-def test_sio_evaporative_o_loss_source_term_from_committed_transition() -> None:
+@pytest.mark.parametrize("species", ["SiO", "CrO"])
+def test_congruent_oxide_evaporation_has_no_melt_redox_source(species) -> None:
     sim = _make_sim()
     sim.melt.temperature_C = 1600.0
     sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
@@ -2257,7 +2263,7 @@ def test_sio_evaporative_o_loss_source_term_from_committed_transition() -> None:
     before_overhead_o2_mol = sim.atom_ledger.mol_by_account(
         "process.overhead_gas"
     ).get("O2", 0.0)
-    sp_data = sim.vapor_pressures["oxide_vapors"]["SiO"]
+    sp_data = sim.vapor_pressures["oxide_vapors"][species]
     rate_kg_hr = 0.01
 
     credited_condensed_kg = sim._credit_evaporation_transition(
@@ -2268,7 +2274,6 @@ def test_sio_evaporative_o_loss_source_term_from_committed_transition() -> None:
     )
 
     transition = sim.atom_ledger.transitions[-1]
-    label = "redox_source:evaporative_oxygen_loss"
     o2_mol = _transition_account_species_mol(
         sim,
         transition,
@@ -2276,17 +2281,13 @@ def test_sio_evaporative_o_loss_source_term_from_committed_transition() -> None:
         account="process.overhead_gas",
         species="O2",
     )
-    breakdown = sim._redox_source_breakdown_diagnostic()
-    snapshot = sim._make_snapshot()
-    summary = build_per_hour_summary(sim, snapshot)
-
     assert credited_condensed_kg == pytest.approx(0.0)
-    assert transition.name == "evaporate_SiO"
+    assert transition.name == f"evaporate_{species}"
     assert o2_mol > 0.0
-    assert breakdown["terms_mol_o2_equiv_by_label"][label] == pytest.approx(
-        -o2_mol
+    assert sim._evaporative_redox_source_terms_from_transition(transition) == {}
+    assert sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log == pytest.approx(
+        before_fO2
     )
-    assert sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log < before_fO2
     assert sim.atom_ledger.mol_by_account("process.overhead_gas").get(
         "O2", 0.0
     ) == pytest.approx(before_overhead_o2_mol + o2_mol)
@@ -2299,12 +2300,76 @@ def test_sio_evaporative_o_loss_source_term_from_committed_transition() -> None:
     assert sim.melt.oxygen_reservoir.exchange_direction.split("|")[0] == (
         exchange_direction
     )
-    assert label in summary["redox_source_breakdown"][
-        "terms_mol_o2_equiv_by_label"
-    ]
-    assert summary["redox_source_breakdown"]["ferric_divergence"][
-        "warning_threshold_abs"
-    ] == pytest.approx(FERRIC_DIVERGENCE_WARNING_THRESHOLD)
+
+
+def test_evaporative_redox_balance_marks_retained_iron_reduction_negative() -> None:
+    sim = _make_sim()
+    parent_mol = 1.0e-6
+    parent_formula = resolve_species_formula(
+        "Fe2O3", sim.species_formula_registry
+    )
+    feo_formula = resolve_species_formula("FeO", sim.species_formula_registry)
+    o2_formula = resolve_species_formula("O2", sim.species_formula_registry)
+    transition = LedgerTransition(
+        name="evaporate_Fe",
+        debits=(MaterialLot(
+            "process.cleaned_melt",
+            {"Fe2O3": parent_mol * parent_formula.molar_mass_kg_per_mol()},
+        ),),
+        credits=(
+            MaterialLot(
+                "process.cleaned_melt",
+                {
+                    "FeO": 2.0
+                    * parent_mol
+                    * feo_formula.molar_mass_kg_per_mol()
+                },
+            ),
+            MaterialLot(
+                "process.overhead_gas",
+                {"O2": 0.5 * parent_mol * o2_formula.molar_mass_kg_per_mol()},
+            ),
+        ),
+    )
+
+    terms = sim._evaporative_redox_source_terms_from_transition(transition)
+
+    assert set(terms) == {"redox_source:evaporative_oxygen_loss"}
+    assert terms["redox_source:evaporative_oxygen_loss"] == pytest.approx(
+        -0.5 * parent_mol
+    )
+
+
+def test_c2a_congruent_oxide_vapours_do_not_drop_melt_fo2_by_a_decade_per_hour(
+) -> None:
+    sim = _make_sim()
+    sim.start_campaign(CampaignPhase.C2A)
+    sim.melt.temperature_C = 2200.0
+    sim.melt.p_total_mbar = 10.0
+    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -8.0
+    sim.melt.oxygen_reservoir.reference_T_K = 2200.0 + 273.15
+    sim._sync_oxygen_reservoir_mirror()
+
+    previous_fO2_log = sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log
+    for campaign_hour in range(1, 9):
+        sim.melt.campaign_hour = campaign_hour
+        for species in ("SiO", "CrO"):
+            sp_data = sim.vapor_pressures["oxide_vapors"][species]
+            rate_kg_hr = 0.001
+            _credited, transition = sim._credit_evaporation_transition(
+                species,
+                rate_kg_hr,
+                rate_kg_hr,
+                sp_data,
+                return_transition=True,
+            )
+            assert transition is not None
+            assert sim._evaporative_redox_source_terms_from_transition(
+                transition
+            ) == {}
+        current_fO2_log = sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log
+        assert previous_fO2_log - current_fO2_log <= 1.0
+        previous_fO2_log = current_fO2_log
 
 
 @pytest.mark.parametrize("species", ["Na", "K", "Fe", "Mg"])
