@@ -235,7 +235,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/engine_cache.py:runtime_identity': {
         "path": 'simulator/engine_cache.py',
-        "line": 1575,
+        "line": 1578,
         "kind": 'lru',
         "name": 'runtime_identity',
         "carries_disclosure": False,
@@ -259,7 +259,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/engine_cache.py:_MEMORY_CACHE': {
         "path": 'simulator/engine_cache.py',
-        "line": 742,
+        "line": 745,
         "kind": 'store',
         "name": '_MEMORY_CACHE',
         "carries_disclosure": True,
@@ -275,7 +275,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'sqlite:simulator/engine_cache.py:engine_outputs': {
         "path": 'simulator/engine_cache.py',
-        "line": 1772,
+        "line": 1775,
         "kind": 'sqlite',
         "name": 'engine_outputs',
         "carries_disclosure": True,
@@ -283,7 +283,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 5208,
+        "line": 5315,
         "kind": 'attr',
         "name": '_freeze_gate_shared_curve_cache',
         "carries_disclosure": True,
@@ -963,7 +963,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:rates_cache': {
         "path": 'simulator/core.py',
-        "line": 7652,
+        "line": 7703,
         "kind": 'store',
         "name": 'rates_cache',
         "carries_disclosure": False,
@@ -1019,7 +1019,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:_freeze_gate_held_curve_record': {
         "path": 'simulator/evaporation.py',
-        "line": 5033,
+        "line": 5140,
         "kind": 'store',
         "name": '_freeze_gate_held_curve_record',
         "carries_disclosure": True,
@@ -1027,7 +1027,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:_freeze_gate_liquid_fraction_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 5251,
+        "line": 5358,
         "kind": 'store',
         "name": '_freeze_gate_liquid_fraction_cache',
         "carries_disclosure": True,
@@ -1035,7 +1035,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:computing_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 5278,
+        "line": 5385,
         "kind": 'store',
         "name": 'computing_cache',
         "carries_disclosure": False,
@@ -1345,9 +1345,17 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": False,
         "how": 'Caches JANAF temperatures whose printed formation-Gibbs cells are missing; it stores table coverage, not law results.',
     },
-    'lru:simulator/vapour_rail/wall_saturation.py:_nasa_record_data': {
+    'lru:simulator/vapour_rail/wall_saturation.py:_nasa_record_source': {
         "path": 'simulator/vapour_rail/wall_saturation.py',
         "line": 555,
+        "kind": 'lru',
+        "name": '_nasa_record_source',
+        "carries_disclosure": False,
+        "how": 'Caches the source path and file version for NASA record lookup; the wall-law result and disclosure are assembled by callers.',
+    },
+    'lru:simulator/vapour_rail/wall_saturation.py:_nasa_record_data': {
+        "path": 'simulator/vapour_rail/wall_saturation.py',
+        "line": 573,
         "kind": 'lru',
         "name": '_nasa_record_data',
         "carries_disclosure": False,
@@ -1355,7 +1363,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/vapour_rail/wall_saturation.py:_janaf_record_data': {
         "path": 'simulator/vapour_rail/wall_saturation.py',
-        "line": 619,
+        "line": 637,
         "kind": 'lru',
         "name": '_janaf_record_data',
         "carries_disclosure": False,
@@ -1363,7 +1371,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/vapour_rail/wall_saturation.py:_nasa_state_for_source': {
         "path": 'simulator/vapour_rail/wall_saturation.py',
-        "line": 656,
+        "line": 674,
         "kind": 'lru',
         "name": '_nasa_state_for_source',
         "carries_disclosure": False,
@@ -1371,7 +1379,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/vapour_rail/wall_saturation.py:_janaf_state_for_source': {
         "path": 'simulator/vapour_rail/wall_saturation.py',
-        "line": 728,
+        "line": 746,
         "kind": 'lru',
         "name": '_janaf_state_for_source',
         "carries_disclosure": False,
