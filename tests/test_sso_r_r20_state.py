@@ -286,8 +286,11 @@ def test_net_same_hour_evaporation_o2_preserves_prior_fe_oxidant(
         0.0,
     )
     required_delta_fe2o3_mol = 0.08
+    # target_ferric is an Fe-atom fraction, and each Fe2O3 formula has two
+    # ferric Fe atoms. A delta of 0.08 mol Fe2O3 therefore adds 0.16 mol Fe3+
+    # atoms; the oxidation consumes 0.04 mol O2 (0.5 mol per mol Fe2O3).
     target_ferric = (
-        2.0 * melt_mol.get("Fe2O3", 0.0) + required_delta_fe2o3_mol
+        2.0 * melt_mol.get("Fe2O3", 0.0) + 2.0 * required_delta_fe2o3_mol
     ) / total_fe_mol
     assert target_ferric <= 1.0
     monkeypatch.setattr(
@@ -2366,7 +2369,7 @@ def test_congruent_oxide_evaporation_has_no_melt_redox_source(species) -> None:
     rate_kg_hr = 0.01
 
     credited_condensed_kg = sim._credit_evaporation_transition(
-        "SiO",
+        species,
         rate_kg_hr,
         rate_kg_hr,
         sp_data,
