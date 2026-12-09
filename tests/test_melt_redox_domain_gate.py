@@ -29,13 +29,41 @@ def _kress_floor_curve(qualification):
 
 
 def test_out_of_domain_kress_floor_does_not_authorize_fe_redox_liquid():
-    is_liquid, diagnostic = _redox_liquid_predicate(
-        _kress_floor_curve("out_of_domain_kress91_floor_prediction")
+    current_identity = {
+        "silica_verdict": "refused",
+        "projection_threshold_verdict": "refused",
+        "certified_band": None,
+        "refusal_reason": "silica_domain",
+    }
+    composition = {"SiO2": 0.0, "FeO": 1.0}
+    simulator = SimpleNamespace(
+        _freeze_gate_current_magemin_domain_identity=current_identity,
+        _current_melt_redox_fO2_log=lambda: -8.5,
+        melt=SimpleNamespace(composition_wt_pct=lambda: composition),
     )
+    curve = _kress_floor_curve("out_of_domain_kress91_floor_prediction")
+    simulator._resolved_melt_redox_gate_authority = lambda _authority: curve
+    is_liquid = PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
+        simulator,
+        1400.0 + 273.15,
+        gate_authority=curve,
+    )
+    diagnostic = simulator._last_melt_regime_diagnostic
 
     assert not is_liquid
     assert diagnostic["status"] == "liquidus_unavailable_domain_refusal"
     assert diagnostic["reason"] == "silicate_window"
+    notice = diagnostic["liquidus_authority_notice"]
+    assert notice["type"] == "no_admissible_liquidus_authority"
+    assert notice["status"] == "action_withheld"
+    assert notice["reason"] == "no_admissible_liquidus_authority"
+    assert notice["held_curve_rejection"] == "no_matching_held_curve"
+    assert notice["kress_floor_rejection"] == "out_of_domain"
+    assert notice["current_magemin_identity"] == current_identity
+    assert notice["held_magemin_identity"] is None
+    assert notice["current_redox_state_identity"]["kind"] == "absolute"
+    assert notice["current_redox_state_identity"]["log_fO2"] == -8.5
+    assert notice["composition_wt_pct"] == composition
 
     is_liquid, _diagnostic = _redox_liquid_predicate(
         _kress_floor_curve("first_call_kress91_floor_prediction")
