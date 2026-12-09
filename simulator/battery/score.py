@@ -17874,6 +17874,26 @@ def _predict_with_engine(
             )
             if invalid_refusal is not None:
                 return invalid_refusal
+            bridged = _oxide_activity_vapour_bridge_prediction(
+                engine=engine,
+                channel=channel,
+                sources=sources,
+                identity=identity,
+                quantity=quantity,
+                formula=formula,
+                temperature_K=float(T),
+                composition_wt=wt,
+                po2=po2,
+                requested=requested,
+                engine_version=engine_version,
+                prior_notices=tuple(extra_notices),
+                printed_fo2=printed_fo2,
+                refusal_reason=exc.reason_code,
+                engine_reason=None,
+                detail=str(exc),
+            )
+            if bridged is not None:
+                return bridged
             return EnginePrediction(
                 engine=engine,
                 channel=channel,
@@ -17944,6 +17964,26 @@ def _predict_with_engine(
     if status != "ok":
         typed = str(refusal or status or "unavailable")
         engine_side_reason = str(getattr(cell, "engine_reason", None) or "")
+        bridged = _oxide_activity_vapour_bridge_prediction(
+            engine=engine,
+            channel=channel,
+            sources=sources,
+            identity=identity,
+            quantity=quantity,
+            formula=formula,
+            temperature_K=float(T),
+            composition_wt=wt,
+            po2=po2,
+            requested=requested,
+            engine_version=engine_version,
+            prior_notices=notices,
+            printed_fo2=printed_fo2,
+            refusal_reason=typed,
+            engine_reason=engine_side_reason or None,
+            detail=None,
+        )
+        if bridged is not None:
+            return bridged
         if engine is Engine.MAGEMIN and quantity is Quantity.ACTIVITY:
             cell_status = str(getattr(cell, "engine_status", "") or "")
             worker_failure = _engine_worker_lifecycle_failure(cell)
@@ -29744,3 +29784,202 @@ def _eliezer_howald_figure1_scoring_preset(
             },
         )
     return {figure_experiment_id: figure_experiment}, score_observations
+
+
+def _oxide_activity_vapour_bridge_prediction(
+    *,
+    engine: Engine,
+    channel: str,
+    sources: tuple[str, ...],
+    identity: Identity,
+    quantity: Quantity,
+    formula: str,
+    temperature_K: float,
+    composition_wt: Mapping[str, float] | None,
+    po2: object,
+    requested: State[Composition] | None,
+    engine_version: str | None,
+    prior_notices: tuple[Notice, ...],
+    printed_fo2: bool,
+    refusal_reason: str | None,
+    engine_reason: str | None,
+    detail: str | None,
+) -> EnginePrediction | None:
+    """Flagged vapour pressure when MELTS refuses before launch.
+
+    ``oxide_activity_vapour_bridge_reason`` is the only admission decision.
+    None leaves the caller's refusal unchanged. Once that decision names a
+    reason, this returns a prediction and does not launch MELTS: a flagged
+    pressure, or a typed refusal when the table cannot be called.
+    """
+
+    if quantity not in _VAPOUR_EQUILIBRIUM:
+        return None
+    from engines.alphamelts.domain import DEFAULT_SILICATE_NETWORK_BAND_WT_PCT
+    from simulator.chemistry.melt_activity import (
+        OxideActivityVapourBalanceError,
+        oxide_activity_vapour_bridge_reason,
+        predict_oxide_activity_vapour,
+    )
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        PO2_COMMANDED,
+        PO2_OXYGEN_BALANCE_EFFUSION,
+        _solve_cell_oxygen_balance,
+    )
+
+    admitted = oxide_activity_vapour_bridge_reason(
+        refusal_reason=refusal_reason,
+        engine_reason=engine_reason,
+        detail=detail,
+    )
+    if admitted is None:
+        return None
+
+    commanded_bar: float | None = None
+    oxygen_balance = None
+    mode = getattr(po2, "mode", None)
+    supplied_bar = getattr(po2, "po2_bar", None)
+    if mode == PO2_COMMANDED and supplied_bar is not None:
+        commanded = float(supplied_bar)
+        if math.isfinite(commanded) and commanded > 0.0:
+            commanded_bar = commanded
+    elif mode == PO2_OXYGEN_BALANCE_EFFUSION and supplied_bar is None:
+        cell_material = getattr(po2, "cell_material", None)
+
+        def oxygen_balance(species_parents, model_pa):
+            # Pa from the vapour table; the cell solver's residual is
+            # homogeneous in pressure, and its wall gases are in bar.
+            from openimcc.gas import oxygen_balance_species_metadata
+
+            def model_bar(pO2_bar: float) -> dict[str, float]:
+                pressures = model_pa(pO2_bar)
+                return {
+                    name: float(value) / PA_PER_BAR
+                    for name, value in pressures.items()
+                }
+
+            try:
+                metadata = oxygen_balance_species_metadata(species_parents)
+                solved_bar, _pressures, _solved, _fraction, _info = (
+                    _solve_cell_oxygen_balance(
+                        model_bar,
+                        metadata,
+                        temperature_K=float(temperature_K),
+                        cell_material=cell_material,
+                    )
+                )
+            except OxideActivityVapourBalanceError:
+                raise
+            except Exception as exc:
+                raise OxideActivityVapourBalanceError(str(exc)) from exc
+            return float(solved_bar)
+
+    result = predict_oxide_activity_vapour(
+        formula,
+        dict(composition_wt or {}),
+        temperature_K,
+        commanded_bar,
+        original_reason=admitted,
+        certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+        oxygen_balance=oxygen_balance,
+    )
+    call_evidence = f"oxide_activity_vapour_bridge:{admitted}"
+    if result.pressure_Pa is None or result.refusal_reason is not None:
+        reason, state = {
+            "no_usable_composition": (
+                RefusalReason.IDENTITY_INCOMPLETE,
+                ExecutionState.NOT_PROBED,
+            ),
+            "no_temperature": (
+                RefusalReason.IDENTITY_UNKNOWN,
+                ExecutionState.NOT_PROBED,
+            ),
+            "non_numeric": (
+                RefusalReason.INVALID_IDENTITY,
+                ExecutionState.NOT_PROBED,
+            ),
+            "no_vapour_pressure_row": (
+                RefusalReason.UNSUPPORTED,
+                ExecutionState.UNSUPPORTED,
+            ),
+            "missing_pO2": (
+                RefusalReason.IDENTITY_INCOMPLETE,
+                ExecutionState.NOT_PROBED,
+            ),
+            "oxygen_balance_unsolved": (
+                RefusalReason.UNSUPPORTED,
+                ExecutionState.UNSUPPORTED,
+            ),
+        }.get(
+            str(result.refusal_reason),
+            (RefusalReason.UNSUPPORTED, ExecutionState.UNSUPPORTED),
+        )
+        refusal_detail: dict[str, object] = {
+            "reason": result.refusal_reason or "oxide_activity_vapour_bridge",
+            "original_reason": result.original_reason,
+        }
+        if result.detail:
+            refusal_detail["detail"] = result.detail
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=state, call_evidence=call_evidence),
+            authority=Authority.REFUSED,
+            notices=tuple(prior_notices),
+            coefficient_sources=sources,
+            lineage_complete=False,
+            refusal_reason=reason,
+            refusal_detail=refusal_detail,
+            identity=identity,
+            requested_composition=requested,
+            version=engine_version,
+        )
+
+    authority = (
+        Authority.BRIDGE
+        if result.authority == "bridge"
+        else Authority.EXTRAPOLATED
+    )
+    notices = tuple(prior_notices)
+    if result.notice:
+        notices = union_notices(
+            notices,
+            (
+                Notice(
+                    kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                    affected_quantities=(quantity,),
+                    reason=result.notice,
+                    origin=(
+                        "simulator.chemistry.melt_activity"
+                        ".predict_oxide_activity_vapour"
+                    ),
+                    band=result.band,
+                    authority=authority,
+                ),
+            ),
+        )
+    low_wt, high_wt = result.certified_band_wt_pct
+    return EnginePrediction(
+        engine=engine,
+        channel=channel,
+        execution=Execution(
+            state=ExecutionState.PRODUCED,
+            call_evidence=call_evidence,
+        ),
+        value=as_decimal(str(result.pressure_Pa)),
+        unit="Pa",
+        authority=authority,
+        notices=notices,
+        coefficient_sources=sources,
+        lineage_complete=lineage_complete_for(sources),
+        certified_band={
+            "SiO2_wt_pct": (Decimal(str(low_wt)), Decimal(str(high_wt))),
+        },
+        identity=_prediction_identity_with_fo2(
+            identity,
+            result.pO2_bar,
+            preserve_existing=printed_fo2,
+        ),
+        requested_composition=requested,
+        version=engine_version,
+    )
