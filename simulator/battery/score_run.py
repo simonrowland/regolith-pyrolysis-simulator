@@ -630,6 +630,27 @@ def _score_store_with_decisions(
                             prediction = _knudsen_residue_prediction(
                                 context, point, engine, residue_prediction_cache,
                             )
+                        if (
+                            prediction is None
+                            and _shard_failure_reason is None
+                            and duplicate_detail is None
+                            and not diagnostic_prediction
+                            and predict is None
+                            and isinstance(point.identity, Identity)
+                            and quantity in {
+                                Quantity.RESIDUE_COMPONENT_COMPOSITION,
+                                Quantity.ELEMENT_RETENTION_RATIO,
+                            }
+                            and engine in {Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL}
+                        ):
+                            # The free-evaporation owner can predict these cells;
+                            # source-specific presets above only override its defaults.
+                            prediction = _langmuir_residue_prediction(
+                                context,
+                                point,
+                                engine,
+                                residue_prediction_cache,
+                            )
                         intrinsic_redox_activity = _has_intrinsic_redox_activity(
                             engine, point
                         )

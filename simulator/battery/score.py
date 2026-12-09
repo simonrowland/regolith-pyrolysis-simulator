@@ -20641,6 +20641,7 @@ def _langmuir_residue_prediction(
     from simulator.battery.residue import (
         ResidueEngineNonconvergence,
         ResidueInventoryRefusal,
+        _mass_loss_initial_inventory_mol,
     )
 
     channel = ENGINE_CHANNELS[engine]
@@ -20658,7 +20659,10 @@ def _langmuir_residue_prediction(
         )
         weights, composition_locator = _starting_oxide_weights(reference)
         carried = _carried_elements(weights)
-        if subtype == "element_ppm_by_mass" and formula not in carried:
+        is_retention = quantity is Quantity.ELEMENT_RETENTION_RATIO
+        if (
+            subtype == "element_ppm_by_mass" or is_retention
+        ) and formula not in carried:
             return _langmuir_refusal_from_reason(
                 engine,
                 channel,
@@ -20676,7 +20680,18 @@ def _langmuir_residue_prediction(
                 "oxide_not_in_starting_charge",
                 element=formula,
             )
-        if subtype not in {"oxide_wt_percent", "element_ppm_by_mass"}:
+        if is_retention:
+            if subtype not in {"mass_retention", "concentration_retention"}:
+                return _langmuir_refusal_from_reason(
+                    engine,
+                    channel,
+                    sources,
+                    reference,
+                    "residue_basis_unsupported",
+                    detail=str(subtype),
+                    element=formula,
+                )
+        elif subtype not in {"oxide_wt_percent", "element_ppm_by_mass"}:
             return _langmuir_refusal_from_reason(
                 engine,
                 channel,
@@ -20796,6 +20811,10 @@ def _langmuir_residue_prediction(
                 cached = {
                     "composition_wt_pct": dict(result.composition_wt_pct or {}),
                     "final_inventory_mol": dict(result.final_inventory_mol or {}),
+                    "initial_inventory_mol": _mass_loss_initial_inventory_mol(
+                        {str(name): float(amount) for name, amount in weights.items()},
+                        float(mass_kg),
+                    ),
                     "flags": tuple(result.engine_flags),
                     "printed_method": printed_method,
                     "geometry_default": geometry_default,
@@ -20827,7 +20846,38 @@ def _langmuir_residue_prediction(
         inventory = cached.get("final_inventory_mol")
         if not isinstance(composition_wt, Mapping) or not isinstance(inventory, Mapping):
             raise ResidueInventoryRefusal("residue_metric_domain", formula)
-        if subtype == "oxide_wt_percent":
+        if is_retention:
+            from simulator.battery.residue import (
+                _element_retention_ratio_from_inventories,
+                _printed_fm_definition,
+            )
+
+            definition, definition_record = _printed_fm_definition(
+                (reference.point_conditions or {}).get("fm_definition")
+            )
+            if subtype is not None and subtype != definition:
+                raise ResidueInventoryRefusal(
+                    "fo_definition_mismatch",
+                    f"identity subtype={subtype}; fm_definition={definition}",
+                )
+            initial_inventory = cached.get("initial_inventory_mol")
+            if not isinstance(initial_inventory, Mapping):
+                raise ResidueInventoryRefusal(
+                    "element_inventory_unavailable", "initial inventory is unavailable"
+                )
+            retention = _element_retention_ratio_from_inventories(
+                initial_inventory,
+                inventory,
+                formula,
+                definition,
+                concentration_basis=definition_record.get("concentration_basis"),
+            )
+            if not math.isfinite(retention) or retention <= 0.0:
+                raise ResidueInventoryRefusal(
+                    "element_unavailable", f"no positive {formula} retention"
+                )
+            value = Decimal(str(retention))
+        elif subtype == "oxide_wt_percent":
             predicted = composition_wt.get(formula)
             if (
                 not isinstance(predicted, (int, float))
