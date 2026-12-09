@@ -258,19 +258,19 @@ def test_sossi_printed_mn_row_reaches_the_scored_retention_path() -> None:
         context,
         observations={**context.observations, q_reference.observation_id: q_reference},
     )
-    starting_ppm = float(values["starting_measured_ppm"])
     buffered_fO2 = float(source_row["log10_fO2"]["value"])
-    starting_ti_ppm = float(
-        source["species"]["Ti"]["observations"][0]["values"][
-            "starting_measured_ppm"
-        ]
-    )
+    starting_trace_ppm = {
+        element: float(
+            source["species"][element]["observations"][0]["values"][
+                "starting_measured_ppm"
+            ]
+        )
+        for element in residue._SOSSI_TRACE_PARENTS
+    }
     integrated = residue._predict_sossi_residue_cohort(
         [experiment],
         load_yaml(ROOT / "data/vapor_pressures.yaml"),
-        starting_trace_ppm_by_experiment={
-            run_id: {"Mn": starting_ppm, "Ti": starting_ti_ppm}
-        },
+        starting_trace_ppm_by_experiment={run_id: starting_trace_ppm},
         buffered_fO2_log_by_experiment={run_id: buffered_fO2},
         engine="internal-analytical",
     )[0]

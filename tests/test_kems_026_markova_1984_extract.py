@@ -4,12 +4,12 @@ from pathlib import Path
 
 import yaml
 import pytest
-import simulator.battery.score as score_module
 from simulator.battery.enums import Engine, NoticeKind
 from simulator.battery.migrate import Migrator
 from simulator.battery.residue import (
     ResidueInventoryRefusal,
     _duration_seconds_with_source,
+    _mass_loss_schedule_preset,
     _mass_loss_thermal_segments,
     predict_mass_loss_fraction,
 )
@@ -75,7 +75,7 @@ def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -
             else None
         )
         sample_id = experiment.experiment_id.rsplit("::", 1)[-1]
-        preset = score_module._markova_mass_loss_schedule_preset(
+        preset = _mass_loss_schedule_preset(
             experiment, row, document, temperature_K
         )
         if temperature_K is None:
@@ -149,7 +149,7 @@ def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -
     assert vi_final.identity.temperature_K.is_value
     assert str(vi_final.identity.temperature_K.value) == "2564.15"
     vi_final_experiment = migrator.result.experiments[vi_final.experiment_id]
-    vi_final_preset = score_module._markova_mass_loss_schedule_preset(
+    vi_final_preset = _mass_loss_schedule_preset(
         vi_final_experiment,
         vi_final,
         document,
@@ -224,3 +224,16 @@ def test_markova_1984_pins_step_duration_without_inventing_total() -> None:
             assert "published_page=509" in duration_source
             assert "15 minutes for each printed temperature step." in duration_source
             assert "15 minutes for each printed temperature step." in refusal.value.detail
+
+
+def test_markova_1984_schedule_assertions_reject_noop_preset(monkeypatch) -> None:
+    import simulator.battery.residue as residue_module
+
+    def no_schedule(experiment, *_args, **_kwargs):
+        return experiment
+
+    monkeypatch.setattr(residue_module, "_mass_loss_schedule_preset", no_schedule)
+    monkeypatch.setitem(globals(), "_mass_loss_schedule_preset", no_schedule)
+
+    with pytest.raises(AssertionError, match="is not"):
+        test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total()

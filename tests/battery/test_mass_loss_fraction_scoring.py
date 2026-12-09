@@ -3,6 +3,7 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import replace
 from decimal import Decimal
+import math
 
 import pytest
 
@@ -16,6 +17,7 @@ from simulator.battery.enums import (
     Quantity,
     RefusalReason,
     ResidualStatus,
+    SourceRelation,
     ValueKind,
 )
 from simulator.battery.migrate import (
@@ -37,11 +39,16 @@ from simulator.battery.records import (
     Value,
 )
 from simulator.battery.residue import (
+    _RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH,
     _duration_seconds_with_source,
     _initial_oxide_wt_percent,
+    _mass_loss_area_inputs,
+    _mass_loss_method_for_prediction,
+    _mass_loss_schedule_preset,
 )
 from simulator.battery.score import (
     FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION,
+    FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
     QUANTITY_METRIC,
     blocking_qualifications,
     compile_residual,
@@ -96,7 +103,7 @@ def unity_alpha_records(monkeypatch):
     return records
 
 
-def _assert_preheat_after_unity_alpha(prediction, records) -> None:
+def _assert_bounded_schedule_after_unity_alpha(prediction, records) -> None:
     magnesium = [record for record in records if record["channel"] == "Mg"]
     assert magnesium
     assert all(record["alpha_assumed"] is True for record in magnesium)
@@ -105,9 +112,11 @@ def _assert_preheat_after_unity_alpha(prediction, records) -> None:
         record["alpha_source"] == "assumed evaporation alpha=1.0; not measured"
         for record in magnesium
     )
-    assert prediction.value is None
-    assert prediction.refusal_reason is RefusalReason.UNDERDETERMINED_APPARATUS
-    assert prediction.refusal_detail["reason"] == "preheat_bound_not_negligible"
+    assert prediction.value is not None, prediction.refusal_detail
+    bounds = prediction.refusal_detail["loss_interval"]
+    assert bounds["lower"] == float(prediction.value)
+    assert bounds["upper"] >= bounds["lower"]
+    assert bounds["width"] == pytest.approx(bounds["upper"] - bounds["lower"])
 
 
 @pytest.fixture(scope="module")
@@ -154,21 +163,245 @@ def mass_loss_rows():
     )
 
 
+def test_richter_r11_residue_rail_routes_the_printed_endpoint(monkeypatch) -> None:
+    from simulator.battery.enums import Authority, ExecutionState, Rail
+    from simulator.battery.records import Execution
+    from simulator.battery.score import EnginePrediction, point_magnitude, score_store
+
+    source_id = "kems-010-richter-2007"
+    context = load_score_context(sources=(source_id,))
+    reference = next(
+        row
+        for row in context.observations.values()
+        if row.source_id == source_id
+        and quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and row.identity.species.formula == "MgO"
+        and "r-11::t=2073.15" in row.observation_id.lower()
+    )
+    assert point_magnitude(reference.value) == Decimal("9.16")
+    endpoint = {
+        "MgO": 9.16,
+        "SiO2": 32.36,
+        "Al2O3": 26.78,
+        "CaO": 31.70,
+    }
+    intervals = {
+        formula: {
+            "point": value,
+            "lower": value,
+            "upper": value,
+            "width": 0.0,
+            "relative_width": 0.0,
+            "max_relative_width": _RESIDUE_INTERVAL_MAX_RELATIVE_WIDTH,
+            "comparable": True,
+            "unit": "oxide_wt_percent",
+        }
+        for formula, value in endpoint.items()
+    }
+
+    def existing_mass_loss_path(engine, identity, channel, sources, _experiment, _row):
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=ExecutionState.PRODUCED),
+            value=Decimal("0.2"),
+            authority=Authority.BRIDGE,
+            coefficient_sources=tuple(sources),
+            identity=identity,
+            refusal_detail={
+                    "residue_identity_conditions": {
+                        "total_pressure_Pa": "0.1",
+                        "fO2_consumed": False,
+                    },
+                "loss_interval": {
+                    "lower": 0.4,
+                    "upper": 0.5,
+                    "width": 0.1,
+                    "comparable": True,
+                },
+                "trajectory": [
+                    {
+                        "residue_wt_pct": endpoint,
+                        "residue_wt_pct_intervals": intervals,
+                    }
+                ]
+            },
+        )
+
+    monkeypatch.setattr(
+        score_module, "_predict_mass_loss_with_residue", existing_mass_loss_path
+    )
+    residuals, candidates = score_store(
+        context, engines=(Engine.OPENIMCC,), rail=Rail.RESIDUE_COMPOSITION
+    )
+    routed = next(row for row in residuals if row.reference == reference.observation_id)
+
+    # Rendered Table 1, physical p.6 / published p.5549 / R-11: residue oxides
+    # sum to 100 wt%, so the routed score consumes the printed MgO wt% directly.
+    assert routed.numeric is not None, f"Richter residue refusal: {routed.refusal!r}"
+    assert routed.numeric.value == Decimal("0")
+    assert point_magnitude(candidates[routed.candidate].value) == Decimal("9.16")
+    assert any(
+        notice.reason.startswith("richter_free_evaporation_fO2_not_used:")
+        for notice in routed.notices
+    )
+
+
+def test_richter_r11_integrator_uses_starting_glass_and_printed_hold(
+    monkeypatch,
+) -> None:
+    from simulator.battery.score import point_magnitude, temperature_of
+    import simulator.battery.residue as residue
+
+    source_id = "kems-010-richter-2007"
+    context = load_score_context(sources=(source_id,))
+    reference = next(
+        row
+        for row in context.observations.values()
+        if row.source_id == source_id
+        and quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and row.identity.species.formula == "MgO"
+        and "r-11::t=2073.15" in row.observation_id.lower()
+    )
+    experiment = context.experiments[reference.experiment_id]
+    printed_duration_s, duration_source = _duration_seconds_with_source(
+        experiment, reference
+    )
+    assert printed_duration_s == 5400.0
+    assert duration_source.startswith("experiment.thermal_schedule.total_duration_s")
+    duration = experiment.thermal_schedule.total_duration_s
+    assert duration.locator is not None
+    assert experiment.experiment_id.rsplit("::", 1)[-1] == "cai-r-11"
+    assert duration.locator.table == "1"
+    assert duration.locator.published_page == 5549
+
+    temperature_K = float(temperature_of(reference.identity))
+    integrations = []
+
+    class ReachedPrintedHold(Exception):
+        pass
+
+    def capture_schedule(initial_inventory_mol, _channels, _pressure_model, **kwargs):
+        integrations.append((dict(initial_inventory_mol), dict(kwargs)))
+        if (
+            kwargs["geometry_policy_id"] == "sphere_shrinking"
+            and kwargs["temperature_K"] == temperature_K
+            and kwargs["duration_s"] == printed_duration_s
+        ):
+            raise ReachedPrintedHold
+        return SimpleNamespace(
+            refusal=None,
+            inventory_mol=dict(initial_inventory_mol),
+            evaporated_mol={},
+        )
+
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", capture_schedule)
+    with pytest.raises(ReachedPrintedHold):
+        residue.predict_mass_loss_fraction(
+            Engine.OPENIMCC.value,
+            experiment,
+            temperature_K=temperature_K,
+            source_document=load_yaml(
+                LITERATURE / "extracts" / f"{source_id}.yaml"
+            ),
+            observation=reference,
+        )
+
+    integrated_start, _hold_call = next(
+        (inventory, call)
+        for inventory, call in integrations
+        if call["geometry_policy_id"] == "sphere_shrinking"
+        and call["temperature_K"] == temperature_K
+        and call["duration_s"] == printed_duration_s
+    )
+    sample = experiment.sample
+    starting_moles = dict(sample.initial_composition.state.value.components)
+    sample_mass_kg = residue._located_point(sample.mass_kg)
+    assert sample_mass_kg is not None
+    starting_molar_mass = sum(
+        float(amount) * residue._formula_terms(oxide)[1]
+        for oxide, amount in starting_moles.items()
+    )
+    expected_inventory = {
+        oxide: sample_mass_kg * float(amount) / starting_molar_mass
+        for oxide, amount in starting_moles.items()
+    }
+    assert integrated_start == pytest.approx(expected_inventory, rel=1.0e-12)
+
+    initial_wt_pct = residue._initial_oxide_wt_percent(sample)
+    assert initial_wt_pct["MgO"] == pytest.approx(11.48, abs=0.01)
+    assert not initial_wt_pct["MgO"] == pytest.approx(
+        float(point_magnitude(reference.value))
+    )
+
+
 def test_unknown_mass_loss_method_uses_flagged_langmuir_default(mass_loss_rows) -> None:
     from simulator.battery.residue import _mass_loss_method_for_prediction
 
     _richter, experiment, *_ = mass_loss_rows
-    method, flag = _mass_loss_method_for_prediction(
-        replace(experiment, method=None)
-    )
+    decision = _mass_loss_method_for_prediction(replace(experiment, method=None))
 
-    assert method == MethodToken.LANGMUIR_FREE_EVAPORATION.value
-    assert flag is not None
-    assert flag.startswith("mass_loss_method_assumption:")
-    assert "kinetic upper bound" in flag
-    assert "Hertz-Knudsen" in flag
-    assert "no Clausing factor" in flag
-    assert "no gas film" in flag
+    assert decision.method == MethodToken.LANGMUIR_FREE_EVAPORATION.value
+    assert decision.assumption is not None
+    assert decision.assumption.startswith("mass_loss_method_assumption:")
+    assert "kinetic upper bound" in decision.assumption
+    assert "Hertz-Knudsen" in decision.assumption
+    assert "no Clausing factor" in decision.assumption
+    assert "no gas film" in decision.assumption
+
+
+def test_yang_tga_bridge_uses_each_located_hold_carrier() -> None:
+    source_id = "yang-teng-seetharaman-2012-vanadium-evaporation"
+    _works, experiments, observations = load_migrated_store(sources=(source_id,))
+    expected = {
+        "yang_2012_results_oxygen_mass_loss_fraction": "O2",
+        "yang_2012_results_air_mass_loss_fraction": "N2",
+        "yang_2012_results_co2_mass_loss_fraction": "CO2",
+    }
+    rows = {
+        row.observation_id.rsplit("::", maxsplit=1)[-1]: row
+        for row in observations.values()
+        if row.source_id == source_id
+        and row.observation_id.rsplit("::", maxsplit=1)[-1] in expected
+    }
+    assert set(rows) == set(expected)
+
+    for observation_id, carrier_gas in expected.items():
+        row = rows[observation_id]
+        experiment = experiments[row.experiment_id]
+        assert not experiment.pressure_environment.sweep_gas.state.is_value
+        decision = _mass_loss_method_for_prediction(
+            experiment,
+            observation=row,
+            temperature_K=1873.0,
+        )
+        assert decision.carrier_gas == carrier_gas
+        assert decision.carrier_pressure_Pa == 101325.0
+        assert decision.species_backpressure_Pa == 0.0
+        assert any(
+            "mass_loss_carrier_from_located_row_atmosphere" in flag
+            for flag in decision.flags
+        )
+
+        if carrier_gas == "O2":
+            expected_log_fO2 = math.log10(101325.0 / 100000.0)
+        elif carrier_gas == "N2":
+            expected_log_fO2 = math.log10(0.21 * 101325.0 / 100000.0)
+            assert any("carrier_air_as_n2_transport" in flag for flag in decision.flags)
+        else:
+            from simulator.chemistry.offgas_fo2 import co2_dissociation_partials_bar
+
+            dissociation = co2_dissociation_partials_bar(
+                1873.0, 101325.0 / 100000.0, 0.0
+            )
+            expected_log_fO2 = math.log10(dissociation["p_O2_bar"])
+            assert any(
+                "co2_dissociation_equilibrium_assumption_unverified" in flag
+                for flag in decision.flags
+            )
+        assert decision.buffered_fO2_log == pytest.approx(expected_log_fO2)
 
 
 def test_knudsen_mass_loss_method_is_not_defaulted_to_langmuir(mass_loss_rows) -> None:
@@ -330,7 +563,7 @@ def test_markova_scoring_preset_clears_duration_refusal_with_flag(
     markova_experiment = markova_result.experiments[markova.experiment_id]
     temperature = markova.identity.temperature_K
     assert temperature is not None and temperature.is_value
-    preset_experiment = score_module._markova_mass_loss_schedule_preset(
+    preset_experiment = _mass_loss_schedule_preset(
         markova_experiment,
         markova,
         load_yaml(LITERATURE / "extracts" / "kems-026-markova-1984.yaml"),
@@ -510,7 +743,7 @@ def test_finalize_never_promotes_untyped_observation_map_to_initial(
 
 @pytest.mark.parametrize("sample_id", ("R-11", "R-14"))
 @pytest.mark.usefixtures("without_sourced_alpha_context")
-def test_richter_rows_refuse_unsourced_evaporation_coefficients(
+def test_richter_rows_disclose_unsourced_evaporation_coefficients(
     mass_loss_rows, sample_id, unity_alpha_records
 ) -> None:
     richter, r11_experiment, _markova, _markova_experiment, r14, r14_experiment = (
@@ -522,28 +755,167 @@ def test_richter_rows_refuse_unsourced_evaporation_coefficients(
 
     prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
 
-    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
+    _assert_bounded_schedule_after_unity_alpha(prediction, unity_alpha_records)
+    endpoint = prediction.refusal_detail["trajectory"][-1]
+    intervals = endpoint["residue_wt_pct_intervals"]
+    for formula, point in endpoint["residue_wt_pct"].items():
+        interval = intervals[formula]
+        assert interval["point"] == point
+        assert interval["width"] == interval["upper"] - interval["lower"]
+    missing = prediction.refusal_detail["not_modelled"].get("initial_mass_kg", {})
+    for formula, initial_mass_kg in missing.items():
+        assert initial_mass_kg > 0.0
+        assert intervals[formula]["lower"] == 0.0
 
 
-@pytest.mark.parametrize(
-    "source_id",
-    ("kems-015-hashimoto-1983", "kems-026-markova-1984"),
-)
-def test_any_source_refuses_unsourced_evaporation_coefficients(
-    mass_loss_rows, source_id
+def _assert_foreign_source_area_endpoints_not_reused(
+    mass_loss_rows_value, *, mass_loss_point: Decimal
 ) -> None:
-    """A Richter row cannot use a different source's area measurements."""
-    richter, experiment, *_ = mass_loss_rows
+    import simulator.battery.residue as residue_module
 
-    prediction = predict_with_engine(
-        Engine.OPENIMCC,
-        replace(richter, source_id=source_id),
-        experiment=experiment,
+    _richter, _richter_experiment, markova, markova_experiment, *_ = (
+        mass_loss_rows_value
+    )
+    richter_source = load_yaml(
+        LITERATURE / "extracts" / "kems-010-richter-2007.yaml"
+    )
+    endpoint_rows = []
+    for block in richter_source["species"].values():
+        for row in block.get("observations", ()):
+            samples = (
+                (row.get("equipment") or {})
+                .get("sample_surface_area", {})
+                .get("value")
+            )
+            if isinstance(samples, list):
+                endpoint_rows.extend(
+                    sample for sample in samples
+                    if sample.get("sample") == "R-11"
+                )
+    assert endpoint_rows
+    endpoint = endpoint_rows[0]
+    assert endpoint["initial_area_mm2"] == 91.3
+    assert endpoint["final_area_mm2"] == 80.0
+
+    # The legacy Richter Table 1 endpoint is intentionally supplied as a
+    # foreign source. The Markova row is real; only its paragraph label is
+    # aligned to R-11 so deleting the source-id prefix guard consumes it.
+    foreign_observation = replace(
+        markova,
+        locator=replace(markova.locator, paragraph="R-11"),
+        value=replace(markova.value, point=mass_loss_point),
+    )
+    initial, final, uncertainty, area_default = residue_module._mass_loss_area_inputs(
+        markova_experiment,
+        foreign_observation,
+        richter_source,
+        sample_mass_kg=0.0001904,
     )
 
-    assert prediction.value is None
-    assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
-    assert prediction.refusal_detail["reason"] == "sample_area_endpoints_not_stated"
+    # A foreign source id must not inherit Richter's printed endpoints or
+    # the apparatus area default that belongs to the real Markova row.
+    assert not math.isclose(initial, endpoint["initial_area_mm2"] * 1.0e-6), (
+        "initial area endpoint was reused"
+    )
+    assert not math.isclose(final, endpoint["final_area_mm2"] * 1.0e-6), (
+        "final area endpoint was reused"
+    )
+    assert uncertainty is None
+    assert area_default is not None
+    basis = str(area_default["basis"])
+    if area_default.get("form_basis") == "migrated_sample_form":
+        assert area_default["form"] == str(
+            markova_experiment.sample.form.state.value
+        ).casefold()
+    else:
+        assert basis == "geometry_assumed_equivalent_sphere_shape_unverified"
+    assert "richter" not in basis.casefold()
+    assert "missing exposed_area_m2" in str(area_default["original_reason"])
+
+
+def test_foreign_source_area_endpoints_are_not_reused(mass_loss_rows) -> None:
+    """A foreign row cannot consume real Richter Table 1 area endpoints."""
+    markova = mass_loss_rows[2]
+    assert markova.value.point == Decimal("0.0146")
+    assert markova.value.point is not None
+    _assert_foreign_source_area_endpoints_not_reused(
+        mass_loss_rows, mass_loss_point=markova.value.point
+    )
+
+
+def _assert_foreign_area_test_fails_under_mutation(mass_loss_rows_value) -> None:
+    try:
+        _assert_foreign_source_area_endpoints_not_reused(
+            mass_loss_rows_value, mass_loss_point=Decimal("0.278")
+        )
+    except AssertionError as failure:
+        assert str(failure).splitlines()[0] in {
+            "initial area endpoint was reused",
+            "final area endpoint was reused",
+        }
+        return
+    pytest.fail("foreign-source area endpoint mutation did not break the test")
+
+
+def test_foreign_area_endpoint_test_catches_dropped_source_matches_guard(
+    mass_loss_rows, monkeypatch
+) -> None:
+    import ast
+    import inspect
+    import textwrap
+
+    import simulator.battery.residue as residue_module
+
+    original = residue_module._mass_loss_area_inputs
+    source = textwrap.dedent(inspect.getsource(original))
+    function_tree = ast.parse(source)
+    source_matches_assignments = [
+        node
+        for node in ast.walk(function_tree)
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "source_matches"
+            for target in node.targets
+        )
+    ]
+    assert len(source_matches_assignments) == 1
+    source_matches_assignments[0].value = ast.Constant(value=True)
+    ast.fix_missing_locations(function_tree)
+    namespace = dict(original.__globals__)
+    exec(
+        compile(function_tree, inspect.getsourcefile(original), "exec"),
+        namespace,
+    )
+    monkeypatch.setattr(
+        residue_module, "_mass_loss_area_inputs", namespace[original.__name__]
+    )
+
+    _assert_foreign_area_test_fails_under_mutation(mass_loss_rows)
+
+
+def test_foreign_area_endpoint_test_catches_richter_observation_id_prefix(
+    mass_loss_rows, monkeypatch
+) -> None:
+    import simulator.battery.residue as residue_module
+
+    original = residue_module._mass_loss_area_inputs
+
+    def force_richter_prefix(experiment, observation, source, *, sample_mass_kg):
+        mutated_observation = replace(
+            observation,
+            observation_id=f"{source['source_id']}::{observation.observation_id}",
+        )
+        return original(
+            experiment,
+            mutated_observation,
+            source,
+            sample_mass_kg=sample_mass_kg,
+        )
+
+    monkeypatch.setattr(
+        residue_module, "_mass_loss_area_inputs", force_richter_prefix
+    )
+    _assert_foreign_area_test_fails_under_mutation(mass_loss_rows)
 
 
 def test_richter_r14_mass_loss_uses_source_declared_initial_glass_not_final_residue(
@@ -638,7 +1010,7 @@ def test_richter_catalogue_sibling_keeps_initial_through_finalization(
     )
 
     prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=migrated)
-    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
+    _assert_bounded_schedule_after_unity_alpha(prediction, unity_alpha_records)
 
 
 def test_mendybaev_func5_keeps_serialization_equivalent_table1_start() -> None:
@@ -664,6 +1036,18 @@ def test_mendybaev_func5_keeps_serialization_equivalent_table1_start() -> None:
         abs=0.02,
     )
 
+    source_document = load_yaml(
+        LITERATURE / "extracts" / "mendybaev-2017-fun-cai-lab-evaporation.yaml"
+    )
+    sample_mass_kg = float(experiment.sample.mass_kg.state.value.point)
+    area_default = _mass_loss_area_inputs(
+        experiment, row, source_document, sample_mass_kg=sample_mass_kg
+    )[3]
+    assert area_default is not None
+    assert area_default["basis"] == "geometry_assumed_equivalent_sphere_wire_loop_bead"
+    assert area_default["form_basis"] == "source_printed_sample_surface_form"
+    assert area_default["geometry_direction"] == "point_estimate"
+
     prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
     assert prediction.value is not None or (
         prediction.refusal_reason is not None
@@ -673,8 +1057,55 @@ def test_mendybaev_func5_keeps_serialization_equivalent_table1_start() -> None:
     )
 
 
+def test_mendybaev_func10_scores_with_the_source_verified_area_default() -> None:
+    source = LITERATURE / "extracts" / (
+        "mendybaev-2017-fun-cai-lab-evaporation.yaml"
+    )
+    migrator = Migrator()
+    migrator._migrate_extract(source)
+    migrator.finalize()
+    row = next(
+        row
+        for row in migrator.result.observations.values()
+        if row.source_id == "mendybaev-2017-fun-cai-lab-evaporation"
+        and quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION
+        and row.experiment_id.endswith("::func-10")
+    )
+    experiment = migrator.result.experiments[row.experiment_id]
+    prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+    area_detail = (
+        prediction.refusal_detail.get("area_default")
+        if isinstance(prediction.refusal_detail, dict)
+        else None
+    )
+    if area_detail is None:
+        area_notice = next(
+            notice for notice in prediction.notices
+            if "mass_loss_area_default" in notice.reason
+        )
+        assert "geometry_assumed_equivalent_sphere_wire_loop_bead" in area_notice.reason
+    else:
+        assert area_detail["basis"] == (
+            "geometry_assumed_equivalent_sphere_wire_loop_bead"
+        )
+        assert area_detail["form_basis"] == "source_printed_sample_surface_form"
+        assert area_detail["geometry_direction"] == "point_estimate"
+
+    context = load_score_context(
+        sources=("mendybaev-2017-fun-cai-lab-evaporation",)
+    )
+    scored, _candidate = compile_residual(
+        row,
+        Engine.OPENIMCC,
+        context=context,
+        prediction=prediction,
+        comparison_ids={row.observation_id},
+    )
+    assert FLAGGED_STRATUM_UNVERIFIED_APPARATUS in flagged_strata(scored.notices)
+
+
 @pytest.mark.usefixtures("without_sourced_alpha_context")
-def test_richter_rep5_row_uses_unity_alpha_before_preheat_refusal(
+def test_richter_rep5_row_uses_unity_alpha_with_printed_pressure(
     mass_loss_rows, unity_alpha_records, monkeypatch,
 ) -> None:
     import simulator.battery.residue as residue_module
@@ -703,8 +1134,7 @@ def test_richter_rep5_row_uses_unity_alpha_before_preheat_refusal(
         experiment=_richter_rep5_run(experiment),
     )
 
-    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
-    assert prediction.notices == ()
+    _assert_bounded_schedule_after_unity_alpha(prediction, unity_alpha_records)
     context = load_score_context(sources=("kems-010-richter-2007",))
     context = replace(
         context,
@@ -720,15 +1150,20 @@ def test_richter_rep5_row_uses_unity_alpha_before_preheat_refusal(
         prediction=prediction,
         comparison_ids={richter.observation_id},
     )
-    assert scored.status is ResidualStatus.REFUSED
-    assert scored.numeric is None
-    assert scored.refusal is not None
-    assert scored.refusal.reason is RefusalReason.UNDERDETERMINED_APPARATUS
-    assert scored.refusal.detail["reason"] == "preheat_bound_not_negligible"
+    assert scored.numeric is not None
+    interval = prediction.refusal_detail["loss_interval"]
+    # Missing Al2O3/CaO/SiO2 channels make this interval uninformative.
+    assert interval["comparable"] is False
+    expected_status = (
+        ResidualStatus.NO_BAND
+        if interval["lower"] <= float(richter.value.point) <= interval["upper"]
+        else ResidualStatus.MISMATCH
+    )
+    assert scored.status is expected_status
 
 
 @pytest.mark.usefixtures("without_sourced_alpha_context")
-def test_unknown_mass_loss_method_default_is_flagged_before_preheat_refusal(
+def test_unknown_mass_loss_method_default_is_flagged_on_bounded_schedule(
     mass_loss_rows, unity_alpha_records,
 ) -> None:
     richter, experiment, *_ = mass_loss_rows
@@ -738,7 +1173,7 @@ def test_unknown_mass_loss_method_default_is_flagged_before_preheat_refusal(
         Engine.OPENIMCC, richter, experiment=experiment
     )
 
-    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
+    _assert_bounded_schedule_after_unity_alpha(prediction, unity_alpha_records)
     assert any(
         notice.kind is NoticeKind.FALLBACK
         and notice.reason.startswith("mass_loss_method_assumption:")
@@ -748,7 +1183,7 @@ def test_unknown_mass_loss_method_default_is_flagged_before_preheat_refusal(
 
 
 @pytest.mark.usefixtures("without_sourced_alpha_context")
-def test_richter_rep5_row_refuses_unsourced_evaporation_coefficients(
+def test_richter_rep5_compiles_bounded_loss(
     mass_loss_rows, unity_alpha_records,
 ) -> None:
     richter, experiment, _markova, _markova_experiment, _r14, _r14_experiment = (
@@ -761,8 +1196,7 @@ def test_richter_rep5_row_refuses_unsourced_evaporation_coefficients(
         experiment=_richter_rep5_run(experiment),
     )
 
-    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
-    assert prediction.notices == ()
+    _assert_bounded_schedule_after_unity_alpha(prediction, unity_alpha_records)
     context = load_score_context(sources=("kems-010-richter-2007",))
     context = replace(
         context,
@@ -778,11 +1212,16 @@ def test_richter_rep5_row_refuses_unsourced_evaporation_coefficients(
         prediction=prediction,
         comparison_ids={richter.observation_id},
     )
-    assert scored.status is ResidualStatus.REFUSED
-    assert scored.numeric is None
-    assert scored.refusal is not None
-    assert scored.refusal.reason is RefusalReason.UNDERDETERMINED_APPARATUS
-    assert scored.refusal.detail["reason"] == "preheat_bound_not_negligible"
+    assert scored.numeric is not None
+    interval = prediction.refusal_detail["loss_interval"]
+    # Missing Al2O3/CaO/SiO2 channels make this interval uninformative.
+    assert interval["comparable"] is False
+    expected_status = (
+        ResidualStatus.NO_BAND
+        if interval["lower"] <= float(richter.value.point) <= interval["upper"]
+        else ResidualStatus.MISMATCH
+    )
+    assert scored.status is expected_status
 
 
 def test_richter_rep5_table1_inputs_migrate_to_sample_mass_and_area() -> None:
@@ -828,7 +1267,7 @@ def test_richter_rep5_table1_inputs_migrate_to_sample_mass_and_area() -> None:
     assert Decimal(exposed_area) == Decimal("0.0000913")
 
 
-def test_richter_row_without_exposed_area_refuses(mass_loss_rows) -> None:
+def test_richter_row_without_exposed_area_has_flagged_default(mass_loss_rows) -> None:
     richter, experiment, _markova, _markova_experiment, _r14, _r14_experiment = (
         mass_loss_rows
     )
@@ -845,9 +1284,37 @@ def test_richter_row_without_exposed_area_refuses(mass_loss_rows) -> None:
         experiment=missing_geometry,
     )
 
-    assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
-    assert prediction.refusal_detail["reason"] == "sample_geometry_not_stated"
-    assert prediction.value is None
+    assert prediction.value is not None, prediction.refusal_detail
+    assert any(
+        n.reason.startswith("mass_loss_area_assumption:") for n in prediction.notices
+    )
+
+
+def test_richter_row_without_geometry_packet_uses_located_sample_area(
+    mass_loss_rows,
+) -> None:
+    richter, experiment, _markova, _markova_experiment, _r14, _r14_experiment = (
+        mass_loss_rows
+    )
+    enriched = _richter_rep5_run(experiment)
+    apparatus = replace(
+        enriched.apparatus,
+        geometry=replace(enriched.apparatus.geometry, exposed_area_m2=None),
+    )
+    missing_geometry = replace(enriched, apparatus=apparatus)
+
+    prediction = predict_with_engine(
+        Engine.OPENIMCC,
+        richter,
+        experiment=missing_geometry,
+    )
+
+    assert prediction.refusal_reason is None
+    assert prediction.value is not None
+    assert not any(
+        "apparatus_unverified:exposed_area_m2" in notice.reason
+        for notice in prediction.notices
+    )
 
 
 def test_engine_without_residue_capability_refuses_with_engine_name(mass_loss_rows) -> None:
@@ -875,6 +1342,111 @@ def test_engine_without_residue_capability_refuses_with_engine_name(mass_loss_ro
 
 def test_mass_loss_uses_absolute_fraction_residual() -> None:
     assert QUANTITY_METRIC[Quantity.MASS_LOSS_FRACTION] is MetricOperation.ABSOLUTE
+
+
+def test_mass_loss_interval_residual_uses_printed_bounds() -> None:
+    interval = Value(
+        kind=ValueKind.INTERVAL,
+        interval_low=Decimal("0.20"),
+        interval_high=Decimal("0.30"),
+    )
+    bounds = score_module.mass_loss_interval_bounds(
+        Quantity.MASS_LOSS_FRACTION, interval
+    )
+    assert bounds == (Decimal("0.20"), Decimal("0.30"))
+
+    inside, reason, detail = score_module.populate_numeric(
+        quantity=Quantity.MASS_LOSS_FRACTION,
+        candidate=Decimal("0.21"),
+        reference=bounds[0],
+        source_relation=SourceRelation.INDEPENDENT,
+        reference_interval=bounds,
+    )
+    assert reason is None, detail
+    assert inside is not None
+    assert inside.value == Decimal("0")
+    assert inside.decision_band is not None
+    assert inside.decision_band.value == Decimal("0")
+    assert inside.decision_band.band_basis == "row_printed"
+    assert "[0.20, 0.30]" in inside.decision_band.rule
+    assert score_module.match_status(inside) is ResidualStatus.MATCH
+
+    below, reason, detail = score_module.populate_numeric(
+        quantity=Quantity.MASS_LOSS_FRACTION,
+        candidate=Decimal("0.15"),
+        reference=bounds[0],
+        source_relation=SourceRelation.INDEPENDENT,
+        reference_interval=bounds,
+    )
+    assert reason is None, detail
+    assert below is not None
+    assert below.value == Decimal("-0.05")
+    assert score_module.match_status(below) is ResidualStatus.MISMATCH
+
+
+@pytest.mark.parametrize(
+    ("source_id", "observation_id", "expected_bounds"),
+    (
+        (
+            "kunisada-1986-na-silicate-dephosphorization",
+            "kunisada_1986_na2o_loss_flux_A",
+            (Decimal("0.07"), Decimal("0.12")),
+        ),
+        (
+            "kunisada-1986-na-silicate-dephosphorization",
+            "kunisada_1986_na2o_loss_flux_B",
+            (Decimal("0.08"), Decimal("0.17")),
+        ),
+        (
+            "kunisada-1986-na-silicate-dephosphorization",
+            "kunisada_1986_na2o_loss_flux_C",
+            (Decimal("0.12"), Decimal("0.30")),
+        ),
+        (
+            "kunisada-1986-na-silicate-dephosphorization",
+            "kunisada_1986_na2o_loss_flux_D",
+            (Decimal("0.27"), Decimal("0.44")),
+        ),
+        (
+            "wilkerson-2021-jsc1a-tga-ms-poster",
+            "wilkerson_2021_jsc1a_arh2_750C_2hr_hold_mass_loss",
+            (Decimal("0.0045"), Decimal("0.005")),
+        ),
+    ),
+)
+def test_all_printed_mass_loss_intervals_score_by_containment(
+    source_id: str,
+    observation_id: str,
+    expected_bounds: tuple[Decimal, Decimal],
+) -> None:
+    selected = _extract_mass_loss_selection(source_id, observation_id)
+    bounds = score_module.mass_loss_interval_bounds(
+        Quantity.MASS_LOSS_FRACTION, selected.value
+    )
+    assert bounds == expected_bounds
+
+    for candidate, expected_status, expected_residual in (
+        (bounds[0], ResidualStatus.MATCH, Decimal("0")),
+        (
+            bounds[0] - (bounds[1] - bounds[0]),
+            ResidualStatus.MISMATCH,
+            -(bounds[1] - bounds[0]),
+        ),
+    ):
+        numeric, reason, detail = score_module.populate_numeric(
+            quantity=Quantity.MASS_LOSS_FRACTION,
+            candidate=candidate,
+            reference=bounds[0],
+            source_relation=SourceRelation.INDEPENDENT,
+            reference_interval=bounds,
+        )
+        assert reason is None, detail
+        assert numeric is not None
+        assert numeric.value == expected_residual
+        assert score_module.match_status(numeric) is expected_status
+        assert numeric.decision_band is not None
+        assert numeric.decision_band.value == Decimal("0")
+        assert numeric.decision_band.band_basis == "row_printed"
 
 
 def test_mass_loss_source_values_select_points_and_preserve_printed_range() -> None:
@@ -971,7 +1543,7 @@ def test_hashimoto_table5_starting_composition_is_typed_on_each_point() -> None:
         )
 
 
-def test_printed_mass_loss_range_refuses_point_residual() -> None:
+def test_printed_mass_loss_range_refuses_only_for_missing_composition() -> None:
     source_id = "wilkerson-2021-jsc1a-tga-ms-poster"
     observation_id = "wilkerson_2021_jsc1a_arh2_750C_2hr_hold_mass_loss"
     _works, _experiments, observations = load_migrated_store(sources=(source_id,))
@@ -993,10 +1565,38 @@ def test_printed_mass_loss_range_refuses_point_residual() -> None:
     )
 
     assert scored.refusal is not None
-    assert scored.refusal.reason is RefusalReason.METRIC_DOMAIN
-    assert scored.refusal.detail["reason"] == "observed_mass_loss_interval_not_point"
+    assert scored.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
+    assert scored.refusal.detail["reason"] == "initial_composition_not_stated"
 
 
+
+
+def test_kunisada_aggregate_intervals_refuse_for_missing_run_inputs() -> None:
+    source_id = "kunisada-1986-na-silicate-dephosphorization"
+    _works, _experiments, observations = load_migrated_store(
+        sources=(source_id,)
+    )
+    context = load_score_context(sources=(source_id,))
+    interval_rows = [
+        row
+        for row in observations.values()
+        if row.source_id == source_id
+        and quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION
+        and row.value.kind is ValueKind.INTERVAL
+    ]
+
+    assert len(interval_rows) == 4
+    for reference in interval_rows:
+        scored, _candidate = compile_residual(
+            reference,
+            Engine.OPENIMCC,
+            context=context,
+            comparison_ids={reference.observation_id},
+        )
+        assert scored.refusal is not None
+        assert scored.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
+        assert scored.refusal.detail["reason"] == "initial_composition_not_stated"
+        assert scored.refusal.detail["missing_input"] == "sample.initial_composition"
 
 
 def test_pyrolysis_yield_mass_loss_uses_bulk_dispatch(
@@ -1066,3 +1666,158 @@ def test_markova_printed_t0_charge_is_accepted_as_initial(
     )
     prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
     assert prediction.refusal_detail["reason"] == "temperature_not_stated"
+
+
+def test_ozawa_congruent_vacuum_analytic_limit_and_area_mutation(monkeypatch):
+    from simulator.battery import residue
+
+    # An imposed equilibrium pressure gives Mg, SiO and O2 fluxes in the
+    # stoichiometric ratio 2:1:1.5. Use a small depletion so the exact
+    # constant-area, constant-flux solution is linear to this tolerance.
+    from simulator.physical_constants import GAS_CONSTANT
+    import math
+
+    temperature = 1965.15
+    area = 52.438536e-6
+    duration = 10.0
+    rate_per_area = 1.0e-5
+    inventory = {"MgO": 2.0, "SiO2": 1.0}
+    channels = (
+        residue.ResidueChannel("Mg", "Mg", "MgO", 1.0, "analytic test"),
+        residue.ResidueChannel("SiO", "SiO", "SiO2", 1.0, "analytic test"),
+        residue.ResidueChannel("O2", "O2", None, 1.0, "analytic test"),
+    )
+    # Independent HKL rearrangement with molar masses in kg/mol.
+    pressures = {
+        name: ratio * rate_per_area * math.sqrt(2 * math.pi * mass * GAS_CONSTANT * temperature)
+        for name, ratio, mass in (("Mg", 2, .024305), ("SiO", 1, .044084), ("O2", 1.5, .031998))
+    }
+    original = residue.integrate_residue_inventory
+
+    def solve():
+        return residue.integrate_residue_inventory(
+            inventory, channels, lambda *_: pressures, temperature_K=temperature,
+            duration_s=duration, area_evolution_m2=(area,), buffered_fO2_log=-8.0,
+        )
+
+    def pin():
+        assert solve().evaporated_mol["Mg"] == pytest.approx(
+            2 * rate_per_area * area * duration, rel=1e-4, abs=0,
+        )
+
+    pin()
+
+    def double_area(*args, **kwargs):
+        kwargs["area_evolution_m2"] = tuple(2 * a for a in kwargs["area_evolution_m2"])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(residue, "integrate_residue_inventory", double_area)
+    with pytest.raises(AssertionError):
+        pin()
+
+
+@pytest.mark.parametrize(("source", "row_key", "printed", "elapsed", "residual"), [
+    ("ozawa-2012-forsterite-vacuum-evaporation", "row=828a:", "0.35", 49660.8, 0.52612263),
+    ("kems-010-richter-2007", "row=r3-12:", "0.079", 4200.0, 0.29552292),
+    ("kems-010-richter-2007", "row=r3-10:", "0.32", 5100.0, 0.13758929),
+])
+def test_printed_mass_loss_schedule_anchor(source, row_key, printed, elapsed, residual):
+    migrator = Migrator()
+    migrator._migrate_extract(LITERATURE / "extracts" / f"{source}.yaml")
+    reference = next(
+        row for row in migrator.result.observations.values()
+        if quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION
+        and row_key in row.observation_id
+    )
+    assert reference.value.point == Decimal(printed)
+    experiment = migrator.result.experiments[reference.experiment_id]
+    prediction = predict_with_engine(Engine.OPENIMCC, reference, experiment=experiment)
+    assert prediction.value is not None, prediction.refusal_detail
+    assert 0 < prediction.value <= 1
+    # Table 1 in either paper gives no bulk-loss sigma for these rows.
+    # Pin the model/measurement discrepancy from the pinned-engine Studio
+    # receipt, not an uncertainty band or a calibrated value.
+    assert float(prediction.value - reference.value.point) == pytest.approx(residual, abs=5e-5)
+    trajectory = prediction.refusal_detail["trajectory"]
+    assert trajectory[-1]["elapsed_s"] == pytest.approx(elapsed)
+    assert trajectory[-1]["mass_loss_fraction"] == pytest.approx(float(prediction.value))
+
+
+def test_excluded_uncomparable_loss_interval_is_mismatch_and_kills_old_rule(
+    fresh_mass_loss_extracts, monkeypatch,
+) -> None:
+    richter_result, _markova_result = fresh_mass_loss_extracts
+    reference = next(
+        row
+        for row in richter_result.observations.values()
+        if quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION
+        and "row=r3-12:" in row.observation_id
+    )
+    experiment = richter_result.experiments[reference.experiment_id]
+    prediction = predict_with_engine(
+        Engine.OPENIMCC,
+        reference,
+        experiment=experiment,
+    )
+    assert prediction.value is not None, prediction.refusal_detail
+    interval = prediction.refusal_detail["loss_interval"]
+    assert interval["comparable"] is False
+    assert interval["lower"] == pytest.approx(0.3745, abs=5e-5)
+    assert interval["upper"] == pytest.approx(1.0)
+    assert reference.value.point == Decimal("0.079")
+    assert interval["lower"] > float(reference.value.point)
+    assert float(prediction.value - reference.value.point) == pytest.approx(
+        0.29552292, abs=5e-5
+    )
+
+    context = load_score_context(sources=("kems-010-richter-2007",))
+
+    def score(candidate_prediction):
+        return compile_residual(
+            reference,
+            Engine.OPENIMCC,
+            context=context,
+            prediction=candidate_prediction,
+            comparison_ids={reference.observation_id},
+        )[0]
+
+    excluded = score(prediction)
+    assert excluded.status is ResidualStatus.MISMATCH
+    assert excluded.numeric is not None
+
+    contained_prediction = replace(
+        prediction,
+        refusal_detail={
+            **prediction.refusal_detail,
+            "loss_interval": {
+                "lower": 0.0,
+                "upper": 1.0,
+                "width": 1.0,
+                "comparable": False,
+            },
+        },
+    )
+    contained = score(contained_prediction)
+    assert contained.status is ResidualStatus.NO_BAND
+    assert contained.numeric is not None
+    assert contained.numeric.decision_band is None
+
+    original_compile = score_module._compile_residual_with_lineage
+
+    def restore_old_rule(reference, engine, **kwargs):
+        residual, candidate = original_compile(reference, engine, **kwargs)
+        old_interval = kwargs["prediction"].refusal_detail["loss_interval"]
+        if not old_interval["comparable"]:
+            residual = replace(residual, status=ResidualStatus.NO_BAND)
+            if residual.numeric is not None:
+                residual = replace(
+                    residual,
+                    numeric=replace(residual.numeric, decision_band=None),
+                )
+        return residual, candidate
+
+    monkeypatch.setattr(
+        score_module, "_compile_residual_with_lineage", restore_old_rule
+    )
+    with pytest.raises(AssertionError):
+        assert score(prediction).status is ResidualStatus.MISMATCH

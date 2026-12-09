@@ -11,6 +11,7 @@ from simulator.battery.enums import (
     AdmissionStatus,
     AmountBasis,
     EvidenceClass,
+    MethodToken,
     Quantity,
     RefusalReason,
 )
@@ -34,6 +35,27 @@ from simulator.battery.validity import (
     underdetermined_apparatus,
 )
 from tests.battery import factories as F
+
+
+def test_located_sample_area_satisfies_langmuir_mass_loss_gate() -> None:
+    experiment = F.tabulation_experiment(
+        method=MethodToken.LANGMUIR_FREE_EVAPORATION
+    )
+    experiment = replace(
+        experiment,
+        sample=replace(
+            experiment.sample,
+            surface_area_m2=F.located(Decimal("1e-4")),
+        ),
+    )
+
+    outcome = underdetermined_apparatus(experiment, Quantity.MASS_LOSS_FRACTION)
+
+    assert outcome.passed
+    geometry = next(
+        check for check in outcome.checks if check.name == "geometry_determinants"
+    )
+    assert geometry.detail["missing"] == []
 
 
 @pytest.mark.parametrize(
