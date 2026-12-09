@@ -33,7 +33,10 @@ _LEDGER_DIGEST = {
         "ac611224a755ad99d474794ccc36c5ef73ea47748e75d6e3affd574c15207d9c"
     ),
     "ci_c2a_18h": "4a46c2783fa6027b1a70d5c8283ce74c98e5c0e492f87d7221af1d87cedcd748",
-    "lunar_c0_24h": "4cc08d07f14f337cf710ebe4dce80dffa4f46ae9f68193fd0dd1d70b2ad74038",
+    # b-776: regenerated on Mac-Studio-256-3 at db85dfc36a over green
+    # 8dcfaf14dd; moves start at hour 18 (C3_NA), with unrecovered Fe
+    # 0.058 → 0 kg (ferric-first).
+    "lunar_c0_24h": "edf4b7c887d513a261210700cc12b1a243f634865359e802254df4f0617aae58",
 }
 
 
