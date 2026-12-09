@@ -4,11 +4,14 @@ import importlib
 import inspect
 import json
 import os
+from collections.abc import Iterator
 from functools import partial
 from pathlib import Path
 import subprocess
 from types import ModuleType
 from typing import Any
+
+import pytest
 
 from tests._plugins.loadgroup_order import strip_loadgroup_suffix
 
@@ -23,7 +26,18 @@ _PRODUCTION_TARGETS: dict[
 _STRING_TARGET_CACHE: dict[str, tuple[object, str]] = {}
 _LIVE_ALLOWLISTED_VIOLATIONS: set[tuple[str, str]] = set()
 _ORIGINAL_MONKEYPATCH_SETATTR: dict[type, Any] = {}
+_ORIGINAL_MONKEYPATCH_UNDO: dict[type, Any] = {}
 _CURRENT_NODEID: str | None = None
+# (scope, fixture baseid) while that fixture's setup is running.
+_FIXTURE_SCOPE_STACK: list[tuple[str, str]] = []
+# (target, id(MonkeyPatch)) -> fixture baseid for a patch that is still active.
+_BROADER_COVER: dict[tuple[str, int], str] = {}
+_BROADER_FIXTURE_SCOPES = frozenset({"class", "module", "package", "session"})
+# Canonical node ids whose setup finished, so a skip never trips the stale check.
+_SETUP_READY: set[str] = set()
+# (target, canonical node id) noted at setup, before a broader fixture undoes.
+# The last test in a module tears the fixture down before the stale check runs.
+_TESTS_UNDER_ACTIVE_COVER: set[tuple[str, str]] = set()
 
 
 def load_allowlist(path: Path = ALLOWLIST_PATH) -> frozenset[tuple[str, str]]:
@@ -34,8 +48,72 @@ def live_allowlisted_violations() -> frozenset[tuple[str, str]]:
     return frozenset(_LIVE_ALLOWLISTED_VIOLATIONS)
 
 
+def _baseid_covers_node(baseid: str, nodeid: str) -> bool:
+    """True when ``nodeid`` is the fixture collector or a test under it.
+
+    An empty base id would cover every test, so it never matches.
+    """
+
+    if not baseid:
+        return False
+    return (
+        nodeid == baseid
+        or nodeid.startswith(baseid + "::")
+        or nodeid.startswith(baseid + "/")
+    )
+
+
+def _note_active_broader_cover(nodeid: str) -> None:
+    """Remember covers already active when this test's setup begins.
+
+    The triggering test records its own ``setattr``. Later tests only need
+    this note. It is taken before the broader fixture's teardown, which
+    undoes the patch before the stale check runs.
+    """
+
+    if not _BROADER_COVER:
+        return
+    canonical = strip_loadgroup_suffix(nodeid)
+    for (target, _monkeypatch_id), baseid in _BROADER_COVER.items():
+        if target and _baseid_covers_node(baseid, canonical):
+            _TESTS_UNDER_ACTIVE_COVER.add((target, canonical))
+
+
+def _forget_cover_notes(nodeid: str) -> None:
+    if not _TESTS_UNDER_ACTIVE_COVER:
+        return
+    _TESTS_UNDER_ACTIVE_COVER.difference_update(
+        {row for row in _TESTS_UNDER_ACTIVE_COVER if row[1] == nodeid}
+    )
+
+
+def _broader_patch_covers(target: str, nodeid: str) -> bool:
+    """True when a broader fixture installed this target for this test.
+
+    The excuse is the fixture's base id only. A different target never
+    matches. A note taken at setup still counts after that fixture undoes.
+    """
+
+    if (target, nodeid) in _TESTS_UNDER_ACTIVE_COVER:
+        return True
+    if not _BROADER_COVER:
+        return False
+    for (covered_target, _monkeypatch_id), baseid in _BROADER_COVER.items():
+        if covered_target == target and _baseid_covers_node(baseid, nodeid):
+            return True
+    return False
+
+
 def assert_allowlist_rows_were_violated(nodeid: str) -> None:
-    """Reject allowlist rows whose test no longer trips the signature guard."""
+    """Reject allowlist rows whose test no longer trips the signature guard.
+
+    A broader-scope patch is recorded for the test whose setup applied it.
+    A later test is not stale when that patch was already active at its
+    setup and its node id is under the fixture's base id. The row still
+    means this test runs with the narrowed double installed. A different
+    target, a test outside the base id, or a patch that was never applied
+    fails the check.
+    """
 
     if os.environ.get(SIGNATURE_CENSUS_ENV):
         return
@@ -44,6 +122,7 @@ def assert_allowlist_rows_were_violated(nodeid: str) -> None:
         (target, strip_loadgroup_suffix(test))
         for target, test in _ALLOWLIST
         if strip_loadgroup_suffix(test) == canonical
+        and not _broader_patch_covers(target, canonical)
     } - {
         (target, strip_loadgroup_suffix(test))
         for target, test in _LIVE_ALLOWLISTED_VIOLATIONS
@@ -277,8 +356,98 @@ def _both_bind(
     return True
 
 
+def bind_signature_nodeid(nodeid: str | None) -> None:
+    """Attribute later ``monkeypatch.setattr`` calls to this test.
+
+    ``None`` clears the attribution. Call this before fixture setup so a
+    module, class, package, or session fixture is credited to the test that
+    triggered it, not to whichever test last installed the guard.
+    """
+
+    global _CURRENT_NODEID
+    _CURRENT_NODEID = None if nodeid is None else strip_loadgroup_suffix(nodeid)
+
+
+def _cover_monkeypatch_id(instance: object) -> int | None:
+    """Identity used to drop a broader cover when that MonkeyPatch undoes.
+
+    Empty during function setup and the test body, so the setattr hot path
+    does not take ``id()`` for ordinary patches.
+    """
+
+    if not _FIXTURE_SCOPE_STACK:
+        return None
+    scope, baseid = _FIXTURE_SCOPE_STACK[-1]
+    if scope not in _BROADER_FIXTURE_SCOPES or not baseid:
+        return None
+    return id(instance)
+
+
+def _remember_broader_cover(target_name: str, monkeypatch_id: int | None) -> None:
+    if monkeypatch_id is None:
+        return
+    scope, baseid = _FIXTURE_SCOPE_STACK[-1]
+    if scope not in _BROADER_FIXTURE_SCOPES or not baseid:
+        return
+    _BROADER_COVER[(target_name, monkeypatch_id)] = baseid
+
+
+def _drop_broader_cover(monkeypatch_id: int) -> None:
+    if not _BROADER_COVER:
+        return
+    for key in [key for key in _BROADER_COVER if key[1] == monkeypatch_id]:
+        del _BROADER_COVER[key]
+
+
+def install_signature_guard_once() -> None:
+    """Wrap ``MonkeyPatch.setattr`` once for the process.
+
+    Installed from ``pytest_configure``, before any fixture runs. The wrapper
+    is the same object the function fixture used to install on first use.
+    """
+
+    monkeypatch_class = pytest.MonkeyPatch
+    if monkeypatch_class in _ORIGINAL_MONKEYPATCH_SETATTR:
+        return
+    original_setattr = monkeypatch_class.setattr
+    original_undo = monkeypatch_class.undo
+    _ORIGINAL_MONKEYPATCH_SETATTR[monkeypatch_class] = original_setattr
+    _ORIGINAL_MONKEYPATCH_UNDO[monkeypatch_class] = original_undo
+
+    def checked_setattr(
+        instance: Any,
+        target: object,
+        name: object,
+        value: object = _UNSET,
+        raising: bool = True,
+    ) -> Any:
+        replacement = name if isinstance(target, str) and value is _UNSET else value
+        if replacement is not _UNSET:
+            # Fill the production-signature cache from the attribute as it
+            # stands now, before this setattr replaces it. A module fixture
+            # that runs first must not cache its own lambda as "not production".
+            _check_replacement(
+                target,
+                _UNSET if isinstance(target, str) and value is _UNSET else name,
+                replacement,
+                _CURRENT_NODEID,
+                _cover_monkeypatch_id(instance),
+            )
+        if value is _UNSET:
+            return original_setattr(instance, target, name, raising=raising)
+        return original_setattr(instance, target, name, value, raising=raising)
+
+    def checked_undo(instance: Any) -> None:
+        # pytest restores with builtin setattr, which does not pass this wrapper.
+        original_undo(instance)
+        _drop_broader_cover(id(instance))
+
+    monkeypatch_class.setattr = checked_setattr
+    monkeypatch_class.undo = checked_undo
+
+
 def install_signature_guard(monkeypatch: Any, nodeid: str) -> None:
-    """Wrap ``MonkeyPatch.setattr`` and reject narrowed production doubles.
+    """Wrap ``MonkeyPatch.setattr`` and attribute this test.
 
     Bound methods, static methods, class methods, and ``functools.partial``
     targets are inspected using the callable form seen at the patch target.
@@ -289,52 +458,23 @@ def install_signature_guard(monkeypatch: Any, nodeid: str) -> None:
     calls during the active test.
     """
 
-    global _CURRENT_NODEID
-
-    monkeypatch_class = type(monkeypatch)
-    original_setattr = _ORIGINAL_MONKEYPATCH_SETATTR.get(monkeypatch_class)
-    if original_setattr is None:
-        original_setattr = monkeypatch_class.setattr
-        _ORIGINAL_MONKEYPATCH_SETATTR[monkeypatch_class] = original_setattr
-
-        def checked_setattr(
-            instance: Any,
-            target: object,
-            name: object,
-            value: object = _UNSET,
-            raising: bool = True,
-        ) -> Any:
-            replacement = name if isinstance(target, str) and value is _UNSET else value
-            active_nodeid = _CURRENT_NODEID
-            if replacement is not _UNSET and active_nodeid is not None:
-                _check_replacement(
-                    target,
-                    _UNSET if isinstance(target, str) and value is _UNSET else name,
-                    replacement,
-                    active_nodeid,
-                )
-            if value is _UNSET:
-                return original_setattr(instance, target, name, raising=raising)
-            return original_setattr(instance, target, name, value, raising=raising)
-
-        monkeypatch_class.setattr = checked_setattr
-
-    # xdist appends "@<group>" to the nodeid only under --dist loadgroup, so
-    # key on the canonical nodeid; otherwise -n 0 misses every grouped row.
-    _CURRENT_NODEID = strip_loadgroup_suffix(nodeid)
+    del monkeypatch
+    install_signature_guard_once()
+    bind_signature_nodeid(nodeid)
 
 
 def _check_replacement(
     target: object,
     name: object,
     replacement: object,
-    nodeid: str,
+    nodeid: str | None,
+    monkeypatch_id: int | None = None,
 ) -> None:
     census_path = os.environ.get(SIGNATURE_CENSUS_ENV)
     census_target = _census_target_label(target, name) if census_path else ""
 
     def record_skipped(description: str) -> None:
-        if census_path:
+        if census_path and isinstance(nodeid, str):
             _write_signature_census(
                 census_path,
                 census_target,
@@ -382,25 +522,31 @@ def _check_replacement(
         return
     conforms = signature_conforms(production_signature, replacement_signature)
     if census_path:
-        mismatch_description = None
-        if not conforms:
-            mismatch_description = (
-                f"production {production_signature} is incompatible with replacement "
-                f"{replacement_signature}"
+        if isinstance(nodeid, str):
+            mismatch_description = None
+            if not conforms:
+                mismatch_description = (
+                    f"production {production_signature} is incompatible with replacement "
+                    f"{replacement_signature}"
+                )
+            _write_signature_census(
+                census_path,
+                target_name,
+                nodeid,
+                conforms,
+                mismatch_description=mismatch_description,
             )
-        _write_signature_census(
-            census_path,
-            target_name,
-            nodeid,
-            conforms,
-            mismatch_description=mismatch_description,
-        )
         return
     if conforms:
+        return
+    if nodeid is None:
+        # The production signature was cached from the attribute before this
+        # setattr. With no active test, do not record or raise.
         return
     violation = (target_name, nodeid)
     if violation in _ALLOWLIST:
         _LIVE_ALLOWLISTED_VIOLATIONS.add(violation)
+        _remember_broader_cover(target_name, monkeypatch_id)
         return
     raise TypeError(
         f"monkeypatch.setattr signature mismatch for {target_name} in {nodeid}: "
@@ -597,6 +743,79 @@ def _parse_allowlist(contents: str) -> frozenset[tuple[str, str]]:
             )
         entries.add(entry)
     return frozenset(entries)
+
+
+def pytest_configure(config: object) -> None:
+    """Install the setattr wrapper before any fixture runs."""
+
+    del config
+    install_signature_guard_once()
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_setup(item: object) -> Iterator[object]:
+    """Attribute fixture setup to this test, before broader fixtures run.
+
+    A skip or setup error raises at the yield, so ``_SETUP_READY`` stays
+    empty and the stale check does not run for a test that never started.
+    """
+
+    nodeid = getattr(item, "nodeid", None)
+    if isinstance(nodeid, str):
+        bind_signature_nodeid(nodeid)
+        _note_active_broader_cover(nodeid)
+    else:
+        bind_signature_nodeid(None)
+    result = yield
+    if isinstance(nodeid, str):
+        _SETUP_READY.add(strip_loadgroup_suffix(nodeid))
+    return result
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_fixture_setup(fixturedef: object, request: object) -> Iterator[object]:
+    """Expose the fixture scope only while its setup function runs."""
+
+    del request
+    scope = getattr(fixturedef, "scope", "function")
+    baseid = getattr(fixturedef, "baseid", "") or ""
+    _FIXTURE_SCOPE_STACK.append((str(scope), str(baseid)))
+    try:
+        return (yield)
+    finally:
+        _FIXTURE_SCOPE_STACK.pop()
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_teardown(item: object, nextitem: object) -> Iterator[object]:
+    """Stale-check after the test body, then drop this test's cover note.
+
+    Fixture teardown, including a module fixture's undo, runs inside the
+    yield. The setup note still excuses a test that ran under that patch.
+    A teardown error skips the stale check so it is not masked.
+    """
+
+    del nextitem
+    nodeid = getattr(item, "nodeid", None)
+    canonical = strip_loadgroup_suffix(nodeid) if isinstance(nodeid, str) else None
+    ready = canonical is not None and canonical in _SETUP_READY
+    if canonical is not None:
+        _SETUP_READY.discard(canonical)
+    failed = False
+    try:
+        result = yield
+    except BaseException:
+        failed = True
+        raise
+    finally:
+        try:
+            if ready and not failed and isinstance(nodeid, str):
+                assert_allowlist_rows_were_violated(nodeid)
+        finally:
+            if canonical is not None:
+                _forget_cover_notes(canonical)
+            bind_signature_nodeid(None)
+    return result
 
 
 _ALLOWLIST = load_allowlist()

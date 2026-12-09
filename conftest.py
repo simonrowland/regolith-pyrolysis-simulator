@@ -46,10 +46,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests._cpu_budget import cpu_budget_seconds, wall_guard_seconds
-from tests._monkeypatch_signature_guard import (
-    assert_allowlist_rows_were_violated,
-    install_signature_guard,
-)
+from tests._monkeypatch_signature_guard import install_signature_guard
 
 from tests._plugins.session_safety import (
     CHILD_HANDSHAKE_TIMEOUT_SECONDS,
@@ -68,6 +65,7 @@ pytest_plugins = (
     "tests._plugins.loadgroup_order",
     "tests._plugins.known_red",
     "tests.suite_shape_guard",
+    "tests._monkeypatch_signature_guard",
 )
 
 
@@ -270,9 +268,15 @@ def _monkeypatch_signature_conformance(
     monkeypatch: pytest.MonkeyPatch,
     request: pytest.FixtureRequest,
 ) -> Iterator[None]:
+    """Bind this test after the plugin has installed the guard.
+
+    The plugin binds the node id before broader-scope fixtures and checks
+    allowlist rows on teardown. This fixture stays so later fixtures can
+    order themselves after the guard.
+    """
+
     install_signature_guard(monkeypatch, request.node.nodeid)
     yield
-    assert_allowlist_rows_were_violated(request.node.nodeid)
 
 
 @pytest.fixture(autouse=True)
