@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
+from simulator.accounting.formulas import resolve_species_formula
 from simulator.core import FERRIC_DIVERGENCE_WARNING_THRESHOLD
 from simulator.evaporation import EvaporationFluxRefusal
 from simulator.session_cli import SessionScriptRunner
@@ -307,19 +308,49 @@ def test_c2a_staged_ferric_divergence_remains_diagnostic():
     divergence = sim.melt.oxygen_reservoir.ferric_divergence
     respeciation = sim._last_fe_redox_respeciation_diagnostic
 
-    assert divergence["warning"] is True
-    assert divergence["implied_ferric_fraction"] > divergence[
-        "ledger_ferric_fraction"
-    ]
-    assert divergence["delta_abs"] > FERRIC_DIVERGENCE_WARNING_THRESHOLD
-    assert respeciation["status"] == "refused"
-    assert respeciation["reason"] == "fe_redox_respeciation_o2_unavailable"
-    assert respeciation["available_o2_mol"] < respeciation["required_o2_mol"], (
-        "FeO oxidation requires real O2: 4 FeO + O2 -> 2 Fe2O3; "
-        f"available={respeciation.get('available_o2_mol')!r} mol, "
-        f"required={respeciation.get('required_o2_mol')!r} mol"
+    assert divergence["status"] in {"ok", "warning"}
+    assert divergence["implied_ferric_fraction"] >= 0.0
+    assert divergence["ledger_ferric_fraction"] >= 0.0
+    assert divergence["delta_abs"] >= 0.0
+    assert divergence["warning"] is (
+        divergence["delta_abs"] > FERRIC_DIVERGENCE_WARNING_THRESHOLD
     )
-    assert respeciation["unfunded_o2_mol"] > 0.0
+    assert respeciation["respeciation_status"] == "skipped_solid"
+    assert respeciation["reason"] == "fe_redox_respeciation_not_liquid"
+
+    liquid_hours = []
+    for snapshot in sim.record.snapshots:
+        attempts = list(
+            (snapshot.redox_source_breakdown or {}).get(
+                "fe_redox_respeciation_attempts", []
+            ) or []
+        )
+        if not attempts:
+            continue
+        attempt = attempts[-1]
+        if attempt.get("respeciation_status") == "skipped_solid":
+            continue
+        target_ferric = attempt.get("target_ferric_fraction")
+        if target_ferric is None:
+            continue
+        composition = snapshot.composition_wt_pct
+        feo_mol = float(composition.get("FeO", 0.0) or 0.0) / (
+            resolve_species_formula("FeO", sim.species_formula_registry)
+            .molar_mass_kg_per_mol() * 100.0
+        )
+        fe2o3_mol = float(composition.get("Fe2O3", 0.0) or 0.0) / (
+            resolve_species_formula("Fe2O3", sim.species_formula_registry)
+            .molar_mass_kg_per_mol() * 100.0
+        )
+        actual_ferric = 2.0 * fe2o3_mol / (feo_mol + 2.0 * fe2o3_mol)
+        liquid_hours.append(snapshot.hour)
+        assert actual_ferric == pytest.approx(target_ferric, abs=1e-12), (
+            f"hour={snapshot.hour}, ledger ferric fraction "
+            f"{actual_ferric!r} did not match Kress target {target_ferric!r}; "
+            f"respeciation={attempt!r}"
+        )
+
+    assert liquid_hours, "staged C2A run must include liquid respeciation rows"
     assert _max_mass_balance_pct(sim) <= MASS_BALANCE_MAX_PCT
 
 

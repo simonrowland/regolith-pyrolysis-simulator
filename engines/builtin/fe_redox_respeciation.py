@@ -100,21 +100,6 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
             raise ValueError("internal_o2_capacity_mol must be finite") from exc
         if not math.isfinite(internal_o2_capacity_mol):
             raise ValueError("internal_o2_capacity_mol must be finite")
-        try:
-            evaporation_coproduct_o2_mol = float(
-                controls.get("evaporation_coproduct_o2_mol", 0.0) or 0.0
-            )
-        except (TypeError, ValueError) as exc:
-            raise ValueError(
-                "evaporation_coproduct_o2_mol must be finite and non-negative"
-            ) from exc
-        if (
-            not math.isfinite(evaporation_coproduct_o2_mol)
-            or evaporation_coproduct_o2_mol < 0.0
-        ):
-            raise ValueError(
-                "evaporation_coproduct_o2_mol must be finite and non-negative"
-            )
         o2_account = (
             FO2_BUFFER_ACCOUNT
             if oxygen_source in BUFFER_BACKED_OXYGEN_SOURCES
@@ -262,16 +247,16 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                         or 0.0
                     ),
                 )
-                # Only net same-hour coproduct still in the headspace is
-                # unavailable: vapour O2 debits have already spent their gas.
-                # Algebra: available prior O2 = max(0, ledger O2 -
-                # max(0, coproduct credits - same-hour vapour O2 debits)).
-                # Units: mol O2. Limits: zero net coproduct preserves the
-                # ledger pool; if the pool is only net new gas, none is prior.
-                available_o2_mol = max(
-                    0.0,
-                    ledger_overhead_o2_mol - evaporation_coproduct_o2_mol,
-                )
+                # Producers commit the full evaporation batch before this
+                # respeciation, while the overhead bleed runs afterward. The
+                # ledger therefore holds prior O2 plus same-hour coproduct,
+                # net of same-hour vapour debits. That gas is physically at
+                # the melt surface and can fund 4 FeO + O2 -> 2 Fe2O3;
+                # subtracting it would strand a real oxidant outside Kress.
+                # Units: mol O2. Sanity: 0.05 prior + 2.00 coproduct - 0.20
+                # vapour debit = 1.85 available mol; a 0.04 mol demand leaves
+                # 1.81 mol before the later bleed, with no double count.
+                available_o2_mol = ledger_overhead_o2_mol
                 applied_delta_fe2o3_mol = delta_fe2o3_mol
             feo_debit_mol = 2.0 * applied_delta_fe2o3_mol
             o2_debit_mol = 0.5 * applied_delta_fe2o3_mol

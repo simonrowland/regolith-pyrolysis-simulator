@@ -8407,35 +8407,6 @@ class EvaporationMixin:
         # Branch: every evaporation credit declares the Na headspace
         # well-mixed; partial gas withdrawals attribute pro rata.
         self._mark_overhead_na_origin_pool()
-        overhead_o2_coproduct_mol = self._transition_species_mol(
-            transition,
-            side='credits',
-            account='process.overhead_gas',
-            species='O2',
-        )
-        overhead_o2_debit_mol = self._transition_species_mol(
-            transition,
-            side='debits',
-            account='process.overhead_gas',
-            species='O2',
-        )
-        if overhead_o2_coproduct_mol > 0.0:
-            # The provider has booked this coproduct to the headspace. Track
-            # gross credits separately from same-hour vapour debits so the Fe
-            # split excludes only the net new gas still present before sweep.
-            self._evaporation_coproduct_o2_mol_this_hr = (
-                float(getattr(
-                    self, '_evaporation_coproduct_o2_mol_this_hr', 0.0,
-                ) or 0.0)
-                + overhead_o2_coproduct_mol
-            )
-        if overhead_o2_debit_mol > 0.0:
-            self._evaporation_o2_debit_mol_this_hr = (
-                float(getattr(
-                    self, '_evaporation_o2_debit_mol_this_hr', 0.0,
-                ) or 0.0)
-                + overhead_o2_debit_mol
-            )
         # Green: K and Mg are the same source-mixed overhead pool,
         # declared when that cation is the credited species.
         if species in ('K', 'Mg'):

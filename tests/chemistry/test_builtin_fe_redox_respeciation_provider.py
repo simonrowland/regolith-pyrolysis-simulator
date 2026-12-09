@@ -130,7 +130,9 @@ def test_oxidizing_respeciation_consumes_explicit_o2_and_matches_kress91(
     assert result.diagnostic["direction"] == "oxidizing"
 
 
-def test_evaporation_coproduct_o2_is_not_same_hour_fe_oxidant(formula_registry):
+def test_committed_evaporation_coproduct_o2_can_fund_fe_oxidation(
+    formula_registry,
+):
     result = BuiltinFeRedoxRespeciationProvider().dispatch(
         _request(
             formula_registry,
@@ -139,14 +141,13 @@ def test_evaporation_coproduct_o2_is_not_same_hour_fe_oxidant(formula_registry):
                 "process.overhead_gas": {"O2": 10.0},
             },
             fO2_log=-3.0,
-            control_inputs={"evaporation_coproduct_o2_mol": 10.0},
         )
     )
 
-    assert result.status == "refused"
-    assert result.transition is None
-    assert result.diagnostic["reason"] == "fe_redox_respeciation_o2_unavailable"
-    assert result.diagnostic["available_o2_mol"] == pytest.approx(0.0)
+    assert result.status == "ok"
+    assert result.transition is not None
+    assert result.diagnostic["available_o2_mol"] == pytest.approx(10.0)
+    assert result.diagnostic["applied_o2_mol"] <= 10.0
 
 
 def test_respeciation_provider_refuses_below_authoritative_temperature_band(

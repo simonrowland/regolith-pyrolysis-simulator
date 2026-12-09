@@ -214,7 +214,7 @@ def test_passive_exchange_respeciation_settles_same_buffer_once(absorbing) -> No
     assert after_o == pytest.approx(before_o, rel=0.0, abs=2 * math.ulp(before_o))
 
 
-def test_evaporative_o2_is_not_reused_for_same_hour_fe_respeciation() -> None:
+def test_evaporative_o2_remains_available_for_same_hour_fe_respeciation() -> None:
     sim = _make_sim()
     sim.melt.temperature_C = 1600.0
     sim.melt.p_total_mbar = 0.2
@@ -223,6 +223,9 @@ def test_evaporative_o2_is_not_reused_for_same_hour_fe_respeciation() -> None:
         sim.atom_ledger.atom_moles_by_account(account).get("O", 0.0)
         for account in sim.atom_ledger.mol_by_account()
     )
+    prior_overhead_o2_mol = sim.atom_ledger.mol_by_account(
+        "process.overhead_gas"
+    ).get("O2", 0.0)
     transitions_before = len(sim.atom_ledger.transitions)
     _credited, evaporation = sim._credit_evaporation_transition(
         "Fe",
@@ -249,22 +252,26 @@ def test_evaporative_o2_is_not_reused_for_same_hour_fe_respeciation() -> None:
         account="reservoir.fo2_buffer",
         species="O2",
     ) == pytest.approx(0.0)
-    assert sim._evaporation_coproduct_o2_mol_this_hr == pytest.approx(
-        emitted_o2
-    )
     assert "redox_source:evaporative_metal_loss" not in (
         sim._redox_source_terms_this_hr
     )
+    respeciation_o2_debit_mol = 0.0
     for transition in sim.atom_ledger.transitions[transitions_before:]:
         transition.validate_conservation(sim.species_formula_registry)
         if transition.name == "fe_redox_respeciation":
-            assert _transition_account_species_mol(
+            respeciation_o2_debit_mol += _transition_account_species_mol(
                 sim,
                 transition,
                 side="debits",
                 account="process.overhead_gas",
                 species="O2",
-            ) == pytest.approx(0.0)
+            )
+    assert respeciation_o2_debit_mol <= prior_overhead_o2_mol + emitted_o2
+    assert sim.atom_ledger.mol_by_account("process.overhead_gas").get(
+        "O2", 0.0
+    ) == pytest.approx(
+        prior_overhead_o2_mol + emitted_o2 - respeciation_o2_debit_mol
+    )
     after_o = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("O", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -273,7 +280,7 @@ def test_evaporative_o2_is_not_reused_for_same_hour_fe_respeciation() -> None:
     assert abs(sim._make_snapshot().mass_balance_error_pct) < 5.0e-12
 
 
-def test_net_same_hour_evaporation_o2_preserves_prior_fe_oxidant(
+def test_committed_same_hour_evaporation_o2_can_fund_fe_oxidation(
     monkeypatch,
 ) -> None:
     sim = _make_sim()
@@ -304,16 +311,15 @@ def test_net_same_hour_evaporation_o2_preserves_prior_fe_oxidant(
         source="test prior O2 plus net evaporation coproduct",
         material_origin="feedstock",
     )
-    # Residual 0.05 + SiO coproduct 2.0 - CrO2 vapour debit 0.2 leaves
-    # 1.80 mol of same-hour gas unavailable and 0.05 mol of prior oxidant.
-    sim._evaporation_coproduct_o2_mol_this_hr = 2.0
-    sim._evaporation_o2_debit_mol_this_hr = 0.2
+    # The physical overhead pool is 0.05 prior + 2.0 co-evolved - 0.2
+    # same-hour vapour debit = 1.85 mol. All of it can fund same-hour Kress
+    # respeciation before the later bleed.
 
     diagnostic = sim._apply_fe_redox_respeciation()
 
     assert diagnostic["status"] == "ok"
     assert diagnostic["required_o2_mol"] == pytest.approx(0.04)
-    assert diagnostic["available_o2_mol"] == pytest.approx(0.05)
+    assert diagnostic["available_o2_mol"] == pytest.approx(1.85)
     transition = next(
         transition
         for transition in reversed(sim.atom_ledger.transitions)
