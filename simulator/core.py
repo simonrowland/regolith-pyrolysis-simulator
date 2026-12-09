@@ -647,8 +647,10 @@ from simulator.feedstock_composition import (
 )
 from simulator.environment import DEFAULT_VACUUM_FLOOR_BAR, feedstock_body
 from simulator.fe_redox import (
+    D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10,
     LiquidFeODomain,
     RedoxState,
+    d497_held_curve_redox_identity_matches,
     _non_absolute_redox_state_kwargs,
     redox_state_cache_identity_matches,
     _reanchor_redox_state,
@@ -819,13 +821,6 @@ _MELT_REDOX_GATE_FALLBACK_HISTORY_MAXLEN = 256
 # d-497 (regolith-physics, 2026-12-09), tracked with t-2084: this is an
 # uncertified stated default, not a measured bound on MAGEMin extrapolation.
 D497_HELD_CURVE_SILICA_EDGE_WINDOW_WT_PCT = 5.0
-# d-497 (regolith-physics, 2026-12-09), tracked with t-2084: this is an
-# uncertified identity window. Kress & Carmichael 1991 gives a=0.196 in
-# ln(X_Fe2O3/X_FeO)=a*ln(fO2)+...; 0.05 log10 fO2 is 0.115 in ln(fO2),
-# hence 0.0226 (2.3%) in the ferric/ferrous ratio. At h139's 2.6 wt% Fe2O3
-# that is about 0.06 wt%, too small to materially move a liquidus. Kress is
-# used only to estimate scale, not as authority for this uncertified bound.
-D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10 = 0.05
 DEGRADED_PATH_ENGAGEMENT_KEYS = (
     'vapour_pressure_extrapolation',
     'condensation_antoine_extrapolation',
@@ -834,26 +829,6 @@ DEGRADED_PATH_ENGAGEMENT_KEYS = (
     'unmeasured_alpha_evaporation_fallback',
     'pipe_m_avg_fallback',
 )
-
-
-def _d497_redox_identity_matches(
-    current: RedoxState | None,
-    held: RedoxState | None,
-) -> bool:
-    """Compare d-497 redox identity without collapsing absolute fO2 values."""
-    if current is None or held is None or current.kind != held.kind:
-        return False
-    if current.kind == 'absolute':
-        assert current.log_fO2 is not None and held.log_fO2 is not None
-        return (
-            abs(current.log_fO2 - held.log_fO2)
-            <= D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10
-        )
-    return (
-        current.kind == 'buffer_offset'
-        and current.buffer == held.buffer
-        and current.delta_log10 == held.delta_log10
-    )
 
 
 def _deep_merge_condenser_geometry(
@@ -6108,7 +6083,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 if callable(matches)
                 else current_domain_identity == held_domain_identity
             )
-            redox_identity_mismatch = not _d497_redox_identity_matches(
+            redox_identity_mismatch = not d497_held_curve_redox_identity_matches(
                 current_redox_state,
                 held_redox_state,
             )
@@ -6220,7 +6195,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         if (
             held_redox_state is None
             or current_redox_state is None
-            or not _d497_redox_identity_matches(
+            or not d497_held_curve_redox_identity_matches(
                 current_redox_state,
                 held_redox_state,
             )
@@ -8748,6 +8723,26 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 return dict(rates)
             iteration_overlay = copy.deepcopy(selection_flux_overlay)
             iteration_flux_pressures = dict(pre_aux_batch_flux_pressures)
+            trial_channel_states = iteration_overlay.get(
+                'batch_channel_states', {}
+            )
+            trial_channel_forces = iteration_overlay.get(
+                'net_driving_force_by_species', {}
+            )
+            cap_zero_before_trial = {
+                str(species)
+                for species, state in trial_channel_states.items()
+                if state == 'zero_by_physics'
+                or (
+                    isinstance(trial_channel_forces, Mapping)
+                    and isinstance(
+                        trial_channel_forces.get(str(species)), Mapping
+                    )
+                    and trial_channel_forces[str(species)].get(
+                        'driving_force_sign'
+                    ) == 'non_positive'
+                )
+            } if isinstance(trial_channel_states, Mapping) else set()
             # The map in ``controls`` was closed on the partials at the
             # start of this shadow. Each trial vector re-enters the same
             # closure from the stored publication. Do not write the
@@ -8774,10 +8769,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     reclosed_pressures,
                     closure_failures,
                     _trial_outcome,
+                    iteration_controls,
                 ) = EvaporationMixin._classify_langmuir_trial_channels(
                     self,
                     iteration_overlay,
                     reclosed,
+                    base_controls=controls,
                     final_pressures=reclosed_pressures,
                     vapor_pressure_diagnostic=vapor_pressure_diagnostic,
                     overhead_partials_Pa=partials_Pa,
@@ -8798,17 +8795,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 owns_oxygen_drive = bool(
                     reclosed.applied and reclosed.surface_pO2_bar is not None
                 )
-            iteration_controls = EvaporationMixin._evaporation_provider_controls_for_state(
-                self,
-                controls,
-                overhead_partials_Pa=partials_Pa,
-                overhead_pressure_pa=None,
-                flux_pressures=iteration_flux_pressures,
-                flux_overlay=iteration_overlay,
-                surface_oxygen_bound=owns_oxygen_drive,
-                vapor_pressure_diagnostic=vapor_pressure_diagnostic,
-                surface=trial_surface,
-            )
+            else:
+                iteration_controls = EvaporationMixin._evaporation_provider_controls_for_state(
+                    self,
+                    controls,
+                    overhead_partials_Pa=partials_Pa,
+                    overhead_pressure_pa=None,
+                    flux_pressures=iteration_flux_pressures,
+                    flux_overlay=iteration_overlay,
+                    surface_oxygen_bound=owns_oxygen_drive,
+                    vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                    surface=trial_surface,
+                )
             _publish_transport_parameter_notices(
                 iteration_overlay,
                 getattr(iteration_controls, 'transport_sidecar', {}),
@@ -8816,6 +8814,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             iteration_flux_pressures = dict(
                 iteration_controls.get(CONTROL_FLUX_PRESSURES_KEY) or {}
             )
+            current_channel_states = iteration_overlay.get(
+                'batch_channel_states', {}
+            )
+            reopened_species = {
+                species
+                for species in cap_zero_before_trial
+                if isinstance(current_channel_states, Mapping)
+                and current_channel_states.get(species) == 'eligible'
+            }
             previous_closure_failures = dict(closure_failures)
             (
                 iteration_flux_pressures,
@@ -8828,6 +8835,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 if reclosed is not None
                 else iteration_flux_pressures,
                 iteration_flux_pressures,
+                reopened_species=reopened_species,
                 base_controls=iteration_controls,
                 overhead_partials_Pa=partials_Pa,
                 overhead_pressure_pa=None,

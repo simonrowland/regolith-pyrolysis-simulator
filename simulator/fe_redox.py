@@ -598,6 +598,37 @@ class RedoxState:
         return self.to_descriptor()
 
 
+# d-497 (regolith-physics, 2026-12-09), tracked with t-2084: this is an
+# uncertified identity window. Kress & Carmichael 1991 gives a=0.196 in
+# ln(X_Fe2O3/X_FeO)=a*ln(fO2)+...; 0.05 log10 fO2 is 0.115 in ln(fO2),
+# hence 0.0226 (2.3%) in the ferric/ferrous ratio. At h139's 2.6 wt% Fe2O3
+# that is about 0.06 wt%, too small to materially move a liquidus. Kress is
+# used only to estimate scale, not as authority for this uncertified bound.
+D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10 = 0.05
+
+
+def d497_held_curve_redox_identity_matches(
+    current: RedoxState | None,
+    held: RedoxState | None,
+) -> bool:
+    """Compare d-497 redox identity without collapsing absolute fO2 values."""
+    if current is None or held is None or current.kind != held.kind:
+        return False
+    if current.kind == 'absolute':
+        assert current.log_fO2 is not None and held.log_fO2 is not None
+        # The epsilon accounts only for binary-float representation of the
+        # inclusive 0.05 boundary; it is not an additional physics tolerance.
+        return (
+            abs(current.log_fO2 - held.log_fO2)
+            <= D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10 + 1.0e-12
+        )
+    return (
+        current.kind == 'buffer_offset'
+        and current.buffer == held.buffer
+        and current.delta_log10 == held.delta_log10
+    )
+
+
 def _non_absolute_redox_state_kwargs(
     redox_state: RedoxState | None,
 ) -> dict[str, RedoxState]:

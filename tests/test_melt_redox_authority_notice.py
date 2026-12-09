@@ -160,11 +160,13 @@ def test_changed_magemin_identity_withholds_respeciation_but_keeps_evaporation_f
     )
 
 
+@pytest.mark.parametrize('held_log_fO2', [-2.04, -1.95])
 def test_absolute_fo2_change_within_uncertified_window_uses_held_curve(
     monkeypatch,
+    held_log_fO2,
 ) -> None:
     current = RedoxState.absolute(-2.00)
-    held = RedoxState.absolute(-2.04)
+    held = RedoxState.absolute(held_log_fO2)
     sim, floor_curve, _ = _d497_case(
         monkeypatch,
         current_sio2=28.5,

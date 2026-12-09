@@ -3231,12 +3231,20 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             if intrinsic_fO2_log_supplied
             else None
         )
-        # Keep the legacy standalone provider calculation unchanged. A
-        # redispatch is an observation of this trial's transport state and
-        # must not substitute that state for missing intrinsic melt fO2.
-        observation_redispatch = controls.get('pO2_admission') == 'observation'
+        # The simulator's internal re-dispatch explicitly carries the
+        # intrinsic channel, even when its value is missing. Its transport
+        # pO2 must not stand in for that missing reaction fugacity.
+        # Standalone observation requests omit this intrinsic control channel,
+        # so their measured transport pO2 keeps its existing pressure path.
+        missing_intrinsic_reaction_fugacity = (
+            request.fO2_log is None
+            and 'intrinsic_fO2_log' in controls
+            and controls.get('intrinsic_fO2_log') is None
+        )
         melt_dissociation_pO2_bar = (
-            None if observation_redispatch else transport_pO2_bar
+            None
+            if missing_intrinsic_reaction_fugacity
+            else transport_pO2_bar
         )
         melt_dissociation_pO2_clamped = False
         if intrinsic_fO2_log is not None:
