@@ -3231,7 +3231,9 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             if intrinsic_fO2_log_supplied
             else None
         )
-        melt_dissociation_pO2_bar = transport_pO2_bar
+        # Transport pO2 belongs to the surface flux. An absent intrinsic
+        # melt fO2 cannot supply a metal-source reaction input.
+        melt_dissociation_pO2_bar = None
         melt_dissociation_pO2_clamped = False
         if intrinsic_fO2_log is not None:
             melt_dissociation_pO2_bar, melt_dissociation_pO2_clamped = (
@@ -3249,6 +3251,15 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             temperature_K=T_K,
         )
         warnings: list[str] = []
+
+        def flag_missing_intrinsic_fO2(species: str, pressure_rail: str) -> None:
+            warnings.append(
+                "missing_intrinsic_fO2: "
+                f"species={species} pressure_rail={pressure_rail} "
+                "reason=missing_evidence required_input=intrinsic_fO2_log; "
+                "transport pO2 was not substituted and no pressure was published"
+            )
+
         antoine_skip_notice_keys: set[tuple[str, str, str]] = set()
         melt_account_mol = dict(
             request.account_view.accounts.get(self.DECLARED_ACCOUNT, {}) or {}
@@ -3573,6 +3584,14 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     1e-30,
                     float(sp_data.get("pO2_reference_bar", 1.0) or 1.0),
                 )
+                if (
+                    pO2_exponent != 0.0
+                    and melt_dissociation_pO2_bar is None
+                ):
+                    flag_missing_intrinsic_fO2(
+                        species, "liquid_oxide_standard_reaction"
+                    )
+                    continue
                 # t-571: O2 enters through channel #1 (owner-gated,
                 # envelope-clamped, receipted) — bit-identical linear form.
                 o2_term, o2_potential = _o2_channel_term_and_potential(
@@ -3746,6 +3765,14 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     1e-30,
                     float(liquid_rxn.get("pO2_reference_bar", 1.0) or 1.0),
                 )
+                if (
+                    pO2_exponent != 0.0
+                    and melt_dissociation_pO2_bar is None
+                ):
+                    flag_missing_intrinsic_fO2(
+                        species, "liquid_oxide_standard_reaction"
+                    )
+                    continue
                 # t-571: O2 enters through channel #1 (owner-gated,
                 # envelope-clamped, receipted) — bit-identical linear form.
                 o2_term, o2_potential = _o2_channel_term_and_potential(
@@ -3910,6 +3937,14 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     1e-30,
                     float(gas_rail_rxn.get("pO2_reference_bar", 1.0) or 1.0),
                 )
+                if (
+                    pO2_exponent != 0.0
+                    and melt_dissociation_pO2_bar is None
+                ):
+                    flag_missing_intrinsic_fO2(
+                        species, "gas_rail_standard_reaction"
+                    )
+                    continue
                 # t-571: O2 enters through channel #1 (owner-gated,
                 # envelope-clamped, receipted) — bit-identical linear form.
                 o2_term, o2_potential = _o2_channel_term_and_potential(
@@ -4107,6 +4142,14 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 if parent_oxide == 'FeO'
                 else melt_dissociation_pO2_bar
             )
+            if (
+                parent_oxide != 'FeO'
+                and melt_dissociation_pO2_bar is None
+            ):
+                flag_missing_intrinsic_fO2(
+                    species, "gas_fugacity_ellingham_reaction"
+                )
+                continue
             if parent_oxide != 'FeO':
                 # t-571: the Ellingham O2 denominator is sourced from the
                 # owner-gated O2 channel potential (melt_interface plane).
@@ -4472,6 +4515,15 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                         "notice": domain_transition.detail,
                     }
                     warnings.append(domain_transition.detail)
+                if (
+                    compiled_evaluator.oxygen_fugacity_channel
+                    == "intrinsic_melt"
+                    and melt_dissociation_pO2_bar is None
+                ):
+                    flag_missing_intrinsic_fO2(
+                        name, "compiled_intrinsic_melt_reaction"
+                    )
+                    continue
                 # Explicit unit/reference inputs here are the declared standard
                 # reaction reference, not evaluator defaults. The live point
                 # below uses the physical activity and the evaluator's named

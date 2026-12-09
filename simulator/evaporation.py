@@ -2460,6 +2460,8 @@ class EvaporationMixin:
     def _langmuir_film(
         self,
         partials_Pa: Mapping[str, float] | None,
+        *,
+        zero_species: Iterable[str] = (),
     ) -> tuple[dict[str, float], float]:
         """The one partial vector and transport pressure for an evaluation.
 
@@ -2482,6 +2484,8 @@ class EvaporationMixin:
                 continue
             if math.isfinite(number) and number >= 0.0:
                 cleaned[str(species)] = number
+        for species in zero_species:
+            cleaned.setdefault(str(species), 0.0)
         reader = getattr(self, "_evaporation_overhead_total_pressure_Pa", None)
         if callable(reader):
             pressure = float(reader(cleaned))
@@ -2748,6 +2752,116 @@ class EvaporationMixin:
             melt_redox_capacity_mol_per_ln_fO2=context.get(
                 "melt_redox_capacity_mol_per_ln_fO2"
             ),
+        )
+
+    def _insert_carrier_then_reclose(
+        self,
+        closed_pressures: Mapping[str, float],
+        flux_pressures: Mapping[str, float],
+        *,
+        overhead_partials_Pa: Mapping[str, float],
+        vapor_pressure_diagnostic: Mapping[str, Any],
+        flux_overlay: Mapping[str, Any],
+        surface: Any,
+    ) -> tuple[dict[str, float], Any, set[str]]:
+        """Re-close one trial when controls reopen a carrier after closure."""
+        before = {
+            str(species)
+            for species, pressure in closed_pressures.items()
+            if isinstance(pressure, Real)
+            and not isinstance(pressure, bool)
+            and math.isfinite(float(pressure))
+            and float(pressure) > 0.0
+        }
+        after = {
+            str(species): float(pressure)
+            for species, pressure in flux_pressures.items()
+            if isinstance(pressure, Real)
+            and not isinstance(pressure, bool)
+            and math.isfinite(float(pressure))
+            and float(pressure) > 0.0
+        }
+        inserted = set(after) - before
+        if not inserted:
+            return after, surface, set()
+
+        context = getattr(self, '_langmuir_flux_closure_context', None)
+        if not isinstance(context, dict) or not isinstance(
+            context.get('publication_Pa'), Mapping
+        ):
+            return dict(closed_pressures), surface, inserted
+        publication = dict(context['publication_Pa'])
+        raw_pressures = vapor_pressure_diagnostic.get(
+            'vapor_pressures_Pa', {}
+        )
+        selected_pressures = flux_overlay.get(
+            'selected_runtime_pa_by_species', {}
+        )
+        for species in inserted:
+            raw_pressure = (
+                raw_pressures.get(species)
+                if isinstance(raw_pressures, Mapping)
+                else None
+            )
+            if not (
+                isinstance(raw_pressure, Real)
+                and not isinstance(raw_pressure, bool)
+                and math.isfinite(float(raw_pressure))
+                and float(raw_pressure) > 0.0
+            ):
+                raw_pressure = (
+                    selected_pressures.get(species)
+                    if isinstance(selected_pressures, Mapping)
+                    else None
+                )
+            if not (
+                isinstance(raw_pressure, Real)
+                and not isinstance(raw_pressure, bool)
+                and math.isfinite(float(raw_pressure))
+                and float(raw_pressure) > 0.0
+            ):
+                raw_pressure = after[species]
+            publication[species] = float(raw_pressure)
+        provenance = vapor_pressure_diagnostic.get(
+            'vapor_pressure_numerator_provenance', {}
+        )
+        context['publication_Pa'] = publication
+        context['provenance_by_species'] = (
+            provenance if isinstance(provenance, Mapping) else {}
+        )
+        filmed_partials, film_pressure = EvaporationMixin._langmuir_film(
+            self,
+            overhead_partials_Pa,
+            zero_species=context['publication_Pa'],
+        )
+        context['film_partials_Pa'] = filmed_partials
+        context['film_pressure_Pa'] = film_pressure
+        reclosed = EvaporationMixin._reclose_langmuir_pressures(
+            self, filmed_partials
+        )
+        if reclosed is None:
+            return dict(closed_pressures), surface, inserted
+        context['root_closed'] = bool(
+            reclosed.applied and reclosed.surface_pO2_bar is not None
+        )
+        as_diagnostic = getattr(reclosed, 'as_diagnostic', None)
+        surface_diagnostic = (
+            dict(as_diagnostic())
+            if callable(as_diagnostic)
+            else dict(reclosed)
+            if isinstance(reclosed, Mapping)
+            else {}
+        )
+        surface_diagnostic['overhead_partials_Pa'] = dict(filmed_partials)
+        surface_diagnostic['overhead_pressure_Pa'] = film_pressure
+        self._last_langmuir_surface_oxygen = surface_diagnostic
+        return (
+            {
+                str(species): float(pressure)
+                for species, pressure in reclosed.pressures_Pa.items()
+            },
+            reclosed,
+            inserted,
         )
 
     def _langmuir_overhead_pO2_bar(self) -> float | None:
@@ -3834,8 +3948,9 @@ class EvaporationMixin:
             )
         else:
             # This evaluation's vector, including explicit zeros. Do not
-            # fill gaps from the persisted headspace: a same-step
-            # accumulation that omitted a species has no bulk for it.
+            # fill gaps from the persisted headspace: an omitted species has
+            # no bulk for it. Represent that absence explicitly as zero so
+            # closure, cap validation, and the flux provider use one film.
             partials = {}
             for species, value in overhead_partials_Pa.items():
                 try:
@@ -3854,7 +3969,7 @@ class EvaporationMixin:
         # One film. The publisher reads these two fields. It does not
         # rebuild the vector from the vapor-map keys.
         partials, film_pressure = EvaporationMixin._langmuir_film(
-            self, partials
+            self, partials, zero_species=vapor_pressures
         )
         # Pre-close publication. Capacity iterations re-enter from this
         # map; closing the already-adjusted map would apply the power
@@ -3873,6 +3988,7 @@ class EvaporationMixin:
             isinstance(availability, Mapping)
             and bool(availability.get('unavailable_by_species'))
         )
+        cap_zero_revalidated: set[str] = set()
         initial_cap_zero_count = sum(
             state == 'zero_by_physics'
             for state in channel_states.values()
@@ -3882,7 +3998,22 @@ class EvaporationMixin:
             len(active_species) + initial_cap_zero_count + 1,
         )
         for _pass in range(max_closure_passes):
-            if not active_species and not has_unavailability:
+            current_channel_states = flux_overlay_report.get(
+                'batch_channel_states', {}
+            )
+            has_cap_zero_revalidation = (
+                isinstance(current_channel_states, Mapping)
+                and any(
+                    state == 'zero_by_physics'
+                    and str(species) not in cap_zero_revalidated
+                    for species, state in current_channel_states.items()
+                )
+            )
+            if (
+                not active_species
+                and not has_unavailability
+                and not has_cap_zero_revalidation
+            ):
                 break
             current_publication = {
                 species: pressure
@@ -3970,10 +4101,25 @@ class EvaporationMixin:
                     effective_pressure_source.physical_zero_reason
                 ),
             )
+            provenance = (
+                vapor_pressure_diagnostic.get(
+                    'vapor_pressure_numerator_provenance'
+                )
+                or {}
+            )
+            closure_context = getattr(
+                self, '_langmuir_flux_closure_context', None
+            )
+            if isinstance(closure_context, dict):
+                closure_context['provenance_by_species'] = provenance
             channel_states = flux_overlay_report.get(
                 'batch_channel_states', {}
             )
             if isinstance(channel_states, Mapping):
+                cap_zero_revalidated.update(
+                    str(species)
+                    for species in cap_zero_candidates
+                )
                 reopened_species = {
                     species
                     for species in cap_zero_candidates
@@ -3983,10 +4129,25 @@ class EvaporationMixin:
                 }
                 if reopened_species:
                     active_species.update(reopened_species)
+                    # Re-dispatch returns the provider publication, not the
+                    # just-closed trial map; feeding the latter back applies
+                    # the Langmuir reduction twice.
+                    re_evaluated_pressures = vapor_pressure_diagnostic.get(
+                        'vapor_pressures_Pa', {}
+                    )
                     for species in reopened_species:
-                        closure_publication[species] = closed_pressures[
-                            species
-                        ]
+                        raw_pressure = (
+                            re_evaluated_pressures.get(species)
+                            if isinstance(re_evaluated_pressures, Mapping)
+                            else None
+                        )
+                        try:
+                            raw_pressure = float(raw_pressure)
+                        except (TypeError, ValueError):
+                            raw_pressure = float(closed_pressures[species])
+                        if not math.isfinite(raw_pressure) or raw_pressure <= 0.0:
+                            raw_pressure = float(closed_pressures[species])
+                        closure_publication[species] = raw_pressure
                     # The just-reopened carrier changes the O-balance root.
                     # Close the full carrier set before publishing any flux.
                     continue
@@ -4066,11 +4227,24 @@ class EvaporationMixin:
                 for species, pressure in closure_publication.items()
                 if species in active_species
             }
-        published_pressures = (
+        published_pressures = dict(
             closed_pressures
-            if langmuir_surface is not None and langmuir_surface.applied
+            if langmuir_surface is not None
             else closure_publication
         )
+        if langmuir_surface is not None:
+            for species, pressure in closure_publication.items():
+                if (
+                    species not in published_pressures
+                    and isinstance(pressure, Real)
+                    and not isinstance(pressure, bool)
+                    and math.isfinite(float(pressure))
+                    and float(pressure) == 0.0
+                ):
+                    # A surface closure can omit a zero channel. Retain that
+                    # typed value for the provider's zero-flux outcome; only
+                    # positive pressures must come from the re-closed map.
+                    published_pressures[species] = 0.0
         vapor_pressures = {
             species: pressure
             for species, pressure in published_pressures.items()
@@ -4630,6 +4804,20 @@ class EvaporationMixin:
             isinstance(context, Mapping) and bool(context.get("root_closed"))
         )
         if (
+            overhead_partials_override_Pa is not None
+            and isinstance(context, dict)
+            and "film_partials_Pa" in context
+            and "film_pressure_Pa" in context
+        ):
+            partials, pressure = EvaporationMixin._langmuir_film(
+                self,
+                overhead_partials_override_Pa,
+                zero_species=vapor_pressures,
+            )
+            context["film_partials_Pa"] = partials
+            context["film_pressure_Pa"] = pressure
+            return partials, pressure
+        if (
             isinstance(context, Mapping)
             and "film_partials_Pa" in context
             and "film_pressure_Pa" in context
@@ -4983,25 +5171,27 @@ class EvaporationMixin:
         closure_context = getattr(
             self, '_langmuir_flux_closure_context', None
         )
-        current_headspace_partials = (
-            closure_context.get('film_partials_Pa')
-            if isinstance(closure_context, Mapping)
-            else None
-        )
-        if not isinstance(current_headspace_partials, Mapping):
-            if isinstance(overhead_partials_override_Pa, Mapping):
-                current_headspace_partials = dict(
-                    overhead_partials_override_Pa
-                )
-            else:
+        if isinstance(overhead_partials_override_Pa, Mapping):
+            current_headspace_partials = dict(
+                overhead_partials_override_Pa
+            )
+        else:
+            current_headspace_partials = (
+                closure_context.get('film_partials_Pa')
+                if isinstance(closure_context, Mapping)
+                else None
+            )
+            if not isinstance(current_headspace_partials, Mapping):
                 current_headspace_partials = (
                     EvaporationMixin._langmuir_headspace_partials_Pa(
                         self, vapor_pressures
                     )
                 )
-            current_headspace_partials, _ = EvaporationMixin._langmuir_film(
-                self, current_headspace_partials
-            )
+        current_headspace_partials, _ = EvaporationMixin._langmuir_film(
+            self,
+            current_headspace_partials,
+            zero_species=vapor_pressures,
+        )
         if isinstance(cap_proven_zero_proofs, Mapping) and cap_proven_zero_proofs:
             states = dict(
                 flux_overlay_report.get('batch_channel_states', {}) or {}
@@ -5055,6 +5245,23 @@ class EvaporationMixin:
             langmuir_surface = getattr(
                 self, '_last_langmuir_surface_oxygen', None
             )
+            proof_partials = current_headspace_partials
+            live_reclose_context = getattr(
+                self, '_langmuir_flux_closure_context', None
+            )
+            if (
+                isinstance(live_reclose_context, Mapping)
+                and isinstance(live_reclose_context.get('publication_Pa'), Mapping)
+            ):
+                live_reclosed = EvaporationMixin._reclose_langmuir_pressures(
+                    self, proof_partials
+                )
+                if live_reclosed is not None:
+                    vapor_pressures = {
+                        str(species): float(pressure)
+                        for species, pressure in live_reclosed.pressures_Pa.items()
+                    }
+                    langmuir_surface = live_reclosed
             surface_diagnostic = {}
             if langmuir_surface is not None:
                 as_diagnostic = getattr(
@@ -5077,11 +5284,6 @@ class EvaporationMixin:
                 )
             else:
                 surface_closure_failures = {}
-            proof_partials = surface_diagnostic.get(
-                'overhead_partials_Pa'
-            )
-            if not isinstance(proof_partials, Mapping):
-                proof_partials = current_headspace_partials
             candidate_states = flux_overlay_report.get(
                 'batch_channel_states', {}
             )
@@ -5104,6 +5306,7 @@ class EvaporationMixin:
             )
             reopened_closure_failures = {}
             if has_cap_zero_candidate:
+                closed_before_reopen = dict(vapor_pressures)
                 provider_controls = (
                     EvaporationMixin._evaporation_provider_controls_for_state(
                         self,
@@ -5125,10 +5328,23 @@ class EvaporationMixin:
                     CONTROL_FLUX_PRESSURES_KEY
                 )
                 if isinstance(reopened_pressures, Mapping):
-                    vapor_pressures = {
+                    reopened_pressures = {
                         str(species): float(pressure)
                         for species, pressure in reopened_pressures.items()
                     }
+                    (
+                        vapor_pressures,
+                        langmuir_surface,
+                        inserted_species,
+                    ) = EvaporationMixin._insert_carrier_then_reclose(
+                        self,
+                        closed_before_reopen,
+                        reopened_pressures,
+                        overhead_partials_Pa=proof_partials,
+                        vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                        flux_overlay=flux_overlay_report,
+                        surface=langmuir_surface,
+                    )
                     channel_states = flux_overlay_report.get(
                         'batch_channel_states', {}
                     )
@@ -5136,9 +5352,19 @@ class EvaporationMixin:
                         reopened_closure_failures = {
                             species: reason
                             for species, reason in surface_closure_failures.items()
-                            if channel_states.get(str(species)) == 'eligible'
+                            if str(species) in inserted_species
+                            and channel_states.get(str(species)) == 'eligible'
                             and float(vapor_pressures.get(str(species), 0.0)) > 0.0
                         }
+                    if langmuir_surface is not None:
+                        surface_closure_failures = (
+                            EvaporationMixin._record_langmuir_refusal_notices(
+                                self,
+                                flux_overlay_report,
+                                langmuir_surface,
+                                final_pressures=vapor_pressures,
+                            )
+                        )
                     if reopened_closure_failures:
                         for overlay in (
                             flux_overlay_report,
@@ -5192,7 +5418,7 @@ class EvaporationMixin:
                 equilibrium_zero_reason=equilibrium_zero_reason,
                 effective_pressure_zero_reason=effective_pressure_zero_reason,
                 surface_closure_failures=surface_closure_failures,
-                headspace_partials_Pa=current_headspace_partials,
+                headspace_partials_Pa=proof_partials,
             )
         capacity_bound = None
         if (
@@ -5468,6 +5694,81 @@ class EvaporationMixin:
             if CONTROL_FLUX_PRESSURES_KEY in control_inputs
             else vapor_pressures
         )
+        prior_live_surface = getattr(
+            self, '_last_langmuir_surface_oxygen', None
+        )
+        (
+            control_vapor_pressures,
+            live_langmuir_surface,
+            inserted_live_species,
+        ) = EvaporationMixin._insert_carrier_then_reclose(
+            self,
+            vapor_pressures,
+            control_vapor_pressures,
+            overhead_partials_Pa=overhead_partials_Pa,
+            vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+            flux_overlay=flux_overlay_report,
+            surface=getattr(self, '_last_langmuir_surface_oxygen', None),
+        )
+        if inserted_live_species:
+            old_surface_diagnostic = (
+                dict(prior_live_surface.as_diagnostic())
+                if callable(getattr(prior_live_surface, 'as_diagnostic', None))
+                else dict(prior_live_surface)
+                if isinstance(prior_live_surface, Mapping)
+                else {}
+            )
+            old_surface_failures = dict(
+                surface_closure_failures
+                or old_surface_diagnostic.get('refused_species', {})
+                or {}
+            )
+            surface_closure_failures = (
+                EvaporationMixin._record_langmuir_refusal_notices(
+                    self,
+                    flux_overlay_report,
+                    live_langmuir_surface,
+                    final_pressures=control_vapor_pressures,
+                )
+                if live_langmuir_surface is not None
+                else {}
+            )
+            channel_states = flux_overlay_report.get(
+                'batch_channel_states', {}
+            )
+            reopened_live_species = {
+                species
+                for species in inserted_live_species
+                if isinstance(channel_states, Mapping)
+                and channel_states.get(species) == 'eligible'
+                and float(control_vapor_pressures.get(species, 0.0)) > 0.0
+                and species not in surface_closure_failures
+            }
+            if reopened_live_species:
+                for overlay in (flux_overlay_report, selector_flux_overlay):
+                    notices = overlay.get('notices')
+                    if not isinstance(notices, list):
+                        continue
+                    overlay['notices'] = [
+                        notice
+                        for notice in notices
+                        if not (
+                            isinstance(notice, Mapping)
+                            and notice.get('kind') == 'vapour_batch_unresolved'
+                            and str(notice.get('species'))
+                            in reopened_live_species
+                            and notice.get('reason')
+                            == old_surface_failures.get(
+                                str(notice.get('species'))
+                            )
+                        )
+                    ]
+            control_inputs['surface_oxygen_bound'] = bool(
+                live_langmuir_surface is not None
+                and getattr(live_langmuir_surface, 'applied', False)
+                and getattr(live_langmuir_surface, 'surface_pO2_bar', None)
+                is not None
+            )
         control_inputs[CONTROL_FLUX_PRESSURES_KEY] = dict(
             control_vapor_pressures
         )

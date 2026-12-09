@@ -1,6 +1,9 @@
 from types import SimpleNamespace
 
-from simulator.core import PyrolysisSimulator
+from simulator.core import (
+    PyrolysisSimulator,
+    _MeltRedoxLiquidusFloorFallback,
+)
 
 
 def _redox_liquid_predicate(curve, *, fe_respeciation=True):
@@ -48,7 +51,7 @@ def test_out_of_domain_kress_floor_does_not_authorize_fe_redox_liquid():
     )
     curve = _kress_floor_curve("out_of_domain_kress91_floor_prediction")
     simulator._resolved_melt_redox_gate_authority = lambda _authority: curve
-    is_liquid = PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
+    is_liquid = PyrolysisSimulator._fe_redox_respeciation_has_liquid_authority(
         simulator,
         1400.0 + 273.15,
         gate_authority=curve,
@@ -78,7 +81,10 @@ def test_out_of_domain_kress_floor_does_not_authorize_fe_redox_liquid():
     )
     assert is_liquid
 
-    is_liquid, _diagnostic = _redox_liquid_predicate(
-        _kress_floor_curve("first_call_kress91_floor_prediction")
+    first_call_floor = _MeltRedoxLiquidusFloorFallback(
+        source="none:liquidus_unavailable",
+        reason="first-call liquidus provider unavailable",
+        liquidus_status="unavailable",
     )
+    is_liquid, _diagnostic = _redox_liquid_predicate(first_call_floor)
     assert is_liquid
