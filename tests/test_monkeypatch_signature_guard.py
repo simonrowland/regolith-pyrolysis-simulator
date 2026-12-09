@@ -22,6 +22,7 @@ from tests._monkeypatch_signature_guard import (
 
 
 _CENSUS_MODE = bool(os.environ.get(SIGNATURE_CENSUS_ENV))
+SIGNATURE_ALLOWLIST_BASELINE = 591
 
 
 @pytest.mark.skipif(_CENSUS_MODE, reason="census mode suppresses guard rejections")
@@ -311,28 +312,16 @@ def test_variadic_parameters_require_the_matching_unbounded_call_shape():
     )
 
 
-def test_signature_allowlist_ratchet_requires_reasons_for_additions():
+def test_signature_allowlist_ratchet_only_shrinks():
+    lines = ALLOWLIST_PATH.read_text(encoding="utf-8").splitlines()
     allowlist = load_allowlist()
     live = live_allowlisted_violations()
 
+    assert lines == sorted(lines)
+    assert len(lines) == len(allowlist)
+    assert len(allowlist) <= SIGNATURE_ALLOWLIST_BASELINE
     assert live <= allowlist
     assert len(live) <= len(allowlist)
     previous = previous_allowlist()
-    reasoned = set()
-    has_reason = False
-    for raw_line in ALLOWLIST_PATH.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if line.startswith("# reason:"):
-            has_reason = bool(line.partition(":")[2].strip())
-        elif line and not line.startswith("#"):
-            target, nodeid = line.split("\t", maxsplit=1)
-            if has_reason:
-                reasoned.add((target, nodeid))
-            has_reason = False
-        else:
-            has_reason = False
-    assert allowlist <= reasoned, "every signature allowlist row needs a one-line reason"
-    additions = allowlist - previous
-    assert additions <= reasoned, (
-        "new signature allowlist entries need a one-line reason"
-    )
+    if previous:
+        assert allowlist <= previous

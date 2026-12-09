@@ -12,7 +12,7 @@ from typing import Any
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-ALLOWLIST_PATH = Path(__file__).with_name("monkeypatch_signature_allowlist.txt")
+ALLOWLIST_PATH = Path(__file__).with_name("_signature_double_allowlist.txt")
 SIGNATURE_CENSUS_ENV = "REGOLITH_SIGNATURE_CENSUS"
 _UNSET = object()
 _PRODUCTION_TARGETS: dict[
@@ -570,18 +570,19 @@ def _parse_allowlist(contents: str) -> frozenset[tuple[str, str]]:
         line = raw_line.strip()
         if not line or line.startswith("#"):
             continue
-        try:
-            target, nodeid = line.split("\t", maxsplit=1)
-        except ValueError as exc:
+        nodeid, separator, target = line.rpartition("::")
+        if not separator:
             raise AssertionError(
-                f"allowlist line {line_number} must contain target and node id"
-            ) from exc
+                f"signature double allowlist line {line_number} must contain nodeid::target"
+            )
         entry = (target, nodeid)
         if not target or not nodeid:
-            raise AssertionError(f"allowlist line {line_number} has an empty field")
+            raise AssertionError(
+                f"signature double allowlist line {line_number} has an empty field"
+            )
         if entry in entries:
             raise AssertionError(
-                f"duplicate signature allowlist entry on line {line_number}"
+                f"duplicate signature double allowlist entry on line {line_number}"
             )
         entries.add(entry)
     return frozenset(entries)
