@@ -314,6 +314,20 @@ def test_nickel_element_weight_uses_the_returned_nio_component() -> None:
     )
 
 
+def test_nickel_without_a_stated_charge_valence_still_refuses() -> None:
+    decision = element_mass_fraction_redox(
+        {
+            "Si": "28.085",
+            "Fe": "55.845",
+            "Ni": "58.6934",
+            "O": str(Decimal(4) * M_O),
+        }
+    )
+
+    assert decision.refusal == "element_reference_valence_not_stated: Ni"
+    assert decision.oxide_mole_fractions is None
+
+
 def test_printed_oxide_map_keeps_identifiable_components_and_refuses_the_rest() -> None:
     printed = {
         "SiO2": Decimal("80"),
