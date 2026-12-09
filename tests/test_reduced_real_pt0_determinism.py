@@ -4472,7 +4472,11 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
     replay.cached_real_miss_policy = "fail-loud"
     with pytest.raises(PT0CacheMiss):
         replay_sim.liquid_feo_domain_at(1800.0 + 273.15)
-    assert provider_calls == []
+    # PT-0 replay-key canonicalization derives commanded pO2 from the finite
+    # headspace and dispatches the read-only overhead-gas intent. This check
+    # is specifically about the gate provider: fail-loud must not live-fill
+    # a changed liquid-fraction identity.
+    assert ChemistryIntent.GATE_LIQUID_FRACTION not in provider_calls
     replay.cached_real_miss_policy = "live-fill"
     replacement_domain = replay_sim.liquid_feo_domain_at(1800.0 + 273.15)
     assert ChemistryIntent.GATE_LIQUID_FRACTION in provider_calls
@@ -4498,6 +4502,46 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
     assert identity_notice["certified_band"] == {
         "sio2_wt_pct": [30.0, 80.0],
     }
+
+    composition_wt_pct.clear()
+    composition_wt_pct.update({
+        "SiO2": 50.0,
+        "MgO": 38.999,
+        "FeO": 10.0,
+        "P2O5": 1.001,
+    })
+    composition_mol = {
+        species: amount
+        / resolve_species_formula(
+            species,
+            replay_sim.species_formula_registry,
+        ).molar_mass_kg_per_mol()
+        for species, amount in composition_wt_pct.items()
+    }
+    ledger = AtomLedger(registry=replay_sim.atom_ledger.registry)
+    ledger.load_external_mol(
+        "process.cleaned_melt",
+        composition_mol,
+        source="r106zq precheck refusal replay regression",
+        material_origin="feedstock",
+    )
+    replay_sim.atom_ledger = ledger
+    replay_sim._chem_kernel = replay_sim._build_chemistry_kernel()
+    replay_sim._project_cleaned_melt_from_atom_ledger()
+    _key, precheck_reason = replay_sim._freeze_gate_cache_key_and_domain(
+        pressure_bar=float(replay_sim.melt.p_total_mbar) / MBAR_PER_BAR,
+        fO2_log=replay_sim._freeze_gate_redox_key_fO2_log(
+            fO2_log=float(replay_sim._current_melt_redox_fO2_log()),
+        ),
+    )
+    assert precheck_reason is not None
+    refused_identity = replay_sim._freeze_gate_current_magemin_domain_identity
+    assert refused_identity.projection_threshold_verdict == "refused"
+    provider_calls.clear()
+    replay.cached_real_miss_policy = "fail-loud"
+    with pytest.raises(PT0CacheMiss):
+        replay_sim.liquid_feo_domain_at(1800.0 + 273.15)
+    assert ChemistryIntent.GATE_LIQUID_FRACTION not in provider_calls
 
 
 def test_pt1_persistent_store_round_trips_exact_payload(
@@ -8467,6 +8511,8 @@ def test_production_gate_capture_replays_as_exact_pt1_hit(tmp_path: Path) -> Non
 def test_pt1_domain_gate_prediction_replays_with_qualification(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from simulator.evaporation import _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+
     db_path = tmp_path / 'domain-gate-notice.db'
     capture = PT0DeterminismStore('capture', db_path=db_path)
     sim = _build_pt0_sim(capture)
@@ -8475,7 +8521,7 @@ def test_pt1_domain_gate_prediction_replays_with_qualification(
         diagnostic={'backend_status_reason': 'silicate_window'},
     ))
     curve = sim._melt_redox_liquidus_gate_curve()
-    assert curve['is_liquidus_floor'] is True
+    assert curve['source'] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     notice = curve['gate_provider_refusal']
     assert notice['reason'] == 'silicate_window'
     assert notice['authority'] == 'extrapolated'
@@ -8491,7 +8537,7 @@ def test_pt1_domain_gate_prediction_replays_with_qualification(
     replay_sim = _build_pt0_sim(PT0DeterminismStore('replay', db_path=db_path))
     replayed_curve = replay_sim._establish_melt_redox_gate_authority_for_current_hour()
     assert replayed_curve == curve
-    assert replayed_curve['is_liquidus_floor'] is True
+    assert replayed_curve['source'] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     assert replay_sim._make_snapshot().liquid_fraction_gate['redox'][
         'gate_provider_refusal'
     ] == notice
@@ -8516,7 +8562,9 @@ def test_replayed_kress_floor_curve_publishes_exact_public_liquidus(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from simulator.evaporation import _KRESS91_FLOOR_OPEN_SIDE_C
+    from simulator.evaporation import _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     from simulator.fe_redox import KRESS91_LIQUID_CALIBRATION_MIN_T_C
+    from simulator.extraction import _c3_na_hold_liquid_fraction_curve
 
     floor_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
     db_path = tmp_path / 'replayed-floor-publication.db'
@@ -8543,6 +8591,12 @@ def test_replayed_kress_floor_curve_publishes_exact_public_liquidus(
     )
     assert replay.hits == 1
     assert replayed_curve['liquidus_T_C'] == expected_internal_liquidus
+    assert _c3_na_hold_liquid_fraction_curve(replayed_curve) == {
+        'source': _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+        'solidus_T_C': floor_C,
+        'liquidus_T_C': floor_C,
+        'path': [(floor_C, 0.0), (floor_C, 1.0)],
+    }
 
     domain = replay_sim.liquid_feo_domain_at(floor_C + 273.15)
     assert domain.liquidus_T_C == floor_C

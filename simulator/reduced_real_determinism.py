@@ -8112,10 +8112,7 @@ def canonical_replay_output_projection(
     result: Any,
 ) -> dict[str, Any]:
     if artifact == "freeze_gate_curve":
-        curve_payload = _curve_payload(
-            result,
-            include_liquidus_floor=False,
-        )
+        curve_payload = _curve_payload(result)
         for domain_key in GATE_CURVE_DOMAIN_KEYS:
             curve_payload.pop(domain_key, None)
         return {"curve": curve_payload}
@@ -8621,16 +8618,7 @@ def _emit_repair_notices(
     return copy.deepcopy(collected)
 
 
-def _curve_payload(
-    curve: Mapping[str, Any],
-    *,
-    include_liquidus_floor: bool = True,
-) -> dict[str, Any]:
-    is_liquidus_floor = curve.get("is_liquidus_floor", False)
-    if type(is_liquidus_floor) is not bool:
-        raise PT0CacheCollision(
-            "PT-0 gate-curve floor marker must be bool"
-        )
+def _curve_payload(curve: Mapping[str, Any]) -> dict[str, Any]:
     payload = {
         "source": str(curve.get("source", "")),
         "solidus_T_C": _json_ready(curve.get("solidus_T_C")),
@@ -8643,8 +8631,6 @@ def _curve_payload(
             for point in tuple(curve.get("path") or ())
         ],
     }
-    if include_liquidus_floor:
-        payload["is_liquidus_floor"] = is_liquidus_floor
     for notice_key in GATE_CURVE_IDENTITY_NOTICE_KEYS:
         notice = curve.get(notice_key)
         if isinstance(notice, Mapping):
@@ -8657,11 +8643,6 @@ def _curve_payload(
 
 
 def _curve_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
-    is_liquidus_floor = payload.get("is_liquidus_floor")
-    if not _curve_floor_marker_is_valid(payload, require_present=True):
-        raise PT0CacheMiss(
-            "PT-0 cached replay miss: gate-curve floor marker is missing or invalid"
-        )
     if not isinstance(payload.get("source"), str):
         raise TypeError("gate-curve source must be a string")
     path_payload = payload.get("path")
@@ -8699,8 +8680,6 @@ def _curve_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         "liquidus_T_C": float(liquidus),
         "path": tuple(path),
     }
-    if is_liquidus_floor:
-        curve["is_liquidus_floor"] = True
     for notice_key in GATE_CURVE_IDENTITY_NOTICE_KEYS:
         notice = payload.get(notice_key)
         if notice_key in payload:
@@ -10065,15 +10044,6 @@ def _diff_top_fields(left: Mapping[str, Any], right: Mapping[str, Any]) -> list[
         if _json_ready(left.get(key)) != _json_ready(right.get(key)):
             fields.append(str(key))
     return fields
-
-
-def _curve_floor_marker_is_valid(
-    payload: Mapping[str, Any],
-    *,
-    require_present: bool,
-) -> bool:
-    marker = payload.get("is_liquidus_floor")
-    return type(marker) is bool or (marker is None and not require_present)
 
 
 def _refresh_feo_qualification(

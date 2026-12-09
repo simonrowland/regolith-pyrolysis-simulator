@@ -3530,7 +3530,6 @@ class EvaporationMixin:
             'source': source,
             'solidus_T_C': solidus_T_C,
             'liquidus_T_C': liquidus_T_C,
-            'is_liquidus_floor': True,
             'path': (
                 (solidus_T_C, 0.0),
                 (liquidus_T_C, 1.0),
@@ -3640,7 +3639,7 @@ class EvaporationMixin:
             return True
         return (
             step_down.get('magemin_sourced') is True
-            or curve.get('is_liquidus_floor') is True
+            or curve.get('source') == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
         )
 
     def _hold_freeze_gate_provider_curve(
@@ -3842,6 +3841,25 @@ class EvaporationMixin:
                 self._freeze_gate_held_curve_record = None
         store_getter = getattr(self, '_pt0_store', None)
         store = store_getter() if callable(store_getter) else None
+        if (
+            store is not None
+            and getattr(store, 'replay_enabled', False)
+            and getattr(store, 'cached_real_miss_policy', None) != 'live-fill'
+            and (
+                magemin_domain_reason is not None
+                or not magemin_identity_reusable
+            )
+        ):
+            from simulator.reduced_real_determinism import PT0CacheMiss
+
+            reason = (
+                magemin_domain_reason
+                or 'MAGEMin domain identity is not reusable'
+            )
+            raise PT0CacheMiss(
+                'PT-0 cached replay miss: gate identity cannot be replayed: '
+                f'{reason}'
+            )
         from simulator.engine_binding_admission import (
             gate_curve_memo_reuse_eligible,
         )

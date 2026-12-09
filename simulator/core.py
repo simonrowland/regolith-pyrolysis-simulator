@@ -5209,7 +5209,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'floor_T_C': KRESS91_LIQUID_CALIBRATION_MIN_T_C,
             }
         if isinstance(gate_authority, Mapping):
-            is_floor = gate_authority.get('is_liquidus_floor') is True
+            is_floor = (
+                gate_authority.get('source')
+                == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+            )
             return {
                 'kind': 'real',
                 'fallback_status': 'not_engaged',
@@ -6046,7 +6049,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'is_liquid': is_liquid,
             }
             return is_liquid
-        is_floor = curve.get('is_liquidus_floor') is True
+        is_floor = (
+            curve.get('source') == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+        )
         liquidus_T_C = (
             float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
             if is_floor
@@ -6294,7 +6299,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 else 'none:liquidus_unresolved'
             )
 
-        is_floor = curve.get('is_liquidus_floor') is True
+        is_floor = (
+            curve.get('source') == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+        )
         try:
             liquidus_T_C = (
                 float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)

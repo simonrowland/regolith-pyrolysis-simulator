@@ -141,7 +141,6 @@ def test_sr23_fixed_bound_curve_pin_has_no_repair_notice_or_cache_change() -> No
     curve = sim._freeze_gate_kress_floor_curve(notice, [])
 
     assert curve is not None
-    assert curve["is_liquidus_floor"] is True
     assert curve["source"] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     assert curve["solidus_T_C"] == KRESS91_LIQUID_CALIBRATION_MIN_T_C
     assert curve["liquidus_T_C"] == KRESS91_LIQUID_CALIBRATION_MIN_T_C + 1.0e-6
@@ -155,11 +154,9 @@ def test_sr23_fixed_bound_curve_pin_has_no_repair_notice_or_cache_change() -> No
         "liquidus_T_C",
         "path",
         "composition_projected_notice",
-        "is_liquidus_floor",
     }
     assert "repair_notice" not in curve
-    payload = _curve_payload(curve)
-    assert payload == {
+    assert _curve_payload(curve) == {
         "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
         "solidus_T_C": KRESS91_LIQUID_CALIBRATION_MIN_T_C,
         "liquidus_T_C": KRESS91_LIQUID_CALIBRATION_MIN_T_C + 1.0e-6,
@@ -174,7 +171,6 @@ def test_sr23_fixed_bound_curve_pin_has_no_repair_notice_or_cache_change() -> No
             },
         ],
         "composition_projected_notice": curve["composition_projected_notice"],
-        "is_liquidus_floor": True,
     }
     assert sim.composition_projected_liquidus_run_notice() is None
 

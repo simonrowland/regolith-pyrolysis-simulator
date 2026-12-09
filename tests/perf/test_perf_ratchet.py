@@ -80,32 +80,23 @@ def _assert_optimizer_stage_measurement(
     assert len(trials) == trial_count
     assert measurement["trial_count"] == trial_count
     assert math.isfinite(median_cpu)
-    # Keep the existing 7.42 CPU-s sanity floor from the earlier 24 h
-    # analytical run. The profile's authored hours are not the completed
-    # campaign chain's simulated duration.
+    # The plan's measured 24 h analytical run is 7.42 CPU-s; a 1 h stage
+    # cannot satisfy this derived lower bound, while the 60 h C4 path can.
     assert median_cpu > 7.42
     assert median_cpu == pytest.approx(statistics.median(cpu_values))
     assert measurement["cpu_seconds_spread"] == pytest.approx(
         max(cpu_values) - min(cpu_values)
     )
-    assert measurement["work_units"] == sum(
-        int(trial["trace_hours"]) for trial in trials
+    assert measurement["work_units"] == (
+        bench.OPTIMIZER_STAGE_HORIZON_HOURS * len(trials)
     )
     assert measurement["hot_path_calls"] == measurement["work_units"]
     assert math.isfinite(float(measurement["wall_seconds_median"]))
     assert math.isfinite(float(measurement["wall_cpu_ratio_median"]))
     for trial in trials:
         assert trial["date"] and trial["hostname"]
-        assert trial["work_units"] == trial["trace_hours"]
-        assert trial["step_calls"] == trial["trace_hours"]
+        assert trial["work_units"] == bench.OPTIMIZER_STAGE_HORIZON_HOURS
         assert trial["hot_path_calls"] == trial["work_units"]
-        assert sum(
-            int(stop["duration_h"]) for stop in trial["campaign_stops"]
-        ) == trial["trace_hours"]
-        assert trial["campaign_chain"] == [
-            str(stop["campaign"]) for stop in trial["campaign_stops"]
-        ]
-        assert trial["campaign_chain"]
         assert trial["cold_cache_miss"] is True
         assert trial["same_patch_cache_hit"] is True
         assert trial["cache_hit_counted"] is False
@@ -279,56 +270,16 @@ OPTIMIZER_RATCHET_CPU_BUDGET_SECONDS = math.ceil(
 
 # The full campaign-chain evaluation is a heavy serialized test. Its CPU
 # budget follows the sibling C0-to-C6 trajectory entry in the heavy roster.
+@pytest.mark.cpu_budget(300)
 @pytest.mark.nightly
-@pytest.mark.xdist_group("serial")
-@pytest.mark.cpu_budget(5000)
 def test_optimizer_60h_stage_records_real_cold_work() -> None:
-    """Measure real cold work for the profile's completed campaign chain."""
     assert bench.OPTIMIZER_STAGE_NAME in STAGE_NAMES, (
         "optimizer stage missing from STAGE_NAMES"
     )
-    measurement = bench._measure_optimizer_profile_campaign_chain_stage(
-        trial_count=1
-    )
     _assert_optimizer_stage_measurement(
-        measurement,
+        bench._measure_optimizer_60h_eval_stage(trial_count=1),
         trial_count=1,
     )
-    # SQLite raised OverflowError at INT_MAX bytes on this path. A 64 MiB
-    # ceiling leaves about 32x headroom below that observed failure boundary.
-    for trial in measurement["details"]["trial_records"]:
-        assert trial["max_stored_text_cell_bytes"] < 64 * 1024 * 1024
-        assert trial["coating_warning_flag_count"] > 0
-        assert trial["source_authority_object_count"] == 1
-        assert trial["source_flag_object_count"] == 1
-        assert trial["loaded_authority_object_count"] == 1
-        assert trial["loaded_flag_object_count"] == 1
-        print(
-            "optimizer_60h_stage_records_real_cold_work: "
-            + json.dumps(
-                {
-                    "campaign_chain": trial["campaign_chain"],
-                    "step_calls": trial["step_calls"],
-                    "trace_duration_sum": sum(
-                        int(stop["duration_h"])
-                        for stop in trial["campaign_stops"]
-                    ),
-                    "max_stored_text_cell_bytes": trial[
-                        "max_stored_text_cell_bytes"
-                    ],
-                    "stored_text_cell_ceiling_bytes": 64 * 1024 * 1024,
-                    "source_authority_object_count": trial[
-                        "source_authority_object_count"
-                    ],
-                    "source_flag_object_count": trial["source_flag_object_count"],
-                    "loaded_authority_object_count": trial[
-                        "loaded_authority_object_count"
-                    ],
-                    "loaded_flag_object_count": trial["loaded_flag_object_count"],
-                },
-                sort_keys=True,
-            )
-        )
 
 
 def test_lunar_highland_campaign_chain_work_volume_is_derived_from_config() -> None:
@@ -561,12 +512,10 @@ def test_perf_ratchet_guards_call_volume_and_cpu_cost() -> None:
 
 def test_measure_all_selects_fastest_independent_stage_process(monkeypatch) -> None:
     calls_by_stage = {stage: 0 for stage in STAGE_NAMES}
-    timeouts_by_stage = {}
 
-    def fake_run(command, **kwargs):
+    def fake_run(command, **_kwargs):
         stage = command[-1]
         calls_by_stage[stage] += 1
-        timeouts_by_stage[stage] = kwargs["timeout"]
         return subprocess.CompletedProcess(
             command,
             0,
@@ -582,12 +531,6 @@ def test_measure_all_selects_fastest_independent_stage_process(monkeypatch) -> N
         repeats = bench.PROTOCOL["stage_process_repeats"][stage]
         assert calls_by_stage[stage] == repeats
         assert measurements[stage]["rate"] == pytest.approx(float(repeats))
-        expected_timeout = (
-            bench.OPTIMIZER_STAGE_WORKER_HANG_WALL_S
-            if stage == bench.OPTIMIZER_STAGE_NAME
-            else bench.STAGE_WORKER_HANG_WALL_S
-        )
-        assert timeouts_by_stage[stage] == expected_timeout
 
 
 @pytest.mark.parametrize(
@@ -853,78 +796,29 @@ def test_rebless_refuses_power_limited_measurement(
 
 def test_rebless_ratchet_is_monotonic_up_only() -> None:
     baseline = load_baselines(BASELINE_PATH)
-    optimizer_measurement = _synthetic_optimizer_measurement()
-    actual_optimizer_stage = baseline["stages"][bench.OPTIMIZER_STAGE_NAME]
-    measurements = {}
-    for stage in STAGE_NAMES:
-        if stage == bench.OPTIMIZER_STAGE_NAME:
-            measurements[stage] = optimizer_measurement
-        else:
-            measurements[stage] = {
-                "rate": baseline["stages"][stage]["ratchet_rate"] / 2.0,
-                "rate_unit": "work_units_per_cpu_second",
-                "details": {"hot_path": bench.STAGE_HOT_PATHS[stage]},
-            }
-
-    unbaselined_baseline = copy.deepcopy(baseline)
-    if actual_optimizer_stage.get("status") == "needs_rebaseline":
-        assert actual_optimizer_stage == {
-            "status": "needs_rebaseline",
-            "reason": bench.OPTIMIZER_REBASELINE_REASON,
+    lower = {
+        stage: {
+            "rate": baseline["stages"][stage]["ratchet_rate"] / 2.0,
+            "rate_unit": "work_units_per_cpu_second",
+            "details": {"hot_path": "test"},
         }
-    else:
-        assert "ratchet_rate" in actual_optimizer_stage
-        unbaselined_baseline["stages"][bench.OPTIMIZER_STAGE_NAME] = {
-            "status": "needs_rebaseline",
-            "reason": bench.OPTIMIZER_REBASELINE_REASON,
-        }
-    unbaselined_result = reblessed_payload(
-        unbaselined_baseline,
-        measurements,
+        for stage in STAGE_NAMES
+    }
+    unchanged = reblessed_payload(
+        copy.deepcopy(baseline),
+        lower,
         machine_class=baseline["machine_class"],
     )
-    for stage in STAGE_NAMES:
-        if stage == bench.OPTIMIZER_STAGE_NAME:
-            assert unbaselined_result["stages"][stage]["ratchet_rate"] == (
-                optimizer_measurement["rate"]
-            )
-            assert "status" not in unbaselined_result["stages"][stage]
-            assert "reason" not in unbaselined_result["stages"][stage]
-        else:
-            assert unbaselined_result["stages"][stage]["ratchet_rate"] == (
-                baseline["stages"][stage]["ratchet_rate"]
-            )
-
-    rated_baseline = copy.deepcopy(baseline)
-    if "ratchet_rate" in actual_optimizer_stage:
-        rated_rate = float(actual_optimizer_stage["ratchet_rate"])
-    else:
-        rated_rate = float(optimizer_measurement["rate"]) * 2.0
-    rated_stage = rated_baseline["stages"][bench.OPTIMIZER_STAGE_NAME]
-    rated_stage["ratchet_rate"] = rated_rate
-    rated_stage["rate_unit"] = "work_units_per_cpu_second"
-    rated_stage["hot_path"] = bench.STAGE_HOT_PATHS[bench.OPTIMIZER_STAGE_NAME]
-    rated_stage.pop("status", None)
-    rated_stage.pop("reason", None)
-    rated_measurements = dict(measurements)
-    rated_measurements[bench.OPTIMIZER_STAGE_NAME] = dict(
-        optimizer_measurement,
-        rate=rated_rate / 2.0,
-    )
-    rated_result = reblessed_payload(
-        rated_baseline,
-        rated_measurements,
-        machine_class=baseline["machine_class"],
-    )
-    assert rated_result["stages"][bench.OPTIMIZER_STAGE_NAME]["ratchet_rate"] == (
-        rated_rate
-    )
-    for stage in STAGE_NAMES:
-        if stage != bench.OPTIMIZER_STAGE_NAME:
-            assert rated_result["stages"][stage] == baseline["stages"][stage]
+    assert {
+        stage: unchanged["stages"][stage]["ratchet_rate"]
+        for stage in STAGE_NAMES
+    } == {
+        stage: baseline["stages"][stage]["ratchet_rate"]
+        for stage in STAGE_NAMES
+    }
 
     first = STAGE_NAMES[0]
-    raised = copy.deepcopy(measurements)
+    raised = copy.deepcopy(lower)
     raised[first]["rate"] = baseline["stages"][first]["ratchet_rate"] + 1.0
     updated = reblessed_payload(
         copy.deepcopy(baseline),

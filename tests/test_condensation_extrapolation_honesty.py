@@ -482,10 +482,26 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
     document = run._build_output(execution)
     for row in document["per_hour_summary"]:
         if row["T_C"] == 2200.0:
-            melt_notice = row["vapour_batch_summary"]["metadata"]["extrapolation_notices_by_species"]["SiO"]
-            assert melt_notice["authority_level"] == "extrapolated"
-            assert melt_notice["temperature_K"] == 2473.15
-            assert melt_notice["valid_range_K"] == [1400.0, 2273.15]
+            metadata = row["vapour_batch_summary"]["metadata"]
+            sio_notices = metadata["carrier_notices_by_species"]["SiO"][
+                "extrapolation_notices"
+            ]
+            # Physics ruling d-495: pin the disclosure set, not its selected
+            # primary or ordering. The temperature miss and any high-pO2
+            # input outside the evaluator band must remain visible.
+            notice_reasons = {notice.get("reason") for notice in sio_notices}
+            assert "oxide_vapor_pressure_out_of_validated_range" in notice_reasons
+            temperature_notice = next(
+                notice
+                for notice in sio_notices
+                if notice.get("reason")
+                == "oxide_vapor_pressure_out_of_validated_range"
+            )
+            assert temperature_notice["authority_level"] == "extrapolated"
+            assert temperature_notice["temperature_K"] == 2473.15
+            assert temperature_notice["valid_range_K"] == [1400.0, 2273.15]
+            if row["pO2_bar"] > 100.0:
+                assert "pO2_outside_evaluator_band" in notice_reasons
         wall = row["vapour_batch_summary"]["metadata"]["wall_deposit_sticking_authority"]
         assert wall["authoritative_for_coating"] is False
         assert wall["wall_saturation_pressure_extrapolations_by_species"]["Mg"]

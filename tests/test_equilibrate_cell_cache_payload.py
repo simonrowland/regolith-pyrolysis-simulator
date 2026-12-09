@@ -226,16 +226,14 @@ def test_hot_cell_version_record_with_disclosures_is_interned_once(
         wall_s=0.0, cpu_s=0.0, hostname="test",
         vapor_pressure_backend_status_reason=version,
     )
-    legacy = cell.to_engine_cache_value()
-    legacy[11][3] = "fallback"
+    stored_hot = cell.to_hot().hot
     wrapped_hot, _ = engine_cache.pack_hot(
         {
-            "_engine_cache_value": legacy,
+            "_engine_cache_value": stored_hot,
             "law_disclosures": engine_cache.Provenance(None),
         }
     )
-    # Derive the bound from the real nested payload; the empty envelope omits
-    # the encoded HOT body and its provenance references.
+    # Derive the bound from the same HOT value cached_engine_call stores.
     for temperature in (1700.0, 1800.0):
         engine_cache.cached_engine_call(
             cell.engine,
