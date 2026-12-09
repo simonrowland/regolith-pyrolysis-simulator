@@ -103,6 +103,35 @@ class MeltOxideActivityCoefficient:
 # copied into valid_range_K for those seven rows (that would start attaching
 # domain-authority payloads on currently unlabeled temperatures).
 MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
+    # t-2082 corpus screen: keep the Sossi et al. (2019) point at 1673.15 K
+    # (Table 3, reaction NaO0.5(l) = Na(g) + 1/4 O2; Table 4, gamma_NaO0.5
+    # = 1.0e-3 +/- 2.2e-4). Table 1 gives the starting ferrobasalt as
+    # SiO2=40.60, Al2O3=10.67, MgO=15.40, FeO=16.26, CaO=16.82 wt%, and
+    # measured Na=3252 ppm (about 0.44 wt% Na2O). This is already the
+    # single-cation NaO0.5 coefficient used by this table.
+    #
+    # Independent gas-melt data from Mathieu et al. (2011), GCA 75, 608-628,
+    # DOI 10.1016/j.gca.2010.11.001, are at the same 1673.15 K only (Eq. 15,
+    # Table 5 p. 617, Table 6 pp. 618-619). Their c_Na2O is dimensionless on
+    # oxide mole fraction with pure-liquid Na2O standard state:
+    # a_Na2O = x_Na2O*c_Na2O. For this code's single-cation basis,
+    # a_NaO0.5 = sqrt(a_Na2O), X_NaO0.5 = 2*n_Na2O/sum_j(n_j*nu_j), and
+    # gamma_code = sqrt(x_Na2O*c_Na2O)/X_NaO0.5. All factors are mole
+    # fractions or activities, so gamma_code is dimensionless. Using their
+    # Table 5/6 final compositions, CMS22 (SiO2 57.80, CaO 24.08, Na2O
+    # 18.06 wt%; Al2O3=MgO=0; normalized x_Na2O=0.1704, c=1.24e-6) gives
+    # X_NaO0.5=0.291 and gamma_code=1.58e-3; CMS34 (SiO2 43.92, CaO 41.61,
+    # MgO 9.93, Na2O 4.51 wt%; Al2O3=0; normalized x_Na2O=0.0423,
+    # c=4.99e-6) gives X_NaO0.5=0.0812 and gamma_code=5.66e-3. These
+    # same-temperature CMS values are composition-sensitive and mostly
+    # Na-rich relative to lunar basalt; their same-order comparison with
+    # Sossi's 1.0e-3 point is a sanity check, not a replacement anchor.
+    # Rego et al. 1988 also stops at 1400 C (1673 K); higher-temperature
+    # binary/industrial-slag data do not cover lunar-basalt compositions.
+    # DeMaria et al. 1971 has lunar KEMS data to higher furnace temperatures,
+    # but the checked pO2/Na overlap is only 1396-1499 K (Wolf et al. 2022,
+    # DOI 10.3847/1538-4357/acbcc7), so it provides no high-side gamma point.
+    # Therefore the evidence supports no extension beyond the one-point band.
     "Na2O": MeltOxideActivityCoefficient(
         "Na2O",
         "NaO0.5",
