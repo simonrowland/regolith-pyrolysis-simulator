@@ -109,9 +109,12 @@ def _melt_cr2o3_kg(snapshot: object | None) -> float | None:
 
 
 def _carrier_closure_record(simulator: object) -> dict[str, object] | None:
-    diagnostic = getattr(simulator, "_surface_backpressure_diagnostic", None)
-    if not isinstance(diagnostic, Mapping):
-        return None
+    raw_diagnostic = getattr(
+        simulator, "_surface_backpressure_diagnostic", None
+    )
+    diagnostic = (
+        raw_diagnostic if isinstance(raw_diagnostic, Mapping) else {}
+    )
     records = getattr(simulator, "_surface_equilibrium_species_records", None)
     records_by_species = {
         str(record.get("species")): record
@@ -174,6 +177,8 @@ def _carrier_closure_record(simulator: object) -> dict[str, object] | None:
 
     melt = getattr(simulator, "melt", None)
     reservoir = getattr(melt, "oxygen_reservoir", None)
+    if not isinstance(raw_diagnostic, Mapping) and reservoir is None:
+        return None
     reservoir_fields = (
         "melt_intrinsic_fO2_log",
         "reference_T_K",
@@ -414,12 +419,13 @@ def main() -> None:
                 getattr(melt, "campaign", None),
                 int(getattr(melt, "hour", -1)) + 1,
             )
-            if key is not None and isinstance(diagnostic, Mapping):
-                carrier_flow_by_phase[active_phase[0]][key] = (
-                    _finite_number_or_none(
-                        diagnostic.get("carrier_molar_flow_mol_s")
+            if key is not None:
+                if isinstance(diagnostic, Mapping):
+                    carrier_flow_by_phase[active_phase[0]][key] = (
+                        _finite_number_or_none(
+                            diagnostic.get("carrier_molar_flow_mol_s")
+                        )
                     )
-                )
                 closure = _carrier_closure_record(self)
                 if closure is not None:
                     carrier_closure_by_phase[active_phase[0]][key] = closure
@@ -430,6 +436,42 @@ def main() -> None:
             "_record_surface_backpressure_flag_engagement",
             tracked_flag_recorder,
         )
+    else:
+        # Green has no surface-flag recorder. Sample the common hourly step
+        # after it commits, so its exposed redox/exchange reservoir state is
+        # still reported even without carrier diagnostics.
+        original_step = getattr(simulator_class, "step", None)
+        if callable(original_step):
+            def tracked_step(self, *args, **kwargs):
+                melt_before = getattr(self, "melt", None)
+                before_key = _hour_key(
+                    getattr(melt_before, "campaign", None),
+                    getattr(melt_before, "hour", None),
+                )
+                result = original_step(self, *args, **kwargs)
+                melt_after = getattr(self, "melt", None)
+                after_key = _hour_key(
+                    getattr(melt_after, "campaign", None),
+                    getattr(melt_after, "hour", None),
+                )
+                if after_key is not None and after_key != before_key:
+                    diagnostic = getattr(
+                        self, "_surface_backpressure_diagnostic", None
+                    )
+                    if isinstance(diagnostic, Mapping):
+                        carrier_flow_by_phase[active_phase[0]][after_key] = (
+                            _finite_number_or_none(
+                                diagnostic.get("carrier_molar_flow_mol_s")
+                            )
+                        )
+                    closure = _carrier_closure_record(self)
+                    if closure is not None:
+                        carrier_closure_by_phase[active_phase[0]][after_key] = (
+                            closure
+                        )
+                return result
+
+            patches.setattr(simulator_class, "step", tracked_step)
 
     driver = None
     with tempfile.TemporaryDirectory(prefix="cr-ledger-probe-") as scratch:
