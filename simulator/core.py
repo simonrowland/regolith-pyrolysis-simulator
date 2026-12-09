@@ -3335,9 +3335,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # (parent O2-equivalent / parent cation mol) * outgoing cation mol -
         # external O2-equivalent output (vapor O atoms + net overhead O2).
         # O2 in reservoir.fo2_buffer is retained and excluded. Units: mol O2
-        # equivalent. Limits: congruent SiO, CrO, and TiO2 output gives zero;
-        # elemental Na with retained oxide oxygen is positive; O2 leaving while
-        # Fe remains in FeO is negative.
+        # equivalent. Limits: SiO, CrO, CrO2, TiO2(g), Ti, and TiO are zero;
+        # elemental Na/K/Fe/Mg/Ca with overhead O2 is also zero. Positive
+        # applies only when oxygen stays in reservoir.fo2_buffer, a destination
+        # the provider now refuses. Negative applies to in-melt valence
+        # reduction: Fe2O3 -> 2FeO + 1/2O2 gives -0.5 mol O2-equivalent per
+        # mol Fe2O3. Restoring -(net overhead O2) would reintroduce the runaway.
         redox_source_o2_equiv_mol = (
             parent_oxygen_o2_equiv_mol
             / parent_cation_mol
@@ -6812,8 +6815,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._fe_redox_respeciation_diagnostics_this_hr = []
         self._fe_redox_internal_o2_capacity_mol_this_hr = 0.0
         self._fe_redox_internal_o2_consumed_mol_this_hr = 0.0
-        # Gas coproduct is unavailable as Fe oxidant until the hourly sweep.
+        # Gross gas coproducts and same-hour vapour O2 debits determine the
+        # new gas still present when the hourly sweep runs.
         self._evaporation_coproduct_o2_mol_this_hr = 0.0
+        self._evaporation_o2_debit_mol_this_hr = 0.0
 
     def _ledger_ferric_fraction_diagnostic(self) -> Dict[str, Any]:
         melt_mol = self.atom_ledger.project_account_mol('process.cleaned_melt')
@@ -7034,19 +7039,32 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             'internal_o2_capacity_mol': buffer_capacity_mol,
         }
         if oxygen_source == FE_REDOX_OXYGEN_SOURCE_OVERHEAD:
-            # Remove this hour's just-produced O2 from the oxidant available
-            # to the Fe split. It is already booked overhead, but the sweep
-            # has not yet removed it at the point this same-hour split runs.
-            # The provider subtracts this amount from the ledger O2 pool.
-            coproduct_o2_mol = max(
+            # Vapour channels can spend newly credited gas before this Fe
+            # split. Premise: only the net same-hour coproduct still present
+            # is unavailable; an O2 debit already reduced the ledger pool.
+            # Algebra: net new gas = max(0, Σ credits - Σ vapour debits), so
+            # available prior O2 = max(0, ledger O2 - net new gas). Units: mol O2.
+            # Clamp at zero because debit beyond same-hour credits spends prior
+            # gas and must not create a negative unavailable-gas allowance.
+            gross_coproduct_o2_mol = max(
                 0.0,
                 float(getattr(
                     self, '_evaporation_coproduct_o2_mol_this_hr', 0.0,
                 ) or 0.0),
             )
-            if coproduct_o2_mol > OXYGEN_RESERVOIR_NOOP_MOL:
+            same_hour_vapour_o2_debit_mol = max(
+                0.0,
+                float(getattr(
+                    self, '_evaporation_o2_debit_mol_this_hr', 0.0,
+                ) or 0.0),
+            )
+            net_same_hour_coproduct_o2_mol = max(
+                0.0,
+                gross_coproduct_o2_mol - same_hour_vapour_o2_debit_mol,
+            )
+            if net_same_hour_coproduct_o2_mol > OXYGEN_RESERVOIR_NOOP_MOL:
                 control_inputs['evaporation_coproduct_o2_mol'] = (
-                    coproduct_o2_mol
+                    net_same_hour_coproduct_o2_mol
                 )
         result = self._dispatch_only(
             ChemistryIntent.FE_REDOX_RESPECIATION,

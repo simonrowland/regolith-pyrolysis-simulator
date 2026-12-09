@@ -262,12 +262,12 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                         or 0.0
                     ),
                 )
-                # Coproduced O2 is gas the sweep removes after this same-hour
-                # Fe split. Premise: only other ledger O2 can oxidize Fe now.
-                # Algebra: available = max(0, ledger O2 - this-hour
-                # evaporation coproduct). Units: mol O2. Limits: zero
-                # coproduct preserves the full ledger pool; if the pool is
-                # only the coproduct, no ferric oxygen is available.
+                # Only net same-hour coproduct still in the headspace is
+                # unavailable: vapour O2 debits have already spent their gas.
+                # Algebra: available prior O2 = max(0, ledger O2 -
+                # max(0, coproduct credits - same-hour vapour O2 debits)).
+                # Units: mol O2. Limits: zero net coproduct preserves the
+                # ledger pool; if the pool is only net new gas, none is prior.
                 available_o2_mol = max(
                     0.0,
                     ledger_overhead_o2_mol - evaporation_coproduct_o2_mol,

@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 import yaml
 
+import engines.builtin.fe_redox_respeciation as fe_redox_respeciation
 from engines.builtin.ca_aluminothermic_step import BuiltinCaAluminothermicStepProvider
 from simulator.account_ids import (
     C7_AL_CREDIT_ACCOUNT,
@@ -270,6 +271,115 @@ def test_evaporative_o2_is_not_reused_for_same_hour_fe_respeciation() -> None:
     )
     assert after_o == pytest.approx(before_o, rel=0.0, abs=2.0 * math.ulp(before_o))
     assert abs(sim._make_snapshot().mass_balance_error_pct) < 5.0e-12
+
+
+def test_net_same_hour_evaporation_o2_preserves_prior_fe_oxidant(
+    monkeypatch,
+) -> None:
+    sim = _make_sim()
+    sim.melt.temperature_C = 1600.0
+    sim.melt.p_total_mbar = 0.2
+    sim._reset_redox_source_diagnostics_for_hour()
+    melt_mol = sim.atom_ledger.mol_by_account("process.cleaned_melt")
+    total_fe_mol = melt_mol.get("FeO", 0.0) + 2.0 * melt_mol.get(
+        "Fe2O3",
+        0.0,
+    )
+    required_delta_fe2o3_mol = 0.08
+    target_ferric = (
+        2.0 * melt_mol.get("Fe2O3", 0.0) + required_delta_fe2o3_mol
+    ) / total_fe_mol
+    assert target_ferric <= 1.0
+    monkeypatch.setattr(
+        fe_redox_respeciation,
+        "kress91_fe3_over_sigma_fe",
+        lambda **_: target_ferric,
+    )
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas",
+        {"O2": 1.85},
+        source="test prior O2 plus net evaporation coproduct",
+        material_origin="feedstock",
+    )
+    # Residual 0.05 + SiO coproduct 2.0 - CrO2 vapour debit 0.2 leaves
+    # 1.80 mol of same-hour gas unavailable and 0.05 mol of prior oxidant.
+    sim._evaporation_coproduct_o2_mol_this_hr = 2.0
+    sim._evaporation_o2_debit_mol_this_hr = 0.2
+
+    diagnostic = sim._apply_fe_redox_respeciation()
+
+    assert diagnostic["status"] == "ok"
+    assert diagnostic["required_o2_mol"] == pytest.approx(0.04)
+    assert diagnostic["available_o2_mol"] == pytest.approx(0.05)
+    transition = next(
+        transition
+        for transition in reversed(sim.atom_ledger.transitions)
+        if transition.name == "fe_redox_respeciation"
+    )
+    assert _transition_account_species_mol(
+        sim,
+        transition,
+        side="debits",
+        account="process.overhead_gas",
+        species="O2",
+    ) == pytest.approx(0.04)
+
+
+def test_solid_evaporative_buffer_o2_drains_to_headspace_at_fO2_hold(
+    monkeypatch,
+) -> None:
+    sim = _make_sim()
+    sim.melt.temperature_C = 1600.0
+    sim.melt.p_total_mbar = 0.2
+    sim._reset_redox_source_diagnostics_for_hour()
+    buffer_credit_mol = 1000.0
+    sim.atom_ledger.load_external_mol(
+        "reservoir.fo2_buffer",
+        {"O2": buffer_credit_mol},
+        source="test constructed evaporative buffer credit",
+        material_origin="feedstock",
+    )
+    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = 78.0
+    sim.melt.oxygen_reservoir.reference_T_K = 1873.15
+    sim._sync_oxygen_reservoir_mirror()
+    sim._fe_redox_internal_o2_capacity_mol_this_hr = buffer_credit_mol
+    monkeypatch.setattr(
+        sim,
+        "_melt_redox_temperature_shift_is_liquid",
+        lambda *_args, **_kwargs: False,
+    )
+    before_overhead_o2 = sim.atom_ledger.mol_by_account(
+        "process.overhead_gas"
+    ).get("O2", 0.0)
+    before_buffer_o2 = sim.atom_ledger.mol_by_account(
+        "reservoir.fo2_buffer"
+    ).get("O2", 0.0)
+    transitions_before = len(sim.atom_ledger.transitions)
+
+    sim._settle_evaporative_redox_after_batch()
+
+    after_overhead_o2 = sim.atom_ledger.mol_by_account(
+        "process.overhead_gas"
+    ).get("O2", 0.0)
+    after_buffer_o2 = sim.atom_ledger.mol_by_account(
+        "reservoir.fo2_buffer"
+    ).get("O2", 0.0)
+    diagnostic = sim._fe_redox_respeciation_diagnostics_this_hr[-1]
+    drain = sim.atom_ledger.transitions[transitions_before]
+    assert diagnostic["respeciation_status"] == "skipped_solid"
+    assert diagnostic["reason"] == "fe_redox_respeciation_not_liquid"
+    assert "EXCESS_OXYGEN_TO_GAS" in diagnostic["flags"]
+    assert diagnostic["excess_o2_to_headspace_mol"] == pytest.approx(
+        buffer_credit_mol,
+    )
+    assert before_buffer_o2 == pytest.approx(buffer_credit_mol)
+    assert after_buffer_o2 == pytest.approx(0.0)
+    assert after_overhead_o2 - before_overhead_o2 == pytest.approx(
+        buffer_credit_mol,
+    )
+    assert sim._current_melt_redox_fO2_log() == pytest.approx(78.0)
+    assert drain.name == "oxygen_reservoir_exchange"
+    drain.validate_conservation(sim.species_formula_registry)
 
 
 @pytest.mark.nightly

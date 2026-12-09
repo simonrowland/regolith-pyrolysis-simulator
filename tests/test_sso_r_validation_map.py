@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from simulator.chemistry.kernel import ProviderUnavailableError
-from simulator.core import FE_REDOX_OXYGEN_SOURCE_EVAPORATIVE_METAL_LOSS
+from simulator.core import FE_REDOX_OXYGEN_SOURCE_OVERHEAD
 from simulator.optimize import sso_r_owner_surface
 from simulator.reduced_real_determinism import (
     GateCurveProviderOutcome,
@@ -494,7 +494,7 @@ def test_run_row_does_not_classify_evaporation_as_internal_o(
     terms = row["redox_source_terms_mol_o2_equiv_by_label"]
     assert "redox_source:evaporative_metal_loss" not in terms
     assert available_internal_o2_mol[-1] == pytest.approx(0.0)
-    assert calls[-1] != FE_REDOX_OXYGEN_SOURCE_EVAPORATIVE_METAL_LOSS
+    assert calls[-1] == FE_REDOX_OXYGEN_SOURCE_OVERHEAD
 
 
 def test_run_row_establishes_one_production_authority_pin(monkeypatch):
