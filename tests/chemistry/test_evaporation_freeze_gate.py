@@ -6130,11 +6130,6 @@ def test_gate_curve_memo_reuses_without_receipt_and_emits_notice_once(
     )
     provenance = {
         'binding_provenance_verifiable': True,
-        'runtime_version': {
-            'tag': 'value',
-            'value': 'MAGEMin fixture runtime',
-            'reason': None,
-        },
         'runtime_artifacts': {
             'magemin_selected_binary': {'sha256': 'a' * 64},
         },

@@ -3305,6 +3305,11 @@ def test_plural_o2_receipt_never_becomes_the_primary_notice(
         "authority_level": "extrapolated",
         "certified_band": {"pO2_bar": [1.0e-30, 100.0]},
     }
+    floor_notice = {
+        "reason": "explicit oxygen floor inversion",
+        "authority_level": "extrapolated",
+        "certified_band": {"pO2_bar": [1.0e-30, 100.0]},
+    }
     original_o2_potential = vapour_rail_catalog.o2_potential_from_pO2_bar
 
     def plural_only_o2_receipt(**kwargs):
@@ -3312,7 +3317,10 @@ def test_plural_o2_receipt_never_becomes_the_primary_notice(
         object.__setattr__(
             potential,
             "observation_or_setpoint_receipt",
-            {"extrapolation_notices": [notice]},
+            {
+                "extrapolation_notice": [notice],
+                "floor_inversion_notice": floor_notice,
+            },
         )
         return potential
 
@@ -3326,7 +3334,7 @@ def test_plural_o2_receipt_never_becomes_the_primary_notice(
         source_activity=0.25,
         pO2_bar=1.0,
     )
-    assert scalar.extrapolation_notice is None
+    assert scalar.extrapolation_notice == floor_notice
     assert notice in scalar.extrapolation_notices
 
     standard = StandardStateIdentity(
@@ -3359,8 +3367,9 @@ def test_plural_o2_receipt_never_becomes_the_primary_notice(
         expected_standard_state=standard,
         expected_state_fingerprint="state:plural-only-receipt",
     )
-    assert shadow["extrapolation_notice"][0]["reason"] != notice["reason"]
-    assert notice in shadow["extrapolation_notice"]
+    assert shadow["extrapolation_notice"] == floor_notice
+    assert floor_notice in shadow["extrapolation_notices"]
+    assert notice in shadow["extrapolation_notices"]
 
 
 @pytest.mark.parametrize(

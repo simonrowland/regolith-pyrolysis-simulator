@@ -2355,20 +2355,12 @@ class PT0DeterminismStore:
                 existing = existing_admission.entry
                 existing_decoded = existing_admission.decoded_payload
         stale_payload = existing is not None and existing_decoded is None
-        auxiliary_diagnostic_replacement = False
         if existing is not None:
             if not stale_payload and existing["payload_hash"] != payload_hash:
-                auxiliary_diagnostic_replacement = (
-                    artifact == "freeze_gate_curve"
-                    and _gate_curve_payloads_differ_only_in_auxiliary_refusal_diagnostics(
-                        existing["payload"], payload
-                    )
+                raise PT0CacheCollision(
+                    f"PT-0 {artifact} key collision with different payload: "
+                    f"{key_hash}"
                 )
-                if not auxiliary_diagnostic_replacement:
-                    raise PT0CacheCollision(
-                        f"PT-0 {artifact} key collision with different payload: "
-                        f"{key_hash}"
-                    )
             try:
                 effective_notices_json = monotonic_repair_notices_json(
                     existing.get("repair_notices_json"),
@@ -5159,17 +5151,6 @@ class PT1PersistentEquilibriumStore:
                 raise ValueError("payload bytes are not strict canonical JSON")
         except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError) as exc:
             raise UncacheablePayload(artifact, key_hash) from exc
-        if artifact == "freeze_gate_curve":
-            curve = stored_payload.get("curve")
-            if isinstance(curve, Mapping):
-                # PT-1 stores green's curve identity bytes. Per-attempt refusal
-                # diagnostics remain on live and in-memory memo curves only.
-                stored_payload = {
-                    **stored_payload,
-                    "curve": _identity_gate_curve(curve),
-                }
-                payload_bytes = canonical_json_bytes(stored_payload)
-                payload_hash = _sha256(payload_bytes)
         payload_codec_version = _payload_codec_version(artifact)
         incoming_disclosures = _resolve_law_disclosures(law_disclosures)
         incoming_law_disclosures_json = _law_disclosures_json(
@@ -5320,20 +5301,10 @@ class PT1PersistentEquilibriumStore:
                     entry["payload_hash"] != payload_hash
                     or canonical_json_bytes(entry["payload"]) != payload_bytes
                 ):
-                    if (
-                        artifact == "freeze_gate_curve"
-                        and _gate_curve_payloads_differ_only_in_auxiliary_refusal_diagnostics(
-                            entry["payload"], stored_payload
-                        )
-                    ):
-                        # Refusal diagnostics are auxiliary to the unchanged
-                        # floor prediction. Keep the latest capture on replay.
-                        payload_replaced = True
-                    else:
-                        raise PT1PersistentStoreCorrupt(
-                            "PT-1 payload conflict for identical cache key: "
-                            f"{artifact}: {key_hash}"
-                        )
+                    raise PT1PersistentStoreCorrupt(
+                        "PT-1 payload conflict for identical cache key: "
+                        f"{artifact}: {key_hash}"
+                    )
                 existing_notices_json = entry["repair_notices_json"]
                 effective_notices_json = monotonic_repair_notices_json(
                     existing_notices_json,
@@ -7324,96 +7295,18 @@ def _identity_gate_curve(curve: Mapping[str, Any]) -> dict[str, Any]:
 
     Those keys stay on the live curve of the hour that retried. Identity
     compares use this view, so a later hit cannot publish that hour's timeout.
-    Qualified Kress-floor refusals also keep their live diagnostic outside the
-    identity. Memo values preserve that refusal payload separately.
     """
 
-    identity = {
+    return {
         key: value
         for key, value in curve.items()
         if key not in GATE_CURVE_ENVIRONMENT_KEYS
     }
-    refusal = identity.get("gate_provider_refusal")
-    if (
-        isinstance(refusal, Mapping)
-        and refusal.get("qualification")
-        == "out_of_domain_kress91_floor_prediction"
-    ):
-        identity["gate_provider_refusal"] = {
-            key: value
-            for key, value in refusal.items()
-            if key not in {"outcome", "provider_diagnostic"}
-        }
-    return identity
 
 
 def _gate_curve_memo_value(curve: Mapping[str, Any]) -> dict[str, Any]:
-    """Memo view keeps a qualified floor refusal's complete live diagnostic."""
-    value = _identity_gate_curve(curve)
-    refusal = curve.get("gate_provider_refusal")
-    if (
-        isinstance(refusal, Mapping)
-        and refusal.get("qualification")
-        == "out_of_domain_kress91_floor_prediction"
-    ):
-        value["gate_provider_refusal"] = copy.deepcopy(dict(refusal))
-    return value
-
-
-def _gate_curve_payloads_differ_only_in_auxiliary_refusal_diagnostics(
-    previous: Mapping[str, Any],
-    incoming: Mapping[str, Any],
-) -> bool:
-    """Allow recapture to replace diagnostics for the same qualified floor."""
-    previous_curve = previous.get("curve")
-    incoming_curve = incoming.get("curve")
-    if not isinstance(previous_curve, Mapping) or not isinstance(
-        incoming_curve, Mapping
-    ):
-        return False
-    from simulator.evaporation import _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
-
-    if (
-        previous_curve.get("source")
-        != _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
-        or incoming_curve.get("source")
-        != _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
-    ):
-        return False
-    previous_refusal = previous_curve.get("gate_provider_refusal")
-    incoming_refusal = incoming_curve.get("gate_provider_refusal")
-    if not (
-        isinstance(previous_refusal, Mapping)
-        and isinstance(incoming_refusal, Mapping)
-        and previous_refusal.get("qualification")
-        == "out_of_domain_kress91_floor_prediction"
-        and incoming_refusal.get("qualification")
-        == "out_of_domain_kress91_floor_prediction"
-    ):
-        return False
-
-    def identity_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
-        result = copy.deepcopy(dict(payload))
-        curve = result.get("curve")
-        assert isinstance(curve, Mapping)
-        identity_refusal = _identity_gate_curve(curve).get(
-            "gate_provider_refusal"
-        )
-        normalized_curve = dict(curve)
-        if identity_refusal is None:
-            normalized_curve.pop("gate_provider_refusal", None)
-        else:
-            normalized_curve["gate_provider_refusal"] = identity_refusal
-        result["curve"] = normalized_curve
-        return result
-
-    previous_bytes = canonical_json_bytes(previous)
-    incoming_bytes = canonical_json_bytes(incoming)
-    return (
-        previous_bytes != incoming_bytes
-        and canonical_json_bytes(identity_payload(previous))
-        == canonical_json_bytes(identity_payload(incoming))
-    )
+    """Memo curve matches the persisted curve; diagnostics live on the record."""
+    return _identity_gate_curve(curve)
 
 
 def gate_curve_memo_record(
@@ -7423,6 +7316,7 @@ def gate_curve_memo_record(
     disposition: str,
     *,
     provider_outcome: GateCurveProviderOutcome | str | None = None,
+    provider_diagnostic: Mapping[str, Any] | None = None,
     law_disclosures: Any = _LAW_DISCLOSURES_OMITTED,
 ) -> dict[str, Any]:
     """Build the runtime record shared by the producer and core reader.
@@ -7440,6 +7334,8 @@ def gate_curve_memo_record(
     }
     if provider_outcome is not None:
         record["provider_outcome"] = GateCurveProviderOutcome(provider_outcome)
+    if isinstance(provider_diagnostic, Mapping):
+        record["provider_diagnostic"] = copy.deepcopy(dict(provider_diagnostic))
     if law_disclosures is not _LAW_DISCLOSURES_OMITTED:
         copied_disclosures = _copy_stored_law_disclosures(law_disclosures)
         if copied_disclosures is not None:

@@ -149,21 +149,15 @@ def _continuation_evidence(
 ) -> dict[str, Any] | None:
     if not getattr(result, "out_of_range", False):
         return None
-    notices = getattr(result, "extrapolation_notice", None)
-    if isinstance(notices, Mapping):
-        notice = notices
-    elif isinstance(notices, (list, tuple)):
-        notice = next(
-            (
-                item
-                for item in notices
-                if isinstance(item, Mapping)
-                and item.get("continuation") == "reciprocal_T_tangent"
-            ),
-            None,
-        )
-    else:
-        notice = None
+    notices = _extrapolation_notice_mappings(result)
+    notice = next(
+        (
+            item
+            for item in notices
+            if item.get("continuation") == "reciprocal_T_tangent"
+        ),
+        None,
+    )
     if not isinstance(notice, Mapping) or notice.get("continuation") != "reciprocal_T_tangent":
         return None
 
@@ -289,6 +283,22 @@ def _continuation_evidence(
     }
 
 
+def _extrapolation_notice_mappings(result: Any) -> list[Mapping[str, Any]]:
+    notices: list[Mapping[str, Any]] = []
+    for field in ("extrapolation_notice", "extrapolation_notices"):
+        value = getattr(result, field, None)
+        if isinstance(value, Mapping):
+            candidates = (value,)
+        elif isinstance(value, (list, tuple)):
+            candidates = tuple(item for item in value if isinstance(item, Mapping))
+        else:
+            candidates = ()
+        for item in candidates:
+            if not any(item == previous for previous in notices):
+                notices.append(item)
+    return notices
+
+
 def _evaluation_or_exception(
     evaluator: Any,
     temperature_K: float,
@@ -315,7 +325,13 @@ def _evaluation_or_exception(
             "args": _canonical(exc.args),
         }
     if notice_sink is not None:
-        notice_sink.append(_canonical(getattr(result, "extrapolation_notice", None)))
+        notices = _extrapolation_notice_mappings(result)
+        notice_value = (
+            notices[0]
+            if len(notices) == 1
+            else notices or None
+        )
+        notice_sink.append(_canonical(notice_value))
     if continuation_sink is not None:
         continuation_sink.append(
             _continuation_evidence(evaluator, temperature_K, pO2_bar, result)

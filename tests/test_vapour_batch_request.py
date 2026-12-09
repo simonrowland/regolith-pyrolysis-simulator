@@ -1363,12 +1363,35 @@ def test_typed_shadow_keeps_oxygen_receipt_as_primary_notice(monkeypatch) -> Non
     )
 
     notices = result["extrapolation_notices"]
-    assert result["extrapolation_notice"] == notices
-    assert result["extrapolation_notice"][0]["reason"] == (
-        "pO2_outside_evaluator_band"
-    )
+    assert result["extrapolation_notice"] == notices[0]
     assert notices[0]["reason"] == "pO2_outside_evaluator_band"
     assert notices[1]["marker"] == "temperature-continuation"
+
+
+def test_request_primary_uses_explicit_floor_notice_over_plural_source() -> None:
+    plural_notice = {"reason": "plural oxygen receipt"}
+    floor_notice = {"reason": "explicit oxygen floor inversion"}
+    state = VapourResolveState(
+        temperature_K=1500.0,
+        source_reaction_activity_provenance={
+            "K": {
+                "extrapolation_notice": [plural_notice],
+                "floor_inversion_notice": floor_notice,
+            },
+        },
+    )
+    result = refusal_closure(
+        requested=frozenset({"K"}),
+        rules=(_selector_rule("K"),),
+        ledger_snapshot={"process.cleaned_melt": {"P": 1.0}},
+        state=state,
+        catalog_species=_selector_catalog_species("K"),
+    )
+
+    extra = result.answers["K"].extra
+    assert extra["extrapolation_notice"] == floor_notice
+    assert floor_notice in extra["extrapolation_notices"]
+    assert plural_notice in extra["extrapolation_notices"]
 
 
 def test_out_of_domain_k_at_1650c_is_flux_eligible_but_non_authoritative() -> None:

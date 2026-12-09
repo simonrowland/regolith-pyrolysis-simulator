@@ -546,27 +546,32 @@ def public_carrier_notices(carrier: Any) -> dict[str, tuple[dict[str, Any], ...]
 
 def explicit_singular_notice(
     carrier: Any,
-    key: str,
+    key: str | Sequence[str],
 ) -> dict[str, Any] | None:
-    """Read a primary notice only when its source field is one mapping.
+    """Select the first explicitly singular mapping notice from a carrier.
 
     ``public_carrier_notices`` intentionally folds plural and list-valued
     notices into collections. Primary selection must use this narrower view so
     a plural carrier cannot become a scalar primary by iteration order.
     """
-    if not key.endswith("_notice") or key.endswith("_notices"):
+    keys = (key,) if isinstance(key, str) else tuple(key)
+    if any(
+        not item.endswith("_notice") or item.endswith("_notices")
+        for item in keys
+    ):
         return None
     if isinstance(carrier, Mapping):
         mappings = (carrier, carrier.get("extra"))
     else:
         attributes = getattr(carrier, "__dict__", None)
         mappings = (attributes,) if isinstance(attributes, Mapping) else ()
-    for mapping in mappings:
-        if not isinstance(mapping, Mapping):
-            continue
-        value = mapping.get(key)
-        if isinstance(value, Mapping):
-            return dict(value)
+    for notice_key in keys:
+        for mapping in mappings:
+            if not isinstance(mapping, Mapping):
+                continue
+            value = mapping.get(notice_key)
+            if isinstance(value, Mapping):
+                return dict(value)
     return None
 
 

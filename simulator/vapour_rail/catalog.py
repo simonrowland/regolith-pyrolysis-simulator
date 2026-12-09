@@ -1275,7 +1275,7 @@ class CompiledPressureEvaluator:
         )
         o2_notice = explicit_singular_notice(
             receipt,
-            "extrapolation_notice",
+            ("extrapolation_notice", "floor_inversion_notice"),
         )
         floor_notice = None
         if not o2_notice and not temperature_notice:
@@ -1513,7 +1513,7 @@ class CompiledPressureEvaluator:
             )
             source_primary = explicit_singular_notice(
                 receipt,
-                "extrapolation_notice",
+                ("extrapolation_notice", "floor_inversion_notice"),
             )
         primary_notice = source_primary or temperature_notice or None
         if primary_notice is None and has_oxygen_evaluation:
@@ -1543,7 +1543,7 @@ class CompiledPressureEvaluator:
                 if isinstance(distinct, Mapping)
                 else list(distinct or ())
             )
-            payload["extrapolation_notice"] = items
+            payload["extrapolation_notice"] = dict(primary_notice)
             payload["extrapolation_notices"] = items
         elif distinct is not None:
             items = (

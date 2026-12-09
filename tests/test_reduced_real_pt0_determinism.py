@@ -4433,10 +4433,11 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
 
     replay = PT0DeterminismStore("replay", db_path=db_path)
     replay_sim = configure_sim(replay)
-    retained_curve = (
-        replay_sim._establish_melt_redox_gate_authority_for_current_hour()
-    )
+    first_domain = replay_sim.liquid_feo_domain_at(1800.0 + 273.15)
+    assert first_domain.liquidus_T_C == 1300.0
+    retained_curve = replay_sim._liquid_feo_resolved_curve
     retained_identity = replay_sim._freeze_gate_current_magemin_domain_identity
+    assert replay.hits == 1
     assert retained_identity.silica_verdict == "in_band"
     assert replay_sim._liquid_feo_resolved_curve == retained_curve
     assert replay_sim._liquid_feo_resolved_curve_domain_identity.matches(
@@ -4494,7 +4495,21 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
     # is specifically about the gate provider: fail-loud must not live-fill
     # a changed liquid-fraction identity.
     assert ChemistryIntent.GATE_LIQUID_FRACTION not in provider_calls
+    provider_calls.clear()
     replay.cached_real_miss_policy = "live-fill"
+    from simulator.core import (
+        _LIQUID_FEO_GATE_NOT_ESTABLISHED,
+        _RESOLVE_MELT_REDOX_GATE_AUTHORITY,
+    )
+
+    replay_sim._liquid_feo_resolved_curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
+    replay_sim._liquid_feo_resolved_curve_hour = None
+    replay_sim._liquid_feo_resolved_curve_domain_identity = None
+    replay_sim._melt_redox_gate_authority_this_tick = (
+        _RESOLVE_MELT_REDOX_GATE_AUTHORITY
+    )
+    replay_sim._melt_redox_gate_authority_tick_hour = None
+    replay_sim._melt_redox_gate_authority_tick_verdict_identity = None
     replacement_domain = replay_sim.liquid_feo_domain_at(1800.0 + 273.15)
     assert ChemistryIntent.GATE_LIQUID_FRACTION in provider_calls
     assert replacement_domain.liquidus_unknown is False
@@ -4555,7 +4570,6 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
     refused_identity = replay_sim._freeze_gate_current_magemin_domain_identity
     assert refused_identity.projection_threshold_verdict == "refused"
     provider_calls.clear()
-    from simulator.core import _LIQUID_FEO_GATE_NOT_ESTABLISHED
 
     replay_sim._liquid_feo_resolved_curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
     replay_sim._liquid_feo_resolved_curve_hour = int(replay_sim.melt.hour)
@@ -8544,85 +8558,64 @@ def test_pt1_domain_gate_prediction_replays_with_qualification(
 
 
 @pytest.mark.parametrize("persistent", (False, True))
-def test_qualified_floor_recapture_replaces_auxiliary_diagnostics(
+def test_qualified_floor_keeps_provider_diagnostics_out_of_curve_identity(
     tmp_path: Path,
     persistent: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from simulator.evaporation import EvaporationMixin
-
-    def payload(detail: str) -> dict[str, Any]:
-        curve = EvaporationMixin._kress91_floor_curve()
-        curve["gate_provider_refusal"] = {
-            "reason": "silicate_window",
-            "authority": "extrapolated",
-            "qualification": "out_of_domain_kress91_floor_prediction",
-            "certified_band": {
-                "sio2_wt_pct": [30.0, 80.0],
-                "min_T_C": 1200.0,
-                "max_T_C": 1630.0,
-            },
-            "outcome": (
-                "stable_refusal" if detail == "first capture" else "failed"
-            ),
-            "provider_diagnostic": {"detail": detail},
-        }
-        return {"curve": rrd._curve_payload(curve)}
-
+    _select_synthetic_gate_curve_binding(tmp_path, monkeypatch)
     db_path = tmp_path / "qualified-floor-diagnostics.sqlite" if persistent else None
     store = PT0DeterminismStore("capture", db_path=db_path)
-    key = _freeze_gate_key()
-    first_payload = payload("first capture")
-    second_payload = payload("second capture")
-    assert rrd._gate_curve_payloads_differ_only_in_auxiliary_refusal_diagnostics(
-        first_payload,
-        second_payload,
+    sim = _build_pt0_sim(store)
+    monkeypatch.setattr(
+        sim,
+        "_dispatch_only",
+        lambda intent, **_kwargs: IntentResult(
+            intent=intent,
+            status="out_of_domain",
+            transition=None,
+            diagnostic={"backend_status_reason": "silicate_window"},
+        ),
     )
-    changed_identity = copy.deepcopy(second_payload)
-    changed_identity["curve"]["path"][0]["liquid_fraction"] = 0
-    assert not rrd._gate_curve_payloads_differ_only_in_auxiliary_refusal_diagnostics(
-        first_payload,
-        changed_identity,
-    )
-    expected_persisted = {
-        "curve": rrd._identity_gate_curve(second_payload["curve"]),
+    curve = sim._melt_redox_liquidus_gate_curve()
+    refusal = curve["gate_provider_refusal"]
+    memo_record = sim._freeze_gate_curve_record()
+    assert memo_record["curve"] == curve
+    assert memo_record["provider_outcome"] is rrd.GateCurveProviderOutcome.STABLE_REFUSAL
+    assert memo_record["provider_diagnostic"] == {
+        "backend_status_reason": "silicate_window",
     }
-    store._store(
-        "freeze_gate_curve", key, first_payload, law_disclosures=[]
-    )
-    store._store(
-        "freeze_gate_curve", key, second_payload, law_disclosures=[]
-    )
+    assert "outcome" not in refusal
+    assert "provider_diagnostic" not in refusal
 
-    stored = (
-        store._entries[_key_hash(key)]["payload"]["curve"][
-            "gate_provider_refusal"
-        ]
+    key = _freeze_gate_key()
+    store._store(
+        "freeze_gate_curve",
+        key,
+        {"curve": rrd._curve_payload(curve)},
+        law_disclosures=[],
     )
-    assert stored["outcome"] == "failed"
-    assert stored["provider_diagnostic"] == {"detail": "second capture"}
     if persistent:
-        key_bytes = canonical_json_bytes(key)
-        persisted = store.persistent_store.get(
-            artifact="freeze_gate_curve",
-            key=key,
-            key_bytes=key_bytes,
-            key_hash=rrd._sha256(key_bytes),
-        )
-        assert persisted is not None
-        assert "outcome" not in persisted["payload"]["curve"][
-            "gate_provider_refusal"
-        ]
-        assert "provider_diagnostic" not in persisted["payload"]["curve"][
-            "gate_provider_refusal"
-        ]
         with sqlite3.connect(db_path) as conn:
             persisted_bytes = conn.execute(
                 f"SELECT payload_bytes FROM {PT1_EQUILIBRIUM_TABLE} "
                 "WHERE key_hash = ?",
                 (_key_hash(key),),
             ).fetchone()[0]
-        assert bytes(persisted_bytes) == canonical_json_bytes(
-            expected_persisted
+        # Green PT-1 bytes for the qualified silicate_window floor refusal.
+        # Per-attempt outcome and provider diagnostics belong on the memo
+        # record, not inside the persisted curve identity.
+        assert bytes(persisted_bytes) == (
+            b'{"curve":{"gate_provider_refusal":{"authority":"extrapolated",'
+            b'"certified_band":{"max_T_C":1630.0,"min_T_C":1200.0,'
+            b'"sio2_wt_pct":[30.0,80.0],"source":"REF-001 Kress91 '
+            b'1200-1630 C calibration band"},"provider":"magemin",'
+            b'"qualification":"out_of_domain_kress91_floor_prediction",'
+            b'"reason":"silicate_window","status":"out_of_domain",'
+            b'"warnings":[]},"liquidus_T_C":1200.000001,"path":[{'
+            b'"liquid_fraction":0.0,"temperature_C":1200.0},{'
+            b'"liquid_fraction":1.0,"temperature_C":1200.000001}],'
+            b'"solidus_T_C":1200.0,"source":"kress91_liquid_calibration_floor"}}'
         )
 
 

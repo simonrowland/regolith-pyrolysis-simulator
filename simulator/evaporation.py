@@ -3790,6 +3790,7 @@ class EvaporationMixin:
         self._reduced_real_uncacheable_reasons = []
         self._last_reduced_real_replay_notices = None
         self._freeze_gate_provider_outcome = None
+        self._freeze_gate_provider_diagnostic = None
         pressure_bar = float(self.melt.p_total_mbar) / 1000.0
         fO2_log = self._freeze_gate_liquidus_fO2_log(
             float(self._current_melt_redox_fO2_log())
@@ -3954,6 +3955,7 @@ class EvaporationMixin:
                         cached_notices,
                         'memo-hit',
                         provider_outcome=cache.get('provider_outcome'),
+                        provider_diagnostic=cache.get('provider_diagnostic'),
                     )
                     hit["law_disclosures"] = published
                     if store is not None and getattr(store, 'capture_enabled', False):
@@ -4029,6 +4031,9 @@ class EvaporationMixin:
                             shared_notices,
                             'memo-hit',
                             provider_outcome=process_cached.get('provider_outcome'),
+                            provider_diagnostic=process_cached.get(
+                                'provider_diagnostic'
+                            ),
                         )
                         record["law_disclosures"] = published
                         self._freeze_gate_liquid_fraction_cache = {
@@ -4099,6 +4104,9 @@ class EvaporationMixin:
                         curve, (self._freeze_gate_last_good_curve or {}).get('origin'),
                         repair_notices, 'live',
                         provider_outcome=self._freeze_gate_provider_outcome,
+                        provider_diagnostic=getattr(
+                            self, '_freeze_gate_provider_diagnostic', None
+                        ),
                     )
                     # The per-hour hold record preserves this hour's retry
                     # diagnostic. Cross-hour curve memos still keep only the
@@ -4212,6 +4220,9 @@ class EvaporationMixin:
                     repair_notices,
                     evidence=evidence,
                     provider_outcome=self._freeze_gate_provider_outcome,
+                    provider_diagnostic=getattr(
+                        self, '_freeze_gate_provider_diagnostic', None
+                    ),
                     **redox_state_kwargs,
                 )
                 origin = record['origin']
@@ -5117,10 +5128,10 @@ class EvaporationMixin:
                     _SIO2_MIN_WT_PCT, _SIO2_MAX_WT_PCT,
                 )
 
+                self._freeze_gate_provider_diagnostic = diagnostic
                 curve['gate_provider_refusal'] = {
                     'provider': self._liquid_fraction_provider,
                     'status': status,
-                    'outcome': status_outcome.value,
                     'reason': (
                         projected_notice['reason']
                         if (
@@ -5134,7 +5145,6 @@ class EvaporationMixin:
                     ),
                     'qualification': 'out_of_domain_kress91_floor_prediction',
                     'authority': 'extrapolated',
-                    'provider_diagnostic': diagnostic,
                     'certified_band': {
                         'sio2_wt_pct': [_SIO2_MIN_WT_PCT, _SIO2_MAX_WT_PCT],
                         'min_T_C': float(KRESS91_LIQUID_CALIBRATION_MIN_T_C),

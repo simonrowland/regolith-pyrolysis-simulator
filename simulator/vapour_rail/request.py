@@ -1523,13 +1523,11 @@ def refusal_closure(
 
                 source_notice = explicit_singular_notice(
                     provenance,
-                    "extrapolation_notice",
-                )
-                if source_notice is None:
-                    source_notice = explicit_singular_notice(
-                        provenance,
+                    (
+                        "extrapolation_notice",
                         "floor_inversion_notice",
                     )
+                )
                 evaluation_notice = explicit_singular_notice(
                     evaluation,
                     "extrapolation_notice",
@@ -1547,11 +1545,10 @@ def refusal_closure(
                 if (
                     explicit_singular_notice(
                         provenance,
-                        "extrapolation_notice",
-                    ) is None
-                    and explicit_singular_notice(
-                        provenance,
-                        "floor_inversion_notice",
+                        (
+                            "extrapolation_notice",
+                            "floor_inversion_notice",
+                        ),
                     ) is None
                     and evaluation_notice is None
                 ):
