@@ -329,3 +329,39 @@ def test_signature_allowlist_ratchet_only_shrinks():
         assert len(previous) == SIGNATURE_ALLOWLIST_PARTIAL_CENSUS_BASELINE
         assert previous <= allowlist
         assert len(allowlist) == SIGNATURE_ALLOWLIST_BASELINE
+
+
+@pytest.mark.skipif(_CENSUS_MODE, reason="census mode suppresses guard rejections")
+@pytest.mark.parametrize("live_suffix", ["@serial", ""])
+def test_loadgroup_suffixed_row_matches_with_and_without_the_suffix(
+    monkeypatch: pytest.MonkeyPatch,
+    live_suffix: str,
+):
+    """xdist adds "@<group>" only under --dist loadgroup; -n 0 drops it."""
+
+    import tests._monkeypatch_signature_guard as guard
+
+    base_nodeid = "tests/test_example.py::test_grouped[case]"
+    rows = guard._parse_allowlist(
+        f"{base_nodeid}@serial::simulator.engine_cache.engine_cache_key\n"
+    )
+    assert rows == frozenset(
+        {("simulator.engine_cache.engine_cache_key", base_nodeid)}
+    )
+    previous_allowlist = guard._ALLOWLIST
+    previous_live = guard._LIVE_ALLOWLISTED_VIOLATIONS
+    previous_nodeid = guard._CURRENT_NODEID
+    guard._ALLOWLIST = rows
+    guard._LIVE_ALLOWLISTED_VIOLATIONS = set()
+    try:
+        guard.install_signature_guard(monkeypatch, base_nodeid + live_suffix)
+        monkeypatch.setattr(
+            engine_cache,
+            "engine_cache_key",
+            lambda engine_id, chem_version: b"narrowed",
+        )
+        assert_allowlist_rows_were_violated(base_nodeid + live_suffix)
+    finally:
+        guard._ALLOWLIST = previous_allowlist
+        guard._LIVE_ALLOWLISTED_VIOLATIONS = previous_live
+        guard._CURRENT_NODEID = previous_nodeid

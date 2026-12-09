@@ -10,6 +10,8 @@ import subprocess
 from types import ModuleType
 from typing import Any
 
+from tests._plugins.loadgroup_order import strip_loadgroup_suffix
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ALLOWLIST_PATH = Path(__file__).with_name("_signature_double_allowlist.txt")
@@ -37,9 +39,15 @@ def assert_allowlist_rows_were_violated(nodeid: str) -> None:
 
     if os.environ.get(SIGNATURE_CENSUS_ENV):
         return
+    canonical = strip_loadgroup_suffix(nodeid)
     stale = {
-        entry for entry in _ALLOWLIST if entry[1] == nodeid
-    } - _LIVE_ALLOWLISTED_VIOLATIONS
+        (target, strip_loadgroup_suffix(test))
+        for target, test in _ALLOWLIST
+        if strip_loadgroup_suffix(test) == canonical
+    } - {
+        (target, strip_loadgroup_suffix(test))
+        for target, test in _LIVE_ALLOWLISTED_VIOLATIONS
+    }
     if stale:
         rows = ", ".join(f"{target} in {test}" for target, test in sorted(stale))
         raise AssertionError(f"stale monkeypatch signature allowlist rows: {rows}")
@@ -311,7 +319,9 @@ def install_signature_guard(monkeypatch: Any, nodeid: str) -> None:
 
         monkeypatch_class.setattr = checked_setattr
 
-    _CURRENT_NODEID = nodeid
+    # xdist appends "@<group>" to the nodeid only under --dist loadgroup, so
+    # key on the canonical nodeid; otherwise -n 0 misses every grouped row.
+    _CURRENT_NODEID = strip_loadgroup_suffix(nodeid)
 
 
 def _check_replacement(
@@ -575,6 +585,7 @@ def _parse_allowlist(contents: str) -> frozenset[tuple[str, str]]:
             raise AssertionError(
                 f"signature double allowlist line {line_number} must contain nodeid::target"
             )
+        nodeid = strip_loadgroup_suffix(nodeid)
         entry = (target, nodeid)
         if not target or not nodeid:
             raise AssertionError(
