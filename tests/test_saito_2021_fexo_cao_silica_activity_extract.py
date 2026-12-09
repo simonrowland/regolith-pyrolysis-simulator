@@ -106,12 +106,28 @@ def test_nonstoichiometric_fexo_context_and_deferred_figures(tmp_path: Path) -> 
         )
         assert request.readiness.status.value == "ready"
         engine_composition = request.payload["composition_mol"]
+        # OpenIMCC folds ferric iron as n(FeOt) = n(FeO) + 2*n(Fe2O3).
+        # Migration already stores that parent: printed wt% FeO1.5 is renamed
+        # to Fe2O3 (mass is invariant) and moles use M(Fe2O3) = 2*M(FeO1.5),
+        # so the request must keep those Fe2O3 moles and not rename them back
+        # to FeO1.5. FeO1.5 is not an OpenIMCC parent and is not in the fold.
+        migrated_amounts = {
+            name: amount
+            for name, amount in composition.components
+            if amount > 0
+        }
+        migrated_total = sum(migrated_amounts.values(), Decimal("0"))
         expected_engine_components = {"FeO", "SiO2"}
         if Decimal(str(printed_composition["FeO1.5"])) > 0:
-            expected_engine_components.add("FeO1.5")
+            expected_engine_components.add("Fe2O3")
         if Decimal(str(printed_composition["CaO"])) > 0:
             expected_engine_components.add("CaO")
         assert expected_engine_components <= set(engine_composition)
+        assert "FeO1.5" not in engine_composition
+        for name, amount in migrated_amounts.items():
+            assert engine_composition[name] == pytest.approx(
+                float(amount / migrated_total)
+            )
     assert liquid_compositions == 42
 
     by_table_record = {
