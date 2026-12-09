@@ -4765,6 +4765,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                         "extrapolation_notice",
                         notice,
                     )
+                    provenance["extrapolation_notice"] = dict(notice)
 
         # YAML authority/bracket labels (pressure-neutral; Bug B pattern).
         species_authority: dict[str, dict[str, Any]] = {}

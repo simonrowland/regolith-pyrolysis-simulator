@@ -500,8 +500,17 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
             assert temperature_notice["authority_level"] == "extrapolated"
             assert temperature_notice["temperature_K"] == 2473.15
             assert temperature_notice["valid_range_K"] == [1400.0, 2273.15]
-            if row["pO2_bar"] > 100.0:
-                assert "pO2_outside_evaluator_band" in notice_reasons
+            sio_pO2_bar = float(
+                metadata["vapor_pressure_numerator_provenance"]["SiO"][
+                    "pO2_bar"
+                ]
+            )
+            if sio_pO2_bar < 1.0e-30 or sio_pO2_bar > 100.0:
+                assert any(
+                    notice.get("reason") == "pO2_outside_evaluator_band"
+                    and notice.get("pO2_bar_used") == sio_pO2_bar
+                    for notice in sio_notices
+                )
         wall = row["vapour_batch_summary"]["metadata"]["wall_deposit_sticking_authority"]
         assert wall["authoritative_for_coating"] is False
         assert wall["wall_saturation_pressure_extrapolations_by_species"]["Mg"]

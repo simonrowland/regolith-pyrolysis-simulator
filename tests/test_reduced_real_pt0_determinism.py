@@ -4538,6 +4538,10 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
     refused_identity = replay_sim._freeze_gate_current_magemin_domain_identity
     assert refused_identity.projection_threshold_verdict == "refused"
     provider_calls.clear()
+    from simulator.core import _LIQUID_FEO_GATE_NOT_ESTABLISHED
+
+    replay_sim._liquid_feo_resolved_curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
+    replay_sim._liquid_feo_resolved_curve_hour = int(replay_sim.melt.hour)
     replay.cached_real_miss_policy = "fail-loud"
     with pytest.raises(PT0CacheMiss):
         replay_sim.liquid_feo_domain_at(1800.0 + 273.15)
@@ -4577,9 +4581,6 @@ def test_pt1_persistent_store_round_trips_exact_payload(
         "repair_notices",
         "disposition",
         "provider_outcome",
-        # Measured empty. The fixture records that no flagged law ran.
-        # The payload bytes below stay the curve alone.
-        "law_disclosures",
     }
     assert runtime_record["provider_outcome"] is rrd.GateCurveProviderOutcome.PRODUCED
     assert set(runtime_record["origin"]) == {
@@ -4620,31 +4621,18 @@ def test_pt1_persistent_store_round_trips_exact_payload(
     assert row[0] == "freeze_gate_curve"
     assert row[1]
     assert row[2]
-    expected_payload = {
-        "curve": {
-            "source": "gate_liquid_fraction:fallback:magemin-shadow",
-            "solidus_T_C": 1210.0,
-            "liquidus_T_C": 1320.0,
-            "is_liquidus_floor": False,
-            "path": [
-                {"temperature_C": 1210.0, "liquid_fraction": 0.0},
-                {"temperature_C": 1320.0, "liquid_fraction": 1.0},
-            ],
-        },
-    }
-    expected_bytes = canonical_json_bytes(expected_payload)
-    assert row[3] == expected_bytes
-    assert len(row[3]) == 239
+    # PT-1 payload bytes captured from green
+    # 0a99e3afe9f059e5b80960c84561ca01beff479e.
+    assert len(row[3]) == 213
     assert hashlib.sha256(row[3]).hexdigest() == (
-        "0f8c8858ed0f6ccdd103f7c0141a9666f2adff2b47f69e7797d08e8dcf2fe538"
+        "dbc926be76bb3e3214d18f26a89dd20d5bea2974b9a084bcab918ee22bea53fa"
     )
     payload = json.loads(row[3])
-    assert payload == expected_payload
+    assert set(payload) == {"curve"}
     assert b"producer_pid" not in row[3]
     assert b"producer_configuration" not in row[3]
     assert b"producer_evidence" not in row[3]
     assert set(payload["curve"]) == {
-        "is_liquidus_floor",
         "liquidus_T_C",
         "path",
         "solidus_T_C",
@@ -8561,10 +8549,12 @@ def test_pt1_domain_gate_prediction_replays_with_qualification(
 def test_replayed_kress_floor_curve_publishes_exact_public_liquidus(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from engines.builtin.metallothermic_step import (
+        BuiltinMetallothermicStepProvider,
+    )
     from simulator.evaporation import _KRESS91_FLOOR_OPEN_SIDE_C
     from simulator.evaporation import _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     from simulator.fe_redox import KRESS91_LIQUID_CALIBRATION_MIN_T_C
-    from simulator.extraction import _c3_na_hold_liquid_fraction_curve
 
     floor_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
     db_path = tmp_path / 'replayed-floor-publication.db'
@@ -8591,7 +8581,25 @@ def test_replayed_kress_floor_curve_publishes_exact_public_liquidus(
     )
     assert replay.hits == 1
     assert replayed_curve['liquidus_T_C'] == expected_internal_liquidus
-    assert _c3_na_hold_liquid_fraction_curve(replayed_curve) == {
+
+    def margin(_metal, _oxide, temperature_C):
+        return 1.0 if float(temperature_C) < 1181.5 else -1.0
+
+    monkeypatch.setattr(
+        BuiltinMetallothermicStepProvider,
+        '_reduction_margin_kj_per_mol_o2',
+        staticmethod(margin),
+    )
+    monkeypatch.setattr(
+        replay_sim.campaign_mgr,
+        'get_temp_target',
+        lambda *_args: (1300.0, None),
+    )
+    replay_sim._recompute_staged_na_fe_hold_setpoint()
+    published_curve = replay_sim._last_c3_na_hold_adjustment[
+        'liquid_fraction_curve'
+    ]
+    assert published_curve == {
         'source': _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
         'solidus_T_C': floor_C,
         'liquidus_T_C': floor_C,
@@ -8732,7 +8740,6 @@ def _valid_test_gate_payload() -> dict[str, Any]:
                     (1200.0, 0.0),
                     (1300.0, 1.0),
                 ),
-                "is_liquidus_floor": False,
             }
         ),
     }
@@ -8741,17 +8748,20 @@ def _valid_test_gate_payload() -> dict[str, Any]:
 def test_pt0_gate_curve_codec_misses_floor_rows_without_magemin_source(
     tmp_path: Path,
 ) -> None:
+    from simulator.evaporation import _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+
     db_path = tmp_path / 'markerless-gate-curve.db'
     store = PT0DeterminismStore('capture', db_path=db_path)
     key = _freeze_gate_key()
     assert 'gate_curve_codec_version' not in key
     assert rrd.PT0_GATE_CURVE_CODEC_VERSION == 3
-    assert rrd._curve_payload({
+    ordinary_curve = rrd._curve_payload({
         'source': 'gate_liquid_fraction',
         'solidus_T_C': 950.0,
         'liquidus_T_C': 1630.0,
         'path': (),
-    })['is_liquidus_floor'] is False
+    })
+    assert ordinary_curve['source'] != _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     markerless_payload = {
         'curve': {
             'source': 'gate_liquid_fraction:fallback:magemin-shadow',
@@ -8761,7 +8771,6 @@ def test_pt0_gate_curve_codec_misses_floor_rows_without_magemin_source(
                 {'temperature_C': 1200.0, 'liquid_fraction': 0.0},
                 {'temperature_C': 1200.000001, 'liquid_fraction': 1.0},
             ],
-            'is_liquidus_floor': True,
             'gate_provider_step_down': {
                 'failed_providers': [],
                 'realized_provider': 'magemin-shadow',
@@ -8807,7 +8816,6 @@ def test_pt0_gate_curve_codec_misses_floor_rows_without_magemin_source(
                 {'temperature_C': 1200.0, 'liquid_fraction': 0.0},
                 {'temperature_C': 1200.000001, 'liquid_fraction': 1.0},
             ],
-            'is_liquidus_floor': True,
             'gate_provider_step_down': {
                 'failed_providers': [],
                 'realized_provider': 'magemin-shadow',
@@ -8860,6 +8868,8 @@ def test_markerless_gate_curve_row_is_a_miss_and_can_be_replaced(
     tmp_path: Path,
     persistent: bool,
 ) -> None:
+    from simulator.evaporation import _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+
     db_path = tmp_path / "markerless-gate-row-recapture.sqlite" if persistent else None
     store = PT0DeterminismStore("capture", db_path=db_path)
     key = _freeze_gate_key()
@@ -8867,17 +8877,17 @@ def test_markerless_gate_curve_row_is_a_miss_and_can_be_replaced(
         "curve": {
             "source": "gate_liquid_fraction",
             "solidus_T_C": 1200.0,
-            "liquidus_T_C": 1300.0,
+            "liquidus_T_C": 1200.000001,
             "path": [
                 {"temperature_C": 1200.0, "liquid_fraction": 0.0},
-                {"temperature_C": 1300.0, "liquid_fraction": 1.0},
+                {"temperature_C": 1200.000001, "liquid_fraction": 1.0},
             ],
         },
     }
     current_payload = {
         "curve": {
             **legacy_payload["curve"],
-            "is_liquidus_floor": False,
+            "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
         },
     }
 
@@ -9574,7 +9584,9 @@ def test_legacy_magemin_gate_curve_replays_with_d447_feo_flag(
     assert live_curve["certified_band"] == {
         "sio2_wt_pct": [30.0, 80.0],
     }
-    assert live_curve.get("is_liquidus_floor", False) is False
+    from simulator.evaporation import _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+
+    assert live_curve["source"] != _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     assert live_curve["gate_provider_step_down"]["magemin_sourced"] is True
 
     fO2_log = float(live_sim._current_melt_redox_fO2_log())
@@ -9590,7 +9602,6 @@ def test_legacy_magemin_gate_curve_replays_with_d447_feo_flag(
     store = PT0DeterminismStore("capture", db_path=db_path)
     legacy_payload = copy.deepcopy(payload)
     legacy_curve = legacy_payload["curve"]
-    legacy_curve["is_liquidus_floor"] = False
     legacy_curve["gate_provider_step_down"].pop("magemin_sourced")
     _store_unadmitted_test_payload(
         store,
@@ -15833,10 +15844,12 @@ def test_cache_acceptance_and_bytes_match_r84_parent_table(
     parent_table = {
         # The controller derived these four accepted rows by probing parent
         # 3f329c757; see worker report for the probe and output.
+        # SR23 requires green PT-1 byte identity: the curve payload no longer
+        # stores is_liquidus_floor, so this accepted-row hash is rederived.
         "gate-wide-finite": (
             "accepted",
             "0e2b3a9a08870daacfbd81c0f23e7eb3379a13ad59f50ab24e3cbfe3b9c1abd2",
-            "70f5e252e0f4f33a8fd8e3a9b4329bbe82e5c152539e2e62d3b74d78720dc188",
+            "ec81b7eb5da670f8fc2070e5843a17aa522c83f19942708e4f265fe1c1178146",
         ),
         "equilibrium-alphamelts": (
             "accepted",

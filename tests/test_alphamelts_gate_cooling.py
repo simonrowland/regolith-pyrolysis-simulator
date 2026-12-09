@@ -616,16 +616,10 @@ def test_store_payload_omits_environment_retries(
     store._store('freeze_gate_curve', recovered_key, recovered_payload)
     assert len(store.entries) == 1
     stored_curve = next(iter(store.entries.values()))['payload']['curve']
-    # The replay output projection intentionally omits this codec marker.
-    # Supply the non-floor marker required by the full gate-curve decoder.
-    replay_payload = {
-        **stored_curve,
-        'is_liquidus_floor': clean_curve.get('is_liquidus_floor', False),
-    }
-    replayed = _curve_from_payload(replay_payload)
+    replayed = _curve_from_payload(stored_curve)
     assert 'environment_retries' not in replayed
     poisoned = {
-        **replay_payload,
+        **stored_curve,
         'environment_retries': recovered_curve['environment_retries'],
     }
     assert 'environment_retries' not in _curve_from_payload(poisoned)

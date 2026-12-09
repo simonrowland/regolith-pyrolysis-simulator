@@ -45,32 +45,6 @@ from simulator.state import (
 )
 
 
-def _c3_na_hold_liquid_fraction_curve(curve: Mapping[str, Any]) -> dict[str, Any]:
-    from simulator.evaporation import (
-        _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
-    )
-    from simulator.fe_redox import KRESS91_LIQUID_CALIBRATION_MIN_T_C
-
-    if curve.get('source') != _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE:
-        return {
-            'source': curve.get('source'),
-            'solidus_T_C': curve.get('solidus_T_C'),
-            'liquidus_T_C': curve.get('liquidus_T_C'),
-            'path': list(curve.get('path') or ()),
-        }
-
-    floor_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
-    return {
-        'source': curve.get('source'),
-        'solidus_T_C': floor_T_C,
-        'liquidus_T_C': floor_T_C,
-        'path': [
-            (floor_T_C, float(point[1]))
-            for point in curve.get('path') or ()
-        ],
-    }
-
-
 class ExtractionMixin:
     _LEDGER_KG_TOL = 1e-9
     _RUMP_EXPECTATION_TOL_KG = 1e-6
@@ -2566,6 +2540,13 @@ class ExtractionMixin:
                 )
 
         if monotonicity_violation is not None:
+            liquid_fraction_curve = {
+                'source': curve.get('source'),
+                'solidus_T_C': curve.get('solidus_T_C'),
+                'liquidus_T_C': curve.get('liquidus_T_C'),
+                'path': list(curve.get('path') or ()),
+            }
+            self._stamp_kress_floor_diagnostic(liquid_fraction_curve)
             diagnostic = {
                 'status': 'unavailable',
                 'reason': 'lf_curve_non_monotone_window_unresolved',
@@ -2581,9 +2562,7 @@ class ExtractionMixin:
                 ),
                 'monotonicity_validation_window_T_max_C': margin_low_C,
                 'monotonicity_violation': monotonicity_violation,
-                'liquid_fraction_curve': (
-                    _c3_na_hold_liquid_fraction_curve(curve)
-                ),
+                'liquid_fraction_curve': liquid_fraction_curve,
             }
             self._last_c3_na_hold_adjustment = diagnostic
             self.campaign_mgr.last_c3_na_hold_adjustment = diagnostic
@@ -2683,6 +2662,13 @@ class ExtractionMixin:
                 feasible_rows.append(row)
             rows.append(row)
 
+        liquid_fraction_curve = {
+            'source': curve.get('source'),
+            'solidus_T_C': curve.get('solidus_T_C'),
+            'liquidus_T_C': curve.get('liquidus_T_C'),
+            'path': list(curve.get('path') or ()),
+        }
+        self._stamp_kress_floor_diagnostic(liquid_fraction_curve)
         diagnostic = {
             'status': 'empty',
             'reason': 'na_fe_hold_window_empty',
@@ -2702,9 +2688,7 @@ class ExtractionMixin:
             'feasibility_authority': (
                 'BuiltinMetallothermicStepProvider.dispatch'
             ),
-            'liquid_fraction_curve': (
-                _c3_na_hold_liquid_fraction_curve(curve)
-            ),
+            'liquid_fraction_curve': liquid_fraction_curve,
             'objective': 'Fe_produced_kg',
             'candidate_rule': 'solved boundaries plus curve sample knots',
             'rows': rows,

@@ -1420,10 +1420,10 @@ def test_source_activity_floor_discloses_the_executed_compiled_law() -> None:
         provenance = (
             diagnostic.get("vapor_pressure_numerator_provenance") or {}
         ).get(name) or {}
-        # 1e-310 is below the floor on every basis. Parent-oxide basis
-        # publishes a(single)**cations, which is 0.0 when two cations
-        # square it. The notice reports the input; its certified band and the
-        # pressure calculation identify the evaluator floor.
+        # Match green's publisher: the disclosure records the reported source
+        # activity while its certified band identifies the evaluator floor.
+        # Parent-oxide basis publishes a(single)**cations, which is 0.0 when
+        # two cations square a 1e-310 input.
         species_row = oxides.get(name) or {}
         parent_basis = species_row.get("source_activity_basis") == "parent_oxide"
         if parent_basis:
@@ -1434,16 +1434,14 @@ def test_source_activity_floor_discloses_the_executed_compiled_law() -> None:
         else:
             expected_reported = 1.0e-310
         floor = provenance.get("source_activity_floor_notice")
-        if floor != [
-            {
-                "authority_level": "extrapolated",
-                "reason": "source_activity_floored",
-                "certified_band": {
-                    "source_activity": (COMPILED_SOURCE_ACTIVITY_FLOOR, 1.0)
-                },
-                "source_activity_used": expected_reported,
-            }
-        ]:
+        if floor != {
+            "authority_level": "extrapolated",
+            "reason": "source_activity_floored",
+            "certified_band": {
+                "source_activity": (COMPILED_SOURCE_ACTIVITY_FLOOR, 1.0)
+            },
+            "source_activity_used": expected_reported,
+        }:
             mismatches.append(f"{name}: floor notice {floor!r}")
             continue
         published_activity = (diagnostic.get("activities") or {}).get(name)
@@ -1749,16 +1747,14 @@ def test_parent_oxide_underflow_above_the_floor_uses_the_evaluator_floor() -> No
             pO2_reference_bar = float(evaluator.pO2_reference_bar)
         if expected_parent < COMPILED_SOURCE_ACTIVITY_FLOOR:
             floor = provenance.get("source_activity_floor_notice")
-            if floor != [
-                {
-                    "authority_level": "extrapolated",
-                    "reason": "source_activity_floored",
-                    "certified_band": {
-                        "source_activity": (COMPILED_SOURCE_ACTIVITY_FLOOR, 1.0)
-                    },
-                    "source_activity_used": expected_parent,
-                }
-            ]:
+            if floor != {
+                "authority_level": "extrapolated",
+                "reason": "source_activity_floored",
+                "certified_band": {
+                    "source_activity": (COMPILED_SOURCE_ACTIVITY_FLOOR, 1.0)
+                },
+                "source_activity_used": expected_parent,
+            }:
                 mismatches.append(f"{name}: floor notice {floor!r}")
                 continue
             activity_used = COMPILED_SOURCE_ACTIVITY_FLOOR
@@ -4430,6 +4426,51 @@ def test_extrapolation_publication_keeps_primary_and_plural_shape(
     coating_items = coating["extrapolation_notices"]
     assert isinstance(coating[key], dict)
     assert len(coating_items) == count
+
+
+@pytest.mark.parametrize("count", [1, 2])
+@pytest.mark.parametrize(
+    "notice_key",
+    (
+        "diagnostic_admission_notice",
+        "floor_inversion_notice",
+        "source_activity_floor_notice",
+        "arbitrary_carrier_notice",
+    ),
+)
+def test_carrier_notice_publication_keeps_one_and_two_notices(
+    notice_key: str,
+    count: int,
+) -> None:
+    from types import SimpleNamespace
+
+    from simulator.coating_lifespan import _distinct_public_notices
+    from simulator.vapour_rail.instrumentation import (
+        apply_public_carrier_notices,
+        notice_attribute,
+        public_carrier_notices,
+    )
+
+    notices = [
+        {"reason": f"{notice_key}-{index}", "marker": index}
+        for index in range(count)
+    ]
+    plural_key = f"{notice_key}s"
+    carrier = SimpleNamespace(**{plural_key: notices})
+    collected = public_carrier_notices(carrier)
+    assert collected[notice_key] == tuple(notices)
+
+    request_extra: dict = {}
+    apply_public_carrier_notices(request_extra, carrier)
+    assert request_extra[notice_key] == notices
+    assert notice_attribute(request_extra[notice_key]) == (
+        notices[0] if count == 1 else notices
+    )
+
+    coating = _distinct_public_notices(
+        ({"extra": {plural_key: notices}},)
+    )
+    assert coating[notice_key] == notices
 
 
 def test_published_law_disclosures_follow_the_run_registry() -> None:

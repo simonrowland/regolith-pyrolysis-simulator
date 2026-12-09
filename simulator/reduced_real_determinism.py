@@ -7291,14 +7291,27 @@ def _identity_gate_curve(curve: Mapping[str, Any]) -> dict[str, Any]:
 
     Those keys stay on the live curve of the hour that retried. Memo
     records and identity compares use this view, so a later hit cannot
-    publish that hour's timeout. The input curve is not mutated.
+    publish that hour's timeout. Qualified Kress-floor refusals also retain
+    their live diagnostic outside the identity. The input curve is not mutated.
     """
 
-    return {
+    identity = {
         key: value
         for key, value in curve.items()
         if key not in GATE_CURVE_ENVIRONMENT_KEYS
     }
+    refusal = identity.get("gate_provider_refusal")
+    if (
+        isinstance(refusal, Mapping)
+        and refusal.get("qualification")
+        == "out_of_domain_kress91_floor_prediction"
+    ):
+        identity["gate_provider_refusal"] = {
+            key: value
+            for key, value in refusal.items()
+            if key not in {"outcome", "provider_diagnostic"}
+        }
+    return identity
 
 
 def gate_curve_memo_record(
@@ -8619,6 +8632,7 @@ def _emit_repair_notices(
 
 
 def _curve_payload(curve: Mapping[str, Any]) -> dict[str, Any]:
+    curve = _identity_gate_curve(curve)
     payload = {
         "source": str(curve.get("source", "")),
         "solidus_T_C": _json_ready(curve.get("solidus_T_C")),
@@ -8680,6 +8694,31 @@ def _curve_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         "liquidus_T_C": float(liquidus),
         "path": tuple(path),
     }
+    from simulator.evaporation import (
+        _KRESS91_FLOOR_OPEN_SIDE_C,
+        _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+    )
+    from simulator.fe_redox import KRESS91_LIQUID_CALIBRATION_MIN_T_C
+
+    floor_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+    floor_liquidus_T_C = floor_T_C + _KRESS91_FLOOR_OPEN_SIDE_C
+    floor_shape = (
+        curve["solidus_T_C"] == floor_T_C
+        and curve["liquidus_T_C"] == floor_liquidus_T_C
+        and curve["path"] == ((floor_T_C, 0.0), (floor_liquidus_T_C, 1.0))
+    )
+    floor_source = curve["source"] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    if floor_source and not floor_shape:
+        raise TypeError("Kress floor source requires the calibration step shape")
+    if floor_shape and not floor_source:
+        step_down = payload.get("gate_provider_step_down")
+        if (
+            not isinstance(step_down, Mapping)
+            or step_down.get("magemin_sourced") is not True
+        ):
+            raise TypeError(
+                "floor-shaped MAGEMin curve requires a sourced provider record"
+            )
     for notice_key in GATE_CURVE_IDENTITY_NOTICE_KEYS:
         notice = payload.get(notice_key)
         if notice_key in payload:

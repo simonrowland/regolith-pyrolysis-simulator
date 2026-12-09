@@ -1520,31 +1520,28 @@ def refusal_closure(
                     merge_public_notice,
                 )
 
-                source_notice = provenance.get("extrapolation_notice")
-                if source_notice is None:
-                    source_notice = provenance.get("floor_inversion_notice")
-                if isinstance(source_notice, (list, tuple)):
-                    source_notice = next(
-                        (
-                            item
-                            for item in source_notice
-                            if isinstance(item, Mapping)
-                        ),
-                        None,
+                source_notice_value = provenance.get("extrapolation_notice")
+                source_floor_inversion_notice = provenance.get(
+                    "floor_inversion_notice"
+                )
+                source_plural_only_extrapolations = (
+                    not isinstance(source_notice_value, Mapping)
+                    and not isinstance(source_floor_inversion_notice, Mapping)
+                    and (
+                        isinstance(source_notice_value, (list, tuple))
+                        or isinstance(
+                            provenance.get("extrapolation_notices"),
+                            (list, tuple),
+                        )
                     )
+                )
+                source_notice = source_notice_value
+                if source_notice is None:
+                    source_notice = source_floor_inversion_notice
                 if not isinstance(source_notice, Mapping):
                     source_notice = getattr(
                         evaluation, "extrapolation_notice", None
                     )
-                    if isinstance(source_notice, (list, tuple)):
-                        source_notice = next(
-                            (
-                                item
-                                for item in source_notice
-                                if isinstance(item, Mapping)
-                            ),
-                            None,
-                        )
                 if isinstance(source_notice, Mapping):
                     merge_public_notice(
                         evaluation_extra,
@@ -1572,6 +1569,14 @@ def refusal_closure(
                             item,
                         )
                 apply_public_carrier_notices(evaluation_extra, evaluation)
+                if (
+                    source_plural_only_extrapolations
+                    and not isinstance(
+                        getattr(evaluation, "extrapolation_notice", None),
+                        Mapping,
+                    )
+                ):
+                    evaluation_extra.pop("extrapolation_notice", None)
                 if _unit_activity_note is not None:
                     from simulator.silent_zero import merge_notes_into_mapping
 

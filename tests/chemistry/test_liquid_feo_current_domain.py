@@ -194,7 +194,7 @@ def test_liquid_feo_activity_uses_current_domain_on_production_paths(
             'gate_liquid_fraction:fallback:alphamelts-diagnostic'
         )
         assert resolved['liquidus_T_C'] == 1700.0
-        assert resolved.get('is_liquidus_floor') is not True
+        assert resolved['source'] != _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
         assert calls == [ChemistryIntent.GATE_LIQUID_FRACTION]
         temperature_C = 1750.0
     else:

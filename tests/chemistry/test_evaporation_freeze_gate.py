@@ -4960,6 +4960,7 @@ def test_magemin_out_of_domain_bulk_bypasses_freeze_gate_caches(
     expected_reason,
 ):
     from simulator.melt_backend.magemin import MAGEMinBackend
+    from simulator.reduced_real_determinism import PT0CacheMiss
 
     sim = _build_freeze_gate_sim(
         vapor_pressure_data,
@@ -5050,10 +5051,12 @@ def test_magemin_out_of_domain_bulk_bypasses_freeze_gate_caches(
         '_freeze_gate_curve_from_gate_dispatch',
         fail_live_dispatch,
     )
-    with pytest.raises(RuntimeError, match='live gate dispatch reached'):
+    # Strict replay refuses an out-of-domain identity before dispatch. A live
+    # call here would violate the fail-loud replay policy.
+    with pytest.raises(PT0CacheMiss, match='gate identity cannot be replayed'):
         sim._freeze_gate_curve_record()
     assert store.calls == 0
-    assert live_dispatch_calls == [True]
+    assert live_dispatch_calls == []
 
     def fail_live_record(**_kwargs):
         raise RuntimeError('live gate record reached')

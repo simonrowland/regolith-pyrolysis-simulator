@@ -6258,8 +6258,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         ):
             curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
         else:
+            from simulator.reduced_real_determinism import PT0CacheMiss
+
             try:
                 curve = self._resolved_melt_redox_gate_authority(pinned)
+            except PT0CacheMiss:
+                raise
             except Exception:
                 curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
 

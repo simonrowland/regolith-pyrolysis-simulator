@@ -3211,6 +3211,12 @@ class EvaporationMixin:
         floor_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
         diagnostic['solidus_T_C'] = floor_T_C
         diagnostic['liquidus_T_C'] = floor_T_C
+        path = diagnostic.get('path')
+        if isinstance(path, (list, tuple)):
+            diagnostic['path'] = [
+                (floor_T_C, float(point[1]))
+                for point in path
+            ]
         notice = diagnostic.get('composition_projected_notice')
         if not isinstance(notice, Mapping):
             return
