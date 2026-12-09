@@ -2036,7 +2036,12 @@ def test_c3_na_shuttle_bakes_out_reaction_product_after_native_na2o(
     # Independent atom balance: 2 Na + FeO -> Na2O + Fe, then
     # Na2O -> 2 Na(g) + 1/2 O2. Every dosed Na atom must be recoverable.
     na_kg = na_dosed_mol * MOLAR_MASS["Na"] / 1000.0
-    o2_before = ledger.mol_by_account("reservoir.fo2_buffer").get("O2", 0.0)
+    buffer_o2_before = ledger.mol_by_account("reservoir.fo2_buffer").get(
+        "O2", 0.0
+    )
+    overhead_o2_before = ledger.mol_by_account("process.overhead_gas").get(
+        "O2", 0.0
+    )
     captured_before = ledger.mol_by_account("process.condensation_train")["Na"]
     _, transition = sim._credit_evaporation_transition(
         "Na", na_kg, 0.0, sp_data, return_transition=True,
@@ -2047,9 +2052,15 @@ def test_c3_na_shuttle_bakes_out_reaction_product_after_native_na2o(
     assert ledger.mol_by_account("process.condensation_train")["Na"] == pytest.approx(
         captured_before + na_dosed_mol
     )
-    assert ledger.mol_by_account("reservoir.fo2_buffer")["O2"] - o2_before == pytest.approx(
-        na_dosed_mol / 4.0
+    # Na2O has 2 Na atoms and 1 O atom; Na2O -> 2 Na(g) + 1/2 O2
+    # therefore credits 1/4 mol O2 per mol Na. Both products leave the
+    # redox-active melt, so this oxygen belongs in overhead, not its buffer.
+    assert ledger.mol_by_account("reservoir.fo2_buffer").get("O2", 0.0) == (
+        pytest.approx(buffer_o2_before)
     )
+    assert ledger.mol_by_account("process.overhead_gas").get("O2", 0.0) - (
+        overhead_o2_before
+    ) == pytest.approx(na_dosed_mol / 4.0)
     assert ledger.mol_by_account("process.cleaned_melt").get(
         "Na2O", 0.0
     ) == pytest.approx(0.0, abs=1e-10)
