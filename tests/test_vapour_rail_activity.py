@@ -613,11 +613,12 @@ def test_provider_henrian_path_without_engine_evidence():
     assert lower.value == pytest.approx(0.2)
     assert lower.derivation["gamma_property"] == "gamma>1"
 
-    ideal = resolve("RbO0.5", None)
-    assert ideal.verdict is ActivityVerdictKind.STATUS_BEARING_VALUE
-    assert ideal.reason == "declared_ideal_solution_activity"
-    assert ideal.value == pytest.approx(1.0)
-    assert ideal.authority is False
+    # b-1318/b-1400 ruling d-460 (2026-12-09): no usable composition is
+    # uncallable; never infer X=1 when the parent-oxide fraction is absent.
+    uncallable = resolve("RbO0.5", None)
+    assert uncallable.verdict is ActivityVerdictKind.REFUSAL
+    assert uncallable.refusal_code is ActivityRefusalCode.MISSING_EVIDENCE
+    assert uncallable.value is None
 
 
 def test_compound_bearing_refuses_free_oxide_proxy_without_engines():

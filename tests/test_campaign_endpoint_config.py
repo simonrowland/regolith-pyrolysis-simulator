@@ -1402,6 +1402,44 @@ def test_c2a_soft_endpoint_holds_when_any_current_flux_channel_is_unresolved() -
     ) is False
 
 
+@pytest.mark.parametrize(
+    ("reason", "expected"),
+    (("missing_evidence", False), ("missing_channel_contract", True)),
+    ids=("uncallable-activity-vetoes", "structural-contract-is-excluded"),
+)
+def test_c2a_vetoes_uncallable_activity_but_excludes_missing_contract(
+    reason: str,
+    expected: bool,
+) -> None:
+    manager = CampaignManager(_setpoints())
+    record = BatchRecord(
+        snapshots=[
+            HourSnapshot(
+                campaign=CampaignPhase.C2A,
+                evap_flux=_flux(0.5),
+            )
+        ]
+    )
+    vapour_overlay = {
+        "notices": [
+            {
+                "kind": "vapour_batch_unresolved",
+                "species": "K",
+                "hour": 18,
+                "reason": reason,
+            }
+        ]
+    }
+
+    assert manager.check_endpoint(
+        _melt(CampaignPhase.C2A, 18),
+        _flux(total_kg_hr=0.05, K=0.05),
+        CondensationTrain(),
+        record,
+        vapour_overlay=vapour_overlay,
+    ) is expected
+
+
 def test_sc109_c2b_soft_endpoint_refuses_missing_species_zero_rate() -> None:
     """Fail-open input: Fe key absent → rate defaults 0.0 after min_hold."""
     manager = CampaignManager(_setpoints())

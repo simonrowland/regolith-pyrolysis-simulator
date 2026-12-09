@@ -30,9 +30,11 @@ from simulator.backend_names import (
     VAPOUR_ANALYTICAL_VAPOROCK_CALIBRATED,
 )
 from simulator.vapour_rail.activity import (
+    ActivityInputDeclaration,
     ActivityRefusalCode,
     ActivityTier,
     ActivityVerdictKind,
+    CondensedPhaseActivityProvider,
     SourceReactionActivity,
     StandardStateIdentity,
 )
@@ -1393,29 +1395,58 @@ def test_out_of_domain_k_at_1650c_is_flux_eligible_but_non_authoritative() -> No
     assert in_domain.is_flux_active
 
 
-def test_missing_activity_is_refusal_or_declared_henrian_upper_bound() -> None:
-    """Henrian a=1 bound remains non-debiting (HEAD rail); b-122 direction.
-
-    Activity verdict is UPPER_BOUND (gamma<=1 property). Pressure is typed as
-    PressureUpperBound + FluxDiagnosticUpperBound so inventory does not debit.
-    OOD gamma status-bearing (b-121) is covered separately and stays
-    flux-driving on the oodfix seam.
-    """
+def test_missing_activity_is_flagged_value_or_declared_henrian_upper_bound() -> None:
+    """b-1318/b-1400 d-460 ruling: defaults stay flagged; bounds stay typed."""
     payload = _minimal_family("K")
     catalog = compile_vapour_rail_catalog(payload, u0_manifest=_u0_stub("K"))
     ledger = {"process.cleaned_melt": {"K2O": 1.0, "KO0.5": 1.0}}
 
-    refused = catalog.resolve_batch(
+    # The ruling authorizes retargeting the former refusal to a disclosed
+    # default. K's code-declared gamma band is exactly 1500 K.
+    flagged = catalog.resolve_batch(
         ledger,
-        VapourResolveState(temperature_K=1500.0),
+        VapourResolveState(
+            temperature_K=1501.0,
+            source_reaction_fO2_bar=1.0e-8,
+        ),
         flux_activation_context=_pre_rg_activation_context(),
     ).channel("K")
-    assert isinstance(refused.pressure, PressureRefusal)
-    assert refused.source_reaction_activity is not None
-    assert (
-        refused.source_reaction_activity.verdict
-        is ActivityVerdictKind.REFUSAL
+    assert isinstance(flagged.pressure, PressureValue)
+    assert isinstance(flagged.flux, FluxEligible)
+    activity = flagged.source_reaction_activity
+    assert activity is not None
+    assert activity.verdict is ActivityVerdictKind.STATUS_BEARING_VALUE
+    assert activity.reason == ActivityRefusalCode.MISSING_EVIDENCE.value
+    assert activity.refusal_code is ActivityRefusalCode.MISSING_EVIDENCE
+    assert activity.value == pytest.approx(
+        activity.derivation["input_parent_oxide_mole_fraction"]
     )
+    assert activity.authority is False
+    assert activity.domain_status == "out_of_gamma_domain"
+    assert activity.derivation["authority_level"] == "extrapolated"
+    assert activity.derivation["certified_band"] == {
+        "temperature_K": [1500.0, 1500.0],
+        "source": (
+            "simulator/chemistry/melt_activity.py:"
+            "MELT_OXIDE_ACTIVITY_COEFFICIENTS['K2O'].valid_range_K"
+        ),
+    }
+    assert activity.derivation["crossed_band_edges"] == [
+        {
+            "input": "temperature_K",
+            "value": 1501.0,
+            "edge": 1500.0,
+            "side": "above",
+        }
+    ]
+    published = serialize_vapour_answer(flagged)["source_reaction_activity"]
+    assert published["reason"] == "missing_evidence"
+    assert published["refusal_code"] == "missing_evidence"
+    assert published["authority"] is False
+    assert published["derivation"]["certified_band"]["temperature_K"] == [
+        1500.0,
+        1500.0,
+    ]
 
     bounded_payload = deepcopy(payload)
     reaction = bounded_payload["families"]["k_test_family"][
@@ -1441,6 +1472,15 @@ def test_missing_activity_is_refusal_or_declared_henrian_upper_bound() -> None:
         bounded.source_reaction_activity.verdict
         is ActivityVerdictKind.UPPER_BOUND
     )
+    assert bounded.source_reaction_activity.reason == "missing_evidence"
+    assert (
+        bounded.source_reaction_activity.refusal_code
+        is ActivityRefusalCode.MISSING_EVIDENCE
+    )
+    assert bounded.source_reaction_activity.authority is False
+    assert bounded.source_reaction_activity.derivation["certified_band"][
+        "temperature_K"
+    ] == [1500.0, 1500.0]
     assert not bounded.is_flux_active
     assert "K" not in bounded_catalog.resolve_batch(
         ledger,
@@ -1453,6 +1493,55 @@ def test_missing_activity_is_refusal_or_declared_henrian_upper_bound() -> None:
     assert serialize_vapour_answer(bounded)["activity_bound"] == "bound-not-point"
     assert bounded.verdict_status == "status_bearing_non_authoritative"
     assert bounded.certification_ceiling == "never"
+
+
+@pytest.mark.parametrize(
+    ("temperature_K", "mole_fraction"),
+    ((None, 0.5), (1500.0, None)),
+    ids=("missing-required-temperature", "missing-composition"),
+)
+def test_missing_activity_refuses_when_temperature_or_composition_is_uncallable(
+    temperature_K: float | None,
+    mole_fraction: float | None,
+) -> None:
+    declaration = ActivityInputDeclaration(
+        component_id="K2O",
+        standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        activity_model="test_missing_activity",
+        allow_henrian_upper_bound=False,
+    )
+    answer = CondensedPhaseActivityProvider().resolve_source_reaction_activity(
+        declaration,
+        magemin=None,
+        thermoengine=None,
+        activity_exponent=1.0,
+        mole_fraction=mole_fraction,
+        temperature_K=temperature_K,
+    )
+    assert answer.verdict is ActivityVerdictKind.REFUSAL
+    assert answer.refusal_code is ActivityRefusalCode.MISSING_EVIDENCE
+    assert answer.value is None
+
+
+def test_missing_activity_default_records_missing_temperature_without_band() -> None:
+    declaration = ActivityInputDeclaration(
+        component_id="CaO",
+        standard_state=_TEST_ACTIVITY_STANDARD_STATE,
+        activity_model="test_missing_activity",
+        allow_henrian_upper_bound=False,
+    )
+    answer = CondensedPhaseActivityProvider().resolve_source_reaction_activity(
+        declaration,
+        magemin=None,
+        thermoengine=None,
+        activity_exponent=1.0,
+        mole_fraction=0.2,
+    )
+    assert answer.verdict is ActivityVerdictKind.STATUS_BEARING_VALUE
+    assert answer.reason == ActivityRefusalCode.MISSING_EVIDENCE.value
+    assert answer.value == pytest.approx(0.2)
+    assert answer.derivation["input_temperature_K"] is None
+    assert answer.derivation["certified_band"] is None
 
 
 @pytest.mark.parametrize(

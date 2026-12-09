@@ -16,7 +16,7 @@ import json
 import math
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from enum import Enum
 from typing import Any, Final
@@ -1016,6 +1016,7 @@ class CondensedPhaseActivityProvider:
         state_fingerprint: str | None = None,
         measured_gamma: float | None = None,
         mole_fraction: float | None = None,
+        temperature_K: float | None = None,
         reported_activity: float | None = None,
         reported_activity_provider: str | None = None,
         reported_activity_evidence_ref: str | None = None,
@@ -1248,22 +1249,13 @@ class CondensedPhaseActivityProvider:
             )
 
         if magemin is None and thermoengine is None:
-            if declaration.allow_henrian_upper_bound:
-                return henrian_unknown_gamma_upper_bound(
-                    component_id=declaration.component_id,
-                    activity_exponent=activity_exponent,
-                    standard_state=declaration.standard_state,
-                    state_fingerprint=state_fingerprint,
-                    solve_group_id=solve_group_id,
-                    mole_fraction=mole_fraction,
-                )
-            return _refusal(
-                declaration.component_id,
-                ActivityRefusalCode.MISSING_EVIDENCE,
-                "no assemblage/potential evidence and Henrian upper bound disabled",
-                standard_state=declaration.standard_state,
+            return self._resolve_missing_activity_default(
+                declaration,
+                activity_exponent=activity_exponent,
                 state_fingerprint=state_fingerprint,
                 solve_group_id=solve_group_id,
+                mole_fraction=mole_fraction,
+                temperature_K=temperature_K,
             )
 
         if magemin is None or thermoengine is None:
@@ -1282,6 +1274,232 @@ class CondensedPhaseActivityProvider:
             magemin=magemin,
             thermoengine=thermoengine,
             solve_group_id=solve_group_id,
+        )
+
+    def _resolve_missing_activity_default(
+        self,
+        declaration: ActivityInputDeclaration,
+        *,
+        activity_exponent: float,
+        state_fingerprint: str | None,
+        solve_group_id: str | None,
+        mole_fraction: float | None,
+        temperature_K: float | None,
+    ) -> SourceReactionActivity:
+        """Predict a callable missing activity with one typed default policy.
+
+        The b-1318/b-1400 physics ruling (d-460, 2026-12-09) requires a
+        declared default for callable parent-oxide rows. Keep a declared
+        Henrian bound in-domain; otherwise gamma=1 gives Raoultian ``a=X``.
+        Every prediction is status-bearing and retains the missing-evidence
+        flag, including out-of-band defaults.
+        """
+
+        component_id = declaration.component_id
+        standard_state = declaration.standard_state
+        if (
+            not component_id
+            or standard_state.component_basis != "raoultian_pure_endmember"
+        ):
+            return _refusal(
+                component_id,
+                ActivityRefusalCode.MISSING_EVIDENCE,
+                "missing-activity default requires an identifiable Raoultian "
+                "parent-oxide quantity",
+                standard_state=standard_state,
+                state_fingerprint=state_fingerprint,
+                solve_group_id=solve_group_id,
+            )
+
+        coefficient = melt_oxide_activity_coefficient(component_id)
+        certified_band = (
+            tuple(float(edge) for edge in coefficient.valid_range_K)
+            if coefficient is not None and coefficient.valid_range_K is not None
+            else None
+        )
+        if temperature_K is None:
+            temperature = None
+            if certified_band is not None:
+                return _refusal(
+                    component_id,
+                    ActivityRefusalCode.MISSING_EVIDENCE,
+                    "missing-activity default requires temperature_K to check "
+                    f"the declared certified band [{certified_band[0]:g}, "
+                    f"{certified_band[1]:g}] K",
+                    standard_state=standard_state,
+                    state_fingerprint=state_fingerprint,
+                    solve_group_id=solve_group_id,
+                )
+        else:
+            try:
+                if not is_declared_real_scalar(
+                    temperature_K,
+                    allow_numeric_str=True,
+                ):
+                    raise TypeError
+                temperature = float(temperature_K)
+            except (TypeError, ValueError):
+                temperature = math.nan
+            if not math.isfinite(temperature) or temperature <= 0.0:
+                return _refusal(
+                    component_id,
+                    ActivityRefusalCode.MISSING_EVIDENCE,
+                    "missing-activity default requires finite positive temperature_K",
+                    standard_state=standard_state,
+                    state_fingerprint=state_fingerprint,
+                    solve_group_id=solve_group_id,
+                )
+
+        try:
+            if not is_declared_real_scalar(
+                mole_fraction,
+                allow_numeric_str=True,
+            ):
+                raise TypeError
+            x_value = float(mole_fraction)
+        except (TypeError, ValueError):
+            x_value = math.nan
+        if not math.isfinite(x_value) or not 0.0 <= x_value <= 1.0:
+            return _refusal(
+                component_id,
+                ActivityRefusalCode.MISSING_EVIDENCE,
+                "missing-activity default requires a finite parent-oxide "
+                "mole fraction in [0, 1]",
+                standard_state=standard_state,
+                state_fingerprint=state_fingerprint,
+                solve_group_id=solve_group_id,
+            )
+
+        try:
+            if not is_declared_real_scalar(
+                activity_exponent,
+                allow_numeric_str=True,
+            ):
+                raise TypeError
+            exponent = float(activity_exponent)
+        except (TypeError, ValueError):
+            exponent = math.nan
+        if not math.isfinite(exponent):
+            return _refusal(
+                component_id,
+                ActivityRefusalCode.MISSING_EVIDENCE,
+                "missing-activity default requires a finite activity exponent",
+                standard_state=standard_state,
+                state_fingerprint=state_fingerprint,
+                solve_group_id=solve_group_id,
+            )
+
+        outside_band = (
+            certified_band is not None
+            and temperature is not None
+            and not certified_band[0] <= temperature <= certified_band[1]
+        )
+        crossed_band_edges: list[dict[str, float | str]] = []
+        if outside_band and certified_band is not None and temperature is not None:
+            edge = (
+                certified_band[0]
+                if temperature < certified_band[0]
+                else certified_band[1]
+            )
+            crossed_band_edges.append(
+                {
+                    "input": "temperature_K",
+                    "value": temperature,
+                    "edge": edge,
+                    "side": "below" if temperature < edge else "above",
+                }
+            )
+        band_details = {
+            "certified_band": (
+                {
+                    "temperature_K": list(certified_band),
+                    "source": (
+                        "simulator/chemistry/melt_activity.py:"
+                        "MELT_OXIDE_ACTIVITY_COEFFICIENTS"
+                        f"[{coefficient.parent_oxide!r}].valid_range_K"
+                    ),
+                }
+                if certified_band is not None
+                else None
+            ),
+            "input_temperature_K": temperature,
+            "input_parent_oxide_mole_fraction": x_value,
+            "crossed_band_edges": crossed_band_edges,
+            "authority_level": "extrapolated" if outside_band else "default",
+        }
+
+        # A Henrian bound only remains a bound inside its declared coefficient
+        # temperature band. Outside that band, continue with the Raoultian
+        # default and disclose the crossed edge instead of claiming a bound.
+        if declaration.allow_henrian_upper_bound and not outside_band:
+            answer = henrian_unknown_gamma_upper_bound(
+                component_id=component_id,
+                activity_exponent=exponent,
+                standard_state=standard_state,
+                state_fingerprint=state_fingerprint,
+                solve_group_id=solve_group_id,
+                mole_fraction=x_value,
+            )
+            if answer.verdict is ActivityVerdictKind.REFUSAL:
+                return answer
+            derivation = dict(answer.derivation)
+            derivation.update(band_details)
+            derivation["missing_evidence"] = (
+                ActivityRefusalCode.MISSING_EVIDENCE.value
+            )
+            detail = "activity evidence is missing; declared Henrian bound used"
+            if certified_band is not None:
+                detail += (
+                    f" inside certified temperature band "
+                    f"[{certified_band[0]:g}, {certified_band[1]:g}] K"
+                )
+            return replace(
+                answer,
+                reason=ActivityRefusalCode.MISSING_EVIDENCE.value,
+                refusal_code=ActivityRefusalCode.MISSING_EVIDENCE,
+                detail=detail,
+                derivation=derivation,
+            )
+
+        derivation = {
+            "premise": (
+                "missing thermodynamic activity on a callable parent-oxide "
+                "channel; apply the stated Raoultian ideal default"
+            ),
+            "algebra": "gamma=1; a=gamma*X=X",
+            "units": "gamma, X, and activity are dimensionless",
+            "limiting_case": "X=1 gives a=1; X=0 gives a=0",
+            "activity_model": MELT_OXIDE_IDEAL_SOLUTION_MODEL,
+            "missing_evidence": ActivityRefusalCode.MISSING_EVIDENCE.value,
+            **band_details,
+        }
+        detail = (
+            "activity evidence is missing; Raoultian ideal default a=X used"
+        )
+        if outside_band and certified_band is not None:
+            detail += (
+                f"; temperature_K={temperature:g} is outside certified band "
+                f"[{certified_band[0]:g}, {certified_band[1]:g}] K"
+            )
+        return SourceReactionActivity(
+            component_id=component_id,
+            value=x_value,
+            verdict=ActivityVerdictKind.STATUS_BEARING_VALUE,
+            bound_direction=None,
+            reason=ActivityRefusalCode.MISSING_EVIDENCE.value,
+            standard_state=standard_state,
+            phase_assemblage_ref=None,
+            chemical_potential_ref=None,
+            state_fingerprint=state_fingerprint,
+            solve_group_id=solve_group_id,
+            provider="declared_ideal_solution_policy",
+            authority=False,
+            report_label=STATUS_BEARING_NOT_POINT,
+            refusal_code=ActivityRefusalCode.MISSING_EVIDENCE,
+            detail=detail,
+            derivation=derivation,
+            evidence_tier=MELT_OXIDE_IDEAL_ASSERTION_TIER,
+            domain_status="out_of_gamma_domain" if outside_band else None,
         )
 
     def _resolve_matched_point(

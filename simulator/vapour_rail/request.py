@@ -1375,6 +1375,7 @@ def refusal_closure(
                         solve_group_id=rule.solve_group_id,
                         state_fingerprint=state_identity,
                         mole_fraction=reported_mole_fraction,
+                        temperature_K=state.temperature_K,
                         reported_activity=reported_activity,
                         reported_activity_provider=(
                             state.source_reaction_activity_provider
