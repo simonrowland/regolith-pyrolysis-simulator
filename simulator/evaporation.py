@@ -3510,6 +3510,20 @@ class EvaporationMixin:
         annotated['temperature_band_source'] = below['source']
         return annotated
 
+    @staticmethod
+    def _kress91_floor_curve() -> dict[str, Any]:
+        solidus_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
+        liquidus_T_C = solidus_T_C + _KRESS91_FLOOR_OPEN_SIDE_C
+        return {
+            'source': _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+            'solidus_T_C': solidus_T_C,
+            'liquidus_T_C': liquidus_T_C,
+            'path': (
+                (solidus_T_C, 0.0),
+                (liquidus_T_C, 1.0),
+            ),
+        }
+
     def _freeze_gate_kress_floor_curve(
         self,
         notice: Mapping[str, Any] | None,
@@ -3529,22 +3543,11 @@ class EvaporationMixin:
                 'kress91 liquid calibration floor unavailable: no cleaned melt'
             )
             return None
-        solidus_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
-        liquidus_T_C = solidus_T_C + _KRESS91_FLOOR_OPEN_SIDE_C
-        source = _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
-        curve = {
-            'source': source,
-            'solidus_T_C': solidus_T_C,
-            'liquidus_T_C': liquidus_T_C,
-            'path': (
-                (solidus_T_C, 0.0),
-                (liquidus_T_C, 1.0),
-            ),
-        }
+        curve = self._kress91_floor_curve()
         if notice is not None:
             curve['composition_projected_notice'] = (
                 self._invalid_projection_bounds_notice(
-                    notice, bounds_source=source,
+                    notice, bounds_source=curve['source'],
                 )
             )
         return curve
@@ -3762,6 +3765,7 @@ class EvaporationMixin:
         from simulator.reduced_real_determinism import (
             GateCurveProviderOutcome,
             _gate_curve_live_publication,
+            _gate_curve_memo_acceptance_view,
             _identity_gate_curve,
             gate_curve_memo_is_cacheable,
             gate_curve_memo_record,
@@ -3837,10 +3841,15 @@ class EvaporationMixin:
                 )
             ):
                 held_record = held.get('record')
-                published = accept_stored_memo(held_record, owner=self)
+                published = accept_stored_memo(
+                    _gate_curve_memo_acceptance_view(held_record), owner=self
+                )
                 if published is not None:
                     record = copy.deepcopy(held_record)
-                    record['law_disclosures'] = published
+                    if published:
+                        record['law_disclosures'] = published
+                    else:
+                        record.pop('law_disclosures', None)
                     return _gate_curve_live_publication(
                         record, held_record['curve']
                     )
@@ -3937,7 +3946,9 @@ class EvaporationMixin:
             )
         ):
             with bind_simulation_run(self):
-                published = accept_stored_memo(cache, owner=self)
+                published = accept_stored_memo(
+                    _gate_curve_memo_acceptance_view(cache), owner=self
+                )
                 if published is not None:
                     curve = dict(cached_curve)
                     for notice in cached_notices:
@@ -3952,7 +3963,8 @@ class EvaporationMixin:
                         'memo-hit',
                         provider_outcome=cache.get('provider_outcome'),
                     )
-                    hit["law_disclosures"] = published
+                    if published:
+                        hit["law_disclosures"] = published
                     if store is not None and getattr(store, 'capture_enabled', False):
                         if gate_curve_memo_is_cacheable(
                             self,
@@ -4012,7 +4024,10 @@ class EvaporationMixin:
                 )
             ):
                 with bind_simulation_run(self):
-                    published = accept_stored_memo(process_cached, owner=self)
+                    published = accept_stored_memo(
+                        _gate_curve_memo_acceptance_view(process_cached),
+                        owner=self,
+                    )
                     if published is not None:
                         curve = shared_value
                         for notice in shared_notices:
@@ -4027,7 +4042,8 @@ class EvaporationMixin:
                             'memo-hit',
                             provider_outcome=process_cached.get('provider_outcome'),
                         )
-                        record["law_disclosures"] = published
+                        if published:
+                            record["law_disclosures"] = published
                         self._freeze_gate_liquid_fraction_cache = {
                             **record,
                             'key': key,
@@ -4101,9 +4117,11 @@ class EvaporationMixin:
                     # diagnostic. Cross-hour curve memos still keep only the
                     # identity curve without environment retries.
                     record['curve'] = copy.deepcopy(curve)
-                    record["law_disclosures"] = [
+                    held_disclosures = [
                         dict(item) for item in gate_computation.snapshot()
                     ]
+                    if held_disclosures:
+                        record["law_disclosures"] = held_disclosures
                     # Holds and first-call floors are tick-local, never solved memos.
                     self._freeze_gate_held_curve_record = {
                         'hour': int(self.melt.hour),
@@ -4249,15 +4267,24 @@ class EvaporationMixin:
                     self._freeze_gate_liquid_fraction_cache = previous_cache
                 self._freeze_gate_curve_in_progress = previous_in_progress
             disclosures = [dict(item) for item in gate_computation.snapshot()]
-            record["law_disclosures"] = disclosures
+            if disclosures:
+                record["law_disclosures"] = disclosures
+            else:
+                record.pop("law_disclosures", None)
             if cache_committed:
                 cached_record = self._freeze_gate_liquid_fraction_cache
                 if isinstance(cached_record, dict):
-                    cached_record["law_disclosures"] = disclosures
+                    if disclosures:
+                        cached_record["law_disclosures"] = disclosures
+                    else:
+                        cached_record.pop("law_disclosures", None)
                 if isinstance(shared_curve_cache, dict):
                     shared_value = shared_curve_cache.get(key)
                     if isinstance(shared_value, dict):
-                        shared_value["law_disclosures"] = disclosures
+                        if disclosures:
+                            shared_value["law_disclosures"] = disclosures
+                        else:
+                            shared_value.pop("law_disclosures", None)
             if (
                 store is not None
                 and getattr(store, 'capture_enabled', False)

@@ -7287,12 +7287,12 @@ def _copy_stored_law_disclosures(raw: Any) -> Any:
 
 
 def _identity_gate_curve(curve: Mapping[str, Any]) -> dict[str, Any]:
-    """Shallow copy with environment keys removed.
+    """Shallow identity view with environment keys removed.
 
-    Those keys stay on the live curve of the hour that retried. Memo
-    records and identity compares use this view, so a later hit cannot
-    publish that hour's timeout. Qualified Kress-floor refusals also retain
-    their live diagnostic outside the identity. The input curve is not mutated.
+    Those keys stay on the live curve of the hour that retried. Identity
+    compares use this view, so a later hit cannot publish that hour's timeout.
+    Qualified Kress-floor refusals also keep their live diagnostic outside the
+    identity. Memo values preserve that refusal payload separately.
     """
 
     identity = {
@@ -7314,6 +7314,19 @@ def _identity_gate_curve(curve: Mapping[str, Any]) -> dict[str, Any]:
     return identity
 
 
+def _gate_curve_memo_value(curve: Mapping[str, Any]) -> dict[str, Any]:
+    """Memo view keeps a qualified floor refusal's complete live diagnostic."""
+    value = _identity_gate_curve(curve)
+    refusal = curve.get("gate_provider_refusal")
+    if (
+        isinstance(refusal, Mapping)
+        and refusal.get("qualification")
+        == "out_of_domain_kress91_floor_prediction"
+    ):
+        value["gate_provider_refusal"] = copy.deepcopy(dict(refusal))
+    return value
+
+
 def gate_curve_memo_record(
     curve: Mapping[str, Any],
     origin: Mapping[str, Any] | None,
@@ -7325,13 +7338,12 @@ def gate_curve_memo_record(
 ) -> dict[str, Any]:
     """Build the runtime record shared by the producer and core reader.
 
-    ``law_disclosures`` is omitted unless the caller measured one. A passed
-    list, including ``[]``, is that measurement and is stored with the
-    record. Leaving the field off is unknown, not a measured zero.
+    Empty ``law_disclosures`` are omitted because no flagged law ran. A
+    non-empty value is stored with the record.
     """
 
     record = {
-        "curve": _identity_gate_curve(curve),
+        "curve": _gate_curve_memo_value(curve),
         "origin": dict(origin) if isinstance(origin, Mapping) else None,
         "repair_notices": [dict(notice) for notice in repair_notices or ()],
         "disposition": disposition,
@@ -7339,8 +7351,40 @@ def gate_curve_memo_record(
     if provider_outcome is not None:
         record["provider_outcome"] = GateCurveProviderOutcome(provider_outcome)
     if law_disclosures is not _LAW_DISCLOSURES_OMITTED:
-        record["law_disclosures"] = _copy_stored_law_disclosures(law_disclosures)
+        copied_disclosures = _copy_stored_law_disclosures(law_disclosures)
+        if copied_disclosures:
+            record["law_disclosures"] = copied_disclosures
     return record
+
+
+def _gate_curve_memo_acceptance_view(
+    record: Mapping[str, Any] | None,
+) -> Mapping[str, Any] | None:
+    """Expose an omitted empty disclosure only for this process's live memo.
+
+    Empty disclosure lists stay out of the runtime record for green byte
+    identity. A current-process live memo is known to have been measured by
+    ``open_computation``; persisted and foreign-process rows remain unknown.
+    """
+    import os
+
+    if (
+        not isinstance(record, Mapping)
+        or "law_disclosures" in record
+        or record.get("disposition") not in {"live", "memo-hit"}
+    ):
+        return record
+    origin = record.get("origin")
+    producer_pid = (
+        origin.get("producer_pid") if isinstance(origin, Mapping) else None
+    )
+    if (
+        isinstance(producer_pid, bool)
+        or not isinstance(producer_pid, int)
+        or producer_pid != os.getpid()
+    ):
+        return record
+    return {**record, "law_disclosures": []}
 
 
 def _gate_curve_live_publication(
@@ -8632,7 +8676,7 @@ def _emit_repair_notices(
 
 
 def _curve_payload(curve: Mapping[str, Any]) -> dict[str, Any]:
-    curve = _identity_gate_curve(curve)
+    curve = _gate_curve_memo_value(curve)
     payload = {
         "source": str(curve.get("source", "")),
         "solidus_T_C": _json_ready(curve.get("solidus_T_C")),
@@ -8695,21 +8739,23 @@ def _curve_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         "path": tuple(path),
     }
     from simulator.evaporation import (
-        _KRESS91_FLOOR_OPEN_SIDE_C,
+        EvaporationMixin,
         _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
     )
-    from simulator.fe_redox import KRESS91_LIQUID_CALIBRATION_MIN_T_C
 
-    floor_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
-    floor_liquidus_T_C = floor_T_C + _KRESS91_FLOOR_OPEN_SIDE_C
+    canonical_floor_curve = EvaporationMixin._kress91_floor_curve()
+    floor_T_C = canonical_floor_curve["solidus_T_C"]
+    floor_liquidus_T_C = canonical_floor_curve["liquidus_T_C"]
     floor_shape = (
         curve["solidus_T_C"] == floor_T_C
         and curve["liquidus_T_C"] == floor_liquidus_T_C
-        and curve["path"] == ((floor_T_C, 0.0), (floor_liquidus_T_C, 1.0))
+        and curve["path"] == canonical_floor_curve["path"]
     )
     floor_source = curve["source"] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     if floor_source and not floor_shape:
         raise TypeError("Kress floor source requires the calibration step shape")
+    if floor_source:
+        curve = canonical_floor_curve
     if floor_shape and not floor_source:
         step_down = payload.get("gate_provider_step_down")
         if (

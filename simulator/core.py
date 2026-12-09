@@ -5431,6 +5431,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
             if verdict_matches and redox_state_matches:
                 return True, pinned_authority, False
+            # A floor fallback has no reusable provider curve to preserve.
             self._melt_redox_gate_authority_this_tick = (
                 _RESOLVE_MELT_REDOX_GATE_AUTHORITY
             )
@@ -5471,11 +5472,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         if verdict_matches and authority_is_reusable:
             return True, pinned_authority, False
 
-        self._melt_redox_gate_authority_this_tick = (
-            _RESOLVE_MELT_REDOX_GATE_AUTHORITY
-        )
-        self._melt_redox_gate_authority_tick_hour = None
-        self._melt_redox_gate_authority_tick_verdict_identity = None
+        # Do not discard a same-hour pin before its replacement succeeds. A
+        # typed refusal leaves it available to trigger another refresh.
         return False, None, True
 
     def _melt_redox_gate_verdict_matches_current(
@@ -5495,8 +5493,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
     ) -> _MeltRedoxGateAuthority:
         redox_state_kwargs = _non_absolute_redox_state_kwargs(redox_state)
         current_hour = int(self.melt.hour)
-        has_pin, pinned_authority, _ = self._melt_redox_gate_current_hour_pin(
-            **redox_state_kwargs,
+        has_pin, pinned_authority, pin_invalidated = (
+            self._melt_redox_gate_current_hour_pin(
+                **redox_state_kwargs,
+            )
         )
         if has_pin:
             if isinstance(pinned_authority, Mapping):
@@ -5505,6 +5505,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         authority = self._melt_redox_liquidus_gate_record(
             **redox_state_kwargs,
         )
+        if pin_invalidated and authority is not None:
+            # Resolution succeeded, so the stale authority no longer needs to
+            # survive as a retry trigger. A refusal exits above before this.
+            self._melt_redox_gate_authority_this_tick = (
+                _RESOLVE_MELT_REDOX_GATE_AUTHORITY
+            )
+            self._melt_redox_gate_authority_tick_hour = None
+            self._melt_redox_gate_authority_tick_verdict_identity = None
         if _melt_redox_gate_authority_is_pin_candidate(authority):
             verdict_identity, _ = (
                 self._melt_redox_gate_current_pin_verdict()
@@ -5624,6 +5632,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         from simulator.reduced_real_determinism import (
             GATE_CURVE_DOMAIN_KEYS,
             GATE_CURVE_NOTICE_KEYS,
+            _gate_curve_memo_acceptance_view,
             _identity_gate_curve,
             _gate_curve_live_publication,
             gate_curve_memo_record,
@@ -5700,7 +5709,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # Same miss-or-replay gate as the evaporation slots. No field
             # is unknown, so this row is not a curve. A known field is
             # re-registered onto this session before the curve is used.
-            published_cache = accept_stored_memo(cache, owner=self)
+            published_cache = accept_stored_memo(
+                _gate_curve_memo_acceptance_view(cache), owner=self
+            )
             if published_cache is None:
                 cache_hit = False
         if not cache_hit:
@@ -5747,7 +5758,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
             ):
                 published_memo = accept_stored_memo(
-                    memoized_record,
+                    _gate_curve_memo_acceptance_view(memoized_record),
                     owner=self,
                 )
                 if published_memo is None:
@@ -6263,6 +6274,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             try:
                 curve = self._resolved_melt_redox_gate_authority(pinned)
             except PT0CacheMiss:
+                raise
+            except EvaporationFluxRefusal:
                 raise
             except Exception:
                 curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED

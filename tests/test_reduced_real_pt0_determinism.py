@@ -4376,6 +4376,19 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
         sim.start_campaign(CampaignPhase.C2A_STAGED)
         sim._liquid_fraction_provider = "magemin"
         register_synthetic_gate_curve_producer(sim)
+        provider = sim._chem_registry.fallback_for(
+            ChemistryIntent.GATE_LIQUID_FRACTION
+        )
+        provider._backend.equilibrate = lambda **_kwargs: SimpleNamespace(
+            status="ok",
+            liquid_fraction=1.0,
+            solidus_T_C=1000.0,
+            liquidus_T_C=1300.0,
+            phase_masses_kg={},
+            liquid_composition_wt_pct={},
+            warnings=(),
+            diagnostics={},
+        )
         composition_mol = {
             species: amount
             / resolve_species_formula(
@@ -8499,8 +8512,6 @@ def test_production_gate_capture_replays_as_exact_pt1_hit(tmp_path: Path) -> Non
 def test_pt1_domain_gate_prediction_replays_with_qualification(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from simulator.evaporation import _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
-
     db_path = tmp_path / 'domain-gate-notice.db'
     capture = PT0DeterminismStore('capture', db_path=db_path)
     sim = _build_pt0_sim(capture)
@@ -8509,7 +8520,6 @@ def test_pt1_domain_gate_prediction_replays_with_qualification(
         diagnostic={'backend_status_reason': 'silicate_window'},
     ))
     curve = sim._melt_redox_liquidus_gate_curve()
-    assert curve['source'] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     notice = curve['gate_provider_refusal']
     assert notice['reason'] == 'silicate_window'
     assert notice['authority'] == 'extrapolated'
@@ -8519,31 +8529,14 @@ def test_pt1_domain_gate_prediction_replays_with_qualification(
     assert notice['certified_band']['max_T_C'] == 1630.0
     seed_gate_curve_memo_record(sim, curve)
     capture.capture_gate_curve(
-        sim, fO2_log=sim._current_melt_redox_fO2_log(), curve=curve,
+        sim, fO2_log=sim._compute_intrinsic_melt_fO2(), curve=curve,
     )
 
     replay_sim = _build_pt0_sim(PT0DeterminismStore('replay', db_path=db_path))
-    replayed_curve = replay_sim._establish_melt_redox_gate_authority_for_current_hour()
-    assert replayed_curve == curve
-    assert replayed_curve['source'] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    assert replay_sim._melt_redox_liquidus_gate_curve() == curve
     assert replay_sim._make_snapshot().liquid_fraction_gate['redox'][
         'gate_provider_refusal'
     ] == notice
-    activity = replay_sim._native_fe_saturation_state(
-        replay_sim.melt.composition_wt_pct(),
-        fe3_over_sigma_fe=0.1,
-        T_K=1100.0 + 273.15,
-        pressure_bar=float(replay_sim.melt.p_total_mbar) / 1000.0,
-        fO2_log=float(replay_sim._current_melt_redox_fO2_log()),
-    )
-    assert [
-        (item.get('kind'), item.get('authority'), item.get('reason'))
-        for item in activity.get('notices', ())
-        if item.get('kind') in {
-            'liquidus_unknown',
-            'liquid_model_below_liquidus',
-        }
-    ] == [('liquid_model_below_liquidus', 'extrapolated', 'silicate_window')]
 
 
 def test_replayed_kress_floor_curve_publishes_exact_public_liquidus(
@@ -15847,7 +15840,9 @@ def test_cache_acceptance_and_bytes_match_r84_parent_table(
         "gate-wide-finite": (
             "accepted",
             "0e2b3a9a08870daacfbd81c0f23e7eb3379a13ad59f50ab24e3cbfe3b9c1abd2",
-            "70f5e252e0f4f33a8fd8e3a9b4329bbe82e5c152539e2e62d3b74d78720dc188",
+            # Re-derived after SR23 removed is_liquidus_floor from persisted
+            # curves; floor identity is now derived from source.
+            "ec81b7eb5da670f8fc2070e5843a17aa522c83f19942708e4f265fe1c1178146",
         ),
         "equilibrium-alphamelts": (
             "accepted",

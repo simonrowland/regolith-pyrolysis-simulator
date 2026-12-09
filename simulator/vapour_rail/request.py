@@ -1524,15 +1524,13 @@ def refusal_closure(
                 source_floor_inversion_notice = provenance.get(
                     "floor_inversion_notice"
                 )
-                source_plural_only_extrapolations = (
+                source_plural_only_notices = (
                     not isinstance(source_notice_value, Mapping)
                     and not isinstance(source_floor_inversion_notice, Mapping)
-                    and (
-                        isinstance(source_notice_value, (list, tuple))
-                        or isinstance(
-                            provenance.get("extrapolation_notices"),
-                            (list, tuple),
-                        )
+                    and any(
+                        str(key).endswith("_notices")
+                        and isinstance(value, (list, tuple))
+                        for key, value in provenance.items()
                     )
                 )
                 source_notice = source_notice_value
@@ -1570,7 +1568,7 @@ def refusal_closure(
                         )
                 apply_public_carrier_notices(evaluation_extra, evaluation)
                 if (
-                    source_plural_only_extrapolations
+                    source_plural_only_notices
                     and not isinstance(
                         getattr(evaluation, "extrapolation_notice", None),
                         Mapping,

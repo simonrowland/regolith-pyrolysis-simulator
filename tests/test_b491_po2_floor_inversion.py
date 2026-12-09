@@ -386,6 +386,67 @@ def test_clean_in_band_timestep_publishes_without_floor_notice() -> None:
     assert not (answer.extra or {}).get("extrapolation_notice")
 
 
+def test_plural_source_floor_notices_do_not_promote_an_extrapolation_primary() -> None:
+    from simulator.vapour_rail.batch import (
+        FLUX_ACTIVATION_EPOCH_PRE_RG,
+        FluxActivationContext,
+    )
+    from simulator.vapour_rail.request import VapourResolveState
+
+    provider = BuiltinVaporPressureProvider(_yaml("vapor_pressures.yaml"))
+    in_band = provider.dispatch(_request(pO2_bar=1e-9, intrinsic_fO2_log=-9.0))
+    floor = provider.dispatch(
+        _request(pO2_bar=1e-30, intrinsic_fO2_log=-400.0)
+    )
+    notice = floor.diagnostic["vapor_pressure_numerator_provenance"]["Si"][
+        "floor_inversion_notice"
+    ]
+    provenance = {
+        species: dict(row)
+        for species, row in in_band.diagnostic[
+            "vapor_pressure_numerator_provenance"
+        ].items()
+    }
+    si_provenance = dict(provenance["Si"])
+    si_provenance.pop("extrapolation_notice", None)
+    si_provenance.pop("floor_inversion_notice", None)
+    si_provenance["floor_inversion_notices"] = [notice]
+    provenance["Si"] = si_provenance
+
+    catalog = provider._vapour_rail_catalog
+    answer = catalog.resolve_batch(
+        {"process.cleaned_melt": dict(_ACCOUNT)},
+        VapourResolveState(
+            temperature_K=_T_K,
+            process_phase="pyrolysis",
+            total_pressure_Pa=0.1,
+            fO2_bar=in_band.diagnostic["pO2_bar"],
+            source_reaction_fO2_bar=in_band.diagnostic[
+                "source_reaction_fO2_bar"
+            ],
+            source_reaction_activities=in_band.diagnostic["activities"],
+            source_reaction_activity_provider=in_band.diagnostic[
+                "activities_provider"
+            ],
+            source_reaction_activity_evidence_refs={
+                "Si": "b491-plural-floor-source"
+            },
+            source_reaction_activity_standard_states={
+                "Si": catalog.species[
+                    "Si"
+                ].source_reaction_activity.standard_state,
+            },
+            source_reaction_activity_provenance=provenance,
+        ),
+        flux_activation_context=FluxActivationContext(
+            epoch=FLUX_ACTIVATION_EPOCH_PRE_RG
+        ),
+    ).channel("Si")
+
+    assert answer.extra["floor_inversion_notice"] == [notice]
+    assert "extrapolation_notice" not in answer.extra
+
+
 def test_early_floor_notice_survives_clean_timestep_wall_merge() -> None:
     """M04: worst-severity wall merge keeps the floor reason after a clean hour."""
 

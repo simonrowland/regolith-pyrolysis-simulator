@@ -1977,6 +1977,77 @@ def test_same_hour_magemin_pin_never_resurrects_a_refused_bulk(
         )
 
 
+def test_same_hour_liquid_feo_refresh_propagates_and_retries_refusal(
+    monkeypatch,
+    tmp_path,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from tests.binding_admission_fixtures import install_synthetic_binding_receipt
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        enabled=True,
+        liquid_fraction_provider='magemin',
+    )
+    install_synthetic_binding_receipt(
+        tmp_path,
+        monkeypatch,
+        bind_direct_backend=True,
+        identity_override=admission_module.BindingIdentity(
+            'magemin', 'ig', 'magemin-ig-r1', 'subprocess'
+        ),
+        provenance_override={
+            'binding_provenance_verifiable': True,
+            'runtime_version': {
+                'tag': 'value',
+                'value': 'MAGEMin fixture runtime',
+                'reason': None,
+            },
+            'runtime_artifacts': {
+                'magemin_selected_binary': {'sha256': 'a' * 64},
+            },
+        },
+    )
+
+    def load_bulk(composition, source):
+        ledger = AtomLedger(registry=sim.atom_ledger.registry)
+        composition_mol = {
+            species: amount / resolve_species_formula(
+                species,
+                sim.species_formula_registry,
+            ).molar_mass_kg_per_mol()
+            for species, amount in composition.items()
+        }
+        if composition_mol:
+            ledger.load_external_mol(
+                _CLEANED_MELT_ACCOUNT,
+                composition_mol,
+                source=source,
+                material_origin='feedstock',
+            )
+        sim.atom_ledger = ledger
+        sim._chem_kernel = sim._build_chemistry_kernel()
+        sim._project_cleaned_melt_from_atom_ledger()
+
+    load_bulk({'SiO2': 60.0, 'MgO': 40.0}, 'same-hour FeO pin baseline')
+    trace = _install_magemin_subprocess_gate(sim, monkeypatch)
+    sim._establish_melt_redox_gate_authority_for_current_hour()
+    sim.liquid_feo_domain_at(1400.0 + 273.15)
+    pinned = sim._melt_redox_gate_authority_this_tick
+    calls_before_refusal = len(trace['provider_diagnostics'])
+
+    load_bulk({}, 'same-hour FeO pin refused replacement')
+    for _ in range(2):
+        with pytest.raises(EvaporationFluxRefusal):
+            sim.liquid_feo_domain_at(1400.0 + 273.15)
+        assert sim._melt_redox_gate_authority_this_tick is pinned
+    assert len(trace['provider_diagnostics']) == calls_before_refusal + 2
+
+
 def test_same_hour_floor_fallback_pin_rechecks_projection_threshold_verdict(
     monkeypatch,
     vapor_pressure_data,

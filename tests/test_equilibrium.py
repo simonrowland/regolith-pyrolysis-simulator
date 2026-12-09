@@ -651,7 +651,6 @@ def test_liquid_feo_floor_curve_publishes_exact_floor_and_reason():
         "liquidus_T_C": floor_C + float(_KRESS91_FLOOR_OPEN_SIDE_C),
         "solidus_T_C": floor_C,
         "source": _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
-        "is_liquidus_floor": True,
         "reason": "kress_floor_reason",
     }
     host = _gate_host(curve)
@@ -661,6 +660,7 @@ def test_liquid_feo_floor_curve_publishes_exact_floor_and_reason():
     )
 
     assert at_floor.liquidus_T_C == floor_C
+    assert at_floor.source == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
     assert at_floor.reason == "kress_floor_reason"
     # The green resolved-curve path uses a strict comparison at its boundary.
     assert at_floor.below_liquidus is False
