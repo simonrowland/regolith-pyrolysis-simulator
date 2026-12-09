@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import pytest
 
@@ -30,6 +31,15 @@ _TABLE2_RANGE = {
     "MgO": (0.25, 4.0),
     "MnO": (0.5, 7.2),  # CAS row (Ohta & Suito 1995), not FCMS(P)
 }
+_TABLE2_TEMP_BAND_K = {
+    "CaO": (1873.0, 1873.0),
+    "Al2O3": (1573.0, 1773.0),
+    "SiO2": (1573.0, 1773.0),
+    "TiO2": (1573.0, 1773.0),
+    "Cr2O3": (1773.0, 1773.0),
+    "MgO": (1873.0, 1873.0),
+    "MnO": (1873.0, 1873.0),
+}
 
 
 def test_limitation_does_not_claim_cited_point_or_universal_domain_status() -> None:
@@ -40,14 +50,45 @@ def test_limitation_does_not_claim_cited_point_or_universal_domain_status() -> N
     assert "status-bearing" in text
 
 
-def test_table2_range_rows_remain_geometric_midpoints_without_domains() -> None:
+def test_table2_range_rows_remain_geometric_midpoints_with_source_bands() -> None:
     for parent, (low, high) in _TABLE2_RANGE.items():
         coeff = MELT_OXIDE_ACTIVITY_COEFFICIENTS[parent]
         geometric = math.sqrt(low * high)
         assert coeff.gamma == pytest.approx(geometric, rel=0.03)
-        assert coeff.valid_range_K is None
+        assert coeff.valid_range_K == _TABLE2_TEMP_BAND_K[parent]
         assert "geometric midpoint" in coeff.citation
         assert "DOI" in coeff.citation
+
+
+@pytest.mark.parametrize(("parent", "band_K"), _TABLE2_TEMP_BAND_K.items())
+def test_table2_temperature_band_edges_flag_without_changing_activity(
+    parent, band_K
+) -> None:
+    low, high = band_K
+    temperatures = {low, high, (low + high) / 2.0, low - 0.001, high + 0.001}
+    previous_activity = None
+    for temperature_K in sorted(temperatures):
+        activity = melt_oxide_activity(
+            parent,
+            {},
+            cation_mol_fraction={parent: 0.01},
+            temperature_K=temperature_K,
+        )
+        assert activity is not None
+        assert activity.valid_range_K == band_K
+        if previous_activity is None:
+            previous_activity = activity.activity
+        assert activity.gamma == MELT_OXIDE_ACTIVITY_COEFFICIENTS[parent].gamma
+        assert activity.activity == pytest.approx(previous_activity)
+        notice = activity.provenance()["gamma_domain_authority"]
+        assert notice["gamma_domain_K"] == band_K
+        if low <= temperature_K <= high:
+            assert notice["authority_status"] == "in_domain"
+            assert activity.warning is None
+        else:
+            assert notice["authority_status"] == "out_of_gamma_domain"
+            assert activity.warning is not None
+            assert f"valid_range_K=[{low:g}, {high:g}]" in activity.warning
 
 
 def test_na_and_k_remain_cited_point_anchors_with_domains() -> None:
@@ -86,7 +127,40 @@ def test_gamma_domain_authority_in_domain_anchor_still_labels_na() -> None:
     assert payload is not None
     assert payload["authority_status"] == "in_domain"
     assert payload["gamma"] == pytest.approx(1.0e-3)
-    assert melt_oxide_gamma_domain_authority("CaO", 1873.0) is None
+    ca_payload = melt_oxide_gamma_domain_authority("CaO", 1873.0)
+    assert ca_payload is not None
+    assert ca_payload["authority_status"] == "in_domain"
+    assert ca_payload["gamma_domain_K"] == (1873.0, 1873.0)
+
+
+def test_undeclared_temperature_band_emits_band_unknown_and_keeps_value(
+    monkeypatch,
+) -> None:
+    coefficient = MELT_OXIDE_ACTIVITY_COEFFICIENTS["CaO"]
+    monkeypatch.setitem(
+        MELT_OXIDE_ACTIVITY_COEFFICIENTS,
+        "CaO",
+        replace(coefficient, valid_range_K=None),
+    )
+
+    activity = melt_oxide_activity(
+        "CaO",
+        {},
+        cation_mol_fraction={"CaO": 0.01},
+        temperature_K=2000.0,
+    )
+
+    assert activity is not None
+    assert activity.activity == pytest.approx(1.2e-4)
+    assert activity.valid_range_K is None
+    assert activity.authority_status == (
+        "gamma_band_unknown_status_bearing_non_authoritative"
+    )
+    assert activity.warning is not None
+    assert activity.warning.startswith("band_unknown:")
+    authority = activity.provenance()["gamma_domain_authority"]
+    assert authority["authority_status"] == "band_unknown"
+    assert "gamma_domain_K" not in authority
 
 
 @pytest.mark.parametrize("temperature_K", [1672.999, 1673.001, 2473.0])
