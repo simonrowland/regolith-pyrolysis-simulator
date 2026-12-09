@@ -648,9 +648,10 @@ from simulator.feedstock_composition import (
 from simulator.environment import DEFAULT_VACUUM_FLOOR_BAR, feedstock_body
 from simulator.fe_redox import (
     D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10,
+    D497_HELD_CURVE_SILICA_EDGE_WINDOW_WT_PCT,
     LiquidFeODomain,
     RedoxState,
-    d497_held_curve_redox_identity_matches,
+    d497_held_curve_identity_decision,
     _non_absolute_redox_state_kwargs,
     redox_state_cache_identity_matches,
     _reanchor_redox_state,
@@ -818,9 +819,6 @@ _MELT_REDOX_GATE_PIN_DISPOSITIONS = frozenset(
 # liquidus solve, and it must not treat a missing read as below.
 _LIQUID_FEO_GATE_NOT_ESTABLISHED = object()
 _MELT_REDOX_GATE_FALLBACK_HISTORY_MAXLEN = 256
-# d-497 (regolith-physics, 2026-12-09), tracked with t-2084: this is an
-# uncertified stated default, not a measured bound on MAGEMin extrapolation.
-D497_HELD_CURVE_SILICA_EDGE_WINDOW_WT_PCT = 5.0
 DEGRADED_PATH_ENGAGEMENT_KEYS = (
     'vapour_pressure_extrapolation',
     'condensation_antoine_extrapolation',
@@ -5642,6 +5640,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         from simulator.vapour_rail.run_disclosure import accept_stored_memo
 
+        self._melt_redox_gate_runtime_curve = None
+        self._melt_redox_gate_runtime_redox_state = None
+
         def _carried_disclosures(
             source: Mapping[str, Any] | None,
         ) -> dict[str, Any]:
@@ -5952,10 +5953,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._stamp_kress_floor_diagnostic(gate_diagnostic)
         self._last_melt_redox_liquidus_gate_diagnostic = gate_diagnostic
         runtime_curve = dict(normalized_curve)
-        # Carry the actual request kind only on this hour's live result. The
-        # memo record above remains identity-clean and contains no runtime tag.
-        runtime_curve['redox_state_identity'] = redox_state
-        return _gate_curve_live_publication(normalized_record, runtime_curve)
+        # Keep the public gate curve byte-for-byte equal to the validated
+        # provider curve. The transient identity belongs to this exact object,
+        # not in its public mapping or memo identity.
+        live_publication = _gate_curve_live_publication(
+            normalized_record, runtime_curve
+        )
+        self._melt_redox_gate_runtime_curve = runtime_curve
+        self._melt_redox_gate_runtime_redox_state = redox_state
+        return live_publication
 
     def _melt_redox_liquid_fraction_factor(
         self,
@@ -6067,6 +6073,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if isinstance(previous, Mapping)
             else None
         )
+        composition_reader = getattr(
+            getattr(self, 'melt', None), 'composition_wt_pct', None,
+        )
+        composition = composition_reader() if callable(composition_reader) else {}
 
         def _identity_payload(value: Any) -> Dict[str, Any] | None:
             if value is None:
@@ -6077,24 +6087,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
         held_curve_rejected_for_identity = False
         if isinstance(previous, Mapping):
-            matches = getattr(current_domain_identity, 'matches', None)
-            domain_identity_matches = (
-                bool(matches(held_domain_identity))
-                if callable(matches)
-                else current_domain_identity == held_domain_identity
-            )
-            redox_identity_mismatch = not d497_held_curve_redox_identity_matches(
+            identity_decision = d497_held_curve_identity_decision(
+                current_domain_identity,
+                held_domain_identity,
                 current_redox_state,
                 held_redox_state,
+                composition,
+                previous.get('composition_wt_pct'),
             )
-            held_curve_rejected_for_identity = (
-                not domain_identity_matches
-                or redox_identity_mismatch
+            held_curve_rejected_for_identity = identity_decision is None or (
+                identity_decision.get('kind') == 'silica_edge'
             )
-        composition_reader = getattr(
-            getattr(self, 'melt', None), 'composition_wt_pct', None,
-        )
-        composition = composition_reader() if callable(composition_reader) else {}
         return {
             'type': 'no_admissible_liquidus_authority',
             'status': 'action_withheld',
@@ -6140,6 +6143,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         if isinstance(current_redox_state, RedoxState):
             return current_redox_state
+        if gate_authority is getattr(
+            self, '_melt_redox_gate_runtime_curve', None
+        ):
+            current_redox_state = getattr(
+                self, '_melt_redox_gate_runtime_redox_state', None
+            )
+            if isinstance(current_redox_state, RedoxState):
+                return current_redox_state
         # A scalar reservoir value cannot recover whether the active input
         # was absolute or buffer-relative. Without the runtime curve identity,
         # leave the current kind unknown so d-497 cannot invent a mismatch.
@@ -6158,8 +6169,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         gate_refusal = gate_authority.get('gate_provider_refusal')
         if not (
             isinstance(gate_refusal, Mapping)
-            and gate_refusal.get('qualification')
-            == 'out_of_domain_kress91_floor_prediction'
+            and gate_refusal.get('qualification') in {
+                'out_of_domain_kress91_floor_prediction',
+                'first_call_kress91_floor_prediction',
+                'd497_held_curve_silica_edge',
+            }
         ):
             return None
 
@@ -6173,18 +6187,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if isinstance(gate_authority, Mapping)
             else getattr(gate_authority, 'verdict_identity', None)
         ) or getattr(self, '_freeze_gate_current_magemin_domain_identity', None)
-        from simulator.melt_backend.magemin import MAGEMinDomainIdentity
-
         if not (
             isinstance(held_curve, Mapping)
             and held_curve.get('liquidus_T_C') is not None
-            and isinstance(held_identity, MAGEMinDomainIdentity)
-            and isinstance(current_identity, MAGEMinDomainIdentity)
-            and held_identity.silica_verdict == 'in_band'
-            and current_identity.silica_verdict == 'extrapolated'
-            and held_identity.projection_threshold_verdict
-            == current_identity.projection_threshold_verdict
-            and held_identity.refusal_reason == current_identity.refusal_reason
         ):
             return None
 
@@ -6192,50 +6197,36 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         current_redox_state = self._melt_redox_state_identity_for_gate(
             gate_authority
         )
-        if (
-            held_redox_state is None
-            or current_redox_state is None
-            or not d497_held_curve_redox_identity_matches(
-                current_redox_state,
-                held_redox_state,
-            )
-        ):
-            return None
-
-        band = current_identity.certified_band
         current_composition = self.melt.composition_wt_pct()
         held_composition = previous.get('composition_wt_pct')
+        identity_decision = d497_held_curve_identity_decision(
+            current_identity,
+            held_identity,
+            current_redox_state,
+            held_redox_state,
+            current_composition,
+            held_composition,
+        )
         if not (
-            isinstance(current_composition, Mapping)
+            isinstance(identity_decision, Mapping)
+            and identity_decision.get('kind') == 'silica_edge'
+            and isinstance(current_composition, Mapping)
             and isinstance(held_composition, Mapping)
         ):
             return None
         try:
-            lower, upper = float(band[0]), float(band[1])
-            current_sio2 = float(current_composition['SiO2'])
             held_evaluation_composition = {
                 str(oxide): float(value)
                 for oxide, value in held_composition.items()
             }
-            held_sio2 = held_evaluation_composition['SiO2']
+            current_sio2 = float(
+                identity_decision['current_sio2_wt_pct']
+            )
+            lower, upper = identity_decision['certified_band_sio2_wt_pct']
+            distance = float(
+                identity_decision['distance_outside_band_wt_pct']
+            )
         except (KeyError, TypeError, ValueError, OverflowError):
-            return None
-        if not (
-            math.isfinite(lower)
-            and math.isfinite(upper)
-            and lower < upper
-            and math.isfinite(current_sio2)
-            and math.isfinite(held_sio2)
-            and lower <= held_sio2 <= upper
-        ):
-            return None
-        if current_sio2 < lower:
-            distance = lower - current_sio2
-        elif current_sio2 > upper:
-            distance = current_sio2 - upper
-        else:
-            return None
-        if distance > D497_HELD_CURVE_SILICA_EDGE_WINDOW_WT_PCT:
             return None
 
         notice: _HeldCurveSilicaEdgeExtrapolationNotice = {
@@ -6275,10 +6266,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             return curve, False
         if isinstance(curve, Mapping):
             gate_refusal = curve.get('gate_provider_refusal')
+            gate_qualification = (
+                gate_refusal.get('qualification')
+                if isinstance(gate_refusal, Mapping)
+                else None
+            )
             floor_is_out_of_domain = (
-                isinstance(gate_refusal, Mapping)
-                and gate_refusal.get('qualification')
+                gate_qualification
                 == 'out_of_domain_kress91_floor_prediction'
+            )
+            d497_held_edge = (
+                gate_qualification == 'd497_held_curve_silica_edge'
             )
             is_floor = (
                 curve.get('source')
@@ -6290,7 +6288,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     curve,
                     T_K,
                 )
-                if floor_is_out_of_domain or is_floor
+                if floor_is_out_of_domain or is_floor or d497_held_edge
                 else None
             )
             held_curve_rejected_for_identity = (
@@ -6298,7 +6296,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 and notice.get('held_curve_rejection')
                 == 'identity_mismatch'
             )
-            if floor_is_out_of_domain or held_curve_rejected_for_identity:
+            if (
+                floor_is_out_of_domain
+                or d497_held_edge
+                or held_curve_rejected_for_identity
+            ):
                 held_extrapolation = (
                     PyrolysisSimulator._d497_held_curve_silica_edge_extrapolation(
                         self,
@@ -8569,7 +8571,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     ),
                     capacity_solve=True,
                 )
-            if outcome.refusal is not None:
+            initial_channel_states = batch_flux_overlay.get(
+                'batch_channel_states', {}
+            )
+            capacity_may_revalidate_physical_zeros = bool(
+                isinstance(initial_channel_states, Mapping)
+                and initial_channel_states
+                and all(
+                    state == 'zero_by_physics'
+                    for state in initial_channel_states.values()
+                )
+                and not batch_flux_pressures
+            )
+            if (
+                outcome.refusal is not None
+                and not capacity_may_revalidate_physical_zeros
+            ):
                 _publish_current_transport_parameter_notices(
                     self, batch_flux_overlay
                 )

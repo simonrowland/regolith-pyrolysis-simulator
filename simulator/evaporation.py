@@ -41,6 +41,7 @@ from simulator.chemistry.kernel import (
     ProviderUnavailableError,
 )
 from simulator.fe_redox import (
+    d497_held_curve_identity_decision,
     KRESS91_LIQUID_CALIBRATION_MAX_T_C,
     KRESS91_LIQUID_CALIBRATION_MIN_T_C,
     RedoxState,
@@ -2872,6 +2873,13 @@ class EvaporationMixin:
             and math.isfinite(float(pressure))
             and float(pressure) >= 0.0
         }
+        selected = flux_overlay.get('selected_runtime_pa_by_species', {})
+        selected = dict(selected) if isinstance(selected, Mapping) else {}
+        selected.update(reclosed_pressures)
+        for species in changed - reclosed_pressures.keys():
+            selected.pop(species, None)
+        if isinstance(flux_overlay, dict):
+            flux_overlay['selected_runtime_pa_by_species'] = selected
         rebuilt_controls = EvaporationMixin._evaporation_provider_controls_for_state(
             self,
             base_controls,
@@ -4161,6 +4169,7 @@ class EvaporationMixin:
                     for species in active_species
                     if channel_states.get(species) == 'zero_by_physics'
                 }
+                must_reclose = bool(newly_cap_zero)
                 if newly_cap_zero:
                     active_species.difference_update(newly_cap_zero)
                     closure_publication = {
@@ -4168,9 +4177,6 @@ class EvaporationMixin:
                         for species, pressure in closure_publication.items()
                         if species in active_species
                     }
-                    # Recompute the joint root over the remaining flux
-                    # carriers before any closed price leaves this resolver.
-                    continue
                 cap_zero_revalidated.update(
                     str(species)
                     for species in cap_zero_candidates
@@ -4216,7 +4222,11 @@ class EvaporationMixin:
                     # The just-reopened carrier changes the O-balance root.
                     # Close the full carrier set before publishing any flux.
                     if active_species.intersection(reopened_species):
-                        continue
+                        must_reclose = True
+                if must_reclose:
+                    # Remove cap-proven zeros and insert reopened carriers in
+                    # the same pass, then close the full remaining set.
+                    continue
             closure_failures = {
                 species: reason
                 for species, reason in closure_failures.items()
@@ -5756,6 +5766,24 @@ class EvaporationMixin:
         # The dispatch-only helper centralises melt-derived T/P plumbing
         # so this call site stays in lock-step with the rest of the
         # simulator's kernel callers.
+        pre_handoff_states = flux_overlay_report.get(
+            'batch_channel_states', {}
+        )
+        pre_handoff_forces = flux_overlay_report.get(
+            'net_driving_force_by_species', {}
+        )
+        cap_zero_before_live_handoff = {
+            str(species)
+            for species, state in pre_handoff_states.items()
+            if state == 'zero_by_physics'
+            or (
+                isinstance(pre_handoff_forces, Mapping)
+                and isinstance(pre_handoff_forces.get(str(species)), Mapping)
+                and pre_handoff_forces[str(species)].get(
+                    'driving_force_sign'
+                ) == 'non_positive'
+            )
+        } if isinstance(pre_handoff_states, Mapping) else set()
         control_result = EvaporationMixin._evaporation_flux_control_inputs(
             self,
             equilibrium,
@@ -5774,6 +5802,25 @@ class EvaporationMixin:
         prior_live_surface = getattr(
             self, '_last_langmuir_surface_oxygen', None
         )
+        post_handoff_states = flux_overlay_report.get(
+            'batch_channel_states', {}
+        )
+        reopened_at_live_handoff = {
+            species
+            for species in cap_zero_before_live_handoff
+            if isinstance(post_handoff_states, Mapping)
+            and post_handoff_states.get(species) == 'eligible'
+            and isinstance(
+                control_vapor_pressures.get(species), Real
+            )
+            and not isinstance(
+                control_vapor_pressures.get(species), bool
+            )
+            and math.isfinite(
+                float(control_vapor_pressures[species])
+            )
+            and float(control_vapor_pressures[species]) > 0.0
+        }
         (
             control_vapor_pressures,
             live_langmuir_surface,
@@ -5783,6 +5830,7 @@ class EvaporationMixin:
             self,
             vapor_pressures,
             control_vapor_pressures,
+            reopened_species=reopened_at_live_handoff,
             base_controls=control_inputs,
             overhead_partials_Pa=overhead_partials_Pa,
             overhead_pressure_pa=overhead_pressure_Pa,
@@ -5862,10 +5910,22 @@ class EvaporationMixin:
         )
         if aux_unavailable_by_species:
             for species, reason in aux_unavailable_by_species.items():
+                species = str(species)
+                notices = flux_overlay_report.get('notices')
+                if isinstance(notices, list):
+                    flux_overlay_report['notices'] = [
+                        notice
+                        for notice in notices
+                        if not (
+                            isinstance(notice, Mapping)
+                            and notice.get('kind') == 'vapour_batch_unresolved'
+                            and notice.get('species') == species
+                        )
+                    ]
                 _append_vapour_batch_unresolved_notice(
                     self,
                     flux_overlay_report,
-                    species=str(species),
+                    species=species,
                     reason=str(reason),
                 )
         _publish_current_transport_parameter_notices(
@@ -6932,31 +6992,37 @@ class EvaporationMixin:
         previous = self._freeze_gate_last_good_curve
         if previous is None or previous['provider'] != self._liquid_fraction_provider:
             return None
-        if not redox_state_cache_identity_matches(
-            redox_state,
-            previous.get('redox_state_identity'),
-        ):
-            return None
         diagnostic = failure['provider_diagnostic']
         realized_provider = previous.get('realized_provider')
         magemin_sourced = self._freeze_gate_curve_uses_magemin_domain_identity(
             previous.get('curve') or {}
         )
+        composition = self.melt.composition_wt_pct()
+        previous_composition = previous['composition_wt_pct']
+        identity_decision = None
         if magemin_sourced:
-            # A failed attempt has no domain verdict. Match the last-good
-            # curve against the current request's pre-dispatch identity,
-            # which is computed from the evaluated bulk without the engine.
+            # Use the same d-497 identity decision as the Fe respeciation
+            # owner; the pre-dispatch bulk identity is available even when
+            # this engine call fails.
             magemin_domain_identity = getattr(
                 self, '_freeze_gate_current_magemin_domain_identity', None,
             )
-            if (
-                magemin_domain_identity is None
-                or not magemin_domain_identity.matches(
-                    previous.get('magemin_domain_identity')
-                )
-            ):
+            identity_decision = d497_held_curve_identity_decision(
+                magemin_domain_identity,
+                previous.get('magemin_domain_identity'),
+                redox_state,
+                previous.get('redox_state_identity'),
+                composition,
+                previous_composition,
+            )
+            if identity_decision is None:
                 return None
         else:
+            if not redox_state_cache_identity_matches(
+                redox_state,
+                previous.get('redox_state_identity'),
+            ):
+                return None
             backend_diagnostic = diagnostic.get('backend_diagnostics') or {}
             authority = diagnostic.get('authority')
             certified_band = diagnostic.get('certified_band')
@@ -6976,8 +7042,6 @@ class EvaporationMixin:
             ).get('failed_providers', ())
         }:
             return None
-        composition = self.melt.composition_wt_pct()
-        previous_composition = previous['composition_wt_pct']
         # d-298 applies d-019's best available extension: retain the SAME
         # provider's F(T; w_solved). Composition drift is the approximation.
         # D_1 = sum_i |w_i(now) - w_i(solved)| over oxides, in wt% points;
@@ -7000,7 +7064,12 @@ class EvaporationMixin:
                 or diagnostic.get('reason')
                 or failure['reason']
             ),
-            'qualification': 'held_last_good_curve',
+            'qualification': (
+                'd497_held_curve_silica_edge'
+                if isinstance(identity_decision, Mapping)
+                and identity_decision.get('kind') == 'silica_edge'
+                else 'held_last_good_curve'
+            ),
             'authority': 'extrapolated (held)',
             'failure_hour': int(self.melt.hour),
             'failure_temperature_C': float(self.melt.temperature_C),
@@ -9373,7 +9442,7 @@ class EvaporationMixin:
                         trial_o2_partial = math.nan
                     if (
                         math.isfinite(trial_o2_partial)
-                        and trial_o2_partial >= 0.0
+                        and trial_o2_partial > 0.0
                     ):
                         dispatch_kwargs['observation_pO2_bar'] = (
                             trial_o2_partial / PA_PER_BAR

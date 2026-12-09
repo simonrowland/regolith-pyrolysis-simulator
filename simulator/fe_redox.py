@@ -4,7 +4,7 @@ import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Literal
+from typing import Any, Literal
 
 from simulator.environment import DEFAULT_VACUUM_FLOOR_BAR
 from simulator.feedstock_composition import (
@@ -605,6 +605,9 @@ class RedoxState:
 # that is about 0.06 wt%, too small to materially move a liquidus. Kress is
 # used only to estimate scale, not as authority for this uncertified bound.
 D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10 = 0.05
+# d-497 (regolith-physics, 2026-12-09): stated uncertified default, not a
+# measured bound on MAGEMin silica extrapolation.
+D497_HELD_CURVE_SILICA_EDGE_WINDOW_WT_PCT = 5.0
 
 
 def d497_held_curve_redox_identity_matches(
@@ -627,6 +630,109 @@ def d497_held_curve_redox_identity_matches(
         and current.buffer == held.buffer
         and current.delta_log10 == held.delta_log10
     )
+
+
+def d497_held_curve_identity_decision(
+    current_domain: Any,
+    held_domain: Any,
+    current_redox: RedoxState | None,
+    held_redox: RedoxState | None,
+    current_composition_wt_pct: Mapping[str, Any] | None,
+    held_composition_wt_pct: Mapping[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Apply d-497's single held MAGEMin curve identity decision."""
+    if not d497_held_curve_redox_identity_matches(current_redox, held_redox):
+        return None
+
+    def _value(identity: Any, key: str) -> Any:
+        return identity.get(key) if isinstance(identity, Mapping) else getattr(
+            identity, key, None
+        )
+
+    current_verdict = _value(current_domain, 'silica_verdict')
+    held_verdict = _value(held_domain, 'silica_verdict')
+    current_projection = _value(current_domain, 'projection_threshold_verdict')
+    held_projection = _value(held_domain, 'projection_threshold_verdict')
+    current_band = _value(current_domain, 'certified_band')
+    held_band = _value(held_domain, 'certified_band')
+    current_refusal = _value(current_domain, 'refusal_reason')
+    held_refusal = _value(held_domain, 'refusal_reason')
+
+    def _reusable(
+        identity: Any,
+        verdict: Any,
+        band: Any,
+        projection: Any,
+    ) -> bool:
+        reusable = _value(identity, 'reusable')
+        if isinstance(reusable, bool):
+            return reusable
+        return (
+            verdict in {'in_band', 'extrapolated'}
+            and projection in {'clear', 'refused'}
+            and (verdict != 'extrapolated' or band is not None)
+        )
+
+    if not (
+        _reusable(current_domain, current_verdict, current_band, current_projection)
+        and _reusable(held_domain, held_verdict, held_band, held_projection)
+    ):
+        return None
+    matches = getattr(current_domain, 'matches', None)
+    domain_matches = (
+        bool(matches(held_domain))
+        if callable(matches) and not isinstance(held_domain, Mapping)
+        else (
+            current_verdict == held_verdict
+            and current_projection == held_projection
+            and current_band == held_band
+            and current_refusal == held_refusal
+        )
+    )
+    if domain_matches:
+        return {'kind': 'exact'}
+    if not (
+        held_verdict == 'in_band'
+        and current_verdict == 'extrapolated'
+        and current_projection == held_projection
+        and current_refusal == held_refusal
+        and isinstance(current_band, (tuple, list))
+        and len(current_band) == 2
+        and isinstance(current_composition_wt_pct, Mapping)
+        and isinstance(held_composition_wt_pct, Mapping)
+    ):
+        return None
+    try:
+        lower, upper = float(current_band[0]), float(current_band[1])
+        current_sio2 = float(current_composition_wt_pct['SiO2'])
+        held_sio2 = float(held_composition_wt_pct['SiO2'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if not (
+        math.isfinite(lower)
+        and math.isfinite(upper)
+        and lower < upper
+        and math.isfinite(current_sio2)
+        and math.isfinite(held_sio2)
+        and lower <= held_sio2 <= upper
+    ):
+        return None
+    if lower <= current_sio2 <= upper:
+        return None
+    distance = (
+        lower - current_sio2
+        if current_sio2 < lower
+        else current_sio2 - upper
+    )
+    if distance > D497_HELD_CURVE_SILICA_EDGE_WINDOW_WT_PCT:
+        return None
+    return {
+        'kind': 'silica_edge',
+        'current_sio2_wt_pct': current_sio2,
+        'held_sio2_wt_pct': held_sio2,
+        'certified_band_sio2_wt_pct': (lower, upper),
+        'distance_outside_band_wt_pct': distance,
+    }
 
 
 def _non_absolute_redox_state_kwargs(

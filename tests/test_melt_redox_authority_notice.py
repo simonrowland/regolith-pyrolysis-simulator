@@ -444,6 +444,130 @@ def test_d497_uses_held_curve_with_flag_and_runs_respeciation(monkeypatch) -> No
     ] == notice
 
 
+def test_h139_real_gate_failure_uses_shared_d497_identity_decision(
+    monkeypatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from simulator.chemistry.kernel import ChemistryIntent
+
+    sim = _make_sim()
+    sim.melt.temperature_C = 1400.0
+    held_domain = {
+        'silica_verdict': 'in_band',
+        'certified_band': None,
+        'projection_threshold_verdict': 'clear',
+        'refusal_reason': None,
+    }
+    current_domain = {
+        'silica_verdict': 'extrapolated',
+        'certified_band': (30.0, 80.0),
+        'projection_threshold_verdict': 'clear',
+        'refusal_reason': None,
+    }
+    held_identity = MAGEMinDomainIdentity(**held_domain)
+    current_identity = MAGEMinDomainIdentity(**current_domain)
+    current_composition = {
+        'SiO2': 28.510233177914213,
+        'FeO': 55.0,
+        'Fe2O3': 14.0,
+    }
+    held_composition = {'SiO2': 31.0, 'FeO': 55.0, 'Fe2O3': 14.0}
+    current_redox = RedoxState.absolute(-2.0)
+    held_redox = RedoxState.absolute(-2.0002451172401443)
+    sim.melt.composition_wt_pct = lambda: dict(current_composition)
+    sim._current_melt_redox_fO2_log = lambda: -2.0
+    sim._liquid_fraction_provider = 'magemin'
+    sim._freeze_gate_current_magemin_domain_identity = current_identity
+    sim._freeze_gate_last_good_curve = {
+        'provider': 'magemin',
+        'realized_provider': 'magemin',
+        'curve': {
+            'source': 'gate_liquid_fraction:magemin',
+            'solidus_T_C': 1200.0,
+            'liquidus_T_C': 1300.0,
+            'path': ((1200.0, 0.0), (1300.0, 1.0)),
+        },
+        'computed_hour': 138,
+        'composition_wt_pct': held_composition,
+        'redox_state_identity': held_redox,
+        'magemin_domain_identity': held_identity,
+    }
+    sim._freeze_gate_liquid_fraction_cache = None
+    sim._freeze_gate_liquid_fraction_curve_memo = {}
+    sim._freeze_gate_shared_curve_cache = None
+    sim._freeze_gate_held_curve_record = None
+    sim._freeze_gate_curve_in_progress = False
+    sim._pt0_store = lambda: None
+    sim.atom_ledger.load_external_mol(
+        'process.overhead_gas',
+        {'O2': 1000.0},
+        source='fund h139 d-497 gate-failure test',
+        material_origin='feedstock',
+    )
+    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -2.1
+    sim.melt.oxygen_reservoir.reference_T_K = 1873.15
+    sim._sync_oxygen_reservoir_mirror()
+    sim._fe_redox_respeciation_diagnostics_this_hr = []
+
+    def current_domain_key(**_kwargs):
+        sim._freeze_gate_current_magemin_domain_identity = current_identity
+        return ('h139',), None
+
+    monkeypatch.setattr(
+        sim, '_freeze_gate_cache_key_and_domain', current_domain_key
+    )
+    monkeypatch.setattr(
+        sim, '_register_freeze_gate_liquid_fraction_providers', lambda: None
+    )
+    gate_dispatches = []
+
+    def fail_real_gate_dispatch(intent, **_kwargs):
+        gate_dispatches.append(intent)
+        return SimpleNamespace(
+            status='not_converged',
+            diagnostic={
+                'backend_status_reason': 'engine_not_converged',
+                'magemin_sourced': True,
+                'gate_provider_step_down': {
+                    'failed_providers': [{'provider': 'magemin'}],
+                },
+            },
+            warnings=(),
+        )
+
+    monkeypatch.setattr(sim, '_dispatch_only', fail_real_gate_dispatch)
+    curve = sim._melt_redox_liquidus_gate_curve(redox_state=current_redox)
+
+    assert gate_dispatches == [ChemistryIntent.GATE_LIQUID_FRACTION]
+    assert curve['source'] == 'gate_liquid_fraction:magemin'
+    assert curve['gate_provider_refusal']['qualification'] == (
+        'd497_held_curve_silica_edge'
+    )
+    assert 'redox_state_identity' not in curve
+    transitions_before = len(sim.atom_ledger.transitions)
+    result = sim._apply_fe_redox_respeciation(gate_authority=curve)
+
+    assert len(sim.atom_ledger.transitions) > transitions_before
+    assert result['gate_authority']['source'] == 'gate_liquid_fraction:magemin'
+    notice = result['liquidus_authority_notice']
+    assert notice['type'] == 'held_curve_silica_edge_extrapolation'
+    assert notice['current_magemin_identity'] == current_domain
+    assert notice['held_magemin_identity'] == held_domain
+    assert notice['current_redox_state_identity'] == {
+        'kind': 'absolute', 'log_fO2': -2.0,
+        'buffer': None, 'delta_log10': None,
+    }
+    assert notice['held_redox_state_identity'] == {
+        'kind': 'absolute', 'log_fO2': -2.0002451172401443,
+        'buffer': None, 'delta_log10': None,
+    }
+    assert notice['current_sio2_wt_pct'] == current_composition['SiO2']
+    assert notice['distance_outside_band_wt_pct'] == pytest.approx(
+        30.0 - current_composition['SiO2']
+    )
+
+
 def test_d497_withholds_held_curve_below_five_wt_pct_edge_window(
     monkeypatch,
 ) -> None:

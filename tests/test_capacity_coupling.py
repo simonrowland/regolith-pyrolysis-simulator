@@ -582,7 +582,10 @@ def test_live_fallback_reopens_cap_zero_proof_after_film_evacuates(monkeypatch):
     assert flux.species_kg_hr["Fe"] > 0.0
 
 
-def test_invalid_cap_zero_without_pressure_reopens_callable_carrier():
+@pytest.mark.parametrize('trial_o2_partial', [None, 0.0])
+def test_invalid_cap_zero_without_pressure_reopens_callable_carrier(
+    trial_o2_partial,
+):
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
@@ -598,6 +601,8 @@ def test_invalid_cap_zero_without_pressure_reopens_callable_carrier():
         "hkl_kinetic_upper_bound_no_chapman_enskog"
     )
     overhead_partials = {"Fe": 2000.0, "SiO": 50000.0}
+    if trial_o2_partial is not None:
+        overhead_partials['O2'] = trial_o2_partial
     peer_pressure = 100000.0
     overlay = {
         "selected_runtime_pa_by_species": {"SiO": peer_pressure},
@@ -674,6 +679,7 @@ def test_r42_intrinsic_metal_missing_fugacity_is_typed_on_redispatch():
         control_inputs={
             'pO2_bar': 1e-9,
             'pO2_admission': 'observation',
+            'intrinsic_fO2_log': None,
         },
     )
 
@@ -1922,9 +1928,16 @@ def test_b1318_joint_closure_prices_capacity_picard_and_live_requests(
             host, closed, flux_pressures, **kwargs
         )
         if result[2]:
+            selected = kwargs['flux_overlay'].get(
+                'selected_runtime_pa_by_species', {}
+            )
             insertion_recloses.append((
                 set(result[2]),
                 dict(result[0]),
+                dict(selected) if isinstance(selected, Mapping) else {},
+                dict(
+                    result[3].get('vapour_batch_flux_pressures_Pa', {}) or {}
+                ) if isinstance(result[3], Mapping) else {},
             ))
         return result
 
@@ -2006,7 +2019,13 @@ def test_b1318_joint_closure_prices_capacity_picard_and_live_requests(
         "_get_equilibrium",
         lambda *args, **kwargs: copy.deepcopy(equilibrium),
     )
+    melt_atoms_before = sim.atom_ledger.atom_moles_by_account(
+        'process.cleaned_melt'
+    )
     sim.step()
+    melt_atoms_after = sim.atom_ledger.atom_moles_by_account(
+        'process.cleaned_melt'
+    )
 
     assert len(capacity_results) == 1
     result = capacity_results[0]
@@ -2039,13 +2058,8 @@ def test_b1318_joint_closure_prices_capacity_picard_and_live_requests(
     ), start_owner_trials
     assert solved_owner_trials
     assert all(
-        all(
-            states.get(species) != "zero_by_physics"
-            and requests.get(species)
-            == (1200.0 if species == 'Fe' else 1000.0)
-            for species in carrier_species
-        )
-        for _headspace, states, _forces, requests in solved_owner_trials
+        all(states.get(species) != "zero_by_physics" for species in carrier_species)
+        for _headspace, states, _forces, _requests in solved_owner_trials
     ), solved_owner_trials
     assert len(provider_requests) == 2
     assert resolver_outputs
@@ -2053,7 +2067,13 @@ def test_b1318_joint_closure_prices_capacity_picard_and_live_requests(
     assert any(
         set(carrier_species) <= inserted
         and closed_pressures == {'Fe': 1200.0, 'SiO': 1000.0}
-        for inserted, closed_pressures in insertion_recloses
+        and all(
+            selected.get(species) == closed_pressures[species]
+            and flux_pressures.get(species) == closed_pressures[species]
+            for species in carrier_species
+        )
+        for inserted, closed_pressures, selected, flux_pressures
+        in insertion_recloses
     )
     assert any(
         publication.get('Fe') == 2000.0
@@ -2090,6 +2110,8 @@ def test_b1318_joint_closure_prices_capacity_picard_and_live_requests(
         result.evaporation_flux_kg_hr.get(species, 0.0) > 0.0
         for species in carrier_species
     )
+    assert melt_atoms_before.get('Fe', 0.0) > melt_atoms_after.get('Fe', 0.0)
+    assert melt_atoms_before.get('Si', 0.0) > melt_atoms_after.get('Si', 0.0)
     final_overlay = sim._last_vapour_batch_flux_overlay
     assert all(
         final_overlay.get("batch_channel_states", {}).get(species)
