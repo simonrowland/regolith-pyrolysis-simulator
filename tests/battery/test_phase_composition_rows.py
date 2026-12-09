@@ -1594,7 +1594,7 @@ def test_phase_row_still_refuses_missing_composition_before_defaults(
 
     assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
     assert prediction.refusal_detail["reason"] == "missing_input"
-    assert prediction.refusal_detail["input"] == "not printed"
+    assert prediction.refusal_detail["input"] == "composition"
     assert prediction.execution.state is ExecutionState.NOT_PROBED
     assert calls == []
 

@@ -941,12 +941,16 @@ def test_phase_row_refuses_when_independent_initial_analysis_is_absent(
 
     assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
     assert prediction.refusal_detail["reason"] == "missing_input"
-    assert prediction.refusal_detail["input"] == "initial glass analysis not available"
+    assert prediction.refusal_detail["input"] == "composition"
+    assert prediction.refusal_detail["detail"] == "initial glass analysis not available"
 
 
 def _assert_missing_mno_refusal(prediction) -> None:
     assert prediction.refusal_detail["reason"] == "missing_input"
-    assert "MnO" in prediction.refusal_detail["input"]
+    assert prediction.refusal_detail["input"] == "composition"
+    assert prediction.refusal_detail.get("detail") == (
+        "mass-percent composition is not usable: missing major oxides: MnO"
+    )
 
 
 def test_table3_unanalysed_mno_pairs_remain_precisely_refused(
@@ -993,7 +997,7 @@ def test_missing_component_diagnostic_mutation_probe(migrated_kress, monkeypatch
         prediction = production_predict_phase_row(*args, **kwargs)
         if prediction.refusal_detail.get("reason") == "missing_input":
             detail = dict(prediction.refusal_detail)
-            detail["input"] = "composition"
+            detail.pop("detail", None)
             return replace(prediction, refusal_detail=detail)
         return prediction
 

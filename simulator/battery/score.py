@@ -14197,7 +14197,7 @@ def _predict_phase_row(
     ):
         return refused(
             RefusalReason.IDENTITY_INCOMPLETE,
-            {"reason": "missing_input", "input": getattr(composition_state, "reason", None) or "composition"},
+            {"reason": "missing_input", "input": "composition", "detail": getattr(composition_state, "reason", None)},
             execution=ExecutionState.NOT_PROBED,
         )
     metal_charge = _unaccepted_metal_charge(engine, composition_state.value)
