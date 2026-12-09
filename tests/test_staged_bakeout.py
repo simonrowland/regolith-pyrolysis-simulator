@@ -304,17 +304,23 @@ def test_c2a_staged_is_deterministic_and_keeps_sio_stage_capture():
 def test_c2a_staged_ferric_divergence_remains_diagnostic():
     sim = _run_staged()
 
-    melt_kg = sim.atom_ledger.kg_by_account("process.cleaned_melt")
     divergence = sim.melt.oxygen_reservoir.ferric_divergence
+    respeciation = sim._last_fe_redox_respeciation_diagnostic
 
-    assert melt_kg.get("Fe2O3", 0.0) > 0.0
-    assert (
-        divergence["delta_abs"] <= FERRIC_DIVERGENCE_WARNING_THRESHOLD
-        or divergence.get("attribution") in {
-            "managed_floor_unbacked",
-            "sub_liquid_respeciation_deferred",
-        }
+    assert divergence["warning"] is True
+    assert divergence["implied_ferric_fraction"] > divergence[
+        "ledger_ferric_fraction"
+    ]
+    assert divergence["delta_abs"] > FERRIC_DIVERGENCE_WARNING_THRESHOLD
+    assert respeciation["status"] == "refused"
+    assert respeciation["reason"] == "fe_redox_respeciation_o2_unavailable"
+    assert respeciation["available_o2_mol"] < respeciation["required_o2_mol"], (
+        "FeO oxidation requires real O2: 4 FeO + O2 -> 2 Fe2O3; "
+        f"available={respeciation.get('available_o2_mol')!r} mol, "
+        f"required={respeciation.get('required_o2_mol')!r} mol"
     )
+    assert respeciation["unfunded_o2_mol"] > 0.0
+    assert _max_mass_balance_pct(sim) <= MASS_BALANCE_MAX_PCT
 
 
 def test_c2a_staged_pipework_flags_upstream_cold_spots():
