@@ -301,7 +301,7 @@ def test_c2a_staged_is_deterministic_and_keeps_sio_stage_capture():
     assert pins["staged_product_sio_kg"] == pytest.approx(0.0)
 
 
-def test_c2a_staged_respeciates_evaporative_metal_loss_internal_o():
+def test_c2a_staged_ferric_divergence_remains_diagnostic():
     sim = _run_staged()
 
     melt_kg = sim.atom_ledger.kg_by_account("process.cleaned_melt")

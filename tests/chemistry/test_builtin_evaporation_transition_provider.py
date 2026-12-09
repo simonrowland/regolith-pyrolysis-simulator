@@ -7,8 +7,8 @@ Covers:
 * Capability profile: provider is authoritative for
   ``EVAPORATION_TRANSITION`` and declares the accounts the
   legacy transition touches (``process.cleaned_melt``,
-  ``process.overhead_gas``, ``process.condensation_train``,
-  ``reservoir.fo2_buffer``).
+  ``process.overhead_gas``, ``process.condensation_train``).
+  Parent-oxide O2 is gas for the sweep, not melt redox-buffer inventory.
 * Account filter: the kernel filter scopes the provider's view to those
   declared accounts only -- a metal-phase seed must NOT cross the boundary.
 * Atom-balance gate: a malformed proposal that does NOT conserve atoms
@@ -144,14 +144,13 @@ def test_provider_declares_only_evaporation_transition_intent():
 
 
 @pytest.mark.xdist_group("serial")
-def test_provider_declares_four_evaporation_accounts():
+def test_provider_declares_three_evaporation_accounts():
     provider = BuiltinEvaporationTransitionProvider()
     profile = provider.capability_profile()
     assert profile.declared_accounts == frozenset({
         "process.cleaned_melt",
         "process.overhead_gas",
         "process.condensation_train",
-        "reservoir.fo2_buffer",
     })
 
 
@@ -214,7 +213,6 @@ def test_kernel_filters_provider_to_declared_accounts_only(
         "process.cleaned_melt",
         "process.overhead_gas",
         "process.condensation_train",
-        "reservoir.fo2_buffer",
     })
     for accounts in seen_accounts:
         assert accounts == expected, (
@@ -335,7 +333,7 @@ def test_provider_emits_expected_proposal_for_known_inputs(
 
     * the proposal debits ``process.cleaned_melt`` for parent oxide,
     * the proposal credits ``process.condensation_train`` for vapor,
-    * the proposal credits ``reservoir.fo2_buffer`` for the internal O2 carrier,
+    * the proposal credits ``process.overhead_gas`` for the O2 coproduct,
     * the atom-balance proof is element-by-element zero (within
       tolerance).
     """
@@ -415,15 +413,34 @@ def test_provider_emits_expected_proposal_for_known_inputs(
         expected_oxide_kg / mw_na2o, rel=1e-12
     )
 
-    # Credit side: condensation_train with vapor + internal fO2 buffer with O2.
+    # The condensed vapor goes to the train; its O2 coproduct remains gas.
     assert set(proposal.credits) == {
         "process.condensation_train",
-        "reservoir.fo2_buffer",
+        "process.overhead_gas",
     }
     cond_train_credit = dict(proposal.credits["process.condensation_train"])
-    buffer_credit = dict(proposal.credits["reservoir.fo2_buffer"])
+    overhead_credit = dict(proposal.credits["process.overhead_gas"])
     assert cond_train_credit["Na"] == pytest.approx(rate_kg_hr / mw_na, rel=1e-12)
-    assert buffer_credit["O2"] == pytest.approx(expected_o2_kg / mw_o2, rel=1e-12)
+    expected_o2_mol = expected_o2_kg / mw_o2
+    assert overhead_credit["O2"] == pytest.approx(expected_o2_mol, rel=1e-12)
+    assert "reservoir.fo2_buffer" not in proposal.credits
+    assert sim._project_evaporation_overhead_source_mol_hr(
+        {"Na": rate_kg_hr}, {"Na": canonical_stoich},
+    )["O2"] == pytest.approx(expected_o2_mol, rel=1e-12)
+
+    buffer_controls = dict(request.control_inputs)
+    buffer_controls["sp_data"] = {
+        "oxygen_destination": "reservoir.fo2_buffer",
+    }
+    buffer_result = provider.dispatch(IntentRequest(
+        intent=ChemistryIntent.EVAPORATION_TRANSITION,
+        account_view=view,
+        temperature_C=1500.0,
+        pressure_bar=1e-6,
+        control_inputs=buffer_controls,
+    ))
+    assert buffer_result.status == "unsupported"
+    assert "reservoir.fo2_buffer" in buffer_result.diagnostic["reason"]
 
     # Atom-balance proof: every element should net to ~0
     for element, net in dict(proposal.atom_balance_proof).items():
@@ -546,8 +563,8 @@ def test_provider_matches_legacy_credit_evaporation_transition_pattern(
     * debit: ``process.cleaned_melt`` with the parent oxide,
     * credit: ``process.condensation_train`` with the condensed vapor
       (or vapor disproportionation products),
-    * credit: ``process.overhead_gas`` with uncondensed vapor / oxide-vapor O2,
-    * credit: ``reservoir.fo2_buffer`` with elemental-metal parent-oxide O.
+    * credit: ``process.overhead_gas`` with uncondensed vapor and the O2
+      coproduct from every evaporation channel.
 
     Note: this test runs the simulator -- which uses the kernel path --
     so the assertion is that the committed transitions take the same
@@ -604,7 +621,6 @@ def test_provider_matches_legacy_credit_evaporation_transition_pattern(
         "process.cleaned_melt",
         "process.overhead_gas",
         "process.condensation_train",
-        "reservoir.fo2_buffer",
     }
     for trans in evap_transitions:
         for lot in trans.debits:
@@ -758,14 +774,13 @@ def test_evaporation_transition_does_not_apply_per_species_scale(
     expected_o2_kg = rate_kg_hr * O2_per_product_kg
 
     overhead_credit = dict(proposal.credits["process.overhead_gas"])
-    buffer_credit = dict(proposal.credits["reservoir.fo2_buffer"])
     assert overhead_credit["Na"] == pytest.approx(
         expected_vapor_kg / mw_na, rel=1e-12
     )
-    assert "O2" not in overhead_credit
-    assert buffer_credit["O2"] == pytest.approx(
+    assert overhead_credit["O2"] == pytest.approx(
         expected_o2_kg / mw_o2, rel=1e-12
     )
+    assert "reservoir.fo2_buffer" not in proposal.credits
 
     # Sanity: the diagnostic reports credited_condensed_kg=0 so a future
     # caller's scaling-of-the-deposit-leg path stays unambiguous.

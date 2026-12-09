@@ -295,14 +295,13 @@ def _project_evaporation_overhead_source_mol_hr(
         oxygen_destination = str(
             stoich.get('oxygen_destination') or ''
         )
-        vapor_oxygen_atoms = float(
-            formula.elements.get('O', 0.0) or 0.0
-        )
+        # Forecast the provider's ledger destination: every nonzero O2 leg
+        # from an evaporation reaction is overhead gas, including the
+        # coproduct from elemental-metal rows. A catalog row that explicitly
+        # requests the old buffer destination is refused by the provider.
         if (
-            o2_kg_hr < 0.0
-            or (oxygen_destination != 'reservoir.fo2_buffer'
-                and (vapor_oxygen_atoms > 0.0
-                     or oxygen_destination == 'process.overhead_gas'))
+            o2_kg_hr != 0.0
+            and oxygen_destination != 'reservoir.fo2_buffer'
         ):
             source_mol_hr['O2'] = (
                 source_mol_hr.get('O2', 0.0)
@@ -7349,9 +7348,9 @@ class EvaporationMixin:
         Species condense preferentially in stages where the stage
         temperature is well below the species' condensation temperature.
 
-        For elemental-metal evaporation from a parent oxide, the oxygen
-        coproduct is credited to ``reservoir.fo2_buffer``. That redox buffer is
-        not a terminal stored-oxygen product account.
+        For every evaporation stoichiometry, the oxygen coproduct is credited
+        to ``process.overhead_gas``. The melt redox buffer is reserved for
+        oxygen that changes melt valence without leaving with a vapor.
 
         CONDENSATION_ROUTE intent -- kernel-authoritative.
 
@@ -7365,8 +7364,7 @@ class EvaporationMixin:
         committed through the kernel. The flow per species is:
 
         1. EVAPORATION_TRANSITION dispatched with ``remaining=rate`` --
-           ALL vapor routed to ``process.overhead_gas``; elemental-metal
-           parent-oxide oxygen stays in ``reservoir.fo2_buffer``. No
+           vapor and its O2 coproduct route to ``process.overhead_gas``. No
            condensation_train credit from that intent.
         2. CONDENSATION_ROUTE dispatched with the analytically smoothed
            per-species condensed_kg derived from
@@ -8266,6 +8264,22 @@ class EvaporationMixin:
         # Branch: every evaporation credit declares the Na headspace
         # well-mixed; partial gas withdrawals attribute pro rata.
         self._mark_overhead_na_origin_pool()
+        overhead_o2_coproduct_mol = self._transition_species_mol(
+            transition,
+            side='credits',
+            account='process.overhead_gas',
+            species='O2',
+        )
+        if overhead_o2_coproduct_mol > 0.0:
+            # The provider has already booked this coproduct to the headspace.
+            # Track this hour's amount so the Fe split does not reuse the same
+            # O2 before the sweep removes it.
+            self._evaporation_coproduct_o2_mol_this_hr = (
+                float(getattr(
+                    self, '_evaporation_coproduct_o2_mol_this_hr', 0.0,
+                ) or 0.0)
+                + overhead_o2_coproduct_mol
+            )
         # Green: K and Mg are the same source-mixed overhead pool,
         # declared when that cation is the credited species.
         if species in ('K', 'Mg'):

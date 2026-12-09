@@ -100,6 +100,21 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
             raise ValueError("internal_o2_capacity_mol must be finite") from exc
         if not math.isfinite(internal_o2_capacity_mol):
             raise ValueError("internal_o2_capacity_mol must be finite")
+        try:
+            evaporation_coproduct_o2_mol = float(
+                controls.get("evaporation_coproduct_o2_mol", 0.0) or 0.0
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "evaporation_coproduct_o2_mol must be finite and non-negative"
+            ) from exc
+        if (
+            not math.isfinite(evaporation_coproduct_o2_mol)
+            or evaporation_coproduct_o2_mol < 0.0
+        ):
+            raise ValueError(
+                "evaporation_coproduct_o2_mol must be finite and non-negative"
+            )
         o2_account = (
             FO2_BUFFER_ACCOUNT
             if oxygen_source in BUFFER_BACKED_OXYGEN_SOURCES
@@ -237,7 +252,7 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                     2.0 * available_o2_mol,
                 )
             else:
-                available_o2_mol = max(
+                ledger_overhead_o2_mol = max(
                     0.0,
                     float(
                         (accounts.get(OXYGEN_ACCOUNT, {}) or {}).get(
@@ -246,6 +261,16 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                         )
                         or 0.0
                     ),
+                )
+                # Coproduced O2 is gas the sweep removes after this same-hour
+                # Fe split. Premise: only other ledger O2 can oxidize Fe now.
+                # Algebra: available = max(0, ledger O2 - this-hour
+                # evaporation coproduct). Units: mol O2. Limits: zero
+                # coproduct preserves the full ledger pool; if the pool is
+                # only the coproduct, no ferric oxygen is available.
+                available_o2_mol = max(
+                    0.0,
+                    ledger_overhead_o2_mol - evaporation_coproduct_o2_mol,
                 )
                 applied_delta_fe2o3_mol = delta_fe2o3_mol
             feo_debit_mol = 2.0 * applied_delta_fe2o3_mol

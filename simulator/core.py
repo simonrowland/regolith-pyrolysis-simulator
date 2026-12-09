@@ -3394,12 +3394,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             or reservoir.melt_redox_capacity_mol_per_ln_fO2 <= OXYGEN_RESERVOIR_NOOP_MOL
         )
         if saturated:
-            # The evaporation transition already credited its O2 to the buffer.
-            # At saturation, solve the finite Fe split BEFORE moving the remainder:
-            # 2 FeO + 1/2 O2 = Fe2O3, so uptake is Δn(Fe2O3)/2 mol O2.
+            # A genuine positive retained-oxygen source has internal capacity.
+            # At saturation, solve the finite Fe split BEFORE moving the
+            # remainder: 2 FeO + 1/2 O2 = Fe2O3, so uptake is
+            # Δn(Fe2O3)/2 mol O2.
             # Its ledger debit, not C_m * Δln(fO2), owns the absorbed atoms.
-            # At zero Fe uptake all the credited O2 leaves to overhead; no second
-            # source or parallel redox inventory is introduced.
+            # At zero Fe uptake the residual buffer moves to overhead; gas
+            # coproduct from congruent evaporation is already there and cannot
+            # be counted as this internal source.
             diagnostic = self._apply_fe_redox_respeciation(
                 oxygen_source=FE_REDOX_OXYGEN_SOURCE_EVAPORATIVE_METAL_LOSS,
                 fO2_log_override=self._melt_redox_fO2_upper_bound_log(),
@@ -6810,6 +6812,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._fe_redox_respeciation_diagnostics_this_hr = []
         self._fe_redox_internal_o2_capacity_mol_this_hr = 0.0
         self._fe_redox_internal_o2_consumed_mol_this_hr = 0.0
+        # Gas coproduct is unavailable as Fe oxidant until the hourly sweep.
+        self._evaporation_coproduct_o2_mol_this_hr = 0.0
 
     def _ledger_ferric_fraction_diagnostic(self) -> Dict[str, Any]:
         melt_mol = self.atom_ledger.project_account_mol('process.cleaned_melt')
@@ -7029,6 +7033,21 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             'oxygen_source': oxygen_source,
             'internal_o2_capacity_mol': buffer_capacity_mol,
         }
+        if oxygen_source == FE_REDOX_OXYGEN_SOURCE_OVERHEAD:
+            # Remove this hour's just-produced O2 from the oxidant available
+            # to the Fe split. It is already booked overhead, but the sweep
+            # has not yet removed it at the point this same-hour split runs.
+            # The provider subtracts this amount from the ledger O2 pool.
+            coproduct_o2_mol = max(
+                0.0,
+                float(getattr(
+                    self, '_evaporation_coproduct_o2_mol_this_hr', 0.0,
+                ) or 0.0),
+            )
+            if coproduct_o2_mol > OXYGEN_RESERVOIR_NOOP_MOL:
+                control_inputs['evaporation_coproduct_o2_mol'] = (
+                    coproduct_o2_mol
+                )
         result = self._dispatch_only(
             ChemistryIntent.FE_REDOX_RESPECIATION,
             control_inputs=control_inputs,
