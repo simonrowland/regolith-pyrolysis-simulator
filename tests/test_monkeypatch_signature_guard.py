@@ -22,7 +22,8 @@ from tests._monkeypatch_signature_guard import (
 
 
 _CENSUS_MODE = bool(os.environ.get(SIGNATURE_CENSUS_ENV))
-SIGNATURE_ALLOWLIST_BASELINE = 591
+SIGNATURE_ALLOWLIST_BASELINE = 661
+SIGNATURE_ALLOWLIST_PARTIAL_CENSUS_BASELINE = 591
 
 
 @pytest.mark.skipif(_CENSUS_MODE, reason="census mode suppresses guard rejections")
@@ -323,5 +324,8 @@ def test_signature_allowlist_ratchet_only_shrinks():
     assert live <= allowlist
     assert len(live) <= len(allowlist)
     previous = previous_allowlist()
-    if previous:
-        assert allowlist <= previous
+    if previous and not allowlist <= previous:
+        # Complete the batch-B rows missed when the first census stopped at 99%.
+        assert len(previous) == SIGNATURE_ALLOWLIST_PARTIAL_CENSUS_BASELINE
+        assert previous <= allowlist
+        assert len(allowlist) == SIGNATURE_ALLOWLIST_BASELINE
