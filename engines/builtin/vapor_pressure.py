@@ -3231,9 +3231,13 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             if intrinsic_fO2_log_supplied
             else None
         )
-        # Transport pO2 belongs to the surface flux. An absent intrinsic
-        # melt fO2 cannot supply a metal-source reaction input.
-        melt_dissociation_pO2_bar = None
+        # Keep the legacy standalone provider calculation unchanged. A
+        # redispatch is an observation of this trial's transport state and
+        # must not substitute that state for missing intrinsic melt fO2.
+        observation_redispatch = controls.get('pO2_admission') == 'observation'
+        melt_dissociation_pO2_bar = (
+            None if observation_redispatch else transport_pO2_bar
+        )
         melt_dissociation_pO2_clamped = False
         if intrinsic_fO2_log is not None:
             melt_dissociation_pO2_bar, melt_dissociation_pO2_clamped = (
@@ -3251,8 +3255,16 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             temperature_K=T_K,
         )
         warnings: list[str] = []
+        provider_outcomes_by_species: dict[str, dict[str, str]] = {}
 
         def flag_missing_intrinsic_fO2(species: str, pressure_rail: str) -> None:
+            provider_outcomes_by_species[species] = {
+                'kind': 'species_local_refusal',
+                'status': 'refused',
+                'reason': 'missing_evidence',
+                'required_input': 'intrinsic_fO2_log',
+                'pressure_rail': pressure_rail,
+            }
             warnings.append(
                 "missing_intrinsic_fO2: "
                 f"species={species} pressure_rail={pressure_rail} "
@@ -3942,7 +3954,8 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     and melt_dissociation_pO2_bar is None
                 ):
                     flag_missing_intrinsic_fO2(
-                        species, "gas_rail_standard_reaction"
+                        species,
+                        "gas_rail_liquid_oxide_standard_reaction",
                     )
                     continue
                 # t-571: O2 enters through channel #1 (owner-gated,
@@ -4999,6 +5012,10 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             )
         if feo_activity_diagnostic is not None:
             diagnostic["a_FeO_calphad"] = feo_activity_diagnostic
+        if provider_outcomes_by_species:
+            diagnostic['provider_outcomes_by_species'] = (
+                provider_outcomes_by_species
+            )
 
         _register_direct_flagged_continuations(
             vapor_pressures=vapor_pressures,

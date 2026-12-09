@@ -2759,19 +2759,21 @@ class EvaporationMixin:
         closed_pressures: Mapping[str, float],
         flux_pressures: Mapping[str, float],
         *,
+        base_controls: Mapping[str, Any],
         overhead_partials_Pa: Mapping[str, float],
+        overhead_pressure_pa: float | None,
         vapor_pressure_diagnostic: Mapping[str, Any],
         flux_overlay: Mapping[str, Any],
         surface: Any,
-    ) -> tuple[dict[str, float], Any, set[str]]:
-        """Re-close one trial when controls reopen a carrier after closure."""
+    ) -> tuple[dict[str, float], Any, set[str], Mapping[str, Any] | None]:
+        """Re-close changed carriers and rebuild their cap proof and overlay."""
         before = {
-            str(species)
+            str(species): float(pressure)
             for species, pressure in closed_pressures.items()
             if isinstance(pressure, Real)
             and not isinstance(pressure, bool)
             and math.isfinite(float(pressure))
-            and float(pressure) > 0.0
+            and float(pressure) >= 0.0
         }
         after = {
             str(species): float(pressure)
@@ -2779,25 +2781,41 @@ class EvaporationMixin:
             if isinstance(pressure, Real)
             and not isinstance(pressure, bool)
             and math.isfinite(float(pressure))
-            and float(pressure) > 0.0
+            and float(pressure) >= 0.0
         }
-        inserted = set(after) - before
-        if not inserted:
-            return after, surface, set()
+        changed = {
+            species
+            for species in before.keys() | after.keys()
+            if before.get(species) != after.get(species)
+        }
+        if not changed:
+            return before, surface, set(), None
 
         context = getattr(self, '_langmuir_flux_closure_context', None)
         if not isinstance(context, dict) or not isinstance(
             context.get('publication_Pa'), Mapping
         ):
-            return dict(closed_pressures), surface, inserted
+            return after, surface, changed, None
         publication = dict(context['publication_Pa'])
         raw_pressures = vapor_pressure_diagnostic.get(
             'vapor_pressures_Pa', {}
         )
+        channel_states = flux_overlay.get('batch_channel_states', {})
         selected_pressures = flux_overlay.get(
             'selected_runtime_pa_by_species', {}
         )
-        for species in inserted:
+        for species in changed:
+            if (
+                species not in after
+                or after[species] <= 0.0
+                or (
+                    isinstance(channel_states, Mapping)
+                    and channel_states.get(species) == 'zero_by_physics'
+                )
+            ):
+                # A zero or omitted carrier is not an active root participant.
+                publication.pop(species, None)
+                continue
             raw_pressure = (
                 raw_pressures.get(species)
                 if isinstance(raw_pressures, Mapping)
@@ -2840,7 +2858,7 @@ class EvaporationMixin:
             self, filmed_partials
         )
         if reclosed is None:
-            return dict(closed_pressures), surface, inserted
+            return before, surface, changed, None
         context['root_closed'] = bool(
             reclosed.applied and reclosed.surface_pO2_bar is not None
         )
@@ -2855,14 +2873,62 @@ class EvaporationMixin:
         surface_diagnostic['overhead_partials_Pa'] = dict(filmed_partials)
         surface_diagnostic['overhead_pressure_Pa'] = film_pressure
         self._last_langmuir_surface_oxygen = surface_diagnostic
-        return (
-            {
-                str(species): float(pressure)
-                for species, pressure in reclosed.pressures_Pa.items()
-            },
-            reclosed,
-            inserted,
+        reclosed_pressures = {
+            str(species): float(pressure)
+            for species, pressure in reclosed.pressures_Pa.items()
+            if isinstance(pressure, Real)
+            and not isinstance(pressure, bool)
+            and math.isfinite(float(pressure))
+            and float(pressure) >= 0.0
+        }
+        # Cap classification must see the same closed pressure that the
+        # provider will receive. The resolver's selected map can still hold
+        # the pre-close pressure for an already-present carrier.
+        if isinstance(flux_overlay, dict):
+            flux_overlay['selected_runtime_pa_by_species'] = dict(
+                reclosed_pressures
+            )
+        rebuilt_controls = EvaporationMixin._evaporation_provider_controls_for_state(
+            self,
+            base_controls,
+            overhead_partials_Pa=overhead_partials_Pa,
+            overhead_pressure_pa=overhead_pressure_pa,
+            flux_pressures=reclosed_pressures,
+            flux_overlay=flux_overlay,
+            surface_oxygen_bound=bool(
+                reclosed.applied and reclosed.surface_pO2_bar is not None
+            ),
+            vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+            surface=reclosed,
         )
+        rebuilt_pressures = rebuilt_controls.get(
+            CONTROL_FLUX_PRESSURES_KEY
+        )
+        if isinstance(rebuilt_pressures, Mapping):
+            # The controls builder may reopen an old batch value while
+            # rechecking a zero proof. A completed joint root owns every
+            # positive pressure that leaves this helper.
+            closed_requests = {}
+            for species, pressure in rebuilt_pressures.items():
+                try:
+                    value = float(pressure)
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if not math.isfinite(value) or value < 0.0:
+                    continue
+                if value == 0.0:
+                    closed_requests[str(species)] = 0.0
+                    continue
+                closed_value = reclosed_pressures.get(str(species))
+                if (
+                    isinstance(closed_value, Real)
+                    and not isinstance(closed_value, bool)
+                    and math.isfinite(float(closed_value))
+                    and float(closed_value) > 0.0
+                ):
+                    closed_requests[str(species)] = float(closed_value)
+            rebuilt_controls[CONTROL_FLUX_PRESSURES_KEY] = closed_requests
+        return reclosed_pressures, reclosed, changed, rebuilt_controls
 
     def _langmuir_overhead_pO2_bar(self) -> float | None:
         """Upstream headspace O2 partial, in bar.
@@ -5336,15 +5402,20 @@ class EvaporationMixin:
                         vapor_pressures,
                         langmuir_surface,
                         inserted_species,
+                        reopened_controls,
                     ) = EvaporationMixin._insert_carrier_then_reclose(
                         self,
                         closed_before_reopen,
                         reopened_pressures,
+                        base_controls=provider_controls,
                         overhead_partials_Pa=proof_partials,
+                        overhead_pressure_pa=None,
                         vapor_pressure_diagnostic=vapor_pressure_diagnostic,
                         flux_overlay=flux_overlay_report,
                         surface=langmuir_surface,
                     )
+                    if reopened_controls is not None:
+                        provider_controls = reopened_controls
                     channel_states = flux_overlay_report.get(
                         'batch_channel_states', {}
                     )
@@ -5700,17 +5771,25 @@ class EvaporationMixin:
         (
             control_vapor_pressures,
             live_langmuir_surface,
-            inserted_live_species,
+            changed_live_species,
+            reclosed_control_inputs,
         ) = EvaporationMixin._insert_carrier_then_reclose(
             self,
             vapor_pressures,
             control_vapor_pressures,
+            base_controls=control_inputs,
             overhead_partials_Pa=overhead_partials_Pa,
+            overhead_pressure_pa=overhead_pressure_Pa,
             vapor_pressure_diagnostic=vapor_pressure_diagnostic,
             flux_overlay=flux_overlay_report,
             surface=getattr(self, '_last_langmuir_surface_oxygen', None),
         )
-        if inserted_live_species:
+        if reclosed_control_inputs is not None:
+            control_inputs = reclosed_control_inputs
+            control_vapor_pressures = dict(
+                control_inputs.get(CONTROL_FLUX_PRESSURES_KEY) or {}
+            )
+        if changed_live_species:
             old_surface_diagnostic = (
                 dict(prior_live_surface.as_diagnostic())
                 if callable(getattr(prior_live_surface, 'as_diagnostic', None))
@@ -5738,7 +5817,7 @@ class EvaporationMixin:
             )
             reopened_live_species = {
                 species
-                for species in inserted_live_species
+                for species in changed_live_species
                 if isinstance(channel_states, Mapping)
                 and channel_states.get(species) == 'eligible'
                 and float(control_vapor_pressures.get(species, 0.0)) > 0.0
@@ -9315,11 +9394,25 @@ class EvaporationMixin:
                             'vapor_pressure_provider_unavailable'
                         )
                     else:
+                        trial_o2_partial = overhead_partials_Pa.get('O2')
+                        try:
+                            trial_o2_partial = float(trial_o2_partial)
+                        except (TypeError, ValueError, OverflowError):
+                            trial_o2_partial = math.nan
+                        if (
+                            not math.isfinite(trial_o2_partial)
+                            or trial_o2_partial < 0.0
+                        ):
+                            trial_o2_partial = 0.0
+                        dispatch_kwargs = {
+                            'include_diagnostic_shadows': False,
+                            'observation_pO2_bar': (
+                                trial_o2_partial / PA_PER_BAR
+                            ),
+                        }
                         try:
                             provider_result, _transport_pO2_bar = (
-                                dispatch_current(
-                                    include_diagnostic_shadows=False
-                                )
+                                dispatch_current(**dispatch_kwargs)
                             )
                         except ProviderUnavailableError:
                             re_evaluation_failure = (
@@ -9375,6 +9468,21 @@ class EvaporationMixin:
                     re_evaluation_failure
                     or 'provider_omitted_requested_species'
                 )
+                species_outcomes = re_evaluated_diagnostic.get(
+                    'provider_outcomes_by_species', {}
+                )
+                species_outcome = (
+                    species_outcomes.get(species_id)
+                    if isinstance(species_outcomes, Mapping)
+                    else None
+                )
+                if (
+                    isinstance(species_outcome, Mapping)
+                    and species_outcome.get('status') == 'refused'
+                ):
+                    reason = str(
+                        species_outcome.get('reason') or reason
+                    )
                 states[species_id] = 'refusal'
                 refusal_codes[species_id] = reason
                 selected_sources.pop(species_id, None)
@@ -9402,6 +9510,29 @@ class EvaporationMixin:
                 if isinstance(vapor_pressure_diagnostic, Mapping)
                 else getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
             )
+            provider_outcomes = re_evaluated_diagnostic.get(
+                'provider_outcomes_by_species', {}
+            )
+            if isinstance(provider_outcomes, Mapping) and provider_outcomes:
+                diagnostic = dict(diagnostic)
+                previous_outcomes = diagnostic.get(
+                    'provider_outcomes_by_species', {}
+                )
+                merged_outcomes = (
+                    dict(previous_outcomes)
+                    if isinstance(previous_outcomes, Mapping)
+                    else {}
+                )
+                merged_outcomes.update({
+                    str(species): dict(outcome)
+                    for species, outcome in provider_outcomes.items()
+                    if isinstance(outcome, Mapping)
+                })
+                diagnostic['provider_outcomes_by_species'] = merged_outcomes
+                if isinstance(vapor_pressure_diagnostic, dict):
+                    vapor_pressure_diagnostic.update(diagnostic)
+                    diagnostic = vapor_pressure_diagnostic
+                self._last_vapor_pressure_diagnostic = diagnostic
             if redispatched_species:
                 diagnostic = dict(diagnostic)
                 prior_pressures = diagnostic.get('vapor_pressures_Pa', {})
@@ -9690,6 +9821,22 @@ class EvaporationMixin:
             for species, pressure in request_pressures.items()
             if channel_states.get(str(species)) != 'zero_by_physics'
         }
+        # A zero proof is a typed pressure value when another eligible
+        # carrier makes this provider request necessary. All-zero batches
+        # remain an empty request and are short-circuited by the caller.
+        if any(
+            channel_states.get(str(species), 'eligible') == 'eligible'
+            and isinstance(pressure, Real)
+            and not isinstance(pressure, bool)
+            and math.isfinite(float(pressure))
+            and float(pressure) > 0.0
+            for species, pressure in request_pressures.items()
+        ):
+            request_pressures.update({
+                str(species): 0.0
+                for species, state in channel_states.items()
+                if state == 'zero_by_physics'
+            })
         controls = _EvaporationProviderControls(
             base_controls,
             transport_sidecar=transport_sidecar,

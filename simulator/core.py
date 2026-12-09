@@ -819,6 +819,13 @@ _MELT_REDOX_GATE_FALLBACK_HISTORY_MAXLEN = 256
 # d-497 (regolith-physics, 2026-12-09), tracked with t-2084: this is an
 # uncertified stated default, not a measured bound on MAGEMin extrapolation.
 D497_HELD_CURVE_SILICA_EDGE_WINDOW_WT_PCT = 5.0
+# d-497 (regolith-physics, 2026-12-09), tracked with t-2084: this is an
+# uncertified identity window. Kress & Carmichael 1991 gives a=0.196 in
+# ln(X_Fe2O3/X_FeO)=a*ln(fO2)+...; 0.05 log10 fO2 is 0.115 in ln(fO2),
+# hence 0.0226 (2.3%) in the ferric/ferrous ratio. At h139's 2.6 wt% Fe2O3
+# that is about 0.06 wt%, too small to materially move a liquidus. Kress is
+# used only to estimate scale, not as authority for this uncertified bound.
+D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10 = 0.05
 DEGRADED_PATH_ENGAGEMENT_KEYS = (
     'vapour_pressure_extrapolation',
     'condensation_antoine_extrapolation',
@@ -827,6 +834,26 @@ DEGRADED_PATH_ENGAGEMENT_KEYS = (
     'unmeasured_alpha_evaporation_fallback',
     'pipe_m_avg_fallback',
 )
+
+
+def _d497_redox_identity_matches(
+    current: RedoxState | None,
+    held: RedoxState | None,
+) -> bool:
+    """Compare d-497 redox identity without collapsing absolute fO2 values."""
+    if current is None or held is None or current.kind != held.kind:
+        return False
+    if current.kind == 'absolute':
+        assert current.log_fO2 is not None and held.log_fO2 is not None
+        return (
+            abs(current.log_fO2 - held.log_fO2)
+            <= D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10
+        )
+    return (
+        current.kind == 'buffer_offset'
+        and current.buffer == held.buffer
+        and current.delta_log10 == held.delta_log10
+    )
 
 
 def _deep_merge_condenser_geometry(
@@ -905,6 +932,8 @@ class _HeldCurveSilicaEdgeExtrapolationNotice(TypedDict):
     distance_outside_band_wt_pct: float
     uncertified_default_window_wt_pct: float
     window_is_certified: Literal[False]
+    uncertified_default_absolute_redox_window_log10: float
+    absolute_redox_window_is_certified: Literal[False]
 
 
 @dataclass(frozen=True)
@@ -5947,7 +5976,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
         self._stamp_kress_floor_diagnostic(gate_diagnostic)
         self._last_melt_redox_liquidus_gate_diagnostic = gate_diagnostic
-        return _gate_curve_live_publication(normalized_record, normalized_curve)
+        runtime_curve = dict(normalized_curve)
+        # Carry the actual request kind only on this hour's live result. The
+        # memo record above remains identity-clean and contains no runtime tag.
+        runtime_curve['redox_state_identity'] = redox_state
+        return _gate_curve_live_publication(normalized_record, runtime_curve)
 
     def _melt_redox_liquid_fraction_factor(
         self,
@@ -6035,10 +6068,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         T_K: float,
     ) -> _NoAdmissibleLiquidusAuthorityNotice:
         previous = getattr(self, '_freeze_gate_last_good_curve', None)
-        current_domain_identity = getattr(
-            gate_authority,
-            'verdict_identity',
-            None,
+        current_domain_identity = (
+            gate_authority.get('verdict_identity')
+            if isinstance(gate_authority, Mapping)
+            else getattr(gate_authority, 'verdict_identity', None)
         )
         if current_domain_identity is None:
             current_domain_identity = getattr(
@@ -6046,21 +6079,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 '_freeze_gate_current_magemin_domain_identity',
                 None,
             )
-        current_redox_state = getattr(
-            gate_authority,
-            'redox_state_identity',
-            None,
+        current_redox_state = self._melt_redox_state_identity_for_gate(
+            gate_authority
         )
-        if current_redox_state is None:
-            current_fO2_reader = getattr(
-                self,
-                '_current_melt_redox_fO2_log',
-                None,
-            )
-            if callable(current_fO2_reader):
-                _, current_redox_state = normalize_redox_state(
-                    float(current_fO2_reader()),
-                )
         held_domain_identity = (
             previous.get('magemin_domain_identity')
             if isinstance(previous, Mapping)
@@ -6087,7 +6108,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 if callable(matches)
                 else current_domain_identity == held_domain_identity
             )
-            redox_identity_mismatch = not redox_state_cache_identity_matches(
+            redox_identity_mismatch = not _d497_redox_identity_matches(
                 current_redox_state,
                 held_redox_state,
             )
@@ -6133,6 +6154,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             ),
         }
 
+    def _melt_redox_state_identity_for_gate(
+        self,
+        gate_authority: _MeltRedoxGateAuthority,
+    ) -> RedoxState | None:
+        current_redox_state = (
+            gate_authority.get('redox_state_identity')
+            if isinstance(gate_authority, Mapping)
+            else getattr(gate_authority, 'redox_state_identity', None)
+        )
+        if isinstance(current_redox_state, RedoxState):
+            return current_redox_state
+        # A scalar reservoir value cannot recover whether the active input
+        # was absolute or buffer-relative. Without the runtime curve identity,
+        # leave the current kind unknown so d-497 cannot invent a mismatch.
+        return None
+
     def _d497_held_curve_silica_edge_extrapolation(
         self,
         gate_authority: _MeltRedoxGateAuthority,
@@ -6156,10 +6193,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             return None
         held_curve = previous.get('curve')
         held_identity = previous.get('magemin_domain_identity')
-        current_identity = getattr(
-            gate_authority,
-            'verdict_identity',
-            None,
+        current_identity = (
+            gate_authority.get('verdict_identity')
+            if isinstance(gate_authority, Mapping)
+            else getattr(gate_authority, 'verdict_identity', None)
         ) or getattr(self, '_freeze_gate_current_magemin_domain_identity', None)
         from simulator.melt_backend.magemin import MAGEMinDomainIdentity
 
@@ -6170,8 +6207,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             and isinstance(current_identity, MAGEMinDomainIdentity)
             and held_identity.silica_verdict == 'in_band'
             and current_identity.silica_verdict == 'extrapolated'
-            and held_identity.certified_band is None
-            and current_identity.certified_band is not None
             and held_identity.projection_threshold_verdict
             == current_identity.projection_threshold_verdict
             and held_identity.refusal_reason == current_identity.refusal_reason
@@ -6179,26 +6214,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             return None
 
         held_redox_state = previous.get('redox_state_identity')
-        current_redox_state = getattr(
-            gate_authority,
-            'redox_state_identity',
-            None,
+        current_redox_state = self._melt_redox_state_identity_for_gate(
+            gate_authority
         )
-        if current_redox_state is None:
-            current_fO2_reader = getattr(
-                self,
-                '_current_melt_redox_fO2_log',
-                None,
-            )
-            if not callable(current_fO2_reader):
-                return None
-            _, current_redox_state = normalize_redox_state(
-                float(current_fO2_reader()),
-            )
         if (
             held_redox_state is None
             or current_redox_state is None
-            or not redox_state_cache_identity_matches(
+            or not _d497_redox_identity_matches(
                 current_redox_state,
                 held_redox_state,
             )
@@ -6256,22 +6278,26 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 D497_HELD_CURVE_SILICA_EDGE_WINDOW_WT_PCT
             ),
             'window_is_certified': False,
+            'uncertified_default_absolute_redox_window_log10': (
+                D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10
+            ),
+            'absolute_redox_window_is_certified': False,
         }
         return held_curve, notice
 
-    def _fe_redox_respeciation_has_liquid_authority(
+    def _resolve_fe_redox_respeciation_authority(
         self,
         T_K: float,
         *,
         gate_authority: _MeltRedoxGateAuthority | object = (
             _RESOLVE_MELT_REDOX_GATE_AUTHORITY
         ),
-    ) -> bool:
-        """Apply d-496's no-authority action only to Fe respeciation."""
+    ) -> tuple[_MeltRedoxGateAuthority, bool]:
+        """Select Fe respeciation authority and record its decision once."""
         self._last_melt_regime_diagnostic = {}
         curve = self._resolved_melt_redox_gate_authority(gate_authority)
         if curve is None:
-            return False
+            return curve, False
         if isinstance(curve, Mapping):
             gate_refusal = curve.get('gate_provider_refusal')
             floor_is_out_of_domain = (
@@ -6306,12 +6332,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 if held_extrapolation is not None:
                     held_curve, extrapolation_notice = held_extrapolation
-                    is_liquid = (
-                        PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
-                            self,
-                            T_K,
-                            gate_authority=held_curve,
-                        )
+                    is_liquid = self._melt_redox_temperature_shift_is_liquid(
+                        T_K,
+                        gate_authority=held_curve,
                     )
                     diagnostic = dict(
                         getattr(self, '_last_melt_regime_diagnostic', {}) or {}
@@ -6324,7 +6347,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         ),
                     })
                     self._last_melt_regime_diagnostic = diagnostic
-                    return is_liquid
+                    return held_curve, is_liquid
                 # d-496 (regolith-physics, 2026-12-09) limits this null
                 # action to Fe respeciation when neither candidate has
                 # admissible liquidus authority. It does not assert that the
@@ -6347,7 +6370,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     'is_liquid': False,
                     'liquidus_authority_notice': notice,
                 }
-                return False
+                return curve, False
         if (
             isinstance(curve, _MeltRedoxLiquidusFloorFallback)
             and curve.liquidus_status == 'out_of_domain'
@@ -6370,12 +6393,27 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'is_liquid': False,
                 'liquidus_authority_notice': notice,
             }
-            return False
-        return PyrolysisSimulator._melt_redox_temperature_shift_is_liquid(
-            self,
+            return curve, False
+        is_liquid = self._melt_redox_temperature_shift_is_liquid(
             T_K,
             gate_authority=curve,
         )
+        return curve, is_liquid
+
+    def _fe_redox_respeciation_has_liquid_authority(
+        self,
+        T_K: float,
+        *,
+        gate_authority: _MeltRedoxGateAuthority | object = (
+            _RESOLVE_MELT_REDOX_GATE_AUTHORITY
+        ),
+    ) -> bool:
+        """Apply d-496's no-authority action only to Fe respeciation."""
+        _curve, is_liquid = self._resolve_fe_redox_respeciation_authority(
+            T_K,
+            gate_authority=gate_authority,
+        )
+        return is_liquid
 
     def _melt_redox_temperature_shift_is_liquid(
         self,
@@ -7685,22 +7723,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             _RESOLVE_MELT_REDOX_GATE_AUTHORITY
         ),
     ) -> Dict[str, Any]:
-        # Gate authority is a measurement input to this atomic ledger operation.
-        # Consulting two measurements could authorize the fO2 re-reference with
-        # fallback physics, then refuse its transition with recovered physics.
-        gate_authority = self._resolved_melt_redox_gate_authority(
-            gate_authority
-        )
         T_K = max(1.0, float(self.melt.temperature_C) + 273.15)
-        held_extrapolation = (
-            PyrolysisSimulator._d497_held_curve_silica_edge_extrapolation(
-                self,
-                gate_authority,
-            )
-        )
-        d497_notice = None
-        if held_extrapolation is not None:
-            gate_authority, d497_notice = held_extrapolation
         oxygen_source = str(oxygen_source or FE_REDOX_OXYGEN_SOURCE_OVERHEAD)
         if (
             oxygen_source == FE_REDOX_OXYGEN_SOURCE_OVERHEAD
@@ -7734,22 +7757,28 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'Fe redox respeciation buffer oxygen capacity must be finite; '
                 f'got {internal_o2_capacity_mol!r}'
             )
-        has_liquid_authority = self._fe_redox_respeciation_has_liquid_authority(
-            T_K,
-            gate_authority=gate_authority,
-        )
-        if d497_notice is not None:
-            regime_diagnostic = getattr(
-                self,
-                '_last_melt_regime_diagnostic',
-                None,
+        gate_authority, has_liquid_authority = (
+            self._resolve_fe_redox_respeciation_authority(
+                T_K,
+                gate_authority=gate_authority,
             )
-            if isinstance(regime_diagnostic, dict):
-                regime_diagnostic.update({
-                    'liquidus_status': 'extrapolated',
-                    'liquidus_authority': 'extrapolated',
-                    'liquidus_authority_notice': dict(d497_notice),
-                })
+        )
+        regime_diagnostic = getattr(
+            self,
+            '_last_melt_regime_diagnostic',
+            None,
+        )
+        d497_notice = (
+            regime_diagnostic.get('liquidus_authority_notice')
+            if isinstance(regime_diagnostic, Mapping)
+            and isinstance(
+                regime_diagnostic.get('liquidus_authority_notice'),
+                Mapping,
+            )
+            and regime_diagnostic['liquidus_authority_notice'].get('type')
+            == 'held_curve_silica_edge_extrapolation'
+            else None
+        )
         if not has_liquid_authority:
             authority_notice = (
                 getattr(self, '_last_melt_regime_diagnostic', {}) or {}
@@ -8792,17 +8821,25 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 iteration_flux_pressures,
                 trial_surface,
                 inserted_species,
+                rebuilt_iteration_controls,
             ) = EvaporationMixin._insert_carrier_then_reclose(
                 self,
                 trial_closed_pressures
                 if reclosed is not None
                 else iteration_flux_pressures,
                 iteration_flux_pressures,
+                base_controls=iteration_controls,
                 overhead_partials_Pa=partials_Pa,
+                overhead_pressure_pa=None,
                 vapor_pressure_diagnostic=vapor_pressure_diagnostic,
                 flux_overlay=iteration_overlay,
                 surface=trial_surface,
             )
+            if rebuilt_iteration_controls is not None:
+                iteration_controls = rebuilt_iteration_controls
+                iteration_flux_pressures = dict(
+                    iteration_controls.get(CONTROL_FLUX_PRESSURES_KEY) or {}
+                )
             if inserted_species:
                 iteration_controls[CONTROL_FLUX_PRESSURES_KEY] = dict(
                     iteration_flux_pressures
