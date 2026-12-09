@@ -3425,6 +3425,17 @@ def _mass_loss_method_for_prediction(
                 "mass_loss_far_field_species_backpressure_zero_open_sweep: "
                 "ambient=H2; default=0 Pa; basis=unreacted carrier-gas sink"
             )
+        # carrier_pressure_Pa stays unset, so no gas film is integrated.
+        # The open-purge and air-as-N2 flags describe that film. The DP-010
+        # redox flag and the 101325 Pa pressure assumption are the defaults
+        # that were applied. Limit: a TGA or solar-furnace gas film below
+        # still publishes the carrier flags, because that return sets
+        # carrier_pressure_Pa.
+        carrier_flag_prefixes = (
+            "mass_loss_far_field_species_backpressure_zero_open_purge:",
+            "mass_loss_carrier_unprinted_default_air:",
+            "mass_loss_carrier_air_as_n2_transport:",
+        )
         return _MassLossMethodDecision(
             method=method_value,
             regime="legacy_free_molecular",
@@ -3434,7 +3445,10 @@ def _mass_loss_method_for_prediction(
             species_backpressure_Pa=0.0,
             buffered_fO2_log=buffered_fO2_log,
             pressure_assumption=pressure_assumption,
-            flags=tuple(flags),
+            flags=tuple(
+                flag for flag in flags
+                if not flag.startswith(carrier_flag_prefixes)
+            ),
         )
 
     bridge_flag = (

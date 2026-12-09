@@ -126,6 +126,14 @@ def test_other_unknown_method_uses_flagged_langmuir_default() -> None:
         decision.pressure_assumption or "",
         *decision.flags,
     ))
+    carrier_flags = (
+        "mass_loss_far_field_species_backpressure_zero_open_purge:",
+        "mass_loss_carrier_unprinted_default_air:",
+        "mass_loss_carrier_air_as_n2_transport:",
+    )
+    assert not any(
+        flag.startswith(carrier_flags) for flag in decision.flags
+    )
 
 
 def test_explicit_langmuir_keeps_congruent_vacuum_preset() -> None:

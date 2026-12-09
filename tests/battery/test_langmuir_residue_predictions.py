@@ -414,6 +414,145 @@ def test_unclaimed_row_keeps_printed_method_and_owner_fo2(
         assert_printed_conditions()
 
 
+@pytest.mark.parametrize("shape", ("explicit_langmuir", "vacuum_classified"))
+@pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
+def test_unclaimed_congruent_retention_uses_integral_fo2_and_schedule(
+    engine: Engine,
+    shape: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Retention admits the integral's oxygen balance and schedule clock.
+
+    The row has no observation duration. The experiment schedule is 1234 s.
+    Explicit Langmuir and a vacuum-classified printed method both leave the
+    owner fO2 unset. A mutation back to a missing fO2 token and the
+    observation amount must fail.
+    """
+
+    from dataclasses import replace
+
+    import simulator.battery.residue as residue
+    import simulator.battery.score as score_module
+    from simulator.battery.enums import MethodToken, Phase, Quantity
+    from simulator.battery.records import (
+        Located,
+        Locator,
+        Species,
+        State,
+        ThermalSchedule,
+        Value,
+    )
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    source_row = context.observations[NEUMAN_CAO]
+    experiment = context.experiments[source_row.experiment_id]
+    schedule_s = Decimal("1234")
+    printed_pressure = (
+        Decimal("101325")
+        if shape == "explicit_langmuir"
+        else Decimal("0.0001")
+    )
+    experiment = replace(
+        experiment,
+        thermal_schedule=ThermalSchedule(
+            total_duration_s=Located(
+                State.of(Value.point_of(schedule_s)),
+                locator=Locator(page=1, note="schedule-only duration"),
+            )
+        ),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.of(Value.point_of(printed_pressure)),
+                locator=Locator(page=1, note="printed total pressure"),
+            ),
+        ),
+    )
+    if shape == "explicit_langmuir":
+        experiment = replace(
+            experiment,
+            method=State.of(MethodToken.LANGMUIR_FREE_EVAPORATION),
+        )
+    conditions = {
+        key: value
+        for key, value in (source_row.point_conditions or {}).items()
+        if key not in {"duration_s", "duration_h"}
+    }
+    conditions["sample_mass_kg"] = Located(
+        State.of(Value.point_of(Decimal("0.0001"))),
+        locator=Locator(page=1),
+    )
+    conditions["fm_definition"] = Located(
+        State.of(
+            {
+                "definition": "mass_retention",
+                "quote": "synthetic congruent retention probe",
+                "page": 1,
+            }
+        ),
+        locator=Locator(page=1),
+    )
+    reference = replace(
+        source_row,
+        locator=Locator(page=1, note="row=schedule-only"),
+        identity=replace(
+            source_row.identity,
+            quantity=Quantity.ELEMENT_RETENTION_RATIO,
+            subtype=State.of("mass_retention"),
+            species=Species("Ca", Phase.L),
+            exposure=State.unknown("schedule-only probe has no row duration"),
+        ),
+        point_conditions=conditions,
+    )
+    context = replace(
+        context,
+        experiments={
+            **context.experiments,
+            experiment.experiment_id: experiment,
+        },
+        observations={**context.observations, source_row.observation_id: reference},
+    )
+
+    def predict(_engine, _experiment, **_kwargs):
+        return SimpleNamespace(
+            composition_wt_pct={"CaO": 8.0, "SiO2": 45.0},
+            final_inventory_mol={"CaO": 0.001, "SiO2": 0.01},
+            engine_flags=(),
+        )
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict)
+
+    def assert_retention() -> None:
+        prediction = score_module._langmuir_residue_prediction(
+            context, reference, engine, {}
+        )
+        assert prediction.value is not None, prediction.refusal_detail
+        duration_state = prediction.identity.exposure.value.duration_s
+        assert _state_amount(duration_state) == pytest.approx(float(schedule_s))
+
+    assert_retention()
+    real_owner = residue._mass_loss_method_for_prediction
+
+    def drop_congruent_oxygen(*args, **kwargs):
+        decision = real_owner(*args, **kwargs)
+        return replace(decision, regime="gas_film", buffered_fO2_log=None)
+
+    def observation_duration_only(_experiment, observation):
+        point = getattr(observation, "point_conditions", None)
+        located = None if point is None else point.get("duration_s")
+        amount = None if located is None else residue._located_point(located)
+        return amount, "point_conditions.duration_s"
+
+    monkeypatch.setattr(
+        residue, "_mass_loss_method_for_prediction", drop_congruent_oxygen
+    )
+    monkeypatch.setattr(
+        residue, "_duration_seconds_with_source", observation_duration_only
+    )
+    with pytest.raises(AssertionError):
+        assert_retention()
+
+
 @pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
 def test_unmodelled_species_is_typed_and_never_scores_as_zero(
     engine: Engine, monkeypatch: pytest.MonkeyPatch

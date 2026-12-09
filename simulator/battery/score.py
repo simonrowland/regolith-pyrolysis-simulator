@@ -20896,6 +20896,7 @@ def _langmuir_residue_prediction(
             )
             from simulator.battery.residue import (
                 IsolatedOpenImccWorkerError,
+                _duration_seconds_with_source,
                 _mass_loss_method_for_prediction,
                 predict_mass_loss_fraction,
             )
@@ -20922,12 +20923,16 @@ def _langmuir_residue_prediction(
                     decision,
                     congruent_vacuum_preset=congruent_vacuum_preset,
                 )
-                duration_amount = None
-                for condition_name, scale in _PRINTED_DURATION_FIELD_SCALES:
-                    found = _observation_condition_amount(scoring_row, condition_name, scale)
-                    if found is not None:
-                        duration_amount = found[0]
-                        break
+                # The retention gate must admit the clock the integrator used.
+                # _duration_seconds_with_source prefers
+                # thermal_schedule.total_duration_s (seconds) and otherwise
+                # the located row duration. An observation amount alone
+                # raises duration_missing after a schedule-only integral.
+                # Limit: a row with neither clock stores None, and the gate
+                # refuses, as the integrator does before a composition exists.
+                integrated_duration_s, _integrated_duration_source = (
+                    _duration_seconds_with_source(scoring, scoring_row)
+                )
                 result = predict_mass_loss_fraction(
                     engine.value,
                     scoring,
@@ -20965,6 +20970,16 @@ def _langmuir_residue_prediction(
                     fo2_pa = (
                         Decimal(str(10 ** float(buffered))) * PA_PER_BAR_DEC
                     )
+                # Premise: explicit Langmuir, a vacuum-classified defaulted
+                # Langmuir, and vacuum-chamber free_molecular leave
+                # buffered_fO2_log unset. The integral already ran on its
+                # congruent oxygen balance. Relation: the retention gate
+                # treats a non-empty string as present, and the declared
+                # preset already passes this token. The token is not a
+                # pressure. Limit: a finite owner log above stays a number
+                # (printed fO2 or DP-010); only an unset log on these two
+                # regimes takes the token.
+                congruent_regimes = {"legacy_free_molecular", "free_molecular"}
                 if congruent_vacuum_preset and fo2_pa is None:
                     fo2_transport: object = "congruent_vacuum_oxygen_balance"
                 elif (
@@ -20973,6 +20988,8 @@ def _langmuir_residue_prediction(
                     and math.isfinite(float(buffered))
                 ):
                     fo2_transport = float(buffered)
+                elif str(getattr(decision, "regime", "") or "") in congruent_regimes:
+                    fo2_transport = "congruent_vacuum_oxygen_balance"
                 else:
                     fo2_transport = None
                 backpressure = getattr(decision, "species_backpressure_Pa", None)
@@ -20997,7 +21014,11 @@ def _langmuir_residue_prediction(
                     "mass_kg": format(mass_kg, "f"),
                     "pressure_Pa": format(pressure_pa, "f"),
                     "duration_s": (
-                        None if duration_amount is None else format(duration_amount, "f")
+                        None
+                        if not isinstance(integrated_duration_s, (int, float))
+                        or isinstance(integrated_duration_s, bool)
+                        or not math.isfinite(float(integrated_duration_s))
+                        else format(float(integrated_duration_s), "f")
                     ),
                     "fo2_pa": None if fo2_pa is None else format(fo2_pa, "f"),
                     "fo2_transport": fo2_transport,
