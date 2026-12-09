@@ -99,9 +99,12 @@ class MeltOxideActivityCoefficient:
 #   units: gamma dimensionless; sqrt of a product of gammas is dimensionless.
 #   sanity: CaO sqrt(0.001*0.15)=0.012247 -> 0.012; AlO1.5 sqrt(0.28*0.37)
 #           =0.321870 -> 0.322; CrO1.5 sqrt(23*42)=31.080541 -> 31.1.
-# Table 2 temperature support is recorded in each citation; it is not
-# copied into valid_range_K for those seven rows (that would start attaching
-# domain-authority payloads on currently unlabeled temperatures).
+# Table 2 calls these ranges guides and says they vary with composition,
+# temperature, and oxygen fugacity. Record each row's printed Kelvin support
+# in valid_range_K; the composition entries remain source descriptions because
+# this coefficient type has no composition-band field. Do not combine the
+# separate MnO rows: this runtime value cites the CAS/Ohta & Suito row.
+# Table 2's CaO/MgO basicity limits are strict: 0.55 < Basicity < 0.65.
 MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
     # t-2082 corpus screen: keep the Sossi et al. (2019) point at 1673.15 K
     # (Table 3, reaction NaO0.5(l) = Na(g) + 1/4 O2; Table 4, gamma_NaO0.5
@@ -171,6 +174,7 @@ MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
         "runtime 0.012 is the rounded geometric midpoint of the printed CaO "
         "range ~0.001-0.15 at 1873 K (CMAS basicity 0.55-0.65; Beckett 2002), "
         "not a single Table 2 coefficient",
+        valid_range_K=(1873.0, 1873.0),
     ),
     "Al2O3": MeltOxideActivityCoefficient(
         "Al2O3",
@@ -181,6 +185,7 @@ MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
         "runtime 0.322 is the rounded geometric midpoint of the printed "
         "AlO1.5 range 0.28-0.37 at 1573-1773 K (CMAS An-Di; Ghiorso & Sack "
         "1995), not a single Table 2 coefficient",
+        valid_range_K=(1573.0, 1773.0),
     ),
     "SiO2": MeltOxideActivityCoefficient(
         "SiO2",
@@ -191,6 +196,7 @@ MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
         "runtime 1.0 is the rounded geometric midpoint of the printed SiO2 "
         "range 0.9-1.1 at 1573-1773 K (CMAS An-Di; Ghiorso & Sack 1995), not "
         "a single Table 2 coefficient",
+        valid_range_K=(1573.0, 1773.0),
     ),
     "TiO2": MeltOxideActivityCoefficient(
         "TiO2",
@@ -201,6 +207,7 @@ MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
         "runtime 1.60 is the rounded geometric midpoint of the printed TiO2 "
         "range 1.5-1.7 at 1573-1773 K (CMAS; Ghiorso & Sack 1995), not a "
         "single Table 2 coefficient",
+        valid_range_K=(1573.0, 1773.0),
     ),
     "Cr2O3": MeltOxideActivityCoefficient(
         "Cr2O3",
@@ -211,6 +218,7 @@ MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
         "runtime 31.1 is the rounded geometric midpoint of the printed "
         "CrO1.5 range 23-42 at 1773 K (CAS; Pretorius & Muan 1992), not a "
         "single Table 2 coefficient",
+        valid_range_K=(1773.0, 1773.0),
     ),
     "MgO": MeltOxideActivityCoefficient(
         "MgO",
@@ -221,6 +229,7 @@ MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
         "runtime 1.0 is the geometric midpoint of the printed MgO range "
         "~0.25-4 at 1873 K (CMAS basicity 0.55-0.65; Beckett 2002), not a "
         "single Table 2 coefficient",
+        valid_range_K=(1873.0, 1873.0),
     ),
     "MnO": MeltOxideActivityCoefficient(
         "MnO",
@@ -231,6 +240,7 @@ MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
         "runtime 1.90 is the rounded geometric midpoint of the printed CAS "
         "MnO range 0.5-7.2 at 1873 K (Ohta & Suito 1995), not the FCMS(P) "
         "row 0.7-3.5 at 1823-1923 K and not a single Table 2 coefficient",
+        valid_range_K=(1873.0, 1873.0),
     ),
 }
 
@@ -535,24 +545,28 @@ def melt_oxide_gamma_domain_authority(
 ) -> dict[str, Any] | None:
     """Return the temperature-domain verdict for a gamma anchor.
 
-    Inside this function, a component with no ``valid_range_K`` returns
-    ``None`` at every finite positive temperature (no ``in_domain`` /
-    ``out_of_gamma_domain`` payload). Non-finite or non-positive
-    ``temperature_K`` raises ``ValueError``. On a component that has
-    ``valid_range_K``, a supplied non-finite or non-positive ``gamma``
-    also raises rather than wrapping that scalar in a typed authority
-    verdict.
+    A known component without ``valid_range_K`` returns a ``band_unknown``
+    payload. An unresolved component returns ``None``. Non-finite or
+    non-positive ``temperature_K`` raises ``ValueError``. A supplied
+    non-finite or non-positive ``gamma`` also raises rather than wrapping
+    that scalar in a typed authority verdict.
     """
 
     temperature = float(temperature_K)
     if not math.isfinite(temperature) or temperature <= 0.0:
         raise ValueError("temperature_K must be finite and positive")
     coeff = melt_oxide_activity_coefficient(component_id)
-    if coeff is None or coeff.valid_range_K is None:
+    if coeff is None:
         return None
     resolved_gamma = float(coeff.gamma if gamma is None else gamma)
     if not math.isfinite(resolved_gamma) or resolved_gamma <= 0.0:
         raise ValueError("gamma must be finite and positive")
+    if coeff.valid_range_K is None:
+        return {
+            "authority_status": "band_unknown",
+            "temperature_K": temperature,
+            "gamma": resolved_gamma,
+        }
     low, high = (float(coeff.valid_range_K[0]), float(coeff.valid_range_K[1]))
     payload: dict[str, Any] = {
         "authority_status": (
@@ -753,19 +767,33 @@ def melt_oxide_activity(
 
     activity_authority_status = "temperature_not_supplied"
     activity_warning = None
-    if resolved_temperature_K is not None and coeff.valid_range_K is not None:
-        low, high = (float(coeff.valid_range_K[0]), float(coeff.valid_range_K[1]))
-        if low <= resolved_temperature_K <= high:
-            activity_authority_status = "in_gamma_domain"
-        else:
+    if resolved_temperature_K is not None:
+        if coeff.valid_range_K is None:
             activity_authority_status = (
-                "out_of_gamma_domain_status_bearing_non_authoritative"
+                "gamma_band_unknown_status_bearing_non_authoritative"
             )
             activity_warning = (
-                "constant_gamma_extrapolated_out_of_domain: "
-                f"parent_oxide={parent} temperature_K={resolved_temperature_K:.3f} "
-                f"valid_range_K=[{low:g}, {high:g}] cannot_certify"
+                "band_unknown: constant_gamma remains predictive; "
+                f"parent_oxide={parent} "
+                f"temperature_K={resolved_temperature_K:.3f} cannot_certify"
             )
+        else:
+            low, high = (
+                float(coeff.valid_range_K[0]),
+                float(coeff.valid_range_K[1]),
+            )
+            if low <= resolved_temperature_K <= high:
+                activity_authority_status = "in_gamma_domain"
+            else:
+                activity_authority_status = (
+                    "out_of_gamma_domain_status_bearing_non_authoritative"
+                )
+                activity_warning = (
+                    "constant_gamma_extrapolated_out_of_domain: "
+                    f"parent_oxide={parent} "
+                    f"temperature_K={resolved_temperature_K:.3f} "
+                    f"valid_range_K=[{low:g}, {high:g}] cannot_certify"
+                )
 
     if x_single_cation <= 0.0:
         return MeltOxideActivity(

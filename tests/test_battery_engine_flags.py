@@ -24,6 +24,7 @@ from simulator.battery.enums import (
     Quantity,
 )
 from simulator.battery.records import Composition, Species
+from simulator.chemistry.melt_activity import MELT_OXIDE_ACTIVITY_COEFFICIENTS
 from simulator.battery.score import (
     candidate_observation,
     cell_notices,
@@ -77,6 +78,145 @@ def _install_fake_vaporock(monkeypatch):
         raise ImportError(name)
 
     monkeypatch.setattr(vaporock_module.importlib, "import_module", fake_import_module)
+
+
+def _internal_melt_activity_prediction(
+    monkeypatch, parent: str, temperature_K: float
+):
+    import simulator.battery.score as score_module
+
+    temperature = Decimal(str(temperature_K))
+    experiment_id = f"melt-band-{parent}-{temperature_K:g}"
+    experiment = F.tabulation_experiment(
+        experiment_id=experiment_id, T_K=temperature
+    )
+    composition = Composition(
+        basis="ordered_complete_mole_inventory",
+        components=((parent, Decimal("0.01")), ("SiO2", Decimal("0.99"))),
+        amount_basis=AmountBasis.MOLE_FRACTION,
+    )
+    observation = F.observation(
+        f"{experiment_id}-activity",
+        experiment.experiment_id,
+        F.activity_identity(
+            formula=parent,
+            T_K=temperature,
+            component_basis=parent,
+            composition=composition,
+        ),
+        Decimal("0.5"),
+    )
+    monkeypatch.setattr(
+        score_module,
+        "_activity_request_or_contract_refusal",
+        lambda *_args, **_kwargs: (
+            types.SimpleNamespace(
+                payload={
+                    "composition_mol": {parent: 0.01, "SiO2": 0.99}
+                }
+            ),
+            None,
+        ),
+    )
+    return predict_with_engine(
+        Engine.INTERNAL_ANALYTICAL,
+        observation,
+        experiment=experiment,
+    )
+
+
+@pytest.mark.parametrize(
+    "parent", ("CaO", "Al2O3", "SiO2", "TiO2", "Cr2O3", "MgO", "MnO")
+)
+def test_declared_melt_bands_reach_extrapolated_notices_at_each_edge(
+    monkeypatch, parent
+) -> None:
+    low, high = MELT_OXIDE_ACTIVITY_COEFFICIENTS[parent].valid_range_K
+    temperatures = sorted(
+        {low, high, (low + high) / 2.0, low - 0.001, high + 0.001}
+    )
+    baseline_value = None
+
+    for temperature_K in temperatures:
+        prediction = _internal_melt_activity_prediction(
+            monkeypatch, parent, temperature_K
+        )
+        assert prediction.value is not None and prediction.value > 0
+        if baseline_value is None:
+            baseline_value = prediction.value
+        assert prediction.value == baseline_value
+        notices = [
+            item
+            for item in prediction.notices
+            if item.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+        ]
+        if low <= temperature_K <= high:
+            assert prediction.authority is Authority.BRIDGE
+            assert not notices
+        else:
+            assert prediction.authority is Authority.EXTRAPOLATED
+            assert len(notices) == 1
+            assert notices[0].authority is Authority.EXTRAPOLATED
+            assert notices[0].band == f"[{low:g}, {high:g}] K"
+            assert f"valid_range_K=[{low:g}, {high:g}]" in notices[0].reason
+
+
+def test_unknown_melt_activity_band_is_retained_as_extrapolated_prediction(
+    monkeypatch,
+) -> None:
+    import simulator.battery.score as score_module
+
+    coefficient = MELT_OXIDE_ACTIVITY_COEFFICIENTS["CaO"]
+    monkeypatch.setitem(
+        MELT_OXIDE_ACTIVITY_COEFFICIENTS,
+        "CaO",
+        replace(coefficient, valid_range_K=None),
+    )
+    experiment = F.tabulation_experiment(
+        experiment_id="unknown-melt-band", T_K=Decimal("2000")
+    )
+    composition = Composition(
+        basis="ordered_complete_mole_inventory",
+        components=(("CaO", Decimal("0.01")), ("SiO2", Decimal("0.99"))),
+        amount_basis=AmountBasis.MOLE_FRACTION,
+    )
+    observation = F.observation(
+        "unknown-melt-band-activity",
+        experiment.experiment_id,
+        F.activity_identity(
+            formula="CaO",
+            T_K=Decimal("2000"),
+            component_basis="CaO",
+            composition=composition,
+        ),
+        Decimal("0.00012"),
+    )
+
+    monkeypatch.setattr(
+        score_module,
+        "_activity_request_or_contract_refusal",
+        lambda *_args, **_kwargs: (
+            types.SimpleNamespace(
+                payload={"composition_mol": {"CaO": 0.01, "SiO2": 0.99}}
+            ),
+            None,
+        ),
+    )
+    prediction = predict_with_engine(
+        Engine.INTERNAL_ANALYTICAL,
+        observation,
+        experiment=experiment,
+    )
+
+    assert prediction.refusal_reason is None
+    assert prediction.value == Decimal("0.00012")
+    assert prediction.authority is Authority.EXTRAPOLATED
+    assert prediction.certified_band is None
+    notice = next(
+        item for item in prediction.notices if item.kind is NoticeKind.FALLBACK
+    )
+    assert notice.authority is Authority.EXTRAPOLATED
+    assert "band_unknown" in notice.reason
 
 
 def _vaporock_handle() -> EngineHandle:

@@ -18014,6 +18014,25 @@ def _predict_with_engine(
                             authority=Authority.EXTRAPOLATED,
                         )
                     )
+            elif activity.authority_status == (
+                "gamma_band_unknown_status_bearing_non_authoritative"
+            ):
+                # Keep the produced activity value and expose its unknown band
+                # as extrapolated authority, without inventing a temperature band.
+                authority = Authority.EXTRAPOLATED
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.FALLBACK,
+                        affected_quantities=(Quantity.ACTIVITY,),
+                        reason=(
+                            activity.warning or "melt oxide activity band_unknown"
+                        ),
+                        origin=(
+                            "simulator.chemistry.melt_activity.melt_oxide_activity"
+                        ),
+                        authority=Authority.EXTRAPOLATED,
+                    )
+                )
             elif activity.evidence_tier == "UNCERTIFIED" or activity.warning:
                 notices.append(
                     Notice(
