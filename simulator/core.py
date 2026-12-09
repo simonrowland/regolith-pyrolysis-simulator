@@ -6008,6 +6008,25 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         curve = self._resolved_melt_redox_gate_authority(gate_authority)
         if curve is None:
             return False
+        if isinstance(curve, Mapping):
+            gate_refusal = curve.get('gate_provider_refusal')
+            if (
+                isinstance(gate_refusal, Mapping)
+                and gate_refusal.get('qualification')
+                == 'out_of_domain_kress91_floor_prediction'
+            ):
+                # The Kress floor can support an evaporation prediction, but
+                # a MAGEMin out-of-domain refusal is not evidence that the
+                # melt is liquid for Fe redox respeciation.
+                self._last_melt_regime_diagnostic = {
+                    'status': 'liquidus_unavailable_domain_refusal',
+                    'source': curve.get('source', 'liquidus_solidus'),
+                    'reason': gate_refusal.get('reason'),
+                    'liquidus_status': 'out_of_domain',
+                    'temperature_C': float(T_K) - 273.15,
+                    'is_liquid': False,
+                }
+                return False
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
             temperature_C = float(T_K) - 273.15
             is_liquid = temperature_C > KRESS91_LIQUID_CALIBRATION_MIN_T_C
