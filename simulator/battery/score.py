@@ -15283,6 +15283,7 @@ def _predict_non_fe_oxide_valence(
         value_form=basis.value_form,
         temperature_K=material.temperature,
         fo2_bar=po2_bar,
+        log10_k_from_delta_g=log10K_from_delta_fG_kJ_mol,
     )
     if isinstance(projected, OxideValenceRefusal):
         return refused(

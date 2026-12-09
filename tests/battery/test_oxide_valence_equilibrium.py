@@ -25,7 +25,12 @@ from simulator.battery.enums import (
     ValenceDenominatorKind,
     ValenceValueForm,
 )
-from simulator.battery.identity import Identity, ValenceBasis, quantity_token
+from simulator.battery.identity import (
+    Identity,
+    ValenceBasis,
+    log10K_from_delta_fG_kJ_mol,
+    quantity_token,
+)
 from simulator.battery.migrate import REPO_ROOT
 from simulator.battery.records import Composition, Species, State
 from simulator.battery.score import (
@@ -106,8 +111,15 @@ def _basis(
     )
 
 
-def _project_ti(fo2_bar: Decimal, temperature_K: Decimal = Decimal("1800")):
+def _project(**kwargs):
     return project_ideal_oxide_valence(
+        log10_k_from_delta_g=log10K_from_delta_fG_kJ_mol,
+        **kwargs,
+    )
+
+
+def _project_ti(fo2_bar: Decimal, temperature_K: Decimal = Decimal("1800")):
+    return _project(
         element="Ti",
         numerator_states=(4,),
         denominator_kind=ValenceDenominatorKind.OXIDATION_STATE,
@@ -194,7 +206,7 @@ def test_temperature_outside_the_printed_span_is_extrapolated_not_zero() -> None
 
 
 def test_copper_crystal_standard_state_is_flagged() -> None:
-    projected = project_ideal_oxide_valence(
+    projected = _project(
         element="Cu",
         numerator_states=(2,),
         denominator_kind=ValenceDenominatorKind.TOTAL_ELEMENT,
@@ -212,7 +224,7 @@ def test_copper_crystal_standard_state_is_flagged() -> None:
 
 def test_elements_without_a_condensed_janaf_oxide_stay_refused() -> None:
     for element in ("Cr", "Eu", "Ce", "Mn", "Sn", "Co"):
-        projected = project_ideal_oxide_valence(
+        projected = _project(
             element=element,
             numerator_states=(3,),
             denominator_kind=ValenceDenominatorKind.TOTAL_ELEMENT,
@@ -226,7 +238,7 @@ def test_elements_without_a_condensed_janaf_oxide_stay_refused() -> None:
 
 
 def test_unknown_oxidation_state_stays_refused() -> None:
-    projected = project_ideal_oxide_valence(
+    projected = _project(
         element="Ti",
         numerator_states=(5,),
         denominator_kind=ValenceDenominatorKind.TOTAL_ELEMENT,

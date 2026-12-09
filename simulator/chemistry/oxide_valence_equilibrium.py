@@ -25,10 +25,11 @@ has slope ν.
 
 Units. ΔfG° is kJ/mol, T is K, fO2 is dimensionless (bar / 1 bar), K is
 dimensionless. The projected ratio and fraction are dimensionless. The
-average oxidation state is electrons per cation. log10 K uses
-``log10K_from_delta_fG_kJ_mol`` (CODATA R). The JANAF transcription
-constant is not used: this is a cross-source evaluation, not a check
-that a printed JANAF log K column was transcribed.
+average oxidation state is electrons per cation. log10 K is the
+caller's ``log10K_from_delta_fG_kJ_mol`` (CODATA R). This module does
+not import it: chemistry cannot depend on the battery. The JANAF
+transcription constant is not used: this is a cross-source evaluation,
+not a check that a printed JANAF log K column was transcribed.
 
 Sanity. For ideal mixing, d log10(n_m / n_n) / d log10 fO2 = (m − n)/4.
 One-electron Ti4+/Ti3+ therefore has slope 1/4. As fO2 → 0 the reduced
@@ -48,11 +49,11 @@ of adding a third interpolator, and does not retarget that buffer copy.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
 from simulator.battery.enums import ValenceDenominatorKind, ValenceValueForm
-from simulator.battery.identity import log10K_from_delta_fG_kJ_mol
 from simulator.reference_data.janaf import (
     JanafParseError,
     _formation_gibbs_rows_kj_per_mol,
@@ -279,8 +280,13 @@ def project_ideal_oxide_valence(
     value_form: ValenceValueForm,
     temperature_K: Decimal,
     fo2_bar: Decimal,
+    log10_k_from_delta_g: Callable[[object, object], Decimal],
 ) -> OxideValenceResult | OxideValenceRefusal:
-    """Project the ideal oxide equilibrium onto one printed valence basis."""
+    """Project the ideal oxide equilibrium onto one printed valence basis.
+
+    ``log10_k_from_delta_g`` is ``log10K_from_delta_fG_kJ_mol``. The
+    battery caller passes it in. This module does not import identity.
+    """
 
     if (
         not isinstance(temperature_K, Decimal)
@@ -322,7 +328,7 @@ def project_ideal_oxide_valence(
     reference_gibbs = gibbs[reference.oxidation_state]
     amounts: dict[int, Decimal] = {}
     for oxide in oxides:
-        log10_k = log10K_from_delta_fG_kJ_mol(
+        log10_k = log10_k_from_delta_g(
             gibbs[oxide.oxidation_state] - reference_gibbs,
             temperature_K,
         )
