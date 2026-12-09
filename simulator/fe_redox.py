@@ -608,6 +608,13 @@ D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10 = 0.05
 # d-497 (regolith-physics, 2026-12-09): stated uncertified default, not a
 # measured bound on MAGEMin silica extrapolation.
 D497_HELD_CURVE_SILICA_EDGE_WINDOW_WT_PCT = 5.0
+# d-498 (regolith-physics, 2026-12-09): an uncertified lower threshold for
+# presuming a liquid when no admissible liquidus authority remains. At 1800 C
+# every simple ferric-bearing oxide is above its melting point (Fe3O4 1597 C,
+# MgFe2O4 about 1750 C, CaFe2O4 about 1216 C), and the temperature is at least
+# 400 K above the CaO-Al2O3-MgO eutectics (about 1345-1395 C). A melt therefore
+# remains; only the extrapolated Kress magnitude is uncertain.
+D498_PRESUMED_MELT_MINIMUM_T_C = 1800.0
 
 
 def d497_held_curve_redox_identity_matches(

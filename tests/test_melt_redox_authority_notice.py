@@ -336,7 +336,59 @@ def test_d497_rejects_non_silica_domain_identity_changes(
         'redox_state_identity': state,
     }
 
-    assert sim._d497_held_curve_silica_edge_extrapolation(authority) is None
+    held = sim._hold_freeze_gate_provider_curve(
+        {
+            'reason': 'liquid_fraction_provider_failed',
+            'provider_diagnostic': {
+                'gate_provider_step_down': {
+                    'failed_providers': [{'provider': 'magemin'}],
+                },
+            },
+        },
+        redox_state=state,
+    )
+
+    assert held is None
+
+
+def test_d497_refusal_without_owner_hold_does_not_relax_d496(monkeypatch) -> None:
+    sim, floor_curve, _ = _d497_case(
+        monkeypatch,
+        current_sio2=28.5,
+    )
+    refusal_curve = {
+        **floor_curve,
+        'gate_provider_refusal': {
+            **floor_curve['gate_provider_refusal'],
+            'qualification': 'd497_held_curve_silica_edge',
+        },
+    }
+    sim.melt.temperature_C = 1400.0
+
+    rejected_hold = sim._hold_freeze_gate_provider_curve(
+        {
+            'reason': 'liquid_fraction_provider_failed',
+            'provider_diagnostic': {
+                'gate_provider_step_down': {
+                    'failed_providers': [{'provider': 'alphamelts'}],
+                },
+            },
+        },
+        redox_state=RedoxState.absolute(
+            sim._current_melt_redox_fO2_log()
+        ),
+    )
+    selected, is_liquid = sim._resolve_fe_redox_respeciation_authority(
+        sim.melt.temperature_C + 273.15,
+        gate_authority=refusal_curve,
+    )
+
+    assert rejected_hold is None
+    assert not is_liquid
+    assert selected is refusal_curve
+    assert sim._last_melt_regime_diagnostic[
+        'liquidus_authority_notice'
+    ]['type'] == 'no_admissible_liquidus_authority'
 
 
 def test_missing_runtime_redox_identity_stays_unknown(monkeypatch) -> None:
@@ -450,35 +502,62 @@ def test_h139_real_gate_failure_uses_shared_d497_identity_decision(
     from types import SimpleNamespace
 
     from simulator.chemistry.kernel import ChemistryIntent
+    from simulator.accounting import resolve_species_formula
 
     sim = _make_sim()
-    sim.melt.temperature_C = 1400.0
-    held_domain = {
-        'silica_verdict': 'in_band',
-        'certified_band': None,
-        'projection_threshold_verdict': 'clear',
-        'refusal_reason': None,
+    sim.melt.temperature_C = 2037.5
+    held_composition = {
+        'Al2O3': 17.557249445617973,
+        'CaO': 14.305907600470668,
+        'CoO': 0.0,
+        'Cr2O3': 0.4490676263505834,
+        'Fe2O3': 2.7885741843986565,
+        'FeO': 12.772947829103973,
+        'K2O': 0.09991694696028178,
+        'MgO': 11.70340300467589,
+        'MnO': 0.2592153105082105,
+        'Na2O': 0.012534294368962766,
+        'NiO': 0.0,
+        'P2O5': 0.13005370667285612,
+        'SiO2': 37.85830450226344,
+        'TiO2': 1.9507355094721168,
     }
-    current_domain = {
-        'silica_verdict': 'extrapolated',
-        'certified_band': (30.0, 80.0),
-        'projection_threshold_verdict': 'clear',
-        'refusal_reason': None,
-    }
-    held_identity = MAGEMinDomainIdentity(**held_domain)
-    current_identity = MAGEMinDomainIdentity(**current_domain)
     current_composition = {
-        'SiO2': 28.510233177914213,
-        'FeO': 55.0,
-        'Fe2O3': 14.0,
+        **held_composition,
+        'Fe2O3': 2.6,
+        'FeO': 12.02,
+        'SiO2': 28.51025001706391,
     }
-    held_composition = {'SiO2': 31.0, 'FeO': 55.0, 'Fe2O3': 14.0}
     current_redox = RedoxState.absolute(-2.0)
     held_redox = RedoxState.absolute(-2.0002451172401443)
     sim.melt.composition_wt_pct = lambda: dict(current_composition)
     sim._current_melt_redox_fO2_log = lambda: -2.0
     sim._liquid_fraction_provider = 'magemin'
-    sim._freeze_gate_current_magemin_domain_identity = current_identity
+    def provider_inputs(_intent, *args, **kwargs):
+        composition = sim.melt.composition_wt_pct()
+        composition_mol = {
+            oxide: weight / resolve_species_formula(
+                oxide, sim.species_formula_registry
+            ).molar_mass_g_per_mol()
+            for oxide, weight in composition.items()
+            if weight > 0.0
+        }
+        return SimpleNamespace(
+            composition_mol=composition_mol,
+            inert_species=(),
+        )
+
+    monkeypatch.setattr(sim, '_silicate_provider_melt_inputs', provider_inputs)
+    sim.melt.composition_wt_pct = lambda: dict(held_composition)
+    sim._freeze_gate_cache_key_and_domain(
+        pressure_bar=1.0,
+        fO2_log=-2.0,
+        redox_state=held_redox,
+        provider_melt_inputs=provider_inputs(None),
+    )
+    held_identity = sim._freeze_gate_current_magemin_domain_identity
+    sim.melt.composition_wt_pct = lambda: dict(current_composition)
+    assert held_identity is not None
     sim._freeze_gate_last_good_curve = {
         'provider': 'magemin',
         'realized_provider': 'magemin',
@@ -510,13 +589,6 @@ def test_h139_real_gate_failure_uses_shared_d497_identity_decision(
     sim._sync_oxygen_reservoir_mirror()
     sim._fe_redox_respeciation_diagnostics_this_hr = []
 
-    def current_domain_key(**_kwargs):
-        sim._freeze_gate_current_magemin_domain_identity = current_identity
-        return ('h139',), None
-
-    monkeypatch.setattr(
-        sim, '_freeze_gate_cache_key_and_domain', current_domain_key
-    )
     monkeypatch.setattr(
         sim, '_register_freeze_gate_liquid_fraction_providers', lambda: None
     )
@@ -552,8 +624,10 @@ def test_h139_real_gate_failure_uses_shared_d497_identity_decision(
     assert result['gate_authority']['source'] == 'gate_liquid_fraction:magemin'
     notice = result['liquidus_authority_notice']
     assert notice['type'] == 'held_curve_silica_edge_extrapolation'
-    assert notice['current_magemin_identity'] == current_domain
-    assert notice['held_magemin_identity'] == held_domain
+    assert notice['current_magemin_identity']['silica_verdict'] == 'extrapolated'
+    assert notice['current_magemin_identity']['certified_band'] == (30.0, 80.0)
+    assert notice['held_magemin_identity']['silica_verdict'] == 'in_band'
+    assert notice['held_magemin_identity']['certified_band'] is None
     assert notice['current_redox_state_identity'] == {
         'kind': 'absolute', 'log_fO2': -2.0,
         'buffer': None, 'delta_log10': None,
@@ -619,4 +693,149 @@ def test_d497_without_held_curve_keeps_d496_null_action(monkeypatch) -> None:
     )
     notice = sim._last_melt_regime_diagnostic['liquidus_authority_notice']
     assert notice['type'] == 'no_admissible_liquidus_authority'
+
+
+def test_d498_below_threshold_keeps_d496_null_action() -> None:
+    sim = _make_sim()
+    sim.melt.temperature_C = 1799.0
+    sim._resolved_melt_redox_gate_authority = lambda _authority: None
+
+    _selected, is_liquid = sim._resolve_fe_redox_respeciation_authority(
+        1799.0 + 273.15,
+        gate_authority=None,
+    )
+
+    assert not is_liquid
+    assert sim._last_melt_regime_diagnostic['liquidus_authority_notice'][
+        'type'
+    ] == 'no_admissible_liquidus_authority'
+
+
+def test_d498_at_threshold_flags_presumed_melt() -> None:
+    sim = _make_sim()
+    sim.melt.temperature_C = 1800.0
+    sim._resolved_melt_redox_gate_authority = lambda _authority: None
+
+    _selected, is_liquid = sim._resolve_fe_redox_respeciation_authority(
+        1800.0 + 273.15,
+        gate_authority=None,
+    )
+
+    assert is_liquid
+    notice = sim._last_melt_regime_diagnostic['liquidus_authority_notice']
+    assert notice['type'] == 'presumed_melt_above_ferric_oxide_melting'
+    assert notice['authority'] == 'extrapolated'
+    assert notice['composition_wt_pct'] == sim.melt.composition_wt_pct()
+    assert notice['temperature_C'] == 1800.0
+    assert notice['uncertified_threshold_temperature_C'] == 1800.0
+    assert notice['threshold_is_certified'] is False
+    assert notice['rejected_candidates']
+
+
+def test_melt_authority_precedence_keeps_certified_and_d497_ahead_of_d498(
+    monkeypatch,
+) -> None:
+    sim, floor_curve, _ = _d497_case(
+        monkeypatch,
+        current_sio2=28.5,
+    )
+    sim.melt.temperature_C = 1800.0
+    certified_curve = {
+        'source': 'gate_liquid_fraction:magemin',
+        'solidus_T_C': 1200.0,
+        'liquidus_T_C': 1400.0,
+        'path': ((1200.0, 0.0), (1400.0, 1.0)),
+    }
+    sim._resolved_melt_redox_gate_authority = lambda _authority: (
+        certified_curve
+    )
+    sim._melt_redox_temperature_shift_is_liquid = lambda *_args, **_kwargs: True
+
+    selected_certified, admitted_certified = (
+        sim._resolve_fe_redox_respeciation_authority(
+            1800.0 + 273.15,
+            gate_authority=None,
+        )
+    )
+
+    assert selected_certified is certified_curve
+    assert admitted_certified
+    assert 'liquidus_authority_notice' not in sim._last_melt_regime_diagnostic
+
+    current_state = RedoxState.absolute(
+        sim._current_melt_redox_fO2_log()
+    )
+    held_curve = sim._hold_freeze_gate_provider_curve(
+        {
+            'reason': 'liquid_fraction_provider_failed',
+            'provider_diagnostic': {
+                'gate_provider_step_down': {
+                    'failed_providers': [{'provider': 'magemin'}],
+                },
+            },
+        },
+        redox_state=current_state,
+    )
+    assert held_curve is not None
+    assert held_curve['liquidus_authority_notice']['type'] == (
+        'held_curve_silica_edge_extrapolation'
+    )
+    sim._resolved_melt_redox_gate_authority = lambda _authority: held_curve
+
+    selected_d497, admitted_d497 = sim._resolve_fe_redox_respeciation_authority(
+        1800.0 + 273.15,
+        gate_authority=None,
+    )
+
+    assert admitted_d497
+    assert selected_d497['source'] == 'gate_liquid_fraction:magemin'
+    assert sim._last_melt_regime_diagnostic[
+        'liquidus_authority_notice'
+    ]['type'] == 'held_curve_silica_edge_extrapolation'
+    assert 'presumed_melt_above_ferric_oxide_melting' != (
+        sim._last_melt_regime_diagnostic['status']
+    )
+    assert floor_curve['gate_provider_refusal']['qualification'] == (
+        'out_of_domain_kress91_floor_prediction'
+    )
+
+
+def test_h127_absolute_redox_jump_uses_d498_at_high_temperature(
+    monkeypatch,
+) -> None:
+    sim, floor_curve, _ = _d497_case(
+        monkeypatch,
+        current_sio2=28.5,
+        current_redox_state=RedoxState.absolute(-2.0),
+        held_redox_state=RedoxState.absolute(-3.24),
+    )
+    sim.melt.temperature_C = 1947.0
+    current_state = RedoxState.absolute(-2.0)
+    rejected_hold = sim._hold_freeze_gate_provider_curve(
+        {
+            'reason': 'liquid_fraction_provider_failed',
+            'provider_diagnostic': {
+                'gate_provider_step_down': {
+                    'failed_providers': [{'provider': 'magemin'}],
+                },
+            },
+        },
+        redox_state=current_state,
+    )
+    assert rejected_hold is None
+    floor_curve['gate_provider_refusal']['qualification'] = (
+        'd497_held_curve_silica_edge'
+    )
+    sim._resolved_melt_redox_gate_authority = lambda _authority: floor_curve
+
+    _selected, is_liquid = sim._resolve_fe_redox_respeciation_authority(
+        1947.0 + 273.15,
+        gate_authority=floor_curve,
+    )
+
+    assert is_liquid
+    notice = sim._last_melt_regime_diagnostic['liquidus_authority_notice']
+    assert notice['type'] == 'presumed_melt_above_ferric_oxide_melting'
+    assert notice['temperature_C'] == 1947.0
+    assert notice['rejected_candidates']
     assert notice['held_curve_rejection'] == 'no_matching_held_curve'

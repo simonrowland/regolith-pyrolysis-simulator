@@ -791,18 +791,11 @@ def test_vapor_species_without_parent_oxide_fails_before_flux():
     sim = PyrolysisSimulator(
         backend,
         {"campaigns": {}},
-        {"oxide": {
-            "label": "Oxide",
-            "composition_wt_pct": {"FeO": 50.0, "Na2O": 50.0},
-        }},
+        {"oxide": {"label": "Oxide", "composition_wt_pct": {"FeO": 100.0}}},
         {
             "metals": {
                 "Fe": {
                     "molar_mass_g_mol": MOLAR_MASS["Fe"],
-                },
-                "Na": {
-                    "parent_oxide": "Na2O",
-                    "molar_mass_g_mol": MOLAR_MASS["Na"],
                 },
             },
             "oxide_vapors": {},
@@ -811,27 +804,10 @@ def test_vapor_species_without_parent_oxide_fails_before_flux():
     sim.load_batch("oxide", mass_kg=1000.0)
     _install_passthrough_vapour_batch(sim)
     sim.melt.temperature_C = 1000.0
-    equilibrium = types.SimpleNamespace(
-        vapor_pressures_Pa={"Fe": 1.0e5, "Na": 1.0e5}
-    )
+    equilibrium = types.SimpleNamespace(vapor_pressures_Pa={"Fe": 1.0e5})
 
-    flux = sim._calculate_evaporation(equilibrium)
-
-    assert flux.species_kg_hr["Na"] > 0.0
-    assert "Fe" not in flux.species_kg_hr
-    overlay = sim._last_vapour_batch_flux_overlay
-    assert any(
-        notice.get("kind") == "vapour_batch_unresolved"
-        and notice.get("species") == "Fe"
-        and notice.get("reason") == "missing_evaporation_stoichiometry"
-        for notice in overlay["notices"]
-    )
-    assert any(
-        notice.get("kind") == "transport_parameters_estimated"
-        and notice.get("species") == "Fe"
-        and notice.get("flag") == "lj_estimated:legacy_code_proxy"
-        for notice in overlay["notices"]
-    )
+    with pytest.raises(AccountingError, match="parent_oxide"):
+        sim._calculate_evaporation(equilibrium)
 
 
 def test_sio_vapor_explicit_stoich_must_mass_close():

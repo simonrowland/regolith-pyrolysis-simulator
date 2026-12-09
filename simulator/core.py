@@ -647,8 +647,7 @@ from simulator.feedstock_composition import (
 )
 from simulator.environment import DEFAULT_VACUUM_FLOOR_BAR, feedstock_body
 from simulator.fe_redox import (
-    D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10,
-    D497_HELD_CURVE_SILICA_EDGE_WINDOW_WT_PCT,
+    D498_PRESUMED_MELT_MINIMUM_T_C,
     LiquidFeODomain,
     RedoxState,
     d497_held_curve_identity_decision,
@@ -894,19 +893,16 @@ class _NoAdmissibleLiquidusAuthorityNotice(TypedDict):
     temperature_C: float
 
 
-class _HeldCurveSilicaEdgeExtrapolationNotice(TypedDict):
-    type: Literal['held_curve_silica_edge_extrapolation']
+class _PresumedMeltAboveFerricOxideMeltingNotice(TypedDict):
+    type: Literal['presumed_melt_above_ferric_oxide_melting']
     status: Literal['flagged_extrapolation']
     authority: Literal['extrapolated']
-    reason: Literal['d497_silica_edge_default_window']
-    held_curve_evaluation_composition_wt_pct: Dict[str, float]
-    current_sio2_wt_pct: float
-    certified_band_sio2_wt_pct: Tuple[float, float]
-    distance_outside_band_wt_pct: float
-    uncertified_default_window_wt_pct: float
-    window_is_certified: Literal[False]
-    uncertified_default_absolute_redox_window_log10: float
-    absolute_redox_window_is_certified: Literal[False]
+    reason: Literal['d498_uncertified_ferric_oxide_melting_threshold']
+    composition_wt_pct: Dict[str, float]
+    temperature_C: float
+    uncertified_threshold_temperature_C: float
+    threshold_is_certified: Literal[False]
+    rejected_candidates: list[Dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -6156,101 +6152,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # leave the current kind unknown so d-497 cannot invent a mismatch.
         return None
 
-    def _d497_held_curve_silica_edge_extrapolation(
-        self,
-        gate_authority: _MeltRedoxGateAuthority,
-    ) -> tuple[
-        Mapping[str, Any],
-        _HeldCurveSilicaEdgeExtrapolationNotice,
-    ] | None:
-        """Admit only d-497's held-curve silica-edge continuation."""
-        if not isinstance(gate_authority, Mapping):
-            return None
-        gate_refusal = gate_authority.get('gate_provider_refusal')
-        if not (
-            isinstance(gate_refusal, Mapping)
-            and gate_refusal.get('qualification') in {
-                'out_of_domain_kress91_floor_prediction',
-                'first_call_kress91_floor_prediction',
-                'd497_held_curve_silica_edge',
-            }
-        ):
-            return None
-
-        previous = getattr(self, '_freeze_gate_last_good_curve', None)
-        if not isinstance(previous, Mapping) or previous.get('provider') != 'magemin':
-            return None
-        held_curve = previous.get('curve')
-        held_identity = previous.get('magemin_domain_identity')
-        current_identity = (
-            gate_authority.get('verdict_identity')
-            if isinstance(gate_authority, Mapping)
-            else getattr(gate_authority, 'verdict_identity', None)
-        ) or getattr(self, '_freeze_gate_current_magemin_domain_identity', None)
-        if not (
-            isinstance(held_curve, Mapping)
-            and held_curve.get('liquidus_T_C') is not None
-        ):
-            return None
-
-        held_redox_state = previous.get('redox_state_identity')
-        current_redox_state = self._melt_redox_state_identity_for_gate(
-            gate_authority
-        )
-        current_composition = self.melt.composition_wt_pct()
-        held_composition = previous.get('composition_wt_pct')
-        identity_decision = d497_held_curve_identity_decision(
-            current_identity,
-            held_identity,
-            current_redox_state,
-            held_redox_state,
-            current_composition,
-            held_composition,
-        )
-        if not (
-            isinstance(identity_decision, Mapping)
-            and identity_decision.get('kind') == 'silica_edge'
-            and isinstance(current_composition, Mapping)
-            and isinstance(held_composition, Mapping)
-        ):
-            return None
-        try:
-            held_evaluation_composition = {
-                str(oxide): float(value)
-                for oxide, value in held_composition.items()
-            }
-            current_sio2 = float(
-                identity_decision['current_sio2_wt_pct']
-            )
-            lower, upper = identity_decision['certified_band_sio2_wt_pct']
-            distance = float(
-                identity_decision['distance_outside_band_wt_pct']
-            )
-        except (KeyError, TypeError, ValueError, OverflowError):
-            return None
-
-        notice: _HeldCurveSilicaEdgeExtrapolationNotice = {
-            'type': 'held_curve_silica_edge_extrapolation',
-            'status': 'flagged_extrapolation',
-            'authority': 'extrapolated',
-            'reason': 'd497_silica_edge_default_window',
-            'held_curve_evaluation_composition_wt_pct': (
-                held_evaluation_composition
-            ),
-            'current_sio2_wt_pct': current_sio2,
-            'certified_band_sio2_wt_pct': (lower, upper),
-            'distance_outside_band_wt_pct': distance,
-            'uncertified_default_window_wt_pct': (
-                D497_HELD_CURVE_SILICA_EDGE_WINDOW_WT_PCT
-            ),
-            'window_is_certified': False,
-            'uncertified_default_absolute_redox_window_log10': (
-                D497_HELD_CURVE_ABSOLUTE_REDOX_WINDOW_LOG10
-            ),
-            'absolute_redox_window_is_certified': False,
-        }
-        return held_curve, notice
-
     def _resolve_fe_redox_respeciation_authority(
         self,
         T_K: float,
@@ -6262,8 +6163,84 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         """Select Fe respeciation authority and record its decision once."""
         self._last_melt_regime_diagnostic = {}
         curve = self._resolved_melt_redox_gate_authority(gate_authority)
-        if curve is None:
+
+        def no_authority_action(
+            rejected_notice: Mapping[str, Any],
+            rejected_candidates: list[Dict[str, Any]],
+        ) -> tuple[_MeltRedoxGateAuthority, bool]:
+            temperature_C = float(T_K) - CELSIUS_TO_KELVIN_OFFSET
+            if temperature_C >= D498_PRESUMED_MELT_MINIMUM_T_C:
+                composition_reader = getattr(
+                    getattr(self, 'melt', None), 'composition_wt_pct', None,
+                )
+                raw_composition = (
+                    composition_reader()
+                    if callable(composition_reader)
+                    else {}
+                )
+                composition = {
+                    str(oxide): float(value)
+                    for oxide, value in dict(raw_composition or {}).items()
+                    if isinstance(value, Real)
+                    and not isinstance(value, bool)
+                    and math.isfinite(float(value))
+                }
+                notice: _PresumedMeltAboveFerricOxideMeltingNotice = {
+                    'type': 'presumed_melt_above_ferric_oxide_melting',
+                    'status': 'flagged_extrapolation',
+                    'authority': 'extrapolated',
+                    'reason': (
+                        'd498_uncertified_ferric_oxide_melting_threshold'
+                    ),
+                    'composition_wt_pct': composition,
+                    'temperature_C': temperature_C,
+                    'uncertified_threshold_temperature_C': (
+                        D498_PRESUMED_MELT_MINIMUM_T_C
+                    ),
+                    'threshold_is_certified': False,
+                    'rejected_candidates': [
+                        dict(candidate)
+                        for candidate in rejected_candidates
+                    ],
+                }
+                self._last_melt_regime_diagnostic = {
+                    'status': 'presumed_melt_above_ferric_oxide_melting',
+                    'source': rejected_notice.get(
+                        'source', 'liquidus_solidus'
+                    ),
+                    'reason': notice['reason'],
+                    'liquidus_status': 'extrapolated',
+                    'liquidus_authority': 'extrapolated',
+                    'is_liquid': True,
+                    'temperature_C': temperature_C,
+                    'liquidus_authority_notice': notice,
+                }
+                return curve, True
+            self._last_melt_regime_diagnostic = {
+                'status': 'liquidus_unavailable_domain_refusal',
+                'source': getattr(curve, 'source', 'liquidus_solidus'),
+                'reason': getattr(
+                    curve, 'reason',
+                    rejected_notice.get('reason', 'no_admissible_liquidus_authority'),
+                ),
+                'liquidus_status': 'out_of_domain',
+                'temperature_C': temperature_C,
+                'is_liquid': False,
+                'liquidus_authority_notice': dict(rejected_notice),
+            }
             return curve, False
+
+        if curve is None:
+            notice = PyrolysisSimulator._no_admissible_liquidus_authority_notice(
+                self,
+                curve,
+                T_K,
+            )
+            return no_authority_action(
+                notice,
+                [{'candidate': 'magemin_gate', 'reason': 'no_admissible_curve'}],
+            )
+
         if isinstance(curve, Mapping):
             gate_refusal = curve.get('gate_provider_refusal')
             gate_qualification = (
@@ -6274,6 +6251,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             floor_is_out_of_domain = (
                 gate_qualification
                 == 'out_of_domain_kress91_floor_prediction'
+            )
+            first_call_floor = (
+                gate_qualification == 'first_call_kress91_floor_prediction'
             )
             d497_held_edge = (
                 gate_qualification == 'd497_held_curve_silica_edge'
@@ -6288,7 +6268,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     curve,
                     T_K,
                 )
-                if floor_is_out_of_domain or is_floor or d497_held_edge
+                if (
+                    floor_is_out_of_domain
+                    or first_call_floor
+                    or is_floor
+                    or d497_held_edge
+                )
                 else None
             )
             held_curve_rejected_for_identity = (
@@ -6296,19 +6281,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 and notice.get('held_curve_rejection')
                 == 'identity_mismatch'
             )
-            if (
-                floor_is_out_of_domain
-                or d497_held_edge
-                or held_curve_rejected_for_identity
-            ):
-                held_extrapolation = (
-                    PyrolysisSimulator._d497_held_curve_silica_edge_extrapolation(
-                        self,
-                        curve,
-                    )
-                )
-                if held_extrapolation is not None:
-                    held_curve, extrapolation_notice = held_extrapolation
+            if d497_held_edge:
+                owner_notice = curve.get('liquidus_authority_notice')
+                if (
+                    isinstance(owner_notice, Mapping)
+                    and owner_notice.get('type')
+                    == 'held_curve_silica_edge_extrapolation'
+                ):
+                    # The gate hold owner attaches this notice only after
+                    # validating provider failure, composition and identity.
+                    # A refusal label alone cannot relax d-496's null action.
+                    held_curve = dict(curve)
+                    held_curve.pop('gate_provider_refusal', None)
                     is_liquid = self._melt_redox_temperature_shift_is_liquid(
                         T_K,
                         gate_authority=held_curve,
@@ -6320,34 +6304,32 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         'liquidus_status': 'extrapolated',
                         'liquidus_authority': 'extrapolated',
                         'liquidus_authority_notice': dict(
-                            extrapolation_notice
+                            owner_notice
                         ),
                     })
                     self._last_melt_regime_diagnostic = diagnostic
                     return held_curve, is_liquid
-                # d-496 (regolith-physics, 2026-12-09) limits this null
-                # action to Fe respeciation when neither candidate has
-                # admissible liquidus authority. It does not assert that the
-                # rump is physically solid. t-2084's certified refractory-
-                # residue liquidus will replace this action; evaporation and
-                # other melt-redox actions keep their existing floor behavior.
+            if (
+                floor_is_out_of_domain
+                or first_call_floor
+                or is_floor
+                or d497_held_edge
+                or held_curve_rejected_for_identity
+            ):
                 assert isinstance(notice, Mapping)
-                self._last_melt_regime_diagnostic = {
-                    'status': 'liquidus_unavailable_domain_refusal',
-                    'source': curve.get('source', 'liquidus_solidus'),
-                    'reason': (
-                        gate_refusal.get('reason')
-                        if isinstance(gate_refusal, Mapping)
-                        else 'held_curve_identity_mismatch'
-                    ),
-                    'liquidus_status': 'out_of_domain',
-                    'temperature_C': (
-                        float(T_K) - CELSIUS_TO_KELVIN_OFFSET
-                    ),
-                    'is_liquid': False,
-                    'liquidus_authority_notice': notice,
-                }
-                return curve, False
+                return no_authority_action(
+                    notice,
+                    [{
+                        'candidate': 'magemin_gate',
+                        'source': curve.get('source'),
+                        'qualification': gate_qualification,
+                        'reason': (
+                            gate_refusal.get('reason')
+                            if isinstance(gate_refusal, Mapping)
+                            else notice.get('reason')
+                        ),
+                    }],
+                )
         if (
             isinstance(curve, _MeltRedoxLiquidusFloorFallback)
             and curve.liquidus_status == 'out_of_domain'
@@ -6359,18 +6341,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     T_K,
                 )
             )
-            self._last_melt_regime_diagnostic = {
-                'status': 'liquidus_unavailable_no_admissible_authority',
-                'source': curve.source,
-                'reason': curve.reason,
-                'liquidus_status': curve.liquidus_status,
-                'temperature_C': (
-                    float(T_K) - CELSIUS_TO_KELVIN_OFFSET
-                ),
-                'is_liquid': False,
-                'liquidus_authority_notice': notice,
-            }
-            return curve, False
+            return no_authority_action(
+                notice,
+                [{
+                    'candidate': 'magemin_gate',
+                    'source': curve.source,
+                    'status': curve.liquidus_status,
+                    'reason': curve.reason,
+                }],
+            )
         is_liquid = self._melt_redox_temperature_shift_is_liquid(
             T_K,
             gate_authority=curve,
@@ -7756,6 +7735,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             == 'held_curve_silica_edge_extrapolation'
             else None
         )
+        d498_notice = (
+            regime_diagnostic.get('liquidus_authority_notice')
+            if isinstance(regime_diagnostic, Mapping)
+            and isinstance(
+                regime_diagnostic.get('liquidus_authority_notice'),
+                Mapping,
+            )
+            and regime_diagnostic['liquidus_authority_notice'].get('type')
+            == 'presumed_melt_above_ferric_oxide_melting'
+            else None
+        )
         if not has_liquid_authority:
             authority_notice = (
                 getattr(self, '_last_melt_regime_diagnostic', {}) or {}
@@ -7839,6 +7829,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         diagnostic = dict(result.diagnostic or {})
         if d497_notice is not None:
             diagnostic['liquidus_authority_notice'] = dict(d497_notice)
+            diagnostic['liquidus_authority'] = 'extrapolated'
+        elif d498_notice is not None:
+            diagnostic['liquidus_authority_notice'] = dict(d498_notice)
             diagnostic['liquidus_authority'] = 'extrapolated'
         diagnostic['status'] = str(result.status)
         diagnostic['gate_authority'] = (
@@ -8738,92 +8731,41 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 capacity_flux_overlay = copy.deepcopy(cached_overlay)
                 accepted_bound_notice = copy.deepcopy(cached_bound)
                 return dict(rates)
-            iteration_overlay = copy.deepcopy(selection_flux_overlay)
-            iteration_flux_pressures = dict(pre_aux_batch_flux_pressures)
-            trial_channel_states = iteration_overlay.get(
-                'batch_channel_states', {}
+            (
+                iteration_flux_pressures,
+                iteration_overlay,
+                trial_batch,
+                trial_resolve_error,
+                trial_vapor_pressure_diagnostic,
+                trial_effective_pressure_source,
+            ) = self._resolve_evaporation_batch_flux_state(
+                equilibrium,
+                temperature_K=temperature_K,
+                overhead_partials_Pa=partials_Pa,
+                capacity_solve=True,
             )
-            trial_channel_forces = iteration_overlay.get(
-                'net_driving_force_by_species', {}
+            iteration_overlay = dict(iteration_overlay)
+            trial_surface = getattr(
+                self, '_last_langmuir_surface_oxygen', None
             )
-            cap_zero_before_trial = {
-                str(species)
-                for species, state in trial_channel_states.items()
-                if state == 'zero_by_physics'
-                or (
-                    isinstance(trial_channel_forces, Mapping)
-                    and isinstance(
-                        trial_channel_forces.get(str(species)), Mapping
-                    )
-                    and trial_channel_forces[str(species)].get(
-                        'driving_force_sign'
-                    ) == 'non_positive'
-                )
-            } if isinstance(trial_channel_states, Mapping) else set()
-            # The map in ``controls`` was closed on the partials at the
-            # start of this shadow. Each trial vector re-enters the same
-            # closure from the stored publication. Do not write the
-            # diagnostic here: the resolver owns it, and the live
-            # evaporation call closes on the solved vector afterwards.
-            reclosed = self._reclose_langmuir_pressures(partials_Pa)
-            # The trial's map and its O2 drive bound are one state.
-            # ``root_closed`` is applied and a solved surface. A trial
-            # that did not close a root keeps green's drive, including
-            # O2 on a disabled film or an HKL upper bound. The controls
-            # copied above were closed on the partials at the start of
-            # the shadow; this trial must not keep that flag.
-            owns_oxygen_drive = False
-            trial_surface = None
-            closure_failures = {}
-            if reclosed is not None:
-                reclosed_pressures = {
-                    str(species): float(pressure)
-                    for species, pressure in reclosed.pressures_Pa.items()
-                    if str(species) in flux_species
-                }
-                trial_closed_pressures = dict(reclosed_pressures)
-                (
-                    reclosed_pressures,
-                    closure_failures,
-                    _trial_outcome,
-                    iteration_controls,
-                ) = EvaporationMixin._classify_langmuir_trial_channels(
-                    self,
-                    iteration_overlay,
-                    reclosed,
-                    base_controls=controls,
-                    final_pressures=reclosed_pressures,
-                    vapor_pressure_diagnostic=vapor_pressure_diagnostic,
-                    overhead_partials_Pa=partials_Pa,
-                    selector_overlay=selection_flux_overlay,
-                    requested_species_ids=(
-                        getattr(vapour_batch, 'requested_species_ids', None)
-                        if vapour_batch is not None
-                        else None
-                    ),
-                    liquid_fraction=getattr(
-                        equilibrium, 'liquid_fraction', None
-                    ),
-                    temperature_K=temperature_K,
-                    capacity_solve=True,
-                )
-                iteration_flux_pressures = reclosed_pressures
-                trial_surface = reclosed
-                owns_oxygen_drive = bool(
-                    reclosed.applied and reclosed.surface_pO2_bar is not None
-                )
-            else:
-                iteration_controls = EvaporationMixin._evaporation_provider_controls_for_state(
-                    self,
-                    controls,
-                    overhead_partials_Pa=partials_Pa,
-                    overhead_pressure_pa=None,
-                    flux_pressures=iteration_flux_pressures,
-                    flux_overlay=iteration_overlay,
-                    surface_oxygen_bound=owns_oxygen_drive,
-                    vapor_pressure_diagnostic=vapor_pressure_diagnostic,
-                    surface=trial_surface,
-                )
+            closure_context = getattr(
+                self, '_langmuir_flux_closure_context', None
+            )
+            owns_oxygen_drive = bool(
+                isinstance(closure_context, Mapping)
+                and closure_context.get('root_closed')
+            )
+            iteration_controls = EvaporationMixin._evaporation_provider_controls_for_state(
+                self,
+                controls,
+                overhead_partials_Pa=partials_Pa,
+                overhead_pressure_pa=None,
+                flux_pressures=iteration_flux_pressures,
+                flux_overlay=iteration_overlay,
+                surface_oxygen_bound=owns_oxygen_drive,
+                vapor_pressure_diagnostic=trial_vapor_pressure_diagnostic,
+                surface=trial_surface,
+            )
             _publish_transport_parameter_notices(
                 iteration_overlay,
                 getattr(iteration_controls, 'transport_sidecar', {}),
@@ -8831,136 +8773,43 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             iteration_flux_pressures = dict(
                 iteration_controls.get(CONTROL_FLUX_PRESSURES_KEY) or {}
             )
-            current_channel_states = iteration_overlay.get(
-                'batch_channel_states', {}
-            )
-            reopened_species = {
-                species
-                for species in cap_zero_before_trial
-                if isinstance(current_channel_states, Mapping)
-                and current_channel_states.get(species) == 'eligible'
-            }
-            previous_closure_failures = dict(closure_failures)
-            (
-                iteration_flux_pressures,
-                trial_surface,
-                inserted_species,
-                rebuilt_iteration_controls,
-            ) = EvaporationMixin._insert_carrier_then_reclose(
-                self,
-                trial_closed_pressures
-                if reclosed is not None
-                else iteration_flux_pressures,
-                iteration_flux_pressures,
-                reopened_species=reopened_species,
-                base_controls=iteration_controls,
-                overhead_partials_Pa=partials_Pa,
-                overhead_pressure_pa=None,
-                vapor_pressure_diagnostic=vapor_pressure_diagnostic,
-                flux_overlay=iteration_overlay,
-                surface=trial_surface,
-            )
-            if rebuilt_iteration_controls is not None:
-                iteration_controls = rebuilt_iteration_controls
-                iteration_flux_pressures = dict(
-                    iteration_controls.get(CONTROL_FLUX_PRESSURES_KEY) or {}
-                )
-            if inserted_species:
-                iteration_controls[CONTROL_FLUX_PRESSURES_KEY] = dict(
-                    iteration_flux_pressures
-                )
-                owns_oxygen_drive = bool(
-                    trial_surface is not None
-                    and getattr(trial_surface, 'applied', False)
-                    and getattr(trial_surface, 'surface_pO2_bar', None)
-                    is not None
-                )
-                iteration_controls['surface_oxygen_bound'] = (
-                    owns_oxygen_drive
-                )
-                closure_failures = (
-                    EvaporationMixin._record_langmuir_refusal_notices(
-                        self,
-                        iteration_overlay,
-                        trial_surface,
-                        final_pressures=iteration_flux_pressures,
-                    )
-                    if trial_surface is not None
-                    else {}
-                )
-                channel_states = iteration_overlay.get(
-                    'batch_channel_states', {}
-                )
-                reopened = {
-                    species
-                    for species in inserted_species
-                    if isinstance(channel_states, Mapping)
-                    and channel_states.get(species) == 'eligible'
-                    and float(iteration_flux_pressures.get(species, 0.0)) > 0.0
-                    and species not in closure_failures
-                }
-                if reopened:
-                    for overlay in (iteration_overlay, selection_flux_overlay):
-                        notices = overlay.get('notices')
-                        if not isinstance(notices, list):
-                            continue
-                        overlay['notices'] = [
-                            notice
-                            for notice in notices
-                            if not (
-                                isinstance(notice, Mapping)
-                                and notice.get('kind')
-                                == 'vapour_batch_unresolved'
-                                and str(notice.get('species')) in reopened
-                                and notice.get('reason')
-                                == previous_closure_failures.get(
-                                    str(notice.get('species'))
-                                )
-                            )
-                        ]
-            channel_states = iteration_overlay.get('batch_channel_states', {})
-            closure_failures = {
-                str(species): reason
-                for species, reason in closure_failures.items()
-                if not (
-                    isinstance(channel_states, Mapping)
-                    and channel_states.get(str(species)) == 'zero_by_physics'
-                )
-            }
-            if closure_failures:
-                restart_or_refuse_capacity_members(
-                    closure_failures,
-                    pre_aux_batch_flux_pressures,
+            trial_outcome = _take_vapour_batch_terminal_outcome(self)
+            if trial_outcome is None:
+                trial_outcome = EvaporationMixin._vapour_batch_resolution_outcome(
+                    self,
+                    trial_resolve_error,
                     iteration_overlay,
-                    detail_key='closure_failures',
-                    restart_message=(
-                        'Picard closure member became unavailable'
+                    selector_overlay=selection_flux_overlay,
+                    flux_pressures=iteration_flux_pressures,
+                    include_unresolved_notices=True,
+                    requested_species_ids=(
+                        getattr(trial_batch, 'requested_species_ids', None)
+                        if trial_batch is not None
+                        else None
                     ),
+                    liquid_fraction=getattr(
+                        equilibrium, 'liquid_fraction', None
+                    ),
+                    temperature_K=temperature_K,
+                    equilibrium_status=getattr(equilibrium, 'status', None),
+                    equilibrium_zero_reason=(
+                        trial_vapor_pressure_diagnostic.get(
+                            'vapor_pressure_zero_reason'
+                        )
+                        or (getattr(equilibrium, 'diagnostics', {}) or {}).get(
+                            'vapor_pressure_zero_reason'
+                        )
+                    ),
+                    effective_pressure_zero_reason=(
+                        getattr(
+                            trial_effective_pressure_source,
+                            'physical_zero_reason',
+                            None,
+                        )
+                    ),
+                    capacity_solve=True,
+                    headspace_partials_Pa=partials_Pa,
                 )
-            trial_outcome = EvaporationMixin._vapour_batch_resolution_outcome(
-                self,
-                resolve_error,
-                iteration_overlay,
-                selector_overlay=selection_flux_overlay,
-                flux_pressures=iteration_flux_pressures,
-                include_unresolved_notices=True,
-                requested_species_ids=(
-                    getattr(vapour_batch, 'requested_species_ids', None)
-                    if vapour_batch is not None
-                    else None
-                ),
-                liquid_fraction=getattr(equilibrium, 'liquid_fraction', None),
-                temperature_K=temperature_K,
-                equilibrium_status=getattr(equilibrium, 'status', None),
-                equilibrium_zero_reason=(
-                    vapor_pressure_diagnostic.get('vapor_pressure_zero_reason')
-                    or (getattr(equilibrium, 'diagnostics', {}) or {}).get(
-                        'vapor_pressure_zero_reason'
-                    )
-                ),
-                capacity_solve=True,
-                headspace_partials_Pa=partials_Pa,
-            )
             if not iteration_flux_pressures:
                 resolved_zero_species = set(
                     trial_outcome.resolved_zero_species
