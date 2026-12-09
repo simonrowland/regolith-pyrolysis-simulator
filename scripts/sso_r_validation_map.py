@@ -762,6 +762,11 @@ def run_owner_live_step_probe(
         for transition in sim.atom_ledger.transitions
         if transition.name in NATIVE_FE_PARTITION_TRANSITIONS
     ]
+    thermal_native_splits = [
+        transition
+        for transition in native_splits
+        if transition.name == "native_fe_saturation_split"
+    ]
     native_partition = dict(
         snapshot.fe_redox_split.get("native_fe_partition", {}) or {}
     )
@@ -771,9 +776,9 @@ def run_owner_live_step_probe(
         if transition.name == "overhead_bleed"
     ]
     native_o2_mol = 0.0
-    if native_splits:
+    if thermal_native_splits:
         native_o2_mol = sim._transition_species_mol(
-            native_splits[-1],
+            thermal_native_splits[-1],
             side="credits",
             account="process.overhead_gas",
             species="O2",

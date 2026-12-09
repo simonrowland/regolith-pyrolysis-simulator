@@ -1016,7 +1016,52 @@ def test_owner_live_pn2_tick_uses_sweep_floor_and_drains_o2(smoke_payload):
     terminal_delta = (
         probe["terminal_stored_o2_delta_mol"] + probe["terminal_vented_o2_delta_mol"]
     )
-    assert probe["native_split_o2_mol"] > 700.0
+    captured = _surface_capture(
+        sso_r_owner_surface.OWNER_RECIPE_PO2_MBAR,
+        source="live",
+    )
+    sim = captured["sim"]
+    thermal_splits = [
+        transition
+        for transition in sim.atom_ledger.transitions
+        if transition.name == "native_fe_saturation_split"
+    ]
+    assert thermal_splits
+    thermal_split = thermal_splits[-1]
+    thermal_tap_fe_mol = sim._transition_species_mol(
+        thermal_split,
+        side="credits",
+        account="terminal.drain_tap_material",
+        species="Fe",
+    )
+    thermal_split_o2_mol = sim._transition_species_mol(
+        thermal_split,
+        side="credits",
+        account="process.overhead_gas",
+        species="O2",
+    )
+    # FeO -> Fe0 + 1/2 O2 gives 0.5 mol O2 per mol Fe0 in this thermal
+    # split. The tap transition's Fe is the split extent; vaporized Fe and
+    # pre-existing Na-shuttle metal are separate sources and add no O2 here.
+    assert thermal_tap_fe_mol > 1400.0
+    assert thermal_split_o2_mol == pytest.approx(
+        0.5 * thermal_tap_fe_mol,
+        rel=1.0e-12,
+        abs=1.0e-12,
+    )
+    assert probe["native_split_o2_mol"] == pytest.approx(
+        thermal_split_o2_mol,
+        rel=0.0,
+        abs=1.0e-12,
+    )
+    for transition in sim.atom_ledger.transitions:
+        if transition.name == "native_fe_metal_partition":
+            assert sim._transition_species_mol(
+                transition,
+                side="credits",
+                account="process.overhead_gas",
+                species="O2",
+            ) == 0.0
     assert probe["bled_o2_mol"] >= probe["native_split_o2_mol"]
     assert (
         terminal_delta
