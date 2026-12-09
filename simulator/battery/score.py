@@ -2190,6 +2190,80 @@ def _initial_charge_composition_notice(reference: Observation) -> Notice | None:
     )
 
 
+def _in_cell_regime_companion_fact(check: GateCheck) -> str | None:
+    """Name a companion of an in-cell regime that is already flagged.
+
+    An unverified in-cell regime is not missing input (d-460). A later
+    ungrounded KEMS calibration, or a background-pressure check, names more
+    unverified apparatus. It must not erase the in-cell flag. Invalid
+    geometry, a published sub-threshold Knudsen number, and a measured p/d
+    failure are not companions: this helper does not name them, so the
+    notice loop still refuses the row.
+    """
+
+    if check.name == "kems_calibration":
+        return "kems_calibration"
+    if check.name in {"background_pressure", "background_pressure_stated"}:
+        return "background_pressure"
+    return None
+
+
+def _in_cell_regime_flag_clause(detail: Mapping) -> str:
+    """State the unverified in-cell regime, the pressure against its limit, and the bias.
+
+    A transitional-Knudsen cell is not equilibrium effusion. When the printed
+    sum or its lower bound exceeds the free-molecular ceiling, intermolecular
+    collisions in the orifice cut the effusive flux below the Hertz-Knudsen
+    molecular rate, and the orifice depletes the cell faster than the surface
+    replenishes it. The molecular-flow inversion then reports a pressure below
+    the equilibrium pressure the engine predicts. When the sum is not shown to
+    exceed the ceiling, the regime is unverified and no bias direction is claimed.
+    """
+
+    sum_pa = detail.get("printed_partial_pressure_sum_Pa")
+    lower_pa = detail.get("printed_partial_pressure_lower_bound_Pa")
+    limit = detail.get("pressure_limit_Pa")
+    if lower_pa is not None and (sum_pa is None or str(sum_pa) == str(lower_pa)):
+        reported = f"in_cell_pressure_lower_bound_Pa={lower_pa}"
+        comparable = lower_pa
+    elif sum_pa is not None:
+        reported = f"in_cell_pressure_sum_Pa={sum_pa}"
+        comparable = sum_pa
+    elif lower_pa is not None:
+        reported = (
+            "in_cell_pressure_sum=unavailable; "
+            f"in_cell_pressure_lower_bound_Pa={lower_pa}"
+        )
+        comparable = None
+    else:
+        reported = "in_cell_pressure_sum=unavailable"
+        comparable = None
+    limit_text = "unavailable" if limit is None else str(limit)
+    over_limit = False
+    if comparable is not None and limit is not None:
+        try:
+            over_limit = Decimal(str(comparable)) > Decimal(str(limit))
+        except (InvalidOperation, ValueError, ArithmeticError):
+            over_limit = False
+    if over_limit:
+        bias = (
+            "bias=measured_p_low: the in-cell gas is not at "
+            "equilibrium-effusion conditions. Orifice intermolecular "
+            "collisions cut the effusive flux below the Hertz-Knudsen "
+            "molecular rate, and the orifice depletes the cell faster "
+            "than the surface replenishes it, so the molecular-flow "
+            "inversion reports p below the equilibrium pressure"
+        )
+    else:
+        bias = (
+            "bias direction is not claimed because the in-cell pressure "
+            "sum is not shown to exceed the free-molecular limit"
+        )
+    return (
+        f"regime unverified; {reported}; pressure_limit_Pa={limit_text}; {bias}"
+    )
+
+
 def _has_calibration_not_grounded(checks: Iterable[GateCheck]) -> bool:
     for candidate in checks:
         check = _require_gate_check(candidate)
@@ -2355,6 +2429,8 @@ def _unverified_apparatus_notices(
             )
             or unknown_method_melt_activity,
         )
+        if fact is None and "in_cell_partial_pressure_sum" in missing:
+            fact = _in_cell_regime_companion_fact(check)
         if fact is None:
             return ()
         missing[fact] = detail
@@ -2425,7 +2501,9 @@ def _unverified_apparatus_notices(
                 f"original_reason={original_reason}; "
                 f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
                 "authority=extrapolated; "
-                f"regime_limit={regime_limit}; default={stated_default}"
+                f"regime_limit={regime_limit}; "
+                f"{_in_cell_regime_flag_clause(detail)}; "
+                f"default={stated_default}"
             )
             band = (
                 f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"

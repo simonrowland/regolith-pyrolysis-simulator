@@ -191,11 +191,13 @@ def _missing_apparatus_fact(
         ):
             return "calibration_not_grounded"
     if check.name == "in_cell_partial_pressure_sum":
-        # The gate records a lower bound here when it alone proves the cell is
-        # over the limit. That is an explicit regime failure, not absent input.
-        if detail.get("printed_partial_pressure_sum_Pa") is None:
-            return "in_cell_partial_pressure_sum"
-        return None
+        # d-460: a failed in-cell regime is unverified apparatus, including
+        # when the printed sum or a copied lower bound is already over the
+        # free-molecular ceiling. The ceiling flags the comparison. It is
+        # not a reason the engine cannot be called. A published
+        # sub-threshold Knudsen number and a measured p/d failure are
+        # other checks and stay refusals.
+        return "in_cell_partial_pressure_sum"
     if check.name == "geometry_determinants":
         missing = detail.get("missing")
         if detail.get("invalid"):
