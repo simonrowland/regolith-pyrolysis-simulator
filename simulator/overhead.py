@@ -2538,6 +2538,39 @@ class OverheadGasModel:
             defaulted = True
         return carrier_molar_flow_mol_s, defaulted
 
+    @staticmethod
+    def _surface_inlet_oxygen_flow_mol_s(
+        cover_partials_Pa: Mapping[str, float],
+        carrier_molar_flow_mol_s: float,
+        carrier_gas: str,
+    ) -> float:
+        """Return commanded O2 as the inlet flow paired with the carrier."""
+        carrier_flow = float(carrier_molar_flow_mol_s)
+        carrier_pressure = float(
+            cover_partials_Pa.get(carrier_gas, 0.0) or 0.0
+        )
+        oxygen_pressure = float(cover_partials_Pa.get('O2', 0.0) or 0.0)
+        if any(
+            not math.isfinite(value) or value < 0.0
+            for value in (carrier_flow, carrier_pressure, oxygen_pressure)
+        ):
+            raise OverheadConfigurationError(
+                'carrier inlet oxygen inputs must be finite and nonnegative'
+            )
+        if carrier_flow <= 0.0:
+            return 0.0
+        if carrier_pressure <= 0.0:
+            raise OverheadConfigurationError(
+                'positive carrier flow requires positive cover pressure'
+            )
+        # Premise: the sweep flow is the N2 feed, so its O2 feed is
+        # n_O2,in = n_sweep * pO2,in / pN2,in. The pressure ratio is
+        # dimensionless and the result is mol/s. Sanity: 0.01 mol/s at
+        # 1/10 mbar gives 0.001 mol/s, or 3.6 mol/h. Mix this flow with
+        # coproduct O2 in the common denominator; a pressure max would
+        # discard the inlet flow whenever coproduct O2 is larger.
+        return carrier_flow * oxygen_pressure / carrier_pressure
+
     def surface_balance_full_partials(
         self,
         melt: MeltState,
@@ -3171,15 +3204,13 @@ class OverheadGasModel:
         the residual is steeper than 42 residual samples can resolve.
 
         Carrier sweep (``B>0``): total pressure is the fixed cover, so
-        there is no middle level. ``p_j=P_cover q_j/(B+sum q)``. The
-        shared denominator ``S=B+sum q`` (including coproduct oxygen) has
-        one increasing residual
-        ``R(S)=S-B-sum q_j(S)-max(0, sum nu_j q_j)``, bracketed from ``B``
-        to ``B+sum (1+max(nu,0)) K P_eq``. For one species and ``nu=0``
-        that is the ruled one-dimensional bisection in ``q_j``. Oxygen's
-        partial is the mole-fraction share ``P q_O2/S``, not the duct law,
-        because the carrier balance replaces the cover rather than adding
-        a duct drop. ``B=0`` is the duct law and must not take this path.
+        there is no middle level. ``p_j=P_cover q_j/S``. The denominator
+        includes carrier flow, commanded inlet O2, fixed transition flows,
+        vapour flows, and stoichiometric coproduct O2. Its residual is
+        ``R(S)=S-B-n_O2,in-sum q_fixed-sum q_j-n_O2,transition-
+        max(0, sum nu_j q_j)``. The O2 inlet is ``B*pO2,in/pN2,in``;
+        the oxygen partial is the mole-fraction share of inlet plus
+        co-evolved O2. ``B=0`` is the duct law and must not take this path.
 
         Tolerance is ``1e-12`` of the bracket width. The cap is
         ``ceil(log2(width/tol))+2``. A miss raises; the returned point is
@@ -4217,6 +4248,9 @@ class OverheadGasModel:
         records: Sequence[Mapping[str, Any]],
         *,
         carrier_flow: float,
+        carrier_inlet_o2_flow_mol_s: float,
+        fixed_vapour_flow_mol_s: Mapping[str, float] | None,
+        fixed_o2_flow_mol_s: float,
         total_pressure_Pa: float,
         oxygen_partial_Pa: float,
         area_m2: float,
@@ -4241,7 +4275,32 @@ class OverheadGasModel:
                 flow_transform=flow_transform,
             )
 
-        high_flow = carrier_flow
+        fixed_flows: dict[str, float] = {}
+        for species, raw_flow in dict(fixed_vapour_flow_mol_s or {}).items():
+            flow = float(raw_flow)
+            if not math.isfinite(flow) or flow < 0.0:
+                raise OverheadConfigurationError(
+                    'fixed surface vapour flows must be finite and nonnegative'
+                )
+            if flow > 0.0:
+                fixed_flows[str(species)] = flow
+        inlet_o2_flow = float(carrier_inlet_o2_flow_mol_s)
+        fixed_oxygen_flow = float(fixed_o2_flow_mol_s)
+        if any(
+            not math.isfinite(value) or value < 0.0
+            for value in (inlet_o2_flow, fixed_oxygen_flow)
+        ):
+            raise OverheadConfigurationError(
+                'fixed surface oxygen flows must be finite and nonnegative'
+            )
+        fixed_flow = (
+            carrier_flow + inlet_o2_flow + fixed_oxygen_flow
+            + sum(fixed_flows.values())
+        )
+        # The shared denominator is total outlet molar flow: carrier plus
+        # commanded O2, committed transition vapours and oxygen, variable
+        # vapours, and their transition-stoichiometric O2 coproducts.
+        high_flow = fixed_flow
         for record in records:
             conductance = self._surface_species_conductance_mol_s_Pa(
                 record,
@@ -4268,27 +4327,27 @@ class OverheadGasModel:
             holder['closed_form_terms'] = terms
             return (
                 float(denominator_mol_s)
-                - carrier_flow
+                - fixed_flow
                 - sum(flows.values())
                 - oxygen_flow
             )
 
         high_flow = self._expand_increasing_residual_high_Pa(
-            low_Pa=carrier_flow,
+            low_Pa=fixed_flow,
             high_Pa=high_flow,
             residual_at_value=_residual,
             crossover_Pa=high_flow,
             level='carrier_denominator',
         )
         root = self._bisect_monotone_surface(
-            low_Pa=carrier_flow,
+            low_Pa=fixed_flow,
             high_Pa=high_flow,
             residual_at_value=_residual,
             iteration_count=iteration_count,
             level='carrier_denominator',
         )
         if 'flows' not in holder:
-            flows, oxygen_flow, terms = _flows(carrier_flow)
+            flows, oxygen_flow, terms = _flows(fixed_flow)
         else:
             flows = holder['flows']
             oxygen_flow = holder['oxygen_flow']
@@ -4296,6 +4355,9 @@ class OverheadGasModel:
         denominator = float(root['partial_pressure_Pa'])
         return {
             'flows_mol_s': flows,
+            'fixed_vapour_flow_mol_s': fixed_flows,
+            'inlet_o2_flow_mol_s': inlet_o2_flow,
+            'fixed_o2_flow_mol_s': fixed_oxygen_flow,
             'oxygen_flow_mol_s': oxygen_flow,
             'denominator_mol_s': denominator,
             'root': root,
@@ -4313,6 +4375,9 @@ class OverheadGasModel:
         carrier_flow: float,
         carrier_gas: str | None,
         iteration_count: list[int],
+        carrier_inlet_o2_flow_mol_s: float = 0.0,
+        fixed_vapour_flow_mol_s: Mapping[str, float] | None = None,
+        fixed_o2_flow_mol_s: float = 0.0,
         flow_transform: Callable[
             [Mapping[str, float]], Mapping[str, float]
         ] | None = None,
@@ -4324,14 +4389,28 @@ class OverheadGasModel:
         def _assemble(solved: Mapping[str, Any]) -> dict[str, Any]:
             denominator = float(solved['denominator_mol_s'])
             flows = dict(solved['flows_mol_s'])
-            oxygen_flow = float(solved['oxygen_flow_mol_s'])
+            fixed_flows = dict(solved['fixed_vapour_flow_mol_s'])
+            oxygen_flow = (
+                float(solved['inlet_o2_flow_mol_s'])
+                + float(solved['fixed_o2_flow_mol_s'])
+                + float(solved['oxygen_flow_mol_s'])
+            )
             partials: dict[str, float] = {}
             if denominator > 0.0 and cover_Pa > 0.0:
                 for species, flow in flows.items():
                     if flow > 0.0:
                         partials[species] = cover_Pa * flow / denominator
+                for species, flow in fixed_flows.items():
+                    if flow > 0.0:
+                        partials[species] = (
+                            partials.get(species, 0.0)
+                            + cover_Pa * flow / denominator
+                        )
                 if oxygen_flow > 0.0:
                     partials[oxygen_species] = cover_Pa * oxygen_flow / denominator
+                for species, flow in fixed_flows.items():
+                    flows[species] = flows.get(species, 0.0) + flow
+                if oxygen_flow > 0.0:
                     flows[oxygen_species] = oxygen_flow
                 carrier_partial = cover_Pa * carrier_flow / denominator
             else:
@@ -4372,6 +4451,9 @@ class OverheadGasModel:
             solved = self._solve_carrier_denominator(
                 records,
                 carrier_flow=carrier_flow,
+                carrier_inlet_o2_flow_mol_s=carrier_inlet_o2_flow_mol_s,
+                fixed_vapour_flow_mol_s=fixed_vapour_flow_mol_s,
+                fixed_o2_flow_mol_s=fixed_o2_flow_mol_s,
                 total_pressure_Pa=cover_Pa,
                 oxygen_partial_Pa=0.0,
                 area_m2=area_m2,
@@ -4386,6 +4468,9 @@ class OverheadGasModel:
             solved = self._solve_carrier_denominator(
                 records,
                 carrier_flow=carrier_flow,
+                carrier_inlet_o2_flow_mol_s=carrier_inlet_o2_flow_mol_s,
+                fixed_vapour_flow_mol_s=fixed_vapour_flow_mol_s,
+                fixed_o2_flow_mol_s=fixed_o2_flow_mol_s,
                 total_pressure_Pa=cover_Pa,
                 oxygen_partial_Pa=float(oxygen_partial_Pa),
                 area_m2=area_m2,
@@ -4395,8 +4480,13 @@ class OverheadGasModel:
             )
             holder['solved'] = solved
             denominator = float(solved['denominator_mol_s'])
+            oxygen_flow = (
+                float(solved['inlet_o2_flow_mol_s'])
+                + float(solved['fixed_o2_flow_mol_s'])
+                + float(solved['oxygen_flow_mol_s'])
+            )
             share = (
-                cover_Pa * float(solved['oxygen_flow_mol_s']) / denominator
+                cover_Pa * oxygen_flow / denominator
                 if denominator > 0.0
                 else 0.0
             )
@@ -4943,6 +5033,22 @@ class OverheadGasModel:
             return state
 
         if carrier_flow > 0.0:
+            atmosphere = getattr(getattr(melt, 'atmosphere', None), 'name', '')
+            default_carrier = 'N2' if atmosphere == 'PN2_SWEEP' else 'Ar'
+            resolved_carrier_gas = str(
+                carrier_gas
+                or getattr(melt, 'background_gas_species', '')
+                or default_carrier
+            )
+            inlet_oxygen_flow = self._surface_inlet_oxygen_flow_mol_s(
+                cover,
+                carrier_flow,
+                resolved_carrier_gas,
+            )
+            if inlet_oxygen_flow > 0.0:
+                molar_flow_mol_s['O2'] = (
+                    molar_flow_mol_s.get('O2', 0.0) + inlet_oxygen_flow
+                )
             total_species_flow = sum(molar_flow_mol_s.values())
             denominator = carrier_flow + total_species_flow
             partials = (
@@ -4958,22 +5064,13 @@ class OverheadGasModel:
                 if denominator > 0.0
                 else cover_pressure_Pa
             )
-            atmosphere = getattr(getattr(melt, 'atmosphere', None), 'name', '')
-            resolved_carrier_gas = str(
-                carrier_gas
-                or getattr(melt, 'background_gas_species', '')
-                or ('N2' if atmosphere == 'PN2_SWEEP' else 'Ar')
-            )
             # Premise: a well-mixed, steady exhaust has no accumulation and
-            # a Na-free carrier inlet. Species mole fractions are
-            # q_i/(B+sum q_j); multiplying by the fixed cover P_total gives
-            # p_i. Units cancel in the flow ratio. At fixed B>0 each p_i
-            # tends to zero with its source; the complementary carrier share
-            # makes the source and carrier partials sum exactly to P_cover.
-            # The species partials stay the cover mole-fraction balance
-            # p_i = P_cover * q_i / (B + sum q). That is the evaporating
-            # flux, not the oxide-law O2. The law's base is the shared
-            # helper. The sweep does not add q_O2 / C_vent; the crown does.
+            # a Na-free carrier inlet. Every gas share is n_i/S, where S is
+            # carrier plus inlet O2 plus all fixed and evaporated flows;
+            # multiplying by P_cover gives p_i. Units cancel in n_i/S. For
+            # a vapour source, p_i=P_cover*q_i/S. Including O2 inlet and
+            # coproduct in S makes the shares sum to P_cover. The sweep does
+            # not add q_O2/C_vent; the crown does.
             return _with_hour_wall({
                 'partial_pressures_Pa': partials,
                 'carrier_partial_pressure_Pa': carrier_pressure_Pa,

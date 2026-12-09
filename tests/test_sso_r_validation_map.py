@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from simulator.accounting import resolve_species_formula
 from simulator.chemistry.kernel import ProviderUnavailableError
 from simulator.core import FE_REDOX_OXYGEN_SOURCE_OVERHEAD
 from simulator.optimize import sso_r_owner_surface
@@ -37,9 +38,10 @@ CONFIGURED_OWNER_PN2_ANCHORS = {
     # c3: the exposed native-Fe parcel arrives first; the subsequent alkali-rich
     # SiO parcel is refused, leaving a Fe-only receipt (100 wt%, no SiO2).
     "stage_3_Fe_wt_pct": 100.0,
-    "SiO_provider_pO2_bar": 1e-09,
-    "SiO_flux_kg_hr": 0.0279267607515389,
 }
+# REGEN-PENDING: the old owner pins were pO2=1e-9 bar and SiO=0.0279267607515389
+# kg/h. Corrected same-hour oxygen dilution should raise the owner SiO flux
+# (controller estimate: roughly 12x); the controller will regenerate goldens.
 # Configless fallback, not canonical. Used when the consumed curve did not
 # come from the gate liquid-fraction path.
 CONFIGLESS_FALLBACK_NOT_CANONICAL = {
@@ -48,6 +50,7 @@ CONFIGLESS_FALLBACK_NOT_CANONICAL = {
 }
 
 _SMOKE_FREEZE_GATE_CURVE_RECORDS = []
+_SMOKE_SURFACE_CLOSURES = {}
 
 
 def _curve_record_uses_gate_liquid_fraction_source(record):
@@ -80,20 +83,194 @@ def _allow_prototype_crmn_alpha_fallback():
 @pytest.fixture(scope="module")
 def smoke_payload():
     records = []
+    closures = {}
     simulator_type = validation_map.PyrolysisSimulator
     original_gate_record = simulator_type._melt_redox_liquidus_gate_record
+    original_surface_solve = simulator_type._calculate_surface_closed_evaporation
+    original_run_row = validation_map.run_row
+    active_grid_row = {"dose_fraction": None}
 
     def capture_gate_record(self, *args, **kwargs):
         record = original_gate_record(self, *args, **kwargs)
         records.append(record)
         return record
 
+    def capture_surface_solve(self, *args, **kwargs):
+        flux = original_surface_solve(self, *args, **kwargs)
+        cover = self.overhead_model.surface_cover_partials_Pa(self.melt)
+        if (
+            math.isclose(
+                float(self.melt.temperature_C),
+                sso_r_owner_surface.OWNER_RECIPE_T_C,
+            )
+            and math.isclose(
+                float(cover.get("N2", 0.0)) / 100.0,
+                sso_r_owner_surface.OWNER_RECIPE_PN2_MBAR,
+            )
+        ):
+            diagnostic = dict(
+                getattr(self, "_surface_backpressure_diagnostic", {}) or {}
+            )
+            closures.setdefault(float(self.melt.pO2_mbar), []).append({
+                "sim": self,
+                "source": (
+                    "grid"
+                    if active_grid_row["dose_fraction"] is not None
+                    else "live"
+                ),
+                "dose_fraction": active_grid_row["dose_fraction"],
+                "balance_flux_kg_hr": dict(
+                    diagnostic.get("balance_flux_kg_hr") or {}
+                ),
+                "diagnostic": diagnostic,
+                "cover_partials_Pa": cover,
+            })
+        return flux
+
+    def capture_run_row(*args, **kwargs):
+        dose_fraction = args[2] if len(args) > 2 else kwargs["dose_fraction"]
+        active_grid_row["dose_fraction"] = float(dose_fraction)
+        try:
+            return original_run_row(*args, **kwargs)
+        finally:
+            active_grid_row["dose_fraction"] = None
+
     simulator_type._melt_redox_liquidus_gate_record = capture_gate_record
+    simulator_type._calculate_surface_closed_evaporation = capture_surface_solve
+    validation_map.run_row = capture_run_row
     try:
         return validation_map.run_validation_map(smoke=True)
     finally:
         simulator_type._melt_redox_liquidus_gate_record = original_gate_record
+        simulator_type._calculate_surface_closed_evaporation = original_surface_solve
+        validation_map.run_row = original_run_row
         _SMOKE_FREEZE_GATE_CURVE_RECORDS[:] = records
+        _SMOKE_SURFACE_CLOSURES.clear()
+        _SMOKE_SURFACE_CLOSURES.update(closures)
+
+
+def _surface_capture(pO2_mbar, *, source="grid"):
+    candidates = [
+        capture
+        for capture in _SMOKE_SURFACE_CLOSURES[float(pO2_mbar)]
+        if capture["source"] == source
+        and (
+            source == "live"
+            or capture["dose_fraction"]
+            == sso_r_owner_surface.OWNER_RECIPE_DOSE_FRACTION
+        )
+    ]
+    assert len(candidates) == 1
+    return candidates[0]
+
+
+def _surface_dilution_closure(captured):
+    sim = captured["sim"]
+    balance_flux = captured["balance_flux_kg_hr"]
+    diagnostic = captured["diagnostic"]
+    cover = captured["cover_partials_Pa"]
+    carrier = str(diagnostic["carrier_gas"])
+    carrier_flow_mol_s = float(diagnostic["carrier_molar_flow_mol_s"])
+    sweep_mol_hr = carrier_flow_mol_s * 3600.0
+    # Convert commanded cover composition into the paired inlet flow:
+    # nO2,in = n_sweep * pO2,in/pN2,in. Pressure units cancel, leaving mol/h.
+    inlet_o2_mol_hr = (
+        sweep_mol_hr
+        * float(cover.get("O2", 0.0))
+        / float(cover[carrier])
+    )
+    o2_formula = resolve_species_formula("O2", sim.species_formula_registry)
+    fe_formula = resolve_species_formula("Fe", sim.species_formula_registry)
+    native_partition = dict(
+        getattr(sim, "_last_native_fe_partition_diagnostic", {}) or {}
+    )
+    native_fe_mol_hr = 0.0
+    native_transition_o2_mol_hr = 0.0
+    if native_partition.get("native_fe_source_account") == "process.metal_phase":
+        transition = next(
+            candidate
+            for candidate in reversed(sim.atom_ledger.transitions)
+            if candidate.reason == "native_fe_metal_partition"
+        )
+        native_fe_mol_hr = sim._transition_species_mol(
+            transition,
+            side="credits",
+            account="process.overhead_gas",
+            species="Fe",
+        )
+        native_transition_o2_mol_hr = sim._transition_species_mol(
+            transition,
+            side="credits",
+            account="process.overhead_gas",
+            species="O2",
+        )
+
+    vapor_mol_hr = 0.0
+    dynamic_stoichiometric_o2_mol_hr = 0.0
+    # For each vapor, kg/hour divided by kg/mol gives mol/hour; the owning
+    # stoichiometry gives kg O2/kg product, then division by O2 kg/mol gives
+    # coproduct mol/hour. Subtract committed Fe0 first because that transition
+    # carries no oxide oxygen.
+    for species, raw_kg_hr in balance_flux.items():
+        rate_kg_hr = float(raw_kg_hr or 0.0)
+        if rate_kg_hr <= 0.0 or species == "O2":
+            continue
+        if species == "Fe" and native_fe_mol_hr > 0.0:
+            native_fe_kg_hr = (
+                native_fe_mol_hr * fe_formula.molar_mass_kg_per_mol()
+            )
+            assert rate_kg_hr >= native_fe_kg_hr - 1.0e-15
+            vapor_mol_hr += native_fe_mol_hr
+            rate_kg_hr = max(0.0, rate_kg_hr - native_fe_kg_hr)
+        if rate_kg_hr <= 0.0:
+            continue
+        formula = resolve_species_formula(species, sim.species_formula_registry)
+        vapor_mol_hr += rate_kg_hr / formula.molar_mass_kg_per_mol()
+        vapor_data = dict(
+            (sim.vapor_pressures.get("metals", {}) or {}).get(species)
+            or (sim.vapor_pressures.get("oxide_vapors", {}) or {}).get(species)
+            or {}
+        )
+        stoich = sim._evaporation_stoich(species, vapor_data)
+        if stoich.get("oxygen_destination") != "reservoir.fo2_buffer":
+            dynamic_stoichiometric_o2_mol_hr += (
+                rate_kg_hr
+                * float(stoich["O2_per_product_kg"])
+                / o2_formula.molar_mass_kg_per_mol()
+            )
+
+    expected_source_o2_mol_hr = (
+        max(0.0, dynamic_stoichiometric_o2_mol_hr)
+        + native_transition_o2_mol_hr
+    )
+    reported_o2_mol_hr = (
+        float(balance_flux.get("O2", 0.0) or 0.0)
+        / o2_formula.molar_mass_kg_per_mol()
+    )
+    assert reported_o2_mol_hr == pytest.approx(
+        expected_source_o2_mol_hr, rel=1.0e-9, abs=1.0e-15
+    )
+    total_mol_hr = (
+        sweep_mol_hr
+        + inlet_o2_mol_hr
+        + vapor_mol_hr
+        + reported_o2_mol_hr
+    )
+    # One-hour fluxes all share mol/hour units. The mole fraction multiplies
+    # total cover pressure in bar to recover the reported surface pO2.
+    total_pressure_bar = sum(float(value) for value in cover.values()) / 1.0e5
+    predicted_pO2_bar = (
+        (inlet_o2_mol_hr + reported_o2_mol_hr)
+        / total_mol_hr
+        * total_pressure_bar
+    )
+    return {
+        "predicted_pO2_bar": predicted_pO2_bar,
+        "inlet_o2_mol_hr": inlet_o2_mol_hr,
+        "coproduct_o2_mol_hr": reported_o2_mol_hr,
+        "native_fe_mol_hr": native_fe_mol_hr,
+        "native_transition_o2_mol_hr": native_transition_o2_mol_hr,
+    }
 
 
 def test_freeze_gate_liquidus_path_selector_uses_consumed_curve_source():
@@ -373,6 +550,15 @@ def test_sio_vapor_pressure_responds_to_requested_po2(smoke_payload):
     low = by_pO2[1.0]
     high = by_pO2[10.0]
 
+    for row in (low, high):
+        closure = _surface_dilution_closure(
+            _surface_capture(float(row["requested_pO2_mbar"]))
+        )
+        assert row["SiO_provider_pO2_bar"] == pytest.approx(
+            closure["predicted_pO2_bar"], rel=1.0e-9, abs=0.0
+        )
+        assert closure["inlet_o2_mol_hr"] > closure["coproduct_o2_mol_hr"]
+
     assert high["SiO_provider_pO2_bar"] > low["SiO_provider_pO2_bar"]
     assert low["SiO_P_reference_Antoine_Pa"] == pytest.approx(
         high["SiO_P_reference_Antoine_Pa"]
@@ -381,9 +567,9 @@ def test_sio_vapor_pressure_responds_to_requested_po2(smoke_payload):
         high["SiO_activity_factor"]
     )
     # SiO2(l) <-> SiO(g) + 1/2 O2 gives P_SiO proportional to
-    # pO2_surface**-1/2 at fixed temperature and activity. The comparison
-    # uses the same-hour surface pO2 each provider call actually used; the
-    # commanded 1 and 10 mbar values are lower bounds in this swept regime.
+    # pO2_surface**-1/2 at fixed temperature and activity. Both rows are
+    # commanded-inlet dominated, and the comparison uses the same-hour
+    # surface pO2 each provider call actually used.
     assert low["SiO_vapor_pressure_Pa"] / high["SiO_vapor_pressure_Pa"] == (
         pytest.approx(
             math.sqrt(
@@ -394,6 +580,83 @@ def test_sio_vapor_pressure_responds_to_requested_po2(smoke_payload):
         )
     )
     assert low["SiO_flux_kg_hr"] > high["SiO_flux_kg_hr"]
+
+
+def test_native_fe0_vapor_adds_no_oxygen_when_other_sources_are_off(smoke_payload):
+    captured = _surface_capture(
+        sso_r_owner_surface.OWNER_RECIPE_PO2_MBAR,
+        source="live",
+    )
+    sim = captured["sim"]
+    diagnostic = captured["diagnostic"]
+    partition = dict(
+        getattr(sim, "_last_native_fe_partition_diagnostic", {}) or {}
+    )
+    assert partition["native_fe_source_account"] == "process.metal_phase"
+    transition = next(
+        candidate
+        for candidate in reversed(sim.atom_ledger.transitions)
+        if candidate.reason == "native_fe_metal_partition"
+    )
+    native_fe_mol_hr = sim._transition_species_mol(
+        transition,
+        side="credits",
+        account="process.overhead_gas",
+        species="Fe",
+    )
+    native_o2_mol_hr = sim._transition_species_mol(
+        transition,
+        side="credits",
+        account="process.overhead_gas",
+        species="O2",
+    )
+    assert native_fe_mol_hr > 0.0
+    assert native_o2_mol_hr == 0.0
+
+    cover = captured["cover_partials_Pa"]
+    carrier_gas = str(diagnostic["carrier_gas"])
+    carrier_flow_mol_s = float(diagnostic["carrier_molar_flow_mol_s"])
+    inlet_o2_mol_s = sim.overhead_model._surface_inlet_oxygen_flow_mol_s(
+        cover,
+        carrier_flow_mol_s,
+        carrier_gas,
+    )
+    isolated = sim.overhead_model._solve_carrier_nested_surface_balance(
+        records=(),
+        cover_Pa=sum(float(value) for value in cover.values()),
+        area_m2=1.0,
+        reference_film_pressure_Pa=1.0,
+        oxygen_species="O2",
+        carrier_flow=carrier_flow_mol_s,
+        carrier_gas=carrier_gas,
+        iteration_count=[0],
+        carrier_inlet_o2_flow_mol_s=inlet_o2_mol_s,
+        fixed_vapour_flow_mol_s={"Fe": native_fe_mol_hr / 3600.0},
+        fixed_o2_flow_mol_s=native_o2_mol_hr / 3600.0,
+    )
+    # With SiO, alkali, and oxide vapours omitted, yO2 is nO2,in divided by
+    # sweep + inlet O2 + native Fe0. All flows are mol/s; the ratio is
+    # dimensionless and multiplies the fixed cover pressure.
+    expected_o2_Pa = (
+        sum(float(value) for value in cover)
+        * inlet_o2_mol_s
+        / (
+            carrier_flow_mol_s
+            + inlet_o2_mol_s
+            + native_fe_mol_hr / 3600.0
+        )
+    )
+    assert isolated["oxygen_partial_Pa"] == pytest.approx(
+        expected_o2_Pa, rel=1.0e-12, abs=0.0
+    )
+    assert isolated["flows_mol_s"]["O2"] == pytest.approx(
+        inlet_o2_mol_s, rel=0.0, abs=0.0
+    )
+    live_probe = smoke_payload["live_owner_probe"]
+    closure = _surface_dilution_closure(captured)
+    assert live_probe["SiO_provider_pO2_bar"] == pytest.approx(
+        closure["predicted_pO2_bar"], rel=1.0e-9, abs=0.0
+    )
 
 
 def test_exact_full_dose_oxidizing_pn2_row_skips_c3_reduction_without_capacity():
@@ -633,12 +896,6 @@ def test_owner_pn2_anchor_reports_current_certification_state(
         expected_stage_3_Fe_wt_pct = (
             CONFIGLESS_FALLBACK_NOT_CANONICAL["stage_3_Fe_wt_pct"]
         )
-    expected_sio_provider_pO2_bar = (
-        expected_owner["SiO_provider_pO2_bar"]
-        if configured_freeze_gate_liquidus_path_consumed
-        else 1.0e-9
-    )
-
     assert owner["native_fe_pool_mol"] == pytest.approx(
         expected_native_fe_pool_mol, rel=0.0, abs=1.0e-9
     )
@@ -659,12 +916,13 @@ def test_owner_pn2_anchor_reports_current_certification_state(
     assert owner["stage_3_SiO2_capture_kg"] == 0.0
     assert owner["ferric_divergence_material"] is False
     assert abs(owner["mass_balance_error_pct"]) <= 5e-12
+    owner_closure = _surface_dilution_closure(
+        _surface_capture(sso_r_owner_surface.OWNER_RECIPE_PO2_MBAR)
+    )
     assert owner["SiO_provider_pO2_bar"] == pytest.approx(
-        expected_sio_provider_pO2_bar
+        owner_closure["predicted_pO2_bar"], rel=1.0e-9, abs=0.0
     )
-    assert owner["SiO_flux_kg_hr"] == pytest.approx(
-        expected_owner["SiO_flux_kg_hr"], rel=0.0, abs=1.0e-15
-    )
+    assert owner["SiO_flux_kg_hr"] > 0.0
     requested_pO2_assertion = assertions[
         "owner_pN2_recipe_point_requested_pO2_semantics"
     ]
@@ -753,7 +1011,7 @@ def test_owner_live_pn2_tick_uses_sweep_floor_and_drains_o2(smoke_payload):
     assert probe["SiO_provider_pO2_bar"] == pytest.approx(
         owner["SiO_provider_pO2_bar"], abs=validation_map.MAP_LIVE_PARITY_PO2_ABS_TOL_BAR
     )
-    assert probe["SiO_provider_pO2_bar"] > 1.0e-9
+    assert probe["SiO_provider_pO2_bar"] > 0.0
     assert probe["post_tick_overhead_o2_mol"] == pytest.approx(0.0, abs=1.0e-9)
     terminal_delta = (
         probe["terminal_stored_o2_delta_mol"] + probe["terminal_vented_o2_delta_mol"]
@@ -1014,15 +1272,9 @@ def test_distilled_golden_fixture_matches_current_anchors(
         rel=0.0,
         abs=1e-9,
     )
-    assert current["owner_pn2_row"]["SiO_flux_kg_hr"] == pytest.approx(
-        golden["owner_pn2_row"]["SiO_flux_kg_hr"],
-        rel=0.0,
-        abs=1e-15,
-    )
-    # The distilled monotonic slices are regression pins, not write-only
-    # payload: compare them against the golden (SC-50 consumption).
+    # REGEN-PENDING: the owner SiO magnitude and pO2 suppression slice still
+    # carry green's pre-fix values; the controller will regenerate those pins.
     for slice_name in (
-        "pO2_sio_suppression_slice",
         "dose_reduction_slice",
         "pN2_monotonic_slice",
     ):

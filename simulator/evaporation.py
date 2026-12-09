@@ -1466,6 +1466,59 @@ class EvaporationMixin:
             self, '_melt_headspace_composition_mbar', {}) or {}
         return float(melt_headspace_partials_mbar.get(species, 0.0)) * 100.0
 
+    def _native_fe_fixed_surface_flows_mol_s(
+        self,
+    ) -> tuple[dict[str, float], float]:
+        """Read fixed native-metal vapour and oxygen from its committed step."""
+
+        partition = dict(
+            getattr(self, '_last_native_fe_partition_diagnostic', {}) or {}
+        )
+        if partition.get('native_fe_source_account') != 'process.metal_phase':
+            return {}, 0.0
+        expected_fe_mol = max(
+            0.0, float(partition.get('native_fe_vapor_mol', 0.0) or 0.0)
+        )
+        if expected_fe_mol <= 0.0:
+            return {}, 0.0
+        transition = next(
+            (
+                candidate
+                for candidate in reversed(self.atom_ledger.transitions)
+                if candidate.reason == 'native_fe_metal_partition'
+            ),
+            None,
+        )
+        if transition is None:
+            from simulator.overhead import OverheadConfigurationError
+
+            raise OverheadConfigurationError(
+                'native Fe vapour diagnostic has no committed metal partition'
+            )
+        fe_mol = self._transition_species_mol(
+            transition,
+            side='credits',
+            account='process.overhead_gas',
+            species='Fe',
+        )
+        if not math.isclose(
+            fe_mol, expected_fe_mol, rel_tol=1.0e-9, abs_tol=1.0e-12
+        ):
+            from simulator.overhead import OverheadConfigurationError
+
+            raise OverheadConfigurationError(
+                'native Fe partition credits do not match its vapour diagnostic'
+            )
+        oxygen_mol = self._transition_species_mol(
+            transition,
+            side='credits',
+            account='process.overhead_gas',
+            species='O2',
+        )
+        # The transition owns both amounts. Convert mol/hour to mol/second;
+        # metallic Fe receives no O2 unless the same transition credits it.
+        return {'Fe': fe_mol / 3600.0}, oxygen_mol / 3600.0
+
     def _surface_backpressure_source_flux(self, flux: EvaporationFlux) -> EvaporationFlux:
         """Add oxygen coproduct flow to the gas-side balance input.
 
@@ -1485,6 +1538,20 @@ class EvaporationMixin:
             rates, {}
         )
         oxygen_mol_hr = max(0.0, float(source_mol_hr.get('O2', 0.0) or 0.0))
+        fixed_vapour_flows, fixed_oxygen_flow = (
+            self._native_fe_fixed_surface_flows_mol_s()
+        )
+        # Convert the committed mol/s transition credit back to kg/hour:
+        # mol/s × kg/mol × 3600 s/hour = kg/hour. This adds Fe0 to the
+        # carrier denominator without applying oxide-vapour stoichiometry.
+        for species, flow_mol_s in fixed_vapour_flows.items():
+            formula = resolve_species_formula(
+                species, self.species_formula_registry
+            )
+            rates[species] = rates.get(species, 0.0) + (
+                flow_mol_s * formula.molar_mass_kg_per_mol() * 3600.0
+            )
+        oxygen_mol_hr += fixed_oxygen_flow * 3600.0
         if oxygen_mol_hr > 0.0:
             oxygen_formula = resolve_species_formula(
                 'O2', self.species_formula_registry
@@ -2464,6 +2531,14 @@ class EvaporationMixin:
             carrier_flow = float(
                 initial_state.get('carrier_molar_flow_mol_s') or 0.0
             )
+        fixed_vapour_flow_mol_s, fixed_o2_flow_mol_s = (
+            self._native_fe_fixed_surface_flows_mol_s()
+        )
+        carrier_inlet_o2_flow_mol_s = (
+            self.overhead_model._surface_inlet_oxygen_flow_mol_s(
+                cover, carrier_flow, carrier_gas
+            )
+        )
 
         def _conductance_at_total(total_pressure_Pa: float) -> dict[str, Any]:
             if reuse_crown_conductance:
@@ -2490,26 +2565,49 @@ class EvaporationMixin:
                 committed_overhead_mol=committed_overhead_mol,
             )
 
+        flow_transform = (
+            _inventory_coupled_carrier_flow
+            if carrier_flow > 0.0 and not depletion_overridden
+            else None
+        )
         try:
-            solved = self.overhead_model.solve_nested_monotone_surface_balance(
-                cover_pressure_Pa=cover_sum_Pa,
-                area_m2=area_m2,
-                reference_film_pressure_Pa=reference_film_pressure_Pa,
-                species=species_records,
-                oxygen_species='O2',
-                oxygen_sink_Pa=float(sinks.get('O2', 0.0) or 0.0),
-                carrier_molar_flow_mol_s=carrier_flow,
-                cover_oxygen_Pa=float(cover.get('O2', 0.0) or 0.0),
-                conductance_at_total_pressure=_conductance_at_total,
-                carrier_gas=(
-                    initial_state.get('carrier_gas') or carrier_gas
-                ),
-                _carrier_flow_transform=(
-                    _inventory_coupled_carrier_flow
-                    if carrier_flow > 0.0 and not depletion_overridden
-                    else None
-                ),
-            )
+            if carrier_flow > 0.0:
+                # Fixed transition flows belong to the carrier denominator;
+                # call its private solver so the public nested-solve API stays
+                # unchanged for other callers.
+                solved = self.overhead_model._solve_carrier_nested_surface_balance(
+                    records=species_records,
+                    cover_Pa=cover_sum_Pa,
+                    area_m2=area_m2,
+                    reference_film_pressure_Pa=reference_film_pressure_Pa,
+                    oxygen_species='O2',
+                    carrier_flow=carrier_flow,
+                    carrier_gas=(
+                        initial_state.get('carrier_gas') or carrier_gas
+                    ),
+                    iteration_count=[0],
+                    carrier_inlet_o2_flow_mol_s=(
+                        carrier_inlet_o2_flow_mol_s
+                    ),
+                    fixed_vapour_flow_mol_s=fixed_vapour_flow_mol_s,
+                    fixed_o2_flow_mol_s=fixed_o2_flow_mol_s,
+                    flow_transform=flow_transform,
+                )
+            else:
+                solved = self.overhead_model.solve_nested_monotone_surface_balance(
+                    cover_pressure_Pa=cover_sum_Pa,
+                    area_m2=area_m2,
+                    reference_film_pressure_Pa=reference_film_pressure_Pa,
+                    species=species_records,
+                    oxygen_species='O2',
+                    oxygen_sink_Pa=float(sinks.get('O2', 0.0) or 0.0),
+                    carrier_molar_flow_mol_s=carrier_flow,
+                    cover_oxygen_Pa=float(cover.get('O2', 0.0) or 0.0),
+                    conductance_at_total_pressure=_conductance_at_total,
+                    carrier_gas=(
+                        initial_state.get('carrier_gas') or carrier_gas
+                    ),
+                )
         except OverheadConfigurationError as exc:
             text = str(exc)
             if 'surface_backpressure_no_finite_root' in text:
@@ -2535,9 +2633,17 @@ class EvaporationMixin:
         rates_already_depleted = (
             carrier_flow > 0.0 and not depletion_overridden
         )
+        # The reported Fe flow combines the committed native-metal amount
+        # with this root's oxide-derived Fe. Remove the fixed mol/s first;
+        # multiplying the remainder by kg/mol and 3600 s/hour gives only
+        # this solve's kg/hour debit.
         raw_rates = {
             str(record['species']): (
-                float(solved['flows_mol_s'].get(record['species'], 0.0) or 0.0)
+                max(
+                    0.0,
+                    float(solved['flows_mol_s'].get(record['species'], 0.0) or 0.0)
+                    - float(fixed_vapour_flow_mol_s.get(record['species'], 0.0) or 0.0),
+                )
                 * float(record['molar_mass_kg_mol'])
                 * 3600.0
             )
