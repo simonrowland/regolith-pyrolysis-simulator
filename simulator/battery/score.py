@@ -26,7 +26,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR, localcontext
 from fractions import Fraction
-from functools import lru_cache, partial
+from functools import cached_property, lru_cache, partial
 from pathlib import Path
 from types import MappingProxyType
 from typing import (
@@ -51,6 +51,7 @@ from simulator.supervised_process_pool import (
     supervised_process_map,
 )
 from simulator.battery.source_declarations import (
+    ELIEZER_HOWALD_1978_SOURCE_ID as _ELIEZER_HOWALD_1978_SOURCE_ID,
     HASHIMOTO_RESIDUE_PREDICTOR,
     SOSSI_RESIDUE_PREDICTOR,
     declared_residue_predictor as _declared_residue_predictor,
@@ -997,6 +998,12 @@ class ScoreContext:
     )
     _observation_ids: frozenset[str] = field(init=False, repr=False, compare=False)
 
+    @cached_property
+    def _reality_panel_identity_index(self) -> Mapping[str, tuple[str, ...]]:
+        from simulator.battery.reality_panel import _observation_source_index
+
+        return _observation_source_index(self.observations)
+
     def __post_init__(self) -> None:
         rows_by_experiment: dict[str, list[Observation]] = {}
         observation_ids: set[str] = set()
@@ -1214,23 +1221,27 @@ def parse_species_formula(
 ) -> tuple[tuple[str, float], ...] | None:
     """Parse explicit stoichiometry; None → unmatched, never string equality.
 
-    The baseline ``formula_composition`` result is returned unchanged. Its
-    source-derived extension accepts element symbols with numeric counts,
-    nested ``()[]{}`` groups, hydrate segments (including fractional or
-    decimal water multipliers) separated by a middle dot, TeX math wrappers /
-    ``\\text{}``, and TeX or Unicode subscripts. Newly normalized terminal
-    phase or polymorph labels require a matching existing species axis, as in
-    ``$AsCl_3(g)$`` and ``$Fe(α)$``. A terminal bracket phase label that the
-    accounting parser would strip, as in ``Fe2O3[s]``, uses that same axis
-    before the fallback. Mineral names, variable compositions, and unverified
-    charge or phase labels remain unmatched.
+    It accepts element symbols with numeric counts, nested ``()[]{}``
+    groups, hydrate segments (including fractional or decimal water
+    multipliers) separated by a middle dot or an unambiguous ASCII
+    compound-adduct separator, TeX math wrappers / ``\\text{}``, and TeX or
+    Unicode subscripts. Dotted decimals keep JANAF's count meaning unless the
+    accounting owner identifies an unambiguous compound adduct. Newly
+    normalized terminal phase or polymorph labels require a matching existing
+    species axis, as in ``$AsCl_3(g)$`` and ``$Fe(α)$``. A terminal bracket
+    phase label that the accounting parser would strip, as in ``Fe2O3[s]``,
+    uses that same axis before the fallback. Mineral names, variable
+    compositions, and unverified charge or phase labels remain unmatched.
     """
 
     if not formula or formula.strip().lower() in {"unknown", "none", "n/a"}:
         return None
-    established = formula_composition(formula)
-    if established is not None:
-        return established
+    # Preserve JANAF's decimal-subscript grammar for dotted formulas until
+    # the accounting owner can identify a compound adduct unambiguously.
+    if "." not in formula:
+        established = formula_composition(formula)
+        if established is not None:
+            return established
 
     text = formula.strip()
     if text.startswith("$") and text.endswith("$"):
@@ -1241,11 +1252,6 @@ def parse_species_formula(
     text = text.replace(r"\cdot", "·").replace(r"\bullet", "·")
     text = re.sub(r"_\{(\d+)\}|_(\d+)", lambda m: m.group(1) or m.group(2), text)
     text = fold_subscript_digits(text)
-    # formula_composition reads the ASCII-dot water-adduct separator as a
-    # decimal count. Refuse that normalized form first; raw fast-path results
-    # and explicit middle-dot hydrates stay unchanged.
-    if "·" not in text and re.search(r"\.\d+H2O", text):
-        return None
     phase_labels = {
         "c": Phase.CR,
         "cr": Phase.CR,
@@ -1301,6 +1307,15 @@ def parse_species_formula(
         if species is None or charge_value(species) != annotated_charge:
             return None
         text = text[: charge_annotation.start()]
+
+    if "." in text:
+        from simulator.accounting.formulas import (
+            _is_integer_compound_adduct,
+            atoms_parse_formula_else_janaf,
+        )
+
+        if _is_integer_compound_adduct(text):
+            return atoms_parse_formula_else_janaf(text)
 
     if "·" in text:
         hydrated: defaultdict[str, float] = defaultdict(float)
@@ -1661,6 +1676,10 @@ SAMPLE_PHASE_CRYSTALLINE_VS_LIQUID_ENGINE = (
 )
 SAMPLE_PHASE_LIQUID_MODEL_OUT_OF_DOMAIN = "liquid_model_vs_subsolidus_sample"
 SAMPLE_PHASE_NOT_STATED = "sample_phase_not_stated"
+# Predict-and-flag names. They are not the two-phase refusal marker: the
+# liquid composition is not printed, so the row stays scored.
+SAMPLE_PHASE_BULK_AS_LIQUID = "bulk_scored_as_homogeneous_liquid"
+SAMPLE_PHASE_BRANCH_UNSETTLED = "phase_branch_not_settled_by_page"
 
 
 def crystalline_sample_detail(
@@ -1787,6 +1806,37 @@ def vapour_crystalline_sample_liquid_engine_refusal(
     return detail
 
 
+def _located_unknown_phase_reason(record: object) -> str | None:
+    """A located unknown-phase reason, or None when the record is not one."""
+
+    if not isinstance(record, Mapping):
+        return None
+    state = record.get("state")
+    locator = record.get("locator")
+    if (
+        not isinstance(state, Mapping)
+        or state.get("tag") != "unknown"
+        or not isinstance(locator, Mapping)
+        or not locator
+    ):
+        return None
+    reason = state.get("reason")
+    if not isinstance(reason, str) or not reason.strip():
+        return None
+    return reason
+
+
+def _bulk_liquid_caveat_reason(recorded: str | None) -> str | None:
+    """The recorded bulk-as-liquid sentence, when this marker names one."""
+
+    if recorded is None:
+        return None
+    for token in (SAMPLE_PHASE_BULK_AS_LIQUID, SAMPLE_PHASE_BRANCH_UNSETTLED):
+        if recorded == token or recorded.startswith(token + ":"):
+            return recorded
+    return None
+
+
 def liquid_model_subsolidus_sample_notice(
     identity: Identity,
     *,
@@ -1799,7 +1849,8 @@ def liquid_model_subsolidus_sample_notice(
     """Nonblocking phase caveat for a single-liquid vapour score.
 
     A crystalline sample gets the out-of-domain reason; an unknown phase gets
-    the not-stated reason. ``ENGINE_MODEL_CAVEAT`` preserves the prediction,
+    the not-stated reason. A located bulk-as-liquid marker is copied through
+    as its own caveat. ``ENGINE_MODEL_CAVEAT`` preserves the prediction,
     status, eligibility, and existing headline membership.
     """
 
@@ -1830,25 +1881,38 @@ def liquid_model_subsolidus_sample_notice(
     )
     if sample_phase_detail is None:
         if sample_phase is None:
-            source_phase_unknown = any(
-                isinstance(record, Mapping)
-                and isinstance(record.get("state"), Mapping)
-                and record["state"].get("tag") == "unknown"
-                and record["state"].get("reason")
-                in {
+            # Both records stay visible. An unrecognised located reason
+            # must not hide a recognised reason on the other record.
+            # A Figure 1 marker names the assumption, so it wins over the
+            # generic not-stated notice when both are present.
+            recognized: list[str] = []
+            for record in (measured_condensed_form, measured_sample_phase):
+                recorded = _located_unknown_phase_reason(record)
+                bulk_reason = _bulk_liquid_caveat_reason(recorded)
+                if bulk_reason is not None:
+                    if bulk_reason not in recognized:
+                        recognized.append(bulk_reason)
+                    continue
+                if recorded in {
                     "phase_not_stated_in_source",
                     "phase_not_stated_for_high_temperature_residuals",
-                }
-                and isinstance(record.get("locator"), Mapping)
-                and bool(record["locator"])
-                for record in (measured_condensed_form, measured_sample_phase)
-            )
-            if not source_phase_unknown:
+                }:
+                    if SAMPLE_PHASE_NOT_STATED not in recognized:
+                        recognized.append(SAMPLE_PHASE_NOT_STATED)
+            if not recognized:
                 return None
+            chosen = next(
+                (
+                    reason
+                    for reason in recognized
+                    if _bulk_liquid_caveat_reason(reason) is not None
+                ),
+                recognized[0],
+            )
             return Notice(
                 kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                 affected_quantities=(quantity,),
-                reason=SAMPLE_PHASE_NOT_STATED,
+                reason=chosen,
                 origin=origin,
             )
         return None
@@ -1941,21 +2005,6 @@ def _residual_key_parts(key: object) -> tuple[str, str, str, str] | None:
     return (head, quantity, rail, engine)
 
 
-def _temperature_token(head: str) -> Decimal | None:
-    """Identity temperature ``residual_key`` appends as ``:T=`` on the reference head."""
-
-    _prefix, marker, token = head.rpartition(":T=")
-    if not marker or not token:
-        return None
-    try:
-        value = Decimal(token)
-    except InvalidOperation:
-        return None
-    if not value.is_finite():
-        return None
-    return value
-
-
 def residual_key_slots(key: object) -> tuple[str, str, str, Decimal | None]:
     """Return quantity, rail, engine, and identity temperature from a residual key.
 
@@ -1967,7 +2016,9 @@ def residual_key_slots(key: object) -> tuple[str, str, str, Decimal | None]:
     if parts is None:
         return (MISSING_QUANTITY_KEY_TOKEN, "", "", None)
     head, quantity, rail, engine = parts
-    return (quantity, rail, engine, _temperature_token(head))
+    from simulator.battery.stable_ids import residual_temperature
+
+    return (quantity, rail, engine, residual_temperature(head))
 
 
 def _distribution_ratio_on_redox_rail(formula: str) -> bool:
@@ -9796,6 +9847,62 @@ def _activity_request_or_contract_refusal(
     )
 
 
+def _eliezer_howald_liquid_silica_reference_default(
+    observation: Observation,
+) -> tuple[Observation, Notice | None]:
+    """Apply the source-declared liquid-SiO2 reference-state default.
+
+    The located source context identifies SiO2(l), while the activity rows do
+    not carry its standard state. Keep the assumption in the scorer, where it
+    remains visible as an input-omitted notice.
+    """
+
+    identity = observation.identity
+    if not isinstance(identity, Identity):
+        return observation, None
+    quantity = quantity_token(identity)
+    species = identity.species
+    reference_state = identity.reference_state
+    if (
+        not _source_rule_enabled(
+            observation.source_id, "liquid_silica_activity_reference_default"
+        )
+        or quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        or species is None
+        or species.formula != "SiO2"
+        or phase_token(species) is not Phase.L
+        or (reference_state is not None and not reference_state.is_unknown)
+    ):
+        return observation, None
+
+    original_reason = (
+        "reference_state was not mapped from source"
+        if reference_state is None
+        else reference_state.reason or "source does not state reference_state"
+    )
+    standard_state = StandardState(
+        convention=ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER,
+        endmember=species,
+        component_basis=species.formula,
+    )
+    notice = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(quantity,),
+        reason=(
+            "d-460 stated default: Raoultian pure liquid SiO2 reference state; "
+            f"original reason: {original_reason}"
+        ),
+        origin=observation.observation_id,
+    )
+    return (
+        replace(
+            observation,
+            identity=replace(identity, reference_state=State.of(standard_state)),
+        ),
+        notice,
+    )
+
+
 def _assumption_notice(quantity: Quantity, reason: str) -> Notice:
     return Notice(
         kind=NoticeKind.PRESSURE_PROVENANCE_UNKNOWN,
@@ -17261,6 +17368,15 @@ def _predict_with_engine(
             )
         )
 
+    # Printed Figure 1 identity stays KO0.5. The oxygen ladder and the cell
+    # take the oxide formula-unit basis. ``requested`` is the printed map.
+    if (
+        composition_value is not None
+        and isinstance(getattr(observation, "provenance", None), Mapping)
+        and observation.provenance.get("score_preset") == "eliezer_howald_1978_figure1"
+    ):
+        composition_value = _eliezer_figure1_engine_basis(composition_value)
+
     if engine is Engine.MAGEMIN and quantity is Quantity.ACTIVITY and wt is not None:
         from engines.magemin.domain import MAGEMinDomainGate
 
@@ -20990,6 +21106,14 @@ def _compile_residual_with_lineage(
         reference, applied_fusion_uncertainty = (
             _fusion_comparison_reference_with_verdict(reference, engine=engine)
         )
+    reference, reference_state_notice = (
+        _eliezer_howald_liquid_silica_reference_default(reference)
+    )
+    if reference_state_notice is not None:
+        reference = replace(
+            reference,
+            notices=union_notices(reference.notices, (reference_state_notice,)),
+        )
     identity = reference.identity
     quantity = quantity_token(identity) if isinstance(identity, Identity) else None
     formula = (
@@ -23376,13 +23500,42 @@ def write_residuals_jsonl(
     path: Path,
     *,
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    stamp = derive_store_stamp(root or REPO_ROOT)
-    lines = [dumps_store_stamp(stamp)]
-    lines.extend(
-        dumps_residual_line(residual, candidates.get(residual.candidate or ""))
+    """Write residuals, fail-closed when the full store ``catalog`` is supplied."""
+
+    from simulator.battery.reality_panel import (
+        _build_reality_panel_identity_inputs,
+    )
+
+    store_root = root or REPO_ROOT
+    store_stamp = derive_store_stamp(store_root)
+    observations = candidates if catalog is None else catalog
+    identity_inputs = _build_reality_panel_identity_inputs(
+        observations,
+        catalog=catalog,
+        comparison_rows=None,
+    )
+    from simulator.battery.reality_panel import partition_panel_rows
+
+    rows = [
+        json.loads(
+            dumps_residual_line(
+                residual, candidates.get(residual.candidate or "")
+            )
+        )
         for residual in residuals
+    ]
+    visible_rows, _held_out_rows = partition_panel_rows(
+        rows, resolver=identity_inputs.resolver, catalog=catalog
+    )
+    public_ids = {id(row) for row in visible_rows}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [dumps_store_stamp(store_stamp)]
+    lines.extend(
+        json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        for row in rows
+        if id(row) in public_ids
     )
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
@@ -23440,6 +23593,7 @@ class _ResidualReportMetadata:
     static_refusals: Sequence[Mapping[str, object]] = ()
     selected_reference_count: int = 0
     selected_reference_ids: frozenset[str] | None = None
+    held_out_panel_rows: tuple[Mapping[str, object], ...] = ()
 
 
 class _ResidualJsonlRows:
@@ -23453,20 +23607,25 @@ class _ResidualJsonlRows:
     ) -> None:
         self.path = path
         self._typed_family_band_values = (
-            {} if metadata is None else metadata.family_band_values
+            {}
+            if metadata is None
+            else getattr(metadata, "family_band_values", {})
         )
         self._typed_headline_band_values = (
-            {} if metadata is None else metadata.headline_band_values
+            {}
+            if metadata is None
+            else getattr(metadata, "headline_band_values", {})
         )
         self._typed_tier_band_values = (
-            {} if metadata is None else metadata.tier_band_values
+            {}
+            if metadata is None
+            else getattr(metadata, "tier_band_values", {})
         )
         self.selected_reference_ids = (
             None
             if metadata is None
             else getattr(metadata, "selected_reference_ids", None)
         )
-
     def __iter__(self) -> Iterable[dict[str, object]]:
         return _iter_residuals_jsonl(self.path)
 
@@ -26958,17 +27117,53 @@ def write_headline_summary_json(
     context: ScoreContext,
     engines: Sequence[Engine],
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> None:
     """Write the tier-separated accuracy ratchet input."""
 
+    from simulator.battery.reality_panel import (
+        _reality_panel_sidecar_path,
+        load_reality_panel_report_for_rows,
+        partition_panel_rows,
+        public_observations,
+    )
+
+    residuals = tuple(residuals)
+    report_directory = (root or context.root) / "data" / "battery"
+    resolver = _score_report_identity_resolver(
+        context.observations,
+        output_directory=report_directory,
+        identity_index=context._reality_panel_identity_index,
+    )
+    public_residuals, _held_out_residuals = partition_panel_rows(
+        residuals, resolver=resolver, catalog=catalog
+    )
+    public_context = replace(
+        context,
+        observations=public_observations(
+            context.observations, resolver=resolver, catalog=catalog
+        ) or {},
+    )
+    all_payloads = tuple(_ResidualRowsPayloadView(residuals, context))
+    public_payloads = tuple(
+        _ResidualRowsPayloadView(public_residuals, public_context)
+    )
+    panel_path = _reality_panel_sidecar_path(
+        report_directory
+    )
+    reality_panel = load_reality_panel_report_for_rows(
+        panel_path, all_payloads, catalog=catalog, resolver=resolver
+    )
     stamp = derive_store_stamp(root or REPO_ROOT)
     payload = headline_summary_payload(
-        headline_records(residuals, context=context, engines=engines),
+        headline_records(public_residuals, context=public_context, engines=engines),
         store_stamp=stamp,
     )
     payload["assumed_band"] = _assumed_band_summary(
-        (to_plain(row) for row in residuals), context.observations
+        public_payloads, public_context.observations
     )
+    if reality_panel is not None:
+        payload["reality_panels"] = reality_panel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(payload, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
@@ -27315,6 +27510,23 @@ def _report_engine_set(rows: Iterable[Mapping[str, object]]) -> tuple[Engine, ..
     return tuple(Engine(name) for name in sorted(names))
 
 
+def _score_report_identity_resolver(
+    observations: Mapping[str, Observation] | None,
+    *,
+    output_directory: Path,
+    identity_index: Mapping[str, tuple[str, ...]],
+):
+    from simulator.battery.compilation_tier import _load_battery_compilation_comparisons
+    from simulator.battery.reality_panel import _build_identity_resolver
+
+    comparisons = _load_battery_compilation_comparisons(output_directory)
+    return _build_identity_resolver(
+        observations,
+        comparison_rows=comparisons,
+        identity_index=identity_index,
+    )
+
+
 def render_score_report(
     residuals: Sequence[Residual],
     *,
@@ -27325,23 +27537,86 @@ def render_score_report(
     unmapped_legacy_keys: Sequence[str] = (),
     studio_hostname: str | None = None,
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> str:
+    from simulator.battery.reality_panel import (
+        _reality_panel_sidecar_path,
+        load_reality_panel_report_for_rows,
+        partition_panel_rows,
+        public_observations,
+    )
+
+    selected_references = getattr(residuals, "selected", ())
+    residuals = tuple(residuals)
+    pin_failures = tuple(pin_failures)
+    status_diff = tuple(status_diff)
+    report_directory = (root or context.root) / "data" / "battery"
+    resolver = _score_report_identity_resolver(
+        context.observations,
+        output_directory=report_directory,
+        identity_index=context._reality_panel_identity_index,
+    )
+    unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+    combined = (*residuals, *pin_failures, *status_diff, *unmapped_keys)
+    public_inputs, _held_out_inputs = partition_panel_rows(
+        combined, resolver=resolver, catalog=catalog
+    )
+    public_ids = {id(row) for row in public_inputs}
+    public_residuals = tuple(row for row in residuals if id(row) in public_ids)
+    public_pins = tuple(row for row in pin_failures if id(row) in public_ids)
+    public_diffs = tuple(row for row in status_diff if id(row) in public_ids)
+    public_unmapped = tuple(
+        key
+        for key, row in zip(unmapped_legacy_keys, unmapped_keys)
+        if id(row) in public_ids
+    )
+    report_residuals = tuple(public_residuals)
+    report_context = replace(
+        context,
+        observations=public_observations(
+            context.observations, resolver=resolver, catalog=catalog
+        ) or {},
+    )
+    selected = selected_references
+    if selected:
+        original_observations = context.observations
+        public_selected = {
+            reference
+            for reference in selected
+            if reference not in original_observations
+            or reference in report_context.observations
+        }
+    else:
+        public_selected = set()
+    public_view = _ResidualRowsPayloadView(report_residuals, report_context)
+    public_view.selected = public_selected
+    panel_rows = tuple(_ResidualRowsPayloadView(residuals, context))
+    panel_path = _reality_panel_sidecar_path(
+        (root or context.root) / "data" / "battery"
+    )
+    reality_panel = load_reality_panel_report_for_rows(
+        panel_path, panel_rows, catalog=catalog, resolver=resolver
+    )
     report = _render_score_report_from_payloads_legacy(
-        _ResidualRowsPayloadView(residuals, context),
-        context=context,
+        public_view,
+        context=report_context,
         engines=engines,
-        pin_failures=pin_failures,
-        status_diff=status_diff,
-        unmapped_legacy_keys=unmapped_legacy_keys,
+        pin_failures=public_pins,
+        status_diff=public_diffs,
+        unmapped_legacy_keys=public_unmapped,
         studio_hostname=studio_hostname,
         store_stamp=derive_store_stamp(root or REPO_ROOT),
+        _rows_are_public=True,
+        _reality_panel=reality_panel,
+        resolver=resolver,
+        catalog=catalog,
     )
     report = _append_quench_pair_diagnostics(
-        report, paired_quench_diagnostics(context)
+        report, paired_quench_diagnostics(report_context)
     )
     return format_element_retention_diagnostics(
         report,
-        element_retention_report_data(residuals, context.observations),
+        element_retention_report_data(report_residuals, report_context.observations),
     )
 
 
@@ -27357,7 +27632,71 @@ def _render_score_report_from_payloads_legacy(
     store_stamp: Mapping[str, object] | None = None,
     _aggregate: _ScorePayloadAccumulator | None = None,
     shard_failures: Sequence[Mapping[str, object]] = (),
+    _rows_are_public: bool = False,
+    _reality_panel: Mapping[str, object] | None = None,
+    resolver=None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> str:
+    from simulator.battery.reality_panel import (
+        decide_reality_panel,
+        partition_panel_rows,
+        public_observations,
+        _reality_panel_sidecar_path,
+    )
+
+    if iter(rows) is rows:
+        rows = tuple(rows)
+    input_rows = rows
+    resolver = resolver or _score_report_identity_resolver(
+        context.observations,
+        output_directory=context.root / "data" / "battery",
+        identity_index=context._reality_panel_identity_index,
+    )
+    if _rows_are_public:
+        reality_panel = _reality_panel
+        if reality_panel is None and _aggregate is not None:
+            reality_panel = getattr(_aggregate, "reality_panel", None)
+        report_context = replace(
+            context,
+            observations=public_observations(
+                context.observations, resolver=resolver, catalog=catalog
+            ) or {},
+        )
+    else:
+        source_rows = tuple(rows)
+        source_pins = tuple(pin_failures)
+        source_diffs = tuple(status_diff)
+        unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+        combined_inputs = (*source_rows, *source_pins, *source_diffs, *unmapped_keys)
+        public_inputs, held_out_inputs = partition_panel_rows(
+            combined_inputs, resolver=resolver, catalog=catalog
+        )
+        public_ids = {id(row) for row in public_inputs}
+        public_rows = tuple(row for row in source_rows if id(row) in public_ids)
+        pin_failures = tuple(row for row in source_pins if id(row) in public_ids)
+        status_diff = tuple(row for row in source_diffs if id(row) in public_ids)
+        unmapped_legacy_keys = tuple(
+            key
+            for key, row in zip(unmapped_legacy_keys, unmapped_keys)
+            if id(row) in public_ids
+        )
+        reality_panel = decide_reality_panel(
+            source_rows,
+            resolver=resolver,
+            scope_rows=combined_inputs,
+            catalog=catalog,
+            sidecar_path=_reality_panel_sidecar_path(
+                context.root / "data" / "battery"
+            ),
+        )
+        rows = public_rows if held_out_inputs else input_rows
+        report_context = replace(
+            context,
+            observations=public_observations(
+                context.observations, resolver=resolver, catalog=catalog
+            ) or {},
+        )
+    context = report_context
     aggregate = _aggregate or _ScorePayloadAccumulator.from_rows(
         rows, context=context, engines=engines
     )
@@ -27393,6 +27732,7 @@ def _render_score_report_from_payloads_legacy(
             engine.value for engine in engines
         ),
         eligibility_census=eligibility_census,
+        reality_panel=reality_panel,
         headline_rows=aggregate.headline_records(engines=report_engines),
         e15_lines=_e15_report_lines(aggregate.e15_points, context.observations),
         flagged_rows=aggregate.flagged_records(),
@@ -27544,6 +27884,12 @@ def _empty_headline_payload_stats() -> dict[str, object]:
         "n_no_band": 0,
         "dex_values": [],
         "band_widths": set(),
+        "n_valid_numeric": 0,
+        "n_valid_score_eligible": 0,
+        "n_valid_inside_band": 0,
+        "n_valid_banded": 0,
+        "n_valid_no_band": 0,
+        "n_valid_band_widths": 0,
     }
 
 
@@ -27555,6 +27901,7 @@ def _headline_payload_record(
     *,
     typed_widths: Iterable[str] | None = None,
     include_eligible_references: bool = True,
+    include_contributor_counts: bool = False,
 ) -> dict[str, object]:
     dex_values = stats["dex_values"]
     band_widths = stats["band_widths"]
@@ -27597,6 +27944,24 @@ def _headline_payload_record(
         "decision_strata": [],
         "data_scatter_ratio": None if rms_over_band is None else str(rms_over_band),
     }
+    if include_contributor_counts:
+        record.update(
+            {
+                "n_banded": stats["n_banded"],
+                "mean_dex": (
+                    None
+                    if not dex_values
+                    else str(sum(dex_values, Decimal(0)) / len(dex_values))
+                ),
+                "_n_valid_numeric": stats["n_valid_numeric"],
+                "_n_dex_contributors": len(dex_values),
+                "_n_band_width_contributors": stats["n_valid_band_widths"],
+                "_n_score_eligible_contributors": stats["n_valid_score_eligible"],
+                "_n_inside_band_contributors": stats["n_valid_inside_band"],
+                "_n_banded_contributors": stats["n_valid_banded"],
+                "_n_no_band_contributors": stats["n_valid_no_band"],
+            }
+        )
     if not include_eligible_references:
         record.pop("n_eligible_references")
     return record
@@ -27623,6 +27988,24 @@ def headline_payloads(
     tier: str = "measured",
     hulls: dict[tuple[str, str, str], _ConditionHull] | None = None,
     observations: Mapping[str, Observation] | None = None,
+) -> list[dict[str, object]]:
+    return _headline_payloads(
+        rows,
+        engines,
+        tier=tier,
+        hulls=hulls,
+        observations=observations,
+    )
+
+
+def _headline_payloads(
+    rows: Iterable[Mapping[str, object]],
+    engines: Sequence[Engine],
+    *,
+    tier: str = "measured",
+    hulls: dict[tuple[str, str, str], _ConditionHull] | None = None,
+    observations: Mapping[str, Observation] | None = None,
+    include_contributor_counts: bool = False,
 ) -> list[dict[str, object]]:
     if tier not in {"measured", "compilation"}:
         raise ValueError(f"unknown headline tier {tier!r}")
@@ -27660,6 +28043,36 @@ def headline_payloads(
         if not isinstance(numeric, Mapping):
             continue
         stats["n_scored"] = int(stats["n_scored"]) + 1
+        numeric_value = None
+        valid_value = None
+        if (
+            include_contributor_counts
+            or numeric.get("operation") == MetricOperation.DEX.value
+        ):
+            try:
+                numeric_value = as_decimal(numeric.get("value"))
+            except (TypeError, ValueError, ArithmeticError):
+                numeric_value = None
+            if numeric_value is not None and numeric_value.is_finite():
+                valid_value = numeric_value
+        if include_contributor_counts and valid_value is not None:
+            stats["n_valid_numeric"] = int(stats["n_valid_numeric"]) + 1
+        if include_contributor_counts and valid_value is not None:
+            if row.get("score_eligible"):
+                stats["n_valid_score_eligible"] = (
+                    int(stats["n_valid_score_eligible"]) + 1
+                )
+            if status == ResidualStatus.MATCH.value:
+                stats["n_valid_inside_band"] = (
+                    int(stats["n_valid_inside_band"]) + 1
+                )
+            if status in {
+                ResidualStatus.MATCH.value,
+                ResidualStatus.MISMATCH.value,
+            }:
+                stats["n_valid_banded"] = int(stats["n_valid_banded"]) + 1
+            if status == ResidualStatus.NO_BAND.value:
+                stats["n_valid_no_band"] = int(stats["n_valid_no_band"]) + 1
         if hulls is not None:
             from simulator.battery.compilation_tier import reference_observation
 
@@ -27676,10 +28089,10 @@ def headline_payloads(
         if status == ResidualStatus.NO_BAND.value:
             stats["n_no_band"] = int(stats["n_no_band"]) + 1
         if numeric.get("operation") == MetricOperation.DEX.value:
-            try:
-                stats["dex_values"].append(as_decimal(numeric.get("value")))  # type: ignore[union-attr]
-            except (TypeError, ValueError, ArithmeticError):
-                pass
+            if numeric_value is not None and (
+                not include_contributor_counts or valid_value is not None
+            ):
+                stats["dex_values"].append(numeric_value)  # type: ignore[union-attr]
         band = numeric.get("decision_band")
         if (
             numeric.get("operation") == MetricOperation.DEX.value
@@ -27687,7 +28100,20 @@ def headline_payloads(
             and band.get("unit") == "dimensionless"
         ):
             try:
-                stats["band_widths"].add(as_decimal(band.get("value")))  # type: ignore[union-attr]
+                width = as_decimal(band.get("value"))
+                valid_width = width.is_finite()
+                if not include_contributor_counts or (
+                    valid_value is not None and valid_width
+                ):
+                    stats["band_widths"].add(width)  # type: ignore[union-attr]
+                if (
+                    include_contributor_counts
+                    and valid_value is not None
+                    and valid_width
+                ):
+                    stats["n_valid_band_widths"] = (
+                        int(stats["n_valid_band_widths"]) + 1
+                    )
             except (TypeError, ValueError, ArithmeticError):
                 pass
     out: list[dict[str, object]] = []
@@ -27707,6 +28133,7 @@ def headline_payloads(
             stats,
             typed_widths=typed_widths,
             include_eligible_references=False,
+            include_contributor_counts=include_contributor_counts,
         )
         if relation:
             record.update(_redox_source_relation_fields(relation))
@@ -27778,10 +28205,46 @@ class _ResidualJsonlStream:
         store_stamp: Mapping[str, object] | None = None,
         sort_on_finalize: bool = True,
         compact_static_refusals: bool = False,
+        observations: Mapping[str, Observation] | None = None,
+        catalog: Mapping[str, Observation] | None = None,
+        identity_index: Mapping[str, tuple[str, ...]] | None = None,
+        comparison_rows: Iterable[Mapping[str, object]] | None = None,
+        identity_inputs=None,
     ) -> None:
         self.sort_on_finalize = sort_on_finalize
-        self.partial_path = path.with_name(path.name + ".partial")
         self.root = root or REPO_ROOT
+        from simulator.battery.reality_panel import (
+            _build_reality_panel_identity_inputs,
+            partition_panel_rows,
+        )
+
+        self._partition_panel_rows = partition_panel_rows
+        if sort_on_finalize:
+            if identity_inputs is None:
+                if identity_index is None:
+                    raise TypeError(
+                        "sorted residual streams require the catalog identity index"
+                    )
+                identity_inputs = _build_reality_panel_identity_inputs(
+                    observations,
+                    catalog=catalog,
+                    comparison_rows=comparison_rows,
+                    identity_index=identity_index,
+                )
+            self.catalog = identity_inputs.catalog
+            self.observations = identity_inputs.observations
+            self.panel_identity_resolver = identity_inputs.resolver
+        else:
+            self.catalog = catalog
+            self.observations = catalog if catalog is not None else observations
+            self.panel_identity_resolver = None
+        self.panel_exposures = (
+            {}
+            if self.panel_identity_resolver is None
+            else self.panel_identity_resolver.exposures
+        )
+        self.panel_rows: list[Mapping[str, object]] = []
+        self.partial_path = path.with_name(path.name + ".partial")
         self.compact_static_refusals = compact_static_refusals
         self.static_refusal_counts: Counter[tuple[str, str, str]] = Counter()
         self.store_stamp = (
@@ -27825,6 +28288,7 @@ class _ResidualJsonlStream:
         ] = defaultdict(set)
         self.report_aggregate: _ScorePayloadAccumulator | None = None
         self.count = 0
+        self.input_count = 0
         self.selected_reference_ids: set[str] = set()
         self._last_flush = time.monotonic()
 
@@ -27849,24 +28313,32 @@ class _ResidualJsonlStream:
         *,
         sort_order: tuple[str, int, int, int] | None = None,
     ) -> None:
-        if self.compact_static_refusals:
-            static_key = _static_refusal_summary_key(residual)
-            if static_key is not None:
-                self.static_refusal_counts[static_key] += 1
-                return
+        static_key = (
+            _static_refusal_summary_key(residual)
+            if self.compact_static_refusals
+            else None
+        )
         line = dumps_residual_line(residual, candidate).encode("utf-8")
         numeric = residual.numeric
-        decision_band = None if numeric is None else numeric.decision_band
-        band_value = None if decision_band is None else str(decision_band.value)
-        numeric_value = None if numeric is None else str(numeric.value)
-        self._append_line(
+        self._append_payload(
             line,
-            rail="" if residual.rail is None else residual.rail.value,
-            reference=residual.reference,
-            key=residual.key,
-            band_value=band_value,
-            numeric_value=numeric_value,
+            json.loads(line),
             sort_order=sort_order,
+            static_key=static_key,
+            typed_numeric_value=(
+                None
+                if not self.sort_on_finalize or numeric is None
+                else str(numeric.value)
+            ),
+            typed_band_value=(
+                None
+                if (
+                    not self.sort_on_finalize
+                    or numeric is None
+                    or numeric.decision_band is None
+                )
+                else str(numeric.decision_band.value)
+            ),
         )
 
     def append_payload_line(
@@ -27878,18 +28350,57 @@ class _ResidualJsonlStream:
         payload = json.loads(line)
         if not isinstance(payload, Mapping):
             raise ValueError("score shard row is not an object")
+        self._append_payload(
+            line,
+            payload,
+            sort_order=sort_order,
+        )
+
+    def _append_payload(
+        self,
+        line: bytes,
+        payload: Mapping[str, object],
+        *,
+        sort_order: tuple[str, int, int, int] | None,
+        static_key: tuple[str, str, str] | None = None,
+        typed_numeric_value: str | None = None,
+        typed_band_value: str | None = None,
+    ) -> None:
+        self.input_count += 1
+        if self.sort_on_finalize:
+            resolver = self.panel_identity_resolver
+            assert resolver is not None
+            _public_rows, held_out_rows = self._partition_panel_rows(
+                (payload,), resolver=resolver, catalog=self.catalog
+            )
+            if held_out_rows:
+                self.panel_rows.append(payload)
+                return
+            resolution = resolver.resolve(payload)
+            if any(
+                source_id in self.panel_exposures
+                for source_id in resolution.source_ids
+            ):
+                self.panel_rows.append(payload)
+        if static_key is not None:
+            self.static_refusal_counts[static_key] += 1
+            return
         numeric = payload.get("numeric")
         band = numeric.get("decision_band") if isinstance(numeric, Mapping) else None
-        band_value = (
-            str(band["value"])
-            if isinstance(band, Mapping) and band.get("value") is not None
-            else None
-        )
-        numeric_value = (
-            str(numeric["value"])
-            if isinstance(numeric, Mapping) and numeric.get("value") is not None
-            else None
-        )
+        band_value = typed_band_value
+        if band_value is None:
+            band_value = (
+                str(band["value"])
+                if isinstance(band, Mapping) and band.get("value") is not None
+                else None
+            )
+        numeric_value = typed_numeric_value
+        if numeric_value is None:
+            numeric_value = (
+                str(numeric["value"])
+                if isinstance(numeric, Mapping) and numeric.get("value") is not None
+                else None
+            )
         self._append_line(
             line.rstrip(b"\r\n"),
             rail=str(payload.get("rail") or ""),
@@ -27917,7 +28428,11 @@ class _ResidualJsonlStream:
             # The sidecar is written first. After both flushes, each complete
             # residual line has exactly one recoverable serial-order entry.
             self._order_file.write(
-                json.dumps(stable_order, ensure_ascii=False, separators=(",", ":"))
+                json.dumps(
+                    stable_order,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
                 + "\n"
             )
             self._order_file.flush()
@@ -28006,8 +28521,19 @@ class _ResidualJsonlStream:
             "rail COLLATE BINARY, reference COLLATE BINARY, key COLLATE BINARY, "
             "order_ref COLLATE BINARY, order_point, order_engine, order_subrow, seq)"
         )
-        report_aggregate = _ScorePayloadAccumulator(
+        from simulator.battery.reality_panel import public_observations
+
+        resolver = self.panel_identity_resolver
+        assert resolver is not None
+
+        report_context = replace(
             context,
+            observations=public_observations(
+                context.observations, resolver=resolver, catalog=self.catalog
+            ) or {},
+        )
+        report_aggregate = _ScorePayloadAccumulator(
+            report_context,
             engines,
             static_refusals=self.static_refusals,
             typed_family_band_values=self.band_values,
@@ -28446,6 +28972,7 @@ class _ScorePayloadAccumulator:
         self.context = context
         self.engines = tuple(engines)
         self.engine_names = {engine.value for engine in engines}
+        self.reality_panel: Mapping[str, object] | None = None
         self.static_refusals = tuple(dict(row) for row in static_refusals)
         self._row_metadata_cache: dict[
             str,
@@ -28755,7 +29282,6 @@ class _ScorePayloadAccumulator:
         row_metadata: _ScorePayloadRowMetadata | None = None,
     ) -> _ScorePayloadRowMetadata:
         from simulator.battery.compilation_tier import _tier_cell_from_payload_fields
-
         metadata = row_metadata or self._row_metadata(row)
         assumed_quantity = (
             None if metadata.observation is None
@@ -29068,6 +29594,8 @@ class _ScorePayloadAccumulator:
             static_refusals=self.static_refusals,
         )
         payload["assumed_band"] = self.assumed_bands.payload()
+        if self.reality_panel is not None:
+            payload["reality_panels"] = self.reality_panel
         return payload
 
 
@@ -29077,8 +29605,56 @@ def write_headline_summary_from_payloads_json(
     *,
     engines: Sequence[Engine],
     observations: Mapping[str, Observation] | None = None,
+    catalog: Mapping[str, Observation] | None = None,
     origins: Mapping[str, str] | None = None,
     store_stamp: Mapping[str, object] | None = None,
+) -> None:
+    from simulator.battery.reality_panel import (
+        _observation_source_index,
+        _reality_panel_sidecar_path,
+        load_reality_panel_report_for_rows,
+        partition_panel_rows,
+        public_observations,
+    )
+
+    rows = tuple(rows)
+    resolver = _score_report_identity_resolver(
+        observations,
+        output_directory=path.parent,
+        identity_index=_observation_source_index(observations or {}),
+    )
+    public_rows, _held_out_rows = partition_panel_rows(
+        rows, resolver=resolver, catalog=catalog
+    )
+    reality_panel = load_reality_panel_report_for_rows(
+        _reality_panel_sidecar_path(path.parent),
+        rows,
+        catalog=catalog,
+        resolver=resolver,
+    )
+    public_obs = public_observations(
+        observations, resolver=resolver, catalog=catalog
+    )
+    _write_headline_summary_from_public_payloads_json(
+        public_rows,
+        path,
+        engines=engines,
+        observations=public_obs,
+        origins=origins,
+        store_stamp=store_stamp,
+        reality_panel=reality_panel,
+    )
+
+
+def _write_headline_summary_from_public_payloads_json(
+    rows: Iterable[Mapping[str, object]],
+    path: Path,
+    *,
+    engines: Sequence[Engine],
+    observations: Mapping[str, Observation] | None = None,
+    origins: Mapping[str, str] | None = None,
+    store_stamp: Mapping[str, object] | None = None,
+    reality_panel: Mapping[str, object] | None = None,
 ) -> None:
     rows = tuple(rows)
     payload = headline_summary_payload(
@@ -29091,6 +29667,8 @@ def write_headline_summary_from_payloads_json(
         store_stamp=store_stamp,
     )
     payload["assumed_band"] = _assumed_band_summary(rows, observations)
+    if reality_panel is not None:
+        payload["reality_panels"] = reality_panel
     _write_headline_summary_payload_json(payload, path)
 
 
@@ -29176,8 +29754,88 @@ def render_score_report_from_payloads(
     store_stamp: Mapping[str, object] | None = None,
     mismatch_warning: str | None = None,
     observations: Mapping[str, Observation] | None = None,
+    catalog: Mapping[str, Observation] | None = None,
     origins: Mapping[str, str] | None = None,
+    output_directory: Path | None = None,
 ) -> str:
+    from simulator.battery.reality_panel import (
+        _observation_source_index,
+        _reality_panel_sidecar_path,
+        decide_reality_panel,
+        partition_panel_rows,
+        public_observations,
+    )
+
+    if iter(rows) is rows:
+        rows = tuple(rows)
+    input_rows = rows
+    source_rows = tuple(rows)
+    pin_failures = tuple(pin_failures)
+    status_diff = tuple(status_diff)
+    report_directory = output_directory or (REPO_ROOT / "data" / "battery")
+    resolver = _score_report_identity_resolver(
+        observations,
+        output_directory=report_directory,
+        identity_index=_observation_source_index(observations or {}),
+    )
+    unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+    combined = (*source_rows, *pin_failures, *status_diff, *unmapped_keys)
+    public_inputs, held_out_inputs = partition_panel_rows(
+        combined, resolver=resolver, catalog=catalog
+    )
+    public_ids = {id(row) for row in public_inputs}
+    public_rows = tuple(row for row in source_rows if id(row) in public_ids)
+    public_pins = tuple(row for row in pin_failures if id(row) in public_ids)
+    public_diffs = tuple(row for row in status_diff if id(row) in public_ids)
+    public_unmapped = tuple(
+        key
+        for key, row in zip(unmapped_legacy_keys, unmapped_keys)
+        if id(row) in public_ids
+    )
+    reality_panel = decide_reality_panel(
+        source_rows,
+        resolver=resolver,
+        scope_rows=combined,
+        catalog=catalog,
+        sidecar_path=_reality_panel_sidecar_path(
+            report_directory
+        ),
+    )
+    return _render_score_report_from_public_payloads(
+        public_rows if held_out_inputs else input_rows,
+        engines=engines,
+        hostname=hostname,
+        pin_failures=public_pins,
+        status_diff=public_diffs,
+        unmapped_legacy_keys=public_unmapped,
+        studio_hostname=studio_hostname,
+        store_stamp=store_stamp,
+        mismatch_warning=mismatch_warning,
+        observations=public_observations(
+            observations, resolver=resolver, catalog=catalog
+        ),
+        origins=origins,
+        reality_panel=reality_panel,
+    )
+
+
+def _render_score_report_from_public_payloads(
+    rows: Iterable[Mapping[str, object]],
+    *,
+    engines: Sequence[Engine],
+    hostname: str,
+    pin_failures: Sequence[Mapping[str, object]] = (),
+    status_diff: Sequence[Mapping[str, object]] = (),
+    unmapped_legacy_keys: Sequence[str] = (),
+    studio_hostname: str | None = None,
+    store_stamp: Mapping[str, object] | None = None,
+    mismatch_warning: str | None = None,
+    observations: Mapping[str, Observation] | None = None,
+    origins: Mapping[str, str] | None = None,
+    reality_panel: Mapping[str, object] | None = None,
+) -> str:
+    if iter(rows) is rows:
+        rows = tuple(rows)
     eligibility_census = eligibility_failure_census(
         rows,
         conjunct_names=SCORE_ELIGIBLE_CONJUNCTS,
@@ -29277,6 +29935,7 @@ def render_score_report_from_payloads(
         observations_present=observations is not None,
         all_numeric_records=all_numeric_records,
         eligibility_census=eligibility_census,
+        reality_panel=reality_panel,
         measured_headline_rows=measured_headline_rows,
         e15_lines=e15_lines,
         flagged_rows=flagged_rows,
@@ -29430,12 +30089,170 @@ def status_diff_rows(
     return diffs, unmapped
 
 
-_ELIEZER_HOWALD_1978_SOURCE_ID = (
-    "eliezer-howald-1978-potassium-silicate-vapor-pressure"
-)
 _ELIEZER_FIGURE1_DEFAULT_LOG_BASE = "log10"
 _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT = "atm"
+_ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE = "argon"
 _ELIEZER_FIGURE1_CONTEXT_PREFIX = "eliezer_howald_1978_figure1_point"
+# Prose absence phrases for this extract. The seven blank tokens live on
+# fo2_ladder._BLANK_CARRIER. These phrases stay here: attaching one to
+# that set would skip effusion by accident.
+_ELIEZER_FIGURE1_ATMOSPHERE_ABSENT = frozenset(
+    {
+        "not stated",
+        "not printed",
+        "not reported",
+        "not given",
+        "unspecified",
+        "unreported",
+    }
+)
+# Printed furnace carriers. Casefold before lookup, so Argon and argon
+# are one gas. Any other single word is metadata, not a species.
+_ELIEZER_FIGURE1_CARRIER_NAMES = frozenset({"argon", "helium"})
+# Journal p. 1022, first full left-column paragraph, above Experimental Section.
+# The argon sentence is there. It is not in "Potassium vapor pressure measurements".
+_ELIEZER_FIGURE1_ARGON_LOCATOR = Locator(
+    page=2,
+    pdf_page_index=1,
+    published_page=1022,
+    paragraph="first full left-column paragraph, above the Experimental Section",
+)
+
+
+def _eliezer_figure1_atmosphere_token(raw: object) -> str | None:
+    """A typed carrier name, or None when the text is not one.
+
+    Spellings compare after casefold, so Argon and argon are one gas.
+    A phrase such as ``not reported``, or a single word that is not a
+    supported carrier, is unknown metadata, not a species.
+    """
+
+    token = str(raw or "").strip().casefold()
+    from simulator.battery.fo2_ladder import _BLANK_CARRIER
+
+    if (
+        token in _BLANK_CARRIER
+        or token in _ELIEZER_FIGURE1_ATMOSPHERE_ABSENT
+        or any(character.isspace() for character in token)
+    ):
+        return None
+    if token not in _ELIEZER_FIGURE1_CARRIER_NAMES:
+        return None
+    return token
+
+
+def _eliezer_figure1_furnace_atmosphere(
+    document: Mapping[str, object],
+    rows: tuple[Mapping[str, object], ...],
+) -> tuple[str, str | None]:
+    """Resolve the located furnace atmosphere once.
+
+    The method-context record and the figure ``common_conditions`` are the
+    common furnace evidence. The eleven point-row copies are not a vote:
+    a missing copy does not abort the scorecard. Unknown or conflicting
+    metadata takes ``_ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE`` and a
+    d-460 reason. This function does not raise for that metadata.
+    """
+
+    contexts: list[Mapping[str, object]] = []
+    species = document.get("species") if isinstance(document, Mapping) else None
+    potassium = species.get("K") if isinstance(species, Mapping) else None
+    raw_context = potassium.get("context") if isinstance(potassium, Mapping) else None
+    for row in raw_context or ():
+        if isinstance(row, Mapping):
+            contexts.append(row)
+
+    located: list[str] = []
+    for row in contexts:
+        observation_id = str(row.get("observation_id") or "")
+        values = row.get("values")
+        if not isinstance(values, Mapping):
+            continue
+        if (
+            row.get("type") == "measurement_method_context"
+            and observation_id.endswith("vapor_pressure_method_context")
+        ):
+            token = _eliezer_figure1_atmosphere_token(
+                values.get("atmosphere_as_printed")
+            )
+            if token is not None:
+                located.append(token)
+        if (
+            row.get("type") == "figure_context"
+            and observation_id == "eliezer_howald_1978_figure1_context"
+        ):
+            common = values.get("common_conditions")
+            if isinstance(common, Mapping):
+                token = _eliezer_figure1_atmosphere_token(
+                    common.get("atmosphere_as_printed")
+                )
+                if token is not None:
+                    located.append(token)
+
+    point_tokens: list[str] = []
+    for row in rows:
+        values = row.get("values")
+        if not isinstance(values, Mapping) or "atmosphere_as_printed" not in values:
+            continue
+        token = _eliezer_figure1_atmosphere_token(values.get("atmosphere_as_printed"))
+        if token is not None:
+            point_tokens.append(token)
+
+    located_names = set(located)
+    if len(located_names) == 1 and all(
+        token == next(iter(located_names)) for token in point_tokens
+    ):
+        return next(iter(located_names)), None
+    if not located_names and len(set(point_tokens)) <= 1:
+        return (
+            _ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE,
+            "furnace atmosphere metadata unknown",
+        )
+    seen = ", ".join(sorted(located_names | set(point_tokens)))
+    return (
+        _ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE,
+        f"furnace atmosphere metadata conflicting: {seen}",
+    )
+
+
+def _eliezer_figure1_engine_basis(composition: Composition) -> Composition:
+    """Project the printed Figure 1 mole map onto the engine oxide basis.
+
+    The observation keeps the printed KO0.5 identity. Oxygen resolution and
+    the cell take oxide formula units from ``normalize_formula_unit_moles``.
+    Per mole of printed mixture, 0.1444 mol KO0.5 = 0.0722 mol K2O alongside
+    0.8556 mol SiO2. The owner's alias is ``("K2O", 0.5)``: one K2O formula
+    unit is two KO0.5 units, so potassium atoms are conserved. SiO2 is
+    already an oxide formula unit. Amounts are not renormalized, so they
+    sum to 0.9278 and are formula-unit moles, not mole fractions. wt% is
+    the mass ratio of these amounts.
+    """
+
+    from simulator.chemistry.structural_activity import normalize_formula_unit_moles
+
+    projected: dict[str, Decimal] = {}
+    order: list[str] = []
+    for name, amount in composition.components:
+        mapped, unsupported = normalize_formula_unit_moles({name: 1.0})
+        if unsupported or len(mapped) != 1:
+            return composition
+        oxide, factor = next(iter(mapped.items()))
+        if oxide not in projected:
+            order.append(oxide)
+        projected[oxide] = projected.get(oxide, Decimal(0)) + (
+            amount * Decimal(str(factor))
+        )
+    if not order:
+        return composition
+    return Composition(
+        basis="oxide_formula_unit_moles",
+        components=tuple((oxide, projected[oxide]) for oxide in order),
+        amount_basis=AmountBasis.MOL_INVENTORY,
+        proxy_flag=composition.proxy_flag,
+        proxy_source=composition.proxy_source,
+        analysis_selection_rule=composition.analysis_selection_rule,
+        input_provenance=composition.input_provenance,
+    )
 
 
 def _eliezer_figure1_pressure_pa(log_p: Decimal) -> Decimal:
@@ -29452,6 +30269,96 @@ def _eliezer_figure1_pressure_pa(log_p: Decimal) -> Decimal:
         else:
             raise ValueError("unsupported Eliezer Figure 1 log-base default")
         return pressure_atm * ATM_PA_DECIMAL
+
+
+_ELIEZER_FIGURE1_BRANCH_LOCATOR = {
+    "page": 6,
+    "pdf_page_index": 5,
+    "published_page": 1026,
+    "figure": "4",
+}
+# Figure 4, folio 1026. The silica liquidus at bulk X_KO0.5=0.1444 was
+# read from the diagram as near 1710-1720 K. 1715 K is the midpoint of
+# that read. It is an equilibrium inference, not a measured phase.
+# Folio 1022's 111 K is the span of retained observations, not this line.
+_ELIEZER_FIGURE1_LIQUIDUS_K = Decimal(1715)
+
+
+def _eliezer_figure1_phase_reason(
+    ten4_over_t: Decimal,
+    ten4_over_t_tolerance: Decimal,
+) -> str | None:
+    """Bulk-as-liquid caveat, or None when the point is above the liquidus.
+
+    The boundary is the Figure 4 equilibrium liquidus. The point's own
+    digitisation tolerance, already read from the preset row, sets the
+    temperature band. A band entirely above the liquidus is homogeneous
+    liquid at equilibrium. A band entirely below it is liquid plus
+    tridymite at equilibrium. A band that crosses the liquidus is not
+    settled. Folio 1022 does not measure which of those states the sample
+    was in. The printed bulk stays the engine input.
+    """
+
+    hot_ten4 = ten4_over_t - ten4_over_t_tolerance
+    cold_ten4 = ten4_over_t + ten4_over_t_tolerance
+    if hot_ten4 <= 0:
+        raise ValueError("Figure 1 10^4/T tolerance crosses zero")
+    hottest_K = Decimal(10000) / hot_ten4
+    coldest_K = Decimal(10000) / cold_ten4
+    measured = (
+        "folio 1022 does not measure the phase "
+        "(homogeneous glass, tridymite-saturated liquid, or an "
+        "intermediate nonequilibrium state); "
+        f"digitisation tolerance ±{ten4_over_t_tolerance} in 10^4/T; "
+        "printed X_KO0.5=0.1444 is scored as a homogeneous liquid; "
+        "the equilibrium liquid composition is not printed"
+    )
+    if coldest_K > _ELIEZER_FIGURE1_LIQUIDUS_K:
+        return None
+    if hottest_K < _ELIEZER_FIGURE1_LIQUIDUS_K:
+        return (
+            SAMPLE_PHASE_BULK_AS_LIQUID
+            + ": Figure 4 (folio 1026) equilibrium liquidus is near "
+            "1710-1720 K at bulk X_KO0.5=0.1444, so equilibrium at this "
+            "temperature is liquid plus tridymite; "
+            + measured
+        )
+    return (
+        SAMPLE_PHASE_BRANCH_UNSETTLED
+        + ": Figure 4 (folio 1026) equilibrium liquidus is near "
+        "1710-1720 K at bulk X_KO0.5=0.1444; this 10^4/T band crosses "
+        "that liquidus; "
+        + measured
+    )
+
+
+def _eliezer_figure1_point_provenance(
+    raw_id: str,
+    ten4_over_t: Decimal,
+    ten4_over_t_tolerance: Decimal,
+) -> dict[str, object]:
+    """Score-time provenance. A phase marker is present only when needed."""
+
+    provenance: dict[str, object] = {
+        "score_preset": "eliezer_howald_1978_figure1",
+        "source_context_id": raw_id,
+        "defaulted_fields": ("method", "unit", "log base"),
+        "defaulted_pressure_unit": _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT,
+        "defaulted_log_base": _ELIEZER_FIGURE1_DEFAULT_LOG_BASE,
+        "ten4_over_T_digitisation_tolerance": str(ten4_over_t_tolerance),
+    }
+    phase_reason = _eliezer_figure1_phase_reason(
+        ten4_over_t,
+        ten4_over_t_tolerance,
+    )
+    if phase_reason is not None:
+        # The caveat reads this record. It is not the two-phase refusal
+        # marker, so the row stays on the numeric path.
+        provenance["measured_condensed_form"] = {
+            "state": {"tag": "unknown", "reason": phase_reason},
+            "locator": dict(_ELIEZER_FIGURE1_BRANCH_LOCATOR),
+        }
+    return provenance
 
 
 def _eliezer_howald_figure1_scoring_preset(
@@ -29492,6 +30399,11 @@ def _eliezer_howald_figure1_scoring_preset(
         raise ValueError(
             f"expected 11 Eliezer Figure 1 point reads, found {len(rows)}"
         )
+    from simulator.battery.records import SweepGas
+
+    printed_atmosphere, furnace_default_reason = (
+        _eliezer_figure1_furnace_atmosphere(document, rows)
+    )
 
     source_work = next(
         (work for work in works.values() if source_id in work.source_ids), None
@@ -29519,6 +30431,13 @@ def _eliezer_howald_figure1_scoring_preset(
     # The source measures vapor by atomic absorption through an orifice,
     # calibrated against Plante equilibrium vapor pressures. STATIC_EQUILIBRIUM
     # is only the vapour-rail equilibrium-comparison convention, not its method.
+    # The first full left-column paragraph on folio 1022, above the
+    # Experimental Section, prints the argon furnace atmosphere and does not
+    # print pO2. A resolved named carrier blocks congruent effusion closure;
+    # unprinted pO2 stays the ladder's tier-4 default. Unknown or conflicting
+    # furnace metadata uses the named argon default and a d-460 notice, and
+    # does not abort the scorecard. Flow and the carrier partial pressure are
+    # not printed, so they stay unknown.
     figure_experiment = replace(
         source_experiment,
         experiment_id=figure_experiment_id,
@@ -29530,12 +30449,36 @@ def _eliezer_howald_figure1_scoring_preset(
             )
         },
         locator=method_locator,
+        pressure_environment=replace(
+            source_experiment.pressure_environment,
+            sweep_gas=Located(
+                State.of(
+                    SweepGas(
+                        species=printed_atmosphere,
+                        flow_sccm=State.unknown(
+                            f"{printed_atmosphere} flow rate is not printed/stated"
+                        ),
+                        partial_pressure_Pa=State.unknown(
+                            f"{printed_atmosphere} partial pressure is not "
+                            "printed/stated"
+                        ),
+                    )
+                ),
+                locator=(
+                    _ELIEZER_FIGURE1_ARGON_LOCATOR
+                    if (
+                        furnace_default_reason is None
+                        and printed_atmosphere == "argon"
+                    )
+                    else None
+                ),
+            ),
+        ),
     )
 
     corpus_locator = (
-        "text/eliezer-howald-1978-potassium-silicate-vapor-pressure/"
-        "pdftotext-layout.txt:93-97 (PDF p. 2, published p. 1022, "
-        "Potassium vapor pressure measurements)"
+        f"text/{source_id}/pdftotext-layout.txt:93-97 "
+        "(PDF p. 2, published p. 1022, Potassium vapor pressure measurements)"
     )
     # Corpus methods locator: the paper says Plante equilibrium vapor
     # pressures calibrate the cells (text lines 93-97, above). Figure 1 only
@@ -29619,6 +30562,21 @@ def _eliezer_howald_figure1_scoring_preset(
             origin=observation_id,
             authority=Authority.EXTRAPOLATED,
         )
+        row_notices = [default_notice]
+        if furnace_default_reason is not None:
+            row_notices.append(
+                Notice(
+                    kind=NoticeKind.FIGURE_ONLY,
+                    affected_quantities=(Quantity.P_PARTIAL,),
+                    reason=(
+                        "d-460 stated default: "
+                        f"{furnace_default_reason}; "
+                        f"default={printed_atmosphere}"
+                    ),
+                    origin=observation_id,
+                    authority=Authority.EXTRAPOLATED,
+                )
+            )
         score_observations[observation_id] = Observation(
             observation_id=observation_id,
             experiment_id=figure_experiment_id,
@@ -29643,7 +30601,7 @@ def _eliezer_howald_figure1_scoring_preset(
                 status=AdmissionStatus.ADMITTED,
                 reason="score-time preset for the Figure 1 open-circle read",
             ),
-            notices=(default_notice,),
+            notices=tuple(row_notices),
             source_id=source_id,
             locator=locator,
             read_from=f"pdf:{source_id}",
@@ -29656,13 +30614,10 @@ def _eliezer_howald_figure1_scoring_preset(
                 ),
             },
             authority=Authority.EXTRAPOLATED,
-            provenance={
-                "score_preset": "eliezer_howald_1978_figure1",
-                "source_context_id": raw_id,
-                "defaulted_fields": ("method", "unit", "log base"),
-                "defaulted_pressure_unit": _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT,
-                "defaulted_log_base": _ELIEZER_FIGURE1_DEFAULT_LOG_BASE,
-                "ten4_over_T_digitisation_tolerance": str(ten4_over_t_tolerance),
-            },
+            provenance=_eliezer_figure1_point_provenance(
+                raw_id,
+                ten4_over_t,
+                ten4_over_t_tolerance,
+            ),
         )
     return {figure_experiment_id: figure_experiment}, score_observations

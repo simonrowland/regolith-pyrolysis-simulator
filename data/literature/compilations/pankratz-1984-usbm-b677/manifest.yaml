@@ -1774,7 +1774,7 @@ summary:
   ocr_suspect_count: 22638
   heading_ocr_suspect_count: 11011
   identity_check_disagreement_count: 17
-  correction_count: 13
+  correction_count: 14
   post_table_note_record_count: 747
   estimate_note_count: 451
   uncertainty_count: 7
@@ -2241,6 +2241,13 @@ corrections:
   page: 269
   image_quote: Er2O3(c) / Dierbium trioxide
   reason: Rendered page proves MinerU confused printed O with 0.
+- record_id: table-1174
+  field: formula_as_published
+  raw_token: Fe.9470 (c,l)
+  printed_token: Fe.947O
+  page: 270
+  image_quote: Fe.947O (c,l) / Iron oxide, wustite
+  reason: Rendered page proves MinerU confused the printed O with zero.
 - record_id: table-1176
   printed_page: 270
   pdf_page: 274
@@ -2344,7 +2351,7 @@ feedstock_element_coverage:
   Nb: 16
   Nd: 12
   Ni: 37
-  O: 287
+  O: 288
   Os: 1
   P: 36
   Pb: 32
@@ -85332,7 +85339,7 @@ entries:
   sha256: 7739689d080073e9c2427ff718ce9e3c9c40a1149818c740a2d42dccb58ad250
   original_record_text_location: *id1183
 - record_id: table-1174
-  formula: Fe.9470
+  formula: Fe.947O
   phase: (c,l)
   name_as_published: Iron oxide, wustite
   path: records/table-1174.json
@@ -85356,13 +85363,8 @@ entries:
   ocr_suspect_count: 21
   heading_ocr_suspect_count: 8
   post_table_note_block_present: true
-  ambiguity_count: 8
+  ambiguity_count: 7
   ambiguities:
-  - kind: ocr_heading_unresolved
-    field: formula_as_published
-    raw_token: Fe.9470 (c,l)
-    reason: Automated comparison with the rendered page heading region did not agree;
-      no correction inferred.
   - kind: ocr_heading_unresolved
     field: name_as_published
     raw_token: Iron oxide, wustite
