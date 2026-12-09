@@ -4197,7 +4197,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # well-mixed or surface partial they already publish.
         self.condensation_model.duct_axial_partial_profile = (
             duct_axial_profile_from_surface_diagnostic(
-                self._surface_backpressure_diagnostic
+                getattr(self, '_surface_backpressure_diagnostic', None)
             )
         )
 
