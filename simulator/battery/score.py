@@ -2190,35 +2190,30 @@ def _initial_charge_composition_notice(reference: Observation) -> Notice | None:
     )
 
 
-def _in_cell_regime_companion_fact(check: GateCheck) -> str | None:
-    """Name a companion of an in-cell regime that is already flagged.
+def _no_sign_sentence(*, over_limit: bool) -> str:
+    """No effusion-regime sign is claimed.
 
-    An unverified in-cell regime is not missing input (d-460). A later
-    ungrounded KEMS calibration, or a background-pressure check, names more
-    unverified apparatus. It must not erase the in-cell flag. Invalid
-    geometry, a published sub-threshold Knudsen number, and a measured p/d
-    failure are not companions: this helper does not name them, so the
-    notice loop still refuses the row.
+    Drowart, Chatillon, Hastie and Bonnell (Pure Appl. Chem. 77, 2005)
+    keep the Hertz-Knudsen relation inside about ±2.5% for K = λ/(2r)
+    from 0.4 to 8, a two-sided band. A sharp aperture carries more mass
+    than free-molecular flow once it leaves that regime (Liepmann, J.
+    Fluid Mech. 10, 1961, 65), so the molecular inversion can read high.
+    Motzfeldt depletion, p_cell/p_eq = 1 / (1 + W_o A_o / (α A_sample)),
+    is fixed by geometry and α and does not flip at the cell-pressure
+    ceiling. The sign needs L/d, areas and α, which this notice does not
+    have, so it does not assert one.
     """
 
-    if check.name == "kems_calibration":
-        return "kems_calibration"
-    if check.name in {"background_pressure", "background_pressure_stated"}:
-        return "background_pressure"
-    return None
+    if over_limit:
+        return "bias direction is not claimed: the ceiling does not fix the sign"
+    return (
+        "bias direction is not claimed because the in-cell pressure "
+        "sum is not shown to exceed the free-molecular limit"
+    )
 
 
 def _in_cell_regime_flag_clause(detail: Mapping) -> str:
-    """State the unverified in-cell regime, the pressure against its limit, and the bias.
-
-    A transitional-Knudsen cell is not equilibrium effusion. When the printed
-    sum or its lower bound exceeds the free-molecular ceiling, intermolecular
-    collisions in the orifice cut the effusive flux below the Hertz-Knudsen
-    molecular rate, and the orifice depletes the cell faster than the surface
-    replenishes it. The molecular-flow inversion then reports a pressure below
-    the equilibrium pressure the engine predicts. When the sum is not shown to
-    exceed the ceiling, the regime is unverified and no bias direction is claimed.
-    """
+    """State the unverified in-cell regime and the pressure against its limit."""
 
     sum_pa = detail.get("printed_partial_pressure_sum_Pa")
     lower_pa = detail.get("printed_partial_pressure_lower_bound_Pa")
@@ -2245,22 +2240,54 @@ def _in_cell_regime_flag_clause(detail: Mapping) -> str:
             over_limit = Decimal(str(comparable)) > Decimal(str(limit))
         except (InvalidOperation, ValueError, ArithmeticError):
             over_limit = False
-    if over_limit:
-        bias = (
-            "bias=measured_p_low: the in-cell gas is not at "
-            "equilibrium-effusion conditions. Orifice intermolecular "
-            "collisions cut the effusive flux below the Hertz-Knudsen "
-            "molecular rate, and the orifice depletes the cell faster "
-            "than the surface replenishes it, so the molecular-flow "
-            "inversion reports p below the equilibrium pressure"
-        )
-    else:
-        bias = (
-            "bias direction is not claimed because the in-cell pressure "
-            "sum is not shown to exceed the free-molecular limit"
-        )
     return (
-        f"regime unverified; {reported}; pressure_limit_Pa={limit_text}; {bias}"
+        f"regime unverified; {reported}; pressure_limit_Pa={limit_text}; "
+        f"{_no_sign_sentence(over_limit=over_limit)}"
+    )
+
+
+def _published_knudsen_flag_clause(detail: Mapping) -> str | None:
+    """Regime notice for a published Kn below the free-molecular minimum."""
+
+    kn = detail.get("knudsen_number_orifice")
+    if kn is None:
+        return None
+    threshold = detail.get("threshold")
+    threshold_text = "unavailable" if threshold is None else str(threshold)
+    return (
+        "regime unverified; "
+        f"knudsen_number_orifice={kn}; "
+        f"free_molecular_knudsen_min={threshold_text}; "
+        f"{_no_sign_sentence(over_limit=True)}"
+    )
+
+
+def _pressure_to_diameter_flag_clause(detail: Mapping) -> str:
+    """Regime notice for a measured cell pressure over the p/d limit."""
+
+    def _text(value: object) -> str:
+        return "unavailable" if value is None else str(value)
+
+    return (
+        "regime unverified; "
+        f"in_cell_total_pressure_Pa={_text(detail.get('in_cell_total_pressure_Pa'))}; "
+        "pressure_to_diameter_Pa_per_mm="
+        f"{_text(detail.get('pressure_to_diameter_Pa_per_mm'))}; "
+        f"pressure_limit_Pa={_text(detail.get('pressure_limit_Pa'))}; "
+        f"{_no_sign_sentence(over_limit=True)}"
+    )
+
+
+def _background_flag_clause(detail: Mapping) -> str:
+    """Printed background bound against the KEMS ceiling. No bias sign."""
+
+    def _text(value: object) -> str:
+        return "unavailable" if value is None else str(value)
+
+    return (
+        f"printed_background_lower_Pa={_text(detail.get('lower_bound_Pa'))}; "
+        f"printed_background_upper_Pa={_text(detail.get('upper_bound_Pa'))}; "
+        f"background_limit_Pa={_text(detail.get('threshold_Pa'))}"
     )
 
 
@@ -2422,15 +2449,12 @@ def _unverified_apparatus_notices(
             check,
             experiment=experiment,
             allow_calibration=allow_calibration,
-            allow_missing_calibration=kems_activity,
             allow_missing_geometry=predict_and_flag or kems_activity,
             allow_unknown_method=(
                 predict_and_flag and quantity is not Quantity.ACTIVITY_COEFFICIENT
             )
             or unknown_method_melt_activity,
         )
-        if fact is None and "in_cell_partial_pressure_sum" in missing:
-            fact = _in_cell_regime_companion_fact(check)
         if fact is None:
             return ()
         missing[fact] = detail
@@ -2536,6 +2560,69 @@ def _unverified_apparatus_notices(
                 f"authority=extrapolated; default={stated_default}"
             )
             band = None
+        elif fact == "orifice_knudsen" and (
+            regime_clause := _published_knudsen_flag_clause(detail)
+        ) is not None:
+            threshold = detail.get("threshold")
+            original_reason = str(
+                detail.get("reason")
+                or "published orifice Knudsen number is below the free-molecular minimum"
+            )
+            reason = (
+                "apparatus_unverified:orifice_knudsen; "
+                f"original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                f"{regime_clause}; "
+                f"default={stated_default}"
+            )
+            band = (
+                f"free-molecular orifice Knudsen number >= {threshold}"
+                if threshold is not None
+                else "free-molecular orifice Knudsen minimum unavailable"
+            )
+        elif fact == "orifice_pressure_to_diameter":
+            pressure_limit = detail.get("pressure_limit_Pa")
+            original_reason = str(
+                detail.get("reason")
+                or "measured cell pressure exceeds the free-molecular p/d limit"
+            )
+            reason = (
+                "apparatus_unverified:orifice_pressure_to_diameter; "
+                f"original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                f"{_pressure_to_diameter_flag_clause(detail)}; "
+                f"default={stated_default}"
+            )
+            band = (
+                f"free-molecular cell pressure <= {pressure_limit} Pa"
+                if pressure_limit is not None
+                else "free-molecular cell pressure limit unavailable"
+            )
+        elif fact == "background_pressure":
+            background_limit = detail.get("threshold_Pa")
+            original_reason = str(
+                detail.get("reason")
+                or (
+                    "unknown"
+                    if gates.reason is None
+                    else gates.reason.value
+                )
+            )
+            reason = (
+                "apparatus_unverified:background_pressure; "
+                f"original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                f"{_background_flag_clause(detail)}; "
+                f"default={stated_default}"
+            )
+            band = (
+                f"KEMS background pressure <= {background_limit} Pa"
+                if background_limit is not None
+                else "KEMS background pressure limit unavailable"
+            )
         else:
             original_reason = str(
                 detail.get("reason")
