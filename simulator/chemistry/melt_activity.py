@@ -126,10 +126,14 @@ MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
     # same-temperature CMS values are composition-sensitive and mostly
     # Na-rich relative to lunar basalt; their same-order comparison with
     # Sossi's 1.0e-3 point is a sanity check, not a replacement anchor.
-    # Rego et al. 1988 also stops at 1400 C (1673 K); higher-temperature
-    # binary/industrial-slag data do not cover lunar-basalt compositions.
+    # Rego et al. 1988 also stops at 1400 C (1673 K). Zaitsev et al. 1999
+    # (Table 1 p. 1901, DOI 10.1039/A809003C) reaches 1719 K, but its binary
+    # 19.5-61.8 mol% Na2O range does not cover lunar-basalt compositions.
+    # Pak, Ito & Fruehan 1989 (DOI 10.2355/isijinternational.29.318) has EMF
+    # data at 1400 C and one 1500 C ladle-slag point, but the steel-slag
+    # composition does not cover lunar-basalt melts.
     # DeMaria et al. 1971 has lunar KEMS data to higher furnace temperatures,
-    # but the checked pO2/Na overlap is only 1396-1499 K (Wolf et al. 2022,
+    # but the checked pO2/Na overlap is only 1396-1499 K (Wolf et al. 2023,
     # DOI 10.3847/1538-4357/acbcc7), so it provides no high-side gamma point.
     # Therefore the evidence supports no extension beyond the one-point band.
     "Na2O": MeltOxideActivityCoefficient(
