@@ -781,6 +781,96 @@ def _phase_identity(
     return Identity(**kwargs)
 
 
+def test_component_wt_projects_element_labels_through_shared_owner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.score as score_module
+
+    calls: list[tuple[dict[str, float], str]] = []
+
+    def project(phase_map, element):
+        calls.append((dict(phase_map), element))
+        return Decimal("42")
+
+    monkeypatch.setattr(
+        score_module,
+        "element_wt_percent_of_oxide_phase",
+        project,
+    )
+    amount, notices = score_module._component_wt(
+        "Ni",
+        {"NiO": 100.0},
+        oxide=True,
+        phase="liquid",
+    )
+
+    assert amount == 42.0
+    assert notices == ()
+    assert calls == [({"NiO": 100.0}, "Ni")]
+
+
+def test_component_wt_maps_feot_through_total_iron_owner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.score as score_module
+    from simulator.feedstock_composition import feot_equivalent_wt_pct
+
+    phase_map = {"FeO": 30.0, "Fe2O3": 70.0}
+    expected = feot_equivalent_wt_pct(phase_map)
+    amount, notices = score_module._component_wt(
+        "FeOT",
+        phase_map,
+        oxide=True,
+        phase="liquid",
+    )
+
+    assert amount == expected
+    assert notices == ()
+
+    monkeypatch.setattr(
+        score_module,
+        "feot_equivalent_wt_pct",
+        lambda _phase_map: 0.0,
+    )
+    mutated, _ = score_module._component_wt(
+        "FeOT",
+        phase_map,
+        oxide=True,
+        phase="liquid",
+    )
+    with pytest.raises(AssertionError):
+        assert mutated == expected
+
+
+def test_unmodelled_phase_component_never_scores_as_zero(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "simulator.battery.score._equilibrate_phase_assemblage",
+        lambda *_args, **_kwargs: EquilibriumResult(
+            liquid_fraction=1.0,
+            phase_compositions={"liquid": {"NiO": 100.0}},
+        ),
+    )
+    identity = _phase_identity(
+        "Cu", Quantity.EQUILIBRIUM_PHASE_COMPOSITION, role=PhaseRole.MELT
+    )
+    observation = F.observation(
+        "unmodelled-cu-phase-component",
+        "sample-1",
+        identity,
+        Decimal("0.1"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="fixture-phase-source",
+    )
+
+    prediction = predict_with_engine(Engine.ALPHAMELTS, observation)
+
+    assert prediction.refusal_reason is RefusalReason.UNSUPPORTED
+    assert prediction.refusal_detail["reason"] == "phase_component_absent"
+    assert prediction.value is None
+
+
 def _without_experiment_pressure(experiment):
     return replace(
         experiment,
@@ -1934,14 +2024,23 @@ def test_magemin_worker_lifecycle_result_is_transport_refusal_in_score_loop(
     monkeypatch.setattr(
         score_module,
         "_equilibrate_phase_assemblage",
-        lambda *_args, **_kwargs: EquilibriumResult(status="not_converged"),
+        lambda *_args, **_kwargs: EquilibriumResult(
+            status="not_converged",
+            diagnostics={"backend_status_reason": "no_convergence"},
+        ),
     )
     physical_nonconvergence = predict_with_engine(
         Engine.MAGEMIN, observation, handles={}
     )
     assert physical_nonconvergence.refusal_reason is RefusalReason.UNSUPPORTED
     assert physical_nonconvergence.refusal_detail["reason"] == (
-        "phase_not_in_assemblage"
+        "phase_assemblage_unavailable"
+    )
+    assert physical_nonconvergence.refusal_detail["engine_status"] == (
+        "not_converged"
+    )
+    assert physical_nonconvergence.refusal_detail["backend_status_reason"] == (
+        "no_convergence"
     )
 
 

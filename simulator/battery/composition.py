@@ -469,7 +469,7 @@ class _CationOxide:
 
 
 # Reference valences from t-1609. Oxygen atoms per cation = valence / 2.
-# Mn2+ and Cr3+ are the stated extras. No other valence is assigned here.
+# Mn2+, Cr3+, and Ni2+ are the stated extras. No other valence is assigned here.
 _CATION_OXIDES = (
     _CationOxide("Si", 4),
     _CationOxide("Ti", 4),
@@ -481,6 +481,7 @@ _CATION_OXIDES = (
     _CationOxide("K", 1),
     _CationOxide("Mn", 2),
     _CationOxide("Cr", 3),
+    _CationOxide("Ni", 2),
 )
 _CATION_BY_ELEMENT = {row.element: row for row in _CATION_OXIDES}
 
