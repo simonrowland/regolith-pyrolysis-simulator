@@ -1,0 +1,2043 @@
+schema_version: literature_extract.v1
+source_id: morizane-1999-tiox-blast-furnace-slags
+source:
+  citation: Y. Morizane, B. Ozturk, and R. J. Fruehan (1999). Thermodynamics of TiOx in Blast Furnace-Type
+    Slags. Metallurgical and Materials Transactions B, 30B, 29–42.
+  year: 1999
+  corpus_asset: raw/morizane-1999-tiox-blast-furnace-slags/morizane-1999-tiox-blast-furnace-slags.pdf
+extraction:
+  method: Manual transcription of Table III from the PDF text table and its 300 dpi rendered page crop.
+    The 1773 K abstract condition was checked against a separate 300 dpi rendered page-1 crop. The table
+    prints row-specific activity coefficients for both TiO1.5 and TiO2 relative to pure-solid standard
+    states.
+  provenance_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+  date: '2026-12-10'
+  worker: codex
+review_status: draft
+equations_and_scope:
+  equations_as_printed: Table III directly reports the activity coefficients; no row values were synthesized
+    from the later equilibrium-distribution equations.
+  validity_range_as_printed: 1773 K; the Table III slag contains 10 wt pct MgO and the listed CaO-SiO2-Al2O3-TiO1.5-TiO2
+    compositions.
+fidelity_samples:
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_01_gamma_tio1_5].values.gamma
+  value: '4.03'
+  note: Table III row 1; the cell is at validator text line 520.
+  locator: &id001
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '1'
+    column: γ TiO1.5
+    line_range: 520-520
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_01_gamma_tio1_5].values.formula
+  value: TiO1.5
+  note: Table III activity-coefficient header identifies the reported oxide.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: header
+    column: TiO1.5
+    line_range: 519-519
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_01_gamma_tio1_5].values.T_K
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: &id002
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_01_gamma_tio1_5].point_conditions.composition.state.value.components
+  value:
+    CaO: '40.99'
+    SiO2: '41.45'
+    MgO: '10.67'
+    Al2O3: '7.59'
+    TiO1.5: '0.26'
+    TiO2: '0.64'
+  note: Table III row 1; slag composition cells occur on line 520.
+  locator: &id004
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '1'
+    column: slag composition (Wt Pct)
+    line_range: 520-520
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_01_gamma_tio1_5].point_conditions.temperature_K.state.value
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id002
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_01_gamma_tio2].values.gamma
+  value: '0.23'
+  note: Table III row 1; the cell is at validator text line 520.
+  locator: &id003
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '1'
+    column: γ TiO2
+    line_range: 520-520
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_01_gamma_tio2].values.formula
+  value: TiO2
+  note: Table III activity-coefficient header identifies the reported oxide.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: header
+    column: TiO2
+    line_range: 519-519
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_01_gamma_tio2].values.T_K
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id002
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_01_gamma_tio2].point_conditions.composition.state.value.components
+  value:
+    CaO: '40.99'
+    SiO2: '41.45'
+    MgO: '10.67'
+    Al2O3: '7.59'
+    TiO1.5: '0.26'
+    TiO2: '0.64'
+  note: Table III row 1; slag composition cells occur on line 520.
+  locator: *id004
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_01_gamma_tio2].point_conditions.temperature_K.state.value
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id002
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_02_gamma_tio1_5].values.gamma
+  value: '4.85'
+  note: Table III row 2; the cell is at validator text line 521.
+  locator: &id006
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '2'
+    column: γ TiO1.5
+    line_range: 521-521
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_02_gamma_tio1_5].values.formula
+  value: TiO1.5
+  note: Table III activity-coefficient header identifies the reported oxide.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: header
+    column: TiO1.5
+    line_range: 519-519
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_02_gamma_tio1_5].values.T_K
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: &id007
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_02_gamma_tio1_5].point_conditions.composition.state.value.components
+  value:
+    CaO: '40.22'
+    SiO2: '41.12'
+    MgO: '10.42'
+    Al2O3: '7.49'
+    TiO1.5: '0.55'
+    TiO2: '1.52'
+  note: Table III row 2; slag composition cells occur on line 521.
+  locator: &id009
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '2'
+    column: slag composition (Wt Pct)
+    line_range: 521-521
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_02_gamma_tio1_5].point_conditions.temperature_K.state.value
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id007
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_02_gamma_tio2].values.gamma
+  value: '0.25'
+  note: Table III row 2; the cell is at validator text line 521.
+  locator: &id008
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '2'
+    column: γ TiO2
+    line_range: 521-521
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_02_gamma_tio2].values.formula
+  value: TiO2
+  note: Table III activity-coefficient header identifies the reported oxide.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: header
+    column: TiO2
+    line_range: 519-519
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_02_gamma_tio2].values.T_K
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id007
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_02_gamma_tio2].point_conditions.composition.state.value.components
+  value:
+    CaO: '40.22'
+    SiO2: '41.12'
+    MgO: '10.42'
+    Al2O3: '7.49'
+    TiO1.5: '0.55'
+    TiO2: '1.52'
+  note: Table III row 2; slag composition cells occur on line 521.
+  locator: *id009
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_02_gamma_tio2].point_conditions.temperature_K.state.value
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id007
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_03_gamma_tio1_5].values.gamma
+  value: '5.90'
+  note: Table III row 3; the cell is at validator text line 522.
+  locator: &id011
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '3'
+    column: γ TiO1.5
+    line_range: 522-522
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_03_gamma_tio1_5].values.formula
+  value: TiO1.5
+  note: Table III activity-coefficient header identifies the reported oxide.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: header
+    column: TiO1.5
+    line_range: 519-519
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_03_gamma_tio1_5].values.T_K
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: &id012
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_03_gamma_tio1_5].point_conditions.composition.state.value.components
+  value:
+    CaO: '40.26'
+    SiO2: '39.77'
+    MgO: '10.35'
+    Al2O3: '7.41'
+    TiO1.5: '0.90'
+    TiO2: '2.58'
+  note: Table III row 3; slag composition cells occur on line 522.
+  locator: &id014
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '3'
+    column: slag composition (Wt Pct)
+    line_range: 522-522
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_03_gamma_tio1_5].point_conditions.temperature_K.state.value
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id012
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_03_gamma_tio2].values.gamma
+  value: '0.29'
+  note: Table III row 3; the cell is at validator text line 522.
+  locator: &id013
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '3'
+    column: γ TiO2
+    line_range: 522-522
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_03_gamma_tio2].values.formula
+  value: TiO2
+  note: Table III activity-coefficient header identifies the reported oxide.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: header
+    column: TiO2
+    line_range: 519-519
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_03_gamma_tio2].values.T_K
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id012
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_03_gamma_tio2].point_conditions.composition.state.value.components
+  value:
+    CaO: '40.26'
+    SiO2: '39.77'
+    MgO: '10.35'
+    Al2O3: '7.41'
+    TiO1.5: '0.90'
+    TiO2: '2.58'
+  note: Table III row 3; slag composition cells occur on line 522.
+  locator: *id014
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_03_gamma_tio2].point_conditions.temperature_K.state.value
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id012
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_04_gamma_tio1_5].values.gamma
+  value: '4.70'
+  note: Table III row 4; the cell is at validator text line 523.
+  locator: &id016
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '4'
+    column: γ TiO1.5
+    line_range: 523-523
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_04_gamma_tio1_5].values.formula
+  value: TiO1.5
+  note: Table III activity-coefficient header identifies the reported oxide.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: header
+    column: TiO1.5
+    line_range: 519-519
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_04_gamma_tio1_5].values.T_K
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: &id017
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_04_gamma_tio1_5].point_conditions.composition.state.value.components
+  value:
+    CaO: '39.53'
+    SiO2: '39.55'
+    MgO: '10.25'
+    Al2O3: '7.29'
+    TiO1.5: '1.30'
+    TiO2: '4.03'
+  note: Table III row 4; slag composition cells occur on line 523.
+  locator: &id019
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '4'
+    column: slag composition (Wt Pct)
+    line_range: 523-523
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_04_gamma_tio1_5].point_conditions.temperature_K.state.value
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id017
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_04_gamma_tio2].values.gamma
+  value: '0.21'
+  note: Table III row 4; the cell is at validator text line 523.
+  locator: &id018
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '4'
+    column: γ TiO2
+    line_range: 523-523
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_04_gamma_tio2].values.formula
+  value: TiO2
+  note: Table III activity-coefficient header identifies the reported oxide.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: header
+    column: TiO2
+    line_range: 519-519
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_04_gamma_tio2].values.T_K
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id017
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_04_gamma_tio2].point_conditions.composition.state.value.components
+  value:
+    CaO: '39.53'
+    SiO2: '39.55'
+    MgO: '10.25'
+    Al2O3: '7.29'
+    TiO1.5: '1.30'
+    TiO2: '4.03'
+  note: Table III row 4; slag composition cells occur on line 523.
+  locator: *id019
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_04_gamma_tio2].point_conditions.temperature_K.state.value
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id017
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_05_gamma_tio1_5].values.gamma
+  value: '3.42'
+  note: Table III row 5; the cell is at validator text line 524.
+  locator: &id021
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '5'
+    column: γ TiO1.5
+    line_range: 524-524
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_05_gamma_tio1_5].values.formula
+  value: TiO1.5
+  note: Table III activity-coefficient header identifies the reported oxide.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: header
+    column: TiO1.5
+    line_range: 519-519
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_05_gamma_tio1_5].values.T_K
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: &id022
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_05_gamma_tio1_5].point_conditions.composition.state.value.components
+  value:
+    CaO: '39.09'
+    SiO2: '39.29'
+    MgO: '10.04'
+    Al2O3: '7.16'
+    TiO1.5: '1.89'
+    TiO2: '4.29'
+  note: Table III row 5; slag composition cells occur on line 524.
+  locator: &id024
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '5'
+    column: slag composition (Wt Pct)
+    line_range: 524-524
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_05_gamma_tio1_5].point_conditions.temperature_K.state.value
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id022
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_05_gamma_tio2].values.gamma
+  value: '0.21'
+  note: Table III row 5; the cell is at validator text line 524.
+  locator: &id023
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: '5'
+    column: γ TiO2
+    line_range: 524-524
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_05_gamma_tio2].values.formula
+  value: TiO2
+  note: Table III activity-coefficient header identifies the reported oxide.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 10
+    pdf_page_index: 9
+    published_page: 37
+    table: III
+    row: header
+    column: TiO2
+    line_range: 519-519
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_05_gamma_tio2].values.T_K
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id022
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_05_gamma_tio2].point_conditions.composition.state.value.components
+  value:
+    CaO: '39.09'
+    SiO2: '39.29'
+    MgO: '10.04'
+    Al2O3: '7.16'
+    TiO1.5: '1.89'
+    TiO2: '4.29'
+  note: Table III row 5; slag composition cells occur on line 524.
+  locator: *id024
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_05_gamma_tio2].point_conditions.temperature_K.state.value
+  value: '1773'
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator: *id022
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_01_gamma_tio1_5].point_conditions.temperature_K.as_printed
+  value: 1773 K
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_02_gamma_tio1_5].point_conditions.temperature_K.as_printed
+  value: 1773 K
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_03_gamma_tio1_5].point_conditions.temperature_K.as_printed
+  value: 1773 K
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_04_gamma_tio1_5].point_conditions.temperature_K.as_printed
+  value: 1773 K
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO1_5.observations[morizane1999_table_iii_row_05_gamma_tio1_5].point_conditions.temperature_K.as_printed
+  value: 1773 K
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_01_gamma_tio2].point_conditions.temperature_K.as_printed
+  value: 1773 K
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_02_gamma_tio2].point_conditions.temperature_K.as_printed
+  value: 1773 K
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_03_gamma_tio2].point_conditions.temperature_K.as_printed
+  value: 1773 K
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_04_gamma_tio2].point_conditions.temperature_K.as_printed
+  value: 1773 K
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+- path: species.TiO2.observations[morizane1999_table_iii_row_05_gamma_tio2].point_conditions.temperature_K.as_printed
+  value: 1773 K
+  note: The abstract reports 1773 K; the rendered page-1 crop was checked.
+  locator:
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+    source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+    page: 1
+    pdf_page_index: 0
+    published_page: 29
+    row: abstract
+    column: temperature
+    line_range: 5-5
+    section: Abstract
+  reviewed_by: w1210tiext
+  reviewed_on: '2026-12-10'
+
+species:
+  TiO1_5:
+    observations:
+    - observation_id: morizane1999_table_iii_row_01_gamma_tio1_5
+      type: activity_coefficient
+      locator: *id001
+      phase: l
+      units: dimensionless activity coefficient
+      standard_state:
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: TiO1.5
+              phase:
+                tag: value
+                value: cr
+              polymorph:
+                tag: unknown
+                reason: not_stated
+              charge:
+                tag: unknown
+                reason: source does not state formal charge
+            component_basis: TiO1.5
+        locator: &id026
+          page: 1
+          pdf_page_index: 0
+          published_page: 29
+          line_range: 13-15
+          section: Abstract
+          note: The abstract states the TiO1.5 and TiO2 activity coefficients are relative to pure solid
+            standard states.
+        as_printed: Activity coefficients relative to pure solid standard states.
+        inferred: false
+      point_conditions:
+        temperature_K:
+          state:
+            tag: value
+            value: '1773'
+          locator: *id002
+          units: K
+          as_printed: 1773 K
+        composition:
+          state:
+            tag: value
+            value:
+              basis: mass_percent_as_published
+              amount_basis: mass_percent
+              components:
+                CaO: '40.99'
+                SiO2: '41.45'
+                MgO: '10.67'
+                Al2O3: '7.59'
+                TiO1.5: '0.26'
+                TiO2: '0.64'
+          locator: *id004
+      titanium_oxide_basis:
+        state:
+          tag: value
+          value: The slag table reports TiO1.5 and TiO2 as separate oxide components.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '1'
+          column: TiO1.5 and TiO2 composition columns
+          line_range: 507-510
+      titanium_valence_treatment:
+        state:
+          tag: value
+          value: Ti4+ was determined as total Ti minus Ti3+. The paper notes Ti2+ may occur at low oxygen
+            potential and may be included in the reported Ti3+.
+        locator:
+          page: 3
+          pdf_page_index: 2
+          published_page: 31
+          line_range: 134-143
+          section: Analytical Techniques
+      oxygen_potential_basis:
+        state:
+          tag: value
+          value: Carbon-saturated iron under a carbon monoxide atmosphere (C/CO); the CO partial pressure
+            is not numerically stated in the cited experiment description.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          published_page: 30
+          line_range: 111-121
+          section: B. Procedure
+      metal_phase_as_published:
+        state:
+          tag: value
+          value: Carbon-saturated iron; Table III reports the coexisting metal composition.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '1'
+          column: Metal Composition, Wt Pct
+          line_range: 507-511
+      metal_composition_as_published:
+        state:
+          tag: value
+          value:
+            basis: metal_mass_percent_as_published
+            amount_basis: mass_percent
+            components:
+              C: '5.12'
+              Ti: '0.14'
+              Si: '1.42'
+        locator:
+          source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+          source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '1'
+          column: metal composition (Wt Pct)
+          line_range: 520-520
+      values:
+        quantity: activity_coefficient
+        formula: TiO1.5
+        gamma: '4.03'
+        T_K: '1773'
+        method_class: measured_reduced
+        evidence_class: measured_reduced
+    - observation_id: morizane1999_table_iii_row_02_gamma_tio1_5
+      type: activity_coefficient
+      locator: *id006
+      phase: l
+      units: dimensionless activity coefficient
+      standard_state:
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: TiO1.5
+              phase:
+                tag: value
+                value: cr
+              polymorph:
+                tag: unknown
+                reason: not_stated
+              charge:
+                tag: unknown
+                reason: source does not state formal charge
+            component_basis: TiO1.5
+        locator: &id027
+          page: 1
+          pdf_page_index: 0
+          published_page: 29
+          line_range: 13-15
+          section: Abstract
+          note: The abstract states the TiO1.5 and TiO2 activity coefficients are relative to pure solid
+            standard states.
+        as_printed: Activity coefficients relative to pure solid standard states.
+        inferred: false
+      point_conditions:
+        temperature_K:
+          state:
+            tag: value
+            value: '1773'
+          locator: *id007
+          units: K
+          as_printed: 1773 K
+        composition:
+          state:
+            tag: value
+            value:
+              basis: mass_percent_as_published
+              amount_basis: mass_percent
+              components:
+                CaO: '40.22'
+                SiO2: '41.12'
+                MgO: '10.42'
+                Al2O3: '7.49'
+                TiO1.5: '0.55'
+                TiO2: '1.52'
+          locator: *id009
+      titanium_oxide_basis:
+        state:
+          tag: value
+          value: The slag table reports TiO1.5 and TiO2 as separate oxide components.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '2'
+          column: TiO1.5 and TiO2 composition columns
+          line_range: 507-510
+      titanium_valence_treatment:
+        state:
+          tag: value
+          value: Ti4+ was determined as total Ti minus Ti3+. The paper notes Ti2+ may occur at low oxygen
+            potential and may be included in the reported Ti3+.
+        locator:
+          page: 3
+          pdf_page_index: 2
+          published_page: 31
+          line_range: 134-143
+          section: Analytical Techniques
+      oxygen_potential_basis:
+        state:
+          tag: value
+          value: Carbon-saturated iron under a carbon monoxide atmosphere (C/CO); the CO partial pressure
+            is not numerically stated in the cited experiment description.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          published_page: 30
+          line_range: 111-121
+          section: B. Procedure
+      metal_phase_as_published:
+        state:
+          tag: value
+          value: Carbon-saturated iron; Table III reports the coexisting metal composition.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '2'
+          column: Metal Composition, Wt Pct
+          line_range: 507-511
+      metal_composition_as_published:
+        state:
+          tag: value
+          value:
+            basis: metal_mass_percent_as_published
+            amount_basis: mass_percent
+            components:
+              C: '4.87'
+              Ti: '0.37'
+              Si: '1.21'
+        locator:
+          source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+          source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '2'
+          column: metal composition (Wt Pct)
+          line_range: 521-521
+      values:
+        quantity: activity_coefficient
+        formula: TiO1.5
+        gamma: '4.85'
+        T_K: '1773'
+        method_class: measured_reduced
+        evidence_class: measured_reduced
+    - observation_id: morizane1999_table_iii_row_03_gamma_tio1_5
+      type: activity_coefficient
+      locator: *id011
+      phase: l
+      units: dimensionless activity coefficient
+      standard_state:
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: TiO1.5
+              phase:
+                tag: value
+                value: cr
+              polymorph:
+                tag: unknown
+                reason: not_stated
+              charge:
+                tag: unknown
+                reason: source does not state formal charge
+            component_basis: TiO1.5
+        locator: &id028
+          page: 1
+          pdf_page_index: 0
+          published_page: 29
+          line_range: 13-15
+          section: Abstract
+          note: The abstract states the TiO1.5 and TiO2 activity coefficients are relative to pure solid
+            standard states.
+        as_printed: Activity coefficients relative to pure solid standard states.
+        inferred: false
+      point_conditions:
+        temperature_K:
+          state:
+            tag: value
+            value: '1773'
+          locator: *id012
+          units: K
+          as_printed: 1773 K
+        composition:
+          state:
+            tag: value
+            value:
+              basis: mass_percent_as_published
+              amount_basis: mass_percent
+              components:
+                CaO: '40.26'
+                SiO2: '39.77'
+                MgO: '10.35'
+                Al2O3: '7.41'
+                TiO1.5: '0.90'
+                TiO2: '2.58'
+          locator: *id014
+      titanium_oxide_basis:
+        state:
+          tag: value
+          value: The slag table reports TiO1.5 and TiO2 as separate oxide components.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '3'
+          column: TiO1.5 and TiO2 composition columns
+          line_range: 507-510
+      titanium_valence_treatment:
+        state:
+          tag: value
+          value: Ti4+ was determined as total Ti minus Ti3+. The paper notes Ti2+ may occur at low oxygen
+            potential and may be included in the reported Ti3+.
+        locator:
+          page: 3
+          pdf_page_index: 2
+          published_page: 31
+          line_range: 134-143
+          section: Analytical Techniques
+      oxygen_potential_basis:
+        state:
+          tag: value
+          value: Carbon-saturated iron under a carbon monoxide atmosphere (C/CO); the CO partial pressure
+            is not numerically stated in the cited experiment description.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          published_page: 30
+          line_range: 111-121
+          section: B. Procedure
+      metal_phase_as_published:
+        state:
+          tag: value
+          value: Carbon-saturated iron; Table III reports the coexisting metal composition.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '3'
+          column: Metal Composition, Wt Pct
+          line_range: 507-511
+      metal_composition_as_published:
+        state:
+          tag: value
+          value:
+            basis: metal_mass_percent_as_published
+            amount_basis: mass_percent
+            components:
+              C: '4.84'
+              Ti: '0.73'
+              Si: '1.64'
+        locator:
+          source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+          source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '3'
+          column: metal composition (Wt Pct)
+          line_range: 522-522
+      values:
+        quantity: activity_coefficient
+        formula: TiO1.5
+        gamma: '5.90'
+        T_K: '1773'
+        method_class: measured_reduced
+        evidence_class: measured_reduced
+    - observation_id: morizane1999_table_iii_row_04_gamma_tio1_5
+      type: activity_coefficient
+      locator: *id016
+      phase: l
+      units: dimensionless activity coefficient
+      standard_state:
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: TiO1.5
+              phase:
+                tag: value
+                value: cr
+              polymorph:
+                tag: unknown
+                reason: not_stated
+              charge:
+                tag: unknown
+                reason: source does not state formal charge
+            component_basis: TiO1.5
+        locator: &id029
+          page: 1
+          pdf_page_index: 0
+          published_page: 29
+          line_range: 13-15
+          section: Abstract
+          note: The abstract states the TiO1.5 and TiO2 activity coefficients are relative to pure solid
+            standard states.
+        as_printed: Activity coefficients relative to pure solid standard states.
+        inferred: false
+      point_conditions:
+        temperature_K:
+          state:
+            tag: value
+            value: '1773'
+          locator: *id017
+          units: K
+          as_printed: 1773 K
+        composition:
+          state:
+            tag: value
+            value:
+              basis: mass_percent_as_published
+              amount_basis: mass_percent
+              components:
+                CaO: '39.53'
+                SiO2: '39.55'
+                MgO: '10.25'
+                Al2O3: '7.29'
+                TiO1.5: '1.30'
+                TiO2: '4.03'
+          locator: *id019
+      titanium_oxide_basis:
+        state:
+          tag: value
+          value: The slag table reports TiO1.5 and TiO2 as separate oxide components.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '4'
+          column: TiO1.5 and TiO2 composition columns
+          line_range: 507-510
+      titanium_valence_treatment:
+        state:
+          tag: value
+          value: Ti4+ was determined as total Ti minus Ti3+. The paper notes Ti2+ may occur at low oxygen
+            potential and may be included in the reported Ti3+.
+        locator:
+          page: 3
+          pdf_page_index: 2
+          published_page: 31
+          line_range: 134-143
+          section: Analytical Techniques
+      oxygen_potential_basis:
+        state:
+          tag: value
+          value: Carbon-saturated iron under a carbon monoxide atmosphere (C/CO); the CO partial pressure
+            is not numerically stated in the cited experiment description.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          published_page: 30
+          line_range: 111-121
+          section: B. Procedure
+      metal_phase_as_published:
+        state:
+          tag: value
+          value: Carbon-saturated iron; Table III reports the coexisting metal composition.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '4'
+          column: Metal Composition, Wt Pct
+          line_range: 507-511
+      metal_composition_as_published:
+        state:
+          tag: value
+          value:
+            basis: metal_mass_percent_as_published
+            amount_basis: mass_percent
+            components:
+              C: '4.91'
+              Ti: '0.84'
+              Si: '1.28'
+        locator:
+          source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+          source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '4'
+          column: metal composition (Wt Pct)
+          line_range: 523-523
+      values:
+        quantity: activity_coefficient
+        formula: TiO1.5
+        gamma: '4.70'
+        T_K: '1773'
+        method_class: measured_reduced
+        evidence_class: measured_reduced
+    - observation_id: morizane1999_table_iii_row_05_gamma_tio1_5
+      type: activity_coefficient
+      locator: *id021
+      phase: l
+      units: dimensionless activity coefficient
+      standard_state:
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: TiO1.5
+              phase:
+                tag: value
+                value: cr
+              polymorph:
+                tag: unknown
+                reason: not_stated
+              charge:
+                tag: unknown
+                reason: source does not state formal charge
+            component_basis: TiO1.5
+        locator: &id030
+          page: 1
+          pdf_page_index: 0
+          published_page: 29
+          line_range: 13-15
+          section: Abstract
+          note: The abstract states the TiO1.5 and TiO2 activity coefficients are relative to pure solid
+            standard states.
+        as_printed: Activity coefficients relative to pure solid standard states.
+        inferred: false
+      point_conditions:
+        temperature_K:
+          state:
+            tag: value
+            value: '1773'
+          locator: *id022
+          units: K
+          as_printed: 1773 K
+        composition:
+          state:
+            tag: value
+            value:
+              basis: mass_percent_as_published
+              amount_basis: mass_percent
+              components:
+                CaO: '39.09'
+                SiO2: '39.29'
+                MgO: '10.04'
+                Al2O3: '7.16'
+                TiO1.5: '1.89'
+                TiO2: '4.29'
+          locator: *id024
+      titanium_oxide_basis:
+        state:
+          tag: value
+          value: The slag table reports TiO1.5 and TiO2 as separate oxide components.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '5'
+          column: TiO1.5 and TiO2 composition columns
+          line_range: 507-510
+      titanium_valence_treatment:
+        state:
+          tag: value
+          value: Ti4+ was determined as total Ti minus Ti3+. The paper notes Ti2+ may occur at low oxygen
+            potential and may be included in the reported Ti3+.
+        locator:
+          page: 3
+          pdf_page_index: 2
+          published_page: 31
+          line_range: 134-143
+          section: Analytical Techniques
+      oxygen_potential_basis:
+        state:
+          tag: value
+          value: Carbon-saturated iron under a carbon monoxide atmosphere (C/CO); the CO partial pressure
+            is not numerically stated in the cited experiment description.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          published_page: 30
+          line_range: 111-121
+          section: B. Procedure
+      metal_phase_as_published:
+        state:
+          tag: value
+          value: Carbon-saturated iron; Table III reports the coexisting metal composition.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '5'
+          column: Metal Composition, Wt Pct
+          line_range: 507-511
+      metal_composition_as_published:
+        state:
+          tag: value
+          value:
+            basis: metal_mass_percent_as_published
+            amount_basis: mass_percent
+            components:
+              C: '4.78'
+              Ti: '0.89'
+              Si: '1.38'
+        locator:
+          source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+          source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '5'
+          column: metal composition (Wt Pct)
+          line_range: 524-524
+      values:
+        quantity: activity_coefficient
+        formula: TiO1.5
+        gamma: '3.42'
+        T_K: '1773'
+        method_class: measured_reduced
+        evidence_class: measured_reduced
+  TiO2:
+    observations:
+    - observation_id: morizane1999_table_iii_row_01_gamma_tio2
+      type: activity_coefficient
+      locator: *id003
+      phase: l
+      units: dimensionless activity coefficient
+      standard_state:
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: TiO2
+              phase:
+                tag: value
+                value: cr
+              polymorph:
+                tag: unknown
+                reason: not_stated
+              charge:
+                tag: unknown
+                reason: source does not state formal charge
+            component_basis: TiO2
+        locator: *id026
+        as_printed: Activity coefficients relative to pure solid standard states.
+        inferred: false
+      point_conditions:
+        temperature_K:
+          state:
+            tag: value
+            value: '1773'
+          locator: *id002
+          units: K
+          as_printed: 1773 K
+        composition:
+          state:
+            tag: value
+            value:
+              basis: mass_percent_as_published
+              amount_basis: mass_percent
+              components:
+                CaO: '40.99'
+                SiO2: '41.45'
+                MgO: '10.67'
+                Al2O3: '7.59'
+                TiO1.5: '0.26'
+                TiO2: '0.64'
+          locator: *id004
+      titanium_oxide_basis:
+        state:
+          tag: value
+          value: The slag table reports TiO1.5 and TiO2 as separate oxide components.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '1'
+          column: TiO1.5 and TiO2 composition columns
+          line_range: 507-510
+      titanium_valence_treatment:
+        state:
+          tag: value
+          value: Ti4+ was determined as total Ti minus Ti3+. The paper notes Ti2+ may occur at low oxygen
+            potential and may be included in the reported Ti3+.
+        locator:
+          page: 3
+          pdf_page_index: 2
+          published_page: 31
+          line_range: 134-143
+          section: Analytical Techniques
+      oxygen_potential_basis:
+        state:
+          tag: value
+          value: Carbon-saturated iron under a carbon monoxide atmosphere (C/CO); the CO partial pressure
+            is not numerically stated in the cited experiment description.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          published_page: 30
+          line_range: 111-121
+          section: B. Procedure
+      metal_phase_as_published:
+        state:
+          tag: value
+          value: Carbon-saturated iron; Table III reports the coexisting metal composition.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '1'
+          column: Metal Composition, Wt Pct
+          line_range: 507-511
+      metal_composition_as_published:
+        state:
+          tag: value
+          value:
+            basis: metal_mass_percent_as_published
+            amount_basis: mass_percent
+            components:
+              C: '5.12'
+              Ti: '0.14'
+              Si: '1.42'
+        locator:
+          source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+          source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '1'
+          column: metal composition (Wt Pct)
+          line_range: 520-520
+      values:
+        quantity: activity_coefficient
+        formula: TiO2
+        gamma: '0.23'
+        T_K: '1773'
+        method_class: measured_reduced
+        evidence_class: measured_reduced
+    - observation_id: morizane1999_table_iii_row_02_gamma_tio2
+      type: activity_coefficient
+      locator: *id008
+      phase: l
+      units: dimensionless activity coefficient
+      standard_state:
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: TiO2
+              phase:
+                tag: value
+                value: cr
+              polymorph:
+                tag: unknown
+                reason: not_stated
+              charge:
+                tag: unknown
+                reason: source does not state formal charge
+            component_basis: TiO2
+        locator: *id027
+        as_printed: Activity coefficients relative to pure solid standard states.
+        inferred: false
+      point_conditions:
+        temperature_K:
+          state:
+            tag: value
+            value: '1773'
+          locator: *id007
+          units: K
+          as_printed: 1773 K
+        composition:
+          state:
+            tag: value
+            value:
+              basis: mass_percent_as_published
+              amount_basis: mass_percent
+              components:
+                CaO: '40.22'
+                SiO2: '41.12'
+                MgO: '10.42'
+                Al2O3: '7.49'
+                TiO1.5: '0.55'
+                TiO2: '1.52'
+          locator: *id009
+      titanium_oxide_basis:
+        state:
+          tag: value
+          value: The slag table reports TiO1.5 and TiO2 as separate oxide components.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '2'
+          column: TiO1.5 and TiO2 composition columns
+          line_range: 507-510
+      titanium_valence_treatment:
+        state:
+          tag: value
+          value: Ti4+ was determined as total Ti minus Ti3+. The paper notes Ti2+ may occur at low oxygen
+            potential and may be included in the reported Ti3+.
+        locator:
+          page: 3
+          pdf_page_index: 2
+          published_page: 31
+          line_range: 134-143
+          section: Analytical Techniques
+      oxygen_potential_basis:
+        state:
+          tag: value
+          value: Carbon-saturated iron under a carbon monoxide atmosphere (C/CO); the CO partial pressure
+            is not numerically stated in the cited experiment description.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          published_page: 30
+          line_range: 111-121
+          section: B. Procedure
+      metal_phase_as_published:
+        state:
+          tag: value
+          value: Carbon-saturated iron; Table III reports the coexisting metal composition.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '2'
+          column: Metal Composition, Wt Pct
+          line_range: 507-511
+      metal_composition_as_published:
+        state:
+          tag: value
+          value:
+            basis: metal_mass_percent_as_published
+            amount_basis: mass_percent
+            components:
+              C: '4.87'
+              Ti: '0.37'
+              Si: '1.21'
+        locator:
+          source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+          source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '2'
+          column: metal composition (Wt Pct)
+          line_range: 521-521
+      values:
+        quantity: activity_coefficient
+        formula: TiO2
+        gamma: '0.25'
+        T_K: '1773'
+        method_class: measured_reduced
+        evidence_class: measured_reduced
+    - observation_id: morizane1999_table_iii_row_03_gamma_tio2
+      type: activity_coefficient
+      locator: *id013
+      phase: l
+      units: dimensionless activity coefficient
+      standard_state:
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: TiO2
+              phase:
+                tag: value
+                value: cr
+              polymorph:
+                tag: unknown
+                reason: not_stated
+              charge:
+                tag: unknown
+                reason: source does not state formal charge
+            component_basis: TiO2
+        locator: *id028
+        as_printed: Activity coefficients relative to pure solid standard states.
+        inferred: false
+      point_conditions:
+        temperature_K:
+          state:
+            tag: value
+            value: '1773'
+          locator: *id012
+          units: K
+          as_printed: 1773 K
+        composition:
+          state:
+            tag: value
+            value:
+              basis: mass_percent_as_published
+              amount_basis: mass_percent
+              components:
+                CaO: '40.26'
+                SiO2: '39.77'
+                MgO: '10.35'
+                Al2O3: '7.41'
+                TiO1.5: '0.90'
+                TiO2: '2.58'
+          locator: *id014
+      titanium_oxide_basis:
+        state:
+          tag: value
+          value: The slag table reports TiO1.5 and TiO2 as separate oxide components.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '3'
+          column: TiO1.5 and TiO2 composition columns
+          line_range: 507-510
+      titanium_valence_treatment:
+        state:
+          tag: value
+          value: Ti4+ was determined as total Ti minus Ti3+. The paper notes Ti2+ may occur at low oxygen
+            potential and may be included in the reported Ti3+.
+        locator:
+          page: 3
+          pdf_page_index: 2
+          published_page: 31
+          line_range: 134-143
+          section: Analytical Techniques
+      oxygen_potential_basis:
+        state:
+          tag: value
+          value: Carbon-saturated iron under a carbon monoxide atmosphere (C/CO); the CO partial pressure
+            is not numerically stated in the cited experiment description.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          published_page: 30
+          line_range: 111-121
+          section: B. Procedure
+      metal_phase_as_published:
+        state:
+          tag: value
+          value: Carbon-saturated iron; Table III reports the coexisting metal composition.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '3'
+          column: Metal Composition, Wt Pct
+          line_range: 507-511
+      metal_composition_as_published:
+        state:
+          tag: value
+          value:
+            basis: metal_mass_percent_as_published
+            amount_basis: mass_percent
+            components:
+              C: '4.84'
+              Ti: '0.73'
+              Si: '1.64'
+        locator:
+          source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+          source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '3'
+          column: metal composition (Wt Pct)
+          line_range: 522-522
+      values:
+        quantity: activity_coefficient
+        formula: TiO2
+        gamma: '0.29'
+        T_K: '1773'
+        method_class: measured_reduced
+        evidence_class: measured_reduced
+    - observation_id: morizane1999_table_iii_row_04_gamma_tio2
+      type: activity_coefficient
+      locator: *id018
+      phase: l
+      units: dimensionless activity coefficient
+      standard_state:
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: TiO2
+              phase:
+                tag: value
+                value: cr
+              polymorph:
+                tag: unknown
+                reason: not_stated
+              charge:
+                tag: unknown
+                reason: source does not state formal charge
+            component_basis: TiO2
+        locator: *id029
+        as_printed: Activity coefficients relative to pure solid standard states.
+        inferred: false
+      point_conditions:
+        temperature_K:
+          state:
+            tag: value
+            value: '1773'
+          locator: *id017
+          units: K
+          as_printed: 1773 K
+        composition:
+          state:
+            tag: value
+            value:
+              basis: mass_percent_as_published
+              amount_basis: mass_percent
+              components:
+                CaO: '39.53'
+                SiO2: '39.55'
+                MgO: '10.25'
+                Al2O3: '7.29'
+                TiO1.5: '1.30'
+                TiO2: '4.03'
+          locator: *id019
+      titanium_oxide_basis:
+        state:
+          tag: value
+          value: The slag table reports TiO1.5 and TiO2 as separate oxide components.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '4'
+          column: TiO1.5 and TiO2 composition columns
+          line_range: 507-510
+      titanium_valence_treatment:
+        state:
+          tag: value
+          value: Ti4+ was determined as total Ti minus Ti3+. The paper notes Ti2+ may occur at low oxygen
+            potential and may be included in the reported Ti3+.
+        locator:
+          page: 3
+          pdf_page_index: 2
+          published_page: 31
+          line_range: 134-143
+          section: Analytical Techniques
+      oxygen_potential_basis:
+        state:
+          tag: value
+          value: Carbon-saturated iron under a carbon monoxide atmosphere (C/CO); the CO partial pressure
+            is not numerically stated in the cited experiment description.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          published_page: 30
+          line_range: 111-121
+          section: B. Procedure
+      metal_phase_as_published:
+        state:
+          tag: value
+          value: Carbon-saturated iron; Table III reports the coexisting metal composition.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '4'
+          column: Metal Composition, Wt Pct
+          line_range: 507-511
+      metal_composition_as_published:
+        state:
+          tag: value
+          value:
+            basis: metal_mass_percent_as_published
+            amount_basis: mass_percent
+            components:
+              C: '4.91'
+              Ti: '0.84'
+              Si: '1.28'
+        locator:
+          source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+          source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '4'
+          column: metal composition (Wt Pct)
+          line_range: 523-523
+      values:
+        quantity: activity_coefficient
+        formula: TiO2
+        gamma: '0.21'
+        T_K: '1773'
+        method_class: measured_reduced
+        evidence_class: measured_reduced
+    - observation_id: morizane1999_table_iii_row_05_gamma_tio2
+      type: activity_coefficient
+      locator: *id023
+      phase: l
+      units: dimensionless activity coefficient
+      standard_state:
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: TiO2
+              phase:
+                tag: value
+                value: cr
+              polymorph:
+                tag: unknown
+                reason: not_stated
+              charge:
+                tag: unknown
+                reason: source does not state formal charge
+            component_basis: TiO2
+        locator: *id030
+        as_printed: Activity coefficients relative to pure solid standard states.
+        inferred: false
+      point_conditions:
+        temperature_K:
+          state:
+            tag: value
+            value: '1773'
+          locator: *id022
+          units: K
+          as_printed: 1773 K
+        composition:
+          state:
+            tag: value
+            value:
+              basis: mass_percent_as_published
+              amount_basis: mass_percent
+              components:
+                CaO: '39.09'
+                SiO2: '39.29'
+                MgO: '10.04'
+                Al2O3: '7.16'
+                TiO1.5: '1.89'
+                TiO2: '4.29'
+          locator: *id024
+      titanium_oxide_basis:
+        state:
+          tag: value
+          value: The slag table reports TiO1.5 and TiO2 as separate oxide components.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '5'
+          column: TiO1.5 and TiO2 composition columns
+          line_range: 507-510
+      titanium_valence_treatment:
+        state:
+          tag: value
+          value: Ti4+ was determined as total Ti minus Ti3+. The paper notes Ti2+ may occur at low oxygen
+            potential and may be included in the reported Ti3+.
+        locator:
+          page: 3
+          pdf_page_index: 2
+          published_page: 31
+          line_range: 134-143
+          section: Analytical Techniques
+      oxygen_potential_basis:
+        state:
+          tag: value
+          value: Carbon-saturated iron under a carbon monoxide atmosphere (C/CO); the CO partial pressure
+            is not numerically stated in the cited experiment description.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          published_page: 30
+          line_range: 111-121
+          section: B. Procedure
+      metal_phase_as_published:
+        state:
+          tag: value
+          value: Carbon-saturated iron; Table III reports the coexisting metal composition.
+        locator:
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '5'
+          column: Metal Composition, Wt Pct
+          line_range: 507-511
+      metal_composition_as_published:
+        state:
+          tag: value
+          value:
+            basis: metal_mass_percent_as_published
+            amount_basis: mass_percent
+            components:
+              C: '4.78'
+              Ti: '0.89'
+              Si: '1.38'
+        locator:
+          source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
+          source_sha256: f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be
+          page: 10
+          pdf_page_index: 9
+          published_page: 37
+          table: III
+          row: '5'
+          column: metal composition (Wt Pct)
+          line_range: 524-524
+      values:
+        quantity: activity_coefficient
+        formula: TiO2
+        gamma: '0.21'
+        T_K: '1773'
+        method_class: measured_reduced
+        evidence_class: measured_reduced

@@ -33,7 +33,10 @@ import yaml
 
 from simulator.state_types import StateTag
 from simulator.yaml_cache import load_cached_safe_yaml
-from tests.helpers.corpus_paths import regolith_corpus_root
+from tests.helpers.corpus_paths import (
+    regolith_corpus_root,
+    require_fidelity_corpus_root,
+)
 from tests.literature_extract_test_helpers import iter_locators
 from tests.helpers.regression import assert_regression_raises_assertion_without_skip
 
@@ -5981,8 +5984,10 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   +    4 Richter starting-material table cells (t-2067)
 #   = 13323.
 #   + 1922 (2026-12-10, w1209b289): Saini 2023 printed-pages locators moved to the corpus, digest-pinned; source-blind only when the corpus is unmounted.
-#   = 15245.
-_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 15245
+#   = 15245 on the accepted b289 tree. The merged-tree validator key-set probe
+#   measured 15859 total: 614 additions (228 Jung, 60 Morizane, 326 Park),
+#   no removed baseline keys, and no source ids outside those three.
+_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 15859
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6064,16 +6069,6 @@ def _assert_mounted_reservoir_pins_match_source(documents, corpus_root):
         source_bytes = (corpus_root / source_path).read_bytes()
         assert hashlib.sha256(source_bytes).hexdigest() == locator["source_sha256"]
         assert expected_quote in source_bytes.decode("utf-8"), source_id
-
-
-def _require_fidelity_corpus_root(root: str | None, mount_dependent_pins: int) -> Path:
-    corpus_root = Path(root).expanduser() if root else None
-    if corpus_root is None or not corpus_root.is_dir():
-        pytest.skip(
-            "REGOLITH_CORPUS_ROOT is not an existing directory; "
-            f"{mount_dependent_pins} mount-dependent pins could not be verified"
-        )
-    return corpus_root
 
 
 def _format_unverified_prefixes(tally: vle.CorpusMountTally) -> str:
@@ -6203,7 +6198,9 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     #   + 500 Lester Table 2-1 = 13319
     #   + 4 Richter starting-material cells = 13323.
     #   + 1922 (2026-12-10, w1209b289): Saini 2023 printed-pages locators moved to the corpus, digest-pinned; source-blind only when the corpus is unmounted.
-    #   = 15245.
+    #   = 15245 on the accepted b289 tree. The merged-tree validator key-set probe
+    #   measured 15859 total: 614 additions (228 Jung, 60 Morizane, 326 Park),
+    #   no removed baseline keys, and no source ids outside those three.
     assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_COUNT
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)
@@ -6229,8 +6226,8 @@ def test_fidelity_corpus_pins_open(monkeypatch, record_property):
         _totals, _extract_counts, mount_dependent_pins, _details = (
             _fidelity_warning_totals(list(_fidelity_extract_documents()))
         )
-        _require_fidelity_corpus_root(root or None, mount_dependent_pins)
-    _require_fidelity_corpus_root(root, 0)
+        require_fidelity_corpus_root(root or None, mount_dependent_pins)
+    require_fidelity_corpus_root(root, 0)
     tally = _assert_corpus_pins_open(list(_fidelity_extract_documents()))
     record_property("verified_corpus_opens", tally.verified_opens)
     record_property("unverified_corpus_prefixes", _format_unverified_prefixes(tally))
@@ -7145,7 +7142,7 @@ def test_fidelity_corpus_pin_ratchets_only_when_mounted(tmp_path, monkeypatch):
     assert totals["source_blind_pin"] - mount_dependent_pins == 0
     assert mount_dependent_pins == 1
     with pytest.raises(pytest.skip.Exception, match="1 mount-dependent pins"):
-        _require_fidelity_corpus_root(None, mount_dependent_pins)
+        require_fidelity_corpus_root(None, mount_dependent_pins)
 
     monkeypatch.setenv("REGOLITH_CORPUS_ROOT", str(corpus_root))
     _assert_corpus_pins_open(documents)
