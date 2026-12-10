@@ -145,13 +145,6 @@ def git_tracked_set(root: Path) -> tuple[str, set[str] | None]:
                                 capture_output=True, text=True, check=False)
         if inside.returncode != 0 or inside.stdout.strip() != "true":
             return "unknown", None
-        top_level = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
-                                   capture_output=True, text=True, check=False)
-        if (
-            top_level.returncode != 0
-            or Path(top_level.stdout.strip()).resolve() != root.resolve()
-        ):
-            return "unknown", None
         listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=False)
     except OSError:
         return "unknown", None
