@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import math
@@ -50,7 +51,7 @@ ACTIVITY_INVENTORY_BASE_MOL = {
     "FeO": 0.6,
     "Fe2O3": 0.1,
     "TiO2": 0.1,
-    "P2O5": 0.05,
+    "P2O5": 1.0,
 }
 
 
@@ -86,7 +87,176 @@ def _diagnostic_for(result: Any) -> dict[str, Any]:
     return merged
 
 
-def _snapshot(result: Any) -> dict[str, Any]:
+_NOTICE_DETAIL_KEYS = frozenset(
+    {"code", "kind", "type", "status", "authority", "authority_level"}
+)
+_HIGH_T_SEAM_KEYS = (
+    "below_cap_activity",
+    "below_cap_activity_basis",
+    "openimcc_activity",
+    "selected_activity",
+    "selected_activity_basis",
+    "authority_exclusion",
+)
+
+
+def _canonical_json(value: Any) -> str:
+    return json.dumps(
+        _normalize(value),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+
+
+def _provenance_sha256_by_species(value: Any) -> dict[str, str]:
+    if not isinstance(value, Mapping):
+        return {}
+    return {
+        str(species): hashlib.sha256(_canonical_json(details).encode("utf-8")).hexdigest()
+        for species, details in sorted(value.items(), key=lambda item: str(item[0]))
+    }
+
+
+def _authority_level_by_species(value: Any) -> dict[str, str]:
+    if not isinstance(value, Mapping):
+        return {}
+    levels: dict[str, str] = {}
+    for species, details in sorted(value.items(), key=lambda item: str(item[0])):
+        level = None
+        if isinstance(details, Mapping):
+            level = details.get("authority_level")
+            if level is None:
+                level = details.get("vapor_pressure_authority_level")
+        levels[str(species)] = (
+            str(level) if level is not None else "typed:authority_level_not_reported"
+        )
+    return levels
+
+
+def _compact_notice_flags(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        if _NOTICE_DETAIL_KEYS.intersection(value):
+            compact = {
+                key: _normalize(value[key])
+                for key in sorted(_NOTICE_DETAIL_KEYS.intersection(value))
+            }
+            reason = value.get("reason")
+            if (
+                "code" not in compact
+                and isinstance(reason, str)
+                and len(reason) <= 96
+                and " " not in reason
+            ):
+                compact["code"] = reason
+            return compact
+        return {
+            str(key): _compact_notice_flags(item)
+            for key, item in sorted(value.items(), key=lambda pair: str(pair[0]))
+        }
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [_compact_notice_flags(item) for item in sorted(value, key=repr)]
+    if isinstance(value, str):
+        return value[:180]
+    if isinstance(value, bool) or value is None:
+        return _normalize(value)
+    if isinstance(value, (int, float)):
+        return "typed:numeric_notice_detail"
+    return _normalize(value)
+
+
+def _compact_omissions(value: Any) -> dict[str, str]:
+    if not isinstance(value, Mapping):
+        return {}
+    omissions: dict[str, str] = {}
+    for species, details in sorted(value.items(), key=lambda item: str(item[0])):
+        if isinstance(details, Mapping):
+            field = details.get("field", "typed:field_not_reported")
+            pressure_rail = details.get("pressure_rail", "typed:pressure_rail_not_reported")
+            omissions[str(species)] = (
+                "below_reporting_threshold:"
+                f"field={str(field)[:80]}:pressure_rail={str(pressure_rail)[:80]}"
+            )
+        elif isinstance(details, str):
+            omissions[str(species)] = f"omitted:{details[:160]}"
+        else:
+            omissions[str(species)] = "omitted:typed:reason_not_reported"
+    return omissions
+
+
+def _compact_high_t_activity(value: Any) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        return {}
+    summary = {
+        key: _normalize(value[key])
+        for key in (
+            "schema",
+            "requested",
+            "temperature_K",
+            "vaporock_cap_K",
+            "above_vaporock_cap",
+            "fallback",
+            "provider",
+            "openimcc_envelope_status",
+            "openimcc_extrapolated",
+        )
+        if key in value
+    }
+    seam = value.get("seam")
+    if isinstance(seam, Mapping):
+        seam_summary: dict[str, Any] = {}
+        for parent, record in sorted(seam.items(), key=lambda pair: str(pair[0])):
+            if not isinstance(record, Mapping):
+                continue
+            details = {}
+            for key in _HIGH_T_SEAM_KEYS:
+                if key not in record:
+                    continue
+                details[key] = (
+                    _compact_notice_flags(record[key])
+                    if key == "authority_exclusion"
+                    else _normalize(record[key])
+                )
+            seam_summary[str(parent)] = details
+        summary["seam"] = seam_summary
+    for key in ("openimcc_flags", "openimcc_notices", "notices"):
+        if key in value:
+            summary[key] = _compact_notice_flags(value[key])
+    return summary
+
+
+def _compact_refresh_diagnostic(value: Any) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        return {"outcome": "typed:refresh_diagnostic_not_reported"}
+    compact: dict[str, Any] = {}
+    for key, item in sorted(value.items(), key=lambda pair: str(pair[0])):
+        key_text = str(key)
+        lowered = key_text.lower()
+        if key_text == "high_t_melt_activity" or "provenance" in lowered:
+            continue
+        if key_text in {
+            "pO2_bar",
+            "intrinsic_fO2_log",
+            "source_reaction_fO2_bar",
+            "source_reaction_fO2_log10",
+            "source_reaction_activity_pressure_bar",
+            "melt_dissociation_pO2_clamped_to_physical_envelope",
+            "vapor_pressure_zero_reason",
+        }:
+            compact[key_text] = _normalize(item)
+        elif any(
+            token in lowered
+            for token in ("openimcc", "authority", "notice", "flag", "extrapolat")
+        ):
+            compact[key_text] = _compact_notice_flags(item)
+    return compact
+
+
+def _snapshot(
+    result: Any,
+    *,
+    include_high_t_activity: bool = True,
+) -> dict[str, Any]:
     diagnostic = _diagnostic_for(result)
     pressures = getattr(result, "vapor_pressures_Pa", None)
     if pressures is None:
@@ -98,11 +268,17 @@ def _snapshot(result: Any) -> dict[str, Any]:
     if sources is None:
         sources = diagnostic.get("vapor_pressures_source", {})
     warnings = getattr(result, "warnings", ()) or ()
+    if isinstance(warnings, str):
+        warnings = [warnings]
     if isinstance(warnings, (set, frozenset)):
         warnings = sorted(warnings, key=str)
+    provenance = diagnostic.get("vapor_pressure_numerator_provenance")
+    if not isinstance(provenance, Mapping) or not provenance:
+        provenance = diagnostic.get("activity_provenance", {})
     notices_flags = {
         key: value
         for key, value in diagnostic.items()
+        if str(key) != "below_reporting_threshold_omissions"
         if any(
             token in str(key).lower()
             for token in (
@@ -116,20 +292,26 @@ def _snapshot(result: Any) -> dict[str, Any]:
             )
         )
     }
-    return {
+    snapshot = {
         "status": _normalize(getattr(result, "status", diagnostic.get("status", "unknown"))),
         "pressures_Pa": _normalize(pressures or {}),
         "activities": _normalize(activities or {}),
-        "omissions": _normalize(diagnostic.get("below_reporting_threshold_omissions", {})),
-        "warnings": _normalize(sorted(list(warnings), key=str)),
-        "notice_flags": _normalize(notices_flags),
-        "sources": _normalize(sources or {}),
-        "activity_provenance": _normalize(diagnostic.get("activity_provenance", {})),
-        "provenance_by_species": _normalize(
-            diagnostic.get("vapor_pressure_numerator_provenance")
-            or diagnostic.get("activity_provenance", {})
+        "omissions": _compact_omissions(
+            diagnostic.get("below_reporting_threshold_omissions", {})
         ),
+        "warnings": _normalize(
+            sorted([str(warning)[:180] for warning in warnings], key=str)
+        ),
+        "notice_flags": _compact_notice_flags(notices_flags),
+        "sources": _normalize(sources or {}),
+        "source_authority_level_by_species": _authority_level_by_species(provenance),
+        "provenance_sha256_by_species": _provenance_sha256_by_species(provenance),
     }
+    if include_high_t_activity:
+        snapshot["high_t_melt_activity"] = _compact_high_t_activity(
+            diagnostic.get("high_t_melt_activity")
+        )
+    return snapshot
 
 
 def _typed_exception(exc: BaseException) -> str:
@@ -237,7 +419,7 @@ def _capture_fallback_via_simulator_refresh(
     sim._refresh_vapor_pressures_from_kernel = capture_then_refresh
     try:
         result = sim._get_equilibrium(run_post_equilibrium_sulfsat=False)
-        refreshed = _snapshot(result)
+        refreshed = _snapshot(result, include_high_t_activity=False)
         outcome = "completed"
     except Exception as exc:  # Record typed provider/openimcc outcomes.
         refreshed = {"outcome": _typed_exception(exc)}
@@ -246,13 +428,11 @@ def _capture_fallback_via_simulator_refresh(
         del sim._refresh_vapor_pressures_from_kernel
 
     diagnostic = _normalize(getattr(sim, "_last_vapor_pressure_diagnostic", {}))
-    high_t_activity = _normalize(getattr(sim, "_last_high_t_melt_activity", {}))
     return {
         "fallback": captured.get("fallback", {"outcome": "fallback_not_reached"}),
         "simulator_refresh": refreshed,
         "entrypoint_outcome": outcome,
-        "refresh_diagnostic": diagnostic,
-        "high_t_melt_activity": high_t_activity,
+        "refresh_diagnostic": _compact_refresh_diagnostic(diagnostic),
     }
 
 
@@ -313,7 +493,104 @@ def _case_id(feedstock_key: str, label: str) -> str:
     return f"{feedstock_key}|{label}"
 
 
-def _collect_activity_exponent_inventory(vapor_pressure_data: Any) -> list[dict[str, Any]]:
+def _activity_inventory_sample(
+    snapshot: Any,
+    species_id: str,
+    parent_moles: float,
+) -> dict[str, Any]:
+    if not isinstance(snapshot, Mapping):
+        return {
+            "parent_oxide_mol": parent_moles,
+            "outcome": "typed:activity_inventory_path_not_reported",
+        }
+    if "outcome" in snapshot:
+        return {
+            "parent_oxide_mol": parent_moles,
+            "outcome": snapshot["outcome"],
+        }
+    pressures = snapshot.get("pressures_Pa", {})
+    activities = snapshot.get("activities", {})
+    omissions = snapshot.get("omissions", {})
+    pressure = pressures.get(species_id) if isinstance(pressures, Mapping) else None
+    if pressure is None:
+        omission = omissions.get(species_id) if isinstance(omissions, Mapping) else None
+        pressure = (
+            f"omitted:{json.dumps(_compact_notice_flags(omission), sort_keys=True)}"
+            if omission is not None
+            else "omitted:no_pressure_record"
+        )
+    activity = activities.get(species_id) if isinstance(activities, Mapping) else None
+    return {
+        "parent_oxide_mol": parent_moles,
+        "activity": activity if activity is not None else "typed:activity_not_reported",
+        "pressure_Pa": pressure,
+    }
+
+
+def _effective_activity_exponent(samples: Sequence[Mapping[str, Any]]) -> float | str:
+    if len(samples) != 2:
+        return "typed:insufficient_numeric_pair"
+    first, second = samples
+    numeric_fields = ("activity", "pressure_Pa")
+    if any(
+        not isinstance(sample.get(field), (float, int))
+        or isinstance(sample.get(field), bool)
+        or sample[field] <= 0.0
+        for sample in samples
+        for field in numeric_fields
+    ):
+        return "typed:insufficient_numeric_pair"
+    if first["activity"] == second["activity"]:
+        return "typed:unchanged_activity_pair"
+    return math.log(second["pressure_Pa"] / first["pressure_Pa"]) / math.log(
+        second["activity"] / first["activity"]
+    )
+
+
+def _capture_fallback_inventory_sample(
+    sim: Any,
+    composition_mol: Mapping[str, float],
+    *,
+    temperature_K: float,
+) -> dict[str, Any]:
+    from simulator.state import MOLAR_MASS
+
+    ledger = sim.atom_ledger
+    original_project = ledger.project_account_mol
+    old_composition_kg = dict(sim.melt.composition_kg)
+    old_total_mass_kg = sim.melt.total_mass_kg
+    composition_kg = {
+        oxide: float(moles) * float(MOLAR_MASS[oxide]) / 1000.0
+        for oxide, moles in composition_mol.items()
+        if oxide in MOLAR_MASS and float(moles) > 0.0
+    }
+
+    def project_inventory_composition(account: str) -> dict[str, float]:
+        if account == "process.cleaned_melt":
+            return dict(composition_mol)
+        return original_project(account)
+
+    ledger.project_account_mol = project_inventory_composition
+    sim.melt.composition_kg = composition_kg
+    sim.melt.update_total_mass()
+    try:
+        captured = _capture_fallback_via_simulator_refresh(
+            sim,
+            temperature_K=temperature_K,
+            oxygen=STANDARD_OXYGEN,
+        )
+        return captured.get("fallback", {"outcome": captured.get("entrypoint_outcome")})
+    finally:
+        del ledger.project_account_mol
+        sim.melt.composition_kg = old_composition_kg
+        sim.melt.total_mass_kg = old_total_mass_kg
+
+
+def _collect_activity_exponent_inventory(
+    vapor_pressure_data: Any,
+    feedstocks_data: Mapping[str, Any],
+    setpoints_data: Mapping[str, Any],
+) -> list[dict[str, Any]]:
     from engines.builtin.vapor_pressure import BuiltinVaporPressureProvider
 
     catalog_payload = getattr(vapor_pressure_data, "catalog_payload", None)
@@ -321,6 +598,13 @@ def _collect_activity_exponent_inventory(vapor_pressure_data: Any) -> list[dict[
         raise RuntimeError("schema-v2 vapor-pressure catalog payload is unavailable")
     provider = BuiltinVaporPressureProvider(vapor_pressure_data)
     catalog = provider._vapour_rail_catalog
+    fallback_sim, _ = _build_baseline_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    fallback_sim.backend = None
     records: list[dict[str, Any]] = []
 
     for family_id, family in sorted(catalog_payload["families"].items()):
@@ -346,62 +630,48 @@ def _collect_activity_exponent_inventory(vapor_pressure_data: Any) -> list[dict[
                 0.05,
             )
             second_moles = first_moles / 2.0
-            samples: list[dict[str, Any]] = []
+            path_samples: dict[str, list[dict[str, Any]]] = {
+                "fallback": [],
+                "provider": [],
+            }
             for parent_moles in (first_moles, second_moles):
                 composition = dict(ACTIVITY_INVENTORY_BASE_MOL)
                 composition[parent_oxide] = parent_moles
-                result = _capture_provider(
+                provider_result = _capture_provider(
                     provider,
                     account_mol=composition,
-                    species_formula_registry={},
+                    species_formula_registry=fallback_sim.species_formula_registry,
                     temperature_K=ACTIVITY_INVENTORY_TEMPERATURE_K,
                     oxygen=STANDARD_OXYGEN,
                 )
-                if "outcome" in result:
-                    samples.append({"outcome": result["outcome"]})
-                    continue
-                pressure = result["pressures_Pa"].get(species_id)
-                activity = result["activities"].get(species_id)
-                if pressure is None:
-                    omission = result["omissions"].get(species_id)
-                    pressure = (
-                        f"omitted:{json.dumps(omission, sort_keys=True)}"
-                        if omission is not None
-                        else "omitted:no_pressure_record"
-                    )
-                if activity is None:
-                    activity = "typed:activity_not_reported"
-                samples.append(
-                    {
-                        "parent_oxide_mol": parent_moles,
-                        "activity": activity,
-                        "pressure_Pa": pressure,
-                    }
+                path_samples["provider"].append(
+                    _activity_inventory_sample(provider_result, species_id, parent_moles)
                 )
-
-            first = samples[0]
-            second = samples[1]
-            effective_exponent: float | str
-            if (
-                isinstance(first.get("activity"), (float, int))
-                and isinstance(second.get("activity"), (float, int))
-                and isinstance(first.get("pressure_Pa"), (float, int))
-                and isinstance(second.get("pressure_Pa"), (float, int))
-                and first["activity"] > 0.0
-                and second["activity"] > 0.0
-                and first["pressure_Pa"] > 0.0
-                and second["pressure_Pa"] > 0.0
-                and first["activity"] != second["activity"]
-            ):
-                effective_exponent = math.log(
-                    second["pressure_Pa"] / first["pressure_Pa"]
-                ) / math.log(second["activity"] / first["activity"])
-            else:
-                effective_exponent = "typed:insufficient_numeric_pair"
+                fallback_result = _capture_fallback_inventory_sample(
+                    fallback_sim,
+                    composition,
+                    temperature_K=ACTIVITY_INVENTORY_TEMPERATURE_K,
+                )
+                path_samples["fallback"].append(
+                    _activity_inventory_sample(fallback_result, species_id, parent_moles)
+                )
 
             compiled_species = catalog.species.get(species_id) if catalog is not None else None
             compiled_evaluator = (
                 None if compiled_species is None else compiled_species.evaluator
+            )
+            provider_path = (
+                "compiled evaluator applies q/nu once"
+                if compiled_evaluator is not None
+                else "legacy equivalent_parent_activity(nu) then **nu (cancels to linear)"
+            )
+            compatibility_projection = family.get("code_metadata", {}).get(
+                "compatibility_projection"
+            )
+            fallback_path = (
+                "legacy equivalent_parent_activity(nu) then **nu (cancels to linear)"
+                if compatibility_projection == "oxide_vapors"
+                else "legacy source-reaction evaluator applies its declared activity power"
             )
             records.append(
                 {
@@ -409,14 +679,23 @@ def _collect_activity_exponent_inventory(vapor_pressure_data: Any) -> list[dict[
                     "family_id": family_id,
                     "parent_oxide": parent_oxide,
                     "declared_activity_exponent": exponent,
-                    "evaluation_path": (
-                        "compiled evaluator applies q/nu once"
-                        if compiled_evaluator is not None
-                        else "legacy equivalent_parent_activity(nu) then **nu (cancels to linear)"
-                    ),
+                    "paths": {
+                        "fallback": {
+                            "evaluation_path": fallback_path,
+                            "samples": path_samples["fallback"],
+                            "effective_exponent": _effective_activity_exponent(
+                                path_samples["fallback"]
+                            ),
+                        },
+                        "provider": {
+                            "evaluation_path": provider_path,
+                            "samples": path_samples["provider"],
+                            "effective_exponent": _effective_activity_exponent(
+                                path_samples["provider"]
+                            ),
+                        },
+                    },
                     "temperature_K": ACTIVITY_INVENTORY_TEMPERATURE_K,
-                    "samples": samples,
-                    "effective_exponent": effective_exponent,
                 }
             )
     return records
@@ -426,7 +705,7 @@ def _species_observation(snapshot: Mapping[str, Any], species_id: str) -> dict[s
     pressures = snapshot.get("pressures_Pa", {})
     activities = snapshot.get("activities", {})
     sources = snapshot.get("sources", {})
-    provenance = snapshot.get("provenance_by_species", {})
+    provenance = snapshot.get("provenance_sha256_by_species", {})
     pressure = pressures.get(species_id)
     if pressure is None:
         pressure = f"omitted:{json.dumps(snapshot.get('omissions', {}).get(species_id, 'no_pressure_record'), sort_keys=True)}"
@@ -510,6 +789,9 @@ def collect_baselines() -> dict[str, Any]:
                     temperature_K=temperature_K,
                     oxygen=STANDARD_OXYGEN,
                 ),
+                "high_t_activity_ref": (
+                    f"provider_cases.{case_id}.result.high_t_melt_activity"
+                ),
             }
             provider_cases[case_id] = {
                 "input": case_input,
@@ -545,6 +827,9 @@ def collect_baselines() -> dict[str, Any]:
     mare_account_mol = dict(
         mare_sim.atom_ledger.mol_by_account().get("process.cleaned_melt", {})
     )
+    mare_account_kg = dict(
+        mare_sim.atom_ledger.kg_by_account().get("process.cleaned_melt", {})
+    )
     split_input = _input_record(
         "lunar_mare_low_ti",
         1873.15,
@@ -558,6 +843,9 @@ def collect_baselines() -> dict[str, Any]:
             temperature_K=1873.15,
             oxygen=SPLIT_OXYGEN,
         ),
+        "high_t_activity_ref": (
+            f"provider_cases.{split_case_id}.result.high_t_melt_activity"
+        ),
     }
     provider_cases[split_case_id] = {
         "input": split_input,
@@ -565,6 +853,18 @@ def collect_baselines() -> dict[str, Any]:
             BuiltinVaporPressureProvider(vapor_pressure_data),
             account_mol=mare_account_mol,
             species_formula_registry=mare_sim.species_formula_registry,
+            temperature_K=1873.15,
+            oxygen=SPLIT_OXYGEN,
+        ),
+    }
+    battery_cases[split_case_id] = {
+        "input": {
+            **split_input,
+            "oxygen_contract": "battery point adapter uses commanded pO2 for intrinsic and transport oxygen",
+        },
+        "result": _capture_battery_point(
+            _new_internal_analytical_core(),
+            composition_kg=mare_account_kg,
             temperature_K=1873.15,
             oxygen=SPLIT_OXYGEN,
         ),
@@ -606,19 +906,21 @@ def collect_baselines() -> dict[str, Any]:
     else:
         comparison = divergence
     refresh_diagnostic = hot_case.get("refresh_diagnostic", {})
+    hot_provider_result = provider_cases[hot_case_id]["result"]
+    high_t_selection = hot_provider_result.get("high_t_melt_activity", {})
     openimcc_outcome: dict[str, Any] = {
         "package_status": _openimcc_package_status(),
-        "high_t_melt_activity": hot_case.get("high_t_melt_activity", {}),
-        "refresh_selection_diagnostic": "typed:openimcc_selection_not_reported",
+        "selection_record": (
+            f"provider_cases.{hot_case_id}.result.high_t_melt_activity"
+            if isinstance(high_t_selection, Mapping) and high_t_selection
+            else "typed:openimcc_selection_not_reported"
+        ),
+        "refresh_selection_diagnostic": "see selection_record",
     }
-    if isinstance(refresh_diagnostic, Mapping):
-        selected = {
-            key: value
-            for key, value in refresh_diagnostic.items()
-            if "openimcc" in str(key).lower() or "high_t" in str(key).lower()
-        }
-        if selected:
-            openimcc_outcome["refresh_selection_diagnostic"] = _normalize(selected)
+    if isinstance(refresh_diagnostic, Mapping) and refresh_diagnostic.get("outcome"):
+        openimcc_outcome["refresh_selection_diagnostic"] = _normalize(
+            refresh_diagnostic["outcome"]
+        )
     if hot_case.get("entrypoint_outcome") == "exception":
         openimcc_outcome["refresh_selection_diagnostic"] = hot_case[
             "simulator_refresh"
@@ -631,6 +933,8 @@ def collect_baselines() -> dict[str, Any]:
             "absolute_pressure_floor_Pa": 1e-30,
             "absolute_non_pressure_floor": 1e-15,
         },
+        "provenance_representation": "sha256 of canonical JSON, one digest per species",
+        "warning_representation": "first 180 characters of each warning; duplicates retained",
         "inputs": {
             "feedstocks": list(FEEDSTOCKS),
             "feedstock_mass_kg": FEEDSTOCK_MASS_KG,
@@ -659,7 +963,9 @@ def collect_baselines() -> dict[str, Any]:
         "provider_cases": provider_cases,
         "battery_cases": battery_cases,
         "activity_exponent_inventory": _collect_activity_exponent_inventory(
-            vapor_pressure_data
+            vapor_pressure_data,
+            feedstocks_data,
+            setpoints_data,
         ),
         "pseudo_fit_observation": pseudo_fit_observation,
         "above_1950K_divergence": {
@@ -678,7 +984,12 @@ def _species_map_snapshot(snapshot: Any) -> Any:
             "status": snapshot.get("status", snapshot.get("outcome", "unknown")),
             "pressures_Pa": snapshot.get("pressures_Pa", "typed:pressure_map_not_reported"),
             "sources": snapshot.get("sources", {}),
-            "provenance_by_species": snapshot.get("provenance_by_species", {}),
+            "source_authority_level_by_species": snapshot.get(
+                "source_authority_level_by_species", {}
+            ),
+            "provenance_sha256_by_species": snapshot.get(
+                "provenance_sha256_by_species", {}
+            ),
             "warnings": snapshot.get("warnings", []),
             "notice_flags": snapshot.get("notice_flags", {}),
         }

@@ -114,9 +114,10 @@ def test_input_matrix_covers_required_feedstocks_and_temperature_edges(
     matrix_size = len(FEEDSTOCKS) * len(TEMPERATURE_CASES_K)
     assert len(actual["fallback_cases"]) == matrix_size + 1
     assert len(actual["provider_cases"]) == matrix_size + 1
-    assert len(actual["battery_cases"]) == matrix_size
+    assert len(actual["battery_cases"]) == matrix_size + 1
     assert inputs["split_oxygen_case_id"] in actual["fallback_cases"]
     assert inputs["split_oxygen_case_id"] in actual["provider_cases"]
+    assert inputs["split_oxygen_case_id"] in actual["battery_cases"]
     _assert_frozen(inputs, expected["inputs"])
 
 
@@ -126,6 +127,13 @@ def test_activity_exponent_inventory_covers_every_non_unit_catalog_row(
     expected, actual = frozen_observations
     inventory = actual["activity_exponent_inventory"]
     assert {row["row_id"] for row in inventory} == _NON_UNIT_EXPONENT_ROW_IDS
+    assert len(inventory) == len(_NON_UNIT_EXPONENT_ROW_IDS)
+    for row in inventory:
+        assert set(row["paths"]) == {"fallback", "provider"}
+        for path in row["paths"].values():
+            assert len(path["samples"]) == 2
+            first, second = path["samples"]
+            assert first["parent_oxide_mol"] == 2.0 * second["parent_oxide_mol"]
     _assert_frozen(inventory, expected["activity_exponent_inventory"])
 
 
