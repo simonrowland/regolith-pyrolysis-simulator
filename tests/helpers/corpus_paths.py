@@ -8,7 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from simulator.corpus_paths import regolith_corpus_root
+from simulator.corpus_paths import regolith_corpus_root as regolith_corpus_root
+
+__all__ = (
+    "regolith_corpus_root",
+    "require_corpus_files",
+    "require_fidelity_corpus_root",
+)
 
 
 def require_fidelity_corpus_root(
