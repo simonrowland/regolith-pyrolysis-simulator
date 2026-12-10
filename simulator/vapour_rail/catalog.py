@@ -1552,6 +1552,9 @@ class CompiledPressureEvaluator:
                 else list(distinct)
             )
             payload["extrapolation_notices"] = items
+        else:
+            payload["extrapolation_notice"] = None
+            payload["extrapolation_notices"] = []
 
         for carrier_notices in (receipt_notices, self_notices):
             other_notices = {

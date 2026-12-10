@@ -3836,6 +3836,7 @@ def test_invalid_projected_bounds_without_any_authority_is_typed_refusal(
 
 def test_cold_live_fill_invalid_projection_propagates_typed_refusal(
     monkeypatch,
+    tmp_path,
     vapor_pressure_data,
     feedstocks_data,
     setpoints_data,
@@ -3846,6 +3847,23 @@ def test_cold_live_fill_invalid_projection_propagates_typed_refusal(
         feedstocks_data,
         setpoints_data,
         enabled=True,
+    )
+    from tests.binding_admission_fixtures import install_synthetic_binding_receipt
+
+    install_synthetic_binding_receipt(
+        tmp_path,
+        monkeypatch,
+        bind_direct_backend=True,
+        identity_override=admission_module.BindingIdentity(
+            'magemin', 'ig', 'magemin-ig-r1', 'subprocess'
+        ),
+        provenance_override={
+            'binding_provenance_verifiable': True,
+            'runtime_artifacts': {
+                'magemin_selected_binary': {'sha256': 'a' * 64},
+            },
+            'runtime_artifact': 'test-only',
+        },
     )
     store = PT0DeterminismStore('replay')
     store.cached_real_miss_policy = 'live-fill'

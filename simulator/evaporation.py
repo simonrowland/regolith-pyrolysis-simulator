@@ -3771,7 +3771,7 @@ class EvaporationMixin:
             record_repair_notice,
         )
         from simulator.vapour_rail.run_disclosure import (
-            accept_stored_memo,
+            _accept_stored_gate_memo,
             bind_simulation_run,
             open_computation,
         )
@@ -3815,8 +3815,8 @@ class EvaporationMixin:
                 and magemin_domain_identity.reusable
             )
         )
-        # Classify MAGEMin before reading the held curve. A known held
-        # disclosure is replayed into this run; an unknown one is recomputed.
+        # Classify MAGEMin before reading the held curve. Known disclosures
+        # are replayed into this run; absent provenance keeps the curve hit.
         if magemin_domain_reason is None and magemin_identity_reusable:
             held = self._freeze_gate_held_curve_record
             if (
@@ -3841,10 +3841,17 @@ class EvaporationMixin:
                 )
             ):
                 held_record = held.get('record')
-                published = accept_stored_memo(held_record, owner=self)
-                if published is not None:
+                accepted, published = _accept_stored_gate_memo(
+                    held_record,
+                    owner=self,
+                )
+                if accepted:
                     record = copy.deepcopy(held_record)
-                    record['law_disclosures'] = published
+                    if published is not None:
+                        record['law_disclosures'] = published
+                    else:
+                        record.pop('law_disclosures', None)
+                        record['disposition'] = 'memo-hit'
                     return _gate_curve_live_publication(
                         record, held_record['curve']
                     )
@@ -3941,8 +3948,11 @@ class EvaporationMixin:
             )
         ):
             with bind_simulation_run(self):
-                published = accept_stored_memo(cache, owner=self)
-                if published is not None:
+                accepted, published = _accept_stored_gate_memo(
+                    cache,
+                    owner=self,
+                )
+                if accepted:
                     curve = dict(cached_curve)
                     for notice in cached_notices:
                         record_repair_notice(self, notice)
@@ -3956,9 +3966,17 @@ class EvaporationMixin:
                         'memo-hit',
                         provider_outcome=cache.get('provider_outcome'),
                         provider_diagnostic=cache.get('provider_diagnostic'),
+                        **(
+                            {'law_disclosures': published}
+                            if published is not None
+                            else {}
+                        ),
                     )
-                    hit["law_disclosures"] = published
-                    if store is not None and getattr(store, 'capture_enabled', False):
+                    if (
+                        published is not None
+                        and store is not None
+                        and getattr(store, 'capture_enabled', False)
+                    ):
                         if gate_curve_memo_is_cacheable(
                             self,
                             curve,
@@ -4017,8 +4035,11 @@ class EvaporationMixin:
                 )
             ):
                 with bind_simulation_run(self):
-                    published = accept_stored_memo(process_cached, owner=self)
-                    if published is not None:
+                    accepted, published = _accept_stored_gate_memo(
+                        process_cached,
+                        owner=self,
+                    )
+                    if accepted:
                         curve = shared_value
                         for notice in shared_notices:
                             record_repair_notice(self, notice)
@@ -4034,14 +4055,19 @@ class EvaporationMixin:
                             provider_diagnostic=process_cached.get(
                                 'provider_diagnostic'
                             ),
+                            **(
+                                {'law_disclosures': published}
+                                if published is not None
+                                else {}
+                            ),
                         )
-                        record["law_disclosures"] = published
                         self._freeze_gate_liquid_fraction_cache = {
                             **record,
                             'key': key,
                         }
                         if (
-                            store is not None
+                            published is not None
+                            and store is not None
                             and getattr(store, 'capture_enabled', False)
                             and gate_curve_memo_is_cacheable(
                                 self,
@@ -4225,6 +4251,10 @@ class EvaporationMixin:
                     ),
                     **redox_state_kwargs,
                 )
+                disclosures = [
+                    dict(item) for item in gate_computation.snapshot()
+                ]
+                record["law_disclosures"] = disclosures
                 origin = record['origin']
                 cache_eligible = cache_eligible and gate_curve_memo_reuse_eligible(
                     self,
@@ -4263,16 +4293,6 @@ class EvaporationMixin:
                 ):
                     self._freeze_gate_liquid_fraction_cache = previous_cache
                 self._freeze_gate_curve_in_progress = previous_in_progress
-            disclosures = [dict(item) for item in gate_computation.snapshot()]
-            record["law_disclosures"] = disclosures
-            if cache_committed:
-                cached_record = self._freeze_gate_liquid_fraction_cache
-                if isinstance(cached_record, dict):
-                    cached_record["law_disclosures"] = disclosures
-                if isinstance(shared_curve_cache, dict):
-                    shared_value = shared_curve_cache.get(key)
-                    if isinstance(shared_value, dict):
-                        shared_value["law_disclosures"] = disclosures
             if (
                 store is not None
                 and getattr(store, 'capture_enabled', False)
@@ -4453,7 +4473,9 @@ class EvaporationMixin:
                     refusal_reason=projection_reason or domain_reason,
                 )
             )
-        if domain_valid:
+        if projection_reason is not None:
+            domain_reason = projection_reason
+        elif domain_valid:
             domain_reason = None
         if not isinstance(identity, MAGEMinDomainIdentity):
             identity, _evaluated_silica = (

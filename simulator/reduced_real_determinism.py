@@ -2145,6 +2145,18 @@ class PT0DeterminismStore:
             return_decoded=True,
         )
         sim._last_reduced_real_cache_state = self.last_cache_state
+        try:
+            replay_hour = int(sim.melt.hour)
+        except (TypeError, ValueError, AttributeError):
+            replay_hour = None
+        if replay_hour is not None and isinstance(payload, Mapping):
+            sim._liquid_feo_resolved_curve_hour = replay_hour
+            sim._liquid_feo_resolved_curve = payload
+            sim._liquid_feo_resolved_curve_domain_identity = getattr(
+                sim,
+                "_freeze_gate_current_magemin_domain_identity",
+                None,
+            )
         return payload
 
     def _cached_real_binding_eligible(
@@ -2515,7 +2527,14 @@ class PT0DeterminismStore:
             decoded = admission_decoded
             if decoded is None:
                 continue
-            if not _disclosures_known(entry):
+            unrecorded_gate_disclosure = (
+                artifact == "freeze_gate_curve"
+                and entry.get("law_disclosures") is None
+            )
+            if (
+                not _disclosures_known(entry)
+                and not unrecorded_gate_disclosure
+            ):
                 continue
             self.replay_sequence.append(
                 {
@@ -2548,6 +2567,7 @@ class PT0DeterminismStore:
                 entry,
                 owner=sim,
                 decoded_payload=decoded if return_decoded else None,
+                allow_unrecorded_gate=unrecorded_gate_disclosure,
             )
 
         key, _key_bytes, key_hash = checked[0]
@@ -2871,6 +2891,7 @@ class PT0DeterminismStore:
         *,
         owner: Any = None,
         decoded_payload: Any = None,
+        allow_unrecorded_gate: bool = False,
     ) -> Any | None:
         """Return the payload after re-registering a measured disclosure.
 
@@ -2881,9 +2902,18 @@ class PT0DeterminismStore:
 
         from simulator.vapour_rail.run_disclosure import accept_stored_memo
 
-        # One read gate. Unknown stays a miss. The list, including [], is the
-        # measurement a later record must store; it is not read from the dict.
+        # A measured list, including [], is re-registered here. Gate rows with
+        # no recorded field are accepted separately and remain unrecorded.
         self._accepted_hit_disclosures = None
+        if allow_unrecorded_gate and entry.get("law_disclosures") is None:
+            from simulator.vapour_rail.run_disclosure import (
+                _mark_gate_memo_disclosures_unrecorded,
+            )
+
+            _mark_gate_memo_disclosures_unrecorded(owner)
+            if decoded_payload is not None:
+                return copy.deepcopy(decoded_payload)
+            return copy.deepcopy(entry["payload"])
         published = accept_stored_memo(entry, owner=owner)
         if published is None:
             return None

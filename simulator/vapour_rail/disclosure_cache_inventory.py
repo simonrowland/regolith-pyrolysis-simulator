@@ -1,8 +1,10 @@
 
 """Inventory of production caches on paths that can return a flagged value.
 
-A disclosure-bearing row is stored with its law disclosure and read only
-through ``accept_stored_memo``. Every other row says why it cannot carry one.
+A disclosure-bearing row is stored with its law disclosure and re-registers
+measured values through ``accept_stored_memo``. Gate-memo readers preserve a
+curve hit when its disclosure was never recorded. Every other row says why it
+cannot carry one.
 ``scan_cache_sites`` is the list the meta-test compares to ``CACHE_SITES``.
 A new lru_cache or memo dict in simulator/ or engines/ fails that test until
 this table names it.
@@ -277,11 +279,11 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 3985,
+        "line": 4001,
         "kind": 'attr',
         "name": '_freeze_gate_shared_curve_cache',
         "carries_disclosure": True,
-        "how": 'Process-wide shared curve. _freeze_gate_curve_record reads it through accept_stored_memo.',
+        "how": 'Process-wide shared curve. _freeze_gate_curve_record reads it through _accept_stored_gate_memo.',
     },
     'class:simulator/optimize/results_store.py:ResultStore': {
         "path": 'simulator/optimize/results_store.py',
@@ -293,7 +295,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'class:simulator/reduced_real_determinism.py:PT1PersistentEquilibriumStore': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 5074,
+        "line": 5092,
         "kind": 'class',
         "name": 'PT1PersistentEquilibriumStore',
         "carries_disclosure": True,
@@ -725,7 +727,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/reduced_real_determinism.py:_source_module_digest': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 9674,
+        "line": 9624,
         "kind": 'lru',
         "name": '_source_module_digest',
         "carries_disclosure": False,
@@ -913,7 +915,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "kind": 'store',
         "name": '_freeze_gate_held_curve_record',
         "carries_disclosure": True,
-        "how": 'Held-curve slot owned by the simulator. The freeze-gate reader reads it through accept_stored_memo.',
+        "how": 'Held-curve slot owned by the simulator. The freeze-gate reader uses _accept_stored_gate_memo.',
     },
     'store:simulator/core.py:_freeze_gate_liquid_fraction_cache': {
         "path": 'simulator/core.py',
@@ -921,7 +923,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "kind": 'store',
         "name": '_freeze_gate_liquid_fraction_cache',
         "carries_disclosure": True,
-        "how": 'Core liquidus local slot. _melt_redox_liquidus_gate_record reads it through accept_stored_memo.',
+        "how": 'Core liquidus local slot. _melt_redox_liquidus_gate_record uses _accept_stored_gate_memo.',
     },
     'store:simulator/core.py:_freeze_gate_liquid_fraction_curve_memo': {
         "path": 'simulator/core.py',
@@ -929,7 +931,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "kind": 'store',
         "name": '_freeze_gate_liquid_fraction_curve_memo',
         "carries_disclosure": True,
-        "how": 'Core curve memo. A hit goes through accept_stored_memo and the rewrite keeps the measured field.',
+        "how": 'Core curve memo. A hit uses _accept_stored_gate_memo and the rewrite keeps a measured field when present.',
     },
     'store:simulator/core.py:_memo': {
         "path": 'simulator/core.py',
@@ -941,7 +943,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:rates_cache': {
         "path": 'simulator/core.py',
-        "line": 8084,
+        "line": 8165,
         "kind": 'store',
         "name": 'rates_cache',
         "carries_disclosure": False,
@@ -973,7 +975,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/engine_binding_admission.py:grouped_entries': {
         "path": 'simulator/engine_binding_admission.py',
-        "line": 1643,
+        "line": 1645,
         "kind": 'store',
         "name": 'grouped_entries',
         "carries_disclosure": False,
@@ -981,7 +983,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/engine_binding_admission.py:receipt_entries': {
         "path": 'simulator/engine_binding_admission.py',
-        "line": 1655,
+        "line": 1657,
         "kind": 'store',
         "name": 'receipt_entries',
         "carries_disclosure": False,
@@ -997,7 +999,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:_freeze_gate_liquid_fraction_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 4240,
+        "line": 4275,
         "kind": 'store',
         "name": '_freeze_gate_liquid_fraction_cache',
         "carries_disclosure": True,
@@ -1005,7 +1007,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:computing_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 4067,
+        "line": 4093,
         "kind": 'store',
         "name": 'computing_cache',
         "carries_disclosure": False,
@@ -1349,11 +1351,11 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:published_cache': {
         "path": 'simulator/core.py',
-        "line": 5702,
+        "line": 5720,
         "kind": 'store',
         "name": 'published_cache',
         "carries_disclosure": False,
-        "how": 'Local name for the list accept_stored_memo just returned. Not a store.',
+        "how": 'Local result from _accept_stored_gate_memo. Not a store.',
     },
     'store:simulator/diagnostic_helpers/kems.py:_surface_cache': {
         "path": 'simulator/diagnostic_helpers/kems.py',
@@ -1393,7 +1395,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "kind": 'store',
         "name": '_entries',
         "carries_disclosure": True,
-        "how": 'PT0 memory rows. The only read is _accept_cached_hit, which calls accept_stored_memo. The dict is _entries.',
+        "how": 'PT0 memory rows. _accept_cached_hit re-registers measured fields and marks absent gate provenance. The dict is _entries.',
     },
 }
 

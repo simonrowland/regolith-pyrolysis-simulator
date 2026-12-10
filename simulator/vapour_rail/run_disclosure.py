@@ -25,14 +25,17 @@ a measured row with empty authority.
 - A cache hit does not execute the law. It re-registers the disclosure stored
   with that computation. Counts from two computations add.
 - Disclosure is metadata on the cached row, not a cache-key dimension.
-- A row with no disclosure field is unknown. Callers treat that as a miss or
-  as unusable for ranking. Absence is never a measured "no flagged law".
-- ``accept_stored_memo`` is the only read of a disclosure-bearing cache.
-  The PT0 store, the persistent equilibrium row, an interpolated hit, the
-  optimizer result store, a journal replay, the freeze-gate memos, and a
-  residue pressure-cache row all re-register through it. A new reader that
-  calls ``reregister_cached_disclosures`` itself is a bug. The raw PT0 dict
-  is ``_entries``. ``replay_gate_curve`` leaves the accepted list on
+- A row with no disclosure field is unknown. Most callers treat that as a
+  miss or as unusable for ranking. Gate-curve memos preserve the curve hit and
+  report the unrecorded provenance in the redox diagnostic. Absence is never a
+  measured "no flagged law".
+- ``accept_stored_memo`` is the only read that re-registers a measured
+  disclosure-bearing cache. The PT0 store, the persistent equilibrium row,
+  an interpolated hit, the optimizer result store, a journal replay, the
+  freeze-gate memos, and a residue pressure-cache row use it. Gate memos wrap
+  it to keep an absent disclosure as an unrecorded curve hit. A new reader
+  that calls ``reregister_cached_disclosures`` itself is a bug. The raw PT0
+  dict is ``_entries``. ``replay_gate_curve`` leaves an accepted list on
   ``_accepted_hit_disclosures`` so the replay record stores that measurement
   without counting the same read twice.
 - A computation scope records only that computation, then adds its counts to
@@ -808,18 +811,58 @@ def accept_stored_memo(
 ) -> list[dict[str, Any]] | None:
     """Re-register one stored memo, or refuse it as unknown.
 
-    This is the only gate a freeze-gate memo return may use. The same-hour
-    held curve, the local slot, the shared slot, and the core liquidus
-    reader (its local cache and its curve memo) all call it. A hit is the
-    list it returns. ``None`` means the row never recorded a readable
-    disclosure: the caller misses and recomputes. A list, including ``[]``,
-    is a known measurement and has already been re-registered onto the
-    active run or ``owner``. Absence is never an empty disclosure.
+    A list, including ``[]``, is a known measurement and has already been
+    re-registered onto the active run or ``owner``. Absence is never an empty
+    disclosure. Gate memo readers use ``_accept_stored_gate_memo`` to preserve
+    a curve hit when its disclosure was not recorded.
     """
 
     if not stored_disclosures_known(record):
         return None
     return publish_stored_disclosures(record, owner=owner)
+
+
+def _accept_stored_gate_memo(
+    record: Mapping[str, Any] | None,
+    *,
+    owner: Any = None,
+) -> tuple[bool, list[dict[str, Any]] | None]:
+    """Accept a gate curve while distinguishing absent from malformed data.
+
+    Legacy gate memos without a disclosure field remain curve hits. Their
+    caller publishes the missing provenance in its diagnostic channel. A
+    measured list, including ``[]``, still passes through the normal
+    registration path; malformed present data remains a miss.
+    """
+
+    if isinstance(record, Mapping) and record.get("law_disclosures") is None:
+        _mark_gate_memo_disclosures_unrecorded(owner)
+        return True, None
+    published = accept_stored_memo(record, owner=owner)
+    return published is not None, published
+
+
+def _gate_memo_disclosures_unrecorded_marker() -> dict[str, str]:
+    return {
+        "kind": "law_disclosures_unrecorded",
+        "source": "gate_curve_memo",
+        "status": "unrecorded",
+    }
+
+
+def _mark_gate_memo_disclosures_unrecorded(owner: Any) -> None:
+    if owner is None:
+        return
+    diagnostic = getattr(
+        owner,
+        "_last_melt_redox_liquidus_gate_diagnostic",
+        None,
+    )
+    updated = dict(diagnostic) if isinstance(diagnostic, Mapping) else {}
+    updated["law_disclosure_provenance"] = (
+        _gate_memo_disclosures_unrecorded_marker()
+    )
+    owner._last_melt_redox_liquidus_gate_diagnostic = updated
 
 
 def owning_run_disclosures(owner: Any) -> tuple[dict[str, Any], ...]:

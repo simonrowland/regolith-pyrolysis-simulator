@@ -5634,7 +5634,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             gate_curve_memo_is_cacheable,
             record_repair_notice,
         )
-        from simulator.vapour_rail.run_disclosure import accept_stored_memo
+        from simulator.vapour_rail.run_disclosure import (
+            _accept_stored_gate_memo,
+            _gate_memo_disclosures_unrecorded_marker,
+        )
 
         def _carried_disclosures(
             source: Mapping[str, Any] | None,
@@ -5691,6 +5694,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         curve = cache.get('curve') if isinstance(cache, dict) else None
         cache_notices = cache.get('repair_notices') if isinstance(cache, dict) else None
         record = None
+        unrecorded_law_disclosures = False
         cache_hit = bool(
             magemin_domain_reason is None
             and magemin_identity_reusable
@@ -5715,12 +5719,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         published_cache = None
         if cache_hit:
-            # Same miss-or-replay gate as the evaporation slots. No field
-            # is unknown, so this row is not a curve. A known field is
-            # re-registered onto this session before the curve is used.
-            published_cache = accept_stored_memo(cache, owner=self)
-            if published_cache is None:
+            accepted, published_cache = _accept_stored_gate_memo(
+                cache,
+                owner=self,
+            )
+            if not accepted:
                 cache_hit = False
+            else:
+                unrecorded_law_disclosures = published_cache is None
         if not cache_hit:
             curve = None
         else:
@@ -5731,7 +5737,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'memo-hit',
                 provider_outcome=cache.get('provider_outcome'),
                 **_carried_provider_diagnostic(cache),
-                law_disclosures=published_cache,
+                **(
+                    {'law_disclosures': published_cache}
+                    if published_cache is not None
+                    else {}
+                ),
             )
 
         memo = getattr(
@@ -5765,10 +5775,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     redox_state=redox_state,
                 )
             ):
-                published_memo = accept_stored_memo(memoized_record, owner=self)
-                if published_memo is None:
+                accepted, published_memo = _accept_stored_gate_memo(
+                    memoized_record,
+                    owner=self,
+                )
+                if not accepted:
                     memo.pop(key, None)
                 else:
+                    unrecorded_law_disclosures = published_memo is None
                     record = gate_curve_memo_record(
                         memoized_record['curve'],
                         memoized_record.get('origin'),
@@ -5778,7 +5792,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                             'provider_outcome'
                         ),
                         **_carried_provider_diagnostic(memoized_record),
-                        law_disclosures=published_memo,
+                        **(
+                            {'law_disclosures': published_memo}
+                            if published_memo is not None
+                            else {}
+                        ),
                     )
                     curve = record['curve']
                     cache_notices = record['repair_notices']
@@ -5848,6 +5866,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     liquidus_status=liquidus_status,
                     redox_state=redox_state,
                 )
+
+        if (
+            isinstance(record, Mapping)
+            and record.get('disposition') in {'memo-hit', 'replay'}
+            and 'law_disclosures' not in record
+        ):
+            unrecorded_law_disclosures = True
 
         try:
             normalized_curve = (
@@ -5959,6 +5984,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 gate_diagnostic[domain_key] = (
                     dict(value) if isinstance(value, Mapping) else value
                 )
+        if unrecorded_law_disclosures:
+            gate_diagnostic['law_disclosure_provenance'] = (
+                _gate_memo_disclosures_unrecorded_marker()
+            )
         self._stamp_kress_floor_diagnostic(gate_diagnostic)
         self._last_melt_redox_liquidus_gate_diagnostic = gate_diagnostic
         return _gate_curve_live_publication(normalized_record, normalized_curve)

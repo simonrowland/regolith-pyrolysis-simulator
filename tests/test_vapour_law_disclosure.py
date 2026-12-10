@@ -3259,7 +3259,7 @@ def _memo_record(host, *, disclosures):
     return record
 
 
-def test_preseeded_freeze_gate_memo_without_disclosure_recomputes(
+def test_preseeded_freeze_gate_memo_without_disclosure_is_reused(
     monkeypatch,
 ) -> None:
     import simulator.engine_binding_admission as admission
@@ -3306,10 +3306,11 @@ def test_preseeded_freeze_gate_memo_without_disclosure_recomputes(
         host,
         disclosures=None,
     )
-    missed, missed_record = _call()
-    assert calls == ["recompute"]
-    assert missed_record["curve"]["tag"] == "recomputed"
-    assert missed.law_disclosures == ()
+    unrecorded, unrecorded_record = _call()
+    assert calls == []
+    assert unrecorded_record["curve"]["tag"] == "cached"
+    assert "law_disclosures" not in unrecorded_record
+    assert unrecorded.law_disclosures == ()
 
     calls.clear()
     host = _memo_host(calls)
@@ -3344,10 +3345,11 @@ def test_preseeded_freeze_gate_memo_without_disclosure_recomputes(
     host._freeze_gate_shared_curve_cache = {
         key: _memo_record(host, disclosures=None),
     }
-    shared_miss, shared_miss_record = _call()
-    assert calls == ["recompute"]
-    assert shared_miss_record["curve"]["tag"] == "recomputed"
-    assert shared_miss.law_disclosures == ()
+    shared_unrecorded, shared_unrecorded_record = _call()
+    assert calls == []
+    assert shared_unrecorded_record["curve"]["tag"] == "cached"
+    assert "law_disclosures" not in shared_unrecorded_record
+    assert shared_unrecorded.law_disclosures == ()
 
     calls.clear()
     host = _memo_host(calls)
@@ -3372,11 +3374,12 @@ def test_preseeded_freeze_gate_memo_without_disclosure_recomputes(
         "provider": "declared",
         "record": _memo_record(host, disclosures=None),
     }
-    held_miss, held_miss_record = _call()
-    assert calls == ["recompute"]
-    assert held_miss_record["curve"]["tag"] == "recomputed"
-    assert held_miss.law_disclosures == ()
-    assert host._freeze_gate_held_curve_record is None
+    held_unrecorded, held_unrecorded_record = _call()
+    assert calls == []
+    assert held_unrecorded_record["curve"]["tag"] == "cached"
+    assert "law_disclosures" not in held_unrecorded_record
+    assert held_unrecorded.law_disclosures == ()
+    assert host._freeze_gate_held_curve_record is not None
 
     calls.clear()
     host = _memo_host(calls)
@@ -3467,14 +3470,14 @@ def _core_gate_host(calls: list[str], recomputed_disclosures):
     return host
 
 
-def test_core_liquidus_memo_misses_without_disclosure_and_replays_known(
+def test_core_liquidus_memo_without_disclosure_hits_and_replays_known(
     monkeypatch,
 ) -> None:
-    """The core liquidus reader misses an unknown memo and replays a known one.
+    """An unrecorded gate memo hits without claiming measured zero.
 
-    Evaporation's held, local, and shared slots already use accept_stored_memo.
-    This arms the same gate on the core local cache and the core curve memo,
-    and checks that normalization keeps the measured field on the written memo.
+    Both core memo layers preserve the curve when disclosure provenance was
+    never recorded, and mark that gap in the run's redox diagnostic. Measured
+    lists, including an empty list, still replay through the disclosure owner.
     """
 
     import simulator.engine_binding_admission as admission
@@ -3503,14 +3506,22 @@ def test_core_liquidus_memo_misses_without_disclosure_and_replays_known(
     missing_disclosure = _core_memo_record(host, disclosures=None)
     missing_disclosure["origin"]["producer_pid"] = os.getpid()
     host._freeze_gate_liquid_fraction_cache = missing_disclosure
-    missed, missed_record = _call(host)
-    assert calls == ["recompute"]
-    assert missed_record["curve"]["tag"] == "recomputed"
-    assert missed.law_disclosures == ()
+    unrecorded, unrecorded_record = _call(host)
+    assert calls == []
+    assert unrecorded_record["curve"]["tag"] == "cached"
+    assert "law_disclosures" not in unrecorded_record
+    assert unrecorded.law_disclosures == ()
+    assert host._last_melt_redox_liquidus_gate_diagnostic[
+        "law_disclosure_provenance"
+    ] == {
+        "kind": "law_disclosures_unrecorded",
+        "source": "gate_curve_memo",
+        "status": "unrecorded",
+    }
+    assert "law_disclosures" not in host._freeze_gate_liquid_fraction_cache
     assert "law_disclosures" not in (
         host._freeze_gate_liquid_fraction_curve_memo[key]
     )
-    assert "law_disclosures" not in host._freeze_gate_liquid_fraction_cache
 
     calls = []
     host = _core_gate_host(calls, [])
@@ -3521,6 +3532,9 @@ def test_core_liquidus_memo_misses_without_disclosure_and_replays_known(
     hit, hit_record = _call(host)
     assert calls == []
     assert hit_record["curve"]["tag"] == "cached"
+    assert "law_disclosure_provenance" not in (
+        host._last_melt_redox_liquidus_gate_diagnostic
+    )
     assert hit_record["law_disclosures"][0]["law_id"] == _FE_ASSOCIATION_LAW_ID
     _assert_fe_disclosure(
         hit.law_disclosures[0],
@@ -3538,6 +3552,9 @@ def test_core_liquidus_memo_misses_without_disclosure_and_replays_known(
     assert calls == []
     assert zero_record["curve"]["tag"] == "cached"
     assert zero.law_disclosures == ()
+    assert "law_disclosure_provenance" not in (
+        host._last_melt_redox_liquidus_gate_diagnostic
+    )
 
     calls = []
     host = _core_gate_host(calls, stored)
@@ -3545,31 +3562,35 @@ def test_core_liquidus_memo_misses_without_disclosure_and_replays_known(
     host._freeze_gate_liquid_fraction_curve_memo[key] = _core_memo_record(
         host,
         disclosures=None,
-        tag="stale",
     )
-    memo_miss, memo_miss_record = _call(host)
-    assert calls == ["recompute"]
-    assert memo_miss_record["curve"]["tag"] == "recomputed"
-    assert memo_miss.law_disclosures == ()
-    written = host._freeze_gate_liquid_fraction_curve_memo[key]
-    assert written["curve"]["tag"] == "recomputed"
-    assert written["law_disclosures"][0]["law_id"] == _FE_ASSOCIATION_LAW_ID
+    memo_unrecorded, memo_unrecorded_record = _call(host)
+    assert calls == []
+    assert memo_unrecorded_record["curve"]["tag"] == "cached"
+    assert "law_disclosures" not in memo_unrecorded_record
+    assert memo_unrecorded.law_disclosures == ()
+    assert host._last_melt_redox_liquidus_gate_diagnostic[
+        "law_disclosure_provenance"
+    ]["status"] == "unrecorded"
+    assert "law_disclosures" not in (
+        host._freeze_gate_liquid_fraction_curve_memo[key]
+    )
 
     calls = []
-    reader = _core_gate_host(calls, [])
-    reader_key = _production_freeze_gate_memo_key(reader)
-    reader._freeze_gate_liquid_fraction_curve_memo[reader_key] = written
-    memo_hit, memo_hit_record = _call(reader)
+    memo_host = _core_gate_host(calls, stored)
+    memo_key = _production_freeze_gate_memo_key(memo_host)
+    memo_host._freeze_gate_liquid_fraction_curve_memo[memo_key] = (
+        _core_memo_record(memo_host, disclosures=stored)
+    )
+    memo_hit, memo_hit_record = _call(memo_host)
     assert calls == []
-    assert memo_hit_record["curve"]["tag"] == "recomputed"
+    assert memo_hit_record["curve"]["tag"] == "cached"
     _assert_fe_disclosure(
         memo_hit.law_disclosures[0],
         law_id=_FE_ASSOCIATION_LAW_ID,
         count=1,
     )
     with bind_run_registry(memo_hit._law_disclosure):
-        PyrolysisSimulator._melt_redox_liquidus_gate_record(reader)
-    # A second read of the same memo adds the stored count once, not twice.
+        PyrolysisSimulator._melt_redox_liquidus_gate_record(memo_host)
     _assert_fe_disclosure(
         memo_hit.law_disclosures[0],
         law_id=_FE_ASSOCIATION_LAW_ID,
