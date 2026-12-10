@@ -4382,8 +4382,7 @@ class EvaporationMixin:
             )
             # The provider's observed-pO2 transport input must be strictly
             # positive. A zero trial is an explicit but unsupported transport
-            # observation, so it becomes a species-local refusal below rather
-            # than falling back to the persisted transport pO2.
+            # observation; its dependent channels are refused below.
             if math.isfinite(trial_o2_partial) and trial_o2_partial > 0.0:
                 dispatch_kwargs['observation_pO2_bar'] = (
                     trial_o2_partial / PA_PER_BAR
@@ -4393,6 +4392,38 @@ class EvaporationMixin:
             fresh_diagnostic: Mapping[str, Any] = {}
             fresh_pressures: Mapping[str, Any] = {}
             iteration_transport_pO2 = initial_transport_pO2_bar
+            zero_observation_refusals: dict[str, dict[str, Any]] = {}
+            if zero_trial_o2_observation:
+                for species in active_species:
+                    snapshot = snapshots.get(species)
+                    provenance = (
+                        snapshot.provenance
+                        if isinstance(snapshot, _VapourCarrierSnapshot)
+                        and isinstance(snapshot.provenance, Mapping)
+                        else {}
+                    )
+                    try:
+                        exponent = float(
+                            provenance.get('pO2_exponent', 0.0) or 0.0
+                        )
+                    except (TypeError, ValueError, OverflowError):
+                        exponent = math.nan
+                    if (
+                        provenance.get('oxygen_fugacity_channel')
+                        != 'transport_headspace'
+                        or not math.isfinite(exponent)
+                        or exponent == 0.0
+                    ):
+                        continue
+                    zero_observation_refusals[species] = {
+                        'kind': 'species_local_refusal',
+                        'status': 'refused',
+                        'reason': (
+                            'transport_pO2_zero_observation_outside_provider_domain'
+                        ),
+                        'required_input': 'positive_observation_pO2_bar',
+                        'provided_value_bar': 0.0,
+                    }
             trial_transport_pO2 = None
             if 'observation_pO2_bar' in dispatch_kwargs:
                 trial_transport_pO2 = dispatch_kwargs['observation_pO2_bar']
@@ -4404,6 +4435,12 @@ class EvaporationMixin:
                 )
                 if callable(transport_reader):
                     trial_transport_pO2 = transport_reader()
+                else:
+                    # Namespace hosts without a live transport reader still
+                    # carry the exact operand used by their batch snapshot.
+                    # Reuse that evaluation instead of redispatching a
+                    # provider the host does not own.
+                    trial_transport_pO2 = initial_transport_pO2_bar
             initial_snapshot_pass = (
                 _pass == 0
                 and not zero_trial_o2_observation
@@ -4413,34 +4450,15 @@ class EvaporationMixin:
                     )
                     and snapshots[species].pressure_Pa is not None
                     and not snapshots[species].fresh_required
-                    and snapshots[species].transport_pO2_bar
-                    == trial_transport_pO2
+                    and (
+                        overhead_partials_Pa is None
+                        or snapshots[species].transport_pO2_bar
+                        == trial_transport_pO2
+                    )
                     for species in active_species
                 )
             )
-            if zero_trial_o2_observation:
-                # resolve_transport_pO2_bar deliberately rejects zero
-                # observations. Keep that provider contract and turn this
-                # particular unsupported trial operand into typed, local
-                # refusals; never reuse the persisted transport pressure.
-                provider_result = object()
-                fresh_diagnostic = {
-                    'provider_outcomes_by_species': {
-                        species: {
-                            'kind': 'species_local_refusal',
-                            'status': 'refused',
-                            'reason': (
-                                'transport_pO2_zero_observation_outside_provider_domain'
-                            ),
-                            'required_input': 'positive_observation_pO2_bar',
-                            'provided_value_bar': 0.0,
-                        }
-                        for species in active_species
-                    }
-                }
-                fresh_pressures = {}
-                iteration_transport_pO2 = 0.0
-            elif initial_snapshot_pass:
+            if initial_snapshot_pass:
                 # The batch publication is already a provider evaluation at
                 # these exact transport operands. Keep its whole per-carrier
                 # snapshot for the first closure instead of redispatching and
@@ -4452,7 +4470,13 @@ class EvaporationMixin:
                     for species in active_species
                 }
                 iteration_transport_pO2 = initial_transport_pO2_bar
-            elif callable(dispatch_current):
+            elif callable(dispatch_current) and (
+                not zero_trial_o2_observation
+                or any(
+                    species not in zero_observation_refusals
+                    for species in active_species
+                )
+            ):
                 try:
                     provider_result, iteration_transport_pO2 = dispatch_current(
                         **dispatch_kwargs
@@ -4474,6 +4498,19 @@ class EvaporationMixin:
                     fresh_pressures = (
                         pressure_value if isinstance(pressure_value, Mapping) else {}
                     )
+            if zero_trial_o2_observation:
+                # A zero observation is not sent to the provider. Re-evaluate
+                # peers without that unsupported operand, and let the current
+                # zero-specific refusal win for transport-pO2-dependent laws.
+                diagnostic = dict(fresh_diagnostic)
+                outcomes = dict(
+                    diagnostic.get('provider_outcomes_by_species', {}) or {}
+                )
+                outcomes.update(zero_observation_refusals)
+                diagnostic['provider_outcomes_by_species'] = outcomes
+                fresh_diagnostic = diagnostic
+                if provider_result is None:
+                    iteration_transport_pO2 = 0.0
 
             iteration_snapshots: dict[str, _VapourCarrierSnapshot] = {}
             missing_provider_species: dict[str, str] = {}
@@ -4503,22 +4540,6 @@ class EvaporationMixin:
                 )
                 if (
                     not explicit_refusal
-                    and species in catalog_continuation_species
-                    and previous_snapshot is not None
-                    and not previous_snapshot.fresh_required
-                    and isinstance(previous_snapshot.pressure_Pa, Real)
-                    and previous_snapshot.pressure_Pa > 0.0
-                ):
-                    # Keep a batch-admitted flagged continuation as one
-                    # immutable pressure/provenance/operand snapshot. The
-                    # provider's parallel fresh value belongs to a different
-                    # evaluation and cannot replace only part of that record.
-                    iteration_snapshots[species] = replace(
-                        previous_snapshot, closed_pressure_Pa=None
-                    )
-                    continue
-                if (
-                    not explicit_refusal
                     and isinstance(pressure, Real)
                     and not isinstance(pressure, bool)
                     and math.isfinite(float(pressure))
@@ -4545,6 +4566,20 @@ class EvaporationMixin:
                     continue
                 if (
                     not explicit_refusal
+                    and species in catalog_continuation_species
+                    and previous_snapshot is not None
+                    and not previous_snapshot.fresh_required
+                    and isinstance(previous_snapshot.pressure_Pa, Real)
+                    and previous_snapshot.pressure_Pa > 0.0
+                ):
+                    # Keep a batch-admitted flagged continuation only when
+                    # this current evaluation supplied no replacement value.
+                    iteration_snapshots[species] = replace(
+                        previous_snapshot, closed_pressure_Pa=None
+                    )
+                    continue
+                if (
+                    not explicit_refusal
                     and previous_snapshot is not None
                     and not previous_snapshot.fresh_required
                     and isinstance(previous_snapshot.pressure_Pa, Real)
@@ -4565,7 +4600,7 @@ class EvaporationMixin:
                     if isinstance(outcome, Mapping) and outcome.get('reason')
                     else 'provider_omitted_requested_species'
                 )
-                if provider_result is None:
+                if provider_result is None and not explicit_refusal:
                     reason = 'vapor_pressure_provider_unavailable'
                 missing_provider_species[species] = reason
                 iteration_snapshots[species] = _VapourCarrierSnapshot(
@@ -6324,6 +6359,9 @@ class EvaporationMixin:
         unmeasured_alpha_species = tuple(
             diagnostic.get('unmeasured_alpha_fallback_species', ()) or ()
         )
+        unmeasured_alpha_species_set = {
+            str(species) for species in unmeasured_alpha_species
+        }
         if unmeasured_alpha_species:
             engaged_species = set(
                 getattr(
@@ -6414,7 +6452,10 @@ class EvaporationMixin:
         for species, gated_rate_kg_hr in projected.debit_kg_hr.items():
             flux.species_kg_hr[species] = gated_rate_kg_hr
             alpha_authority_status = alpha_authority_statuses.get(species)
-            if alpha_authority_status is not None:
+            if (
+                alpha_authority_status is not None
+                and str(species) not in unmeasured_alpha_species_set
+            ):
                 flux.alpha_authority_status_by_species[species] = str(
                     alpha_authority_status
                 )
@@ -9115,10 +9156,12 @@ class EvaporationMixin:
 
         atom_ledger = getattr(self, 'atom_ledger', None)
         if atom_ledger is None:
+            if callable(getattr(self, '_dispatch_and_commit', None)):
+                raise AccountingError(
+                    'debit-capable evaporation host is missing atom_ledger'
+                )
             # Standalone resolver hosts used for provider-boundary checks do
-            # not represent a debit-capable inventory. Do not invent an
-            # available-mass limit for them; production simulators carry the
-            # ledger and retain the parity check below.
+            # not represent a debit-capable inventory.
             cleaned_melt_kg = {}
             spent_reductant_residue_kg = {}
         else:
@@ -10121,16 +10164,6 @@ class EvaporationMixin:
         filmed_partials, filmed_pressure = EvaporationMixin._langmuir_film(
             self, film_partials_input
         )
-        # A cap-proven zero is still an actual publisher input: send 0 Pa so
-        # the provider records its zero-rate result at the boundary. Batch-
-        # owned physical zeros have no cap proof and remain typed evidence.
-        if snapshots is not None:
-            for species_id, snapshot in snapshots.items():
-                if (
-                    states.get(str(species_id)) == 'zero_by_physics'
-                    and isinstance(snapshot.cap_proof, Mapping)
-                ):
-                    request_pressures[str(species_id)] = 0.0
         request_pressures = {
             str(species): pressure
             for species, pressure in request_pressures.items()

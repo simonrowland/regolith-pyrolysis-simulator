@@ -3236,13 +3236,8 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
         # pO2 must not stand in for that missing reaction fugacity.
         # Standalone observation requests omit this intrinsic control channel,
         # so their measured transport pO2 keeps its existing pressure path.
-        # The simulator's dispatch adds process_phase to distinguish its
-        # source-reaction request from standalone provider calls. Standalone
-        # callers historically pass intrinsic_fO2_log=None while supplying a
-        # measured transport pO2; keep that transport-based path intact.
         missing_intrinsic_reaction_fugacity = (
             request.fO2_log is None
-            and 'process_phase' in controls
             and 'intrinsic_fO2_log' in controls
             and controls.get('intrinsic_fO2_log') is None
         )

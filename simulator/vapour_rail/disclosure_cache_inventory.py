@@ -972,7 +972,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:_memo': {
         "path": 'simulator/core.py',
-        "line": 164,
+        "line": _source_assignment_line('simulator/core.py', '_memo'),
         "kind": 'store',
         "name": '_memo',
         "carries_disclosure": False,

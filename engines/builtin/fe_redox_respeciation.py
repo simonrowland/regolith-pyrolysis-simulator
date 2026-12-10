@@ -190,6 +190,36 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                 str(oxide): float(value)
                 for oxide, value in comp_wt.items()
             }
+            if bool(controls.get('reducing_only')) and fe2o3_mol > NOOP_MOL:
+                return IntentResult(
+                    intent=ChemistryIntent.FE_REDOX_RESPECIATION,
+                    status='refused',
+                    transition=None,
+                    control_audit=control_audit,
+                    diagnostic={
+                        **band_diagnostic,
+                        'respeciation_status': 'refused',
+                        'direction': 'none',
+                        'reason': (
+                            'fe_redox_kress91_basis_inconsistent_with_ferric_inventory'
+                        ),
+                        'current_ferric_fraction': (
+                            2.0 * fe2o3_mol / total_fe_mol
+                        ),
+                        'target_ferric_fraction': 0.0,
+                        'n_FeO': feo_mol,
+                        'n_Fe2O3': fe2o3_mol,
+                        'composition_view_totals_wt_pct': (
+                            composition_view_totals_wt_pct
+                        ),
+                        'composition_view_total_wt_pct': sum(
+                            composition_view_totals_wt_pct.values()
+                        ),
+                        'o2_account': o2_account,
+                        'oxygen_source': oxygen_source,
+                        'internal_o2_capacity_mol': internal_o2_capacity_mol,
+                    },
+                )
             return IntentResult(
                 intent=ChemistryIntent.FE_REDOX_RESPECIATION,
                 status="ok",
@@ -231,10 +261,13 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
         current_ferric = 2.0 * fe2o3_mol / total_fe_mol
         target_fe2o3_mol = 0.5 * target_ferric * total_fe_mol
         delta_fe2o3_mol = target_fe2o3_mol - fe2o3_mol
-        if bool(controls.get('reducing_only')) and delta_fe2o3_mol > NOOP_MOL:
+        if (
+            bool(controls.get('reducing_only'))
+            and delta_fe2o3_mol >= -NOOP_MOL
+        ):
             # The d-500 total-pressure ceiling is a reducing-only operation.
             # Stop before constructing the oxidation proposal and its O2
-            # availability diagnostics; a computed target already above the
+            # availability diagnostics; a computed target at or above the
             # current ferric fraction needs no atom move.
             return IntentResult(
                 intent=ChemistryIntent.FE_REDOX_RESPECIATION,

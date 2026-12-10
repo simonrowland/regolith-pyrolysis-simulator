@@ -391,16 +391,13 @@ def _eval_pO2_bar(
     source_reaction_fO2_bar: float | None,
     carriers: list[_Carrier],
 ) -> float | None:
-    """Use the evaluated source fugacity, then a carrier rail reference.
+    """Use the lowest evaluated carrier reference, then source fugacity.
 
-    A present source-reaction fO2 is the melt's intrinsic redox operand. The
-    carrier references are only a fallback when that intrinsic operand is
-    absent; transport or rail pO2 must not replace a valid source fO2.
+    The surface-floor gate follows the provider's per-carrier references:
+    one evaluated rail at the dissociation floor must not be hidden by a
+    batch-wide source fugacity. Source fO2 is used only when no participating
+    carrier provides its own reference.
     """
-
-    source_fO2 = _positive(source_reaction_fO2_bar)
-    if source_fO2 is not None:
-        return source_fO2
 
     refs = [
         carrier.p_ref_bar
@@ -409,7 +406,7 @@ def _eval_pO2_bar(
     ]
     if refs:
         return min(refs)
-    return None
+    return _positive(source_reaction_fO2_bar)
 
 
 def _capacity_is_negligible(capacity_mol_per_ln_fO2: float | None) -> bool:
