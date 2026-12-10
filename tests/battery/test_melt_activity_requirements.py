@@ -572,6 +572,7 @@ def _install_scoring_cell(
     *,
     melt_activities=None,
     gas_pressures=None,
+    endmember_standard_gibbs_J_mol=None,
 ):
     seen = {"cell_calls": []}
 
@@ -599,6 +600,9 @@ def _install_scoring_cell(
             notices=[],
             authority=None,
             certified_band=None,
+            endmember_standard_gibbs_J_mol=dict(
+                endmember_standard_gibbs_J_mol or {}
+            ),
         )
 
     monkeypatch.setattr(

@@ -464,7 +464,7 @@ ENGINE_CHEMISTRY_VERSION = {
     "vaporock": 1,
     "magemin": 4,
     "alphamelts": 5,
-    "thermoengine": 5,
+    "thermoengine": 6,
 }
 
 # Bump only when an engine change can alter predictions. Runtime identity is
@@ -489,6 +489,7 @@ ENGINE_CHEMISTRY_VERSION = {
 # internal-analytical v4: 2026-12-06 t-539 Mg boiling seam (19158e829e, 0b7973c3b5) - Mg Ellingham dG/K_decomp/activity move in 1363.15-1366 K only
 # alphamelts v5: 2026-12-06 alphaMELTS binary pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
 # thermoengine v5: 2026-12-06 ThermoEngine pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
+# thermoengine v6: 2026-12-09 ThermoEngine pin unchanged. The compact cache now stores the pure-liquid-endmember apparent Gibbs energies (J/mol) that the activity already divided out. Activities are unchanged. The parent-oxide bridge reads this field; a v5 blob omits it and the bridge refuses rather than treating JANAF ΔfG as the engine standard state. Alphamelts does not report these values, so its version stays at v5.
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]

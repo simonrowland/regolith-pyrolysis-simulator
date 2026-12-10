@@ -1324,6 +1324,7 @@ def _interpolate_formation_gibbs(
     missing_temperatures: Sequence[Decimal] = (),
     *,
     extrapolate: bool = False,
+    quantity: str = "formation Gibbs",
 ) -> Decimal:
     """Interpolate printed ΔfG°; endpoint continuation requires explicit opt-in.
 
@@ -1345,7 +1346,7 @@ def _interpolate_formation_gibbs(
     )
     if missing_node is not None:
         raise ValueError(
-            f"JANAF formation Gibbs interpolation spans missing grid node "
+            f"JANAF {quantity} interpolation spans missing grid node "
             f"{missing_node} K at {temperature_K} K"
         )
     return _interpolate_table_points(points, temperature_K, extrapolate=extrapolate)
@@ -1535,6 +1536,107 @@ def _formation_gibbs_energy_kj_per_mol_at(
             f"[{rows[0][0]}, {rows[-1][0]}] K"
         )
     return _interpolate_formation_gibbs(rows, temperature, missing_temperatures)
+
+
+# Columns whose printed unit is fixed by the JANAF harvest. Formation Gibbs
+# stays on ``_formation_gibbs_energy_kj_per_mol_at``; these are the element
+# reference columns the apparent-G conversion reads. No new cache: each call
+# re-reads the checked table and uses the formation chord above.
+_PUBLISHED_COLUMN_UNITS = {
+    "enthalpy_increment": "kJ mol^-1",
+    "entropy": "J K^-1 mol^-1",
+}
+
+
+def _published_column_rows(
+    table_id: str, column: str,
+) -> tuple[tuple[tuple[Decimal, Decimal], ...], tuple[Decimal, ...]]:
+    """Printed (T, value) points and missing nodes for one JANAF column."""
+
+    unit = _PUBLISHED_COLUMN_UNITS.get(column)
+    if unit is None:
+        raise JanafParseError(f"{column}: not an interpolable JANAF column")
+    table, _digest = _checked_compiled_table_document(table_id)
+    units = table.get("units_as_published")
+    if not isinstance(units, Mapping) or units.get(column) != unit:
+        raise JanafParseError(
+            f"{table_id}: {column} is not published in {unit}"
+        )
+    values = table.get("values")
+    if not isinstance(values, list):
+        raise JanafParseError(f"{table_id}: compiled values are missing")
+
+    rows_by_temperature: dict[Decimal, Decimal] = {}
+    missing_temperatures: set[Decimal] = set()
+    for item in values:
+        if not isinstance(item, Mapping):
+            continue
+        temperature = item.get("temperature")
+        cell = item.get(column)
+        if not isinstance(temperature, Mapping):
+            continue
+        try:
+            row_temperature = Decimal(str(temperature.get("as_published")))
+        except (InvalidOperation, TypeError, ValueError):
+            continue
+        if not row_temperature.is_finite():
+            continue
+        try:
+            published = Decimal(
+                str(cell.get("value") if isinstance(cell, Mapping) else None)
+            )
+        except (InvalidOperation, TypeError, ValueError):
+            missing_temperatures.add(row_temperature)
+            continue
+        if not published.is_finite():
+            missing_temperatures.add(row_temperature)
+            continue
+        previous = rows_by_temperature.get(row_temperature)
+        if previous is not None and previous != published:
+            raise JanafParseError(
+                f"{table_id}: conflicting {column} rows at {row_temperature} K"
+            )
+        rows_by_temperature[row_temperature] = published
+    rows = tuple(sorted(rows_by_temperature.items()))
+    if len(rows) < 2:
+        raise JanafParseError(
+            f"{table_id}: fewer than two printed {column} rows"
+        )
+    return rows, tuple(sorted(missing_temperatures))
+
+
+def interpolated_published_column(
+    table_id: str,
+    column: str,
+    temperature_K: float | Decimal,
+) -> Decimal:
+    """Chord-interpolate one printed JANAF column, without extrapolation.
+
+    The chord and the missing-node rule are ``_interpolate_formation_gibbs``.
+    An endpoint returns the printed value. A gap that spans an absent 100 K
+    node is a refusal, not a bridge across the hole.
+    """
+
+    try:
+        temperature = Decimal(str(temperature_K))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise JanafParseError(
+            "temperature_K must be a finite positive number"
+        ) from exc
+    if not temperature.is_finite() or temperature <= 0:
+        raise JanafParseError("temperature_K must be a finite positive number")
+    rows, missing_temperatures = _published_column_rows(table_id, column)
+    if temperature < rows[0][0] or temperature > rows[-1][0]:
+        raise JanafParseError(
+            f"{table_id}: {temperature} K is outside printed {column} rows "
+            f"[{rows[0][0]}, {rows[-1][0]}] K"
+        )
+    return _interpolate_formation_gibbs(
+        rows,
+        temperature,
+        missing_temperatures,
+        quantity=column.replace("_", " "),
+    )
 
 
 def table_delta_fh_298_uncertainty_for_table_id(

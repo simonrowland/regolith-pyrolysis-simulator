@@ -18521,9 +18521,10 @@ def _predict_with_engine(
         Engine.THERMOENGINE,
     ):
         # Identity endmembers stay in melts_endmember_to_parent_oxide_activity.
-        # Na2O and MgO go through the JANAF endmember bridge, which owns
-        # the stoichiometry. FeO, CaO, K2O, and Cr2O3 have no closed route
-        # and remain that function's typed refusal.
+        # Na2O and MgO go through the endmember bridge, which needs the
+        # engine pure-endmember μ°. FeO, CaO, K2O, and Cr2O3 have no closed
+        # route and remain that function's typed refusal. A missing μ°
+        # refuses; it is not replaced with JANAF ΔfG.
         from engines.alphamelts.domain import (
             _canonical_oxide_activity_map_with_notices,
             melts_endmember_to_parent_oxide_activity,
@@ -18534,11 +18535,13 @@ def _predict_with_engine(
             _, activity_repair_warnings = (
                 _canonical_oxide_activity_map_with_notices(reported)
             )
+        engine_mu0 = getattr(cell, "endmember_standard_gibbs_J_mol", None)
         bridge = parent_oxide_janaf_endmember_bridge(
             compared,
             quantity=quantity.value,
             temperature_K=T,
             endmember_activities=reported,
+            engine_standard_gibbs_J_mol=engine_mu0,
         )
         if bridge is None:
             value, converter_reason = melts_endmember_to_parent_oxide_activity(
@@ -18559,8 +18562,10 @@ def _predict_with_engine(
                             origin=observation.observation_id,
                             authority=Authority.BRIDGE,
                             band=(
-                                "JANAF liquid formation Gibbs; "
-                                "MELTS endmember activities"
+                                "engine pure-liquid-endmember apparent Gibbs "
+                                "(Berman/MELTS, elements at 298.15 K); "
+                                "JANAF parent liquid ΔfG plus element "
+                                "reference g_ref"
                             ),
                         ),
                     ),

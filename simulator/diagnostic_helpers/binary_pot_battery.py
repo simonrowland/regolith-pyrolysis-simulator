@@ -624,6 +624,10 @@ class EquilibrateCell:
     liquid_composition_wt_pct: dict[str, float] = field(default_factory=dict)
     fe_redox_split: dict[str, float] = field(default_factory=dict)
     backend_failure_disposition: str | None = None
+    # Pure-liquid-endmember apparent Gibbs energies (J/mol). Empty when
+    # the solve did not report them; the parent-oxide bridge then refuses.
+    # Defaulted so an older cell payload still loads.
+    endmember_standard_gibbs_J_mol: dict[str, float] = field(default_factory=dict)
 
     def to_cache_payload(self) -> str:
         """Serialize the cell without losing its Python value types."""
@@ -688,6 +692,9 @@ class EquilibrateCell:
             "liquid_composition_wt_pct": dict(self.liquid_composition_wt_pct),
             "fe_redox_split": dict(self.fe_redox_split),
             "backend_failure_disposition": self.backend_failure_disposition,
+            "endmember_standard_gibbs_J_mol": dict(
+                self.endmember_standard_gibbs_J_mol
+            ),
         }
 
     @classmethod
@@ -802,6 +809,9 @@ class EquilibrateCell:
                 if payload.get("backend_failure_disposition") is None
                 else str(payload.get("backend_failure_disposition"))
             ),
+            endmember_standard_gibbs_J_mol=_finite_component_map(
+                payload.get("endmember_standard_gibbs_J_mol")
+            ),
         )
 
     def to_engine_cache_value(self) -> Any:
@@ -820,6 +830,9 @@ class EquilibrateCell:
                 "vapor_pressures_source": self.vapor_pressures_source,
                 "liquid_composition_wt_pct": self.liquid_composition_wt_pct,
                 "fe_redox_split": self.fe_redox_split,
+                "endmember_standard_gibbs_J_mol": (
+                    self.endmember_standard_gibbs_J_mol
+                ),
             },
             engine_id=self.engine,
         )
@@ -861,7 +874,7 @@ class EquilibrateCell:
             return EngineCacheValue(self.as_payload(), cacheable=False)
         payload = _intern_equilibrium_source_provenance(self.to_engine_cache_value())
         if self.model_id is not None:
-            payload[11][8] = Provenance(self.model_id)
+            payload[-1][8] = Provenance(self.model_id)
         if self.status == "refusal":
             return EngineCacheValue({
                 "status": self.status, "refusal_reason": self.refusal_reason,
@@ -895,10 +908,16 @@ class EquilibrateCell:
         """Restore the scorer-visible fields from the compact HOT cache value."""
         from simulator.melt_backend.base import equilibrium_cache_from_value
 
-        if not isinstance(payload, list) or len(payload) != 12:
+        # 12 is the equilibrium projection plus flags. 13 inserts the
+        # equilibrium metadata (pure-endmember μ°) ahead of those flags.
+        if not isinstance(payload, list) or len(payload) not in {12, 13}:
             raise ValueError("invalid compact EquilibrateCell cache value")
-        base = equilibrium_cache_from_value(payload[:11])
-        flags = payload[11]
+        if len(payload) == 13:
+            base = equilibrium_cache_from_value(payload[:12])
+            flags = payload[12]
+        else:
+            base = equilibrium_cache_from_value(payload[:11])
+            flags = payload[11]
         if not isinstance(flags, list) or len(flags) != 11:
             raise ValueError("invalid compact EquilibrateCell flags")
         (
@@ -947,6 +966,9 @@ class EquilibrateCell:
             "liquid_composition_wt_pct": base.get("liquid_composition_wt_pct") or {},
             "fe_redox_split": base.get("fe_redox_split") or {},
             "backend_failure_disposition": failure_disposition,
+            "endmember_standard_gibbs_J_mol": (
+                base.get("endmember_standard_gibbs_J_mol") or {}
+            ),
         }
         return cls.from_payload(values)
 
@@ -5570,6 +5592,9 @@ def _equilibrate_cell_uncached(
             ),
             fe_redox_split=_finite_component_map(
                 getattr(result, "fe_redox_split", None)
+            ),
+            endmember_standard_gibbs_J_mol=_finite_component_map(
+                getattr(result, "endmember_standard_gibbs_J_mol", None)
             ),
             backend_failure_disposition=(
                 None

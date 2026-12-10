@@ -73,7 +73,13 @@ from simulator.battery.polymorph_dictionary import (
     resolve_janaf_polymorph,
 )
 from simulator.melt_backend.pure_phase import PurePhaseProperties
-from simulator.reference_data.janaf import TABLES_DIR, load_table_document
+from simulator.reference_data.janaf import (
+    TABLES_DIR,
+    formula_composition,
+    interpolated_published_column,
+    load_table_document,
+    _formation_gibbs_energy_kj_per_mol_at,
+)
 
 # Engine polymorph maps are imported from the engines' own modules so this
 # consumer never restates phase identity (the maps are the same source the
@@ -135,6 +141,7 @@ ELEMENT_REFERENCE_TABLES: Mapping[str, str] = {
     'Mg': 'Mg-001',
     'Al': 'Al-001',
     'Si': 'Si-001',
+    'Na': 'Na-001',
     'O2': 'O-029',
 }
 
@@ -479,6 +486,69 @@ def formation_g_from_apparent_kJ_mol(
     for element, count in element_counts.items():
         correction += count * element_reference_g_kJ_mol_by_element[element]
     return apparent_g_kJ_mol - correction
+
+
+def janaf_apparent_element_counts(formula: str) -> dict[str, float]:
+    """Element counts for the apparent-G conversion. Oxygen is n_O2.
+
+    ``formula_composition`` counts oxygen atoms. JANAF's reference species
+    is O2, so that count is halved. A missing element later is a KeyError
+    against ``ELEMENT_REFERENCE_TABLES``, never a zero.
+    """
+
+    composition = formula_composition(formula)
+    if not composition:
+        raise ValueError(f"{formula}: not a JANAF element composition")
+    counts: dict[str, float] = {}
+    for element, count in composition:
+        if element == "O":
+            key = "O2"
+            count = count / 2.0
+        else:
+            key = element
+        counts[key] = counts.get(key, 0.0) + count
+    return counts
+
+
+def apparent_gibbs_from_janaf_formation_kJ_mol(
+    formula: str,
+    temperature_K: float,
+    *,
+    formation_table_id: str,
+):
+    """Apparent Gibbs energy of one JANAF phase, kJ/mol.
+
+    G_app(T) = ΔfG(T) + Σ n_el * g_ref_el(T), with g_ref from
+    ``element_reference_g_kJ_mol`` on the printed ref-table enthalpy
+    increment and entropy. Those columns use the same chord and the same
+    missing-node rule as ΔfG, and they are not extrapolated.
+
+    The element sum cancels on a balanced reaction, so converting every
+    species this way reproduces Σ ν ΔfG. It is the parent's standard state
+    when the other species are already engine apparent Gibbs energies. It
+    is not a substitute for those engine values.
+    """
+
+    from decimal import Decimal
+
+    temperature = float(temperature_K)
+    formation = _formation_gibbs_energy_kj_per_mol_at(
+        formation_table_id, temperature_K,
+    )
+    total = formation
+    for element, count in janaf_apparent_element_counts(formula).items():
+        table_id = ELEMENT_REFERENCE_TABLES[element]
+        enthalpy = interpolated_published_column(
+            table_id, "enthalpy_increment", temperature_K,
+        )
+        entropy = interpolated_published_column(
+            table_id, "entropy", temperature_K,
+        )
+        reference = element_reference_g_kJ_mol(
+            float(enthalpy), float(entropy), temperature,
+        )
+        total += Decimal(str(count)) * Decimal(str(reference))
+    return total
 
 
 def enthalpy_increment_kJ_mol(H_T_J_mol: float, H_298_J_mol: float) -> float:

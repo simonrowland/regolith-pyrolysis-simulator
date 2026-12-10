@@ -387,6 +387,16 @@ def equilibrium_cache_from_value(
             restored['diagnostics'] = diagnostics
         if 'imcc_model_id' in metadata:
             restored['imcc_model_id'] = metadata['imcc_model_id']
+        standard = metadata.get('endmember_standard_gibbs_J_mol')
+        if isinstance(standard, Mapping) and standard:
+            restored_standard: dict[str, float] = {}
+            for key, raw in standard.items():
+                number = finite_float(raw)
+                if number is None or not isinstance(key, str):
+                    continue
+                restored_standard[key] = number
+            if restored_standard:
+                restored['endmember_standard_gibbs_J_mol'] = restored_standard
     return restored
 
 
@@ -466,6 +476,17 @@ def _equilibrium_cache_consumer_metadata(
     model_id = values.get('imcc_model_id')
     if model_id is not None:
         metadata['imcc_model_id'] = _equilibrium_cache_json(model_id)
+    # Only a non-empty map is stored, so an engine that never computed
+    # pure-endmember μ° keeps the previous cache bytes.
+    standard = values.get('endmember_standard_gibbs_J_mol')
+    if isinstance(standard, Mapping) and standard:
+        encoded = {
+            str(key): number
+            for key, raw in sorted(standard.items(), key=lambda item: str(item[0]))
+            if (number := finite_float(raw)) is not None
+        }
+        if encoded:
+            metadata['endmember_standard_gibbs_J_mol'] = encoded
     return metadata
 
 
@@ -1427,6 +1448,13 @@ class EquilibriumResult:
     # Other backends leave these fields unset.
     requested_fO2_log: Optional[float] = None
     printed_fO2_echo_log: Optional[float] = None
+
+    # Pure-liquid-endmember apparent Gibbs energies (J/mol) that the
+    # activity was divided out of. Empty when the engine did not report
+    # them; the parent-oxide bridge then refuses. Tail field so positional
+    # constructors keep their historic order. Not a cold field: the scorer
+    # reads it from the compact cache metadata.
+    endmember_standard_gibbs_J_mol: Dict[str, float] = field(default_factory=dict)
 
     def to_engine_cache_value(self, *, engine_id: str | None = None) -> Any:
         """Return the compact scorer-consumed equilibrium payload."""

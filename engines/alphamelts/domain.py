@@ -609,10 +609,11 @@ def melts_endmember_to_parent_oxide_activity(
 
     Same obstruction for every compound parent when this function is
     called without a temperature. Na2O and MgO have a separate owner,
-    :func:`parent_oxide_janaf_endmember_bridge`, which is the only path
-    that returns a number for them. FeO, CaO, K2O, and Cr2O3 stay
-    refusals: the carrier or the oxide liquid is not in JANAF, so an
-    engine-to-JANAF offset would not cancel.
+    :func:`parent_oxide_janaf_endmember_bridge`, which returns a number
+    only when the solve also reports the engine pure-endmember μ°.
+    FeO, CaO, K2O, and Cr2O3 stay refusals: the carrier or the oxide
+    liquid is not a JANAF table, so there is no parent standard state
+    in the engine's apparent-G frame.
 
     Therefore: identity when the parent is a reported oxide endmember.
     A same-named key is not that identity for any other oxide. Na2O,
@@ -815,23 +816,45 @@ def _positive_endmember_activity(
     return None
 
 
+def _reported_standard_gibbs_J_mol(
+    standard_gibbs: Mapping[str, float] | None, name: str,
+) -> float | None:
+    """Finite pure-endmember μ° in J/mol, or None when the solve omitted it."""
+
+    if not isinstance(standard_gibbs, Mapping):
+        return None
+    for label, raw in standard_gibbs.items():
+        key = str(label).strip().strip('"\'')
+        if key.endswith('_Liq'):
+            key = key[:-4]
+        if key != name:
+            continue
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value):
+            return value
+    return None
+
+
 def _bridge_reference_factor(
-    delta_kj: Decimal, nu_oxide: int, temperature_K: Decimal,
+    delta_J: Decimal, nu_oxide: int, temperature_K: Decimal,
 ) -> Decimal:
-    """exp(ΔG° / (nu_oxide RT)).
+    """exp(Δ / (nu_oxide R T)) with the R that built the engine activity.
 
-    ΔG° is kJ/mol and JANAF R*T is J/mol, so the exponent multiplies by
-    1000. The result is dimensionless. At ΔG° = 0 the factor is 1.
+    Δ is J/mol. R is ``GAS_CONSTANT`` (J/(mol·K)), the same constant
+    ``activity_from_chem_potential`` divides by, not the JANAF 8.31441
+    used inside a tabulated ΔfG. T is kelvin. The exponent is
+    dimensionless. At Δ = 0 the factor is 1.
 
-    JANAF is imported here, not at module import. ``domain`` is on the
-    path ``simulator`` uses to finish importing, so a top-level JANAF
-    import cycles before this module has defined its names.
+    The constant is imported here, not at module import. ``domain`` is
+    on the path ``simulator`` uses to finish importing.
     """
 
-    from simulator.reference_data.janaf import _janaf_rt_j_per_mol_K
+    from simulator.physical_constants import GAS_CONSTANT_DECIMAL
 
-    rt_j = _janaf_rt_j_per_mol_K(temperature_K)
-    exponent = (delta_kj * Decimal('1000')) / (Decimal(nu_oxide) * rt_j)
+    exponent = delta_J / (Decimal(nu_oxide) * GAS_CONSTANT_DECIMAL * temperature_K)
     return exponent.exp()
 
 
@@ -841,43 +864,69 @@ def parent_oxide_janaf_endmember_bridge(
     quantity: str,
     temperature_K: float | Decimal | None,
     endmember_activities: Mapping[str, float] | None,
+    engine_standard_gibbs_J_mol: Mapping[str, float] | None = None,
 ) -> ParentOxideBridgeResult | None:
-    """Parent-oxide activity from MELTS endmember activities and JANAF ΔfG.
+    """Parent-oxide activity in one Gibbs frame.
 
     Returns None when this parent has no closed route. The caller then
     uses :func:`melts_endmember_to_parent_oxide_activity`, which is the
     identity for SiO2, TiO2, Al2O3, Fe2O3, and H2O and a typed refusal
-    otherwise.
+    otherwise. A missing engine μ° is a typed refusal. This function
+    does not fall back to putting JANAF ΔfG in for the carrier and SiO2.
 
-    Derivation, for a route ``carrier = nu_oxide * parent + nu_silica * SiO2``.
-    MELTS reports ``a_i = exp((μ_i − μ°_i,engine) / RT)`` on the pure
-    endmember. Define the parent potential in that same frame by the
-    stoichiometry the endmembers already obey:
-    ``nu_oxide * μ_parent = μ_carrier − nu_silica * μ_SiO2``.
-    The activity against the pure liquid parent is
-    ``a_parent = exp((μ_parent − μ°_parent) / RT)``.
-    Each species that exists in both databases differs by a frame offset
-    δ = μ°_engine − ΔfG_JANAF. Substituting
-    ``μ_engine = μ_JANAF + δ`` makes δ_carrier − nu_silica*δ_SiO2 cancel
-    against the parent's own offset, because the reaction is balanced
-    and the parent's μ° is the JANAF value rather than an engine value
-    the model does not define. What remains uses only JANAF liquid ΔfG:
+    Premise. MELTS reports ``a_i = exp((μ_i − μ°_i,engine) / RT)`` with
+    ``R = GAS_CONSTANT``. ``μ°_i,engine`` is ``liq_phase.gibbs_energy``
+    of the pure liquid endmember at the solve T and P, in J/mol. That
+    number is an apparent Gibbs energy of formation (Berman/Ghiorso,
+    Benson-Helgeson): elements are referenced at 298.15 K, so
+    ``G_app(T) = ΔfH°(298.15) + ∫Cp dT − T·S°(T)``. JANAF prints
+    ``ΔfG(T)``, formation from the elements in their reference states at
+    T. The two differ by ``Σ n_el g_ref_el(T)``, and those element terms
+    cancel across a balanced reaction only when every species is on the
+    same convention. Converting the carrier and SiO2 to JANAF as well
+    would cancel the element terms and leave the engine-versus-JANAF
+    residual in the activity. That is not this formula.
+
+    Algebra, for ``carrier = nu_oxide * parent + nu_silica * SiO2``.
+    Reconstruct the engine-frame potentials
+    ``μ_i = μ°_i,engine + RT ln a_i`` and the parent by stoichiometry,
+    ``μ_parent = (μ_carrier − nu_silica * μ_SiO2) / nu_oxide``. The
+    activity against the pure liquid parent, in that same frame, is
+    ``a_parent = exp((μ_parent − μ°_parent) / RT)``. The parent's
+    standard state is the JANAF liquid converted into the apparent-G
+    convention, ``μ°_parent = ΔfG_parent(T) + Σ n_el g_ref_el(T)``, at
+    1 bar. Expanding gives
 
         a_parent = (a_carrier / a_SiO2**nu_silica)**(1/nu_oxide)
-                   * exp(ΔG° / (nu_oxide RT))
-        ΔG° = ΔfG_carrier − nu_silica*ΔfG_SiO2 − nu_oxide*ΔfG_parent
+                   * exp(Δ / (nu_oxide R T))
+        Δ = μ°_carrier,engine − nu_silica*μ°_SiO2,engine
+            − nu_oxide*G_app(parent)
 
-    Units: ΔfG is kJ/mol, R is JANAF 8.31441 J/(mol·K), T is kelvin,
-    and the exponent is dimensionless. The activities stay dimensionless.
-    Limiting case: when ``a_carrier / a_SiO2**nu_silica = exp(−ΔG°/RT)``,
-    a_parent is 1. A pure carrier liquid (a_carrier = 1) is not that
-    case, because a_SiO2 is not 1 in pure Na2SiO3 or pure Mg2SiO4.
+    with every Gibbs energy in J/mol. The engine values are the solve's
+    T,P. The parent value is the 1-bar JANAF conversion. This function
+    does not add a parent ``∫V dP``.
 
-    The activities are the engine's and ΔG° is JANAF's, so the result is
-    a bridge, not a certified single-database chain. Solid references are
-    not converted here; ``fusion_comparison_reference`` already moved
-    those onto the liquid before this call. This function does not read
-    the constant gamma table.
+    Units. Engine μ° and ``R T`` are J/mol. ``G_app`` is computed in
+    kJ/mol and multiplied by 1000 before the subtraction. ``R`` is
+    J/(mol·K) and T is kelvin, so the exponent is dimensionless. The
+    activities stay dimensionless.
+
+    Limiting case, not a JANAF round-trip. At 1673.15 K take engine
+    μ°(SiO2) = −1_800_000 J/mol and μ°(Na2SiO3) = −2_400_000 J/mol
+    (apparent-G scale; neither is the JANAF ΔfG of that liquid). With
+    a(SiO2) = 1 and
+    ``a(Na2SiO3) = exp(−Δ / RT)`` for the Δ above, a(Na2O) = 1.
+    Substituting the JANAF ΔfG of Na-017 and O-038 for those two engine
+    values does not return 1. A pure carrier liquid (a = 1, a(SiO2) = 1)
+    is not the limit either, unless those engine μ° happen to equal
+    ``nu_silica*μ°_SiO2 + nu_oxide*G_app(parent)``.
+
+    The activities and the carrier/SiO2 standard states are the
+    engine's. The parent standard state is JANAF's, moved onto the
+    engine convention. The result is a bridge. Solid references are not
+    converted here; ``fusion_comparison_reference`` already moved those
+    onto the liquid before this call. This function does not read the
+    constant gamma table.
     """
 
     parent = canonical_melt_oxide_activity_name(parent_oxide)
@@ -929,43 +978,76 @@ def parent_oxide_janaf_endmember_bridge(
             ),
             '',
         )
-    # JANAF stays off the module-import path. ``domain`` is imported while
-    # ``simulator`` is still initialising, so a top-level import cycles.
-    from simulator.reference_data.janaf import (
-        JanafParseError,
-        _formation_gibbs_energy_kj_per_mol_at,
+    # JANAF and the apparent-G helper stay off the module-import path.
+    # ``domain`` is imported while ``simulator`` is still initialising,
+    # and the helper's module imports the ThermoEngine package.
+    from simulator.melt_backend.pure_phase_janaf_score import (
+        ELEMENT_REFERENCE_TABLES,
+        apparent_gibbs_from_janaf_formation_kJ_mol,
+        janaf_apparent_element_counts,
     )
+    from simulator.reference_data.janaf import JanafParseError
 
     try:
-        g_carrier = _formation_gibbs_energy_kj_per_mol_at(
-            route.carrier_table, temperature,
+        g_app_parent_kJ = apparent_gibbs_from_janaf_formation_kJ_mol(
+            route.parent, float(temperature), formation_table_id=route.parent_table,
         )
-        g_parent = _formation_gibbs_energy_kj_per_mol_at(
-            route.parent_table, temperature,
+        element_tables = ','.join(
+            f'{name}:{ELEMENT_REFERENCE_TABLES[name]}'
+            for name in sorted(janaf_apparent_element_counts(route.parent))
         )
-        g_silica = _formation_gibbs_energy_kj_per_mol_at(
-            route.silica_table, temperature,
+    except (
+        JanafParseError, KeyError, ValueError, InvalidOperation,
+        OverflowError, ArithmeticError,
+    ) as exc:
+        return ParentOxideBridgeResult(
+            None,
+            (
+                f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                f'JANAF apparent Gibbs energy for {route.parent}(l) '
+                f'({route.parent_table}) is not usable at '
+                f'{temperature} K ({exc}); no extrapolation and '
+                f'no a({parent}) was invented'
+            ),
+            '',
         )
-        delta_kj = (
-            g_carrier
-            - Decimal(route.nu_silica) * g_silica
-            - Decimal(route.nu_oxide) * g_parent
+    mu_carrier_J = _reported_standard_gibbs_J_mol(
+        engine_standard_gibbs_J_mol, route.carrier,
+    )
+    mu_silica_J = _reported_standard_gibbs_J_mol(
+        engine_standard_gibbs_J_mol, 'SiO2',
+    )
+    if mu_carrier_J is None or mu_silica_J is None:
+        missing = route.carrier if mu_carrier_J is None else 'SiO2'
+        return ParentOxideBridgeResult(
+            None,
+            (
+                f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                f'engine pure-endmember standard-state Gibbs energy was '
+                f'not reported for {missing}; no a({parent}) was invented'
+            ),
+            '',
         )
-        factor = _bridge_reference_factor(delta_kj, route.nu_oxide, temperature)
+    try:
+        delta_J = (
+            Decimal(str(mu_carrier_J))
+            - Decimal(route.nu_silica) * Decimal(str(mu_silica_J))
+            - Decimal(route.nu_oxide) * g_app_parent_kJ * Decimal('1000')
+        )
+        factor = _bridge_reference_factor(delta_J, route.nu_oxide, temperature)
         ratio = (
             Decimal(str(carrier_activity))
             / (Decimal(str(silica_activity)) ** route.nu_silica)
         )
         activity = (ratio ** (Decimal(1) / Decimal(route.nu_oxide))) * factor
         value = float(activity)
-    except (JanafParseError, ValueError, InvalidOperation, OverflowError, ArithmeticError) as exc:
+    except (ValueError, InvalidOperation, OverflowError, ArithmeticError):
         return ParentOxideBridgeResult(
             None,
             (
                 f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
-                f'JANAF liquid ΔfG for {route.reaction} is not usable at '
-                f'{temperature} K ({exc}); no extrapolation and '
-                f'no a({parent}) was invented'
+                f'engine-frame bridge {route.reaction} is not usable at '
+                f'{temperature} K; no a({parent}) was invented'
             ),
             '',
         )
@@ -985,9 +1067,15 @@ def parent_oxide_janaf_endmember_bridge(
         f'route={route.reaction}; '
         f'carrier={route.carrier}; '
         f'nu_oxide={route.nu_oxide}; nu_SiO2={route.nu_silica}; '
-        f'standard_state=JANAF liquid formation Gibbs; '
-        f'tables={route.carrier_table}/{route.parent_table}/{route.silica_table}; '
+        f'engine_mu0=ThermoEngine pure-liquid-endmember apparent Gibbs '
+        f'(Berman/MELTS, elements at 298.15 K) at the solve T,P; '
+        f'parent_mu0=JANAF {route.parent_table} liquid ΔfG plus element '
+        f'reference g_ref ({element_tables}), apparent-G convention, 1 bar; '
+        f'pressure=engine mu0 is the solve pressure and the parent apparent '
+        f'Gibbs energy is 1 bar; no volume integral; '
         f'T_K={temperature}; '
+        f'mu0_{route.carrier}_J_mol={mu_carrier_J}; '
+        f'mu0_SiO2_J_mol={mu_silica_J}; '
         f'a_{route.carrier}={carrier_activity}; a_SiO2={silica_activity}; '
         f'a_{parent}={value}'
     )
