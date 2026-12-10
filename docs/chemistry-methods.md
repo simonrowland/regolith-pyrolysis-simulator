@@ -783,8 +783,8 @@ recorded warning.
   oxide activities its own vapor-pressure path consumes — the ideal-for-non-iron, Kress-for-iron
   treatment of §3 — but it does not run a Gibbs-energy minimization or compute phase boundaries. In
   trust-architecture vocabulary this is the `internal-analytical` model (the legacy input alias
-  `stub` also serializes as `internal-analytical`), and it is denylisted from certification claims:
-  it can supply exploratory diagnostic evidence but cannot certify a yield or phase claim.
+  `stub` also serializes as `internal-analytical`), an empirical screening engine. It can support
+  exploratory diagnosis but cannot certify a yield or phase claim.
 <!-- impl: §9 -> engines/builtin/__init__.py __all__:75 — builtin providers exported -->
 
 - **AlphaMELTS / MELTS** (via ThermoEngine / PetThermoTools) is the live path for silicate equilibrium:

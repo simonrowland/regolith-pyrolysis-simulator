@@ -229,15 +229,14 @@ directly too, which is why `--campaign C2A` works.
 
 ## 5. Backend selection (fidelity)
 
-- **`--backend internal-analytical`** (legacy alias `stub`; default): fast, deterministic, and
-  *physically grounded for the extraction side* — `_internal_analytical_equilibrium` uses first-principles
-  **Ellingham oxide-stability + Antoine vapor-pressure** thermodynamics (the real pO₂ /
-  temperature / composition levers, including the `SiO₂ ⇌ SiO + ½O₂` pathway). What it does
-  **not** include is a silicate-**melt solution model** — no liquidus, melt/solid phase
-  fractions, or non-ideal melt activities (`liquid_fraction` is left unsolved). So the
-  extraction sequence and product ledger are meaningful under `internal-analytical`; the
-  melt-phase numbers are idealized. (Both names resolve to the same backend; runs serialize
-  the canonical `internal-analytical` token in `backend_name`.)
+- **`--backend internal-analytical`** (legacy alias `stub`; default): a fast, deterministic
+  empirical screening engine using built-in Ellingham oxide-stability and Antoine
+  vapor-pressure models, including the `SiO₂ ⇌ SiO + ½O₂` pathway. It does **not** include a
+  silicate-**melt solution model** — no liquidus, melt/solid phase fractions, or non-ideal
+  melt activities (`liquid_fraction` is left unsolved). Treat its extraction sequence and
+  product ledger as screening output; melt-phase numbers are idealized. (Both names resolve
+  to the same backend; runs serialize the canonical `internal-analytical` token in
+  `backend_name`.)
 - **`--backend alphamelts`**: adds the real MELTS-family **melt solution model** on top of
   that vapor physics (liquidus, phase fractions, non-ideal activities; the diagnostic
   authority). Accurate but slow (~6+ min per equilibrium, and the liquidus search is a
@@ -281,8 +280,9 @@ directly too, which is why `--campaign C2A` works.
 - **Always `./.venv/bin/python`**, not a bare `python`.
 - **Run from the repo root** so `data/` and `engines/` resolve; `--output` is relative to
   the current directory.
-- **The default backend is `internal-analytical`** (legacy alias `stub`) — fast, with real Ellingham/Antoine *extraction*
-  thermodynamics but **without the silicate-melt solution model**. Pass
+- **The default backend is `internal-analytical`** (legacy alias `stub`), a fast empirical
+  screening engine using built-in Ellingham/Antoine vapor thermodynamics but **without the
+  silicate-melt solution model**. Pass
   `--backend alphamelts` for the full melt-phase equilibrium (slow). Each run records
   `run_metadata.backend` (plus `backend_status`, `backend_real_active`,
   `backend_authoritative`, `evidence_class`, and `engines_used`) alongside a

@@ -1064,6 +1064,10 @@ def _markdown(
         f"Refused rows excluded: {filters.get('refused_count', 0)}.",
         f"Feedstock: `{filters.get('feedstock')}`; engine: `{filters.get('engine') or 'all'}`; "
         f"level: `{filters.get('level')}`; order: `{filters.get('order')}`.",
+        (
+            "Engine note: `internal-analytical` is an empirical screening engine; "
+            "its leaderboard results do not certify yields or phase claims."
+        ),
     ]
     if refused_by_engine_rail is not None:
         refusal_counts = "; ".join(
