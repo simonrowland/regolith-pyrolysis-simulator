@@ -9,6 +9,7 @@ import yaml
 
 from simulator.battery.enums import Quantity, ValueKind
 from simulator.battery.migrate import Migrator
+from tests.helpers.corpus_paths import require_fidelity_corpus_root
 from tools import validate_literature_extracts as validator
 
 
@@ -150,10 +151,12 @@ def test_table1_and_figure6_pins_keep_full_caf2_composition_and_unknown_basis() 
         (FIGURE_AUDIT, FIGURE_AUDIT_SHA256),
         (TABLE_SOURCE, TABLE_SOURCE_SHA256),
     }
-    configured_corpus_root = os.environ.get("REGOLITH_CORPUS_ROOT", "").strip()
-    assert configured_corpus_root
-    corpus_root = Path(configured_corpus_root).expanduser().resolve()
     assert not (ROOT / FIGURE_AUDIT).exists()
+    configured_corpus_root = os.environ.get("REGOLITH_CORPUS_ROOT", "").strip()
+    corpus_root = require_fidelity_corpus_root(
+        configured_corpus_root or None,
+        len(document["fidelity_samples"]),
+    ).resolve()
     audit_path, audit_bytes, audit_sha256, refusal = validator._open_source_artifact(
         FIGURE_AUDIT,
         repository_root=ROOT,
