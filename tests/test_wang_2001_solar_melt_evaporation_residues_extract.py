@@ -27,6 +27,9 @@ TABLE1_STARTING_OXIDES = {
     "TiO2": "0.110",
     "FeO": "36.7",
 }
+TABLE1_STARTING_OXIDES_MIGRATED = {
+    formula: Decimal(amount) for formula, amount in TABLE1_STARTING_OXIDES.items()
+}
 TABLE1_STARTING_TRACE_PPM = {
     "La": "87.1",
     "Ce": "82.3",
@@ -389,7 +392,7 @@ def test_migrated_species_temperature_and_point_conditions() -> None:
         if quantity in {Quantity.RESIDUE_COMPONENT_COMPOSITION, Quantity.MASS_LOSS_FRACTION}:
             starting = conditions["starting_composition"]
             assert starting.state.is_value
-            assert starting.state.value == TABLE1_STARTING_OXIDES
+            assert starting.state.value == TABLE1_STARTING_OXIDES_MIGRATED
             assert starting.locator.page == 4
             assert starting.locator.published_page == 482
             assert starting.locator.pdf_page_index == 3
