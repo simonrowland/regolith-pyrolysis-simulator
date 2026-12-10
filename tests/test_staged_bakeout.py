@@ -232,6 +232,27 @@ def _assert_shuttle_metal_stays_visible(
     assert shuttle_produced_kg >= 0.95 * (na_debit_mol / 2.0) * m_fe_kg_per_mol
 
 
+def _assert_shuttle_fe_retains_produced(
+    shuttle_fe: float,
+    shuttle_produced_kg: float,
+) -> None:
+    """Every kg of shuttle-produced Fe stays in the metal phase.
+
+    c3_na_shuttle_reduction posts its Fe credit to process.metal_phase
+    and debits none of it. On this ceiling run that is the only Fe
+    credit into the metal-phase accounts (9.973 kg across 3 injects).
+    metal_phase_stratification_diagnostic then moves that Fe among
+    process.metal_phase, the bottom pool, and the float layer — the
+    three accounts this sum covers — with equal debit and credit, so
+    the sum cannot fall. No posted transition carries metal-phase Fe
+    out to vapor or a drain. Other Fe-metal sources contribute 0 kg
+    here; a later source could only add. Relative tolerance 1e-9.
+    Plain > 0 so an empty metal phase cannot pass.
+    """
+    assert shuttle_fe > 0.0
+    assert shuttle_fe >= shuttle_produced_kg * (1.0 - 1e-9)
+
+
 def _cumulative_transition_imbalance_kg(sim) -> float:
     registry = sim.atom_ledger.registry
     return sum(
@@ -311,7 +332,7 @@ def test_c2a_staged_k_shuttle_and_conservation_remain_visible(
         na_debit_mol,
         m_fe_kg_per_mol,
     )
-    assert shuttle_fe > 10.0
+    _assert_shuttle_fe_retains_produced(shuttle_fe, shuttle_produced_kg)
     assert max(s.temperature_C for s in shuttle_snapshots) < 1200.0
     assert _max_mass_balance_pct(sim) < MASS_BALANCE_MAX_PCT
     assert _cumulative_transition_imbalance_kg(sim) < 1e-6
