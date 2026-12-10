@@ -21,7 +21,7 @@ from simulator.state import (
 
 
 MULTI_TICK_COUNT = 4
-ZERO_COVER_MASS_RATIO_REGEN = None
+ZERO_COVER_MASS_RATIO_REGEN = 1.0
 C0_ENDPOINT_SETPOINTS = {
     "temp_range_C": [20, 950],
     "dT_dt_C_per_hr": 200,
