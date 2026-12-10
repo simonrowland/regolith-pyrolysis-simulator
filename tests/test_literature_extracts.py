@@ -5981,8 +5981,9 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   +    4 Richter starting-material table cells (t-2067)
 #   = 13323.
 #   + 1922 (2026-12-10, w1209b289): Saini 2023 printed-pages locators moved to the corpus, digest-pinned; source-blind only when the corpus is unmounted.
-#   = 15245.
-_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 15245
+#   + 5 (2026-12-10, w1210resstart): Neuman 2026 trace-start and reference pins cite a staged table transcription.
+#   = 15250.
+_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 15250
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6203,7 +6204,8 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     #   + 500 Lester Table 2-1 = 13319
     #   + 4 Richter starting-material cells = 13323.
     #   + 1922 (2026-12-10, w1209b289): Saini 2023 printed-pages locators moved to the corpus, digest-pinned; source-blind only when the corpus is unmounted.
-    #   = 15245.
+    #   + 5 (2026-12-10, w1210resstart): Neuman 2026 trace-start and reference pins cite a staged table transcription.
+    #   = 15250.
     assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_COUNT
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)
@@ -14930,16 +14932,21 @@ def test_initial_composition_leaf_fidelity_pin_rejects_mutated_value():
 
 
 def test_printed_trace_start_fidelity_pin_is_source_evidence(tmp_path, monkeypatch):
-    """A printed starting trace value is pinnable; neighboring metadata is not."""
-    source = b"sample,Cu\nEBT1,45.2\n"
+    """Printed element and oxide trace leaves are pinnable; metadata is not."""
+    source = b"component,value\nCu,45.2\nAg2O,353\n"
     artifact = tmp_path / "tables" / "trace-start.csv"
     artifact.parent.mkdir()
     artifact.write_bytes(source)
     digest = hashlib.sha256(source).hexdigest()
-    locator = {
+    element_locator = {
         "source_path": "tables/trace-start.csv",
         "source_sha256": digest,
         "line_range": "2-2",
+    }
+    oxide_locator = {
+        "source_path": "tables/trace-start.csv",
+        "source_sha256": digest,
+        "line_range": "3-3",
     }
     doc = _minimal_extract()
     doc["species"] = {}
@@ -14949,20 +14956,33 @@ def test_printed_trace_start_fidelity_pin_is_source_evidence(tmp_path, monkeypat
                 "printed_trace_composition_ppm": {
                     "state": {"tag": "value", "value": {"Cu": "45.2"}},
                 },
+                "printed_trace_oxide_composition_ug_per_g": {
+                    "state": {"tag": "value", "value": {"Ag2O": "353"}},
+                },
                 "metadata_note": {
                     "state": {"tag": "value", "value": {"Cu": "45.2"}},
                 },
             },
         },
     ]
-    sample = {
+    element_sample = {
         "path": "experiments[0].sample.printed_trace_composition_ppm.state.value.Cu",
         "value": "45.2",
         "reviewed_by": "independent reader",
         "reviewed_on": "2026-12-10",
-        "locator": locator,
+        "locator": element_locator,
     }
-    doc["fidelity_samples"] = [sample]
+    oxide_sample = {
+        "path": (
+            "experiments[0].sample.printed_trace_oxide_composition_ug_per_g."
+            "state.value.Ag2O"
+        ),
+        "value": "353",
+        "reviewed_by": "independent reader",
+        "reviewed_on": "2026-12-10",
+        "locator": oxide_locator,
+    }
+    doc["fidelity_samples"] = [element_sample, oxide_sample]
 
     errors = vle.validate_extract_document(
         doc,
@@ -14976,10 +14996,14 @@ def test_printed_trace_start_fidelity_pin_is_source_evidence(tmp_path, monkeypat
         doc, label="trace-start", artifact_root=tmp_path
     )
     assert not any(warning.kind == "source_blind_pin" for warning in warnings)
-    assert locator["source_sha256"] == hashlib.sha256(artifact.read_bytes()).hexdigest()
-    assert vle.check_fidelity_sample_matches(doc, sample) == []
+    assert not any(warning.kind == "unattested_sample" for warning in warnings)
+    assert element_locator["source_sha256"] == hashlib.sha256(
+        artifact.read_bytes()
+    ).hexdigest()
+    assert vle.check_fidelity_sample_matches(doc, element_sample) == []
+    assert vle.check_fidelity_sample_matches(doc, oxide_sample) == []
 
-    metadata_pin = copy.deepcopy(sample)
+    metadata_pin = copy.deepcopy(element_sample)
     metadata_pin["path"] = (
         "experiments[0].sample.metadata_note.state.value.Cu"
     )
@@ -14993,7 +15017,7 @@ def test_printed_trace_start_fidelity_pin_is_source_evidence(tmp_path, monkeypat
     )
     assert any("metadata-only paths refused" in error for error in metadata_errors)
 
-    doc["fidelity_samples"] = [sample]
+    doc["fidelity_samples"] = [element_sample, oxide_sample]
     with monkeypatch.context() as mutation:
         mutation.setattr(vle, "_path_is_initial_composition_evidence", lambda _: False)
         reverted_errors = vle.validate_extract_document(
@@ -15003,7 +15027,7 @@ def test_printed_trace_start_fidelity_pin_is_source_evidence(tmp_path, monkeypat
             check_fidelity_match=True,
             artifact_root=tmp_path,
         )
-    assert any("metadata-only paths refused" in error for error in reverted_errors)
+    assert sum("metadata-only paths refused" in error for error in reverted_errors) == 2
 
 
 def test_fidelity_sample_mutation_reds():

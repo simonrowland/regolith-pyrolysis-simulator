@@ -27,6 +27,8 @@ CORPUS_ROOT = regolith_corpus_root()
 PDF = CORPUS_ROOT / "raw" / SID / f"{SID}.pdf"
 SOURCE_PATH = f"raw/{SID}/{SID}.pdf"
 SOURCE_SHA256 = "02e602b38a470d2e8b1db0d357817dabeacfbe2a9a4a341b4c451d98715b4c75"
+TRACE_PIN_ARTIFACT = f"tables/{SID}/starting-composition-pins.csv"
+TRACE_PIN_SHA256 = "ffe7185db68c1326196606bd558befaf0f33760097fac8c49abcbfc8025506a3"
 
 if str(REPO_ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "tools"))
@@ -279,7 +281,7 @@ def _index_row() -> dict:
             "tables": {
                 "path": f"tables/{SID}",
                 "exists": True,
-                "file_count": 2,
+                "file_count": 3,
             },
             "commit": "f63ace28d3a18987c0d5443c578a5e698655bfdc",
         },
@@ -350,6 +352,40 @@ def test_starting_trace_maps_match_the_page_images_and_link_to_each_series() -> 
                 assert located["locator"]["page"] == physical_page
 
     assert_start_maps_match(document)
+
+    expected_pins = {
+        (
+            "species.SiO2.observations[neuman_2026_table_1_basalt_residue_oxide_"
+            "composition].values.series[24].K2O_wt_pct"
+        ): ("0.484", "2-2"),
+        (
+            "species.Cu.observations[neuman_2026_table_2_loess_cu_residue_ppm]."
+            "values.series[13].residue_ppm"
+        ): ("0.415", "3-3"),
+        (
+            "species.K.observations[neuman_2026_table_1_basalt_delta41k_nist_"
+            "srm_3141a].values.series[24].isotope_delta_delta41K_NIST_SRM_3141a_"
+            "permil"
+        ): ("6.41", "4-4"),
+        "experiments[0].sample.printed_trace_composition_ppm.state.value.Cu": (
+            "45.2",
+            "5-5",
+        ),
+        "experiments[1].sample.printed_trace_composition_ppm.state.value.Cu": (
+            "193",
+            "6-6",
+        ),
+    }
+    pins = {sample["path"]: sample for sample in document["fidelity_samples"]}
+    assert set(pins) == set(expected_pins)
+    for path, (value, line_range) in expected_pins.items():
+        sample = pins[path]
+        assert sample["value"] == value
+        assert sample["reviewed_by"] == "Codex"
+        assert sample["reviewed_on"] == "2026-12-10"
+        assert sample["locator"]["source_path"] == TRACE_PIN_ARTIFACT
+        assert sample["locator"]["source_sha256"] == TRACE_PIN_SHA256
+        assert sample["locator"]["line_range"] == line_range
 
     linked_trace_observations = [
         observation
