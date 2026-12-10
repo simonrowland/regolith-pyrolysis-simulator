@@ -2027,13 +2027,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._c7_product_report = {}
         self._c7_aluminothermic_applied = False
         self._c7_ca_shuttle_applied = False
-        # Stage-0 may publish a curve while loading, but its authority pin is
-        # not the new batch's first simulation read.
-        self._clear_melt_redox_gate_authority_for_completed_hour(
-            int(self.melt.hour)
-        )
-        self._liquid_feo_resolved_curve_hour = None
-
     @staticmethod
     def _load_species_formula_registry() -> dict:
         catalog = Path(__file__).resolve().parents[1] / 'data' / 'species_catalog.yaml'
@@ -5421,14 +5414,33 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._melt_redox_gate_authority_tick_hour = None
             self._melt_redox_gate_authority_tick_verdict_identity = None
             return False, None, False
-
-        if isinstance(pinned_authority, _MeltRedoxLiquidusFloorFallback):
-            current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
-            pinned_verdict = getattr(
+        # The validation-map runner pins one authority across its sampled row.
+        # Standalone same-hour reads still require an exact domain verdict.
+        row_pin_active = (
+            getattr(
                 self,
-                '_melt_redox_gate_authority_tick_verdict_identity',
+                '_melt_redox_gate_authority_row_pin_hour',
                 None,
             )
+            == int(self.melt.hour)
+        )
+        current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
+        pinned_verdict = getattr(
+            self,
+            '_melt_redox_gate_authority_tick_verdict_identity',
+            None,
+        )
+        row_pin_can_advance_verdict = (
+            row_pin_active
+            and current_verdict is not None
+            and pinned_verdict is not None
+            and current_verdict.reusable
+            and pinned_verdict.reusable
+            and current_verdict.projection_threshold_verdict == 'clear'
+            and pinned_verdict.projection_threshold_verdict == 'clear'
+        )
+
+        if isinstance(pinned_authority, _MeltRedoxLiquidusFloorFallback):
             verdict_matches = self._melt_redox_gate_pin_verdicts_match(
                 current_verdict,
                 pinned_verdict,
@@ -5437,18 +5449,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 redox_state,
                 pinned_authority.redox_state_identity,
             )
-            if verdict_matches and redox_state_matches:
+            if (
+                verdict_matches or row_pin_can_advance_verdict
+            ) and redox_state_matches:
+                if row_pin_can_advance_verdict and not verdict_matches:
+                    self._melt_redox_gate_authority_tick_verdict_identity = (
+                        current_verdict
+                    )
                 return True, pinned_authority, False
             # Preserve the floor fallback until its changed identity's
             # replacement resolves; typed refusal must leave retries possible.
             return False, None, True
 
-        current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
-        pinned_verdict = getattr(
-            self,
-            '_melt_redox_gate_authority_tick_verdict_identity',
-            None,
-        )
         verdict_matches = self._melt_redox_gate_pin_verdicts_match(
             current_verdict,
             pinned_verdict,
@@ -5473,7 +5485,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 redox_state,
                 pinned_authority.redox_state_identity,
             )
-        if verdict_matches and authority_is_reusable:
+        if (
+            verdict_matches or row_pin_can_advance_verdict
+        ) and authority_is_reusable:
+            if row_pin_can_advance_verdict and not verdict_matches:
+                self._melt_redox_gate_authority_tick_verdict_identity = (
+                    current_verdict
+                )
             return True, pinned_authority, False
 
         # Do not discard a same-hour pin before its replacement succeeds. A
@@ -5570,10 +5588,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # Live authority is retained in the tick pin. Only replay and
             # memo-hit records also populate the retained-hour fast path.
             curve = authority['curve']
+            is_floor_curve = (
+                curve.get('source')
+                == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+            )
             self._liquid_feo_resolved_curve_hour = (
-                None
-                if authority.get('disposition') == 'live'
-                else current_hour
+                current_hour
+                if is_floor_curve or authority.get('disposition') != 'live'
+                else None
             )
             self._liquid_feo_resolved_curve = curve
             self._liquid_feo_resolved_curve_domain_identity = getattr(

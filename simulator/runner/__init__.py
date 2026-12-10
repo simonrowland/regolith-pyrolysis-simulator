@@ -3126,7 +3126,10 @@ def build_per_hour_summary(
             species: {
                 key: items
                 for key, items in notices.items()
-                if key != "extrapolation_notice"
+                if key not in {
+                    "extrapolation_notice",
+                    "extrapolation_notices",
+                }
             }
             for species, notices in pressure_notices.items()
         }

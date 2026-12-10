@@ -1689,6 +1689,7 @@ class MAGEMinDomainIdentity:
         return (
             self.silica_verdict == 'extrapolated'
             and self.projection_threshold_verdict == 'clear'
+            and self.certified_band is not None
         )
 
     def matches(self, other: object) -> bool:
