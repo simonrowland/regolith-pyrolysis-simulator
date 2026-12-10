@@ -40,6 +40,7 @@ TEMPERATURE_CASES_K = (
     ("hot_pass_high", 2473.0),
 )
 PRESSURE_BAR = 1e-6
+ABSOLUTE_PRESSURE_FLOOR_PA = 1e-100
 STANDARD_OXYGEN = {"intrinsic_fO2_log": -9.0, "transport_pO2_bar": 1e-9}
 SPLIT_OXYGEN = {"intrinsic_fO2_log": -12.0, "transport_pO2_bar": 1e-6}
 ACTIVITY_INVENTORY_TEMPERATURE_K = 1773.15
@@ -421,13 +422,16 @@ def _capture_battery_point(
         Po2Request,
     )
 
-    dispatches: list[None] = []
+    from simulator.chemistry.kernel.capabilities import ChemistryIntent
+
+    vapor_pressure_dispatches: list[None] = []
     core = backend._core
     original_dispatch = core._dispatch_only
 
-    def capture_dispatch(*args: Any, **kwargs: Any) -> Any:
-        dispatches.append(None)
-        return original_dispatch(*args, **kwargs)
+    def capture_dispatch(intent: Any, *args: Any, **kwargs: Any) -> Any:
+        if intent == ChemistryIntent.VAPOR_PRESSURE:
+            vapor_pressure_dispatches.append(None)
+        return original_dispatch(intent, *args, **kwargs)
 
     core._dispatch_only = capture_dispatch
     try:
@@ -462,9 +466,12 @@ def _capture_battery_point(
             internal_provenance.get("oxygen_condition_source", "typed:not_reported")
         ),
     }
-    snapshot["vapor_pressure_dispatch"] = {
-        "count": len(dispatches),
-        "outcome": "dispatched" if dispatches else "typed:dispatch_not_reached",
+    snapshot["vapor_pressure_intent_dispatch"] = {
+        "count": len(vapor_pressure_dispatches),
+        "outcome": (
+            "dispatched" if vapor_pressure_dispatches
+            else "typed:dispatch_not_reached"
+        ),
     }
     return snapshot
 
@@ -500,19 +507,70 @@ def _capture_cleaned_melt_ag_refusal(
     return _snapshot(result)
 
 
-def _battery_oxide_composition_kg(
+def _battery_oxide_composition(
     feedstock: Mapping[str, Any],
-) -> dict[str, float]:
+) -> tuple[dict[str, float], dict[str, Any]]:
     from simulator.chemistry.melt_activity import MELT_OXIDE_CATIONS_PER_FORMULA
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        composition_kg_and_mol,
+    )
 
     composition_wt_pct = feedstock.get("composition_wt_pct", {})
     if not isinstance(composition_wt_pct, Mapping):
-        return {}
-    return {
-        str(oxide): float(wt_pct) * FEEDSTOCK_MASS_KG / 100.0
-        for oxide, wt_pct in composition_wt_pct.items()
-        if oxide in MELT_OXIDE_CATIONS_PER_FORMULA and float(wt_pct) > 0.0
+        raise TypeError("feedstock composition_wt_pct must be a mapping")
+
+    selected_wt_pct: dict[str, float] = {}
+    excluded_feedstock_keys: list[dict[str, Any]] = []
+    for oxide, raw_wt_pct in sorted(
+        composition_wt_pct.items(), key=lambda item: str(item[0])
+    ):
+        key = str(oxide)
+        wt_pct = float(raw_wt_pct)
+        if key not in MELT_OXIDE_CATIONS_PER_FORMULA:
+            excluded_feedstock_keys.append(
+                {
+                    "key": key,
+                    "wt_pct": wt_pct,
+                    "reason": (
+                        "not in MELT_OXIDE_CATIONS_PER_FORMULA; excluded from "
+                        "the oxide-only analytical melt input"
+                    ),
+                }
+            )
+        elif wt_pct <= 0.0:
+            excluded_feedstock_keys.append(
+                {
+                    "key": key,
+                    "wt_pct": wt_pct,
+                    "reason": "non-positive wt%; excluded from the analytical melt input",
+                }
+            )
+        else:
+            selected_wt_pct[key] = wt_pct
+
+    batch_kg, batch_mol = composition_kg_and_mol(selected_wt_pct)
+    scale = FEEDSTOCK_MASS_KG
+    composition_kg = {key: value * scale for key, value in batch_kg.items()}
+    composition_mol = {key: value * scale for key, value in batch_mol.items()}
+    selection = {
+        "source": "data/feedstocks.yaml composition_wt_pct",
+        "selection_rule": (
+            "pass only positive keys in MELT_OXIDE_CATIONS_PER_FORMULA; "
+            "all excluded source keys and reasons are listed here"
+        ),
+        "source_feedstock_keys": sorted(str(key) for key in composition_wt_pct),
+        "selected_feedstock_keys": sorted(selected_wt_pct),
+        "selected_composition_wt_pct": _normalize(selected_wt_pct),
+        "excluded_feedstock_keys": excluded_feedstock_keys,
+        "conversion_owner": (
+            "simulator.diagnostic_helpers.binary_pot_battery.composition_kg_and_mol"
+        ),
+        "owner_batch_mass_kg": 1.0,
+        "scaled_to_feedstock_mass_kg": scale,
+        "composition_kg": _normalize(composition_kg),
+        "composition_mol": _normalize(composition_mol),
     }
+    return composition_kg, selection
 
 
 def _case_id(feedstock_key: str, label: str) -> str:
@@ -785,12 +843,15 @@ def _openimcc_identity() -> dict[str, Any]:
 
 
 def _generation_revision() -> str:
-    result = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
-        capture_output=True,
-        check=False,
-        text=True,
-    )
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
+            capture_output=True,
+            check=False,
+            text=True,
+        )
+    except OSError:
+        return "typed:git_revision_unavailable"
     if result.returncode == 0 and result.stdout.strip():
         return result.stdout.strip()
     return "typed:git_revision_unavailable"
@@ -915,12 +976,12 @@ def collect_baselines() -> dict[str, Any]:
         compositions[feedstock_key]["feedstock_additives_kg"] = _normalize(
             additives_kg
         )
-        battery_composition_kg = _battery_oxide_composition_kg(
-            feedstocks_data[feedstock_key]
+        battery_composition_kg, battery_composition_selection = (
+            _battery_oxide_composition(feedstocks_data[feedstock_key])
         )
         battery_compositions[feedstock_key] = battery_composition_kg
-        compositions[feedstock_key]["battery_oxide_composition_kg"] = _normalize(
-            battery_composition_kg
+        compositions[feedstock_key]["battery_oxide_selection"] = (
+            battery_composition_selection
         )
         provider = BuiltinVaporPressureProvider(vapor_pressure_data)
         battery_backend = _InternalAnalyticalBatteryBackend()
@@ -958,7 +1019,8 @@ def collect_baselines() -> dict[str, Any]:
                 "input": {
                     **case_input,
                     "battery_composition_source": (
-                        "data/feedstocks.yaml composition_wt_pct"
+                        "data/feedstocks.yaml composition_wt_pct; see the "
+                        "explicit oxide-only selection in inputs.compositions"
                     ),
                     "battery_composition_kg": _normalize(
                         battery_composition_kg
@@ -1012,7 +1074,8 @@ def collect_baselines() -> dict[str, Any]:
         "input": {
             **split_input,
             "battery_composition_source": (
-                "data/feedstocks.yaml composition_wt_pct"
+                "data/feedstocks.yaml composition_wt_pct; see the "
+                "explicit oxide-only selection in inputs.compositions"
             ),
             "battery_composition_kg": _normalize(
                 mare_battery_composition_kg
@@ -1102,7 +1165,7 @@ def collect_baselines() -> dict[str, Any]:
         },
         "float_comparison": {
             "relative_tolerance": 1e-12,
-            "absolute_pressure_floor_Pa": 1e-30,
+            "absolute_pressure_floor_Pa": ABSOLUTE_PRESSURE_FLOOR_PA,
             "absolute_non_pressure_floor": 1e-15,
         },
         "provenance_representation": (

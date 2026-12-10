@@ -88,7 +88,7 @@ def _build_sim(
         # registry instance for the freshly seeded ledger, so the
         # availability monkeypatch above is re-applied after the
         # batch load to keep VapoRock unavailable for subsequent
-        # dispatches. The provider object lives on the registry; we
+        # dispatches.  The provider object lives on the registry; we
         # mutate it in place.
         _force_vaporock_unavailable_for_sim(sim)
     return sim
@@ -98,11 +98,11 @@ def _force_vaporock_unavailable_for_sim(sim: PyrolysisSimulator) -> None:
     """Make the simulator's registered :class:`VapoRockProvider` raise on
     dispatch so the kernel's fallback path takes over.
 
-    Used by :func:`_build_sim` to keep the goal-#7 chemistry-suite parity
-    tests green after goal #10's authority swap.  The function walks the
-    registry's authoritative slot for ``VAPOR_PRESSURE`` and flips an
-    internal flag so the provider's availability probe always reports
-    False; the provider then raises
+    Used by :func:`_build_sim` to keep the goal-#7 chemistry-suite
+    parity tests green after goal #10's authority swap.  The function
+    walks the registry's authoritative slot for ``VAPOR_PRESSURE`` and
+    flips an internal flag so the provider's availability probe always
+    reports False; the provider then raises
     :class:`ProviderUnavailableError` at dispatch time, the kernel sees
     the matching opt-in flag in
     :attr:`ChemistryKernel.allow_fallback_intents`, and the registered
@@ -125,7 +125,7 @@ def _force_vaporock_unavailable_for_sim(sim: PyrolysisSimulator) -> None:
     # ``_ensure_backend`` call to land in the ``unavailable`` branch
     # regardless of whether the upstream library imports cleanly.
     backend = getattr(provider, '_backend', None)
-    if backend is not None and hasattr(backend, "is_available"):
+    if backend is not None and hasattr(backend, 'is_available'):
         backend.is_available = _always_unavailable  # type: ignore[assignment]
     # Replace ``_ensure_backend`` outright so the provider never
     # constructs a fresh adapter when the patched one is missing.

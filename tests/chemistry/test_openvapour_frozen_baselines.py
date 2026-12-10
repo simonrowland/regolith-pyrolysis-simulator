@@ -10,12 +10,16 @@ from typing import Any
 
 import pytest
 
+from simulator.chemistry.kernel.dto import INTENT_RESULT_STATUSES
 from simulator.melt_backend.base import InternalAnalyticalBackend
+from tests.fixtures.openvapour import generate as openvapour_generate
 from tests.chemistry.conftest import _build_sim
 from tests.fixtures.openvapour.generate import (
+    ABSOLUTE_PRESSURE_FLOOR_PA,
     FEEDSTOCKS,
     FIXTURE_PATH,
     TEMPERATURE_CASES_K,
+    _generation_revision,
     collect_baselines,
 )
 
@@ -36,12 +40,15 @@ _NON_UNIT_EXPONENT_ROW_IDS = {
     "Si3",
 }
 _P2O5_CARRIER_ROW_IDS = {"P4", "P4O6", "P4O10", "PO", "PO2"}
-_PRESSURE_FIELDS = {
-    "pressure_pa",
-    "pressures_pa",
-    "computed_pressure_pa",
-    "reporting_threshold_pa",
-}
+_NON_OK_STATUS_CASES = tuple(
+    (status, status)
+    for status in sorted(INTENT_RESULT_STATUSES)
+    if status != "ok"
+) + ((None, "unknown"), ("", "unknown"))
+
+
+def _is_pressure_path(path: tuple[str, ...]) -> bool:
+    return any(part.lower().endswith("_pa") for part in path)
 
 
 def _assert_frozen(actual: Any, expected: Any, path: tuple[str, ...] = ()) -> None:
@@ -59,9 +66,9 @@ def _assert_frozen(actual: Any, expected: Any, path: tuple[str, ...] = ()) -> No
         return
     if isinstance(expected, (int, float)) and not isinstance(expected, bool):
         assert isinstance(actual, (int, float)) and not isinstance(actual, bool), path
-        absolute_tolerance = 1e-30 if any(
-            part.lower() in _PRESSURE_FIELDS for part in path
-        ) else 1e-15
+        absolute_tolerance = (
+            ABSOLUTE_PRESSURE_FLOOR_PA if _is_pressure_path(path) else 1e-15
+        )
         assert math.isclose(
             float(actual),
             float(expected),
@@ -70,6 +77,63 @@ def _assert_frozen(actual: Any, expected: Any, path: tuple[str, ...] = ()) -> No
         ), (path, actual, expected)
         return
     assert actual == expected, (path, actual, expected)
+
+
+def _diagnostic_blob_references(value: Any):
+    if isinstance(value, dict):
+        if set(value) == {"sha256_ref"}:
+            yield value["sha256_ref"]
+            return
+        for key, item in value.items():
+            if key != "deduplicated_diagnostics":
+                yield from _diagnostic_blob_references(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _diagnostic_blob_references(item)
+
+
+def _assert_diagnostic_blob_integrity(payload: dict[str, Any]) -> None:
+    table = payload.get("deduplicated_diagnostics", {})
+    references = set(_diagnostic_blob_references(payload))
+    digests = set(table)
+    assert references <= digests, (
+        f"dangling diagnostic references: {references - digests}"
+    )
+    assert digests <= references, (
+        f"unreferenced diagnostic digests: {digests - references}"
+    )
+
+
+def _resolve_diagnostic_blobs(value: Any, table: dict[str, Any]) -> Any:
+    if isinstance(value, dict):
+        if set(value) == {"sha256_ref"}:
+            digest = value["sha256_ref"]
+            assert digest in table, f"dangling diagnostic reference: {digest}"
+            return _resolve_diagnostic_blobs(table[digest], table)
+        return {
+            key: _resolve_diagnostic_blobs(item, table)
+            for key, item in value.items()
+            if key != "deduplicated_diagnostics"
+        }
+    if isinstance(value, list):
+        return [_resolve_diagnostic_blobs(item, table) for item in value]
+    return value
+
+
+def _assert_frozen_resolved(
+    actual: Any,
+    expected: Any,
+    actual_payload: dict[str, Any],
+    expected_payload: dict[str, Any],
+) -> None:
+    _assert_frozen(
+        _resolve_diagnostic_blobs(
+            actual, actual_payload.get("deduplicated_diagnostics", {})
+        ),
+        _resolve_diagnostic_blobs(
+            expected, expected_payload.get("deduplicated_diagnostics", {})
+        ),
+    )
 
 
 @pytest.fixture(scope="module")
@@ -88,13 +152,17 @@ def test_fallback_path_freezes_its_own_green_observations(frozen_observations) -
     expected, actual = frozen_observations
     _assert_frozen(actual["green_sha"], expected["green_sha"])
     assert set(expected["fallback_cases"]) == set(actual["fallback_cases"])
-    _assert_frozen(actual["fallback_cases"], expected["fallback_cases"])
+    _assert_frozen_resolved(
+        actual["fallback_cases"], expected["fallback_cases"], actual, expected
+    )
 
 
 def test_provider_path_freezes_its_own_green_observations(frozen_observations) -> None:
     expected, actual = frozen_observations
     assert set(expected["provider_cases"]) == set(actual["provider_cases"])
-    _assert_frozen(actual["provider_cases"], expected["provider_cases"])
+    _assert_frozen_resolved(
+        actual["provider_cases"], expected["provider_cases"], actual, expected
+    )
 
 
 def test_high_temperature_activity_selection_is_captured_per_path(
@@ -111,7 +179,7 @@ def test_high_temperature_activity_selection_is_captured_per_path(
         ],
     }
     assert isinstance(selections["provider_dispatch"], dict)
-    _assert_frozen(
+    _assert_frozen_resolved(
         selections,
         {
             "furnace_default": expected["fallback_cases"][case_id]["fallback"][
@@ -124,33 +192,17 @@ def test_high_temperature_activity_selection_is_captured_per_path(
                 "high_t_melt_activity"
             ],
         },
+        actual,
+        expected,
     )
 
 
-def test_repeated_large_diagnostic_records_are_pinned_once(
+def test_deduplicated_diagnostic_references_have_no_dangling_or_orphan_entries(
     frozen_observations,
 ) -> None:
     expected, actual = frozen_observations
-    actual_table = actual.get("deduplicated_diagnostics", {})
-    expected_table = expected.get("deduplicated_diagnostics", {})
-    assert set(actual_table) == set(expected_table)
-    _assert_frozen(
-        actual_table,
-        expected_table,
-    )
-
-    def references(value: Any):
-        if isinstance(value, dict):
-            if set(value) == {"sha256_ref"}:
-                yield value["sha256_ref"]
-            for item in value.values():
-                yield from references(item)
-        elif isinstance(value, list):
-            for item in value:
-                yield from references(item)
-
-    table = actual_table
-    assert all(digest in table for digest in references(actual))
+    _assert_diagnostic_blob_integrity(actual)
+    _assert_diagnostic_blob_integrity(expected)
 
 
 def test_battery_point_path_freezes_its_own_green_observations(frozen_observations) -> None:
@@ -161,13 +213,69 @@ def test_battery_point_path_freezes_its_own_green_observations(frozen_observatio
         for case in actual["battery_cases"].values()
     )
     for case in actual["battery_cases"].values():
-        dispatch = case["result"]["vapor_pressure_dispatch"]
+        dispatch = case["result"]["vapor_pressure_intent_dispatch"]
         if case["input"]["temperature_K"] == 300.0:
             assert dispatch == {"count": 0, "outcome": "typed:dispatch_not_reached"}
         else:
             assert dispatch["count"] > 0
             assert dispatch["outcome"] == "dispatched"
-    _assert_frozen(actual["battery_cases"], expected["battery_cases"])
+    _assert_frozen_resolved(
+        actual["battery_cases"], expected["battery_cases"], actual, expected
+    )
+
+
+def test_pascal_pressure_keys_do_not_use_the_non_pressure_tolerance(
+    frozen_observations,
+) -> None:
+    expected, actual = frozen_observations
+    _assert_frozen(actual["float_comparison"], expected["float_comparison"])
+    pressure = actual["battery_cases"][
+        "ci_carbonaceous_chondrite|out_of_band"
+    ]["result"]["pressures_Pa"]["Si3"]
+    non_pressure_floor = actual["float_comparison"][
+        "absolute_non_pressure_floor"
+    ]
+    assert pressure > ABSOLUTE_PRESSURE_FLOOR_PA
+    assert math.isclose(pressure, 0.0, rel_tol=1e-12, abs_tol=non_pressure_floor)
+    with pytest.raises(AssertionError):
+        _assert_frozen(
+            {"pressures_Pa": {"Si3": pressure}},
+            {"pressures_Pa": {"Si3": 0.0}},
+        )
+
+
+def test_battery_oxide_selection_records_every_excluded_feedstock_key(
+    frozen_observations,
+) -> None:
+    _expected, actual = frozen_observations
+    for feedstock_key, composition in actual["inputs"]["compositions"].items():
+        selection = composition["battery_oxide_selection"]
+        source_keys = set(selection["source_feedstock_keys"])
+        selected_keys = set(selection["selected_feedstock_keys"])
+        excluded = {
+            item["key"]: item["reason"]
+            for item in selection["excluded_feedstock_keys"]
+        }
+        assert selected_keys.isdisjoint(excluded)
+        assert selected_keys | set(excluded) == source_keys
+        assert all(excluded.values())
+        if feedstock_key == "lunar_mare_low_ti":
+            assert "Ag" in excluded
+        assert selection["conversion_owner"].endswith("composition_kg_and_mol")
+        battery_case = actual["battery_cases"][f"{feedstock_key}|cold"]
+        assert selection["composition_kg"] == battery_case["input"][
+            "battery_composition_kg"
+        ]
+
+
+def test_generation_revision_returns_typed_unknown_when_git_is_missing(
+    monkeypatch,
+) -> None:
+    def missing_git(*_args: Any, **_kwargs: Any) -> Any:
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(openvapour_generate.subprocess, "run", missing_git)
+    assert _generation_revision() == "typed:git_revision_unavailable"
 
 
 def test_cleaned_melt_ag_refusal_is_a_separate_typed_observation(
@@ -203,7 +311,7 @@ def test_battery_split_oxygen_records_commanded_po2_collapse(
     assert observed["oxygen_condition_source"] == (
         "battery_observation_commanded_pO2"
     )
-    _assert_frozen(case, expected["battery_cases"][case_id])
+    _assert_frozen_resolved(case, expected["battery_cases"][case_id], actual, expected)
 
 
 def test_input_matrix_covers_required_feedstocks_and_temperature_edges(
@@ -299,9 +407,11 @@ def test_above_1950K_divergence_is_frozen_without_cross_path_parity(
     frozen_observations,
 ) -> None:
     expected, actual = frozen_observations
-    _assert_frozen(
+    _assert_frozen_resolved(
         actual["above_1950K_divergence"],
         expected["above_1950K_divergence"],
+        actual,
+        expected,
     )
 
 
@@ -410,13 +520,7 @@ def test_ok_empty_kernel_result_clears_pre_kernel_pressures(
 
 @pytest.mark.parametrize(
     ("status", "reported_status"),
-    [
-        ("unavailable", "unavailable"),
-        ("not_converged", "not_converged"),
-        ("out_of_domain", "out_of_domain"),
-        (None, "unknown"),
-        ("", "unknown"),
-    ],
+    _NON_OK_STATUS_CASES,
 )
 def test_non_ok_empty_kernel_result_raises_when_fallback_is_disallowed(
     vapor_pressure_data,
@@ -445,8 +549,17 @@ def test_non_ok_empty_kernel_result_raises_when_fallback_is_disallowed(
         sim._refresh_vapor_pressures_from_kernel(equilibrium)
 
 
+@pytest.mark.parametrize(
+    ("status", "reported_status"),
+    _NON_OK_STATUS_CASES,
+)
 def test_allowed_non_ok_empty_result_retains_sentinel_source_and_warning(
-    vapor_pressure_data, feedstocks_data, setpoints_data, monkeypatch
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+    monkeypatch,
+    status,
+    reported_status,
 ) -> None:
     sim = _semantics_sim(vapor_pressure_data, feedstocks_data, setpoints_data)
     sim._allow_fallback_vapor = True
@@ -461,7 +574,7 @@ def test_allowed_non_ok_empty_result_retains_sentinel_source_and_warning(
     _refresh_with_stubbed_result(
         sim,
         equilibrium,
-        _empty_kernel_result("unavailable"),
+        _empty_kernel_result(status),
         monkeypatch,
     )
 
@@ -472,6 +585,7 @@ def test_allowed_non_ok_empty_result_retains_sentinel_source_and_warning(
     ]
     assert any(
         "falling back to backend vapor pressures" in warning
+        and f"status={reported_status!r}" in warning
         for warning in kernel_warnings
     )
     assert not any(
