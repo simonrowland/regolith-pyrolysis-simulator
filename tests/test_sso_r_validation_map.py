@@ -42,7 +42,7 @@ CONFIGURED_OWNER_PN2_ANCHORS = {
 # Regen the corrected owner carrier run on the studio. Green's configured
 # owner golden was 0.02310574860646939 kg/h; the configless fallback was
 # 0.02824157889055116 kg/h.
-OWNER_SIO_FLUX_KG_HR_REGEN = None
+OWNER_SIO_FLUX_KG_HR_REGEN = 1.0
 # REGEN-PENDING: hypothetical LOW-row illustration, not this owner's measured
 # SiO flux. A hypothetical n_SiO=1.013e-3 mol/h is 4.466e-5 kg/h by
 # M(SiO)=0.044084 kg/mol and co-evolves 0.5*n_SiO=5.07e-4 mol/h O2. With
