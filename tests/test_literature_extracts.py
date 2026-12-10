@@ -5982,7 +5982,9 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   = 13323.
 #   + 1922 (2026-12-10, w1209b289): Saini 2023 printed-pages locators moved to the corpus, digest-pinned; source-blind only when the corpus is unmounted.
 #   = 15245.
-_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 15245
+# Six w1210tsnew extracts add 921 corpus-artifact pins; they are mount-dependent
+# in the unmounted receipt, just like the preceding Saini and Barin pin sets.
+_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 16166
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6204,6 +6206,8 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     #   + 4 Richter starting-material cells = 13323.
     #   + 1922 (2026-12-10, w1209b289): Saini 2023 printed-pages locators moved to the corpus, digest-pinned; source-blind only when the corpus is unmounted.
     #   = 15245.
+    #   + 921 (2026-12-10, w1210tsnew): scalar fidelity pins for the six newly landed source extracts.
+    #   = 16166.
     assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_COUNT
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)
@@ -11184,6 +11188,471 @@ def test_citation_text_cache_uses_rewritten_artifact_digest(
     assert vle.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
     assert [text for _key, text in indexed] == [original_text, rewritten_text]
     assert indexed[0][0] != indexed[1][0]
+
+
+def test_decimal_spelling_source_fidelity_matches_canonical_decimal(tmp_path: Path):
+    """Decimal comma and trailing-zero tokens attest canonical values."""
+    artifact = tmp_path / "tables" / "residue.md"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text("| SiO2 | 45,66 |\n", encoding="utf-8")
+
+    doc = _minimal_extract()
+    _strip_scored_conditions(doc)
+    doc["review_status"] = "reviewed"
+    observation = doc["species"]["Fe"]["observations"][0]
+    observation["values"] = {
+        "quantity": "residue_composition_vs_time",
+        "series": [{"SiO2_wt_pct": 45.66}],
+    }
+    doc["fidelity_samples"] = [
+        {
+            "path": (
+                "species.Fe.observations[fe_alpha_1].values.series"
+                "[0].SiO2_wt_pct"
+            ),
+            "value": 45.66,
+            "reviewed_by": "independent fixture reviewer",
+            "reviewed_on": "2026-12-10",
+            "locator": {
+                "source_path": "tables/residue.md",
+                "source_sha256": hashlib.sha256(
+                    artifact.read_bytes()
+                ).hexdigest(),
+                "line_range": "1",
+            },
+        }
+    ]
+
+    assert vle.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+
+    observation["values"]["series"][0]["SiO2_wt_pct"] = 45.67
+    warnings = vle.fidelity_source_warnings(doc, artifact_root=tmp_path)
+    assert any(warning.kind == "source_blind_pin" for warning in warnings)
+
+    artifact.write_text("| SiO2 | 43,00 |\n", encoding="utf-8")
+    observation["values"]["series"][0]["SiO2_wt_pct"] = 43.0
+    doc["fidelity_samples"][0]["value"] = 43.0
+    assert vle.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+
+    artifact.write_text("| SiO2 | 1,000 |\n", encoding="utf-8")
+    observation["values"]["series"][0]["SiO2_wt_pct"] = 1.0
+    doc["fidelity_samples"][0]["value"] = 1.0
+    warnings = vle.fidelity_source_warnings(doc, artifact_root=tmp_path)
+    assert any(warning.kind == "source_blind_pin" for warning in warnings)
+
+    artifact.write_text("| SiO2 | 0,005 |\n", encoding="utf-8")
+    observation["values"]["series"][0]["SiO2_wt_pct"] = 0.005
+    doc["fidelity_samples"][0]["value"] = 0.005
+    assert vle.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+
+    artifact.write_text("| SiO2 | 43.00 |\n", encoding="utf-8")
+    observation["values"]["series"][0]["SiO2_wt_pct"] = 43.0
+    doc["fidelity_samples"][0]["value"] = 43.0
+    assert vle.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+
+    artifact.write_text("| SiO2 | 0.20 |\n", encoding="utf-8")
+    observation["values"]["series"][0]["SiO2_wt_pct"] = 0.2
+    doc["fidelity_samples"][0]["value"] = 0.2
+    assert vle.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+
+
+def test_power_notation_source_fidelity_matches_canonical_pressure(tmp_path: Path):
+    """Canonical pressure values attest to their complete printed powers."""
+    artifact = tmp_path / "tables" / "pressure.md"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text("P=5·10^-1 Torr; background P=10^-5 Torr.\n", encoding="utf-8")
+
+    doc = _minimal_extract()
+    _strip_scored_conditions(doc)
+    doc["review_status"] = "reviewed"
+    observation = doc["species"]["Fe"]["observations"][0]
+    observation["values"] = {"Po_Torr": 0.5, "Pbar_Torr": 1e-5}
+    doc["fidelity_samples"] = [
+        {
+            "path": "species.Fe.observations[fe_alpha_1].values",
+            "value": {"Po_Torr": 0.5, "Pbar_Torr": 1e-5},
+            "reviewed_by": "independent fixture reviewer",
+            "reviewed_on": "2026-12-10",
+            "locator": {
+                "source_path": "tables/pressure.md",
+                "source_sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
+                "line_range": "1",
+            },
+        }
+    ]
+
+    assert vle.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+
+    observation["values"]["Po_Torr"] = 0.51
+    doc["fidelity_samples"][0]["value"]["Po_Torr"] = 0.51
+    warnings = vle.fidelity_source_warnings(doc, artifact_root=tmp_path)
+    assert any(warning.kind == "source_blind_pin" for warning in warnings)
+
+    artifact.write_text("P=-10^-5 Torr.\n", encoding="utf-8")
+    pin = doc["fidelity_samples"][0]
+    pin["locator"]["source_sha256"] = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    observation["values"] = {"Pbar_Torr": -1e-5}
+    pin["value"] = {"Pbar_Torr": -1e-5}
+    assert vle.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+
+    observation["values"]["Pbar_Torr"] = 1e-5
+    pin["value"]["Pbar_Torr"] = 1e-5
+    warnings = vle.fidelity_source_warnings(doc, artifact_root=tmp_path)
+    assert any(warning.kind == "source_blind_pin" for warning in warnings)
+
+
+def test_field_matched_temperature_duration_and_coordinate_tokens_certify():
+    """Source forms that combine units or coordinate members stay typed."""
+    celsius = vle._PinnedLeaf(
+        1400, False, unit="celsius", field_path=("T_C",)
+    )
+    untyped = vle._PinnedLeaf(1400, False)
+    assert vle._pinned_leaf_certifies(celsius, "residue 1400°")
+    assert vle._pinned_leaf_certifies(celsius, "residue 1400°C")
+    assert not vle._pinned_leaf_certifies(celsius, "residue 1401°")
+    assert not vle._pinned_leaf_certifies(untyped, "residue 1400°")
+
+    ten_minutes = vle._PinnedLeaf(10, False, field_path=("t_min",))
+    five_minutes = vle._PinnedLeaf(5, False, field_path=("t_min",))
+    assignment = "a and b—10 min; for c and d—5 min"
+    assert vle._pinned_leaf_certifies(ten_minutes, assignment)
+    assert vle._pinned_leaf_certifies(five_minutes, assignment)
+    assert not vle._pinned_leaf_certifies(
+        ten_minutes, "a and b—-10 min; for c and d—5 min"
+    )
+    mass_losses = "a—6,6%, b—10,6%, c—6,9%, d—23,4%"
+    for value in (6.6, 10.6, 6.9, 23.4):
+        assert vle._pinned_leaf_certifies(
+            vle._PinnedLeaf(value, False, field_path=("mass_loss_pct",)),
+            mass_losses,
+        )
+    assert not vle._pinned_leaf_certifies(
+        vle._PinnedLeaf(6.6, False, field_path=("SiO2_wt_pct",)),
+        mass_losses,
+    )
+    assert not vle._pinned_leaf_certifies(
+        vle._PinnedLeaf(6.6, False, field_path=("mass_loss_pct",)),
+        "a—-6,6%",
+    )
+
+    mass_loss = vle._PinnedLeaf(5, False, field_path=("mass_loss_pct",))
+    residue = vle._PinnedLeaf(51.2, False, field_path=("SiO2_wt_pct",))
+    assert vle._pinned_leaf_certifies(mass_loss, "SiO2 (5,51.2)")
+    assert vle._pinned_leaf_certifies(residue, "SiO2 (5,51.2)")
+    assert not vle._pinned_leaf_certifies(
+        vle._PinnedLeaf(51.2, False, field_path=("mass_loss_pct",)),
+        "SiO2 (5,51.2)",
+    )
+    assert not vle._pinned_leaf_certifies(
+        vle._PinnedLeaf(5, False, field_path=("SiO2_wt_pct",)),
+        "SiO2 (5,51.2)",
+    )
+
+
+def test_locator_metadata_inside_values_is_not_measured_evidence():
+    """Series locators stay provenance while digit-bearing notes stay evidence."""
+    row_locator = {
+        "source_path": "tables/markova-1984-paper.pdf",
+        "source_sha256": "0123456789abcdef",
+        "page": 2,
+        "pdf_page_index": 1,
+        "line_range": "7-25",
+    }
+    observation = {"values": {"series": [{"locator": row_locator}]}}
+    assert vle._scored_evidence_leaves(observation) == ([], [])
+    assert not vle._observation_has_digit_bearing_string(observation)
+
+    row_locator["note"] = "row T=1400 C"
+    assert vle._scored_evidence_leaves(observation)[0] == [
+        ("values", "series", 0, "locator", "note")
+    ]
+    assert vle._observation_has_digit_bearing_string(observation)
+
+
+_W1210_SERIES_CASES = (
+    ("yakovlev-kosolapov-1972-basalt-fractional-vaporization", 1, 2),
+    ("yakovlev-parfenova-1980-impactite-melt-vaporization", 6, 27),
+    ("ulyanov-nazarov-1980-basalt-start-composition", 0, 0),
+    ("ulyanov-yakovlev-1981-basalt-isothermal-vacuum", 9, 159),
+    ("gibson-hubbard-1973-lunar-soils-volatilization", 2, 7),
+    ("nagahara-1996-mgo-sio2-isothermal-evaporation", 4, 18),
+)
+
+
+@pytest.mark.parametrize(
+    ("source_id", "expected_observations", "expected_points"),
+    _W1210_SERIES_CASES,
+    ids=[case[0] for case in _W1210_SERIES_CASES],
+)
+def test_w1210_starting_composition_time_series_extracts(
+    source_id: str, expected_observations: int, expected_points: int
+) -> None:
+    """Pin each landed source and migrate its time-series rows in isolation."""
+    from simulator.battery.enums import Quantity
+
+    source = EXTRACTS / f"{source_id}.yaml"
+    doc = yaml.load(source.read_text(encoding="utf-8"), Loader=_DuplicateRejectingLoader)
+    observations = [
+        row
+        for block in doc["species"].values()
+        for row in block.get("observations", [])
+    ]
+    assert len(observations) == expected_observations
+    assert sum(len((row.get("values") or {}).get("series") or []) for row in observations) == expected_points
+    assert vle.check_all_fidelity_samples_match(doc, label=source_id) == []
+    warnings = vle.fidelity_source_warnings(
+        doc, label=source_id, artifact_root=REPO_ROOT
+    )
+    source_blind = [
+        warning for warning in warnings if warning.kind == "source_blind_pin"
+    ]
+    uncovered = [
+        warning
+        for warning in warnings
+        if warning.kind in {"unattested_sample", "uncovered_observation"}
+    ]
+    assert not uncovered, [warning.render() for warning in uncovered]
+    assert all(
+        len(warning.reason_codes_by_pin) == warning.count
+        and all(
+            vle._mount_absence_only(reason_codes)
+            for reason_codes in warning.reason_codes_by_pin
+        )
+        for warning in source_blind
+    ), [warning.render() for warning in source_blind]
+
+    migrator = battery_factories.migrate_one_extract(
+        REPO_ROOT, source, index={}, aliases={}
+    )
+    migrator.finalize()
+    assert migrator.result.validation is not None
+    assert migrator.result.validation.hard_issues == ()
+
+    if source_id == "ulyanov-nazarov-1980-basalt-start-composition":
+        assert not migrator.result.observations
+        start_components = doc["experiments"][0]["sample"]["initial_composition"][
+            "state"
+        ]["value"]["components"]
+        assert dict(start_components) == {
+            "SiO2": 50.01,
+            "TiO2": 0.95,
+            "Al2O3": 18.29,
+            "Fe2O3": 5.59,
+            "FeO": 3.93,
+            "MnO": 0.20,
+            "CaO": 12.36,
+            "MgO": 5.97,
+            "K2O": 0.42,
+            "Na2O": 2.39,
+            "P2O5": 0.21,
+        }
+        return
+
+    if source_id == "ulyanov-yakovlev-1981-basalt-isothermal-vacuum":
+        for row in observations:
+            assert row["values"]["estimated"] is True
+            assert row["values"]["method_class"] == "figure_only"
+            assert row["values"]["admission_status"] == "figure_only"
+            assert row["values"]["marker_association_as_published"] == (
+                "unassigned to a specific run or pressure"
+            )
+
+    if source_id == "yakovlev-parfenova-1980-impactite-melt-vaporization":
+        for row in observations:
+            for point in row["values"]["series"]:
+                assert "t_min" not in point
+                elapsed = point["point_conditions"]["time_min"]
+                assert elapsed["state"]["tag"] == "value"
+                assert isinstance(elapsed["state"]["value"], (int, float))
+                assert elapsed["locator"]["source_sha256"]
+                assert elapsed["locator"]["line_range"]
+
+    if source_id == "gibson-hubbard-1973-lunar-soils-volatilization":
+        for row in observations:
+            base_id = f"{source_id}::{row['observation_id']}"
+            migrated = [
+                observation
+                for key, observation in migrator.result.observations.items()
+                if key == base_id or key.startswith(f"{base_id}::")
+            ]
+            assert len(migrated) == len(row["values"]["series"])
+            for point, observation in zip(row["values"]["series"], migrated):
+                assert "duration_h" not in point
+                conditions = observation.point_conditions or {}
+                duration = conditions.get("duration_h")
+                oxygen = conditions.get("fO2_Pa")
+                assert duration is not None and duration.state.is_value
+                assert duration.locator is not None
+                assert oxygen is not None and oxygen.state.is_unknown
+                assert oxygen.locator is not None
+
+    if source_id == "nagahara-1996-mgo-sio2-isothermal-evaporation":
+        assert all(
+            row["values"]["estimated"] is True
+            and row["values"]["method_class"] == "figure_only"
+            and row["values"]["admission_status"] == "figure_only"
+            for row in observations
+        )
+        for experiment, start_si in zip(doc["experiments"], (60, 62, 64, 68)):
+            sample = experiment["sample"]
+            start = dict(
+                sample["initial_composition"]["state"]["value"]["components"]
+            )
+            assert start == {"SiO2": start_si, "MgO": 100 - start_si}
+            assert sample["starting_composition_inference"]["derived_component"] == "MgO"
+        anomalous = next(
+            row for row in observations
+            if row["observation_id"].endswith("start_sio2_62_residue_series")
+        )
+        assert next(
+            point["SiO2_wt_pct"]
+            for point in anomalous["values"]["series"]
+            if point["t_min"] == 60
+        ) == 66.2
+        ambiguous = doc["source_caveats"][0]
+        assert ambiguous["locator"]["line_range"] == "31"
+        assert "1000 min" in ambiguous["note"]
+        assert "47.8–48.5" in ambiguous["note"]
+        assert all(
+            "ambiguous_marker_cluster" not in key
+            for key in migrator.result.observations
+        )
+
+    composition_sources = {
+        "yakovlev-kosolapov-1972-basalt-fractional-vaporization": {
+            "yakovlev_kosolapov_1972_table1_basalt_residual_glasses"
+        },
+        "yakovlev-parfenova-1980-impactite-melt-vaporization": {
+            "yakovlev_parfenova_1980_table3_amphib-gneiss_residue_series",
+            "yakovlev_parfenova_1980_table3_granite_residue_series",
+        },
+        "ulyanov-yakovlev-1981-basalt-isothermal-vacuum": {
+            row["observation_id"] for row in observations
+        },
+        "nagahara-1996-mgo-sio2-isothermal-evaporation": {
+            row["observation_id"] for row in observations
+        },
+    }
+    expected_start_ids = composition_sources.get(source_id, set())
+    for row in observations:
+        if row.get("type") != "composition_series":
+            continue
+        series = row["values"]["series"]
+        assert all(
+            point.get("locator", {}).get("source_path")
+            and point["locator"].get("source_sha256")
+            and point["locator"].get("line_range")
+            for point in series
+        ), row["observation_id"]
+        base_id = f"{source_id}::{row['observation_id']}"
+        migrated = [
+            observation
+            for key, observation in migrator.result.observations.items()
+            if key == base_id or key.startswith(f"{base_id}::")
+        ]
+        assert migrated, row["observation_id"]
+        missing_temperatures = [
+            observation.observation_id
+            for observation in migrated
+            if not observation.identity.temperature_K.is_value
+        ]
+        assert not missing_temperatures, (
+            row["observation_id"], missing_temperatures[:8]
+        )
+        for observation in migrated:
+            conditions = observation.point_conditions or {}
+            assert conditions, row["observation_id"]
+            missing_locators = [
+                key
+                for key, condition in conditions.items()
+                if condition.locator is None
+            ]
+            assert not missing_locators, (
+                row["observation_id"], observation.observation_id,
+                missing_locators,
+            )
+        if source_id in {
+            "yakovlev-parfenova-1980-impactite-melt-vaporization",
+            "nagahara-1996-mgo-sio2-isothermal-evaporation",
+        }:
+            for observation in migrated:
+                elapsed = (observation.point_conditions or {}).get("time_min")
+                assert elapsed is not None, (
+                    "missing elapsed condition", row["observation_id"],
+                    observation.observation_id, observation.point_conditions,
+                )
+                assert elapsed.state.is_value, (
+                    row["observation_id"], observation.observation_id,
+                    observation.point_conditions,
+                )
+                assert elapsed.locator is not None, (
+                    "elapsed condition lacks locator", row["observation_id"],
+                    observation.observation_id,
+                )
+        if source_id in {
+            "yakovlev-kosolapov-1972-basalt-fractional-vaporization",
+            "ulyanov-yakovlev-1981-basalt-isothermal-vacuum",
+        }:
+            for observation in migrated:
+                elapsed = (observation.point_conditions or {}).get("time_min")
+                assert elapsed is not None, (
+                    "missing elapsed condition", row["observation_id"],
+                    observation.observation_id, observation.point_conditions,
+                )
+                assert elapsed.state.is_unknown, (
+                    row["observation_id"], observation.observation_id,
+                    observation.point_conditions,
+                )
+                assert elapsed.locator is not None, (
+                    "elapsed condition lacks locator", row["observation_id"],
+                    observation.observation_id,
+                )
+        if row["observation_id"] in expected_start_ids:
+            residue_observations = [
+                observation
+                for observation in migrated
+                if observation.identity.quantity.is_value
+                and observation.identity.quantity.value
+                is Quantity.RESIDUE_COMPONENT_COMPOSITION
+            ]
+            assert residue_observations, row["observation_id"]
+            for observation in residue_observations:
+                conditions = observation.point_conditions or {}
+                starting = conditions.get("starting_composition")
+                assert starting is not None and starting.state.is_value, (
+                    source_id, row["observation_id"], observation.observation_id,
+                    conditions,
+                )
+                assert starting.locator is not None
+        elif source_id == "yakovlev-parfenova-1980-impactite-melt-vaporization":
+            assert row["values"].get("partial_analysis_not_full_start") is True
+
+
+def test_w1210_gibson_hubbard_1972_audit_remains_held_not_duplicated() -> None:
+    """The distinct abstract is checked against its artifact without a new extract."""
+    source_id = "gibson-hubbard-1972-lunar-basalt-volatilization"
+    artifact = (
+        regolith_corpus_root()
+        / "tables"
+        / source_id
+        / "duplicate-audit.md"
+    )
+    assert hashlib.sha256(artifact.read_bytes()).hexdigest() == (
+        "3d6cad3f1f4eeba7447c54bd88a1945f2c370fe38f6c0f7aefa2e2eeb512e71a"
+    )
+    assert "K=538 ppm" in artifact.read_text(encoding="utf-8")
+    assert "Li=9.2 ppm" in artifact.read_text(encoding="utf-8")
+    assert not (EXTRACTS / f"{source_id}.yaml").exists()
+    held = EXTRACTS / "kems-024-gibson-hubbard-1972.yaml"
+    assert held.is_file()
+    assert yaml.safe_load(held.read_text(encoding="utf-8"))["source_id"] == (
+        "kems-024-gibson-hubbard-1972"
+    )
+    held_v2 = REPO_ROOT / "data/literature/extracts-v2/kems-024-gibson-hubbard-1972.yaml"
+    assert held_v2.is_file()
+    assert yaml.safe_load(held_v2.read_text(encoding="utf-8"))["sources"] == [
+        "data/literature/extracts/kems-024-gibson-hubbard-1972.yaml"
+    ]
 
 
 @pytest.mark.parametrize(

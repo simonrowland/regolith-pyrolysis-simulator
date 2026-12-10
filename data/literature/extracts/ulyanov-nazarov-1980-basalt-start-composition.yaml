@@ -1,0 +1,190 @@
+schema_version: literature_extract.v1
+source_id: ulyanov-nazarov-1980-basalt-start-composition
+source:
+  citation: Ulyanov & Nazarov (1980), LPSC XI, abstract 1420, starting basalt composition.
+  doi: null
+  year: 1980
+extraction:
+  method: Printed starting basalt composition transcribed from the page-image-checked corpus artifact.
+    Table 1 condensate rows are not residue observations.
+  date: '2026-12-10'
+  worker: w1210tsnew
+review_status: draft
+fidelity_samples:
+- path: experiments[0].sample.initial_composition.state.value.components[0][1]
+  value: 50.01
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+    source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+    line_range: '7'
+- path: experiments[0].sample.initial_composition.state.value.components[1][1]
+  value: 0.95
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+    source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+    line_range: '7'
+- path: experiments[0].sample.initial_composition.state.value.components[2][1]
+  value: 18.29
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+    source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+    line_range: '7'
+- path: experiments[0].sample.initial_composition.state.value.components[3][1]
+  value: 5.59
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+    source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+    line_range: '7'
+- path: experiments[0].sample.initial_composition.state.value.components[4][1]
+  value: 3.93
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+    source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+    line_range: '7'
+- path: experiments[0].sample.initial_composition.state.value.components[5][1]
+  value: 0.2
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+    source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+    line_range: '7'
+- path: experiments[0].sample.initial_composition.state.value.components[6][1]
+  value: 12.36
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+    source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+    line_range: '7'
+- path: experiments[0].sample.initial_composition.state.value.components[7][1]
+  value: 5.97
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+    source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+    line_range: '7'
+- path: experiments[0].sample.initial_composition.state.value.components[8][1]
+  value: 0.42
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+    source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+    line_range: '7'
+- path: experiments[0].sample.initial_composition.state.value.components[9][1]
+  value: 2.39
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+    source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+    line_range: '7'
+- path: experiments[0].sample.initial_composition.state.value.components[10][1]
+  value: 0.21
+  reviewed_by: source-page image checked transcription reviewer
+  reviewed_on: '2026-12-10'
+  locator:
+    source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+    source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+    line_range: '7'
+benches:
+- id: ulyanov-nazarov-1980-basalt-start-composition-bench
+  identity:
+    basis: described_in_this_work
+  apparatus_family:
+    state:
+      tag: unknown
+      reason: not_published
+experiments:
+- experiment_id: starting-basalt
+  bench_id: ulyanov-nazarov-1980-basalt-start-composition-bench
+  method:
+    tag: unknown
+    reason: The source description does not establish a supported exact method token.
+  regime: vacuum_chamber_pyrolysis
+  locator: &id001
+    source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+    source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+    page: 1
+    pdf_page_index: 0
+    published_page: 1420
+    section: experimental procedure
+    paragraph: starting basalt composition
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - SiO2
+            - 50.01
+          - - TiO2
+            - 0.95
+          - - Al2O3
+            - 18.29
+          - - Fe2O3
+            - 5.59
+          - - FeO
+            - 3.93
+          - - MnO
+            - 0.2
+          - - CaO
+            - 12.36
+          - - MgO
+            - 5.97
+          - - K2O
+            - 0.42
+          - - Na2O
+            - 2.39
+          - - P2O5
+            - 0.21
+      locator: *id001
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: The paper states p=10^-8 atm; this extract preserves it as printed because it has no residue
+          score row.
+      locator:
+        source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+        page: 1
+        pdf_page_index: 0
+        published_page: 1420
+        section: experimental procedure
+        paragraph: starting basalt composition
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No sweep-gas identity or flow is stated in the source.
+      locator:
+        source_path: tables/ulyanov-nazarov-1980-basalt-start-composition/transcription.md
+        source_sha256: 32036ed3b1483e67ffec6574c876806baf2429bcd5d8b144b1ed6bf6483fc8a1
+        page: 1
+        pdf_page_index: 0
+        published_page: 1420
+        section: experimental procedure
+        paragraph: starting basalt composition
+        note: The source does not state a sweep gas.
+    regime:
+      regime_class:
+        tag: unknown
+        reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  pressure_as_published: 10^-8 atm
+  apparatus_as_published: Mo spiral crucible
+  method_as_published: vacuum runs in a Mo spiral crucible
+species: {}
