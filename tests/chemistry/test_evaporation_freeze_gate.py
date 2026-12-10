@@ -705,8 +705,11 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
                 1368.75,
                 ((921.875, 0.0), (1368.75, 1.0)),
             ),
+            # Ferric-first C3 shifts FeO/Fe2O3/Na2O in provider composition.
+            # Its quantized oxide fractions, pressure, and fO2 form the cache
+            # key; C4's first gate lookup at hour 21 rebuilds the same bounds.
             (
-                'C3_NA',
+                'C4',
                 'gate_liquid_fraction:fallback:magemin-shadow:composition_projected',
                 921.875,
                 1368.75,
