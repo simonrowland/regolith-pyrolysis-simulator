@@ -2360,7 +2360,6 @@ def test_epoch_strict_vapor_gate_real_partial_uses_cache_path_first(
 
     assert epoch_grind.assert_strict_vapor_result_store(
         missing_cache,
-        epoch_grind._decode_result_payload,
     ) == {
         "rows": 0,
         "vapor_active_rows": 0,

@@ -279,7 +279,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 4001,
+        "line": 4000,
         "kind": 'attr',
         "name": '_freeze_gate_shared_curve_cache',
         "carries_disclosure": True,
@@ -295,11 +295,11 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'class:simulator/reduced_real_determinism.py:PT1PersistentEquilibriumStore': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 5092,
+        "line": 5137,
         "kind": 'class',
         "name": 'PT1PersistentEquilibriumStore',
         "carries_disclosure": True,
-        "how": 'SQLite equilibrium and gate rows. A hit is copied into _entries and returned through _accept_cached_hit, including interpolation.',
+        "how": 'SQLite equilibrium rows use _accept_cached_hit; gate rows use _accept_stored_gate_memo before replay.',
     },
     'fn:simulator/optimize/study.py:_scored_result_from_journal_payload': {
         "path": 'simulator/optimize/study.py',
@@ -727,7 +727,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/reduced_real_determinism.py:_source_module_digest': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 9624,
+        "line": 9669,
         "kind": 'lru',
         "name": '_source_module_digest',
         "carries_disclosure": False,
@@ -943,7 +943,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:rates_cache': {
         "path": 'simulator/core.py',
-        "line": 8165,
+        "line": 8277,
         "kind": 'store',
         "name": 'rates_cache',
         "carries_disclosure": False,
@@ -975,7 +975,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/engine_binding_admission.py:grouped_entries': {
         "path": 'simulator/engine_binding_admission.py',
-        "line": 1645,
+        "line": 1652,
         "kind": 'store',
         "name": 'grouped_entries',
         "carries_disclosure": False,
@@ -983,7 +983,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/engine_binding_admission.py:receipt_entries': {
         "path": 'simulator/engine_binding_admission.py',
-        "line": 1657,
+        "line": 1664,
         "kind": 'store',
         "name": 'receipt_entries',
         "carries_disclosure": False,
@@ -999,7 +999,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:_freeze_gate_liquid_fraction_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 4275,
+        "line": 4273,
         "kind": 'store',
         "name": '_freeze_gate_liquid_fraction_cache',
         "carries_disclosure": True,
@@ -1007,7 +1007,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:computing_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 4093,
+        "line": 4091,
         "kind": 'store',
         "name": 'computing_cache',
         "carries_disclosure": False,
@@ -1071,7 +1071,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/reduced_real_determinism.py:physics_bucket_entries': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 1536,
+        "line": 1540,
         "kind": 'store',
         "name": 'physics_bucket_entries',
         "carries_disclosure": False,
@@ -1351,7 +1351,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:published_cache': {
         "path": 'simulator/core.py',
-        "line": 5720,
+        "line": 5723,
         "kind": 'store',
         "name": 'published_cache',
         "carries_disclosure": False,
@@ -1391,7 +1391,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/reduced_real_determinism.py:_entries': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 1535,
+        "line": 1539,
         "kind": 'store',
         "name": '_entries',
         "carries_disclosure": True,
@@ -1526,6 +1526,12 @@ def _extra_cache_line(
             "inert",
             "Local name for the list accept_stored_memo just returned. Not a store.",
             None,
+        )
+    if path == "simulator/core.py" and stripped.startswith(
+        "accepted, published_memo = _accept_stored_gate_memo("
+    ):
+        return _classification_of(
+            "store:simulator/core.py:_freeze_gate_liquid_fraction_cache"
         )
     if path == "simulator/evaporation.py" and stripped == "previous_cache = cache":
         return (

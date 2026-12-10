@@ -2054,7 +2054,7 @@ def _lookup_interpolated(db_path: Path, query: dict):
     ],
 )
 def test_published_cache_classes_obey_disclosure_invariant(kind: str, tmp_path: Path) -> None:
-    """Every hit class re-registers only that computation, and absence is a miss."""
+    """Explicit null disclosure data refuses publication without re-registration."""
 
     if kind in {"memory_exact", "persistent_exact"}:
         db_path = tmp_path / "exact.sqlite"
@@ -2080,7 +2080,7 @@ def test_published_cache_classes_obey_disclosure_invariant(kind: str, tmp_path: 
             return
         with sqlite3.connect(db_path) as conn:
             conn.execute(
-                f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET law_disclosures_json = NULL "
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET law_disclosures_json = 'null' "
                 "WHERE key_hash = ?",
                 (_key_hash(fe_a_key),),
             )
@@ -3499,6 +3499,26 @@ def test_core_liquidus_memo_without_disclosure_hits_and_replays_known(
         with bind_run_registry(session._law_disclosure):
             record = PyrolysisSimulator._melt_redox_liquidus_gate_record(host)
         return session, record
+
+    calls: list[str] = []
+    writer = _core_gate_host(calls, [])
+    written, written_record = _call(writer)
+    key = _production_freeze_gate_memo_key(writer)
+    assert calls == ["recompute"]
+    assert written_record["law_disclosures"] == []
+    assert writer._freeze_gate_liquid_fraction_curve_memo[key][
+        "law_disclosures"
+    ] == []
+
+    reader = _core_gate_host(calls, stored)
+    reader._freeze_gate_liquid_fraction_curve_memo = dict(
+        writer._freeze_gate_liquid_fraction_curve_memo
+    )
+    replayed, replayed_record = _call(reader)
+    assert calls == ["recompute"]
+    assert replayed_record["disposition"] == "memo-hit"
+    assert replayed_record["law_disclosures"] == []
+    assert replayed.law_disclosures == ()
 
     calls: list[str] = []
     host = _core_gate_host(calls, [])

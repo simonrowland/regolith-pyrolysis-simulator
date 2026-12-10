@@ -3973,8 +3973,7 @@ class EvaporationMixin:
                         ),
                     )
                     if (
-                        published is not None
-                        and store is not None
+                        store is not None
                         and getattr(store, 'capture_enabled', False)
                     ):
                         if gate_curve_memo_is_cacheable(
@@ -4066,8 +4065,7 @@ class EvaporationMixin:
                             'key': key,
                         }
                         if (
-                            published is not None
-                            and store is not None
+                            store is not None
                             and getattr(store, 'capture_enabled', False)
                             and gate_curve_memo_is_cacheable(
                                 self,

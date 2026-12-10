@@ -835,7 +835,18 @@ def _accept_stored_gate_memo(
     registration path; malformed present data remains a miss.
     """
 
-    if isinstance(record, Mapping) and record.get("law_disclosures") is None:
+    diagnostic = getattr(
+        owner,
+        "_last_melt_redox_liquidus_gate_diagnostic",
+        None,
+    )
+    if isinstance(diagnostic, Mapping) and (
+        "law_disclosure_provenance" in diagnostic
+    ):
+        updated = dict(diagnostic)
+        updated.pop("law_disclosure_provenance", None)
+        owner._last_melt_redox_liquidus_gate_diagnostic = updated
+    if isinstance(record, Mapping) and "law_disclosures" not in record:
         _mark_gate_memo_disclosures_unrecorded(owner)
         return True, None
     published = accept_stored_memo(record, owner=owner)

@@ -580,10 +580,8 @@ def notice_attribute(
 ) -> dict[str, Any] | list[dict[str, Any]] | None:
     """Legacy attribute shape: one dict, or a list when there are several.
 
-    Evaluation attributes and the physics-metadata digest use this.
-    Typed publication uses its carrier convention: extrapolation keeps the
-    primary dict under ``extrapolation_notice`` and all distinct notices in
-    ``extrapolation_notices``.
+    Evaluation attributes and the physics-metadata digest use this. Typed
+    publishers choose their list or singleton shape at the call site.
     """
 
     copied = _dedupe_notices(tuple(items or ()))

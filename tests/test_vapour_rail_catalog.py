@@ -3360,23 +3360,13 @@ def test_plural_o2_receipt_never_becomes_the_primary_notice(
         authority=False,
         target_standard_state=standard,
     )
-    temperature_notice = {}
-    evaluator._out_of_domain_log10_continuation(
-        2200.0,
-        temperature_notice=temperature_notice,
-    )
-    temperature_band = [
-        float(evaluator.valid_temperature_K[0]),
-        float(evaluator.valid_temperature_K[1]),
-    ]
-    temperature_notice.setdefault("temperature_K", 2200.0)
-    temperature_notice.setdefault("valid_range_K", temperature_band)
-    temperature_notice.setdefault("authority_level", "extrapolated")
-    temperature_notice.setdefault(
-        "certified_band",
-        {"temperature_K": temperature_band},
-    )
-    temperature_notice.setdefault("reason", evaluator.out_of_range_status)
+    temperature_notice = {
+        "temperature_K": 2200.0,
+        "valid_range_K": [1000.0, 2000.0],
+        "authority_level": "extrapolated",
+        "certified_band": {"temperature_K": [1000.0, 2000.0]},
+        "reason": "out_of_range_conservative_continuation",
+    }
     shadow = evaluator.evaluate_typed_shadow(
         2200.0,
         activity=activity,
@@ -3385,9 +3375,9 @@ def test_plural_o2_receipt_never_becomes_the_primary_notice(
         expected_standard_state=standard,
         expected_state_fingerprint="state:plural-only-receipt",
     )
-    assert shadow["extrapolation_notice"] == temperature_notice
+    assert shadow["extrapolation_notice"] == [temperature_notice, notice]
     assert shadow["floor_inversion_notice"] == [floor_notice]
-    assert notice in shadow["extrapolation_notices"]
+    assert "extrapolation_notices" not in shadow
 
     monkeypatch.setattr(
         vapour_rail_catalog,
@@ -3402,8 +3392,8 @@ def test_plural_o2_receipt_never_becomes_the_primary_notice(
         expected_standard_state=standard,
         expected_state_fingerprint="state:plural-only-receipt",
     )
-    assert quiet_shadow["extrapolation_notice"] is None
-    assert quiet_shadow["extrapolation_notices"] == []
+    assert "extrapolation_notice" not in quiet_shadow
+    assert "extrapolation_notices" not in quiet_shadow
 
 
 @pytest.mark.parametrize(

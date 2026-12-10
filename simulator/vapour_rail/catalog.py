@@ -1537,24 +1537,12 @@ class CompiledPressureEvaluator:
             self_notices.get("extrapolation_notice") or ()
         )
         distinct = notice_attribute(extrapolation_items)
-        if primary_notice is not None:
-            items = (
-                [dict(distinct)]
-                if isinstance(distinct, Mapping)
-                else list(distinct or ())
-            )
-            payload["extrapolation_notice"] = dict(primary_notice)
-            payload["extrapolation_notices"] = items
-        elif distinct is not None:
-            items = (
-                [dict(distinct)]
-                if isinstance(distinct, Mapping)
-                else list(distinct)
-            )
-            payload["extrapolation_notices"] = items
-        else:
-            payload["extrapolation_notice"] = None
-            payload["extrapolation_notices"] = []
+        if isinstance(distinct, Mapping):
+            payload["extrapolation_notice"] = [dict(distinct)]
+        elif distinct:
+            payload["extrapolation_notice"] = [
+                dict(item) for item in distinct
+            ]
 
         for carrier_notices in (receipt_notices, self_notices):
             other_notices = {

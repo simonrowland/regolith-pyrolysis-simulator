@@ -305,11 +305,6 @@ def _attach_pO2_floor_inversion_notices(
 ) -> dict[str, dict[str, Any]]:
     """Single choke: flag published metal P that used the pO2 floor."""
 
-    from simulator.vapour_rail.instrumentation import (
-        merge_public_notice,
-        public_carrier_notices,
-    )
-
     notices: dict[str, dict[str, Any]] = {}
     token = MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
     for species, pressure_Pa in vapor_pressures.items():
@@ -326,17 +321,12 @@ def _attach_pO2_floor_inversion_notices(
         if notice is None:
             continue
         notices[str(species)] = notice
-        # This per-species legacy slot carries one floor-inversion notice.
-        # The temperature-range alias below separately exposes the plural
-        # collection for consumers that merge distinct extrapolation causes.
-        provenance["floor_inversion_notice"] = dict(notice)
-        # Dual-write this floor notice onto extrapolation_notice so
-        # wall/Pareto keep the existing field. Do not replace a
-        # temperature-range notice the collector already sees on that key.
-        if "extrapolation_notice" not in public_carrier_notices(provenance):
-            # Typed provenance stores a list. The physics digest projects a
-            # one-element list back to the legacy dict before it hashes.
-            merge_public_notice(provenance, "extrapolation_notice", notice)
+        provenance["floor_inversion_notice"] = notice
+        # Public carrier extra copies provenance["extrapolation_notice"].
+        # Dual-write only when the primary slot is empty, preserving a
+        # temperature-range notice already published there.
+        if provenance.get("extrapolation_notice") is None:
+            provenance["extrapolation_notice"] = notice
         vapor_pressure_provenance[str(species)] = provenance
         source = str(vapor_pressure_sources.get(species) or "")
         if source and token not in source.split(":"):
@@ -4299,10 +4289,6 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
         # not inferred from authority_level. The map is not published.
         executed_compiled_laws: dict[str, Any] = {}
         from simulator.vapour_rail.catalog import CatalogCompileError
-        from simulator.vapour_rail.instrumentation import (
-            apply_public_carrier_notices,
-            merge_public_notice,
-        )
 
         for name, data in oxide_vapors_data.items():
             if self._vapour_rail_catalog is not None:
@@ -4685,30 +4671,22 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     "source_label": source_label,
                 }
                 if compiled_evaluator is not None:
-                    if name in oxide_vapor_extrapolations:
-                        merge_public_notice(
-                            vapor_pressure_provenance[name],
-                            "extrapolation_notice",
-                            oxide_vapor_extrapolations[name],
-                        )
-                    apply_public_carrier_notices(
-                        vapor_pressure_provenance[name], evaluation
-                    )
+                    oxygen_notice = evaluation.extrapolation_notice
                 elif pO2_scaled:
-                    apply_public_carrier_notices(
-                        vapor_pressure_provenance[name],
-                        transport_o2.observation_or_setpoint_receipt,
+                    oxygen_notice = transport_notice
+                else:
+                    oxygen_notice = None
+                if isinstance(oxygen_notice, Mapping):
+                    vapor_pressure_provenance[name].setdefault(
+                        "extrapolation_notice", dict(oxygen_notice)
                     )
                 if source_activity_floor_notice is not None:
                     vapor_pressure_provenance[name][
                         "source_activity_floor_notice"
                     ] = dict(source_activity_floor_notice)
-                    # Distinct from a temperature-range notice already on
-                    # the key. Exact duplicates collapse.
-                    merge_public_notice(
-                        vapor_pressure_provenance[name],
+                    vapor_pressure_provenance[name].setdefault(
                         "extrapolation_notice",
-                        source_activity_floor_notice,
+                        dict(source_activity_floor_notice),
                     )
                 if compiled_evaluator is not None:
                     vapor_pressure_provenance[name][
@@ -4757,14 +4735,6 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 notice.setdefault("reason", reason)
                 provenance = vapor_pressure_provenance.get(species)
                 if provenance is not None:
-                    # A temperature-range notice joins any disclosure already
-                    # on the key. Replacing the key would drop a distinct
-                    # floor or admission notice. Exact duplicates collapse.
-                    merge_public_notice(
-                        provenance,
-                        "extrapolation_notice",
-                        notice,
-                    )
                     provenance["extrapolation_notice"] = dict(notice)
 
         # YAML authority/bracket labels (pressure-neutral; Bug B pattern).

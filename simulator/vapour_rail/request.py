@@ -1516,9 +1516,7 @@ def refusal_closure(
                 # then the evaluator's primary. Plural-only source notices
                 # remain in the plural collection and cannot displace it.
                 from simulator.vapour_rail.instrumentation import (
-                    apply_public_carrier_notices,
                     explicit_singular_notice,
-                    merge_public_notice,
                 )
 
                 source_notice = explicit_singular_notice(
@@ -1535,24 +1533,9 @@ def refusal_closure(
                 if source_notice is None:
                     source_notice = evaluation_notice
                 if isinstance(source_notice, Mapping):
-                    merge_public_notice(
-                        evaluation_extra,
-                        "extrapolation_notice",
-                        source_notice,
+                    evaluation_extra["extrapolation_notice"] = dict(
+                        source_notice
                     )
-                apply_public_carrier_notices(evaluation_extra, provenance)
-                apply_public_carrier_notices(evaluation_extra, evaluation)
-                if (
-                    explicit_singular_notice(
-                        provenance,
-                        (
-                            "extrapolation_notice",
-                            "floor_inversion_notice",
-                        ),
-                    ) is None
-                    and evaluation_notice is None
-                ):
-                    evaluation_extra.pop("extrapolation_notice", None)
                 if _unit_activity_note is not None:
                     from simulator.silent_zero import merge_notes_into_mapping
 

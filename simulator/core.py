@@ -1518,6 +1518,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         self._melt_redox_gate_authority_tick_hour: int | None = None
         self._melt_redox_gate_authority_tick_verdict_identity = None
+        self._liquid_feo_resolved_curve_replay_key: bytes | None = None
         self._poisoned_hour: PoisonedHourState | None = None
         self._last_overhead_gas_equilibrium: Dict[str, Any] = {}
         self._last_vapor_pressure_diagnostic: Dict[str, Any] = {}
@@ -5552,6 +5553,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 '_freeze_gate_current_magemin_domain_identity',
                 None,
             )
+            if authority.get('disposition') != 'replay':
+                self._liquid_feo_resolved_curve_replay_key = None
             return curve
         return authority
 
@@ -6242,6 +6245,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
         retained_identity_matches = True
         retained_identity_changed = False
+        replay_key_changed = False
+        retained_replay_key = None
         retained_identity = None
         if (
             hour is not None
@@ -6254,10 +6259,43 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 '_liquid_feo_resolved_curve_domain_identity',
                 None,
             )
-            retained_identity_matches = (
-                domain_identity.matches(retained_identity)
+            if (
+                isinstance(domain_identity, MAGEMinDomainIdentity)
+                and isinstance(retained_identity, MAGEMinDomainIdentity)
+            ):
+                retained_identity_matches = domain_identity.matches(
+                    retained_identity
+                )
+            retained_replay_key = getattr(
+                self,
+                '_liquid_feo_resolved_curve_replay_key',
+                None,
             )
-            retained_identity_changed = not retained_identity_matches
+            if retained_replay_key is not None and domain_identity is not None:
+                store_getter = getattr(self, '_pt0_store', None)
+                store = store_getter() if callable(store_getter) else None
+                key_reader = getattr(store, '_gate_curve_replay_keys', None)
+                if callable(key_reader):
+                    from simulator.reduced_real_determinism import (
+                        canonical_json_bytes,
+                    )
+
+                    current_fO2_log = self._freeze_gate_liquidus_fO2_log(
+                        float(self._current_melt_redox_fO2_log())
+                    )
+                    replay_key_candidates = key_reader(
+                        self,
+                        fO2_log=current_fO2_log,
+                    )
+                    replay_key_changed = not any(
+                        canonical_json_bytes(candidate) == retained_replay_key
+                        for candidate in replay_key_candidates
+                    )
+                else:
+                    replay_key_changed = True
+            retained_identity_changed = (
+                not retained_identity_matches or replay_key_changed
+            )
 
         mismatch_identity = None
         store = None
@@ -6270,12 +6308,73 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # authority through the same current-hour path as a fresh redox
             # read so the changed identity gets its own flagged curve or
             # typed floor fallback, including outside the certified domain.
-            try:
-                curve = self._resolved_melt_redox_gate_authority()
-            except EvaporationFluxRefusal:
-                raise
-            except ProviderUnavailableError:
-                curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
+            if replay_key_changed and retained_identity_matches:
+                previous_authority = getattr(
+                    self,
+                    '_melt_redox_gate_authority_this_tick',
+                    _RESOLVE_MELT_REDOX_GATE_AUTHORITY,
+                )
+                previous_authority_hour = getattr(
+                    self, '_melt_redox_gate_authority_tick_hour', None
+                )
+                previous_verdict_identity = getattr(
+                    self,
+                    '_melt_redox_gate_authority_tick_verdict_identity',
+                    None,
+                )
+                self._melt_redox_gate_authority_this_tick = (
+                    _RESOLVE_MELT_REDOX_GATE_AUTHORITY
+                )
+                self._melt_redox_gate_authority_tick_hour = None
+                self._melt_redox_gate_authority_tick_verdict_identity = None
+                try:
+                    curve = (
+                        self._establish_melt_redox_gate_authority_for_current_hour()
+                    )
+                except EvaporationFluxRefusal:
+                    self._melt_redox_gate_authority_this_tick = (
+                        previous_authority
+                    )
+                    self._melt_redox_gate_authority_tick_hour = (
+                        previous_authority_hour
+                    )
+                    self._melt_redox_gate_authority_tick_verdict_identity = (
+                        previous_verdict_identity
+                    )
+                    raise
+                except ProviderUnavailableError:
+                    curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
+                except Exception:
+                    self._melt_redox_gate_authority_this_tick = (
+                        previous_authority
+                    )
+                    self._melt_redox_gate_authority_tick_hour = (
+                        previous_authority_hour
+                    )
+                    self._melt_redox_gate_authority_tick_verdict_identity = (
+                        previous_verdict_identity
+                    )
+                    raise
+                if (
+                    curve is None
+                    or curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED
+                ):
+                    self._melt_redox_gate_authority_this_tick = (
+                        previous_authority
+                    )
+                    self._melt_redox_gate_authority_tick_hour = (
+                        previous_authority_hour
+                    )
+                    self._melt_redox_gate_authority_tick_verdict_identity = (
+                        previous_verdict_identity
+                    )
+            else:
+                try:
+                    curve = self._resolved_melt_redox_gate_authority()
+                except EvaporationFluxRefusal:
+                    raise
+                except ProviderUnavailableError:
+                    curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
         elif (
             hour is not None
             and retained_hour == hour
@@ -6349,7 +6448,20 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # above exits before the old identity can be overwritten.
             self._liquid_feo_resolved_curve_hour = hour
             self._liquid_feo_resolved_curve = curve
-            self._liquid_feo_resolved_curve_domain_identity = domain_identity
+            self._liquid_feo_resolved_curve_domain_identity = getattr(
+                self,
+                '_freeze_gate_current_magemin_domain_identity',
+                None,
+            )
+            if (
+                replay_key_changed
+                and getattr(
+                    self,
+                    '_liquid_feo_resolved_curve_replay_key',
+                    None,
+                ) == retained_replay_key
+            ):
+                self._liquid_feo_resolved_curve_replay_key = None
 
         if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED:
             if mismatch_identity is not None:
@@ -9596,6 +9708,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._liquid_feo_resolved_curve_hour = None
         self._liquid_feo_resolved_curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
         self._liquid_feo_resolved_curve_domain_identity = None
+        self._liquid_feo_resolved_curve_replay_key = None
         self._poisoned_hour = None
         label = str(feedstock.get('label', feedstock_key))
         oxidation_specs, oxidized_offgas_kg = (

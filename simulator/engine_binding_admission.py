@@ -530,7 +530,10 @@ def _gate_curve_producer_evidence(
     provenance: Mapping[str, Any],
 ) -> str:
     if (
-        _magemin_runtime_version_is_unknown(identity, provenance)
+        (
+            "runtime_version" in provenance
+            and _magemin_runtime_version_is_unknown(identity, provenance)
+        )
         or _selected_producer_digest(identity, provenance) is None
     ):
         return "evidence-unavailable"
@@ -542,9 +545,13 @@ def _gate_curve_evidence_has_known_magemin_version(
 ) -> bool:
     if evidence.identity is None or evidence.identity.engine_id != "magemin":
         return True
-    return not _magemin_runtime_version_is_unknown(
-        evidence.identity,
-        evidence.provenance or {},
+    provenance = evidence.provenance or {}
+    return (
+        "runtime_version" not in provenance
+        or not _magemin_runtime_version_is_unknown(
+            evidence.identity,
+            provenance,
+        )
     )
 
 

@@ -3869,11 +3869,14 @@ def test_cold_live_fill_invalid_projection_propagates_typed_refusal(
     store.cached_real_miss_policy = 'live-fill'
     sim.configure_pt0_determinism_store(store)
     diagnostic, _notice = _lunar_composition_projected_diagnostic(sim)
-    monkeypatch.setattr(
-        sim,
-        '_dispatch_only',
-        _dispatch_projected_without_bounds(diagnostic),
-    )
+    projected_dispatch = _dispatch_projected_without_bounds(diagnostic)
+
+    def live_fill_dispatch(intent, *args, **kwargs):
+        if intent is ChemistryIntent.OVERHEAD_GAS_EQUILIBRIUM:
+            return _OVERHEAD_GAS_EQUILIBRIUM_STUB
+        return projected_dispatch(intent, *args, **kwargs)
+
+    monkeypatch.setattr(sim, '_dispatch_only', live_fill_dispatch)
     sim.backend.find_liquidus_solidus = None
     monkeypatch.setattr(
         sim.atom_ledger,
@@ -5878,10 +5881,24 @@ def test_magemin_cache_classifier_matches_live_gate_decision(
         else None
     )
 
-    assert cache_reason == live_domain_reason
-    if cache_reason is None:
+    projection_refusal = (
+        projected_retry
+        and cache_reason is not None
+        and getattr(_key, 'magemin_domain_identity', None) is not None
+        and _key.magemin_domain_identity.projection_threshold_verdict
+        == 'refused'
+    )
+    if projection_refusal:
+        # The cache classifies the original source bulk. The live call below
+        # receives the already-projected retry, which no longer contains the
+        # refused component and therefore cannot report that source refusal.
+        assert cache_reason.startswith('composition_projected_over_threshold:')
         assert live_result.status == 'unavailable'
     else:
+        assert cache_reason == live_domain_reason
+    if cache_reason is None:
+        assert live_result.status == 'unavailable'
+    elif not projection_refusal:
         assert live_result.status == 'out_of_domain'
 
     assert len(owner_calls) == 2

@@ -1501,6 +1501,10 @@ def recorded_law_disclosures(record: Mapping[str, Any] | None) -> Any:
     return record["law_disclosures"]
 
 
+def _stored_law_disclosure_field(value: Any) -> dict[str, Any]:
+    return {} if value is None else {"law_disclosures": value}
+
+
 class PT0DeterminismStore:
     """PT-0 capture/replay store, optionally backed by the PT-1 SQLite DB."""
 
@@ -2124,19 +2128,13 @@ class PT0DeterminismStore:
             raise PT0CacheMiss(
                 "PT-0 cached replay miss: no admitted gate candidates"
             )
-        redox_state_kwargs = _non_absolute_redox_state_kwargs(redox_state)
         keys = tuple(
-            canonical_replay_key(
+            self._gate_curve_replay_keys(
                 sim,
-                artifact="freeze_gate_curve",
-                intent=ChemistryIntent.GATE_LIQUID_FRACTION,
                 fO2_log=fO2_log,
-                fe_redox_policy="intrinsic",
-                provider_role=provider_role,
-                control_quantization=self._control_quantization,
-                **redox_state_kwargs,
+                redox_state=redox_state,
+                roles=roles,
             )
-            for provider_role in roles
         )
         payload = self._lookup_first_available(
             "freeze_gate_curve",
@@ -2152,12 +2150,49 @@ class PT0DeterminismStore:
         if replay_hour is not None and isinstance(payload, Mapping):
             sim._liquid_feo_resolved_curve_hour = replay_hour
             sim._liquid_feo_resolved_curve = payload
-            sim._liquid_feo_resolved_curve_domain_identity = getattr(
+            domain_identity = getattr(
                 sim,
                 "_freeze_gate_current_magemin_domain_identity",
                 None,
             )
+            sim._liquid_feo_resolved_curve_domain_identity = domain_identity
+            if domain_identity is not None and self.replay_sequence and isinstance(
+                self.replay_sequence[-1].get("key"), Mapping
+            ):
+                sim._liquid_feo_resolved_curve_replay_key = (
+                    canonical_json_bytes(self.replay_sequence[-1]["key"])
+                )
+            else:
+                sim._liquid_feo_resolved_curve_replay_key = None
         return payload
+
+    def _gate_curve_replay_keys(
+        self,
+        sim: Any,
+        *,
+        fO2_log: float,
+        redox_state: RedoxState | None = None,
+        roles: Sequence[str] | None = None,
+    ) -> tuple[dict[str, Any], ...]:
+        from simulator.chemistry.kernel import ChemistryIntent
+
+        selected_roles = tuple(
+            roles if roles is not None else _gate_provider_roles_for_replay(sim)
+        )
+        redox_state_kwargs = _non_absolute_redox_state_kwargs(redox_state)
+        return tuple(
+            canonical_replay_key(
+                sim,
+                artifact="freeze_gate_curve",
+                intent=ChemistryIntent.GATE_LIQUID_FRACTION,
+                fO2_log=fO2_log,
+                fe_redox_policy="intrinsic",
+                provider_role=provider_role,
+                control_quantization=self._control_quantization,
+                **redox_state_kwargs,
+            )
+            for provider_role in selected_roles
+        )
 
     def _cached_real_binding_eligible(
         self,
@@ -2440,10 +2475,11 @@ class PT0DeterminismStore:
                 )
         if existing is not None and not stale_payload:
             existing["repair_notices_json"] = effective_notices_json
-            existing["law_disclosures"] = _prefer_law_disclosures(
-                existing.get("law_disclosures"),
-                incoming_disclosures,
-            )
+            if incoming_disclosures is not None:
+                existing["law_disclosures"] = _prefer_law_disclosures(
+                    existing.get("law_disclosures"),
+                    incoming_disclosures,
+                )
             self._entries[key_hash] = existing
             self.physics_bucket_entries.setdefault(physics_bucket_hash, key_hash)
             return readback_policy_miss
@@ -2462,11 +2498,11 @@ class PT0DeterminismStore:
             "payload_hash": payload_hash,
             "payload_codec_version": payload_codec_version,
             "repair_notices_json": effective_notices_json,
-            "law_disclosures": incoming_disclosures,
             "physics_bucket_key": copy.deepcopy(dict(physics_bucket_key)),
             "physics_bucket_hash": physics_bucket_hash,
             "cache_state": "live_fill" if decoded_payload is not None else None,
         }
+        entry.update(_stored_law_disclosure_field(incoming_disclosures))
         self._entries[key_hash] = entry
         self.physics_bucket_entries.setdefault(physics_bucket_hash, key_hash)
         if decoded_payload is None:
@@ -2529,7 +2565,7 @@ class PT0DeterminismStore:
                 continue
             unrecorded_gate_disclosure = (
                 artifact == "freeze_gate_curve"
-                and entry.get("law_disclosures") is None
+                and "law_disclosures" not in entry
             )
             if (
                 not _disclosures_known(entry)
@@ -2563,11 +2599,26 @@ class PT0DeterminismStore:
             )
             if artifact == "freeze_gate_curve" and sim is not None:
                 sim._last_reduced_real_replay_notices = replay_notices
+            if artifact == "freeze_gate_curve":
+                from simulator.vapour_rail.run_disclosure import (
+                    _accept_stored_gate_memo,
+                )
+
+                accepted, published = _accept_stored_gate_memo(
+                    entry,
+                    owner=sim,
+                )
+                if not accepted:
+                    raise PT0CacheMiss(
+                        "PT-0 cached replay miss: gate disclosure is malformed"
+                    )
+                self._accepted_hit_disclosures = published
+                replay_payload = decoded if return_decoded else entry["payload"]
+                return copy.deepcopy(replay_payload)
             return self._accept_cached_hit(
                 entry,
                 owner=sim,
                 decoded_payload=decoded if return_decoded else None,
-                allow_unrecorded_gate=unrecorded_gate_disclosure,
             )
 
         key, _key_bytes, key_hash = checked[0]
@@ -2891,7 +2942,6 @@ class PT0DeterminismStore:
         *,
         owner: Any = None,
         decoded_payload: Any = None,
-        allow_unrecorded_gate: bool = False,
     ) -> Any | None:
         """Return the payload after re-registering a measured disclosure.
 
@@ -2902,18 +2952,9 @@ class PT0DeterminismStore:
 
         from simulator.vapour_rail.run_disclosure import accept_stored_memo
 
-        # A measured list, including [], is re-registered here. Gate rows with
-        # no recorded field are accepted separately and remain unrecorded.
+        # A measured list, including [], is re-registered here. Gate rows use
+        # their specialized owner so an absent field remains a curve hit.
         self._accepted_hit_disclosures = None
-        if allow_unrecorded_gate and entry.get("law_disclosures") is None:
-            from simulator.vapour_rail.run_disclosure import (
-                _mark_gate_memo_disclosures_unrecorded,
-            )
-
-            _mark_gate_memo_disclosures_unrecorded(owner)
-            if decoded_payload is not None:
-                return copy.deepcopy(decoded_payload)
-            return copy.deepcopy(entry["payload"])
         published = accept_stored_memo(entry, owner=owner)
         if published is None:
             return None
@@ -4606,7 +4647,11 @@ def _admit_stored_row(
         return _AdmittedStoredRow(
             {
                 **dict(raw_row),
-                "law_disclosures": stored_law_disclosures,
+                **(
+                    {"law_disclosures": stored_law_disclosures}
+                    if "law_disclosures" in raw_row
+                    else {}
+                ),
             },
             decoded,
         )
@@ -4647,7 +4692,7 @@ def _admit_stored_row(
                     "artifact": row_artifact,
                     "key": copy.deepcopy(dict(row_key)),
                     "key_hash": row_hash,
-                    "law_disclosures": law_disclosures,
+                    **_stored_law_disclosure_field(law_disclosures),
                 },
                 None,
             )
@@ -4724,7 +4769,7 @@ def _admit_stored_row(
                     "artifact": row_artifact,
                     "key": copy.deepcopy(dict(row_key)),
                     "key_hash": row_hash,
-                    "law_disclosures": law_disclosures,
+                    **_stored_law_disclosure_field(law_disclosures),
                 },
                 None,
             )
@@ -4782,7 +4827,7 @@ def _admit_stored_row(
                         else copy.deepcopy(row_payload)
                     ),
                     "repair_notices_json": repair_notices_json,
-                    "law_disclosures": law_disclosures,
+                    **_stored_law_disclosure_field(law_disclosures),
                 },
                 None,
                 stored_columns=stored_columns,
@@ -4837,7 +4882,7 @@ def _admit_stored_row(
             "payload_hash": row.get("payload_sha256"),
             "payload_codec_version": payload_codec_version,
             "repair_notices_json": repair_notices_json,
-            "law_disclosures": law_disclosures,
+            **_stored_law_disclosure_field(law_disclosures),
             "cache_state": "live_fill",
             "physics_bucket_key": derived_bucket_key,
             "physics_bucket_bytes": derived_bucket_bytes,
