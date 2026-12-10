@@ -31,8 +31,11 @@ fidelity_samples:
     page: 3
     pdf_page_index: 2
     published_page: 52
+    source_path: raw/neuman-2026-levitation-k-isotopes/neuman-2026-levitation-k-isotopes.pdf
+    source_sha256: 02e602b38a470d2e8b1db0d357817dabeacfbe2a9a4a341b4c451d98715b4c75
     table: '1'
     row: 3–5
+    column: K2O
     note: Table 1 row/sample/component checked against 600 dpi PDF render.
 - path: species.Cu.observations[neuman_2026_table_2_loess_cu_residue_ppm].values.series[13].residue_ppm
   value: '0.415'
@@ -40,8 +43,11 @@ fidelity_samples:
     page: 7
     pdf_page_index: 6
     published_page: 56
+    source_path: raw/neuman-2026-levitation-k-isotopes/neuman-2026-levitation-k-isotopes.pdf
+    source_sha256: 02e602b38a470d2e8b1db0d357817dabeacfbe2a9a4a341b4c451d98715b4c75
     table: '2'
     row: 5–10
+    column: Cu
     note: Table 2 continued trace-element value checked against 600 dpi PDF render.
 - path: species.K.observations[neuman_2026_table_1_basalt_delta41k_nist_srm_3141a].values.series[24].isotope_delta_delta41K_NIST_SRM_3141a_permil
   value: '6.41'
@@ -49,9 +55,36 @@ fidelity_samples:
     page: 3
     pdf_page_index: 2
     published_page: 52
+    source_path: raw/neuman-2026-levitation-k-isotopes/neuman-2026-levitation-k-isotopes.pdf
+    source_sha256: 02e602b38a470d2e8b1db0d357817dabeacfbe2a9a4a341b4c451d98715b4c75
     table: '1'
     row: 3–5
+    column: δ41K
     note: Table 1 isotope value checked against 600 dpi PDF render.
+- path: experiments[0].sample.printed_trace_composition_ppm.state.value.Cu
+  value: '45.2'
+  locator:
+    page: 4
+    pdf_page_index: 3
+    published_page: 53
+    source_path: raw/neuman-2026-levitation-k-isotopes/neuman-2026-levitation-k-isotopes.pdf
+    source_sha256: 02e602b38a470d2e8b1db0d357817dabeacfbe2a9a4a341b4c451d98715b4c75
+    table: '1'
+    row: Ortenberg Basalt Fused Beads Average (starting composition)
+    column: Cu
+    note: Table 1 continued, starting trace-element composition; value checked against 300 dpi PDF render.
+- path: experiments[1].sample.printed_trace_composition_ppm.state.value.Cu
+  value: '193'
+  locator:
+    page: 6
+    pdf_page_index: 5
+    published_page: 55
+    source_path: raw/neuman-2026-levitation-k-isotopes/neuman-2026-levitation-k-isotopes.pdf
+    source_sha256: 02e602b38a470d2e8b1db0d357817dabeacfbe2a9a4a341b4c451d98715b4c75
+    table: '2'
+    row: Chinese Loess Fused Beads Average (starting composition)
+    column: Cu
+    note: Table 2 starting trace-element composition; value checked against 300 dpi PDF render.
 experiments:
 - experiment_id: neuman-2026-basalt-levitation-evaporation
   kind: literature
@@ -80,8 +113,12 @@ experiments:
         page: 3
         pdf_page_index: 2
         published_page: 52
+        source_path: raw/neuman-2026-levitation-k-isotopes/neuman-2026-levitation-k-isotopes.pdf
+        source_sha256: 02e602b38a470d2e8b1db0d357817dabeacfbe2a9a4a341b4c451d98715b4c75
         table: '1'
-        note: Starting fused-bead average composition; initial material, not a post-run residue.
+        row: Ortenberg Basalt Fused Beads Average (starting composition)
+        column: Major oxides and Li–U trace elements
+        note: Starting fused-bead average composition; major oxides and Li–V on physical page 3, remaining trace-element columns Co–U on the Table 1 continuation at physical page 4; initial material, not a post-run residue. Both page images checked at 300 dpi.
     printed_trace_composition_ppm:
       state:
         tag: value
@@ -208,8 +245,12 @@ experiments:
         page: 6
         pdf_page_index: 5
         published_page: 55
+        source_path: raw/neuman-2026-levitation-k-isotopes/neuman-2026-levitation-k-isotopes.pdf
+        source_sha256: 02e602b38a470d2e8b1db0d357817dabeacfbe2a9a4a341b4c451d98715b4c75
         table: '2'
-        note: Starting fused-bead average composition; initial material, not a post-run residue.
+        row: Chinese Loess Fused Beads Average (starting composition)
+        column: Major oxides and Li–U trace elements
+        note: Starting fused-bead average composition; initial material, not a post-run residue; all major-oxide and trace-element values checked against the Table 2 image on physical page 6 at 300 dpi.
     printed_trace_composition_ppm:
       state:
         tag: value

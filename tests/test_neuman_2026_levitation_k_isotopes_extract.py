@@ -25,6 +25,8 @@ SID = "neuman-2026-levitation-k-isotopes"
 EXTRACT = REPO_ROOT / f"data/literature/extracts/{SID}.yaml"
 CORPUS_ROOT = regolith_corpus_root()
 PDF = CORPUS_ROOT / "raw" / SID / f"{SID}.pdf"
+SOURCE_PATH = f"raw/{SID}/{SID}.pdf"
+SOURCE_SHA256 = "02e602b38a470d2e8b1db0d357817dabeacfbe2a9a4a341b4c451d98715b4c75"
 
 if str(REPO_ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "tools"))
@@ -69,6 +71,83 @@ TABLE_RENDER = (
         "Cu_ppm": "0.415",
     },
 )
+
+STARTING_TRACE_PPM = {
+    "neuman-2026-basalt-levitation-evaporation": {
+        "Li": "8.83",
+        "Be": "0.872",
+        "P": "1671",
+        "V": "254",
+        "Co": "49.6",
+        "Ni": "202",
+        "Cu": "45.2",
+        "Zn": "116",
+        "Ga": "20.8",
+        "Rb": "27.3",
+        "Sr": "719",
+        "Y": "20.9",
+        "Zr": "177",
+        "Nb": "40.6",
+        "Cs": "0.325",
+        "Ba": "621",
+        "La": "26.9",
+        "Ce": "76.6",
+        "Pr": "6.70",
+        "Nd": "28.0",
+        "Sm": "5.79",
+        "Eu": "1.96",
+        "Gd": "5.65",
+        "Tb": "0.799",
+        "Dy": "4.42",
+        "Ho": "0.803",
+        "Er": "2.10",
+        "Tm": "0.299",
+        "Yb": "1.72",
+        "Lu": "0.246",
+        "Hf": "3.62",
+        "Ta": "2.07",
+        "Pb": "2.92",
+        "Th": "3.15",
+        "U": "0.894",
+    },
+    "neuman-2026-loess-levitation-evaporation": {
+        "Li": "66.5",
+        "Be": "2.01",
+        "P": "497",
+        "V": "125",
+        "Co": "16.1",
+        "Ni": "46.2",
+        "Cu": "193",
+        "Zn": "85.6",
+        "Ga": "23.5",
+        "Rb": "117",
+        "Sr": "152",
+        "Y": "31.4",
+        "Zr": "207",
+        "Nb": "14.6",
+        "Cs": "8.47",
+        "Ba": "832",
+        "La": "40.7",
+        "Ce": "117.6",
+        "Pr": "9.59",
+        "Nd": "36.5",
+        "Sm": "7.11",
+        "Eu": "1.43",
+        "Gd": "6.74",
+        "Tb": "1.01",
+        "Dy": "5.88",
+        "Ho": "1.17",
+        "Er": "3.39",
+        "Tm": "0.538",
+        "Yb": "3.30",
+        "Lu": "0.484",
+        "Hf": "4.77",
+        "Ta": "1.16",
+        "Pb": "36.6",
+        "Th": "16.0",
+        "U": "2.93",
+    },
+}
 
 
 def _document() -> dict:
@@ -189,13 +268,13 @@ def _expected_species_rows(document: dict) -> Counter:
 def _index_row() -> dict:
     return {
         "source_id": SID,
-        "pdf_path": f"raw/{SID}/{SID}.pdf",
-        "pdf_sha256": "0f745b41c8f76c6b5c77ba7c44275d59f5a910f4e1f236a93c10632c4358720e",
+        "pdf_path": SOURCE_PATH,
+        "pdf_sha256": SOURCE_SHA256,
         "corpus": {
             "raw": {
-                "path": f"raw/{SID}/{SID}.pdf",
+                "path": SOURCE_PATH,
                 "present": True,
-                "sha256": "0f745b41c8f76c6b5c77ba7c44275d59f5a910f4e1f236a93c10632c4358720e",
+                "sha256": SOURCE_SHA256,
             },
             "tables": {
                 "path": f"tables/{SID}",
@@ -241,6 +320,89 @@ def test_render_grid_and_both_cell_mutations_are_detected() -> None:
     row["K2O_wt_pct"] = "0.485"
     with pytest.raises(AssertionError):
         assert _render_grid(changed_extract) == TABLE_RENDER
+
+
+def test_starting_trace_maps_match_the_page_images_and_link_to_each_series() -> None:
+    document = _document()
+
+    def assert_start_maps_match(
+        source: dict,
+        expected_maps: dict[str, dict[str, str]] = STARTING_TRACE_PPM,
+    ) -> None:
+        by_id = {item["experiment_id"]: item for item in source["experiments"]}
+        for experiment_id, expected in expected_maps.items():
+            sample = by_id[experiment_id]["sample"]
+            oxides = sample["printed_composition"]
+            trace = sample["printed_trace_composition_ppm"]
+            assert trace["state"]["value"] == expected
+            table = "1" if "basalt" in experiment_id else "2"
+            starting_row = (
+                "Ortenberg Basalt Fused Beads Average (starting composition)"
+                if "basalt" in experiment_id
+                else "Chinese Loess Fused Beads Average (starting composition)"
+            )
+            physical_page = 3 if table == "1" else 6
+            for located in (oxides, trace):
+                assert located["locator"]["source_path"] == SOURCE_PATH
+                assert located["locator"]["source_sha256"] == SOURCE_SHA256
+                assert located["locator"]["table"] == table
+                assert located["locator"]["row"] == starting_row
+                assert located["locator"]["page"] == physical_page
+
+    assert_start_maps_match(document)
+
+    linked_trace_observations = [
+        observation
+        for block in document["species"].values()
+        for observation in block.get("observations", [])
+        if observation.get("experiment") in STARTING_TRACE_PPM
+        and observation.get("values", {}).get("quantity")
+        == Quantity.RESIDUE_COMPONENT_COMPOSITION.value
+        and observation.get("units") == "ppm"
+    ]
+    assert len(linked_trace_observations) == 70
+    assert sum(
+        len(observation["values"]["series"])
+        for observation in linked_trace_observations
+    ) == 1680
+    for observation in linked_trace_observations:
+        experiment_id = observation["experiment"]
+        assert observation["values"]["formula"] in STARTING_TRACE_PPM[experiment_id]
+
+    yield_observations = [
+        observation
+        for block in document["species"].values()
+        for observation in block.get("observations", [])
+        if observation["observation_id"].startswith(
+            "neuman_2026_supplementary_table_s1_"
+        )
+        and observation["observation_id"].endswith("_mass_loss_fraction")
+    ]
+    assert len(yield_observations) == 2
+    assert sum(
+        len(observation["values"]["points"]) for observation in yield_observations
+    ) == 49
+    assert {
+        observation["experiment"] for observation in yield_observations
+    } == set(STARTING_TRACE_PPM)
+
+    changed_expected = copy.deepcopy(STARTING_TRACE_PPM)
+    changed_expected["neuman-2026-basalt-levitation-evaporation"]["Cu"] = "45.3"
+    with pytest.raises(AssertionError):
+        assert_start_maps_match(document, changed_expected)
+
+    changed_extract = copy.deepcopy(document)
+    changed_experiment = next(
+        experiment
+        for experiment in changed_extract["experiments"]
+        if experiment["experiment_id"]
+        == "neuman-2026-basalt-levitation-evaporation"
+    )
+    changed_experiment["sample"]["printed_trace_composition_ppm"]["state"][
+        "value"
+    ]["Cu"] = "45.3"
+    with pytest.raises(AssertionError):
+        assert_start_maps_match(changed_extract)
 
 
 def test_printed_loss_summaries_and_registered_supplement_context_are_preserved() -> None:
