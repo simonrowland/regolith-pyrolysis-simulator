@@ -1598,6 +1598,9 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     raw_al2o = float(
         (flux_diagnostic.get("evaporation_flux_kg_hr") or {}).get("Al2O", 0.0)
     )
+    import json as _pj
+    _st = sim._evaporation_stoich("Al2O", sim.vapor_pressures["oxide_vapors"]["Al2O"])
+    print("PROBE-JSON-BEGIN", _pj.dumps({"probe": "al2o", "al2o_floor": al2o_floor, "below_al2o": below_al2o, "raw_al2o": raw_al2o, "O2_per_product_kg": _st.get("O2_per_product_kg"), "evaporate_Al2O_committed": "evaporate_Al2O" in reason_set, "offgas_Al2O": offgas.get("Al2O", 0.0)}, default=repr), "PROBE-JSON-END", flush=True)
     if isinstance(al2o_floor, dict):
         # Premise: a predicted transition is either in the coupled-leg
         # withhold or the small-flux bucket. Units in both buckets are kg/h;

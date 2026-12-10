@@ -1072,6 +1072,8 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                 unfunded_o2_mol = float(
                     diagnostic.get("unfunded_o2_mol", 0.0) or 0.0
                 )
+                import json as _pj
+                print("PROBE-JSON-BEGIN", _pj.dumps({"probe": "c6_fe_redox", "hour": sim.melt.hour, "T_C": sim.melt.temperature_C, "diagnostic": {k: (v if isinstance(v, (int, float, str, bool, type(None))) else repr(v)[:300]) for k, v in dict(diagnostic).items()}}), "PROBE-JSON-END", flush=True)
                 if unfunded_o2_mol > 0.0:
                     # Premise: same-hour committed overhead O2 can fund a
                     # partial Kress oxidation. Algebra: 0.5 mol O2 is
