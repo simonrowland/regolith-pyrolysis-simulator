@@ -1725,11 +1725,14 @@ class EvaporationMixin:
                 ):
                     if isinstance(row, Mapping):
                         fresh_zero_rows.append(dict(row))
-                for row in list(
-                    state.get('sink_wall_pO2_unavailable') or []
-                ):
-                    if isinstance(row, Mapping):
-                        fresh_wall_rows.append(dict(row))
+            # Carrier balance has no duct sink walk, but it may publish
+            # oxygen-wall rows from the hour's unpriced wall pO2. Preserve
+            # those typed rows even when no duct sink cache is built.
+            for row in list(
+                state.get('sink_wall_pO2_unavailable') or []
+            ):
+                if isinstance(row, Mapping):
+                    fresh_wall_rows.append(dict(row))
             return state
 
         try:
@@ -1798,6 +1801,7 @@ class EvaporationMixin:
             'committed_flux_balance': True,
             'balance_flux_kg_hr': dict(balance_flux.species_kg_hr),
         }
+        diagnostic.setdefault('sink_wall_pO2_unavailable', [])
         if retained_terms:
             diagnostic['closed_form_terms'] = retained_terms
         published_flags = [
@@ -7934,7 +7938,9 @@ class EvaporationMixin:
                 apply_evaporative_redox_source_terms=False,
             )
             if route_outcome.get('evaporation_transition') is not None:
-                committed_species_kg_hr[species] = rate_kg_hr
+                committed_species_kg_hr[species] = float(
+                    route_outcome.get('committed_rate_kg_hr', rate_kg_hr)
+                )
                 evaporation_transitions[species] = route_outcome['evaporation_transition']
             overhead_after_kg = float(
                 self.atom_ledger.kg_by_account('process.overhead_gas').get(
@@ -8072,6 +8078,53 @@ class EvaporationMixin:
             return {}
         available_kg = self.atom_ledger.kg_by_account(
             'process.cleaned_melt').get(stoich['parent_oxide'], 0.0)
+        parent_formula = resolve_species_formula(
+            str(stoich['parent_oxide']), self.species_formula_registry
+        )
+        parent_molar_mass_kg_per_mol = (
+            parent_formula.molar_mass_kg_per_mol()
+        )
+        available_parent_mol = float(available_kg) / (
+            parent_molar_mass_kg_per_mol
+        )
+        origin_atoms_by_element = (
+            self.atom_ledger.origin_atom_moles_by_account().get(
+                'process.cleaned_melt', {}
+            )
+        )
+        unresolved_by_element = (
+            self.atom_ledger.unresolved_origin_atom_moles_by_account().get(
+                'process.cleaned_melt', {}
+            )
+        )
+        origin_parent_limits = []
+        for element, atoms_per_parent in parent_formula.elements.items():
+            tracked_atoms = math.fsum((
+                *(
+                    float(amount)
+                    for amount in origin_atoms_by_element.get(element, {}).values()
+                ),
+                float(unresolved_by_element.get(element, 0.0)),
+            ))
+            if tracked_atoms > 0.0:
+                origin_parent_limits.append(
+                    tracked_atoms / float(atoms_per_parent)
+                )
+        if origin_parent_limits:
+            # Premise: the live stock can be smaller in provenance than in
+            # the canonical species balance after earlier same-hour debits.
+            # Algebra: each parent formula needs its declared atom count, so
+            # min_e(origin_atoms[e]/atoms_per_parent[e]) is the molecule
+            # limit. Units are mol-atoms divided by atoms/mol parent. Limit:
+            # use this tighter limit only when origin atoms are tracked;
+            # unresolved stock is included and otherwise the physical species
+            # balance remains authoritative.
+            available_parent_mol = min(
+                available_parent_mol, min(origin_parent_limits)
+            )
+            available_kg = available_parent_mol * (
+                parent_molar_mass_kg_per_mol
+            )
         if available_kg <= 1e-12:
             # Premise: the router has a positive predicted vapor rate but the
             # parent is at or below the transition's 1e-12 kg debit floor.
@@ -8097,6 +8150,52 @@ class EvaporationMixin:
                 f"condensation route for {species!r} returned "
                 "unphysical remaining vapor mass"
             )
+
+        predicted_rate_kg_hr = float(rate_kg_hr)
+        oxide_per_product_kg = float(stoich['oxide_per_product_kg'])
+        requested_parent_kg = predicted_rate_kg_hr * oxide_per_product_kg
+        requested_parent_mol = (
+            requested_parent_kg / parent_molar_mass_kg_per_mol
+        )
+        if (
+            requested_parent_kg > available_kg
+            or requested_parent_mol > available_parent_mol
+        ):
+            # Premise: this route's prediction was priced before an earlier
+            # same-hour transition reduced the live parent pool. Algebra:
+            # cap product kg/h so the provider's oxide_removed/M_parent debit
+            # is at most live parent mol. Scale remaining kg/h by the same
+            # product-rate ratio. Units are kg product/h, kg parent/kg product,
+            # and mol parent. Limit: step toward zero only when conversion
+            # rounds above stock; retain the withheld rate in the typed bucket.
+            rate_kg_hr = available_kg / oxide_per_product_kg
+            while (
+                rate_kg_hr * oxide_per_product_kg > available_kg
+                or (
+                    rate_kg_hr
+                    * oxide_per_product_kg
+                    / parent_molar_mass_kg_per_mol
+                ) > available_parent_mol
+            ):
+                rate_kg_hr = math.nextafter(rate_kg_hr, 0.0)
+            withheld_rate_kg_hr = max(
+                0.0, predicted_rate_kg_hr - rate_kg_hr
+            )
+            if withheld_rate_kg_hr > 0.0:
+                self._flag_parent_oxide_limited_vapor(
+                    species,
+                    withheld_rate_kg_hr,
+                    str(stoich['parent_oxide']),
+                    available_kg,
+                    requested_parent_kg,
+                )
+                self._last_evaporation_flux_diagnostic[
+                    'parent_oxide_limited_vapor'
+                ][species].update({
+                    'predicted_rate_kg_hr': predicted_rate_kg_hr,
+                    'committed_rate_kg_hr': rate_kg_hr,
+                })
+            remaining_kg_hr *= rate_kg_hr / predicted_rate_kg_hr
 
         _credited_from_evaporation, evaporation_transition = (
             self._credit_evaporation_transition(
@@ -8126,6 +8225,7 @@ class EvaporationMixin:
         return {
             'credited_condensed_kg': float(credited_condensed_kg),
             'remaining_kg': float(max(0.0, remaining_kg_hr)),
+            'committed_rate_kg_hr': float(rate_kg_hr),
             'evaporation_transition': evaporation_transition,
         }
 
@@ -8501,10 +8601,6 @@ class EvaporationMixin:
             if isinstance(state, Mapping)
         }
 
-    def _mark_overhead_na_origin_pool(self) -> None:
-        """Declare headspace sodium origins well-mixed for partial withdrawals."""
-        self.atom_ledger.mark_amalgamated_pool('process.overhead_gas', ('Na',))
-
     def _credit_evaporation_transition(
         self,
         species: str,
@@ -8692,9 +8788,6 @@ class EvaporationMixin:
             diagnostic=diagnostic,
             control_inputs=control_inputs,
         )
-        # Branch: every evaporation credit declares the Na headspace
-        # well-mixed; partial gas withdrawals attribute pro rata.
-        self._mark_overhead_na_origin_pool()
         # Green: K and Mg are the same source-mixed overhead pool,
         # declared when that cation is the credited species.
         if species in ('K', 'Mg'):

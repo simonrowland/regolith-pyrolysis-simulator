@@ -932,14 +932,13 @@ def test_owner_pn2_anchor_reports_current_certification_state(
     assert owner["SiO_provider_pO2_bar"] == pytest.approx(
         owner_closure["predicted_pO2_bar"], rel=1.0e-9, abs=0.0
     )
-    # Premise: this owner uses finite positive carrier flow, so the solved
-    # denominator S is finite and positive. The diagnostic publishes K,
-    # P_eq, and q in simulator/overhead.py:2999-3024 and carries the term as
-    # closed_form_terms at :4455-4462 and :4567-4573; carrier flow is exposed
-    # at :4560-4565. Algebra: q=K*P_eq*S/(S+K*P), hence 0<q<K*P_eq for
-    # finite positive S, K, P and P_eq. Units: K and S/P are mol/(s Pa),
-    # P_eq is Pa, and q is mol/s. Limit: the upper bound is approached only
-    # as S tends to infinity; this owner row has finite sweep.
+    # Premise: the owner diagnostic's carrier sweep is S, total pressure is P,
+    # and its SiO term publishes K, P_eq, and q; these fields are assembled
+    # in simulator/overhead.py:2999-3024, :4455-4462, and :4561-4567.
+    # Algebra: the well-mixed carrier balance p=q*P/S and Hertz-Knudsen law
+    # q=K*(P_eq-p) give q=K*P_eq*S/(S+K*P). Units: S is mol/s, K is
+    # mol/(s Pa), P and P_eq are Pa, and q is mol/s. Limits: finite positive
+    # sweep strictly throttles q below K*P_eq; zero sweep or zero K gives q=0.
     owner_surface = _surface_capture(
         sso_r_owner_surface.OWNER_RECIPE_PO2_MBAR,
         source="grid",
@@ -974,11 +973,27 @@ def test_owner_pn2_anchor_reports_current_certification_state(
     )
     conductance, equilibrium_pressure, q_mol_s = map(float, raw_terms)
     carrier_flow = owner_diagnostic.get("carrier_molar_flow_mol_s")
+    carrier_partial = owner_diagnostic.get("carrier_partial_pressure_Pa")
+    partial_pressures = owner_diagnostic.get("partial_pressures_Pa")
     assert isinstance(carrier_flow, (int, float))
+    assert isinstance(carrier_partial, (int, float))
+    assert isinstance(partial_pressures, Mapping)
     carrier_flow = float(carrier_flow)
+    # Premise: carrier_balance publishes the carrier partial separately from
+    # all vapor partials (simulator/overhead.py:5104-5117). Algebra: total P is
+    # their sum; units are Pa. Limit: this reconstruction uses the same solved
+    # headspace composition used by the finite-carrier SiO term.
+    total_pressure = float(carrier_partial) + math.fsum(
+        float(pressure) for pressure in partial_pressures.values()
+    )
     assert math.isfinite(carrier_flow) and carrier_flow > 0.0
+    assert math.isfinite(total_pressure) and total_pressure > 0.0
     assert conductance > 0.0 and equilibrium_pressure > 0.0
-    assert 0.0 < q_mol_s < conductance * equilibrium_pressure
+    expected_q_mol_s = (
+        conductance * equilibrium_pressure * carrier_flow
+        / (carrier_flow + conductance * total_pressure)
+    )
+    assert q_mol_s == pytest.approx(expected_q_mol_s, rel=1.0e-9, abs=0.0)
     # The owner row selects a grid row in
     # simulator/optimize/sso_r_owner_surface.py:96-115; its SiO flux is sourced
     # from vapor_species at scripts/sso_r_validation_map.py:657.

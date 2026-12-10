@@ -270,6 +270,18 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                         control_audit=control_audit,
                         diagnostic={'credited_condensed_kg': 0.0,
                                     'reason_skipped': 'coupled reactive parcel below numerical floor'})
+        # Derive both surfaces from one parent-molecule extent. Dividing the
+        # independently rounded baffle and wall kg shares can make their sum
+        # exceed the SiO debit by an ulp; the wall gets its kg-derived share
+        # and the baffle receives the exact mol remainder. Units are kg /
+        # (kg/mol) = mol vapor. The deferred reactive parcel was removed from
+        # current_condensed_kg and baffle_condensed_kg together, while the wall
+        # share remains the portion assigned by wall_fraction.
+        current_condensed_mol = current_condensed_kg / vapor_molar_mass
+        wall_deposit_mol = max(0.0, wall_deposit_kg / vapor_molar_mass)
+        baffle_condensed_mol = max(
+            0.0, current_condensed_mol - wall_deposit_mol
+        )
         booking = controls.get("wall_reaction_booking")
         if isinstance(booking, Mapping):
             # The route already assigned the captured extent to the winning
@@ -286,8 +298,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         else:
             booking = None
             condensed_product_mol = self._condensed_product_mol(
-                species, baffle_condensed_kg, sp_data, registry,
-                resolve_species_formula,
+                species, baffle_condensed_mol, sp_data,
             )
         if reactive_mol > 0.0:
             ordinary_mol = max(0.0, condensed_product_mol.get(species, 0.0) - reactive_mol)
@@ -296,9 +307,6 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             else:
                 condensed_product_mol.pop(species, None)
             condensed_product_mol[oxide] = condensed_product_mol.get(oxide, 0.0) + oxide_mol
-        wall_deposit_mol = self._wall_deposit_mol(
-            species, wall_deposit_kg, registry, resolve_species_formula,
-        )
         wall_deposit_mol_by_account = self._wall_deposit_mol_by_account(
             wall_deposit_mol,
             wall_account_fractions,
@@ -366,10 +374,8 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         # MaterialLot floor without rerouting current wall deposition.
         prior_product_mol = self._condensed_product_mol(
             species,
-            retained_holdup_kg,
+            prior_holdup_mol,
             sp_data,
-            registry,
-            resolve_species_formula,
         )
         prior_credits = self._credits_by_product_account(
             prior_product_mol, sp_data
@@ -383,294 +389,18 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             for product_mol in prior_credits.values()
             for product_species, mol in product_mol.items()
         )
-        for account, product_mol in prior_credits.items():
-            account_credits = credits.setdefault(account, {})
-            for product_species, mol in product_mol.items():
-                account_credits[product_species] = (
-                    account_credits.get(product_species, 0.0) + float(mol)
-                )
-        (
-            subfloor_baffle_credits_kg,
-            folded_baffle_kg_by_wall_account,
-        ) = self._fold_subfloor_baffle_credits(
-            credits,
-            wall_plan["product_mol_by_account"],
-            registry,
-            resolve_species_formula,
-            EMPTY_KG_TOLERANCE,
-        )
-        retained_baffle_kg = 0.0
-        if subfloor_baffle_credits_kg:
-            # A remaining sub-floor component has no active destination with
-            # identical species/form.  Keep the whole coupled baffle parcel in
-            # overhead (subtract it from the proposed vapor debit) rather than
-            # alter chemistry or discard only one product.  Other wall parcels
-            # remain computable and commit normally.
-            credits = {}
-            retained_baffle_kg = baffle_condensed_kg
-            baffle_condensed_kg = 0.0
 
-        retained_wall_kg_by_account = {
-            account: mol
-            * resolve_species_formula(
-                species, registry
-            ).molar_mass_kg_per_mol()
-            for account, mol in retained_wall_mol_by_account.items()
-        }
-        retained_wall_kg = sum(retained_wall_kg_by_account.values())
-        credited_wall_deposit_kg = max(0.0, wall_deposit_kg - retained_wall_kg)
-
-        retry_failed = bool(subfloor_baffle_credits_kg) or retained_wall_kg > 0.0
-        if retry_failed:
-            # Retained-holdup derivation (t-054 pO2-hold -> pN2-sweep
-            # analogue): D_overhead(current) + optional D_holdup(prior)
-            # equals C_holdup(current) + prior baffle-route credits exactly,
-            # atom-for-atom. Until prior baffle products materialize, prior is
-            # untouched and current joins it. Once they materialize, prior
-            # drains even if current wall chemistry still fails; current alone
-            # replaces the hold. Thus new vapor keeps current wall physics and
-            # stable, validated positive baffle product ratios bound the hold
-            # by floor/min(product mass fraction) plus one current parcel. A
-            # finite value with no later arrival is reported terminal holdup.
-            current_mol = current_condensed_kg / vapor_molar_mass
-            retain_debits = {
-                "process.overhead_gas": {species: current_mol},
-            }
-            retain_credits = {
-                self.RETAINED_HOLDUP_ACCOUNT: {species: current_mol},
-            }
-            drained_prior_kg = 0.0
-            if prior_holdup_mol > 0.0 and prior_credits_materializable:
-                retain_debits[self.RETAINED_HOLDUP_ACCOUNT] = {
-                    species: prior_holdup_mol
-                }
-                for account, product_mol in prior_credits.items():
-                    account_credits = retain_credits.setdefault(account, {})
-                    for product_species, mol in product_mol.items():
-                        account_credits[product_species] = (
-                            account_credits.get(product_species, 0.0)
-                            + float(mol)
-                        )
-                drained_prior_kg = retained_holdup_kg
-            retain_proposal = LedgerTransitionProposal(
-                debits=retain_debits,
-                credits=retain_credits,
-                reason=f"retain_condensation_holdup_{species}",
-                atom_balance_proof=build_atom_balance_proof(
-                    retain_debits,
-                    retain_credits,
-                    registry,
-                    resolve_species_formula,
-                ),
-            )
-            return IntentResult(
-                intent=ChemistryIntent.CONDENSATION_ROUTE,
-                status="ok",
-                transition=retain_proposal,
-                control_audit=control_audit,
-                diagnostic={
-                    "credited_condensed_kg": float(drained_prior_kg),
-                    "credited_wall_deposit_kg": 0.0,
-                    "retained_holdup_account": self.RETAINED_HOLDUP_ACCOUNT,
-                    "retained_holdup_kg": float(
-                        current_condensed_kg
-                        + (0.0 if drained_prior_kg else retained_holdup_kg)
-                    ),
-                    "retained_holdup_added_kg": float(current_condensed_kg),
-                    "retained_holdup_drained_kg": float(drained_prior_kg),
-                    "retained_holdup_retry_route": "stable_baffle_chemistry",
-                    "reason_skipped": "coupled product below numerical floor",
-                    "wall_alkali_binding_diagnostic_state_by_account": (
-                        self._copy_alkali_state(
-                            controls.get(
-                                "wall_alkali_binding_diagnostic_state_by_account"
-                            )
-                        )
-                    ),
-                },
-            )
-
-        # Preserve the current baffle credit rows before wall products are
-        # merged below. A species may be credited both to a baffle account
-        # and to one or more wall accounts; origin follows each (account,
-        # species) lot, so the baffle reaction map must never search across
-        # the later wall rows.
-        baffle_credit_mol_by_account: dict[str, dict[str, float]] = {}
-        for account, products in credits.items():
-            for product, mol in products.items():
-                current_mol = float(mol) - float(
-                    prior_credits.get(account, {}).get(product, 0.0)
-                )
-                if current_mol > 0.0:
-                    baffle_credit_mol_by_account.setdefault(account, {})[
-                        str(product)
-                    ] = current_mol
-
-        if not credits and not wall_plan["product_mol_by_account"]:
-            return IntentResult(
-                intent=ChemistryIntent.CONDENSATION_ROUTE,
-                status="ok",
-                transition=None,
-                control_audit=control_audit,
-                diagnostic={
-                    "credited_condensed_kg": 0.0,
-                    "reason_skipped": "empty condensation product credits",
-                },
-            )
-
-        baffle_condensed_kg += retained_holdup_kg
-
-        # ------------------------------------------------------------------
-        # Build the mol-native proposal. Per-account species_mol dicts:
-        #   debits:  process.overhead_gas         -> {species: mol}
-        #   credits: process.condensation_train   -> {product: mol, ...}
-        #            or product-specific accounts declared in sp_data
-        # ------------------------------------------------------------------
-        debits: dict[str, dict[str, float]] = {
-            "process.overhead_gas": {
-                species: current_condensed_kg / vapor_molar_mass
-            },
-        }
-        if prior_holdup_mol > 0.0:
-            debits[self.RETAINED_HOLDUP_ACCOUNT] = {
-                species: prior_holdup_mol
-            }
-        if reactive_mol > 0.0:
-            debits['process.overhead_gas']['O2'] = oxygen_mol
-        if isinstance(booking, Mapping):
-            surviving_wall_accounts = (
-                self._booked_wall_product_accounts_survived(booking, wall_plan)
-            )
-            o2_debit = float(booking.get("baffle_oxygen_debit_mol") or 0.0)
-            o2_credit = float(booking.get("baffle_oxygen_credit_mol") or 0.0)
-            for leg in booking.get("reaction_legs") or ():
-                if (
-                    not isinstance(leg, Mapping)
-                    or str(leg.get("surface") or "") != "wall"
-                    or str(leg.get("account") or "")
-                    not in surviving_wall_accounts
-                ):
-                    continue
-                o2_debit += float(leg.get("oxygen_debit_mol") or 0.0)
-                o2_credit += float(leg.get("oxygen_credit_mol") or 0.0)
-            if o2_debit > 0.0:
-                overhead = debits['process.overhead_gas']
-                overhead['O2'] = overhead.get('O2', 0.0) + o2_debit
-            if o2_credit > 0.0:
-                overhead_credit = credits.setdefault('process.overhead_gas', {})
-                overhead_credit['O2'] = overhead_credit.get('O2', 0.0) + o2_credit
-        for account, species_mol in wall_plan[
-            "substrate_debit_mol_by_account"
-        ].items():
-            account_debits = debits.setdefault(account, {})
-            for debit_species, mol in species_mol.items():
-                account_debits[debit_species] = (
-                    account_debits.get(debit_species, 0.0) + mol
-                )
-        for account, product_mol in wall_plan["product_mol_by_account"].items():
-            species_mol = credits.setdefault(account, {})
-            for product_species, mol in product_mol.items():
-                species_mol[product_species] = (
-                    species_mol.get(product_species, 0.0) + mol
-                )
-
-        # Atom-balance proof: element-by-element net (credit - debit).
-        # Must be zero element-by-element (the kernel re-checks this
-        # at commit time -- this is the provider's own bookkeeping
-        # surface, matched against the kernel's authoritative count).
-        # For SiO disproportionation: -1 SiO (1 Si, 1 O) + 0.5 Si + 0.5
-        # SiO2 (0.5 Si, 1 O) -> net zero per element.
-        atom_proof: dict[str, float] = build_atom_balance_proof(
-            debits, credits, registry, resolve_species_formula,
-        )
-
-        proposal = LedgerTransitionProposal(
-            debits=debits,
-            credits=credits,
-            reason=f"condense_{species}",
-            atom_balance_proof=atom_proof,
-        )
-        stage3_oxide = str(reaction.get("oxide_species") or "")
         origin_credit_sources: dict[
             str, dict[str, dict[str, list[dict[str, Any]]]]
         ] = {}
-        stage3_oxide_product_mol_by_account: dict[str, float] = {}
 
-        def split_baffle_product_by_account(
-            product: str,
-            product_mol: float,
-        ) -> dict[str, float]:
-            """Allocate a baffle product by the amounts in its credit lots."""
-            rows = [
-                (account, float(products.get(product, 0.0)))
-                for account, products in baffle_credit_mol_by_account.items()
-                if float(products.get(product, 0.0)) > 0.0
-            ]
-            total_mol = math.fsum(mol for _account, mol in rows)
-            if total_mol <= 0.0 or product_mol <= 0.0:
-                return {}
-            # Premise: account rows partition this same product from one
-            # baffle reaction. Algebra: each row receives product_mol times
-            # its account mol divided by the total account mol; shares sum to
-            # product_mol. Units are mol product; the ratio is dimensionless.
-            # Limit: only baffle lots participate here; wall lots are mapped
-            # independently from their own reaction rows below.
-            remaining_mol = float(product_mol)
-            shares: dict[str, float] = {}
-            for index, (account, account_mol) in enumerate(rows):
-                share = (
-                    remaining_mol
-                    if index == len(rows) - 1
-                    else float(product_mol) * account_mol / total_mol
-                )
-                if share > 0.0:
-                    shares[account] = share
-                    remaining_mol -= share
-            return shares
-
-        if reactive_mol > 0.0 and stage3_oxide:
-            oxide_formula = resolve_species_formula(stage3_oxide, registry)
-            stage3_oxide_product_mol_by_account = split_baffle_product_by_account(
-                stage3_oxide, oxide_mol
-            )
-            if not stage3_oxide_product_mol_by_account:
-                raise OriginUnresolvedError(
-                    "stage-3 oxide has no baffle credit row: "
-                    f"{stage3_oxide}"
-                )
-            for (
-                oxide_account,
-                oxide_account_mol,
-            ) in stage3_oxide_product_mol_by_account.items():
-                element_sources = {}
-                for element, coefficient in oxide_formula.elements.items():
-                    source_species = (
-                        "O2" if str(element) == "O" else species
-                    )
-                    # Stage-3 stoichiometry is 4 M + O2 -> 2 M2O. For each
-                    # element, oxide-product mol times formula atoms per
-                    # molecule gives that many mol-atoms from the named Na/K
-                    # or O2 debit; units are mol oxide * atoms/oxide. This
-                    # explicit reaction map excludes non-reactive vapor O;
-                    # source species and extents are fixed by this reaction.
-                    source_atoms = oxide_account_mol * float(coefficient)
-                    if source_atoms > 0.0:
-                        element_sources[str(element)] = [{
-                            "account": "process.overhead_gas",
-                            "species": source_species,
-                            "mol_atoms": source_atoms,
-                        }]
-                origin_credit_sources.setdefault(oxide_account, {})[
-                    stage3_oxide
-                ] = element_sources
-
-        def append_reaction_origin_map(
+        def map_reaction_origin_credits(
             product_moles_by_account: Mapping[str, Mapping[str, float]],
             source_rows: Iterable[tuple[str, str, float]],
             *,
             oxygen_credit_mol: float = 0.0,
         ) -> None:
-            """Map one reaction's product atoms back to its named reactants."""
+            """Write each reaction product's element sources to its credit lot."""
             products = {
                 str(account): {
                     str(product): float(mol)
@@ -733,35 +463,308 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                                 "reaction product has no declared atom source: "
                                 f"{account}.{product}.{element}"
                             )
-                        # Each output atom is drawn from the same element's
-                        # named reactants in proportion to their stoichiometric
-                        # atom supply. The ratio is dimensionless; product and
-                        # source amounts are mol-atoms. Limits: each call is
-                        # one reaction leg, so substrate oxygen cannot leak to
-                        # another wall or baffle product.
-                        origin_rows = []
-                        for (
-                            source_account,
-                            source_species,
-                            source_atoms,
-                        ) in element_sources:
-                            mapped_atoms = (
-                                product_atoms * source_atoms / source_total
-                            )
-                            if mapped_atoms > 0.0:
-                                origin_rows.append({
-                                    "account": source_account,
-                                    "species": source_species,
-                                    "mol_atoms": mapped_atoms,
-                                })
+                        # Each output atom is apportioned across same-element
+                        # reactant atoms from this reaction only. The ratio is
+                        # dimensionless; product and source amounts are
+                        # mol-atoms. Limits: wall, baffle, and holdup rows are
+                        # mapped separately, so substrate atoms cannot leak
+                        # between accounts or reaction legs.
+                        origin_rows = [
+                            {
+                                "account": source_account,
+                                "species": source_species,
+                                "mol_atoms": product_atoms
+                                * source_atoms / source_total,
+                            }
+                            for source_account, source_species, source_atoms
+                            in element_sources
+                            if source_atoms > 0.0
+                        ]
                         origin_credit_sources.setdefault(account, {}).setdefault(
                             product, {}
-                        )[str(element)] = (
-                            origin_credit_sources.get(account, {})
-                            .get(product, {})
-                            .get(str(element), [])
-                            + origin_rows
+                        ).setdefault(str(element), []).extend(origin_rows)
+
+        for account, product_mol in prior_credits.items():
+            account_credits = credits.setdefault(account, {})
+            for product_species, mol in product_mol.items():
+                account_credits[product_species] = (
+                    account_credits.get(product_species, 0.0) + float(mol)
+                )
+        (
+            subfloor_baffle_credits_kg,
+            folded_baffle_kg_by_wall_account,
+        ) = self._fold_subfloor_baffle_credits(
+            credits,
+            wall_plan["product_mol_by_account"],
+            registry,
+            resolve_species_formula,
+            EMPTY_KG_TOLERANCE,
+        )
+        retained_baffle_kg = 0.0
+        if subfloor_baffle_credits_kg:
+            # A remaining sub-floor component has no active destination with
+            # identical species/form.  Keep the whole coupled baffle parcel in
+            # overhead (subtract it from the proposed vapor debit) rather than
+            # alter chemistry or discard only one product.  Other wall parcels
+            # remain computable and commit normally.
+            credits = {}
+            retained_baffle_kg = baffle_condensed_kg
+            baffle_condensed_kg = 0.0
+            baffle_condensed_mol = 0.0
+
+        retained_wall_kg_by_account = {
+            account: mol
+            * resolve_species_formula(
+                species, registry
+            ).molar_mass_kg_per_mol()
+            for account, mol in retained_wall_mol_by_account.items()
+        }
+        retained_wall_kg = sum(retained_wall_kg_by_account.values())
+        credited_wall_deposit_kg = max(0.0, wall_deposit_kg - retained_wall_kg)
+
+        retry_failed = bool(subfloor_baffle_credits_kg) or retained_wall_kg > 0.0
+        if retry_failed:
+            # Retained-holdup derivation (t-054 pO2-hold -> pN2-sweep
+            # analogue): D_overhead(current) + optional D_holdup(prior)
+            # equals C_holdup(current) + prior baffle-route credits exactly,
+            # atom-for-atom. Until prior baffle products materialize, prior is
+            # untouched and current joins it. Once they materialize, prior
+            # drains even if current wall chemistry still fails; current alone
+            # replaces the hold. Thus new vapor keeps current wall physics and
+            # stable, validated positive baffle product ratios bound the hold
+            # by floor/min(product mass fraction) plus one current parcel. A
+            # finite value with no later arrival is reported terminal holdup.
+            current_mol = current_condensed_mol
+            retain_debits = {
+                "process.overhead_gas": {species: current_mol},
+            }
+            retain_credits = {
+                self.RETAINED_HOLDUP_ACCOUNT: {species: current_mol},
+            }
+            drained_prior_kg = 0.0
+            if prior_holdup_mol > 0.0 and prior_credits_materializable:
+                retain_debits[self.RETAINED_HOLDUP_ACCOUNT] = {
+                    species: prior_holdup_mol
+                }
+                for account, product_mol in prior_credits.items():
+                    account_credits = retain_credits.setdefault(account, {})
+                    for product_species, mol in product_mol.items():
+                        account_credits[product_species] = (
+                            account_credits.get(product_species, 0.0)
+                            + float(mol)
                         )
+                drained_prior_kg = retained_holdup_kg
+            map_reaction_origin_credits(
+                {
+                    self.RETAINED_HOLDUP_ACCOUNT: {
+                        species: current_mol,
+                    },
+                },
+                [("process.overhead_gas", species, current_mol)],
+            )
+            if drained_prior_kg > 0.0:
+                map_reaction_origin_credits(
+                    prior_credits,
+                    [(
+                        self.RETAINED_HOLDUP_ACCOUNT,
+                        species,
+                        prior_holdup_mol,
+                    )],
+                )
+            retain_proposal = LedgerTransitionProposal(
+                debits=retain_debits,
+                credits=retain_credits,
+                reason=f"retain_condensation_holdup_{species}",
+                atom_balance_proof=build_atom_balance_proof(
+                    retain_debits,
+                    retain_credits,
+                    registry,
+                    resolve_species_formula,
+                ),
+            )
+            return IntentResult(
+                intent=ChemistryIntent.CONDENSATION_ROUTE,
+                status="ok",
+                transition=retain_proposal,
+                control_audit=control_audit,
+                diagnostic={
+                    "credited_condensed_kg": float(drained_prior_kg),
+                    "credited_wall_deposit_kg": 0.0,
+                    "retained_holdup_account": self.RETAINED_HOLDUP_ACCOUNT,
+                    "retained_holdup_kg": float(
+                        current_condensed_kg
+                        + (0.0 if drained_prior_kg else retained_holdup_kg)
+                    ),
+                    "retained_holdup_added_kg": float(current_condensed_kg),
+                    "retained_holdup_drained_kg": float(drained_prior_kg),
+                    "retained_holdup_retry_route": "stable_baffle_chemistry",
+                    "_origin_credit_sources": origin_credit_sources,
+                    "reason_skipped": "coupled product below numerical floor",
+                    "wall_alkali_binding_diagnostic_state_by_account": (
+                        self._copy_alkali_state(
+                            controls.get(
+                                "wall_alkali_binding_diagnostic_state_by_account"
+                            )
+                        )
+                    ),
+                },
+            )
+
+        # Preserve the current baffle credit rows before wall products are
+        # merged below. A species may be credited both to a baffle account
+        # and to one or more wall accounts; origin follows each (account,
+        # species) lot, so the baffle reaction map must never search across
+        # the later wall rows.
+        baffle_credit_mol_by_account: dict[str, dict[str, float]] = {}
+        for account, products in credits.items():
+            for product, mol in products.items():
+                current_mol = float(mol) - float(
+                    prior_credits.get(account, {}).get(product, 0.0)
+                )
+                if current_mol > 0.0:
+                    baffle_credit_mol_by_account.setdefault(account, {})[
+                        str(product)
+                    ] = current_mol
+
+        if not credits and not wall_plan["product_mol_by_account"]:
+            return IntentResult(
+                intent=ChemistryIntent.CONDENSATION_ROUTE,
+                status="ok",
+                transition=None,
+                control_audit=control_audit,
+                diagnostic={
+                    "credited_condensed_kg": 0.0,
+                    "reason_skipped": "empty condensation product credits",
+                },
+            )
+
+        baffle_condensed_kg += retained_holdup_kg
+
+        # ------------------------------------------------------------------
+        # Build the mol-native proposal. Per-account species_mol dicts:
+        #   debits:  process.overhead_gas         -> {species: mol}
+        #   credits: process.condensation_train   -> {product: mol, ...}
+        #            or product-specific accounts declared in sp_data
+        # ------------------------------------------------------------------
+        debits: dict[str, dict[str, float]] = {
+            "process.overhead_gas": {
+                species: current_condensed_mol
+            },
+        }
+        if prior_holdup_mol > 0.0:
+            debits[self.RETAINED_HOLDUP_ACCOUNT] = {
+                species: prior_holdup_mol
+            }
+        if reactive_mol > 0.0:
+            debits['process.overhead_gas']['O2'] = oxygen_mol
+        if isinstance(booking, Mapping):
+            surviving_wall_accounts = (
+                self._booked_wall_product_accounts_survived(booking, wall_plan)
+            )
+            o2_debit = float(booking.get("baffle_oxygen_debit_mol") or 0.0)
+            o2_credit = float(booking.get("baffle_oxygen_credit_mol") or 0.0)
+            for leg in booking.get("reaction_legs") or ():
+                if (
+                    not isinstance(leg, Mapping)
+                    or str(leg.get("surface") or "") != "wall"
+                    or str(leg.get("account") or "")
+                    not in surviving_wall_accounts
+                ):
+                    continue
+                o2_debit += float(leg.get("oxygen_debit_mol") or 0.0)
+                o2_credit += float(leg.get("oxygen_credit_mol") or 0.0)
+            if o2_debit > 0.0:
+                overhead = debits['process.overhead_gas']
+                overhead['O2'] = overhead.get('O2', 0.0) + o2_debit
+            if o2_credit > 0.0:
+                overhead_credit = credits.setdefault('process.overhead_gas', {})
+                overhead_credit['O2'] = overhead_credit.get('O2', 0.0) + o2_credit
+        for account, species_mol in wall_plan[
+            "substrate_debit_mol_by_account"
+        ].items():
+            account_debits = debits.setdefault(account, {})
+            for debit_species, mol in species_mol.items():
+                account_debits[debit_species] = (
+                    account_debits.get(debit_species, 0.0) + mol
+                )
+        for account, product_mol in wall_plan["product_mol_by_account"].items():
+            species_mol = credits.setdefault(account, {})
+            for product_species, mol in product_mol.items():
+                species_mol[product_species] = (
+                    species_mol.get(product_species, 0.0) + mol
+                )
+
+        # Atom-balance proof: element-by-element net (credit - debit).
+        # Must be zero element-by-element (the kernel re-checks this
+        # at commit time -- this is the provider's own bookkeeping
+        # surface, matched against the kernel's authoritative count).
+        # For SiO disproportionation: -1 SiO (1 Si, 1 O) + 0.5 Si + 0.5
+        # SiO2 (0.5 Si, 1 O) -> net zero per element.
+        atom_proof: dict[str, float] = build_atom_balance_proof(
+            debits, credits, registry, resolve_species_formula,
+        )
+
+        proposal = LedgerTransitionProposal(
+            debits=debits,
+            credits=credits,
+            reason=f"condense_{species}",
+            atom_balance_proof=atom_proof,
+        )
+        stage3_oxide = str(reaction.get("oxide_species") or "")
+        stage3_oxide_product_mol_by_account: dict[str, float] = {}
+
+        def split_baffle_product_by_account(
+            product: str,
+            product_mol: float,
+        ) -> dict[str, float]:
+            """Allocate a baffle product by the amounts in its credit lots."""
+            rows = [
+                (account, float(products.get(product, 0.0)))
+                for account, products in baffle_credit_mol_by_account.items()
+                if float(products.get(product, 0.0)) > 0.0
+            ]
+            total_mol = math.fsum(mol for _account, mol in rows)
+            if total_mol <= 0.0 or product_mol <= 0.0:
+                return {}
+            # Premise: account rows partition this same product from one
+            # baffle reaction. Algebra: each row receives product_mol times
+            # its account mol divided by the total account mol; shares sum to
+            # product_mol. Units are mol product; the ratio is dimensionless.
+            # Limit: only baffle lots participate here; wall lots are mapped
+            # independently from their own reaction rows below.
+            remaining_mol = float(product_mol)
+            shares: dict[str, float] = {}
+            for index, (account, account_mol) in enumerate(rows):
+                share = (
+                    remaining_mol
+                    if index == len(rows) - 1
+                    else float(product_mol) * account_mol / total_mol
+                )
+                if share > 0.0:
+                    shares[account] = share
+                    remaining_mol -= share
+            return shares
+
+        if reactive_mol > 0.0 and stage3_oxide:
+            stage3_oxide_product_mol_by_account = split_baffle_product_by_account(
+                stage3_oxide, oxide_mol
+            )
+            if not stage3_oxide_product_mol_by_account:
+                raise OriginUnresolvedError(
+                    "stage-3 oxide has no baffle credit row: "
+                    f"{stage3_oxide}"
+                )
+            map_reaction_origin_credits(
+                {
+                    account: {stage3_oxide: product_mol}
+                    for account, product_mol
+                    in stage3_oxide_product_mol_by_account.items()
+                },
+                [
+                    ("process.overhead_gas", species, reactive_mol),
+                    ("process.overhead_gas", "O2", oxygen_mol),
+                ],
+            )
 
         # Baffle reactions are single-parent vapor transforms, sometimes with
         # an O2 reactant. Their booking rows state the exact leg; ordinary
@@ -814,7 +817,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 leg_o2_debit = float(leg.get("oxygen_debit_mol") or 0.0)
                 if leg_o2_debit > 0.0:
                     leg_sources.append(("process.overhead_gas", "O2", leg_o2_debit))
-                append_reaction_origin_map(
+                map_reaction_origin_credits(
                     leg_products,
                     leg_sources,
                     oxygen_credit_mol=float(
@@ -824,7 +827,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
 
         baffle_vapour_mol = max(
             0.0,
-            baffle_condensed_kg / vapor_molar_mass
+            baffle_condensed_mol
             - reactive_mol
             - mapped_baffle_vapour_mol,
         )
@@ -847,7 +850,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                         product
                     ] = remainder
         if ordinary_baffle_products and baffle_vapour_mol > 0.0:
-            append_reaction_origin_map(
+            map_reaction_origin_credits(
                 ordinary_baffle_products,
                 [("process.overhead_gas", species, baffle_vapour_mol)],
             )
@@ -864,7 +867,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             for account, product_moles in prior_credits.items()
         }
         if any(prior_product_accounts.values()) and prior_holdup_mol > 0.0:
-            append_reaction_origin_map(
+            map_reaction_origin_credits(
                 prior_product_accounts,
                 [(
                     self.RETAINED_HOLDUP_ACCOUNT,
@@ -902,7 +905,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     leg_o2_debit = float(leg.get("oxygen_debit_mol") or 0.0)
                     if leg_o2_debit > 0.0:
                         leg_sources.append(("process.overhead_gas", "O2", leg_o2_debit))
-                    append_reaction_origin_map(
+                    map_reaction_origin_credits(
                         mapped,
                         leg_sources,
                         oxygen_credit_mol=float(
@@ -919,6 +922,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             origin_reaction = wall_diag.get("origin_reaction")
             if (
                 isinstance(origin_reaction, Mapping)
+                and not reaction_legs
                 and not wall_diag.get("materialization_adjustment")
             ):
                 group_products = {
@@ -928,7 +932,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                         if float(mol) > 0.0
                     }
                 }
-                append_reaction_origin_map(
+                map_reaction_origin_credits(
                     group_products,
                     [
                         (
@@ -984,7 +988,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                         remaining_sources.append((
                             str(account), str(source_species), float(mol)
                         ))
-                append_reaction_origin_map(
+                map_reaction_origin_credits(
                     remaining_products_by_account,
                     remaining_sources,
                 )
@@ -1957,10 +1961,8 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
     def _condensed_product_mol(
         self,
         species: str,
-        condensed_kg: float,
+        vapor_mol: float,
         sp_data: Mapping[str, Any],
-        registry: Mapping[str, Any],
-        resolve_species_formula,
     ) -> dict[str, float]:
         """Return ``{product_species: mol}`` to credit the condensation train.
 
@@ -1979,11 +1981,6 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         path already validated upstream.
         """
 
-        if condensed_kg <= 0.0:
-            return {}
-
-        vapor_formula = resolve_species_formula(species, registry)
-        vapor_mol = condensed_kg / vapor_formula.molar_mass_kg_per_mol()
         if vapor_mol <= 0.0:
             return {}
 
@@ -2152,19 +2149,6 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             if species_delta:
                 result[account] = species_delta
         return result
-
-    @staticmethod
-    def _wall_deposit_mol(
-        species: str,
-        wall_deposit_kg: float,
-        registry: Mapping[str, Any],
-        resolve_species_formula,
-    ) -> float:
-        if wall_deposit_kg <= 0.0:
-            return 0.0
-        vapor_formula = resolve_species_formula(species, registry)
-        vapor_mol = wall_deposit_kg / vapor_formula.molar_mass_kg_per_mol()
-        return max(0.0, vapor_mol)
 
     @staticmethod
     def _build_atom_balance_proof(

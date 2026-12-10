@@ -5014,6 +5014,43 @@ class OverheadGasModel:
 
         def _with_hour_wall(state: dict[str, Any]) -> dict[str, Any]:
             state["duct_wall_pO2_Pa"] = wall_pO2_Pa
+            if (
+                state.get("regime") == "carrier_balance"
+                and wall_pO2_Pa is None
+            ):
+                # The carrier mixture bypasses the duct sink walk, but it
+                # still feeds the wall route. List only species with declared
+                # oxygen wall reactions: without a priced wall pO2 their
+                # bounded sink is the pumped exhaust. The formula helper
+                # returns None for elemental gases such as Na.
+                rows = list(
+                    state.get("sink_wall_pO2_unavailable") or []
+                )
+                known = {
+                    str(row.get("species"))
+                    for row in rows if isinstance(row, Mapping)
+                }
+                for name in sorted(set(species_ids)):
+                    if (
+                        name != "O2"
+                        and name not in known
+                        and _crown_declared_oxygen_coefficients(
+                            name, vapor_pressure_data
+                        )
+                    ):
+                        rows.append({
+                            "species": name,
+                            "chosen_stage_key": PUMPED_EXHAUST_STAGE_KEY,
+                            "detail": SINK_WALL_PO2_UNAVAILABLE_DETAIL,
+                        })
+                state["sink_wall_pO2_unavailable"] = rows
+                if rows:
+                    flags = [
+                        str(item) for item in list(state.get("flags") or [])
+                    ]
+                    if "sink_wall_pO2_unavailable" not in flags:
+                        flags.append("sink_wall_pO2_unavailable")
+                    state["flags"] = flags
             notice = getattr(melt, "_hour_wall_oxygen_notice", None)
             if not isinstance(notice, Mapping):
                 return state
@@ -5032,9 +5069,8 @@ class OverheadGasModel:
                     "reason": "no_headspace_volume",
                 }
             elif flag == "sink_wall_pO2_unavailable":
-                # A carrier-balance return has no oxide rows. The
-                # flag and the reason still have to be on the hour:
-                # a missing volume is not a missing O2 key.
+                # A missing volume is not a missing O2 key. Keep the reason
+                # on the hour even when no oxygen-dependent species flowed.
                 flags = [
                     str(item) for item in list(state.get("flags") or [])
                 ]

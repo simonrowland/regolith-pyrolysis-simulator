@@ -7,8 +7,15 @@ from types import SimpleNamespace
 import pytest
 
 from simulator.accounting.exceptions import AccountingError
-from simulator.accounting.ledger import AccountPolicy, KNOWN_LEDGER_ACCOUNTS, AtomLedger
+from simulator.accounting.ledger import (
+    AccountPolicy,
+    AtomLedger,
+    KNOWN_LEDGER_ACCOUNTS,
+    _apply_lot,
+)
 from simulator.accounting.ledger_api import LEDGER_SCHEMA_VERSION, LedgerAPI
+from simulator.accounting.formulas import resolve_species_formula
+from simulator.accounting.lots import MaterialLot
 from simulator.accounting.queries import AccountingQueries
 
 
@@ -88,6 +95,34 @@ def test_initial_balance_clips_negative_tolerance_dust_to_zero():
 def test_initial_balance_refuses_negative_mass_below_tolerance():
     with pytest.raises(AccountingError):
         AtomLedger(initial_balances={"initial": {"Si": -2e-12}})
+
+
+def test_near_full_debit_retains_unmatched_species_residue():
+    species = "SiO"
+    formula = resolve_species_formula(species, None)
+    stock_mol = 1.0
+    debit_mol = stock_mol - 2.0e-14
+    balances = {"pool": {species: stock_mol}}
+
+    # Premise: a debit leaves a positive 2e-14 mol species remainder, inside
+    # the old 5e-14 relative prune band. Algebra: stock = debit + remainder;
+    # retaining both sides preserves the counterpart transition exactly.
+    # Units are mol SiO. Limit: the test is a near-full debit, not an overdraft.
+    _apply_lot(
+        balances,
+        MaterialLot(
+            "pool",
+            {species: debit_mol * formula.molar_mass_kg_per_mol()},
+        ),
+        sign=-1.0,
+        tolerance_kg=1.0e-12,
+        registry=None,
+    )
+
+    residue_mol = balances["pool"][species]
+    assert residue_mol > 0.0
+    assert residue_mol == pytest.approx(stock_mol - debit_mol, abs=1.0e-15)
+    assert debit_mol + residue_mol == pytest.approx(stock_mol, abs=1.0e-15)
 
 
 def test_account_discovery_is_registry_complete_and_requires_zero_plumbing(monkeypatch):

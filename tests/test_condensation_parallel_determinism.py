@@ -14,6 +14,7 @@ from simulator.condensation import (
 )
 from simulator.session import SimSession, SimSessionConfig
 from simulator.state import (
+    Atmosphere,
     EvaporationFlux,
     MOLAR_MASS,
     PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNTS,
@@ -151,6 +152,13 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
     setpoints = _setpoints()
     setpoints["campaigns"]["C0"]["p_total_mbar_default"] = p_total_mbar
     session = _start_session(setpoints=setpoints)
+    if expect_zero_cover_depletion:
+        # Premise: the carrier inlet requires a positive cover partial; a
+        # zero total-pressure command supplies none. Algebra: p_Ar=0 cannot
+        # pair with positive n_Ar, while the 1 Pa floor at overhead.py:1901
+        # is a transport pressure bound, not an inlet-gas source. Units are
+        # Pa and mol/s. Limit: this forced zero-cover wall route has no sweep.
+        session.simulator.melt.atmosphere = Atmosphere.HARD_VACUUM
     model = session.simulator.condensation_model
     route_owner = model.route
     route_results = []

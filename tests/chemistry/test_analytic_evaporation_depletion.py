@@ -8,6 +8,8 @@ from dataclasses import replace
 import pytest
 
 import simulator.chemistry.phase_context as phase_context_module
+from simulator.accounting import resolve_species_formula
+from simulator.condensation import CondensationRouteResult
 from simulator.reduced_real_determinism import _authoritative_melt_fO2_log
 from simulator.engine_binding_admission import write_gate_curve_memo_record
 from simulator.state import CampaignPhase, EvaporationFlux
@@ -309,6 +311,101 @@ def test_three_titanium_carriers_share_one_parent_debit_and_o2_overhead(
     assert tio_terms == {}
     assert tio2_terms == {}
     assert abs(sim._make_snapshot().mass_balance_error_pct) <= 5e-12
+
+
+def test_titanium_evaporation_caps_to_near_exhausted_live_parent(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    initial_parent_kg = sim.atom_ledger.kg_by_account(
+        "process.cleaned_melt"
+    )["TiO2"]
+    tio2_data = _species_data(sim, "TiO2_gas")
+    tio2_stoich = sim._evaporation_stoich("TiO2_gas", tio2_data)
+    first_rate = (
+        initial_parent_kg * (1.0 - 1.0e-6)
+        / tio2_stoich["oxide_per_product_kg"]
+    )
+    _credited, first_transition = sim._credit_evaporation_transition(
+        "TiO2_gas",
+        first_rate,
+        first_rate,
+        tio2_data,
+        return_transition=True,
+    )
+    assert first_transition is not None
+
+    parent_after_kg = sim.atom_ledger.kg_by_account(
+        "process.cleaned_melt"
+    )["TiO2"]
+    assert 1.0e-12 < parent_after_kg < initial_parent_kg * 2.0e-6
+    tio_data = _species_data(sim, "TiO")
+    tio_stoich = sim._evaporation_stoich("TiO", tio_data)
+    requested_rate = (
+        8.0 * parent_after_kg / tio_stoich["oxide_per_product_kg"]
+    )
+    route_result = replace(
+        CondensationRouteResult(),
+        remaining_by_species={"TiO": requested_rate},
+    )
+    parent_formula = resolve_species_formula(
+        "TiO2", sim.species_formula_registry
+    )
+    parent_molar_mass = parent_formula.molar_mass_kg_per_mol()
+    parent_formula_origin_book = sim.atom_ledger.origin_atom_moles_by_account()[
+        "process.cleaned_melt"
+    ]
+    parent_origin_cap_mol = min(
+        math.fsum(parent_formula_origin_book.get(element, {}).values())
+        / float(atoms_per_parent)
+        for element, atoms_per_parent in parent_formula.elements.items()
+    )
+
+    outcome = sim._route_evaporated_species_to_condensation(
+        route_result,
+        "TiO",
+        requested_rate,
+        apply_evaporative_redox_source_terms=False,
+    )
+
+    transition = outcome["evaporation_transition"]
+    assert transition is not None
+    parent_debit_mol = transition.debits[0].species_moles_for(
+        sim.species_formula_registry
+    )["TiO2"]
+    parent_before_mol = parent_after_kg / parent_molar_mass
+    parent_after_mol = sim.atom_ledger.mol_by_account(
+        "process.cleaned_melt"
+    )["TiO2"]
+    committed_rate = float(outcome["committed_rate_kg_hr"])
+    diagnostic = sim._last_evaporation_flux_diagnostic[
+        "parent_oxide_limited_vapor"
+    ]["TiO"]
+    # Premise: the requested TiO rate was computed before the near-exhausted
+    # same-hour parent inventory was read. Algebra: parent debit is
+    # rate[kg product/h] * kg-parent/kg-product / kg-parent-per-mol, and must
+    # not exceed live parent mol or the tighter per-element origin cap; the
+    # withheld kg/h is requested-committed. Limit: one-hour extent, no later
+    # parent draw and no unresolved atoms in this constructed input.
+    assert parent_debit_mol <= parent_before_mol
+    assert parent_debit_mol <= parent_origin_cap_mol
+    assert parent_after_mol >= 0.0
+    assert committed_rate < requested_rate
+    assert diagnostic["rate_kg_hr"] == pytest.approx(
+        requested_rate - committed_rate, rel=1.0e-12, abs=1.0e-18
+    )
+    assert diagnostic["predicted_rate_kg_hr"] == pytest.approx(
+        requested_rate, rel=1.0e-12, abs=1.0e-18
+    )
+    assert diagnostic["committed_rate_kg_hr"] == pytest.approx(
+        committed_rate, rel=1.0e-12, abs=1.0e-18
+    )
+    assert abs(sim._make_snapshot().mass_balance_error_pct) <= 5.0e-12
 
 
 def test_depletion_output_ignores_tier_one_phase_context_fields(

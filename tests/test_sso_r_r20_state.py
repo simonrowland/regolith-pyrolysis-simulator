@@ -50,7 +50,13 @@ from simulator.runner import (
     build_per_hour_summary,
 )
 from simulator.accounting.yield_disposition import build_yield_disposition
-from simulator.state import Atmosphere, CampaignPhase, EvaporationFlux, MeltState
+from simulator.state import (
+    MOLAR_MASS,
+    Atmosphere,
+    CampaignPhase,
+    EvaporationFlux,
+    MeltState,
+)
 from scripts import evaporation_selectivity_map as selectivity_map
 from tests.ledger_test_support import _transition_account_species_mol
 from tests.magemin_test_support import close_test_owned_magemin_backend
@@ -62,6 +68,9 @@ pytestmark = [pytest.mark.serial, pytest.mark.xdist_group("serial")]
 
 ROOT = Path(__file__).resolve().parents[1]
 _TEST_OWNED_SIMULATORS: list[PyrolysisSimulator] = []
+C6_AVAILABLE_O2_MOL_REGEN: float | None = None
+C6_APPLIED_O2_MOL_REGEN: float | None = None
+C6_UNFUNDED_O2_MOL_REGEN: float | None = None
 
 
 def _create_test_owned_simulator(*args, **kwargs) -> PyrolysisSimulator:
@@ -601,14 +610,13 @@ def test_mixed_origin_overhead_oxygen_allows_partial_respeciation_withdrawal(
         sim.atom_ledger.atom_moles_by_account(account).get("O", 0.0)
         for account in sim.atom_ledger.mol_by_account()
     )
-    # Premise: this production-hour balance starts before a 0.05 mol inlet-O2
-    # load, then transfers its oxygen among overhead O2 and Fe2O3. Algebra:
-    # external input adds 2*0.05 = 0.10 mol O-atoms; the SiO and Fe redox
-    # transitions conserve the remaining O. Units are mol O-atoms. Limit:
-    # this total includes commanded inlet feed, while the species assertions
-    # above separately prove its reagent origin and the unchanged SiO oxygen.
+    # Premise: this snapshot was taken after the 0.05 mol inlet-O2 and SiO
+    # coproduct loads. The redox transition moves oxygen from overhead O2 to
+    # Fe2O3 without adding or removing it; all terms are mol O-atoms. Limit:
+    # species-origin assertions above separately prove the reagent share and
+    # that SiO's own oxygen was not part of the O2 debit.
     assert total_o_after == pytest.approx(
-        total_o_before + 2.0 * inlet_o2_mol,
+        total_o_before,
         rel=0.0,
         abs=2.0 * math.ulp(total_o_before),
     )
@@ -796,8 +804,12 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
         sim.atom_ledger.atom_moles_by_account(account).get("O", 0.0)
         for account in sim.atom_ledger.mol_by_account()
     )
+    # Premise: the hourly snapshot precedes the commanded inlet load. Algebra:
+    # 0.05 mol inlet O2 adds 2*0.05=0.10 mol O-atoms, then producer and redox
+    # transitions only move those atoms. Units are mol O-atoms. Limit: this is
+    # the production-hour path; the direct redox test snapshots after loading.
     assert total_o_after == pytest.approx(
-        total_o_before,
+        total_o_before + 2.0 * inlet_o2_mol,
         rel=0.0,
         abs=2.0 * math.ulp(total_o_before),
     )
@@ -814,6 +826,15 @@ def test_production_hour_partial_cleaned_melt_o_debit_is_pro_rata(
     sim._reset_redox_source_diagnostics_for_hour()
 
     melt_mol = sim.atom_ledger.mol_by_account("process.cleaned_melt")
+    feedstock_melt_o_input_mol = math.fsum(
+        float(mol)
+        * float(
+            resolve_species_formula(
+                species, sim.species_formula_registry
+            ).elements.get("O", 0.0)
+        )
+        for species, mol in melt_mol.items()
+    )
     total_fe_mol = melt_mol.get("FeO", 0.0) + 2.0 * melt_mol.get(
         "Fe2O3", 0.0
     )
@@ -835,13 +856,16 @@ def test_production_hour_partial_cleaned_melt_o_debit_is_pro_rata(
         source="production-hour mixed-melt oxygen",
         material_origin="reagent",
     )
+    # The loaded O2 contributes two reagent O atoms per O2 molecule; the
+    # oxidation consumes its full stoichiometric amount. These input lots,
+    # rather than the post-commit origin bucket, define the expected melt mix.
+    melt_o_input_by_origin = {
+        "feedstock": feedstock_melt_o_input_mol,
+        "reagent": 2.0 * (delta_fe2o3_mol / 2.0),
+    }
     assert sim._apply_fe_redox_respeciation()["status"] == "ok"
-    melt_o_before = sim.atom_ledger.origin_atom_moles_by_account()[
-        "process.cleaned_melt"
-    ]["O"]
-    total_melt_o_before = math.fsum(melt_o_before.values())
-    assert melt_o_before["reagent"] > 0.0
-    assert melt_o_before["feedstock"] > 0.0
+    assert melt_o_input_by_origin["reagent"] > 0.0
+    assert melt_o_input_by_origin["feedstock"] > 0.0
 
     fe_data = sim.vapor_pressures["metals"]["Fe"]
     fe_rate_kg_hr = 1.0e-5
@@ -933,20 +957,40 @@ def test_production_hour_partial_cleaned_melt_o_debit_is_pro_rata(
         origin: float(values.get("O", 0.0))
         for origin, values in feo_debit.origin_atom_moles.items()
     }
-    total_o_debit = math.fsum(o_debit_by_origin.values())
+    total_o_debit = math.fsum(
+        float(mol)
+        * float(
+            resolve_species_formula(
+                species, sim.species_formula_registry
+            ).elements.get("O", 0.0)
+        )
+        for species, mol in feo_debit.species_moles_for(
+            sim.species_formula_registry
+        ).items()
+    )
     assert feo_debit.attribution_method_by_element["O"] == "pool_ratio"
-    assert 0.0 < total_o_debit < total_melt_o_before
-    # Premise: an unnamed partial cleaned-melt O debit samples the hour-scale
-    # well-mixed reservoir. Algebra: each origin debit is W*I_origin/sum(I);
-    # units are mol O-atoms. Limit: an explicitly named origin would override
-    # this ratio, and it does not model sub-hour spatial segregation.
+    # Premise: this is a partial FeO loss from the loaded melt. Algebra: its
+    # O debit W is positive and less than the input O inventory I; both are
+    # mol O-atoms. Limit: this test's 0.05 mol O2 dose and one FeO carrier.
+    assert 0.0 < total_o_debit < math.fsum(
+        melt_o_input_by_origin.values()
+    )
+    # Premise: d-072 treats the melt as one well-mixed reservoir; the input
+    # origin amounts above are feedstock melt O and O added by 0.05 mol O2.
+    # Algebra: each origin debit is physical W*I_origin/sum(I); units are mol
+    # O-atoms. Limit: explicit origin mappings override this pool ratio, and
+    # local lance-plume zoning is not modelled.
     assert o_debit_by_origin["reagent"] == pytest.approx(
-        total_o_debit * melt_o_before["reagent"] / total_melt_o_before,
+        total_o_debit
+        * melt_o_input_by_origin["reagent"]
+        / math.fsum(melt_o_input_by_origin.values()),
         rel=1.0e-12,
         abs=1.0e-14,
     )
     assert o_debit_by_origin["feedstock"] == pytest.approx(
-        total_o_debit * melt_o_before["feedstock"] / total_melt_o_before,
+        total_o_debit
+        * melt_o_input_by_origin["feedstock"]
+        / math.fsum(melt_o_input_by_origin.values()),
         rel=1.0e-12,
         abs=1.0e-14,
     )
@@ -1027,7 +1071,7 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     sim = session.simulator
     hot_hours = set()
     c6_releases = []
-    c6_o2_unfunded_respeciation_seen = False
+    c6_partial_o2_rows = []
     initial_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -1072,27 +1116,60 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                 unfunded_o2_mol = float(
                     diagnostic.get("unfunded_o2_mol", 0.0) or 0.0
                 )
-                if unfunded_o2_mol > 0.0:
-                    # Premise: same-hour committed overhead O2 can fund a
-                    # partial Kress oxidation. Algebra: 0.5 mol O2 is
-                    # consumed per mol Fe2O3, so the applied amount must not
-                    # exceed the available gas and the rest remains flagged.
-                    # Units are mol O2; the limit is zero (complete funding).
-                    assert 0.0 <= applied_o2_mol <= available_o2_mol
-                    c6_o2_unfunded_respeciation_seen = True
+                required_o2_mol = float(
+                    diagnostic.get("required_o2_mol", 0.0) or 0.0
+                )
+                if diagnostic.get("respeciation_status") == "partial":
+                    # Premise: the C6 row partially oxidizes FeO against the
+                    # committed same-hour overhead O2. Algebra: applied O2 is
+                    # the gas-funded part of Kress demand; unfunded is demand
+                    # minus applied. Units are mol O2. Limit: pin the first
+                    # partial C6 row; later rows can have different pressure
+                    # and melt inventory.
+                    c6_partial_o2_rows.append((
+                        available_o2_mol,
+                        applied_o2_mol,
+                        unfunded_o2_mol,
+                        required_o2_mol,
+                    ))
         transition_count = len(sim.atom_ledger.transitions)
     assert sim.is_complete()
     assert hot_hours == {167, 168}
-    # C6's Kress target may exceed the same-hour committed overhead O2. Native
-    # Fe0 evaporation is Fe(l)->Fe(g) and releases none; the Na shuttle's
-    # oxygen is already in Na2O. Any gas-funded portion is limited by
-    # 0.5 mol O2 per mol Fe2O3, and the remaining request must stay flagged.
+    # C6's Kress target may exceed same-hour committed overhead O2. Native Fe0
+    # evaporation is Fe(l)->Fe(g) and releases none; Na shuttle oxygen is in
+    # Na2O. The studio pins below capture the first partial row, where applied
+    # plus unfunded O2 equals the Kress request (0.5 mol O2 per mol Fe2O3).
     from tests.chemistry.test_condensation_green_pins import (
         deterministic_gate_payload,
     )
 
     deterministic_gate_payload(sim)
-    assert c6_o2_unfunded_respeciation_seen
+    assert c6_partial_o2_rows
+    assert C6_AVAILABLE_O2_MOL_REGEN is not None, (
+        "controller regen pending: pin C6 available_o2_mol"
+    )
+    assert C6_APPLIED_O2_MOL_REGEN is not None, (
+        "controller regen pending: pin C6 applied_o2_mol"
+    )
+    assert C6_UNFUNDED_O2_MOL_REGEN is not None, (
+        "controller regen pending: pin C6 unfunded_o2_mol"
+    )
+    first_c6_partial = c6_partial_o2_rows[0]
+    # Premise: the overhead pool funds only the applied part of the Kress
+    # request. Algebra: applied + unfunded = required, all in mol O2; this is
+    # the partial-funding identity, not an extra source of oxygen.
+    assert first_c6_partial[1] + first_c6_partial[2] == pytest.approx(
+        first_c6_partial[3], rel=1.0e-12, abs=1.0e-12
+    )
+    assert first_c6_partial[0] == pytest.approx(
+        C6_AVAILABLE_O2_MOL_REGEN, rel=1.0e-12, abs=1.0e-15
+    )
+    assert first_c6_partial[1] == pytest.approx(
+        C6_APPLIED_O2_MOL_REGEN, rel=1.0e-12, abs=1.0e-15
+    )
+    assert first_c6_partial[2] == pytest.approx(
+        C6_UNFUNDED_O2_MOL_REGEN, rel=1.0e-12, abs=1.0e-15
+    )
     assert not c6_releases
     final_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
@@ -2639,6 +2716,8 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
         * OXYGEN_MOLAR_MASS_KG_PER_MOL
         / float(sio_stoich["O2_per_product_kg"])
     )
+    # kg SiO/h divided by kg SiO/mol gives mol SiO for this one-hour input.
+    input_sio_mol = sio_rate_kg_hr / (MOLAR_MASS["SiO"] / 1000.0)
     sim._credit_evaporation_transition(
         "SiO",
         sio_rate_kg_hr,
@@ -2727,8 +2806,14 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
     assert o2_debit_lot.origin_atom_moles["reagent"]["O"] == pytest.approx(
         2.0 * inlet_o2_mol, rel=0.0, abs=1.0e-14
     )
+    # The combined overhead debit lot removes both coproduct O2 and SiO.
+    # Eight mol O2 carry 16 mol O-atoms; the input-derived SiO extent carries
+    # one O atom per molecule. Units are mol species and mol O-atoms; SiO is
+    # excluded from the O2 origin-share denominator but is in this lot total.
     assert o2_debit_lot.origin_atom_moles["feedstock"]["O"] == pytest.approx(
-        2.0 * coproduct_o2_mol, rel=0.0, abs=1.0e-14
+        2.0 * coproduct_o2_mol + input_sio_mol,
+        rel=0.0,
+        abs=1.0e-14,
     )
     external = next(
         lot for lot in transition.credits
@@ -2775,10 +2860,10 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
     )
     sio_mol = sio_offgas.species_moles_for(sim.species_formula_registry)["SiO"]
     assert sio_offgas.origin_atom_moles["feedstock"]["O"] == pytest.approx(
-        2.0 * coproduct_o2_mol, rel=0.0, abs=1.0e-14
+        input_sio_mol, rel=0.0, abs=1.0e-14
     )
     assert sio_mol == pytest.approx(
-        2.0 * coproduct_o2_mol, rel=0.0, abs=1.0e-14
+        input_sio_mol, rel=0.0, abs=1.0e-14
     )
     assert sio_offgas.origin_atom_moles.get("reagent", {}).get(
         "O", 0.0

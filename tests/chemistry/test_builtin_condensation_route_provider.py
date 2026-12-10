@@ -1545,12 +1545,22 @@ def test_subfloor_holdup_persists_one_tick_then_accumulates_and_drains(
     )
     parcel_kg = 2.0e-12
     total_kg = 2.0 * parcel_kg
-    sim.atom_ledger.load_external(
-        "process.overhead_gas",
-        {"SiO": parcel_kg},
-        source="two-tick retained-condensation-holdup tick-1 seed",
-        material_origin="feedstock",
-    )
+    sio_mass_kg_mol = resolve_species_formula(
+        "SiO", sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    parcel_mol = parcel_kg / sio_mass_kg_mol
+    input_origin_fraction = {"feedstock": 0.6, "reagent": 0.4}
+    input_origin_mol = {
+        origin: 2.0 * parcel_mol * fraction
+        for origin, fraction in input_origin_fraction.items()
+    }
+    for origin, fraction in input_origin_fraction.items():
+        sim.atom_ledger.load_external_mol(
+            "process.overhead_gas",
+            {"SiO": parcel_mol * fraction},
+            source=f"two-tick retained-condensation-holdup tick-1 {origin}",
+            material_origin=origin,
+        )
     route_result = CondensationRouteResult()
     seen_diagnostics = []
     seen_transitions = []
@@ -1600,13 +1610,28 @@ def test_subfloor_holdup_persists_one_tick_then_accumulates_and_drains(
     assert set(seen_transitions[-1].credits) == {
         "process.condensation_retained_holdup"
     }
+    # Premise: a subfloor hold transfers each loaded SiO lot unchanged.
+    # Algebra: one SiO molecule carries one Si and one O, so each origin's
+    # held amount for both elements equals its loaded parcel moles. Units are
+    # mol-atoms. Limit: this first tick has no wall reaction or baffle product.
+    held_origins = sim.atom_ledger.origin_atom_moles_by_account()[
+        "process.condensation_retained_holdup"
+    ]
+    for origin, fraction in input_origin_fraction.items():
+        assert held_origins["Si"][origin] == pytest.approx(
+            parcel_mol * fraction, rel=1.0e-12, abs=1.0e-18
+        )
+        assert held_origins["O"][origin] == pytest.approx(
+            parcel_mol * fraction, rel=1.0e-12, abs=1.0e-18
+        )
 
-    sim.atom_ledger.load_external(
-        "process.overhead_gas",
-        {"SiO": parcel_kg},
-        source="two-tick retained-condensation-holdup tick-2 seed",
-        material_origin="feedstock",
-    )
+    for origin, fraction in input_origin_fraction.items():
+        sim.atom_ledger.load_external_mol(
+            "process.overhead_gas",
+            {"SiO": parcel_mol * fraction},
+            source=f"three-tick retained-condensation-holdup tick-2 {origin}",
+            material_origin=origin,
+        )
     second_credit_kg = sim._dispatch_condensation_route(
         "SiO",
         parcel_kg,
@@ -1618,22 +1643,60 @@ def test_subfloor_holdup_persists_one_tick_then_accumulates_and_drains(
         },
         route_result,
     )
-    assert second_credit_kg == pytest.approx(total_kg, rel=0.0, abs=1e-24)
+    assert second_credit_kg == pytest.approx(0.0, rel=0.0, abs=1e-24)
     assert sim.atom_ledger.kg_by_account("process.overhead_gas").get(
         "SiO", 0.0
     ) == pytest.approx(0.0, rel=0.0, abs=1e-24)
     assert sim.atom_ledger.kg_by_account(
         "process.condensation_retained_holdup"
-    ).get("SiO", 0.0) == pytest.approx(0.0, rel=0.0, abs=1e-24)
+    )["SiO"] == pytest.approx(total_kg, rel=0.0, abs=1e-24)
+    assert sim.atom_ledger.kg_by_account("process.condensation_train") == {}
+    assert seen_diagnostics[-1]["retained_holdup_retry_route"] == (
+        "stable_baffle_chemistry"
+    )
+    assert seen_diagnostics[-1]["retained_holdup_drained_kg"] == pytest.approx(
+        0.0, rel=0.0, abs=1e-24
+    )
+
+    for origin, fraction in input_origin_fraction.items():
+        sim.atom_ledger.load_external_mol(
+            "process.overhead_gas",
+            {"SiO": parcel_mol * fraction},
+            source=f"three-tick retained-condensation-holdup tick-3 {origin}",
+            material_origin=origin,
+        )
+    third_credit_kg = sim._dispatch_condensation_route(
+        "SiO",
+        parcel_kg,
+        {
+            "condensation_products_mol_per_mol_vapor": {
+                "Si": 0.5,
+                "SiO2": 0.5,
+            },
+        },
+        route_result,
+    )
+    assert third_credit_kg == pytest.approx(total_kg, rel=0.0, abs=1e-24)
+    assert sim.atom_ledger.kg_by_account("process.overhead_gas").get(
+        "SiO", 0.0
+    ) == pytest.approx(0.0, rel=0.0, abs=1e-24)
+    assert sim.atom_ledger.kg_by_account(
+        "process.condensation_retained_holdup"
+    )["SiO"] == pytest.approx(parcel_kg, rel=0.0, abs=1e-24)
     assert sum(
         sim.atom_ledger.kg_by_account("process.condensation_train").values()
     ) == pytest.approx(total_kg, rel=0.0, abs=1e-24)
     assert set(
         sim.atom_ledger.kg_by_account("process.condensation_train")
     ) == {"Si", "SiO2"}
-    assert seen_diagnostics[-1]["retained_holdup_kg"] == pytest.approx(0.0)
-    assert seen_diagnostics[-1]["retained_holdup_drained_kg"] == pytest.approx(
+    assert seen_diagnostics[-1]["retained_holdup_kg"] == pytest.approx(
         parcel_kg, rel=0.0, abs=1e-24
+    )
+    assert seen_diagnostics[-1]["retained_holdup_drained_kg"] == pytest.approx(
+        total_kg, rel=0.0, abs=1e-24
+    )
+    assert seen_diagnostics[-1]["retained_holdup_retry_route"] == (
+        "stable_baffle_chemistry"
     )
     assert seen_transitions[-1] is not None
     assert set(seen_transitions[-1].debits) == {
@@ -1646,8 +1709,140 @@ def test_subfloor_holdup_persists_one_tick_then_accumulates_and_drains(
     assert drained_mol * resolve_species_formula(
         "SiO", sim.species_formula_registry
     ).molar_mass_kg_per_mol() == pytest.approx(
-        parcel_kg, rel=0.0, abs=1e-24
+        total_kg, rel=0.0, abs=1e-24
     )
+    # Premise: the retry drains the two prior SiO parcels and holds the third.
+    # Algebra: 2 SiO -> Si + SiO2 conserves two mol-atoms per element, so the
+    # product accounts inherit 2*parcel_mol in the loaded 60/40 origin shares.
+    # Units are mol-atoms. Limit: the current parcel remains in holdup.
+    drained_origins = sim.atom_ledger.origin_atom_moles_by_account()[
+        "process.condensation_train"
+    ]
+    for origin, expected_mol in input_origin_mol.items():
+        assert drained_origins["Si"][origin] == pytest.approx(
+            expected_mol, rel=1.0e-12, abs=1.0e-18
+        )
+        assert drained_origins["O"][origin] == pytest.approx(
+            expected_mol, rel=1.0e-12, abs=1.0e-18
+        )
+    remaining_origins = sim.atom_ledger.origin_atom_moles_by_account()[
+        "process.condensation_retained_holdup"
+    ]
+    for origin, fraction in input_origin_fraction.items():
+        assert remaining_origins["Si"][origin] == pytest.approx(
+            parcel_mol * fraction, rel=1.0e-12, abs=1.0e-18
+        )
+        assert remaining_origins["O"][origin] == pytest.approx(
+            parcel_mol * fraction, rel=1.0e-12, abs=1.0e-18
+        )
+
+
+def test_subfloor_retry_drains_mixed_origin_sio_holdup_next_tick(
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    parcel_kg = 1.0e-8
+    wall_subfloor_kg = 5.0e-13
+    sio_mass_kg_mol = resolve_species_formula(
+        "SiO", sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    parcel_mol = parcel_kg / sio_mass_kg_mol
+    origin_fraction = {"feedstock": 0.6, "reagent": 0.4}
+    sim.condensation_model.wall_temperature_C = 1100.0
+    route_result = CondensationRouteResult(
+        wall_deposit_fraction_by_species={
+            "SiO": wall_subfloor_kg / parcel_kg,
+        },
+        wall_deposit_account_fractions_by_species={
+            "SiO": {"process.wall_deposit": 1.0},
+        },
+    )
+    sp_data = {
+        **_species_vapor_data("SiO", vapor_pressure_data=vapor_pressure_data),
+        "condensation_products_mol_per_mol_vapor": {
+            "Si": 0.5,
+            "SiO2": 0.5,
+        },
+    }
+    seen_diagnostics = []
+    original_dispatch_and_commit = sim._dispatch_and_commit
+
+    def _capture(intent, *, control_inputs, transition_meta=None):
+        result = original_dispatch_and_commit(
+            intent,
+            control_inputs=control_inputs,
+            transition_meta=transition_meta,
+        )
+        if intent is ChemistryIntent.CONDENSATION_ROUTE:
+            seen_diagnostics.append(dict(result.diagnostic or {}))
+        return result
+
+    sim._dispatch_and_commit = _capture
+    for hour in (1, 2):
+        for origin, fraction in origin_fraction.items():
+            sim.atom_ledger.load_external_mol(
+                "process.overhead_gas",
+                {"SiO": parcel_mol * fraction},
+                source=f"mixed-origin SiO retry hour {hour} {origin}",
+                material_origin=origin,
+            )
+        credited_kg = sim._dispatch_condensation_route(
+            "SiO", parcel_kg, sp_data, route_result
+        )
+        if hour == 1:
+            assert credited_kg == pytest.approx(0.0, rel=0.0, abs=1.0e-24)
+            assert sim.atom_ledger.kg_by_account(
+                "process.condensation_retained_holdup"
+            )["SiO"] == pytest.approx(parcel_kg, rel=1.0e-12, abs=1.0e-24)
+        else:
+            # Premise: hour 1's subfloor wall product retains the candidate,
+            # while its 1e-8 kg SiO baffle products are materializable on the
+            # next retry. Algebra: retry debits prior SiO and credits its
+            # 0.5 Si + 0.5 SiO2 products, while current SiO replaces the hold.
+            # Units are kg per one-hour tick and mol-atoms by origin. Limit:
+            # the test covers this stable SiO disproportionation route.
+            assert credited_kg == pytest.approx(
+                parcel_kg, rel=1.0e-12, abs=1.0e-24
+            )
+            assert sim.atom_ledger.kg_by_account(
+                "process.condensation_retained_holdup"
+            )["SiO"] == pytest.approx(parcel_kg, rel=1.0e-12, abs=1.0e-24)
+
+    diagnostic = seen_diagnostics[-1]
+    assert diagnostic["retained_holdup_retry_route"] == (
+        "stable_baffle_chemistry"
+    )
+    assert diagnostic["retained_holdup_drained_kg"] == pytest.approx(
+        parcel_kg, rel=1.0e-12, abs=1.0e-24
+    )
+    train_origins = sim.atom_ledger.origin_atom_moles_by_account()[
+        "process.condensation_train"
+    ]
+    hold_origins = sim.atom_ledger.origin_atom_moles_by_account()[
+        "process.condensation_retained_holdup"
+    ]
+    for origin, fraction in origin_fraction.items():
+        expected_input_atoms = parcel_mol * fraction
+        assert train_origins["Si"][origin] == pytest.approx(
+            expected_input_atoms, rel=1.0e-12, abs=1.0e-18
+        )
+        assert train_origins["O"][origin] == pytest.approx(
+            expected_input_atoms, rel=1.0e-12, abs=1.0e-18
+        )
+        assert hold_origins["Si"][origin] == pytest.approx(
+            expected_input_atoms, rel=1.0e-12, abs=1.0e-18
+        )
+        assert hold_origins["O"][origin] == pytest.approx(
+            expected_input_atoms, rel=1.0e-12, abs=1.0e-18
+        )
+    assert abs(sim._make_snapshot().mass_balance_error_pct) <= 5.0e-12
 
 
 def test_condensation_proposal_ignores_tier_one_phase_context_fields(
@@ -2125,12 +2320,16 @@ def test_provider_splits_baffle_product_from_wall_deposit(
     ) == pytest.approx(
         wall_mol, rel=1.0e-12, abs=1.0e-14
     )
+    # Premise: disproportionation is 2 SiO -> Si + SiO2. Algebra: half of
+    # the input Si atoms enter elemental Si, and half enter SiO2; both are
+    # mol-atoms, while expected_sio_mol is mol SiO. Limit: the preceding
+    # paired-product assertions account for all input Si.
     assert mapped_sio_atoms(
         "process.condensation_train", "Si", "Si"
     ) + mapped_sio_atoms(
         "process.wall_deposit", "Si", "Si"
     ) == pytest.approx(
-        expected_sio_mol, rel=1.0e-12, abs=1.0e-14
+        0.5 * expected_sio_mol, rel=1.0e-12, abs=1.0e-14
     )
     assert mapped_sio_atoms(
         "process.condensation_train", "SiO2", "O"
@@ -2252,6 +2451,9 @@ def test_provider_booked_sio_wall_plan_keeps_leg_notices(
         "stage_key": None,
         "account": "process.wall_deposit",
         "vapour_mol": 1.0,
+        "products_mol": {"Si": 0.5, "SiO2": 0.5},
+        "oxygen_debit_mol": 0.0,
+        "oxygen_credit_mol": 0.0,
         "notices": expected.notices,
     },)
 

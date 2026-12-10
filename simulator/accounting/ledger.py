@@ -343,6 +343,8 @@ class AtomLedger:
         # molecule pool, not all oxygen atoms in the account.
         self._overhead_species_o_origin_moles: dict[str, dict[str, float]] = {}
         self._overhead_species_o_unresolved_moles: dict[str, float] = {}
+        self._overhead_species_na_origin_moles: dict[str, dict[str, float]] = {}
+        self._overhead_species_na_unresolved_moles: dict[str, float] = {}
         self._origin_attribution_methods: dict[str, dict[str, str]] = {}
         self._external_origin_atom_moles: dict[str, dict[str, float]] = {
             origin: {} for origin in sorted(MATERIAL_ORIGINS, key=str)
@@ -406,6 +408,13 @@ class AtomLedger:
                         self._overhead_species_o_unresolved_moles[
                             str(species)
                         ] = oxygen_atoms
+                    sodium_atoms = self._species_element_moles(
+                        str(species), float(amount), "Na"
+                    )
+                    if sodium_atoms > 0.0:
+                        self._overhead_species_na_unresolved_moles[
+                            str(species)
+                        ] = sodium_atoms
         self.assert_balanced()
 
     @property
@@ -697,6 +706,8 @@ class AtomLedger:
             projected_external_origin_atoms,
             projected_overhead_species_o_origins,
             projected_overhead_species_o_unresolved,
+            projected_overhead_species_na_origins,
+            projected_overhead_species_na_unresolved,
         ) = self._project_origin_transition(transition)
         _reconcile_origin_projection(
             projected_origin_atoms,
@@ -718,11 +729,20 @@ class AtomLedger:
             self._origin_unattributed_debt_atom_moles_by_account,
             self.registry,
         )
-        self._reconcile_overhead_species_o_origin_book(
+        self._reconcile_overhead_species_element_origin_book(
+            "O",
             projected_origin_atoms,
             projected_unresolved_atoms,
             projected_overhead_species_o_origins,
             projected_overhead_species_o_unresolved,
+            projected.get("process.overhead_gas", {}),
+        )
+        self._reconcile_overhead_species_element_origin_book(
+            "Na",
+            projected_origin_atoms,
+            projected_unresolved_atoms,
+            projected_overhead_species_na_origins,
+            projected_overhead_species_na_unresolved,
             projected.get("process.overhead_gas", {}),
         )
         # Preserve the public commit identity only after every validation has
@@ -749,6 +769,12 @@ class AtomLedger:
         )
         self._overhead_species_o_unresolved_moles = (
             projected_overhead_species_o_unresolved
+        )
+        self._overhead_species_na_origin_moles = (
+            projected_overhead_species_na_origins
+        )
+        self._overhead_species_na_unresolved_moles = (
+            projected_overhead_species_na_unresolved
         )
         self._origin_unattributed_debt_atom_moles_by_account = (
             projected_unattributed_debt
@@ -891,6 +917,13 @@ class AtomLedger:
                 self._overhead_species_o_origin_moles,
                 self._overhead_species_o_unresolved_moles,
             )
+            self._credit_overhead_species_na_origins(
+                lot,
+                lot.origin_atom_moles,
+                self._species_element_unresolved_from_lot(lot, "Na"),
+                self._overhead_species_na_origin_moles,
+                self._overhead_species_na_unresolved_moles,
+            )
 
     def _species_element_moles(
         self,
@@ -927,6 +960,22 @@ class AtomLedger:
             return {}
         return {"O": unresolved}
 
+    def _species_element_unresolved_from_lot(
+        self,
+        lot: MaterialLot,
+        element: str,
+    ) -> dict[str, float]:
+        physical = math.fsum(
+            self._species_element_moles(species, amount, element)
+            for species, amount in lot.species_moles_for(self.registry).items()
+        )
+        attributed = math.fsum(
+            float(elements.get(element, 0.0))
+            for elements in lot.origin_atom_moles.values()
+        )
+        unresolved = max(0.0, physical - attributed)
+        return {element: unresolved} if unresolved > 0.0 else {}
+
     def _credit_overhead_species_o_origins(
         self,
         lot: MaterialLot,
@@ -938,13 +987,52 @@ class AtomLedger:
         species_origin_atoms: Mapping[str, Mapping[str, float]] | None = None,
         species_unresolved_atoms: Mapping[str, float] | None = None,
     ) -> None:
-        """Keep oxygen provenance attached to the overhead gas species.
+        self._credit_overhead_species_element_origins(
+            lot,
+            "O",
+            origin_atoms,
+            unresolved_atoms,
+            species_origins,
+            species_unresolved,
+            species_origin_atoms=species_origin_atoms,
+            species_unresolved_atoms=species_unresolved_atoms,
+        )
 
-        Direct external loads have one declared origin and can be split by
-        species atom count. Transition credits pass species-level origins
-        derived from their explicit source mapping; pooling those credits by
-        total O would transfer SiO oxygen to O2 or vice versa.
-        """
+    def _credit_overhead_species_na_origins(
+        self,
+        lot: MaterialLot,
+        origin_atoms: Mapping[str, Mapping[str, float]],
+        unresolved_atoms: Mapping[str, float],
+        species_origins: dict[str, dict[str, float]],
+        species_unresolved: dict[str, float],
+        *,
+        species_origin_atoms: Mapping[str, Mapping[str, float]] | None = None,
+        species_unresolved_atoms: Mapping[str, float] | None = None,
+    ) -> None:
+        self._credit_overhead_species_element_origins(
+            lot,
+            "Na",
+            origin_atoms,
+            unresolved_atoms,
+            species_origins,
+            species_unresolved,
+            species_origin_atoms=species_origin_atoms,
+            species_unresolved_atoms=species_unresolved_atoms,
+        )
+
+    def _credit_overhead_species_element_origins(
+        self,
+        lot: MaterialLot,
+        element: str,
+        origin_atoms: Mapping[str, Mapping[str, float]],
+        unresolved_atoms: Mapping[str, float],
+        species_origins: dict[str, dict[str, float]],
+        species_unresolved: dict[str, float],
+        *,
+        species_origin_atoms: Mapping[str, Mapping[str, float]] | None = None,
+        species_unresolved_atoms: Mapping[str, float] | None = None,
+    ) -> None:
+        """Keep selected element origins attached to their overhead species."""
         if species_origin_atoms is not None:
             for species, origin_amounts in species_origin_atoms.items():
                 target = species_origins.setdefault(str(species), {})
@@ -966,33 +1054,34 @@ class AtomLedger:
                     )
             return
 
-        species_o = {
-            str(species): self._species_element_moles(species, amount, "O")
+        species_atoms = {
+            str(species): self._species_element_moles(species, amount, element)
             for species, amount in lot.species_moles_for(self.registry).items()
         }
-        total_o = math.fsum(species_o.values())
-        if total_o <= 0.0:
+        total_atoms = math.fsum(species_atoms.values())
+        if total_atoms <= 0.0:
             return
-        for species, amount in species_o.items():
+        for species, amount in species_atoms.items():
             if amount <= 0.0:
                 continue
-            fraction = amount / total_o
+            fraction = amount / total_atoms
             species_balance = species_origins.setdefault(species, {})
             for origin, elements in origin_atoms.items():
-                credited = float(elements.get("O", 0.0)) * fraction
+                credited = float(elements.get(element, 0.0)) * fraction
                 if credited > 0.0:
                     species_balance[str(origin)] = (
                         float(species_balance.get(str(origin), 0.0)) + credited
                     )
-            unresolved = float(unresolved_atoms.get("O", 0.0)) * fraction
+            unresolved = float(unresolved_atoms.get(element, 0.0)) * fraction
             if unresolved > 0.0:
                 species_unresolved[species] = (
                     float(species_unresolved.get(species, 0.0)) + unresolved
                 )
 
-    def _allocate_overhead_species_o_withdrawal(
+    def _allocate_overhead_species_element_withdrawal(
         self,
         lot: MaterialLot,
+        element: str,
         species_origins: Mapping[str, Mapping[str, float]],
         species_unresolved: Mapping[str, float],
     ) -> tuple[
@@ -1001,13 +1090,13 @@ class AtomLedger:
         dict[str, dict[str, float]],
         dict[str, float],
     ]:
-        """Allocate an overhead O debit within each withdrawn gas species.
+        """Allocate an overhead element debit within each withdrawn species.
 
-        Premise: only oxygen atoms in the withdrawn molecule can carry its
-        origin; SiO oxygen is outside the O2 pool. Algebra: for each species,
-        debit origin_i = O_debit * O_inventory_i / sum(O_inventory_i), then
-        sum species allocations by origin with ``fsum`` so iteration
-        round-off does not become a debit. Units are mol O-atoms throughout.
+        Premise: only atoms of the same element in the withdrawn molecule can
+        carry its origin; oxygen in SiO stays outside the O2 molecule pool.
+        Algebra: for each species, debit origin_i = element_debit *
+        element_inventory_i / sum(element_inventory_i), then sum species
+        allocations by origin with ``fsum``. Units are mol element-atoms.
         The final origin share absorbs floating
         residue through ``allocate_pool_withdrawal``; its relative clip bound
         is 5e-14 (5e-12 percent), with no absolute floor at small pool sizes.
@@ -1020,7 +1109,7 @@ class AtomLedger:
         debit_by_species: dict[str, dict[str, float]] = {}
         unresolved_by_species: dict[str, float] = {}
         for species, species_mol in lot.species_moles_for(self.registry).items():
-            demand = self._species_element_moles(species, species_mol, "O")
+            demand = self._species_element_moles(species, species_mol, element)
             if demand <= 0.0:
                 continue
             available_by_origin = {
@@ -1037,7 +1126,7 @@ class AtomLedger:
                 self._balances.get(str(lot.account), {}).get(species, 0.0)
             )
             current_species_o = self._species_element_moles(
-                species, max(0.0, current_species_mol), "O"
+                species, max(0.0, current_species_mol), element
             )
             # Premise: a full-stock debit can round differently after a
             # kg->mol path. Algebra identifies it from requested versus
@@ -1094,23 +1183,24 @@ class AtomLedger:
             unresolved_by_species,
         )
 
-    def _reconcile_overhead_species_o_origin_book(
+    def _reconcile_overhead_species_element_origin_book(
         self,
+        element: str,
         origin_balances: dict[str, dict[str, dict[str, float]]],
         unresolved_balances: dict[str, dict[str, float]],
         species_origins: dict[str, dict[str, float]],
         species_unresolved: dict[str, float],
         physical_species_mol: Mapping[str, float],
     ) -> None:
-        """Keep molecule-level O provenance aligned with canonical gas stock.
+        """Keep per-species provenance aligned with canonical overhead stock.
 
         Premise: the generic account reconciliation can correct the aggregate
-        O total after kg/mole round trips, while O2, SiO, and oxide vapours have
-        separate provenance pools. Algebra rescales each species' existing
-        origin buckets by ``physical_O / tracked_O`` and then sums those pools
-        into the account O balance; this preserves each molecule's origin mix
-        and makes account O equal the species-book total. Units are mol O atoms
-        throughout. The only allowed correction is 5e-14 of that species pool
+        element total after kg/mole round trips, while molecules have separate
+        provenance pools. Algebra rescales each species' existing origin
+        buckets by ``physical_atoms / tracked_atoms`` and then sums those pools
+        into the account element balance; this preserves each species' origin
+        mix and makes the account equal the species-book total. Units are mol
+        element-atoms. The only allowed correction is 5e-14 of that species pool
         (5e-12 percent); larger drift refuses instead of minting origin. A
         zero physical species must already have an empty book, as a full debit
         drains every source bucket exactly.
@@ -1124,34 +1214,40 @@ class AtomLedger:
             species_unresolved
         )
         for species in sorted(species_names):
-            physical_o = self._species_element_moles(
+            physical_atoms = self._species_element_moles(
                 species,
                 max(0.0, float(physical_species_mol.get(species, 0.0))),
-                "O",
+                element,
             )
             by_origin = species_origins.get(species, {})
             unresolved = max(0.0, float(species_unresolved.get(species, 0.0)))
-            tracked = math.fsum(
-                max(0.0, float(by_origin.get(origin, 0.0)))
-                for origin in MATERIAL_ORIGINS
-            ) + unresolved
-            if physical_o == 0.0:
+            # Sum every provenance bucket in one compensated operation. The
+            # separate ``origin_fsum + unresolved`` rounded the last addition
+            # before applying the 5e-14 relative gate; all terms are mol-atoms.
+            tracked = math.fsum((
+                *(max(0.0, float(by_origin.get(origin, 0.0)))
+                  for origin in MATERIAL_ORIGINS),
+                unresolved,
+            ))
+            if physical_atoms == 0.0:
                 if tracked != 0.0:
                     raise OriginUnresolvedError(
-                        "empty overhead species retains oxygen provenance: "
-                        f"species={species}, tracked={tracked:.12g} mol-atoms"
+                        "empty overhead species retains element provenance: "
+                        f"species={species}, element={element}, "
+                        f"tracked={tracked:.12g} mol-atoms"
                     )
                 species_origins.pop(species, None)
                 species_unresolved.pop(species, None)
                 continue
-            if tracked <= 0.0 or not _origin_close_enough(physical_o, tracked):
+            if tracked <= 0.0 or not _origin_close_enough(physical_atoms, tracked):
                 raise OriginUnresolvedError(
-                    "overhead species oxygen provenance is out of sync: "
-                    f"species={species}, physical={physical_o:.12g}, "
+                    "overhead species provenance is out of sync: "
+                    f"species={species}, element={element}, "
+                    f"physical={physical_atoms:.12g}, "
                     f"tracked={tracked:.12g} mol-atoms"
                 )
 
-            scale = physical_o / tracked
+            scale = physical_atoms / tracked
             normalized = {
                 origin: max(0.0, float(by_origin.get(origin, 0.0))) * scale
                 for origin in MATERIAL_ORIGINS
@@ -1165,13 +1261,17 @@ class AtomLedger:
             if normalized_unresolved > 0.0:
                 buckets["unresolved"] = normalized_unresolved
             try:
+                # Close only a residue within the same 5e-14 relative gate;
+                # the shared helper assigns it to the largest bucket, so the
+                # physical species total is exact without changing its origin
+                # mix by more than 5e-12 percent.
                 closed_buckets = _close_largest_bucket_residue(
-                    buckets, physical_o
+                    buckets, physical_atoms
                 )
             except PoolWithdrawalError as exc:
                 raise OriginUnresolvedError(
-                    "overhead species oxygen reconciliation exceeds "
-                    f"relative provenance gate: species={species}"
+                    "overhead species provenance reconciliation exceeds "
+                    f"relative gate: species={species}, element={element}"
                 ) from exc
             normalized = {
                 origin: closed_buckets.get(origin, 0.0)
@@ -1204,27 +1304,30 @@ class AtomLedger:
             if amounts
         }
         account_unresolved = math.fsum(unresolved_parts)
-        physical_account_o = math.fsum(
+        physical_account_element = math.fsum(
             self._species_element_moles(
-                species, max(0.0, float(amount)), "O"
+                species, max(0.0, float(amount)), element
             )
             for species, amount in physical_species_mol.items()
         )
-        tracked_account_o = math.fsum(account_origins.values()) + account_unresolved
-        if not _origin_close_enough(physical_account_o, tracked_account_o):
+        tracked_account_element = math.fsum(account_origins.values()) + account_unresolved
+        if not _origin_close_enough(
+            physical_account_element, tracked_account_element
+        ):
             raise OriginUnresolvedError(
-                "overhead account O does not close from species provenance: "
-                f"physical={physical_account_o:.12g}, "
-                f"tracked={tracked_account_o:.12g} mol-atoms"
+                "overhead account element does not close from species "
+                f"provenance: element={element}, "
+                f"physical={physical_account_element:.12g}, "
+                f"tracked={tracked_account_element:.12g} mol-atoms"
             )
         if account_origins:
-            origin_balances.setdefault(account, {})["O"] = account_origins
+            origin_balances.setdefault(account, {})[element] = account_origins
         else:
-            origin_balances.get(account, {}).pop("O", None)
+            origin_balances.get(account, {}).pop(element, None)
         if account_unresolved > 0.0:
-            unresolved_balances.setdefault(account, {})["O"] = account_unresolved
+            unresolved_balances.setdefault(account, {})[element] = account_unresolved
         else:
-            unresolved_balances.get(account, {}).pop("O", None)
+            unresolved_balances.get(account, {}).pop(element, None)
 
     def _project_origin_transition(
         self,
@@ -1235,6 +1338,8 @@ class AtomLedger:
         dict[str, dict[str, float]],
         dict[str, dict[str, str]],
         dict[str, dict[str, float]],
+        dict[str, dict[str, float]],
+        dict[str, float],
         dict[str, dict[str, float]],
         dict[str, float],
     ]:
@@ -1254,6 +1359,13 @@ class AtomLedger:
         }
         overhead_species_o_unresolved = dict(
             self._overhead_species_o_unresolved_moles
+        )
+        overhead_species_na_origins = {
+            species: dict(origins)
+            for species, origins in self._overhead_species_na_origin_moles.items()
+        }
+        overhead_species_na_unresolved = dict(
+            self._overhead_species_na_unresolved_moles
         )
         debit_origin_totals: dict[str, defaultdict[str, float]] = {
             origin: defaultdict(float) for origin in MATERIAL_ORIGINS
@@ -1279,8 +1391,9 @@ class AtomLedger:
             unresolved_allocation: dict[str, float] = {}
             methods: dict[str, str] = {}
             explicit = bool(lot.origin_atom_moles) or lot.material_origin is not None
-            species_origin_debit: dict[str, dict[str, float]] = {}
-            species_unresolved_debit: dict[str, float] = {}
+            species_element_debit: dict[
+                str, tuple[dict[str, dict[str, float]], dict[str, float]]
+            ] = {}
 
             if lot.origin_atom_moles:
                 for origin, elements in lot.origin_atom_moles.items():
@@ -1292,65 +1405,80 @@ class AtomLedger:
                     for element, amount in physical_atoms.items()
                 }
 
-            species_o_debit = account == "process.overhead_gas" and (
-                "O" in physical_atoms
-            )
-            if species_o_debit:
-                (
-                    oxygen_origins,
-                    oxygen_unresolved,
-                    species_origin_debit,
-                    species_unresolved_debit,
-                ) = self._allocate_overhead_species_o_withdrawal(
-                    lot,
-                    overhead_species_o_origins,
-                    overhead_species_o_unresolved,
-                )
-                origin_allocation["feedstock"]["O"] = oxygen_origins.get(
-                    "feedstock", 0.0
-                )
-                origin_allocation["reagent"]["O"] = oxygen_origins.get(
-                    "reagent", 0.0
-                )
-                unresolved_allocation["O"] = oxygen_unresolved
-                live_o2_origins = sum(
-                    amount > _origin_atom_tolerance(
-                        float(physical_atoms.get("O", 0.0))
+            if account == "process.overhead_gas":
+                for element, species_origins, species_unresolved in (
+                    (
+                        "O",
+                        overhead_species_o_origins,
+                        overhead_species_o_unresolved,
+                    ),
+                    (
+                        "Na",
+                        overhead_species_na_origins,
+                        overhead_species_na_unresolved,
+                    ),
+                ):
+                    if element not in physical_atoms:
+                        continue
+                    (
+                        by_origin,
+                        unresolved_amount,
+                        origins_by_species,
+                        unresolved_by_species,
+                    ) = self._allocate_overhead_species_element_withdrawal(
+                        lot, element, species_origins, species_unresolved
                     )
-                    for amount in oxygen_origins.values()
-                )
-                methods["O"] = "pool_ratio" if live_o2_origins > 1 else "tracked"
-                for species, by_origin in species_origin_debit.items():
-                    species_origins = overhead_species_o_origins.setdefault(
-                        species, {}
+                    origin_allocation["feedstock"][element] = by_origin.get(
+                        "feedstock", 0.0
                     )
-                    for origin, amount in by_origin.items():
+                    origin_allocation["reagent"][element] = by_origin.get(
+                        "reagent", 0.0
+                    )
+                    unresolved_allocation[element] = unresolved_amount
+                    live_origins = sum(
+                        value > _origin_atom_tolerance(
+                            float(physical_atoms.get(element, 0.0))
+                        )
+                        for value in by_origin.values()
+                    )
+                    methods[element] = (
+                        "pool_ratio" if live_origins > 1 else "tracked"
+                    )
+                    species_element_debit[element] = (
+                        origins_by_species, unresolved_by_species
+                    )
+                    # The same per-element book that funds the debit is the
+                    # book that loses it; unrelated Na/O species never share
+                    # this withdrawal denominator.
+                    for species, by_species_origin in origins_by_species.items():
+                        target = species_origins.setdefault(species, {})
+                        for origin, amount in by_species_origin.items():
+                            remaining = max(
+                                0.0,
+                                float(target.get(origin, 0.0)) - amount,
+                            )
+                            if remaining == 0.0:
+                                target.pop(origin, None)
+                            else:
+                                target[origin] = remaining
+                        if not target:
+                            species_origins.pop(species, None)
+                    for species, amount in unresolved_by_species.items():
                         remaining = max(
                             0.0,
-                            float(species_origins.get(origin, 0.0)) - amount,
+                            float(species_unresolved.get(species, 0.0))
+                            - amount,
                         )
                         if remaining == 0.0:
-                            species_origins.pop(origin, None)
+                            species_unresolved.pop(species, None)
                         else:
-                            species_origins[origin] = remaining
-                    if not species_origins:
-                        overhead_species_o_origins.pop(species, None)
-                for species, amount in species_unresolved_debit.items():
-                    remaining = max(
-                        0.0,
-                        float(overhead_species_o_unresolved.get(species, 0.0))
-                        - amount,
-                    )
-                    if remaining == 0.0:
-                        overhead_species_o_unresolved.pop(species, None)
-                    else:
-                        overhead_species_o_unresolved[species] = remaining
+                            species_unresolved[species] = remaining
 
             for element, physical_amount in physical_atoms.items():
                 element = str(element)
                 amount = float(physical_amount)
                 tolerance = _origin_atom_tolerance(amount)
-                if species_o_debit and element == "O":
+                if element in species_element_debit:
                     allocated = math.fsum(
                         origin_allocation[origin].get(element, 0.0)
                         for origin in MATERIAL_ORIGINS
@@ -1399,15 +1527,15 @@ class AtomLedger:
                         float(account_origins.get(origin, 0.0)) > tolerance
                         for origin in MATERIAL_ORIGINS
                     )
-                    # Premise: cleaned_melt is a well-mixed reservoir at the
-                    # hour scale, so a generic partial element debit samples
-                    # each live origin in its account share. Algebra: a debit
-                    # W takes W*I_origin/sum(I) mol-atoms from each origin.
-                    # Units are mol-atoms. Limit: this applies only to
-                    # unnamed partial debits; an explicit origin allocation
-                    # above wins, and the approximation does not resolve
-                    # sub-hour spatial segregation. The O2-only buffer is
-                    # likewise a well-mixed molecular pool.
+                    # Premise: d-072 models cleaned_melt as one well-mixed
+                    # reservoir; oxygen exchange plus convection mixes it at
+                    # the hour scale. Algebra: an unnamed debit W draws
+                    # W*I_origin/sum(I) mol-atoms from each origin. Units are
+                    # mol-atoms. Limit: local lance-plume zoning is not
+                    # modelled; if added, it must be a separate reservoir
+                    # account with its own book. Explicit origin allocations
+                    # still take precedence. The O2-only buffer is likewise a
+                    # well-mixed molecular pool.
                     pool_ratio = live_origins > 1 and (
                         (account, element) in self._amalgamated_pool_elements
                         or account == "process.cleaned_melt"
@@ -1586,8 +1714,11 @@ class AtomLedger:
                 source_species = species_atoms.get(element, {})
                 if not source_species:
                     continue
-                if account == "process.overhead_gas" and element == "O":
-                    for species, origins in species_origin_debit.items():
+                if element in species_element_debit:
+                    origins_by_species, unresolved_by_species = (
+                        species_element_debit[element]
+                    )
+                    for species, origins in origins_by_species.items():
                         key = (account, species)
                         debit_species_origin_atoms.setdefault(key, {}).setdefault(
                             element, {}
@@ -1599,7 +1730,7 @@ class AtomLedger:
                                 )
                                 + float(origin_amount)
                             )
-                    for species, unresolved_amount in species_unresolved_debit.items():
+                    for species, unresolved_amount in unresolved_by_species.items():
                         key = (account, species)
                         debit_species_unresolved_atoms.setdefault(key, {})[
                             element
@@ -1717,6 +1848,8 @@ class AtomLedger:
             methods: dict[str, str] = {}
             species_origin_atoms: dict[str, dict[str, float]] = {}
             species_unresolved_atoms: dict[str, float] = {}
+            species_na_origin_atoms: dict[str, dict[str, float]] = {}
+            species_na_unresolved_atoms: dict[str, float] = {}
             source_by_species = lot.meta.get("origin_credit_sources", {})
             account_mapping = (
                 source_by_species.get(account, {})
@@ -1966,6 +2099,18 @@ class AtomLedger:
                         )
                         if unresolved_amount > 0.0:
                             species_unresolved_atoms[species] = unresolved_amount
+                    elif element == "Na":
+                        species_na_origin_atoms.setdefault(species, {}).update(
+                            {
+                                str(origin): float(origin_amount)
+                                for origin, origin_amount in origin_amounts.items()
+                                if origin_amount > 0.0
+                            }
+                        )
+                        if unresolved_amount > 0.0:
+                            species_na_unresolved_atoms[species] = (
+                                unresolved_amount
+                            )
 
             for element, amount in physical_atoms.items():
                 element = str(element)
@@ -2030,16 +2175,27 @@ class AtomLedger:
                     ),
                 )
             )
-            if account == "process.overhead_gas" and "O" in physical_atoms:
-                self._credit_overhead_species_o_origins(
-                    lot,
-                    allocation,
-                    unresolved_allocation,
-                    overhead_species_o_origins,
-                    overhead_species_o_unresolved,
-                    species_origin_atoms=species_origin_atoms,
-                    species_unresolved_atoms=species_unresolved_atoms,
-                )
+            if account == "process.overhead_gas":
+                if "O" in physical_atoms:
+                    self._credit_overhead_species_o_origins(
+                        lot,
+                        allocation,
+                        unresolved_allocation,
+                        overhead_species_o_origins,
+                        overhead_species_o_unresolved,
+                        species_origin_atoms=species_origin_atoms,
+                        species_unresolved_atoms=species_unresolved_atoms,
+                    )
+                if "Na" in physical_atoms:
+                    self._credit_overhead_species_na_origins(
+                        lot,
+                        allocation,
+                        unresolved_allocation,
+                        overhead_species_na_origins,
+                        overhead_species_na_unresolved,
+                        species_origin_atoms=species_na_origin_atoms,
+                        species_unresolved_atoms=species_na_unresolved_atoms,
+                    )
 
         enriched = LedgerTransition(
             name=transition.name,
@@ -2055,6 +2211,8 @@ class AtomLedger:
             external_origins,
             overhead_species_o_origins,
             overhead_species_o_unresolved,
+            overhead_species_na_origins,
+            overhead_species_na_unresolved,
         )
 
     def record(
@@ -3140,27 +3298,12 @@ def _apply_lot(
     for species, mol in lot.species_moles_for(registry).items():
         current = account_balances.get(species, 0.0)
         value = current + sign * mol
-        # Premise: a full-stock debit can leave a positive residue when the
-        # requested mol amount round-trips through a kg-native caller. Algebra:
-        # if 0 <= stock-debit <= 5e-14*stock, clear this physical residue at
-        # the same relative gate used to clear its origin pool; both values
-        # are mol of the species and the ratio is unitless. Limits: negative
-        # overdraws stay visible, and no absolute floor is granted; the bound
-        # is 5e-12 percent of this stock.
-        if (
-            sign < 0.0
-            and current > 0.0
-            and 0.0 <= value <= current * POOL_WITHDRAWAL_RELATIVE_TOLERANCE
-        ):
-            value = 0.0
         account_balances[species] = value
-    # Keep sub-tolerance signed dust rather than pruning it. A prune of r kg
-    # changes whole-ledger closure by exactly -r without a counterpart lot;
-    # repeated same-sign near-depletions can therefore bias closure by as much
-    # as N*tolerance_kg. Retention makes that policy contribution exactly zero:
-    # signed IEEE-754 remainders stay in their account, so only ordinary
-    # floating summation error remains (bounded by O(N*eps*sum(|movement|))),
-    # with no systematic N*tolerance_kg deletion term.
+    # Premise: every signed balance change has its counterpart transition lot.
+    # Algebra: retaining value=current+sign*mol preserves that closure exactly;
+    # dropping even a relative-tolerance residue would remove mol with no
+    # counterpart and accumulate across hours. Units are mol species. Limit:
+    # only an exact zero is pruned below; overdrafts remain signed and visible.
     balances[lot.account] = {
         species: mol
         for species, mol in sorted(account_balances.items())
@@ -3324,7 +3467,9 @@ def _origin_close_enough(left: float, right: float) -> bool:
     # Limits: there is no absolute floor at small pools; exact zero must match
     # exact zero. This enforces 5e-12 percent without a 1-mol scale floor.
     scale = max(abs(float(left)), abs(float(right)))
-    return abs(float(left) - float(right)) <= scale * 5.0e-14
+    return abs(float(left) - float(right)) <= (
+        scale * POOL_WITHDRAWAL_RELATIVE_TOLERANCE
+    )
 
 
 def _is_full_origin_withdrawal(requested: float, available: float) -> bool:

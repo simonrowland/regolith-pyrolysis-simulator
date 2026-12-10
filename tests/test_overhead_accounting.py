@@ -1416,7 +1416,11 @@ def test_cro2_condenses_to_terminal_chromium_oxide_account():
     sim = _cro2_train_sim()
     headspace = dict(sim._overhead_headspace_config)
     headspace["enabled"] = True
-    headspace["volume_m3"] = None
+    # Premise: this case asserts the finite headspace's stored nRT/V partial.
+    # Algebra requires a positive V; a missing equipment value leaves the
+    # stock unpriced. Units are m^3. Limit: this is a test vessel, not a plant
+    # geometry pin.
+    headspace["volume_m3"] = 1.0
     sim._configure_overhead_headspace(headspace_config=headspace)
     sim._get_turbine_spec()
     sim.melt.pO2_mbar = 0.0
@@ -4625,7 +4629,7 @@ def test_hourly_unavailable_cover_flags_every_reader():
     assert "wall_pO2_stock_unpriced" not in hour
 
 
-def test_hourly_vacuum_trace_is_the_stock_not_the_command():
+def test_hourly_vacuum_trace_is_the_stock_not_the_command(monkeypatch):
     """Known zero cover, vacuum, 1e-9 mol committed O2.
 
     Every reader is nRT/V. That trace is far below the chamber
@@ -4635,6 +4639,12 @@ def test_hourly_vacuum_trace_is_the_stock_not_the_command():
 
     sim = _c4_crown_simulator()
     _hold_hour_wall_controls(sim)
+    # Premise: this test measures the deliberately tiny loaded headspace
+    # stock, not its subsequent melt redox response. The hour's pre-batch
+    # Kress call could consume that stock before the wall snapshot; skip only
+    # that reaction here so the wall reader sees the loaded mol O2 unchanged.
+    # Limit: the production hour path and wall snapshot still run normally.
+    monkeypatch.setattr(sim, "_apply_fe_redox_respeciation", lambda: None)
     sim.melt.campaign = CampaignPhase.C2B
     sim.melt.atmosphere = Atmosphere.HARD_VACUUM
     sim.melt.p_total_mbar = 0.2
@@ -4642,7 +4652,10 @@ def test_hourly_vacuum_trace_is_the_stock_not_the_command():
     sim.melt.temperature_C = 1500.0
     headspace = dict(sim._overhead_headspace_config)
     headspace["enabled"] = True
-    headspace["volume_m3"] = None
+    # Premise: this case compares the flowing share with the finite-stock
+    # partial nRT/V, which requires V>0. Units are m^3; 1 m^3 makes the test
+    # vessel explicit without changing a production geometry.
+    headspace["volume_m3"] = 1.0
     sim._configure_overhead_headspace(headspace_config=headspace)
     sim._get_turbine_spec()
     _load_overhead_oxygen_kg(sim, 1.0e-9 * MOLAR_MASS["O2"] / 1000.0)
@@ -4690,7 +4703,7 @@ def test_hourly_holdup_above_the_setpoint_stays_uncapped():
     _assert_stored_readers(diagnostic, history, stock_pa)
 
 
-def test_hourly_small_stock_segment_law_is_the_stock_not_the_share():
+def test_hourly_small_stock_segment_law_is_the_stock_not_the_share(monkeypatch):
     """A flowing O2 share above nRT/V still prices the segment law at the stock.
 
     The inlet partial is almost the whole chamber, and the vapour rate
@@ -4703,6 +4716,11 @@ def test_hourly_small_stock_segment_law_is_the_stock_not_the_share():
 
     sim = _c4_crown_simulator()
     _hold_hour_wall_controls(sim)
+    # Premise: this compares wall pressure with a deliberately tiny loaded
+    # headspace stock. Pre-batch Kress respeciation can consume some of that
+    # stock, which would test redox instead of the wall segment law; isolate
+    # the loaded mol O2 for this reader check. Limit: step and wall routing run.
+    monkeypatch.setattr(sim, "_apply_fe_redox_respeciation", lambda: None)
     sim.melt.campaign = CampaignPhase.C2B
     sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
     sim.melt.p_total_mbar = 0.2
@@ -4710,7 +4728,10 @@ def test_hourly_small_stock_segment_law_is_the_stock_not_the_share():
     sim.melt.temperature_C = 1500.0
     headspace = dict(sim._overhead_headspace_config)
     headspace["enabled"] = True
-    headspace["volume_m3"] = None
+    # Premise: this assertion compares the finite stock pressure nRT/V with
+    # the flowing Dalton share, so a positive V is required. Units are m^3;
+    # 1 m^3 is this test vessel, not a plant geometry assumption.
+    headspace["volume_m3"] = 1.0
     sim._configure_overhead_headspace(headspace_config=headspace)
     sim._get_turbine_spec()
     _load_overhead_oxygen_kg(sim, 1.0e-6 * MOLAR_MASS["O2"] / 1000.0)

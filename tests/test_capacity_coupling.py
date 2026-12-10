@@ -1084,10 +1084,11 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     # d-252's 1 mbar Ar cover and 200 C/h ramp move this first step from
     # 1600 C to 1400 C. The old hard-vacuum step was 1.39e6% over transport
     # capacity; the new Ar-film diffusion-limited value is 2.47%.
-    # Physics seq 1003 classifies Ti below the 1e-12 kg/hr negligibility
-    # threshold here, so it is absent from snapshot flux/status and is a
-    # legitimate no-flux carrier for this pin.
-    ceiling_flux_species = {"Ca", "CaO_gas", "TiO", "TiO2_gas"}
+    # Physics seq 1003 classifies TiO below the 1e-12 kg/hr threshold here.
+    # The measured authority roster therefore includes Ca, CaO_gas, and
+    # TiO2_gas only; units are kg/hr. Limit: do not treat a subfloor carrier
+    # as an admitted species.
+    ceiling_flux_species = {"Ca", "CaO_gas", "TiO2_gas"}
     from tests.studio_pin_support import capacity_pin_values
 
     pins = capacity_pin_values(snapshot)
@@ -1579,59 +1580,86 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert na_collector["Mg"] > 0.0
     assert k_trap["K"] > 0.0
     offgas = sim.atom_ledger.project_account_kg("terminal.offgas")
-    # Premise: this row may commit Al2O, withhold a positive rate because a
-    # coupled O2 leg is subfloor, or publish a positive rate below the flux
-    # floor. Algebra: each committed debit leg must exceed 1e-12 kg; a rate
-    # above the product floor with a smaller coproduct belongs in the coupled
-    # bucket, while a below-floor product belongs in the typed flux bucket.
-    # Units are kg/h and kg per one-hour tick. Limit: any other positive raw
-    # rate must have a committed Al2O transition, never disappear silently.
+    # Premise: the studio row's Al2O parent and coproduct legs both clear the
+    # 1e-12 kg floor, so the analytical rate is committed. Algebra: at dt=1 h,
+    # rate [kg/h] times O2/product [kg/kg] is the O2 credit [kg]. The finite
+    # train partitions input into stage capture + wall deposit + uncaptured
+    # offgas. Limit: this is the single C4 step below, so terminal offgas is
+    # compared to this step's route residual.
     flux_diagnostic = getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
-    al2o_floor = (
-        flux_diagnostic.get("coupled_stoichiometric_leg_floor") or {}
-    ).get("Al2O")
-    below_al2o = (
-        flux_diagnostic.get("below_threshold_evaporation_flux", {})
-        .get("fluxes_kg_hr", {})
-        .get("Al2O")
-    )
     raw_al2o = float(
         (flux_diagnostic.get("evaporation_flux_kg_hr") or {}).get("Al2O", 0.0)
     )
-    if isinstance(al2o_floor, dict):
-        # Premise: a predicted transition is either in the coupled-leg
-        # withhold or the small-flux bucket. Units in both buckets are kg/h;
-        # keeping the disposition exclusive prevents counting one prediction
-        # twice.
-        assert below_al2o is None
-        al2o_rate_kg_hr = float(al2o_floor["rate_kg_hr"])
-        assert al2o_rate_kg_hr > 1.0e-12
-        al2o_stoich = sim._evaporation_stoich(
-            "Al2O", sim.vapor_pressures["oxide_vapors"]["Al2O"]
-        )
-        oxygen_leg = float(
-            (al2o_floor.get("subfloor_legs_kg") or {}).get(
-                "oxygen_coproduct", 0.0
-            )
-        )
-        expected_oxygen_leg_kg = al2o_rate_kg_hr * float(
-            al2o_stoich["O2_per_product_kg"]
-        )
-        assert oxygen_leg == pytest.approx(
-            expected_oxygen_leg_kg, rel=1.0e-12, abs=1.0e-24
-        )
-        assert 0.0 < oxygen_leg <= 1.0e-12
-    elif below_al2o is not None:
-        below_rate = float(below_al2o)
-        assert 0.0 < below_rate <= 1.0e-12
-    else:
-        # Premise: no floor bucket means the required debit legs clear
-        # 1e-12 kg. Algebra: the positive one-hour parent rate must therefore
-        # have a committed Al2O transition. Units are kg/h; an untyped
-        # omitted positive rate is a failure, not a physical zero.
-        assert raw_al2o > 1.0e-12
-        assert "evaporate_Al2O" in reason_set
-    assert offgas.get("Al2O", 0.0) == 0.0
+    assert raw_al2o > 1.0e-12
+    assert "Al2O" not in (
+        flux_diagnostic.get("coupled_stoichiometric_leg_floor") or {}
+    )
+    assert "Al2O" not in (
+        flux_diagnostic.get("below_threshold_evaporation_flux", {})
+        .get("fluxes_kg_hr", {})
+    )
+    al2o_transition = next(
+        transition for transition in sim.atom_ledger.transitions
+        if transition.reason == "evaporate_Al2O"
+    )
+    al2o_overhead_credit = next(
+        lot for lot in al2o_transition.credits
+        if lot.account == "process.overhead_gas"
+    )
+    committed_rate_kg_hr = float(al2o_overhead_credit.species_kg["Al2O"])
+    oxygen_leg_kg = float(al2o_overhead_credit.species_kg["O2"])
+    al2o_stoich = sim._evaporation_stoich(
+        "Al2O", sim.vapor_pressures["oxide_vapors"]["Al2O"]
+    )
+    assert committed_rate_kg_hr == pytest.approx(raw_al2o, rel=1.0e-12)
+    assert oxygen_leg_kg == pytest.approx(
+        committed_rate_kg_hr * float(al2o_stoich["O2_per_product_kg"]),
+        rel=1.0e-12,
+        abs=1.0e-24,
+    )
+
+    al2o_route = sim.condensation_model.last_condensation_authority_by_species[
+        "Al2O"
+    ]
+    route_input = float(al2o_route["input_mass_kg_hr"])
+    route_remaining = float(al2o_route["remaining_mass_kg_hr"])
+    route_retained = float(al2o_route["retained_in_source_mass_kg_hr"])
+    route_stage = float(al2o_route["stage_condensed_mass_kg_hr"])
+    route_wall = float(al2o_route["wall_deposit_mass_kg_hr"])
+    route_condensed = float(al2o_route["condensed_mass_kg_hr"])
+    assert route_input == pytest.approx(raw_al2o, rel=1.0e-12, abs=1.0e-24)
+    assert route_condensed > 0.0
+    assert route_remaining > 0.0
+    assert route_condensed == pytest.approx(
+        route_stage + route_wall, rel=0.0, abs=1.0e-24
+    )
+    assert route_input == pytest.approx(
+        route_remaining + route_retained + route_stage + route_wall,
+        rel=1.0e-12,
+        abs=1.0e-24,
+    )
+    al2o_mass_kg_mol = resolve_species_formula(
+        "Al2O", sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    recorded_wall_kg = math.fsum(
+        float(species_mol.get("Al2O", 0.0)) * al2o_mass_kg_mol
+        for account, species_mol in sim.atom_ledger.mol_by_account().items()
+        if account.startswith("process.wall_deposit")
+    )
+    recorded_stage_kg = math.fsum(
+        float(stage.collected_kg.get("Al2O", 0.0))
+        for stage in sim.train.stages
+    )
+    assert recorded_wall_kg == pytest.approx(
+        route_wall, rel=1.0e-12, abs=1.0e-24
+    )
+    assert recorded_stage_kg == pytest.approx(
+        route_stage, rel=1.0e-12, abs=1.0e-24
+    )
+    assert float(al2o_route["mass_closure_error_kg_hr"]) <= 1.0e-24
+    assert offgas.get("Al2O", 0.0) == pytest.approx(
+        route_remaining, rel=1.0e-12, abs=1.0e-24
+    )
     for species in (
         "AlO",
         "CaO_gas",
