@@ -1,6 +1,6 @@
 """Migration pins for Renggli et al. (2022), Table 1."""
 
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 import yaml
@@ -13,6 +13,28 @@ EXTRACT = ROOT / "data/literature/extracts/renggli-2022-te-evaporation.yaml"
 
 
 def test_table1_residue_concentrations_and_conditions_migrate() -> None:
+    extract = yaml.safe_load(EXTRACT.read_text())
+    source_values = next(
+        row["values"]
+        for row in extract["species"]["Te"]["observations"]
+        if row["observation_id"] == "renggli_2022_table1_residue_te"
+    )
+    printed_table = next(
+        row["values"]["table_as_printed"]
+        for row in extract["species"]["Te"]["context"]
+        if row["observation_id"] == "renggli_2022_table1_all_printed_cells"
+    )
+    initial_ppm = Decimal(source_values["starting_measured_ppm"])
+    assert initial_ppm == Decimal("6839")
+    assert (
+        Decimal("5874") / initial_ppm
+    ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) == Decimal("0.86")
+    assert (
+        Decimal("7661") / initial_ppm
+    ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) == Decimal("1.12")
+    assert "0.86 ± 0.13" in printed_table
+    assert "1.12 ± 0.17" in printed_table
+
     migrator = Migrator(root=ROOT, index={}, aliases={})
     migrator._migrate_extract(EXTRACT)
     migrator.finalize()
@@ -20,6 +42,14 @@ def test_table1_residue_concentrations_and_conditions_migrate() -> None:
     observations = tuple(migrator.result.observations.values())
     assert len(observations) == 36
     assert all(o.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION for o in observations)
+    for row in observations:
+        starting = row.point_conditions["starting_component_ppm"]
+        assert starting.state.value == initial_ppm
+        assert starting.locator is not None
+        assert starting.locator.row == "Initial mean (±2s.d.)"
+        assert starting.locator.source_sha256 == (
+            "b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95"
+        )
     db05 = [o for o in observations if "row=DB05" in o.locator.note]
     assert len(db05) == 1
     observation = db05[0]

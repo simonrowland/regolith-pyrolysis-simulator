@@ -18,11 +18,32 @@ fidelity_samples:
 - path: species.Te.observations[renggli_2022_table1_residue_te].values.series[0].residue_ppm
   value: '5874'
   locator:
+    source_sha256: b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95
     page: 6
     published_page: 40
     pdf_page_index: 5
     table: '1'
     row: DB05
+- path: species.Te.observations[renggli_2022_table1_residue_te].values.starting_measured_ppm
+  value: '6839'
+  locator: &renggli_initial_mean_locator
+    source_sha256: b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95
+    page: 6
+    published_page: 40
+    pdf_page_index: 5
+    table: '1'
+    row: Initial mean (±2s.d.)
+    column: Te concentration (µg/g)
+- path: species.Te.context[renggli_2022_table1_all_printed_cells].values.starting_material_assays.DB02.measured_ppm
+  value: '7589'
+  locator:
+    source_sha256: b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95
+    page: 6
+    published_page: 40
+    pdf_page_index: 5
+    table: '1'
+    row: DB02 Glass powder
+    column: Te concentration (µg/g)
 experiments:
 - experiment_id: renggli-te-evaporation-series
   method: gas_mixing_evaporation
@@ -59,6 +80,7 @@ species:
       phase: glass
       units: µg/g (ppm)
       locator:
+        source_sha256: b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95
         page: 6
         published_page: 40
         pdf_page_index: 5
@@ -70,6 +92,12 @@ species:
           Table values are in the series; uncertainties are retained there. The source-defined isotope ratios, fTe
           and log(fTe) are preserved in sibling context because no compatible source-field token exists in this
           extract.
+        starting_measured_ppm: &renggli_initial_mean_ppm '6839'
+        starting_measured_ppm_uncertainty:
+          value: '1041'
+          units: µg/g (±2s.d.)
+          locator: *renggli_initial_mean_locator
+        starting_basis_note: Table 1 defines fTe using the initial mean for glass powder and chips; DB02 is the stock-powder assay and is retained separately in the Table 1 context.
         series:
         - run_id: DB05
           sample: Te_868a
@@ -903,6 +931,7 @@ species:
     - observation_id: renggli_2022_table1_all_printed_cells
       type: printed_data_context
       locator:
+        source_sha256: b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95
         page: 6
         published_page: 40
         pdf_page_index: 5
@@ -914,6 +943,24 @@ species:
         note: Complete Table 1 transcription, including standards, starting materials, all experiment rows, isotope
           columns, fTe ratios, log(fTe), and footnotes. The 36 experimental Te concentrations are also encoded as
           scored residue_ppm series above.
+        starting_material_assays:
+          DB02:
+            material: glass powder stock assay
+            measured_ppm: '7589'
+            two_sigma_ppm: '139'
+            locator:
+              source_sha256: b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95
+              page: 6
+              published_page: 40
+              pdf_page_index: 5
+              table: '1'
+              row: DB02 Glass powder
+              column: Te concentration (µg/g)
+          initial_mean:
+            material: glass powder and glass chips
+            measured_ppm: *renggli_initial_mean_ppm
+            two_sigma_ppm: '1041'
+            locator: *renggli_initial_mean_locator
         table_as_printed: "Table 1\nExperimental conditions and results. In the text and figures we report the results\
           \ as log(fTe), where fTe is the ratio of Te concentrations in the experiments to the glass powder\nstarting\
           \ material DB02 (fTe = [Te]residue/[Te]initial). Isotopic compositions are reported as D128/126Te.\n\n\
