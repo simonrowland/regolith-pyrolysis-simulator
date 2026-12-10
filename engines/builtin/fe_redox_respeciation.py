@@ -160,6 +160,25 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                     "oxygen_source": oxygen_source,
                 },
             )
+        if bool(controls.get('reducing_only')) and fe2o3_mol <= NOOP_MOL:
+            return IntentResult(
+                intent=ChemistryIntent.FE_REDOX_RESPECIATION,
+                status='ok',
+                transition=None,
+                control_audit=control_audit,
+                diagnostic={
+                    **band_diagnostic,
+                    'respeciation_status': 'no_oxidized_iron',
+                    'direction': 'none',
+                    'current_ferric_fraction': 0.0,
+                    'target_ferric_fraction': 0.0,
+                    'current_feo_mol': feo_mol,
+                    'current_fe2o3_mol': fe2o3_mol,
+                    'o2_account': o2_account,
+                    'oxygen_source': oxygen_source,
+                    'internal_o2_capacity_mol': internal_o2_capacity_mol,
+                },
+            )
 
         comp_wt = composition_wt_pct_from_account_view(
             request.account_view,
@@ -167,6 +186,10 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
         )
         mol_fractions = melt_mol_fractions_for_kress91(comp_wt)
         if not mol_fractions:
+            composition_view_totals_wt_pct = {
+                str(oxide): float(value)
+                for oxide, value in comp_wt.items()
+            }
             return IntentResult(
                 intent=ChemistryIntent.FE_REDOX_RESPECIATION,
                 status="ok",
@@ -180,6 +203,14 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                         2.0 * fe2o3_mol / total_fe_mol
                     ),
                     "target_ferric_fraction": 0.0,
+                    "n_FeO": feo_mol,
+                    "n_Fe2O3": fe2o3_mol,
+                    "composition_view_totals_wt_pct": (
+                        composition_view_totals_wt_pct
+                    ),
+                    "composition_view_total_wt_pct": sum(
+                        composition_view_totals_wt_pct.values()
+                    ),
                     "o2_account": o2_account,
                     "oxygen_source": oxygen_source,
                 },
@@ -200,6 +231,35 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
         current_ferric = 2.0 * fe2o3_mol / total_fe_mol
         target_fe2o3_mol = 0.5 * target_ferric * total_fe_mol
         delta_fe2o3_mol = target_fe2o3_mol - fe2o3_mol
+        if bool(controls.get('reducing_only')) and delta_fe2o3_mol > NOOP_MOL:
+            # The d-500 total-pressure ceiling is a reducing-only operation.
+            # Stop before constructing the oxidation proposal and its O2
+            # availability diagnostics; a computed target already above the
+            # current ferric fraction needs no atom move.
+            return IntentResult(
+                intent=ChemistryIntent.FE_REDOX_RESPECIATION,
+                status='ok',
+                transition=None,
+                control_audit=control_audit,
+                diagnostic={
+                    **band_diagnostic,
+                    'respeciation_status': 'ok',
+                    'direction': 'none',
+                    'reason': 'reducing_only_no_reduction_required',
+                    'current_ferric_fraction': current_ferric,
+                    'target_ferric_fraction': target_ferric,
+                    'current_feo_mol': feo_mol,
+                    'current_fe2o3_mol': fe2o3_mol,
+                    'target_feo_mol': max(
+                        0.0, total_fe_mol - 2.0 * target_fe2o3_mol
+                    ),
+                    'target_fe2o3_mol': target_fe2o3_mol,
+                    'delta_fe2o3_mol': delta_fe2o3_mol,
+                    'o2_account': o2_account,
+                    'oxygen_source': oxygen_source,
+                    'internal_o2_capacity_mol': internal_o2_capacity_mol,
+                },
+            )
         diagnostic = {
             **band_diagnostic,
             "respeciation_status": "ok",

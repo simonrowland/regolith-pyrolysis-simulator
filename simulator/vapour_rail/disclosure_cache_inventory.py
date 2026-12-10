@@ -962,7 +962,9 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:_freeze_gate_liquid_fraction_curve_memo': {
         "path": 'simulator/core.py',
-        "line": 1559,
+        "line": _source_assignment_line(
+            'simulator/core.py', '_freeze_gate_liquid_fraction_curve_memo'
+        ),
         "kind": 'store',
         "name": '_freeze_gate_liquid_fraction_curve_memo',
         "carries_disclosure": True,

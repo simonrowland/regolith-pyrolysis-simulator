@@ -391,12 +391,16 @@ def _eval_pO2_bar(
     source_reaction_fO2_bar: float | None,
     carriers: list[_Carrier],
 ) -> float | None:
-    """Lowest per-carrier pO2 that published an oxygen-coupled pressure.
+    """Use the evaluated source fugacity, then a carrier rail reference.
 
-    Each carrier's ``p_ref_bar`` comes from its provider snapshot, including
-    its own source-reaction and transport operands. Use those references for
-    the floor gate; a batch-wide scalar can hide a below-floor evaluation.
+    A present source-reaction fO2 is the melt's intrinsic redox operand. The
+    carrier references are only a fallback when that intrinsic operand is
+    absent; transport or rail pO2 must not replace a valid source fO2.
     """
+
+    source_fO2 = _positive(source_reaction_fO2_bar)
+    if source_fO2 is not None:
+        return source_fO2
 
     refs = [
         carrier.p_ref_bar
@@ -405,7 +409,7 @@ def _eval_pO2_bar(
     ]
     if refs:
         return min(refs)
-    return _positive(source_reaction_fO2_bar)
+    return None
 
 
 def _capacity_is_negligible(capacity_mol_per_ln_fO2: float | None) -> bool:

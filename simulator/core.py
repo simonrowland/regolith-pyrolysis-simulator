@@ -937,6 +937,10 @@ class _TotalPressureFo2CeilingAppliedDiagnostic(TypedDict):
     buffer_o2_routed_to_overhead_mol: NotRequired[float]
     fe_split_o2_routed_to_overhead_mol: NotRequired[float]
     fe_split_initially_withheld_by_d496: NotRequired[bool]
+    temperature_C: NotRequired[float]
+    model: NotRequired[Literal['Kress91']]
+    reason: NotRequired[str]
+    excess_o2_to_headspace_mol: NotRequired[float]
     liquidus_authority_notice: NotRequired[
         _TotalPressureCeilingForcedFeReductionNotice
     ]
@@ -3567,15 +3571,51 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     reduced_fe2o3_mol = max(
                         0.0, -forced_delta_fe2o3_mol
                     )
-                    fe_split_o2_routed_mol = max(
-                        0.0,
-                        float(
-                            self.atom_ledger.mol_by_account(
-                                FO2_BUFFER_ACCOUNT
-                            ).get(OXYGEN_SPECIES, 0.0)
-                            or 0.0
-                        ),
-                    )
+                    no_atom_ceiling_correction = False
+                    if reduced_fe2o3_mol <= OXYGEN_RESERVOIR_NOOP_MOL:
+                        if (
+                            forced_diagnostic.get('respeciation_status')
+                            == 'no_oxidized_iron'
+                        ):
+                            no_atom_ceiling_correction = True
+                        else:
+                            try:
+                                current_ferric = float(
+                                    forced_diagnostic[
+                                        'current_ferric_fraction'
+                                    ]
+                                )
+                                target_ferric = float(
+                                    forced_diagnostic[
+                                        'target_ferric_fraction'
+                                    ]
+                                )
+                            except (
+                                KeyError,
+                                TypeError,
+                                ValueError,
+                                OverflowError,
+                            ):
+                                current_ferric = math.nan
+                                target_ferric = math.nan
+                            no_atom_ceiling_correction = (
+                                math.isfinite(current_ferric)
+                                and math.isfinite(target_ferric)
+                                and current_ferric <= target_ferric
+                            )
+                    if no_atom_ceiling_correction:
+                        # With no ferric inventory there is no split to
+                        # commit, or the computed Kress91 target already
+                        # permits the current ferric fraction. Either case
+                        # permits this no-atom fO2 bookkeeping correction.
+                        self.melt.oxygen_reservoir.melt_intrinsic_fO2_log = (
+                            log10_total_pressure_bar
+                        )
+                        self._sync_oxygen_reservoir_mirror()
+                    # Fe2O3 -> 2FeO + 1/2 O2. The buffer may also contain
+                    # unrelated oxygen, so route only the amount released by
+                    # this committed reduction.
+                    fe_split_o2_routed_mol = 0.5 * reduced_fe2o3_mol
                     if fe_split_o2_routed_mol > OXYGEN_RESERVOIR_NOOP_MOL:
                         self._dispatch_and_commit(
                             ChemistryIntent.OXYGEN_RESERVOIR_EXCHANGE,
@@ -3583,6 +3623,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                                 'dn_to_headspace_mol': fe_split_o2_routed_mol,
                             },
                         )
+                    if reduced_fe2o3_mol > OXYGEN_RESERVOIR_NOOP_MOL:
+                        # The computed Kress91 target was committed as a
+                        # ferric reduction, so the ceiling is now consistent
+                        # with the remaining iron inventory (d-501).
+                        self.melt.oxygen_reservoir.melt_intrinsic_fO2_log = (
+                            log10_total_pressure_bar
+                        )
+                        self._sync_oxygen_reservoir_mirror()
                     total_routed_o2_mol = (
                         buffer_o2_routed_mol + fe_split_o2_routed_mol
                     )
@@ -3614,8 +3662,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                             fe_split_o2_routed_mol
                         ),
                         'fe2o3_reduced_mol': reduced_fe2o3_mol,
-                        'fe_split_withheld_by_d496': True,
+                        'fe_split_withheld_by_d496': (
+                            reduced_fe2o3_mol
+                            <= OXYGEN_RESERVOIR_NOOP_MOL
+                        ),
                         'fe_split_initially_withheld_by_d496': True,
+                        'temperature_C': float(self.melt.temperature_C),
+                        'model': 'Kress91',
+                        'reason': forced_notice['reason'],
+                        'excess_o2_to_headspace_mol': total_routed_o2_mol,
                         'liquidus_authority_notice': dict(forced_notice),
                         'flags': (
                             ['EXCESS_OXYGEN_TO_GAS']
@@ -7184,14 +7239,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 applied_delta_ln = 0.0
             else:
-                # The derivative is a local tangent, not an unlimited oxygen
-                # capacity. Stop positive-source predictions at the gas
-                # pressure ceiling; sinks retain the existing redox response.
-                if net_o2_equiv_mol > 0.0:
-                    candidate_fO2_log = min(
-                        candidate_fO2_log,
-                        self._melt_redox_fO2_upper_bound_log(),
-                    )
+                # The total-pressure ceiling bounds the stored gas fugacity
+                # regardless of whether this source term is positive or a sink.
+                candidate_fO2_log = min(
+                    candidate_fO2_log,
+                    self._melt_redox_fO2_upper_bound_log(),
+                )
                 applied_delta_ln = (
                     candidate_fO2_log - base_fO2_log
                 ) * math.log(10.0)
@@ -8068,6 +8121,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             ),
             'oxygen_source': oxygen_source,
             'internal_o2_capacity_mol': buffer_capacity_mol,
+            **({'reducing_only': True} if forced_extrapolation else {}),
         }
         result = self._dispatch_only(
             ChemistryIntent.FE_REDOX_RESPECIATION,
@@ -8091,6 +8145,53 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     ),
                 },
             })
+            if diagnostic.get('respeciation_status') == 'no_kress91_basis':
+                cleaned_melt_mol = self.atom_ledger.mol_by_account(
+                    'process.cleaned_melt'
+                )
+                n_feo = max(
+                    0.0, float(cleaned_melt_mol.get('FeO', 0.0) or 0.0)
+                )
+                n_fe2o3 = max(
+                    0.0, float(cleaned_melt_mol.get('Fe2O3', 0.0) or 0.0)
+                )
+                if n_fe2o3 > OXYGEN_RESERVOIR_NOOP_MOL:
+                    reason = (
+                        'fe_redox_kress91_basis_inconsistent_with_ferric_inventory'
+                    )
+                    refusal_diagnostic = {
+                        **diagnostic,
+                        'status': 'refused',
+                        'respeciation_status': 'refused',
+                        'reason': reason,
+                        'n_FeO': n_feo,
+                        'n_Fe2O3': n_fe2o3,
+                        'composition_view_totals_wt_pct': dict(
+                            diagnostic.get(
+                                'composition_view_totals_wt_pct', {}
+                            ) or {}
+                        ),
+                        'composition_view_total_wt_pct': diagnostic.get(
+                            'composition_view_total_wt_pct', 0.0
+                        ),
+                    }
+                    self._last_fe_redox_respeciation_diagnostic = (
+                        refusal_diagnostic
+                    )
+                    self._fe_redox_respeciation_diagnostics_this_hr = list(
+                        getattr(
+                            self,
+                            '_fe_redox_respeciation_diagnostics_this_hr',
+                            [],
+                        ) or []
+                    )
+                    self._fe_redox_respeciation_diagnostics_this_hr.append(
+                        dict(refusal_diagnostic)
+                    )
+                    raise EvaporationFluxRefusal(
+                        reason,
+                        refusal_diagnostic,
+                    )
         if d497_notice is not None:
             diagnostic['liquidus_authority_notice'] = dict(d497_notice)
             diagnostic['liquidus_authority'] = 'extrapolated'
@@ -8114,6 +8215,37 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if str(result.status) == 'ok':
                 diagnostic['direction'] = 'none'
                 diagnostic['forced_fe2o3_reduced_mol'] = 0.0
+        if forced_extrapolation and proposal is None:
+            if diagnostic.get('respeciation_status') != 'no_oxidized_iron':
+                try:
+                    current_ferric = float(
+                        diagnostic['current_ferric_fraction']
+                    )
+                    target_ferric = float(
+                        diagnostic['target_ferric_fraction']
+                    )
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    current_ferric = math.nan
+                    target_ferric = math.nan
+                if not (
+                    math.isfinite(current_ferric)
+                    and math.isfinite(target_ferric)
+                    and current_ferric <= target_ferric
+                ):
+                    reason = 'fe_redox_forced_reduction_not_committed'
+                    refusal_diagnostic = {
+                        **diagnostic,
+                        'status': 'refused',
+                        'respeciation_status': 'refused',
+                        'reason': reason,
+                    }
+                    self._last_fe_redox_respeciation_diagnostic = (
+                        refusal_diagnostic
+                    )
+                    raise EvaporationFluxRefusal(
+                        reason,
+                        refusal_diagnostic,
+                    )
         if proposal is None:
             self._chem_no_op_dispatch_count += 1
         else:

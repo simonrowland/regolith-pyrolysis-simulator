@@ -289,12 +289,73 @@ def test_d500_pressure_ceiling_forces_kress_reduction_without_authority(
     assert diagnostic["liquidus_authority_notice"]["fe2o3_reduced_mol"] == pytest.approx(
         expected_fe2o3_reduction
     )
+    notice = diagnostic["liquidus_authority_notice"]
+    assert notice["temperature_C"] == pytest.approx(1600.0)
+    assert notice["log10_total_pressure_bar"] == pytest.approx(
+        total_pressure_log
+    )
+    assert notice["stored_log10_fO2_before"] == initial_log_fO2
+    assert notice["o2_routed_to_overhead_mol"] == pytest.approx(expected_route)
     assert diagnostic["stored_log10_fO2_before"] == initial_log_fO2
     assert diagnostic["stored_log10_fO2_after"] == pytest.approx(total_pressure_log)
     assert diagnostic["log10_total_pressure_bar"] == total_pressure_log
     assert diagnostic["o2_routed_to_overhead_mol"] == pytest.approx(expected_route)
+    assert diagnostic["fe_split_o2_routed_to_overhead_mol"] == pytest.approx(
+        0.5 * expected_fe2o3_reduction
+    )
+    assert diagnostic["fe_split_withheld_by_d496"] is False
+    assert diagnostic["excess_o2_to_headspace_mol"] == pytest.approx(
+        expected_route
+    )
+    assert notice["reason"] == (
+        "total_pressure_ceiling_forced_fe_reduction_without_liquidus_authority"
+    )
     assert routed == pytest.approx(expected_route)
     assert "EXCESS_OXYGEN_TO_GAS" in diagnostic["flags"]
+
+
+def test_d501_ferric_inventory_with_empty_composition_refuses_ceiling(
+    monkeypatch,
+):
+    import engines.builtin.fe_redox_respeciation as fe_redox_provider
+
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    sim.melt.p_total_mbar = 0.2
+    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = 78.0
+    sim.melt.oxygen_reservoir.reference_T_K = 1873.15
+    sim._sync_oxygen_reservoir_mirror()
+    sim._resolved_melt_redox_gate_authority = lambda _authority: None
+    sim._fe_redox_internal_o2_capacity_mol_this_hr = 1.0
+    initial_fO2_log = sim._current_melt_redox_fO2_log()
+    cleaned = sim.atom_ledger.mol_by_account("process.cleaned_melt")
+    assert cleaned["Fe2O3"] > 0.0
+
+    # The redox rule must distinguish missing Kress composition evidence from
+    # an actually ferric-free account.
+    monkeypatch.setattr(
+        fe_redox_provider,
+        "composition_wt_pct_from_account_view",
+        lambda *_args, **_kwargs: {},
+    )
+    with pytest.raises(EvaporationFluxRefusal) as refusal:
+        sim._settle_evaporative_redox_after_batch()
+
+    diagnostic = refusal.value.diagnostic
+    assert refusal.value.reason == (
+        "fe_redox_kress91_basis_inconsistent_with_ferric_inventory"
+    )
+    assert diagnostic["n_FeO"] == pytest.approx(cleaned.get("FeO", 0.0))
+    assert diagnostic["n_Fe2O3"] == pytest.approx(cleaned["Fe2O3"])
+    assert diagnostic["composition_view_totals_wt_pct"] == {}
+    assert diagnostic["composition_view_total_wt_pct"] == 0.0
+    assert diagnostic.get("type") != "total_pressure_fo2_ceiling_applied"
+    assert sim._current_melt_redox_fO2_log() == initial_fO2_log
+    assert not any(
+        item.get("type") == "total_pressure_fo2_ceiling_applied"
+        for item in sim._fe_redox_respeciation_diagnostics_this_hr
+    )
 
 
 def test_d500_matches_green_collapsing_ferric_capacity_fixture():
@@ -405,7 +466,42 @@ def test_missing_surface_po2_reference_has_a_distinct_refusal_code():
     }
 
 
-def test_surface_floor_gate_uses_each_carriers_provider_fugacity():
+def test_surface_floor_gate_uses_each_carriers_provider_fugacity_when_source_missing():
+    from simulator.langmuir_surface_oxygen import apply_langmuir_surface_oxygen
+
+    catalog = {
+        "CaO_gas": {
+            "formula": "CaO",
+            "pO2_exponent": -0.5,
+            "evaporation_alpha": {"value": 1.0},
+        },
+        "MgO_gas": {
+            "formula": "MgO",
+            "pO2_exponent": -0.5,
+            "evaporation_alpha": {"value": 1.0},
+        },
+    }
+    result = apply_langmuir_surface_oxygen(
+        {"CaO_gas": 1.0, "MgO_gas": 1.0},
+        temperature_K=1873.15,
+        legacy_catalog=catalog,
+        source_reaction_fO2_bar=None,
+        source_reaction_fO2_bar_by_species={
+            "CaO_gas": 1.0e-13,
+            "MgO_gas": 1.0e-6,
+        },
+        transport_pO2_bar_by_species={
+            "CaO_gas": 1.0e-9,
+            "MgO_gas": 1.0e-9,
+        },
+        melt_redox_capacity_mol_per_ln_fO2=1.0,
+    )
+
+    assert result.eval_pO2_below_physical_floor is True
+    assert result.applied is True
+
+
+def test_surface_floor_gate_prefers_in_band_source_fO2():
     from simulator.langmuir_surface_oxygen import apply_langmuir_surface_oxygen
 
     catalog = {
@@ -436,8 +532,7 @@ def test_surface_floor_gate_uses_each_carriers_provider_fugacity():
         melt_redox_capacity_mol_per_ln_fO2=1.0,
     )
 
-    assert result.eval_pO2_below_physical_floor is True
-    assert result.applied is True
+    assert result.eval_pO2_below_physical_floor is False
 
 
 @pytest.mark.parametrize(
@@ -677,9 +772,21 @@ def test_b1318_cap_zero_carrier_stays_in_peer_film(monkeypatch):
     provider_pressures, provider_diagnostic = flux_provider_calls[-1]
     assert provider_pressures["Fe"] == 0.0
     assert "Fe" in provider_diagnostic["zero_net_evaporation_flux"]
-    assert provider_diagnostic["evaporation_flux_kg_hr"]["SiO"] == pytest.approx(
-        flux.species_kg_hr["SiO"]
+    sio_series = provider_diagnostic["evaporation_series_resistance"]["SiO"]
+    assert sio_series["P_bulk_Pa"] == pytest.approx(50000.0)
+    provider_sio_rate = provider_diagnostic["evaporation_flux_kg_hr"]["SiO"]
+    total_resistance = sum(
+        float(sio_series[key])
+        for key in ("r_interface", "r_gas", "r_melt")
     )
+    expected_sio_rate = (
+        (100000.0 - 50000.0)
+        / total_resistance
+        * sim.melt.melt_surface_area_m2
+        * 3600.0
+    )
+    assert provider_sio_rate > 0.0
+    assert provider_sio_rate == pytest.approx(expected_sio_rate)
     assert flux.species_kg_hr["SiO"] > 0.0
 
 
@@ -871,15 +978,26 @@ def test_invalid_cap_zero_without_pressure_reopens_callable_carrier(
         cap_proven_zero_proofs={"Fe": proof},
     )
 
-    assert dispatches
-    assert all("observation_pO2_bar" not in dispatch for dispatch in dispatches)
-    assert overlay["batch_channel_states"]["Fe"] == "eligible"
-    assert pressures["Fe"] > 0.0
-    assert pressures["SiO"] == pytest.approx(
-        sim._last_vapour_carrier_snapshots["SiO"].closed_pressure_Pa
-    )
-    assert pressures["SiO"] > 0.0
-    assert sim._last_vapour_batch_terminal_outcome.refusal is None
+    if trial_o2_partial == 0.0:
+        # The provider's observation contract rejects pO2=0. Keep the trial
+        # value distinct from a missing observation and refuse the affected
+        # carriers locally instead of retrying with persisted transport pO2.
+        assert dispatches == []
+        assert overlay["batch_channel_states"]["Fe"] == "refusal"
+        assert overlay["batch_channel_refusal_codes"]["Fe"] == (
+            "transport_pO2_zero_observation_outside_provider_domain"
+        )
+        assert "Fe" not in pressures
+    else:
+        assert dispatches
+        assert all("observation_pO2_bar" not in dispatch for dispatch in dispatches)
+        assert overlay["batch_channel_states"]["Fe"] == "eligible"
+        assert pressures["Fe"] > 0.0
+        assert pressures["SiO"] == pytest.approx(
+            sim._last_vapour_carrier_snapshots["SiO"].closed_pressure_Pa
+        )
+        assert pressures["SiO"] > 0.0
+        assert sim._last_vapour_batch_terminal_outcome.refusal is None
 
 
 def test_r42_intrinsic_metal_missing_fugacity_is_typed_on_redispatch():
@@ -1608,8 +1726,13 @@ def test_cap_zero_candidate_is_reproved_for_live_mode_and_cap(
     sim._dispatch_vapor_pressure_kernel_at_current_state = dispatch_current_cap
 
     def close_at_trial(host, publication, **_kwargs):
+        closed = dict(publication)
+        if expected_state == "zero_by_physics":
+            # Exercise the shared proof operands when publication is exactly
+            # zero but the provider snapshot still carries its positive price.
+            closed["Fe"] = 0.0
         return LangmuirSurfaceOxygen(
-            pressures_Pa=dict(publication),
+            pressures_Pa=closed,
             applied=False,
             surface_pO2_bar=None,
             relative_residual=None,
