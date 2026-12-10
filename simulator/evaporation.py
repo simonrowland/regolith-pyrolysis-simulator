@@ -2599,15 +2599,22 @@ class EvaporationMixin:
         if not callable(reader):
             return {}
         composition = getattr(self, "_melt_headspace_composition_mbar", None) or {}
+        requested_items = list(species_ids)
+        requested_species = [str(species) for species in requested_items]
         names: list[Any] = []
         if isinstance(composition, Mapping):
             names.extend(composition)
         # Extra queries, not a filter. Dropping any name that is absent
         # from this list was the vacuum-transport hole.
-        names.extend(species_ids)
+        names.extend(requested_items)
         if not any(str(species) == "O2" for species in names):
             names.append("O2")
         partials: dict[str, float] = {}
+        from simulator.transport_constants import COLLISION_DIAMETERS_M
+
+        recognized_species = set(requested_species)
+        recognized_species.update(COLLISION_DIAMETERS_M)
+        recognized_species.add("O2")
         explicit_species = (
             {str(species) for species in composition}
             if isinstance(composition, Mapping)
@@ -2624,7 +2631,12 @@ class EvaporationMixin:
             except (TypeError, ValueError):
                 continue
             if math.isfinite(value) and (
-                value > 0.0 or (label in explicit_species and value == 0.0)
+                value > 0.0
+                or (
+                    label in explicit_species
+                    and label in recognized_species
+                    and value == 0.0
+                )
             ):
                 partials[label] = value
         return partials
@@ -4173,8 +4185,9 @@ class EvaporationMixin:
         initial_transport_pO2_bar = vapor_pressure_diagnostic.get('pO2_bar')
         # One film. The publisher reads these two fields. It does not
         # rebuild the vector from the vapor-map keys.
-        for species in vapor_pressures:
-            partials.setdefault(str(species), 0.0)
+        partials = EvaporationMixin._langmuir_partials_with_zero_species(
+            partials, vapor_pressures
+        )
         partials, film_pressure = EvaporationMixin._langmuir_film(
             self, partials
         )
@@ -4483,6 +4496,11 @@ class EvaporationMixin:
                 trial_transport_pO2 = dispatch_kwargs['observation_pO2_bar']
             elif zero_trial_o2_observation:
                 trial_transport_pO2 = 0.0
+            elif _pass == 0 and 'pO2_bar' not in vapor_pressure_diagnostic:
+                # The batch snapshot did not record a transport observation.
+                # Preserve that omission on its first pass rather than
+                # manufacturing a new operand and dispatching VAPOR_PRESSURE.
+                trial_transport_pO2 = initial_transport_pO2_bar
             else:
                 transport_reader = getattr(
                     self, '_vapor_pressure_dispatch_pO2_bar', None
@@ -4676,19 +4694,6 @@ class EvaporationMixin:
                     ),
                     fresh_required=True,
                 )
-            if provider_result is None and iteration_snapshots:
-                # When no fresh result exists, use the retained source operand
-                # only if all carried pressures agree on that same value.
-                snapshot_source_values = [
-                    snapshot.source_reaction_fO2_bar
-                    for snapshot in iteration_snapshots.values()
-                ]
-                first_snapshot_source = snapshot_source_values[0]
-                if all(
-                    value == first_snapshot_source
-                    for value in snapshot_source_values[1:]
-                ):
-                    fresh_source_fO2 = first_snapshot_source
             if missing_provider_species:
                 states_now = flux_overlay_report.get(
                     'batch_channel_states', {}
@@ -5558,9 +5563,9 @@ class EvaporationMixin:
             (root_closed or overhead_partials_override_Pa is not None)
             and has_stored_film
         ):
-            partials = dict(context["film_partials_Pa"])
-            for species in vapor_pressures:
-                partials.setdefault(species, 0.0)
+            partials = EvaporationMixin._langmuir_partials_with_zero_species(
+                context["film_partials_Pa"], vapor_pressures
+            )
             return partials, float(context["film_pressure_Pa"])
         if root_closed or overhead_partials_override_Pa is not None:
             raise EvaporationFluxRefusal(
@@ -5574,12 +5579,13 @@ class EvaporationMixin:
                     "evaporation_flux_kg_hr": {},
                 },
             )
-        partials = {
-            species: self._evaporation_bulk_partial_pressure_pa(species)
-            for species in vapor_pressures
-        }
-        for species in vapor_pressures:
-            partials.setdefault(species, 0.0)
+        partials = EvaporationMixin._langmuir_partials_with_zero_species(
+            {
+                species: self._evaporation_bulk_partial_pressure_pa(species)
+                for species in vapor_pressures
+            },
+            vapor_pressures,
+        )
         _cleaned, pressure = EvaporationMixin._langmuir_film(self, partials)
         return partials, pressure
 

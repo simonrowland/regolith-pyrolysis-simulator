@@ -91,7 +91,7 @@ def _real_capacity_sim():
 
 def test_persisted_headspace_keeps_explicit_zero_but_not_missing_o2():
     host = SimpleNamespace(
-        _melt_headspace_composition_mbar={"O2": 0.0},
+        _melt_headspace_composition_mbar={"O2": 0.0, "junk0": 0.0},
         _evaporation_bulk_partial_pressure_pa=lambda _species: 0.0,
     )
 
@@ -376,7 +376,9 @@ def test_d500_pressure_ceiling_forces_kress_reduction_without_authority(
     )
     assert notice["reason"] == "no admissible liquidus authority"
     assert routed == pytest.approx(expected_route)
-    assert "EXCESS_OXYGEN_TO_GAS" in diagnostic["flags"]
+    assert ("EXCESS_OXYGEN_TO_GAS" in diagnostic["flags"]) is (
+        expected_route > 1.0e-12
+    )
 
 
 def test_d501_ferric_inventory_with_empty_composition_refuses_ceiling(
@@ -393,6 +395,12 @@ def test_d501_ferric_inventory_with_empty_composition_refuses_ceiling(
     sim._sync_oxygen_reservoir_mirror()
     sim._resolved_melt_redox_gate_authority = lambda _authority: None
     sim._fe_redox_internal_o2_capacity_mol_this_hr = 1.0
+    sim.atom_ledger.load_external_mol(
+        "process.cleaned_melt",
+        {"Fe2O3": 1.0},
+        source="d-501 ferric inventory refusal fixture",
+        material_origin="feedstock",
+    )
     initial_fO2_log = sim._current_melt_redox_fO2_log()
     cleaned = sim.atom_ledger.mol_by_account("process.cleaned_melt")
     assert cleaned["Fe2O3"] > 0.0
@@ -434,6 +442,12 @@ def test_d501_ferric_inventory_with_empty_composition_refuses_without_ceiling(
     sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -1.0
     sim.melt.oxygen_reservoir.reference_T_K = 1873.15
     sim._sync_oxygen_reservoir_mirror()
+    sim.atom_ledger.load_external_mol(
+        "process.cleaned_melt",
+        {"Fe2O3": 1.0},
+        source="d-501 ferric inventory refusal fixture",
+        material_origin="feedstock",
+    )
     cleaned = sim.atom_ledger.mol_by_account("process.cleaned_melt")
     assert cleaned["Fe2O3"] > 0.0
     initial_fO2_log = sim._current_melt_redox_fO2_log()
@@ -473,7 +487,8 @@ def test_d501_ferric_inventory_with_empty_composition_refuses_without_ceiling(
     assert sim._current_melt_redox_fO2_log() == initial_fO2_log
 
 
-def test_d501_ferric_free_reducing_only_provider_is_no_atom_action():
+@pytest.mark.parametrize("feo_mol", [0.0, 1.0])
+def test_d501_ferric_free_reducing_only_provider_is_no_atom_action(feo_mol):
     from engines.builtin.fe_redox_respeciation import (
         BuiltinFeRedoxRespeciationProvider,
     )
@@ -488,7 +503,7 @@ def test_d501_ferric_free_reducing_only_provider_is_no_atom_action():
         intent=ChemistryIntent.FE_REDOX_RESPECIATION,
         account_view=ProviderAccountView(
             accounts={
-                "process.cleaned_melt": {"FeO": 1.0, "Fe2O3": 0.0},
+                "process.cleaned_melt": {"FeO": feo_mol, "Fe2O3": 0.0},
                 "process.overhead_gas": {},
                 "reservoir.fo2_buffer": {},
             },
@@ -505,9 +520,10 @@ def test_d501_ferric_free_reducing_only_provider_is_no_atom_action():
     assert result.status == "ok"
     assert result.transition is None
     assert result.diagnostic["respeciation_status"] == "no_oxidized_iron"
-    assert result.diagnostic["n_FeO"] == 1.0
+    assert result.diagnostic["n_FeO"] == feo_mol
     assert result.diagnostic["n_Fe2O3"] == 0.0
     assert "target_ferric_fraction" not in result.diagnostic
+    assert request.account_view.accounts["process.cleaned_melt"]["FeO"] == feo_mol
 
 
 def test_d501_ferric_free_empty_kress_basis_has_no_synthetic_target(

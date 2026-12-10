@@ -619,8 +619,11 @@ def test_h139_real_gate_failure_uses_shared_d497_identity_decision(
         sim, '_register_freeze_gate_liquid_fraction_providers', lambda: None
     )
     gate_dispatches = []
+    dispatch_only = sim._dispatch_only
 
-    def fail_real_gate_dispatch(intent, **_kwargs):
+    def fail_real_gate_dispatch(intent, *args, **kwargs):
+        if intent is not ChemistryIntent.GATE_LIQUID_FRACTION:
+            return dispatch_only(intent, *args, **kwargs)
         gate_dispatches.append(intent)
         return SimpleNamespace(
             status='not_converged',

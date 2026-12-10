@@ -6331,8 +6331,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 '_freeze_gate_current_magemin_domain_identity',
                 None,
             )
-        current_redox_state = self._melt_redox_state_identity_for_gate(
-            gate_authority
+        redox_identity_reader = getattr(
+            self, '_melt_redox_state_identity_for_gate', None
+        )
+        current_redox_state = (
+            redox_identity_reader(gate_authority)
+            if callable(redox_identity_reader)
+            else None
         )
         held_domain_identity = (
             previous.get('magemin_domain_identity')

@@ -1030,7 +1030,9 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:_freeze_gate_held_curve_record': {
         "path": 'simulator/evaporation.py',
-        "line": 6900,
+        "line": _source_assignment_line(
+            'simulator/evaporation.py', '_freeze_gate_held_curve_record'
+        ),
         "kind": 'store',
         "name": '_freeze_gate_held_curve_record',
         "carries_disclosure": True,
