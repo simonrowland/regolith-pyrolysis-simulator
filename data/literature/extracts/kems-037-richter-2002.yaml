@@ -6821,16 +6821,18 @@ species:
             total_pressure_bar:
               state:
                 tag: value
-                value: '1'
+                value: '1.87e-4'
               locator:
-                page: 6
-                published_page: 526
-                pdf_page_index: 5
-                section: 5.2 Experimental Procedure
-                quotes_path: tables/kems-037-richter-2002/conditions.md
-                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+                page: 5
+                published_page: 525
+                pdf_page_index: 4
+                table: '1'
+                row: BCAI-ss1
+                column: pressure_bar
+                quotes_path: tables/kems-037-richter-2002/table1.csv
+                source_sha256: 186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                line_range: '2'
+                line_range: '17'
             hydrogen_partial_pressure_bar_as_published:
               state:
                 tag: value
@@ -6849,19 +6851,15 @@ species:
             atmosphere:
               state:
                 tag: value
-                value: H2 + CO2
+                value: H2
               locator:
+                source_path: corpus/raw/kems-037-richter-2002/kems-037-richter-2002.pdf
                 page: 6
                 published_page: 526
                 pdf_page_index: 5
-                section: 5.2 Experimental Procedure
-                quotes_path: tables/kems-037-richter-2002/conditions.md
-                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+                section: 5.3 Analytical Procedures
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                table: '1'
-                row: BCAI-ss1
-                column: atmosphere
-                line_range: '3'
+                note: For the 1500 °C runs, §5.3 states 2 × 10^-4 bar H2.
           locator:
             page: 5
             published_page: 525
@@ -7019,16 +7017,18 @@ species:
             total_pressure_bar:
               state:
                 tag: value
-                value: '1'
+                value: '1.87e-4'
               locator:
-                page: 6
-                published_page: 526
-                pdf_page_index: 5
-                section: 5.2 Experimental Procedure
-                quotes_path: tables/kems-037-richter-2002/conditions.md
-                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+                page: 5
+                published_page: 525
+                pdf_page_index: 4
+                table: '1'
+                row: BCAI-ss2
+                column: pressure_bar
+                quotes_path: tables/kems-037-richter-2002/table1.csv
+                source_sha256: 186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                line_range: '2'
+                line_range: '18'
             hydrogen_partial_pressure_bar_as_published:
               state:
                 tag: value
@@ -7047,19 +7047,15 @@ species:
             atmosphere:
               state:
                 tag: value
-                value: H2 + CO2
+                value: H2
               locator:
+                source_path: corpus/raw/kems-037-richter-2002/kems-037-richter-2002.pdf
                 page: 6
                 published_page: 526
                 pdf_page_index: 5
-                section: 5.2 Experimental Procedure
-                quotes_path: tables/kems-037-richter-2002/conditions.md
-                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+                section: 5.3 Analytical Procedures
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                table: '1'
-                row: BCAI-ss2
-                column: atmosphere
-                line_range: '3'
+                note: For the 1500 °C runs, §5.3 states 2 × 10^-4 bar H2.
           locator:
             page: 5
             published_page: 525
@@ -7217,16 +7213,18 @@ species:
             total_pressure_bar:
               state:
                 tag: value
-                value: '1'
+                value: '1.87e-4'
               locator:
-                page: 6
-                published_page: 526
-                pdf_page_index: 5
-                section: 5.2 Experimental Procedure
-                quotes_path: tables/kems-037-richter-2002/conditions.md
-                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+                page: 5
+                published_page: 525
+                pdf_page_index: 4
+                table: '1'
+                row: BCAI-s1
+                column: pressure_bar
+                quotes_path: tables/kems-037-richter-2002/table1.csv
+                source_sha256: 186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                line_range: '2'
+                line_range: '19'
             hydrogen_partial_pressure_bar_as_published:
               state:
                 tag: value
@@ -7245,19 +7243,15 @@ species:
             atmosphere:
               state:
                 tag: value
-                value: H2 + CO2
+                value: H2
               locator:
+                source_path: corpus/raw/kems-037-richter-2002/kems-037-richter-2002.pdf
                 page: 6
                 published_page: 526
                 pdf_page_index: 5
-                section: 5.2 Experimental Procedure
-                quotes_path: tables/kems-037-richter-2002/conditions.md
-                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+                section: 5.3 Analytical Procedures
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                table: '1'
-                row: BCAI-s1
-                column: atmosphere
-                line_range: '3'
+                note: For the 1500 °C runs, §5.3 states 2 × 10^-4 bar H2.
           locator:
             page: 5
             published_page: 525
@@ -7415,16 +7409,18 @@ species:
             total_pressure_bar:
               state:
                 tag: value
-                value: '1'
+                value: '1.87e-4'
               locator:
-                page: 6
-                published_page: 526
-                pdf_page_index: 5
-                section: 5.2 Experimental Procedure
-                quotes_path: tables/kems-037-richter-2002/conditions.md
-                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+                page: 5
+                published_page: 525
+                pdf_page_index: 4
+                table: '1'
+                row: BCAI-s3
+                column: pressure_bar
+                quotes_path: tables/kems-037-richter-2002/table1.csv
+                source_sha256: 186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                line_range: '2'
+                line_range: '20'
             hydrogen_partial_pressure_bar_as_published:
               state:
                 tag: value
@@ -7443,19 +7439,15 @@ species:
             atmosphere:
               state:
                 tag: value
-                value: H2 + CO2
+                value: H2
               locator:
+                source_path: corpus/raw/kems-037-richter-2002/kems-037-richter-2002.pdf
                 page: 6
                 published_page: 526
                 pdf_page_index: 5
-                section: 5.2 Experimental Procedure
-                quotes_path: tables/kems-037-richter-2002/conditions.md
-                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+                section: 5.3 Analytical Procedures
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                table: '1'
-                row: BCAI-s3
-                column: atmosphere
-                line_range: '3'
+                note: For the 1500 °C runs, §5.3 states 2 × 10^-4 bar H2.
           locator:
             page: 5
             published_page: 525
@@ -7613,16 +7605,18 @@ species:
             total_pressure_bar:
               state:
                 tag: value
-                value: '1'
+                value: '1.87e-4'
               locator:
-                page: 6
-                published_page: 526
-                pdf_page_index: 5
-                section: 5.2 Experimental Procedure
-                quotes_path: tables/kems-037-richter-2002/conditions.md
-                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+                page: 5
+                published_page: 525
+                pdf_page_index: 4
+                table: '1'
+                row: BCAI-m1
+                column: pressure_bar
+                quotes_path: tables/kems-037-richter-2002/table1.csv
+                source_sha256: 186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                line_range: '2'
+                line_range: '21'
             hydrogen_partial_pressure_bar_as_published:
               state:
                 tag: value
@@ -7641,19 +7635,15 @@ species:
             atmosphere:
               state:
                 tag: value
-                value: H2 + CO2
+                value: H2
               locator:
+                source_path: corpus/raw/kems-037-richter-2002/kems-037-richter-2002.pdf
                 page: 6
                 published_page: 526
                 pdf_page_index: 5
-                section: 5.2 Experimental Procedure
-                quotes_path: tables/kems-037-richter-2002/conditions.md
-                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+                section: 5.3 Analytical Procedures
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                table: '1'
-                row: BCAI-m1
-                column: atmosphere
-                line_range: '3'
+                note: For the 1500 °C runs, §5.3 states 2 × 10^-4 bar H2.
           locator:
             page: 5
             published_page: 525
@@ -7811,16 +7801,18 @@ species:
             total_pressure_bar:
               state:
                 tag: value
-                value: '1'
+                value: '1.87e-4'
               locator:
-                page: 6
-                published_page: 526
-                pdf_page_index: 5
-                section: 5.2 Experimental Procedure
-                quotes_path: tables/kems-037-richter-2002/conditions.md
-                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+                page: 5
+                published_page: 525
+                pdf_page_index: 4
+                table: '1'
+                row: BCAI-m2
+                column: pressure_bar
+                quotes_path: tables/kems-037-richter-2002/table1.csv
+                source_sha256: 186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                line_range: '2'
+                line_range: '22'
             hydrogen_partial_pressure_bar_as_published:
               state:
                 tag: value
@@ -7839,19 +7831,15 @@ species:
             atmosphere:
               state:
                 tag: value
-                value: H2 + CO2
+                value: H2
               locator:
+                source_path: corpus/raw/kems-037-richter-2002/kems-037-richter-2002.pdf
                 page: 6
                 published_page: 526
                 pdf_page_index: 5
-                section: 5.2 Experimental Procedure
-                quotes_path: tables/kems-037-richter-2002/conditions.md
-                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+                section: 5.3 Analytical Procedures
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                table: '1'
-                row: BCAI-m2
-                column: atmosphere
-                line_range: '3'
+                note: For the 1500 °C runs, §5.3 states 2 × 10^-4 bar H2.
           locator:
             page: 5
             published_page: 525
@@ -10142,16 +10130,18 @@ fidelity_samples:
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[0].point_conditions.total_pressure_bar.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
-  value: '1'
+  value: '1.87e-4'
   locator:
-    page: 6
-    published_page: 526
-    pdf_page_index: 5
-    section: 5.2 Experimental Procedure
-    quotes_path: tables/kems-037-richter-2002/conditions.md
-    source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+    page: 5
+    published_page: 525
+    pdf_page_index: 4
+    table: '1'
+    row: BCAI-ss1
+    column: pressure_bar
+    quotes_path: tables/kems-037-richter-2002/table1.csv
+    source_sha256: 186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966
     source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-    line_range: '2'
+    line_range: '17'
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[0].point_conditions.hydrogen_partial_pressure_bar_as_published.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
@@ -10290,16 +10280,18 @@ fidelity_samples:
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[1].point_conditions.total_pressure_bar.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
-  value: '1'
+  value: '1.87e-4'
   locator:
-    page: 6
-    published_page: 526
-    pdf_page_index: 5
-    section: 5.2 Experimental Procedure
-    quotes_path: tables/kems-037-richter-2002/conditions.md
-    source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+    page: 5
+    published_page: 525
+    pdf_page_index: 4
+    table: '1'
+    row: BCAI-ss2
+    column: pressure_bar
+    quotes_path: tables/kems-037-richter-2002/table1.csv
+    source_sha256: 186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966
     source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-    line_range: '2'
+    line_range: '18'
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[1].point_conditions.hydrogen_partial_pressure_bar_as_published.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
@@ -10438,16 +10430,18 @@ fidelity_samples:
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[2].point_conditions.total_pressure_bar.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
-  value: '1'
+  value: '1.87e-4'
   locator:
-    page: 6
-    published_page: 526
-    pdf_page_index: 5
-    section: 5.2 Experimental Procedure
-    quotes_path: tables/kems-037-richter-2002/conditions.md
-    source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+    page: 5
+    published_page: 525
+    pdf_page_index: 4
+    table: '1'
+    row: BCAI-s1
+    column: pressure_bar
+    quotes_path: tables/kems-037-richter-2002/table1.csv
+    source_sha256: 186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966
     source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-    line_range: '2'
+    line_range: '19'
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[2].point_conditions.hydrogen_partial_pressure_bar_as_published.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
@@ -10586,16 +10580,18 @@ fidelity_samples:
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[3].point_conditions.total_pressure_bar.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
-  value: '1'
+  value: '1.87e-4'
   locator:
-    page: 6
-    published_page: 526
-    pdf_page_index: 5
-    section: 5.2 Experimental Procedure
-    quotes_path: tables/kems-037-richter-2002/conditions.md
-    source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+    page: 5
+    published_page: 525
+    pdf_page_index: 4
+    table: '1'
+    row: BCAI-s3
+    column: pressure_bar
+    quotes_path: tables/kems-037-richter-2002/table1.csv
+    source_sha256: 186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966
     source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-    line_range: '2'
+    line_range: '20'
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[3].point_conditions.hydrogen_partial_pressure_bar_as_published.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
@@ -10734,16 +10730,18 @@ fidelity_samples:
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[4].point_conditions.total_pressure_bar.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
-  value: '1'
+  value: '1.87e-4'
   locator:
-    page: 6
-    published_page: 526
-    pdf_page_index: 5
-    section: 5.2 Experimental Procedure
-    quotes_path: tables/kems-037-richter-2002/conditions.md
-    source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+    page: 5
+    published_page: 525
+    pdf_page_index: 4
+    table: '1'
+    row: BCAI-m1
+    column: pressure_bar
+    quotes_path: tables/kems-037-richter-2002/table1.csv
+    source_sha256: 186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966
     source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-    line_range: '2'
+    line_range: '21'
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[4].point_conditions.hydrogen_partial_pressure_bar_as_published.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
@@ -10882,16 +10880,18 @@ fidelity_samples:
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[5].point_conditions.total_pressure_bar.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
-  value: '1'
+  value: '1.87e-4'
   locator:
-    page: 6
-    published_page: 526
-    pdf_page_index: 5
-    section: 5.2 Experimental Procedure
-    quotes_path: tables/kems-037-richter-2002/conditions.md
-    source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
+    page: 5
+    published_page: 525
+    pdf_page_index: 4
+    table: '1'
+    row: BCAI-m2
+    column: pressure_bar
+    quotes_path: tables/kems-037-richter-2002/table1.csv
+    source_sha256: 186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966
     source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-    line_range: '2'
+    line_range: '22'
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[5].point_conditions.hydrogen_partial_pressure_bar_as_published.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'

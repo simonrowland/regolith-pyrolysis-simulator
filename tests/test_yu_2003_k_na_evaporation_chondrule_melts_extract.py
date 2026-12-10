@@ -76,6 +76,10 @@ def _assert_table2_ratios(document: dict, expected: dict, expected_pressure_atm:
         k_point, na_point = records['K'][sample], records['Na'][sample]
         assert k_point['K_over_K0_as_published'] == k_ratio, sample
         assert na_point['Na_over_Na0_as_published'] == na_ratio, sample
+        if sample == 'V-103':
+            for point in (k_point, na_point):
+                assert point['P_H2_atm_as_published'] == '1.3e-2'
+                assert 'P_air_atm_as_published' not in point
         assert k_point['T_C'] == na_point['T_C'] == temperature, sample
         assert k_point['point_conditions'] == na_point['point_conditions'], sample
         start_id = 'yu_2003_composition_1_initial_charge' if k_point['composition_id'] == '1' else 'yu_2003_composition_2_initial_charge'
@@ -146,6 +150,14 @@ def test_yu_tables_migrate_and_keep_isotope_rows_bound_to_conditions() -> None:
         point['sample_id']
         for point in document['species']['K']['observations'][0]['values']['points']
     ]
+    isotope_v103 = next(
+        point for point in document['species']['K']['observations'][0]['values']['points']
+        if point['sample_id'] == 'V-103'
+    )
+    assert isotope_v103['point_conditions']['total_pressure_atm']['state']['value'] == '1.3e-2'
+    assert isotope_v103['point_conditions']['atmosphere']['state']['value'] == 'H2'
+    assert isotope_v103['P_H2_atm_as_published'] == '1.3e-2'
+    assert 'P_air_atm_as_published' not in isotope_v103
     by_sample = dict(zip(sample_ids, observations, strict=True))
     assert len(by_sample) == 32
     expected_isotopes = {
@@ -191,7 +203,10 @@ def test_yu_tables_migrate_and_keep_isotope_rows_bound_to_conditions() -> None:
         if pressure is not None and sample.startswith('V-')
     }
     expected_atmosphere.update({sample: 'CO–CO2 gas mixture' for sample in ('NV-61', 'NV-62', 'NV-63')})
-    expected_atmosphere.update({sample: 'H2' for sample in ('V20', 'V21', 'V22', 'V-94', 'V-95', 'V-96', 'V-97', 'V-98', 'V-99', 'V-100', 'V-101', 'V-102')})
+    expected_atmosphere.update({sample: 'H2' for sample in (
+        'V20', 'V21', 'V22', 'V-94', 'V-95', 'V-96', 'V-97', 'V-98',
+        'V-99', 'V-100', 'V-101', 'V-102', 'V-103',
+    )})
     expected_ratios = {
         'V-54': ('1', '1', '1450', '0'),
         'V-5': ('0.50', '0.29', '1450', '5'), 'V-6': ('0.35', '0.15', '1450', '10'),

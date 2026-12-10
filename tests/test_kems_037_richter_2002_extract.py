@@ -83,23 +83,36 @@ def test_richter_table1_residues_link_to_the_printed_starts_and_conditions() -> 
 
     all_points = [point for points in points_by_start.values() for point in points]
     assert len(all_points) == 18
-    gas_mixture_rows = {
-        "B-113-3", "B-113-4", "BCAI-ss1", "BCAI-ss2", "BCAI-s1",
-        "BCAI-s3", "BCAI-m1", "BCAI-m2",
-    }
+    gas_mixture_rows = {"B-113-3", "B-113-4"}
     assert {
         point["sample_id"]
         for point in all_points
         if point["point_conditions"]["atmosphere"]["state"]["value"] == "H2 + CO2"
     } == gas_mixture_rows
     for point in all_points:
+        pressure = point["point_conditions"]["total_pressure_bar"]
+        assert pressure["locator"]["table"] == "1"
+        assert pressure["locator"]["row"] == point["sample_id"]
+        assert pressure["locator"]["column"] == "pressure_bar"
         if point["sample_id"] in gas_mixture_rows:
+            assert pressure["state"]["value"] == "1"
             atmosphere_locator = point["point_conditions"]["atmosphere"]["locator"]
             assert atmosphere_locator["table"] == "1"
             assert atmosphere_locator["row"] == point["sample_id"]
             assert atmosphere_locator["column"] == "atmosphere"
             assert atmosphere_locator["line_range"] == "3"
             assert atmosphere_locator["source_sha256"] == "5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b"
+        if point["sample_id"].startswith("BCAI-"):
+            assert pressure["state"]["value"] == "1.87e-4"
+            assert pressure["locator"]["source_sha256"] == "186178b62216a145653b6f85d4f4c1dcab9135ee6d549fd86db1bd7f39525966"
+            assert pressure["locator"]["line_range"] == {
+                "BCAI-ss1": "17", "BCAI-ss2": "18", "BCAI-s1": "19",
+                "BCAI-s3": "20", "BCAI-m1": "21", "BCAI-m2": "22",
+            }[point["sample_id"]]
+            assert point["point_conditions"]["atmosphere"]["state"]["value"] == "H2"
+            atmosphere_locator = point["point_conditions"]["atmosphere"]["locator"]
+            assert atmosphere_locator["section"] == "5.3 Analytical Procedures"
+            assert atmosphere_locator["source_pdf_sha256"] == "c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae"
     assert sum(isinstance(point["Mg_loss_pct_as_published"], str) for point in all_points) == 15
     assert sum(
         isinstance(point["Mg_loss_pct_as_published"], dict)

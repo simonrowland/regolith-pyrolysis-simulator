@@ -10180,18 +10180,18 @@ species:
                 pdf_page_index: 3
                 published_page: 776
                 table: 2a and 2b
-                note: Table 2b, row V-103; printed δ41K and err.
+                note: Table 2b, row V-103; P-H2 is 1.3 × 10^-2 atm.
             atmosphere:
               state:
                 tag: value
-                value: air
+                value: H2
               locator:
                 source_path: corpus/raw/yu-2003-k-na-evaporation-chondrule-melts/yu-2003-k-na-evaporation-chondrule-melts.pdf
                 page: 4
                 pdf_page_index: 3
                 published_page: 776
                 table: 2a and 2b
-                note: Table 2b, row V-103; printed δ41K and err.
+                note: Table 2b, row V-103; P-H2 is 1.3 × 10^-2 atm.
             duration_min:
               state:
                 tag: value
@@ -10210,7 +10210,7 @@ species:
             published_page: 776
             table: 2a and 2b
             note: Table 2b, row V-103; printed δ41K and err.
-          P_air_atm_as_published: '1.3e-2'
+          P_H2_atm_as_published: '1.3e-2'
           duration_min_as_published: '5'
       note: Table 2 column “err” is retained as sigma in per mil; the paper does not state the uncertainty convention
         for this column. Table 2a V-54 is the printed zero-time reference (δ41K=0, err=0.9). The paper states charges
@@ -14636,7 +14636,7 @@ species:
             atmosphere:
               state:
                 tag: value
-                value: air
+                value: H2
               locator:
                 page: 4
                 published_page: 776
@@ -14664,7 +14664,6 @@ species:
                 source_pdf_sha256: 8bded4d751935f90adcc645766217ec15e77a7f9d58e8ad4c5c88f6aece0c38c
                 line_range: '42'
           K_over_K0_as_published: '0.185'
-          P_air_atm_as_published: '1.3e-2'
           time_min_as_published: '5'
           starting_composition_observation_id: yu_2003_composition_2_initial_charge
           mass_loss_pct:
@@ -19629,7 +19628,7 @@ species:
             atmosphere:
               state:
                 tag: value
-                value: air
+                value: H2
               locator:
                 page: 4
                 published_page: 776
@@ -19657,7 +19656,6 @@ species:
                 source_pdf_sha256: 8bded4d751935f90adcc645766217ec15e77a7f9d58e8ad4c5c88f6aece0c38c
                 line_range: '42'
           Na_over_Na0_as_published: '0.056'
-          P_air_atm_as_published: '1.3e-2'
           time_min_as_published: '5'
           starting_composition_observation_id: yu_2003_composition_2_initial_charge
           mass_loss_pct:
