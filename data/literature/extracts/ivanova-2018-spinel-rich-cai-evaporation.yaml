@@ -193,6 +193,19 @@ species:
               CaO_Al2O3_ratio_as_printed: 0.33
               Mg_lost_percent: 0.0
               Si_lost_percent: 0.0
+              point_conditions:
+                starting_composition: &ivanova_starting_composition
+                  state:
+                    tag: value
+                    value: {MgO: '16.02', Al2O3: '37.72', SiO2: '33.71', CaO: '12.56'}
+                  locator:
+                    page: 1
+                    published_page: 1
+                    pdf_page_index: 0
+                    table: '1'
+                    row: 5aN-3
+                    source_sha256: 8a0f1ed3c4073a5d4e28813a4abf40136be29cba7a8dc6c7fe5e7d2ad763ca4f
+                    note: "Table 1 identifies the measured 5aN-3 (0 min) row as the starting composition; values are wt% as printed."
             - sample: 5aN-6
               t_min: 5
               MgO_wt_pct: 15.77
@@ -202,6 +215,8 @@ species:
               CaO_Al2O3_ratio_as_printed: 0.33
               Mg_lost_percent: 13.8
               Si_lost_percent: 29.4
+              point_conditions:
+                starting_composition: *ivanova_starting_composition
             - sample: 5aN-8
               t_min: 10
               MgO_wt_pct: 14.46
@@ -211,6 +226,8 @@ species:
               CaO_Al2O3_ratio_as_printed: 0.34
               Mg_lost_percent: 26.1
               Si_lost_percent: 41.9
+              point_conditions:
+                starting_composition: *ivanova_starting_composition
             - sample: 5aN-5
               t_min: 15
               MgO_wt_pct: 12.69
@@ -220,6 +237,8 @@ species:
               CaO_Al2O3_ratio_as_printed: 0.33
               Mg_lost_percent: 41.0
               Si_lost_percent: 56.0
+              point_conditions:
+                starting_composition: *ivanova_starting_composition
             - sample: 5aN-2
               t_min: 15
               MgO_wt_pct: 11.43
@@ -229,6 +248,8 @@ species:
               CaO_Al2O3_ratio_as_printed: 0.29
               Mg_lost_percent: 53.3
               Si_lost_percent: 72.9
+              point_conditions:
+                starting_composition: *ivanova_starting_composition
             - sample: 5aN-4
               t_min: 25
               MgO_wt_pct: 6.49
@@ -238,6 +259,8 @@ species:
               CaO_Al2O3_ratio_as_printed: 0.33
               Mg_lost_percent: 76.0
               Si_lost_percent: 84.0
+              point_conditions:
+                starting_composition: *ivanova_starting_composition
             - sample: 5aN-1
               t_min: 30
               MgO_wt_pct: 0.01
@@ -247,6 +270,8 @@ species:
               CaO_Al2O3_ratio_as_printed: 0.30
               Mg_lost_percent: 100.0
               Si_lost_percent: 99.9
+              point_conditions:
+                starting_composition: *ivanova_starting_composition
             - sample: 5aN-7
               t_min: 45
               MgO_wt_pct: 0.00
@@ -256,6 +281,8 @@ species:
               CaO_Al2O3_ratio_as_printed: 0.30
               Mg_lost_percent: 100.0
               Si_lost_percent: 99.9
+              point_conditions:
+                starting_composition: *ivanova_starting_composition
     context:
       - observation_id: ivanova_2018_table1_full_transcription
         type: table
