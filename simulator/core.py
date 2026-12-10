@@ -15522,12 +15522,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self, "_last_evaporation_flux_diagnostic", None
         )
         if not isinstance(flux_diagnostic, dict):
-            return
+            flux_diagnostic = {}
+            self._last_evaporation_flux_diagnostic = flux_diagnostic
         flagged = flux_diagnostic.setdefault(
             "coupled_stoichiometric_leg_floor", {}
         )
         if not isinstance(flagged, dict):
-            return
+            flagged = {}
+            flux_diagnostic["coupled_stoichiometric_leg_floor"] = flagged
         for species, record in withheld.items():
             flagged[str(species)] = {
                 "rate_kg_hr": float(record["rate_kg_hr"]),

@@ -1470,6 +1470,34 @@ def test_default_off_c0_cover_does_not_apply_pipe_cap():
     )
 
 
+def test_c0_pipe_cap_withheld_creates_missing_diagnostic():
+    host = SimpleNamespace(_last_evaporation_flux_diagnostic=None)
+    rate_kg_hr = 2.0e-12
+    withheld = {
+        "SiO": {
+            "rate_kg_hr": rate_kg_hr,
+            "subfloor_legs_kg": {"oxygen_coproduct": 5.0e-13},
+        },
+    }
+
+    PyrolysisSimulator._flag_c0_pipe_cap_withheld(host, withheld)
+
+    # Premise: the cap already removed the species from its released flux,
+    # leaving only this positive scaled kg/h in `withheld`. Algebra: the
+    # diagnostic must retain that same rate and subfloor leg; no mass is
+    # transferred to another species. Units are kg/h and kg per one-hour
+    # transition. Limit: a missing diagnostic must be created, not used to
+    # suppress this last record of the omitted release.
+    flag = host._last_evaporation_flux_diagnostic[
+        "coupled_stoichiometric_leg_floor"
+    ]["SiO"]
+    assert flag["rate_kg_hr"] == pytest.approx(rate_kg_hr)
+    assert flag["rate_kg_hr"] > 0.0
+    assert flag["subfloor_legs_kg"]["oxygen_coproduct"] == pytest.approx(
+        5.0e-13
+    )
+
+
 def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     """Ca/Ti ceiling flux stays live on a hot campaign the C0 cap does not scale."""
     sim = _real_capacity_sim()

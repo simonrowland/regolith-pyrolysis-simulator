@@ -7184,11 +7184,15 @@ class EvaporationMixin:
             supply_out=supply_out,
             inventory_notices_out=inventory_notices,
         )
-        oxygen_notices = [
+        inventory_limiter_notices = [
             row for row in inventory_notices
             if row.get('limiter') == 'oxygen'
+            or (
+                row.get('limiter') == 'parent_oxide'
+                and bool(row.get('withheld_rates_kg_hr'))
+            )
         ]
-        if oxygen_notices:
+        if inventory_limiter_notices:
             diagnostic = getattr(
                 self, '_last_evaporation_flux_diagnostic', None
             )
@@ -7196,33 +7200,51 @@ class EvaporationMixin:
                 diagnostic = {}
                 self._last_evaporation_flux_diagnostic = diagnostic
             diagnostic['analytic_evaporation_depletion_notices'] = [
-                dict(row) for row in oxygen_notices
+                dict(row) for row in inventory_limiter_notices
             ]
-            oxygen_flag = diagnostic.setdefault(
-                'oxygen_limited_vapor', {}
-            )
-            if not isinstance(oxygen_flag, dict):
-                oxygen_flag = {}
-                diagnostic['oxygen_limited_vapor'] = oxygen_flag
-            for notice in oxygen_notices:
+            for notice in inventory_limiter_notices:
+                limiter = str(notice.get('limiter'))
+                bucket_name = (
+                    'oxygen_limited_vapor'
+                    if limiter == 'oxygen'
+                    else 'parent_oxide_limited_vapor'
+                )
+                limited_flag = diagnostic.setdefault(bucket_name, {})
+                if not isinstance(limited_flag, dict):
+                    limited_flag = {}
+                    diagnostic[bucket_name] = limited_flag
                 demands = dict(
                     notice.get('oxygen_demand_kg_hr_by_species') or {}
                 )
                 for species, rate_kg_hr in dict(
                     notice.get('withheld_rates_kg_hr') or {}
                 ).items():
-                    oxygen_flag[str(species)] = {
+                    row = {
                         'rate_kg_hr': float(rate_kg_hr),
-                        'oxygen_demand_kg_hr': float(
-                            demands.get(species, 0.0) or 0.0
-                        ),
-                        'available_oxygen_kg': float(
-                            notice.get('available_kg', 0.0) or 0.0
-                        ),
                         'interval_hr': float(
                             notice.get('interval_hr', dt_hr) or dt_hr
                         ),
                     }
+                    if limiter == 'oxygen':
+                        row.update({
+                            'oxygen_demand_kg_hr': float(
+                                demands.get(species, 0.0) or 0.0
+                            ),
+                            'available_oxygen_kg': float(
+                                notice.get('available_kg', 0.0) or 0.0
+                            ),
+                        })
+                    else:
+                        row.update({
+                            'parent_oxide': str(notice.get('parent_oxide', '')),
+                            'available_parent_kg': float(
+                                notice.get('available_kg', 0.0) or 0.0
+                            ),
+                            'requested_parent_kg': float(
+                                notice.get('requested_kg', 0.0) or 0.0
+                            ),
+                        })
+                    limited_flag[str(species)] = row
         self._overlay_depleted_wall_supply(
             supply_out,
             phase_scale=phase_scalar,
@@ -7350,11 +7372,15 @@ class EvaporationMixin:
             if available_parent_kg <= 0.0 or total_parent_draw_kg_hr <= 0.0:
                 requested_parent_kg = total_parent_draw_kg_hr * dt_hr
                 if (
-                    inventory_notices_out is not None
-                    and requested_parent_kg > 0.0
+                    requested_parent_kg > 0.0
                     and requested_parent_kg >= available_parent_kg
                 ):
-                    inventory_notices_out.append({
+                    withheld_rates_kg_hr = {
+                        str(entry['species']): float(entry['raw_rate_kg_hr'])
+                        for entry in entries
+                        if float(entry['raw_rate_kg_hr']) > 0.0
+                    }
+                    notice = {
                         'limiter': 'parent_oxide',
                         'parent_oxide': parent_oxide,
                         'species': list(sorted(
@@ -7364,7 +7390,37 @@ class EvaporationMixin:
                         'available_kg': available_parent_kg,
                         'committed_kg': 0.0,
                         'interval_hr': dt_hr,
-                    })
+                        'withheld_rates_kg_hr': withheld_rates_kg_hr,
+                    }
+                    if inventory_notices_out is not None:
+                        inventory_notices_out.append(notice)
+                    else:
+                        flux_diagnostic = getattr(
+                            self, '_last_evaporation_flux_diagnostic', None
+                        )
+                        if not isinstance(flux_diagnostic, dict):
+                            flux_diagnostic = {}
+                            self._last_evaporation_flux_diagnostic = (
+                                flux_diagnostic
+                            )
+                        flagged = flux_diagnostic.setdefault(
+                            'parent_oxide_limited_vapor', {}
+                        )
+                        if not isinstance(flagged, dict):
+                            flagged = {}
+                            flux_diagnostic[
+                                'parent_oxide_limited_vapor'
+                            ] = flagged
+                        for species, rate_kg_hr in (
+                            withheld_rates_kg_hr.items()
+                        ):
+                            flagged[species] = {
+                                'rate_kg_hr': rate_kg_hr,
+                                'parent_oxide': parent_oxide,
+                                'available_parent_kg': available_parent_kg,
+                                'requested_parent_kg': requested_parent_kg,
+                                'interval_hr': float(dt_hr),
+                            }
                 for entry in entries:
                     _note(entry['species'], 0.0)
                 continue
@@ -7509,21 +7565,8 @@ class EvaporationMixin:
         depletion_fraction = max(0.0, min(max_fraction, depletion_fraction))
         allowed_o2_draw_kg = float(available_o2_kg) * depletion_fraction
         requested_o2_kg = total_o2_draw_kg_hr * dt_hr
-        if (
-            inventory_notices_out is not None
-            and requested_o2_kg >= available_o2_kg
-        ):
-            inventory_notices_out.append({
-                'limiter': 'oxygen',
-                'species': list(sorted(
-                    species for species, _draw in o2_draws
-                )),
-                'requested_kg': requested_o2_kg,
-                'available_kg': float(available_o2_kg),
-                'committed_kg': allowed_o2_draw_kg,
-                'interval_hr': dt_hr,
-            })
         by_species_draw = dict(o2_draws)
+        withheld_rates_kg_hr: dict[str, float] = {}
         for species, required_o2_kg_hr in o2_draws:
             if required_o2_kg_hr <= 1e-12:
                 continue
@@ -7536,12 +7579,57 @@ class EvaporationMixin:
             allowed_rate = current_rate * (
                 allowed_draw_kg / by_species_draw[species])
             if allowed_rate <= 1e-12:
+                if current_rate > 0.0:
+                    # Keep the predicted pre-O2-scale product rate: the
+                    # allowed rate is at or below the debit floor and
+                    # therefore has no committed transition. Units kg/h.
+                    withheld_rates_kg_hr[species] = current_rate
                 effective_rates.pop(species, None)
                 _note(species, allowed_rate if allowed_rate > 0.0 else 0.0)
             else:
                 applied = min(current_rate, allowed_rate)
                 effective_rates[species] = applied
                 _note(species, applied)
+        if requested_o2_kg >= available_o2_kg or withheld_rates_kg_hr:
+            notice = {
+                'limiter': 'oxygen',
+                'species': list(sorted(
+                    species for species, _draw in o2_draws
+                )),
+                'requested_kg': requested_o2_kg,
+                'available_kg': float(available_o2_kg),
+                'committed_kg': allowed_o2_draw_kg,
+                'interval_hr': dt_hr,
+                'withheld_rates_kg_hr': withheld_rates_kg_hr,
+                'oxygen_demand_kg_hr_by_species': {
+                    species: float(draw)
+                    for species, draw in o2_draws
+                },
+            }
+            if inventory_notices_out is not None:
+                inventory_notices_out.append(notice)
+            elif withheld_rates_kg_hr:
+                flux_diagnostic = getattr(
+                    self, '_last_evaporation_flux_diagnostic', None
+                )
+                if not isinstance(flux_diagnostic, dict):
+                    flux_diagnostic = {}
+                    self._last_evaporation_flux_diagnostic = flux_diagnostic
+                flagged = flux_diagnostic.setdefault(
+                    'oxygen_limited_vapor', {}
+                )
+                if not isinstance(flagged, dict):
+                    flagged = {}
+                    flux_diagnostic['oxygen_limited_vapor'] = flagged
+                for species, rate_kg_hr in withheld_rates_kg_hr.items():
+                    flagged[species] = {
+                        'rate_kg_hr': rate_kg_hr,
+                        'oxygen_demand_kg_hr': float(
+                            notice['oxygen_demand_kg_hr_by_species'][species]
+                        ),
+                        'available_oxygen_kg': float(available_o2_kg),
+                        'interval_hr': float(dt_hr),
+                    }
         return effective_rates
 
     def _route_to_condensation(
@@ -8456,6 +8544,30 @@ class EvaporationMixin:
         available_kg = self.atom_ledger.kg_by_account(
             'process.cleaned_melt').get(parent_oxide, 0.0)
         if available_kg <= 1e-12:
+            # Premise: this product rate requires parent_oxide_per_product
+            # times as much melt oxide. Algebra: oxide_removed is already
+            # above the ledger floor, but available stock is at or below it;
+            # retain the predicted kg/h in the parent-withhold flag. Units:
+            # parent kg and product kg/h for the one-hour tick. Limit: no
+            # transition or mass is committed when parent stock is subfloor.
+            flux_diagnostic = getattr(
+                self, "_last_evaporation_flux_diagnostic", None
+            )
+            if not isinstance(flux_diagnostic, dict):
+                flux_diagnostic = {}
+                self._last_evaporation_flux_diagnostic = flux_diagnostic
+            flagged = flux_diagnostic.setdefault(
+                "parent_oxide_limited_vapor", {}
+            )
+            if not isinstance(flagged, dict):
+                flagged = {}
+                flux_diagnostic["parent_oxide_limited_vapor"] = flagged
+            flagged[str(species)] = {
+                "rate_kg_hr": float(rate_kg_hr),
+                "parent_oxide": str(parent_oxide),
+                "available_parent_kg": float(available_kg),
+                "requested_parent_kg": float(oxide_removed),
+            }
             return (0.0, None) if return_transition else 0.0
 
         # Mirror the legacy validation: the AccountingError surface is
