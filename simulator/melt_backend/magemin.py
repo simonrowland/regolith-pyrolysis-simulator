@@ -1704,6 +1704,23 @@ class MAGEMinDomainIdentity:
             and self.refusal_reason == other.refusal_reason
         )
 
+    def permits_clear_row_pin_advance_from(self, previous: object) -> bool:
+        """Allow a validation row to keep its first clear liquidus this hour.
+
+        A sampled validation row may cross clear domain verdicts during its
+        redox substeps. Reusing the first clear liquidus avoids resolving
+        authority again for each substep; ordinary reads still require an
+        exact identity match.
+        """
+
+        return (
+            isinstance(previous, MAGEMinDomainIdentity)
+            and self.reusable
+            and previous.reusable
+            and self.projection_threshold_verdict == 'clear'
+            and previous.projection_threshold_verdict == 'clear'
+        )
+
 
 def magemin_domain_identity_from_evaluated_bulk(
     evaluated_bulk: Mapping[str, Any] | None,

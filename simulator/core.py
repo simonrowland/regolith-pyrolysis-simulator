@@ -5414,8 +5414,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._melt_redox_gate_authority_tick_hour = None
             self._melt_redox_gate_authority_tick_verdict_identity = None
             return False, None, False
-        # The validation-map runner pins one authority across its sampled row.
-        # Standalone same-hour reads still require an exact domain verdict.
+        # The validation-map runner marks its sampled row explicitly, allowing
+        # the identity owner to retain the first clear liquidus across that
+        # row's redox substeps. Standalone reads still require an exact verdict.
         row_pin_active = (
             getattr(
                 self,
@@ -5433,11 +5434,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         row_pin_can_advance_verdict = (
             row_pin_active
             and current_verdict is not None
-            and pinned_verdict is not None
-            and current_verdict.reusable
-            and pinned_verdict.reusable
-            and current_verdict.projection_threshold_verdict == 'clear'
-            and pinned_verdict.projection_threshold_verdict == 'clear'
+            and current_verdict.permits_clear_row_pin_advance_from(
+                pinned_verdict
+            )
         )
 
         if isinstance(pinned_authority, _MeltRedoxLiquidusFloorFallback):

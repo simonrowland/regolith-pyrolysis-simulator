@@ -3116,7 +3116,8 @@ def build_per_hour_summary(
                         copied = [dict(item) for item in items]
                         if key == "extrapolation_notice":
                             published[key] = copied[0]
-                            published["extrapolation_notices"] = copied
+                            if len(copied) > 1:
+                                published["extrapolation_notices"] = copied
                         else:
                             published[key] = copied
                     pressure_notices[str(species)] = published
@@ -3126,10 +3127,7 @@ def build_per_hour_summary(
             species: {
                 key: items
                 for key, items in notices.items()
-                if key not in {
-                    "extrapolation_notice",
-                    "extrapolation_notices",
-                }
+                if key != "extrapolation_notice"
             }
             for species, notices in pressure_notices.items()
         }

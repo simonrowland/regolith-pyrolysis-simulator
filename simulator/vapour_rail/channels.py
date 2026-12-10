@@ -965,7 +965,6 @@ def o2_potential_from_pO2_bar(
     notice = _pO2_evaluation_notice(oxygen)
     if notice is not None:
         receipt["extrapolation_notice"] = notice
-        receipt["extrapolation_notices"] = [notice]
     return GasChannelPotential(
         channel_id=CHANNEL_O2,
         gas_formula="O2",
