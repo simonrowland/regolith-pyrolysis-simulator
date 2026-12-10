@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from copy import copy as shallow_copy
@@ -693,11 +694,9 @@ class AtomLedger:
             atom_tolerance_mol=self.atom_tolerance_mol,
             relative_tolerance=self.relative_tolerance,
         )
-        projected = self.project(transition)
         movement_scale = _copy_balances(self._movement_scale_kg)
         for lot in (*transition.debits, *transition.credits):
             self._record_lot_movement_scale(movement_scale, lot)
-        self._validate_account_policies(projected, movement_scale)
         (
             transition,
             projected_origin_atoms,
@@ -709,6 +708,27 @@ class AtomLedger:
             projected_overhead_species_na_origins,
             projected_overhead_species_na_unresolved,
         ) = self._project_origin_transition(transition)
+        # Project the same rebuilt lots whose origin shares were just assigned.
+        # Premise: each transition's physical and provenance books must use one
+        # material snapshot. Algebra: physical species moles and tagged atom
+        # moles then differ only by bounded commit rounding. Units are mol
+        # species / mol-atoms. Limit: the re-anchor below still refuses a
+        # single-commit discrepancy above 5e-14 relative.
+        projected = self.project(transition)
+        self._validate_account_policies(projected, movement_scale)
+        check_origin_invariant = (
+            os.environ.get("REGOLITH_ORIGIN_INVARIANT") == "1"
+        )
+        if check_origin_invariant:
+            # Check before generic reconciliation can scale a real basis gap
+            # into alignment; the accepted projection is the commit candidate.
+            _assert_origin_projection_invariant(
+                transition.name,
+                projected,
+                projected_origin_atoms,
+                projected_unresolved_atoms,
+                self.registry,
+            )
         _reconcile_origin_projection(
             projected_origin_atoms,
             projected_unresolved_atoms,
@@ -745,6 +765,17 @@ class AtomLedger:
             projected_overhead_species_na_unresolved,
             projected.get("process.overhead_gas", {}),
         )
+        if check_origin_invariant:
+            # Assert the fully reconciled projection immediately before it is
+            # committed; the earlier check preserves the original failure
+            # site, while this one verifies reconciliation's postcondition.
+            _assert_origin_projection_invariant(
+                transition.name,
+                projected,
+                projected_origin_atoms,
+                projected_unresolved_atoms,
+                self.registry,
+            )
         # Preserve the public commit identity only after every validation has
         # succeeded; failed applies must not mutate the caller's transition.
         object.__setattr__(
@@ -913,7 +944,7 @@ class AtomLedger:
             self._credit_overhead_species_o_origins(
                 lot,
                 lot.origin_atom_moles,
-                self._species_o_unresolved_from_lot(lot),
+                self._species_element_unresolved_from_lot(lot, "O"),
                 self._overhead_species_o_origin_moles,
                 self._overhead_species_o_unresolved_moles,
             )
@@ -923,6 +954,25 @@ class AtomLedger:
                 self._species_element_unresolved_from_lot(lot, "Na"),
                 self._overhead_species_na_origin_moles,
                 self._overhead_species_na_unresolved_moles,
+            )
+            # External overhead loads bypass apply(); close their O and Na
+            # species books at the same successful balance update so later
+            # transitions do not inherit load-rounding drift.
+            self._reconcile_overhead_species_element_origin_book(
+                "O",
+                self._origin_atom_moles,
+                self._unresolved_origin_atom_moles,
+                self._overhead_species_o_origin_moles,
+                self._overhead_species_o_unresolved_moles,
+                self._balances.get(account, {}),
+            )
+            self._reconcile_overhead_species_element_origin_book(
+                "Na",
+                self._origin_atom_moles,
+                self._unresolved_origin_atom_moles,
+                self._overhead_species_na_origin_moles,
+                self._overhead_species_na_unresolved_moles,
+                self._balances.get(account, {}),
             )
 
     def _species_element_moles(
@@ -939,27 +989,6 @@ class AtomLedger:
             float(species_mol) * float(formula.elements.get(element, 0.0)),
         )
 
-    def _species_o_unresolved_from_lot(
-        self,
-        lot: MaterialLot,
-    ) -> dict[str, float]:
-        # Premise: the lot's physical O may exceed its explicit origin tags.
-        # Algebra: O_unresolved = max(0, O_physical - sum(O_origin)); both
-        # terms are mol O-atoms. Values within the existing 5e-14 relative
-        # origin tolerance remain governed by the aggregate ledger gate.
-        physical_o = math.fsum(
-            self._species_element_moles(species, amount, "O")
-            for species, amount in lot.species_moles_for(self.registry).items()
-        )
-        attributed_o = math.fsum(
-            float(elements.get("O", 0.0))
-            for elements in lot.origin_atom_moles.values()
-        )
-        unresolved = max(0.0, physical_o - attributed_o)
-        if unresolved <= _origin_atom_tolerance(physical_o):
-            return {}
-        return {"O": unresolved}
-
     def _species_element_unresolved_from_lot(
         self,
         lot: MaterialLot,
@@ -974,7 +1003,13 @@ class AtomLedger:
             for elements in lot.origin_atom_moles.values()
         )
         unresolved = max(0.0, physical - attributed)
-        return {element: unresolved} if unresolved > 0.0 else {}
+        # Premise: sub-gate rounding dust is not a distinct unresolved source.
+        # Algebra: retain max(0, physical-attributed) only above 5e-14 of the
+        # physical element total; both values are mol-atoms. Limit: material
+        # missing attribution remains explicit for every element, including Na.
+        if unresolved <= _origin_atom_tolerance(physical):
+            return {}
+        return {element: unresolved}
 
     def _credit_overhead_species_o_origins(
         self,
@@ -1194,16 +1229,15 @@ class AtomLedger:
     ) -> None:
         """Keep per-species provenance aligned with canonical overhead stock.
 
-        Premise: the generic account reconciliation can correct the aggregate
-        element total after kg/mole round trips, while molecules have separate
-        provenance pools. Algebra rescales each species' existing origin
-        buckets by ``physical_atoms / tracked_atoms`` and then sums those pools
-        into the account element balance; this preserves each species' origin
-        mix and makes the account equal the species-book total. Units are mol
-        element-atoms. The only allowed correction is 5e-14 of that species pool
-        (5e-12 percent); larger drift refuses instead of minting origin. A
-        zero physical species must already have an empty book, as a full debit
-        drains every source bucket exactly.
+        Premise: every committed transition re-anchors the species book to the
+        canonical physical species total; per-commit arithmetic contributes at
+        most a few ulps. Algebra rescales the existing origin buckets by
+        ``physical_atoms / tracked_atoms`` and closes the remaining residue on
+        the largest bucket. Units are mol element-atoms. Re-anchoring each
+        commit prevents those few-ulp differences from accumulating; the
+        correction remains bounded by 5e-14 relative (5e-12 percent), and a
+        larger discrepancy in one commit still refuses. A zero physical
+        species must have an empty book after a full debit.
         """
         account = "process.overhead_gas"
         totals: dict[str, list[float]] = {
@@ -3282,6 +3316,44 @@ def _reconcile_origin_projection(
             )
 
 
+def _assert_origin_projection_invariant(
+    transition_name: str,
+    physical_species_mol: Mapping[str, Mapping[str, float]],
+    origins: Mapping[str, Mapping[str, Mapping[str, float]]],
+    unresolved: Mapping[str, Mapping[str, float]],
+    registry: Mapping[str, Any],
+) -> None:
+    """Refuse a raw transition projection whose origin book misses stock."""
+    accounts = sorted(
+        set(physical_species_mol) | set(origins) | set(unresolved)
+    )
+    for account in accounts:
+        physical = _signed_atom_moles_from_species_mol(
+            physical_species_mol.get(account, {}), registry
+        )
+        account_origins = origins.get(account, {})
+        account_unresolved = unresolved.get(account, {})
+        elements = sorted(
+            set(physical) | set(account_origins) | set(account_unresolved)
+        )
+        for element in elements:
+            physical_total = float(physical.get(element, 0.0))
+            tracked_total = math.fsum((
+                *(
+                    float(amount)
+                    for amount in account_origins.get(element, {}).values()
+                ),
+                float(account_unresolved.get(element, 0.0)),
+            ))
+            if not _origin_close_enough(physical_total, tracked_total):
+                raise OriginUnresolvedError(
+                    "origin invariant failed after transition "
+                    f"{transition_name!r}: account={account}, "
+                    f"element={element}, physical={physical_total:.17g}, "
+                    f"tracked={tracked_total:.17g} mol-atoms"
+                )
+
+
 def _copy_balances(balances: Mapping[str, Mapping[str, float]]) -> dict[str, dict[str, float]]:
     return {account: dict(species) for account, species in balances.items()}
 
@@ -3473,8 +3545,14 @@ def _origin_close_enough(left: float, right: float) -> bool:
 
 
 def _is_full_origin_withdrawal(requested: float, available: float) -> bool:
-    """Use one relative gate for full provenance-pool withdrawals."""
-    return _origin_close_enough(requested, available)
+    """Treat only exact or slight overdraws as full provenance withdrawals."""
+    # Premise: a small underdraw leaves real canonical inventory. Algebra:
+    # request < available therefore uses the pro-rata allocator even when
+    # |available-request| <= 5e-14*available; request >= available may absorb
+    # only a rounding-sized overdraw. Units are mol-atoms. Limit: overdraws
+    # beyond the existing relative gate still refuse, and positive remainders
+    # retain every pre-debit origin share.
+    return requested >= available and _origin_close_enough(requested, available)
 
 
 def _close_enough(left: float, right: float, absolute: float, relative: float) -> bool:

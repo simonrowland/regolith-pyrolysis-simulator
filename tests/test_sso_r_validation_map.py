@@ -932,13 +932,13 @@ def test_owner_pn2_anchor_reports_current_certification_state(
     assert owner["SiO_provider_pO2_bar"] == pytest.approx(
         owner_closure["predicted_pO2_bar"], rel=1.0e-9, abs=0.0
     )
-    # Premise: the owner diagnostic's carrier sweep is S, total pressure is P,
-    # and its SiO term publishes K, P_eq, and q; these fields are assembled
-    # in simulator/overhead.py:2999-3024, :4455-4462, and :4561-4567.
-    # Algebra: the well-mixed carrier balance p=q*P/S and Hertz-Knudsen law
-    # q=K*(P_eq-p) give q=K*P_eq*S/(S+K*P). Units: S is mol/s, K is
-    # mol/(s Pa), P and P_eq are Pa, and q is mol/s. Limits: finite positive
-    # sweep strictly throttles q below K*P_eq; zero sweep or zero K gives q=0.
+    # Premise: the nested carrier solve publishes its total outflow S and the
+    # SiO term's K, P_eq, C, and q; see simulator/overhead.py:3016-3024,
+    # :4385-4387, :4413-4470, and :4561-4567. Algebra: C=S/P and the
+    # finite-sweep Hertz-Knudsen identity is q=K*P_eq*C/(K+C). Units: S is
+    # mol/s, P and P_eq are Pa, K and C are mol/(s Pa), and q is mol/s.
+    # Limits: C→∞ gives q→K*P_eq; finite positive C throttles it, while C=0
+    # or K=0 gives q=0.
     owner_surface = _surface_capture(
         sso_r_owner_surface.OWNER_RECIPE_PO2_MBAR,
         source="grid",
@@ -965,33 +965,40 @@ def test_owner_pn2_anchor_reports_current_certification_state(
     # diagnostic failure, not a TypeError at a later arithmetic comparison.
     raw_terms = tuple(
         sio_term.get(key)
-        for key in ("K_mol_s_Pa", "P_eq_Pa", "q_mol_s")
+        for key in (
+            "K_mol_s_Pa",
+            "P_eq_Pa",
+            "C_mol_s_Pa",
+            "q_mol_s",
+        )
     )
     assert all(
         isinstance(value, (int, float)) and math.isfinite(float(value))
         for value in raw_terms
     )
-    conductance, equilibrium_pressure, q_mol_s = map(float, raw_terms)
-    carrier_flow = owner_diagnostic.get("carrier_molar_flow_mol_s")
-    carrier_partial = owner_diagnostic.get("carrier_partial_pressure_Pa")
-    partial_pressures = owner_diagnostic.get("partial_pressures_Pa")
-    assert isinstance(carrier_flow, (int, float))
-    assert isinstance(carrier_partial, (int, float))
-    assert isinstance(partial_pressures, Mapping)
-    carrier_flow = float(carrier_flow)
-    # Premise: carrier_balance publishes the carrier partial separately from
-    # all vapor partials (simulator/overhead.py:5104-5117). Algebra: total P is
-    # their sum; units are Pa. Limit: this reconstruction uses the same solved
-    # headspace composition used by the finite-carrier SiO term.
-    total_pressure = float(carrier_partial) + math.fsum(
-        float(pressure) for pressure in partial_pressures.values()
+    conductance, equilibrium_pressure, escape, q_mol_s = map(
+        float, raw_terms
     )
-    assert math.isfinite(carrier_flow) and carrier_flow > 0.0
+    denominator_mol_s = owner_diagnostic.get("denominator_mol_s")
+    total_pressure = owner_diagnostic.get("total_pressure_Pa")
+    assert isinstance(denominator_mol_s, (int, float))
+    assert isinstance(total_pressure, (int, float))
+    denominator_mol_s = float(denominator_mol_s)
+    total_pressure = float(total_pressure)
+    assert math.isfinite(denominator_mol_s) and denominator_mol_s > 0.0
     assert math.isfinite(total_pressure) and total_pressure > 0.0
-    assert conductance > 0.0 and equilibrium_pressure > 0.0
+    assert conductance > 0.0 and equilibrium_pressure > 0.0 and escape > 0.0
+    # Premise: the nested solver defines C as total outflow divided by total
+    # pressure at overhead.py:4187-4210. Algebra: C=S/P checks that the
+    # published denominator includes carrier, inlet O2, vapours, and
+    # stoichiometric O2; units reduce to mol/(s Pa). Limit: this verifies the
+    # reported solve operands without substituting carrier-only throughput.
+    assert escape == pytest.approx(
+        denominator_mol_s / total_pressure, rel=1.0e-12, abs=0.0
+    )
     expected_q_mol_s = (
-        conductance * equilibrium_pressure * carrier_flow
-        / (carrier_flow + conductance * total_pressure)
+        conductance * equilibrium_pressure * escape
+        / (conductance + escape)
     )
     assert q_mol_s == pytest.approx(expected_q_mol_s, rel=1.0e-9, abs=0.0)
     # The owner row selects a grid row in

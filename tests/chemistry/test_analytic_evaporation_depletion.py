@@ -396,6 +396,9 @@ def test_titanium_evaporation_caps_to_near_exhausted_live_parent(
     assert parent_debit_mol <= parent_origin_cap_mol
     assert parent_after_mol >= 0.0
     assert committed_rate < requested_rate
+    assert outcome["withheld_rate_kg_hr"] == pytest.approx(
+        requested_rate - committed_rate, rel=1.0e-12, abs=1.0e-18
+    )
     assert diagnostic["rate_kg_hr"] == pytest.approx(
         requested_rate - committed_rate, rel=1.0e-12, abs=1.0e-18
     )

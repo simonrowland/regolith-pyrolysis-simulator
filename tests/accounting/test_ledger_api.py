@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import json
+import math
 import threading
 from types import SimpleNamespace
 
 import pytest
 
-from simulator.accounting.exceptions import AccountingError
+from simulator.accounting.exceptions import AccountingError, OriginUnresolvedError
 from simulator.accounting.ledger import (
     AccountPolicy,
     AtomLedger,
@@ -123,6 +124,79 @@ def test_near_full_debit_retains_unmatched_species_residue():
     assert residue_mol > 0.0
     assert residue_mol == pytest.approx(stock_mol - debit_mol, abs=1.0e-15)
     assert debit_mol + residue_mol == pytest.approx(stock_mol, abs=1.0e-15)
+
+
+def test_cro3_species_origin_book_reanchors_each_commit_and_keeps_gate():
+    ledger = AtomLedger()
+    account = "process.overhead_gas"
+    species = "CrO3"
+    formula = resolve_species_formula(species, ledger.registry)
+    ledger.load_external_mol(
+        account,
+        {species: 1.0},
+        source="CrO3 species-book closure fixture",
+        material_origin="feedstock",
+    )
+
+    # Premise: repeated species transfers can each round by a few ulps.
+    # Algebra: every commit re-anchors the CrO3 O-origin sum to 3*n(CrO3),
+    # preventing those bounded per-commit residues from accumulating. Units
+    # are mol O-atoms. Limit: a single discrepancy above 5e-14 relative still
+    # refuses instead of being scaled into a plausible origin allocation.
+    step_mol = 1.0e-4
+    molar_mass = formula.molar_mass_kg_per_mol()
+    for index in range(100):
+        ledger.move(
+            f"cro3_origin_reanchor_{index}",
+            account,
+            "terminal.offgas",
+            {species: step_mol * molar_mass},
+        )
+        physical_o = (
+            3.0 * ledger.mol_by_account(account).get(species, 0.0)
+        )
+        tracked_o = math.fsum(
+            ledger._overhead_species_o_origin_moles[species].values()
+        ) + ledger._overhead_species_o_unresolved_moles.get(species, 0.0)
+        assert tracked_o == pytest.approx(
+            physical_o, rel=5.0e-14, abs=0.0
+        )
+
+    ledger._overhead_species_o_origin_moles[species]["feedstock"] *= (
+        1.0 + 8.0e-14
+    )
+    with pytest.raises(
+        OriginUnresolvedError,
+        match="overhead species provenance is out of sync",
+    ):
+        ledger.transfer("cro3_single_commit_drift", (), ())
+
+
+def test_opt_in_origin_invariant_names_transition_account_element_and_sums(
+    monkeypatch,
+):
+    ledger = AtomLedger()
+    account = "process.cleaned_melt"
+    ledger.load_external_mol(
+        account,
+        {"Ti": 1.0},
+        source="origin invariant fixture",
+        material_origin="feedstock",
+    )
+    ledger._origin_atom_moles[account]["Ti"]["feedstock"] -= 1.0e-10
+    monkeypatch.setenv("REGOLITH_ORIGIN_INVARIANT", "1")
+
+    # Premise: the opt-in check compares raw projected inventory before the
+    # generic reconciler can rescale origins. Algebra: 1 mol physical Ti versus
+    # (1-1e-10) mol tracked Ti differs by 1e-10 relative, above 5e-14. Units
+    # are mol Ti-atoms. Limit: default-off runs do not pay for this scan.
+    with pytest.raises(OriginUnresolvedError) as caught:
+        ledger.transfer("invariant_transition", (), ())
+    message = str(caught.value)
+    assert "invariant_transition" in message
+    assert "account=process.cleaned_melt" in message
+    assert "element=Ti" in message
+    assert "physical=1" in message and "tracked=" in message
 
 
 def test_account_discovery_is_registry_complete_and_requires_zero_plumbing(monkeypatch):

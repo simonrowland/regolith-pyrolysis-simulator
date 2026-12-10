@@ -462,8 +462,13 @@ def test_production_router_flags_drained_parent_rate(monkeypatch):
     # its Cr2O3 parent is drained. Algebra: requested parent is 0.1 kg/h times
     # the stoichiometric kg Cr2O3/kg CrO2; the router must withhold the vapor
     # and retain 0.1 kg/h in the typed parent bucket. Units are parent kg and
-    # product kg/h. Limit: the route returns before any transition is committed.
-    assert result == {}
+    # product kg/h. Limit: this branch commits no transition but returns a
+    # typed zero-commit/predicted-withhold pair to its caller.
+    assert result["committed_rate_kg_hr"] == 0.0
+    assert result["withheld_rate_kg_hr"] == pytest.approx(
+        0.1, rel=0.0, abs=1.0e-15
+    )
+    assert result["evaporation_transition"] is None
     flag = sim._last_evaporation_flux_diagnostic[
         "parent_oxide_limited_vapor"
     ]["CrO2"]

@@ -8139,7 +8139,14 @@ class EvaporationMixin:
                 float(available_kg),
                 float(rate_kg_hr) * float(stoich['oxide_per_product_kg']),
             )
-            return {}
+            # The returned route record is consumed by the caller as well as
+            # the diagnostic: keep the entire predicted kg/h visible even
+            # though this parent cannot fund a ledger transition.
+            return {
+                'committed_rate_kg_hr': 0.0,
+                'withheld_rate_kg_hr': float(rate_kg_hr),
+                'evaporation_transition': None,
+            }
         remaining_kg_hr = route_result.remaining_by_species.get(
             species, 0.0)
         if (
@@ -8152,6 +8159,7 @@ class EvaporationMixin:
             )
 
         predicted_rate_kg_hr = float(rate_kg_hr)
+        withheld_rate_kg_hr = 0.0
         oxide_per_product_kg = float(stoich['oxide_per_product_kg'])
         requested_parent_kg = predicted_rate_kg_hr * oxide_per_product_kg
         requested_parent_mol = (
@@ -8210,7 +8218,11 @@ class EvaporationMixin:
             )
         )
         if evaporation_transition is None:
-            return {}
+            return {
+                'committed_rate_kg_hr': 0.0,
+                'withheld_rate_kg_hr': float(predicted_rate_kg_hr),
+                'evaporation_transition': None,
+            }
 
         condensed_kg = max(
             0.0, rate_kg_hr - remaining_kg_hr,
@@ -8226,6 +8238,7 @@ class EvaporationMixin:
             'credited_condensed_kg': float(credited_condensed_kg),
             'remaining_kg': float(max(0.0, remaining_kg_hr)),
             'committed_rate_kg_hr': float(rate_kg_hr),
+            'withheld_rate_kg_hr': float(withheld_rate_kg_hr),
             'evaporation_transition': evaporation_transition,
         }
 

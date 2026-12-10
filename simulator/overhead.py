@@ -4441,6 +4441,10 @@ class OverheadGasModel:
             solution = {
                 'flows_mol_s': flows,
                 'partial_pressures_Pa': partials,
+                # Publish the root's total molar outflow so downstream
+                # diagnostics can independently recover C=S/P from the exact
+                # carrier + inlet + vapour + coproduct balance used here.
+                'denominator_mol_s': denominator,
                 'oxygen_flow_mol_s': oxygen_flow,
                 'oxygen_partial_Pa': partials.get(oxygen_species, 0.0),
                 'state': {
@@ -4564,6 +4568,10 @@ class OverheadGasModel:
             'total_pressure_Pa': float(total_pressure_Pa),
             'oxygen_partial_Pa': float(solution.get('oxygen_partial_Pa', 0.0) or 0.0),
         }
+        if solution.get('denominator_mol_s') is not None:
+            result['denominator_mol_s'] = float(
+                solution['denominator_mol_s']
+            )
         terms = solution.get('closed_form_terms')
         if isinstance(terms, Mapping):
             result['closed_form_terms'] = {

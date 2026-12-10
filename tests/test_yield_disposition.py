@@ -139,36 +139,52 @@ def test_campaign_snapshot_closure_retains_signed_species_roundoff(
         assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
 
 
-def test_full_stock_underdraw_clears_physical_and_origin_residue_together() -> None:
+def test_near_full_mixed_origin_withdrawal_retains_proportional_residue() -> None:
     ledger = AtomLedger()
-    account = "process.raw_feedstock"
-    starting_mol = 43.4976092113
+    account = "process.cleaned_melt"
+    starting_mol = 1.0
     ledger.load_external_mol(
         account,
-        {"Na": starting_mol},
-        source="round-trip full-stock fixture",
+        {"Na": 0.6},
+        source="feedstock sodium",
         material_origin="feedstock",
     )
+    ledger.load_external_mol(
+        account,
+        {"Na": 0.4},
+        source="reagent sodium",
+        material_origin="reagent",
+    )
     molar_mass = resolve_species_formula("Na", ledger.registry).molar_mass_kg_per_mol()
-    # Premise: the API receives a kg-native debit just below a canonical mol
-    # pool, but full-withdrawal provenance clears the origin bucket together.
-    # Algebra: the 1e-14 mol residual is below 5e-14*43.4976 mol; both balances
-    # therefore become zero, with residual fraction 2.3e-16. Units are mol Na.
-    # Limits: the relative comparison does not grant an absolute allowance,
-    # and overdrawn negative physical stock remains visible.
-    debit_mol = starting_mol - 1.0e-14
+    # Premise: a 1-2e-14 mol underdraw leaves real stock even though it is
+    # inside the 5e-14 relative provenance gate. Algebra: 1 - (1-2e-14) =
+    # 2e-14 mol, split 60:40 into feedstock and reagent by their loaded shares.
+    # Units are mol Na-atoms. Limit: only an exact/slight overdraw can use the
+    # full-pool rounding path; a positive physical remainder is never erased.
+    debit_mol = starting_mol - 2.0e-14
     ledger.move(
-        "rounded_full_stock_withdrawal",
+        "near_full_mixed_origin_withdrawal",
         account,
         "terminal.offgas",
         {"Na": debit_mol * molar_mass},
     )
-    assert ledger.mol_by_account(account).get("Na", 0.0) == 0.0
-    assert (
-        ledger.origin_atom_moles_by_account()
-        .get(account, {}).get("Na", {}).get("feedstock", 0.0)
-        == 0.0
+    physical_remainder = ledger.mol_by_account(account).get("Na", 0.0)
+    origins = ledger.origin_atom_moles_by_account().get(account, {}).get(
+        "Na", {}
     )
+    unresolved = ledger.unresolved_origin_atom_moles_by_account().get(
+        account, {}
+    ).get("Na", 0.0)
+    assert physical_remainder == pytest.approx(
+        starting_mol - debit_mol, rel=1.0e-2, abs=1.0e-28
+    )
+    assert origins["feedstock"] == pytest.approx(
+        0.6 * physical_remainder, rel=1.0e-2, abs=1.0e-28
+    )
+    assert origins["reagent"] == pytest.approx(
+        0.4 * physical_remainder, rel=1.0e-2, abs=1.0e-28
+    )
+    assert unresolved == 0.0
 
 
 def test_yield_disposition_counts_cartridge_residue_mass() -> None:

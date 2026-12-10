@@ -1085,10 +1085,18 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     # 1600 C to 1400 C. The old hard-vacuum step was 1.39e6% over transport
     # capacity; the new Ar-film diffusion-limited value is 2.47%.
     # Physics seq 1003 classifies TiO below the 1e-12 kg/hr threshold here.
-    # The measured authority roster therefore includes Ca, CaO_gas, and
-    # TiO2_gas only; units are kg/hr. Limit: do not treat a subfloor carrier
-    # as an admitted species.
+    # The publisher puts every positive rate at or below its 1e-12 kg/hr
+    # debit floor in the typed below-threshold bucket, not the admitted roster.
+    # Algebra: 0 < predicted TiO <= floor means its debit is 0 while the
+    # positive prediction remains published. Units are kg/hr. Limit: a
+    # missing/zero TiO row is not evidence of a subfloor rate, so prove it from
+    # this step's record.
     ceiling_flux_species = {"Ca", "CaO_gas", "TiO2_gas"}
+    below_threshold = sim._last_evaporation_flux_diagnostic[
+        "below_threshold_evaporation_flux"
+    ]["fluxes_kg_hr"]
+    tio_rate_kg_hr = float(below_threshold["TiO"])
+    assert 0.0 < tio_rate_kg_hr <= 1.0e-12
     from tests.studio_pin_support import capacity_pin_values
 
     pins = capacity_pin_values(snapshot)
