@@ -75,7 +75,7 @@ def test_florin_2025_isotope_series_and_isolated_migration() -> None:
     assert table1[6]["CuS_series_mean"] == 4890
     assert all("composition_wt_pct" not in pin["path"] for pin in payload["fidelity_samples"])
     for index, row in enumerate(elemental):
-        expected = cu_start if index < 25 else cus_start
+        expected = cu_start if index < 24 else cus_start
         source_composition = row["point_conditions"]["starting_composition"]
         assert source_composition["state"]["value"] == expected
         assert "derived-unit-conversion" in source_composition["locator"]["note"]
@@ -111,7 +111,7 @@ def test_florin_2025_isotope_series_and_isolated_migration() -> None:
     assert len(residue_points) == 50
     assert residue_points[0].value.point == 20653
     for index, migrated_row in enumerate(residue_points):
-        expected = cu_start if index < 25 else cus_start
+        expected = cu_start if index < 24 else cus_start
         starting = migrated_row.point_conditions["starting_composition"]
         assert starting.state.is_value
         assert starting.state.value == {
