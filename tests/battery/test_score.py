@@ -23501,8 +23501,22 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
         } == {
             RefusalReason.IDENTITY_INCOMPLETE,
         }
-        assert all(row.status is ResidualStatus.REFUSED for row in stolyarova_rows)
-        assert all(row.status is ResidualStatus.REFUSED for row in activity_rows)
+        refused_activity_rows = [
+            row for row in activity_rows if row.status is ResidualStatus.REFUSED
+        ]
+        scored_activity_rows = [
+            row for row in activity_rows if row.status is not ResidualStatus.REFUSED
+        ]
+        assert scored_activity_rows
+        assert all(
+            row.numeric is not None
+            and any(
+                notice.kind is NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
+                and notice.authority is Authority.EXTRAPOLATED
+                for notice in row.notices
+            )
+            for row in scored_activity_rows
+        )
         # t-1123a classifies the printed x(SiO2)=0.33/0.25 activity points as
         # two-phase bulk compositions. On a regenerated store their 12 rows
         # correctly refuse the single-liquid engine; the diagnostic headline
@@ -23532,7 +23546,7 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
                     RefusalReason.IDENTITY_INCOMPLETE,
                     RefusalReason.UNDERDETERMINED_APPARATUS,
                 }
-            for row in activity_rows
+            for row in refused_activity_rows
             if row.reference not in class_s_activity_refs
         )
         assert any(
@@ -24413,7 +24427,9 @@ def test_score_store_refuses_synthetic_unknown_reference_activity_point() -> Non
     )
     identity = replace(
         F.activity_identity(formula="CaO"),
-        reference_state=State.unknown("source reference state not printed"),
+        reference_state=State.unknown(
+            "source uses a vapor reference, not a pure oxide standard state"
+        ),
     )
     observation = F.observation(
         "unknown-activity-reference-fixture::activity",
@@ -24432,7 +24448,7 @@ def test_score_store_refuses_synthetic_unknown_reference_activity_point() -> Non
     context = _context(work, experiment, observation)
 
     def no_prediction(*args, **kwargs):
-        pytest.fail("unknown activity reference state must refuse before prediction")
+        pytest.fail("explicit vapor reference must refuse before prediction")
 
     residuals, _ = score_store(
         context,
@@ -24465,6 +24481,76 @@ def _migrated_extract_context(*extract_names: str) -> ScoreContext:
         benches=migrator.result.benches,
         root=root,
     )
+
+
+def test_score_store_scores_printed_and_defaulted_activity_sources() -> None:
+    context = _migrated_extract_context(
+        "oneill-2002-feo-activity-coefficients-cmas.yaml",
+        "kems-053-stolyarova-1991.yaml",
+    )
+    printed_source = "oneill-2002-feo-activity-coefficients-cmas"
+    defaulted_source = "kems-053-stolyarova-1991"
+    printed = next(
+        observation
+        for observation in context.observations.values()
+        if observation.source_id == printed_source
+        and "oneill_2002_table7_feo" in observation.observation_id
+        and "row=ad-eutectic" in observation.observation_id
+    )
+    defaulted = next(
+        observation
+        for observation in context.observations.values()
+        if observation.source_id == defaulted_source
+        and "stolyarova_1991_cao_activity_eq2_1933k" in observation.observation_id
+    )
+    assert printed.identity.reference_state.is_value
+    assert printed.identity.reference_state.value.endmember.phase.is_value
+    assert defaulted.identity.reference_state.is_unknown
+    from simulator.battery.consumer_inputs import reference_state_for_observation
+    from simulator.battery.waypoints import WaypointAuthority
+
+    defaulted_experiment = context.experiments[defaulted.experiment_id]
+    defaulted_decision = reference_state_for_observation(
+        defaulted_experiment, defaulted
+    )
+    assert defaulted_decision.authority is WaypointAuthority.EXTRAPOLATED, (
+        defaulted_decision,
+        defaulted_experiment.method,
+    )
+
+    # This experiment has no explicit bench in this scoring context. Its
+    # reference-state decision depends on method and temperature only.
+    context = replace(
+        context,
+        experiments={
+            **context.experiments,
+            defaulted_experiment.experiment_id: replace(
+                defaulted_experiment, bench_id=None
+            ),
+        },
+    )
+    residuals, _ = score_store(context, engines=(Engine.OPENIMCC,))
+    by_reference = {residual.reference: residual for residual in residuals}
+    printed_residual = by_reference[printed.observation_id]
+    defaulted_residual = by_reference[defaulted.observation_id]
+
+    assert printed_residual.numeric is not None
+    assert not any(
+        notice.kind is NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
+        for notice in printed_residual.notices
+    )
+    assert defaulted_residual.numeric is not None
+    assert any(
+        notice.kind is NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
+        and notice.authority is Authority.EXTRAPOLATED
+        and notice.reason.startswith("reference_state_default:")
+        for notice in defaulted_residual.notices
+    ), defaulted_residual.notices
+    assert any(
+        notice.kind is NoticeKind.DERIVATION_USES_COMPILATION
+        and notice.reason.startswith("reference_converted_via_fusion;")
+        for notice in defaulted_residual.notices
+    ), defaulted_residual.notices
 
 
 def test_score_store_refuses_unavailable_stolyarova_figure_only_rows() -> None:
@@ -24602,7 +24688,9 @@ def test_score_store_records_each_in_scope_observation_in_small_fixture() -> Non
     )
     activity_identity = replace(
         F.activity_identity(formula="CaO"),
-        reference_state=State.unknown("source reference state not printed"),
+        reference_state=State.unknown(
+            "source uses a vapor reference, not a pure oxide standard state"
+        ),
     )
     activity = F.observation(
         "score-drop-fixture::activity",

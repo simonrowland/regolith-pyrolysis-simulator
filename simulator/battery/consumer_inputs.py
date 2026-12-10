@@ -67,6 +67,37 @@ def _activity_quantity(observation) -> str | None:
     return None if quantity is None else quantity.value
 
 
+def _temperature_waypoints(experiment, bench, observation):
+    thermal = thermal_path(experiment, bench, observation)
+    temperature = thermal
+    if thermal.selected is not None and thermal.selected.value.kind is ValueKind.SERIES:
+        values = {value for _, value in thermal.selected.value.series}
+        if len(values) == 1:
+            from dataclasses import replace
+
+            selected = replace(
+                thermal.selected,
+                name="temperature_K",
+                value=Value.point_of(next(iter(values))),
+            )
+            temperature = WaypointResult("temperature_K", selected, (selected,))
+        else:
+            temperature = _result(
+                "temperature_K", [], ("observation.point_conditions.temperature_K",)
+            )
+    return thermal, temperature
+
+
+def reference_state_for_observation(
+    experiment, observation, bench=None, *, temperature=None
+) -> MeltActivityReferenceResolution:
+    if temperature is None:
+        _, temperature = _temperature_waypoints(experiment, bench, observation)
+    return resolve_melt_activity_reference_state(
+        observation, experiment.method, temperature
+    )
+
+
 def collect_consumer_inputs(experiment, bench, observation=None) -> ConsumerInputs:
     from simulator.battery.waypoints import _consumer_constraints
 
@@ -112,16 +143,7 @@ def collect_consumer_inputs(experiment, bench, observation=None) -> ConsumerInpu
         tail = sorted(tail, key=lambda route: _AUTHORITY_RANK[route.authority], reverse=True)
         return _result(name, head + tail, tuple(path for path, _ in ((prefix + "." + name, None), *candidates)))
 
-    thermal = thermal_path(experiment, bench, observation)
-    temperature = thermal
-    if thermal.selected is not None and thermal.selected.value.kind is ValueKind.SERIES:
-        values = {value for _, value in thermal.selected.value.series}
-        if len(values) == 1:
-            from dataclasses import replace
-            selected = replace(thermal.selected, name="temperature_K", value=Value.point_of(next(iter(values))))
-            temperature = WaypointResult("temperature_K", selected, (selected,))
-        else:
-            temperature = _result("temperature_K", [], ("observation.point_conditions.temperature_K",))
+    thermal, temperature = _temperature_waypoints(experiment, bench, observation)
     waypoints = {
         "normalized_composition": normalized_composition(experiment, bench, observation),
         "thermal_path": thermal_path(experiment, bench),
@@ -189,8 +211,11 @@ def collect_consumer_inputs(experiment, bench, observation=None) -> ConsumerInpu
         melt_activity=is_melt_activity_observation(observation),
         identity_composition=identity_composition_waypoint(observation),
         pure_substance_reference=observation is not None and is_pure_substance_engine_reference(observation),
-        reference_state=resolve_melt_activity_reference_state(
-            observation, experiment.method, waypoints["temperature_K"]
+        reference_state=reference_state_for_observation(
+            experiment,
+            observation,
+            bench,
+            temperature=waypoints["temperature_K"],
         ),
         activity_quantity=_activity_quantity(observation),
         measured_species=(

@@ -20978,6 +20978,47 @@ def _compile_residual_with_lineage(
         table_diagnostics=condensed_frame_diagnostics,
     )
     source_reference = reference
+    experiment = context.experiments.get(reference.experiment_id)
+    bench = (
+        None
+        if experiment is None
+        else _bench_for_score(experiment, context.benches)
+    )
+    identity = reference.identity
+    reference_quantity = (
+        quantity_token(identity) if isinstance(identity, Identity) else None
+    )
+    if (
+        experiment is not None
+        and isinstance(identity, Identity)
+        and reference_quantity in MELT_ACTIVITY_QUANTITIES
+    ):
+        from simulator.battery.consumer_inputs import reference_state_for_observation
+        from simulator.battery.waypoints import WaypointAuthority
+
+        reference_resolution = reference_state_for_observation(
+            experiment, reference, bench
+        )
+        if reference_resolution.state is not None:
+            identity = replace(
+                identity, reference_state=State.of(reference_resolution.state)
+            )
+            reference = replace(reference, identity=identity)
+            if reference_resolution.authority is WaypointAuthority.EXTRAPOLATED:
+                default_notice = Notice(
+                    kind=NoticeKind.STATED_DEFAULT_CONDENSED_PHASE,
+                    affected_quantities=(reference_quantity,),
+                    reason=(
+                        reference_resolution.notice
+                        or "reference_state_default: d-460 pure-oxide phase default"
+                    ),
+                    origin=reference.observation_id,
+                    authority=Authority.EXTRAPOLATED,
+                )
+                reference = replace(
+                    reference,
+                    notices=union_notices(reference.notices, (default_notice,)),
+                )
     sample_phase_detail = (
         melt_activity_sample_phase_refusal(reference.identity)
         if isinstance(reference.identity, Identity)
@@ -21008,7 +21049,6 @@ def _compile_residual_with_lineage(
     )
     origin = context.origins.get(reference.observation_id)
     review_status = context.extract_review.get(reference.source_id or "")
-    experiment = context.experiments.get(reference.experiment_id)
     implied_alpha_reference = _implied_alpha_activity_observation(reference)
     gate_reference = implied_alpha_reference or reference
     if experiment is not None:
@@ -21036,11 +21076,6 @@ def _compile_residual_with_lineage(
             primary_check="experiment",
         )
 
-    bench = (
-        None
-        if experiment is None
-        else _bench_for_score(experiment, context.benches)
-    )
     flagged_notices = _flagged_stratum_notices(reference, experiment, gates, bench)
     evidence_class_notices: tuple[Notice, ...] = ()
     evidence_class = source_reference.evidence.class_
