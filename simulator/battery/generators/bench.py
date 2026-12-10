@@ -190,14 +190,17 @@ _ENGINE_REPORTED_ACTIVITY["magemin"] = EngineReportedActivity(
 )
 
 
-def _melts_reports_oxide_endmember(formula: str) -> tuple[bool, str]:
-    """Pure-liquid-oxide activity exists only for a MELTS oxide endmember.
+def _melts_reports_oxide_endmember(
+    formula: str, *, quantity: str | None = None,
+) -> tuple[bool, str]:
+    """Whether a MELTS liquid can be asked for this activity formula.
 
-    An empty activity map has no same-named oxide key, so
-    ``melts_endmember_to_parent_oxide_activity`` returns its typed refusal
-    for every parent that is not itself an oxide endmember (Na2O, CaO, MgO,
-    FeO, K2O, and any other formula). Oxide endmembers only lack a number.
-    The endmember set stays in that function.
+    Oxide endmembers are reported directly. Na2O and MgO activities are
+    admitted when ``parent_oxide_endmember_bridge_admits`` says the JANAF
+    route closes; the empty activity map is not that test, because the
+    engine has not run. Every other compound parent, and every activity
+    coefficient, stays the typed refusal from
+    ``melts_endmember_to_parent_oxide_activity``.
     """
 
     from engines.alphamelts.domain import (
@@ -205,6 +208,7 @@ def _melts_reports_oxide_endmember(formula: str) -> tuple[bool, str]:
         MELTS_LIQUID_OXIDE_ENDMEMBERS,
         MELTS_OXIDE_BASIS,
         melts_endmember_to_parent_oxide_activity,
+        parent_oxide_endmember_bridge_admits,
     )
 
     # H2O is a liquid endmember label, but it is not admitted by the
@@ -212,6 +216,8 @@ def _melts_reports_oxide_endmember(formula: str) -> tuple[bool, str]:
     # adapter will reject before it can report that label.
     if formula in MELTS_LIQUID_OXIDE_ENDMEMBERS and formula not in MELTS_OXIDE_BASIS:
         return False, f"typed-refusal:melts_composition_basis:{formula}"
+    if parent_oxide_endmember_bridge_admits(formula, quantity):
+        return True, "raoultian_pure_liquid_endmember"
     _value, reason = melts_endmember_to_parent_oxide_activity({}, formula)
     if reason.startswith(MELTS_PARENT_OXIDE_NOT_ENDMEMBER):
         return False, reason
@@ -238,7 +244,9 @@ def _imcc_reports_parent_oxide(formula: str) -> tuple[bool, str]:
     )
 
 
-def _engine_reports_formula(engine: str, formula: str) -> tuple[bool, str]:
+def _engine_reports_formula(
+    engine: str, formula: str, *, quantity: str | None = None,
+) -> tuple[bool, str]:
     if engine == "magemin":
         from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
 
@@ -246,7 +254,7 @@ def _engine_reports_formula(engine: str, formula: str) -> tuple[bool, str]:
             return True, "raoultian_native_crystal_activity"
         return False, f"typed-refusal:magemin_no_native_activity:{formula}"
     if engine in ("alphamelts", "thermoengine"):
-        return _melts_reports_oxide_endmember(formula)
+        return _melts_reports_oxide_endmember(formula, quantity=quantity)
     if engine == "openimcc":
         return _imcc_reports_parent_oxide(formula)
     if engine == "internal-analytical":
@@ -259,7 +267,10 @@ def _engine_reports_formula(engine: str, formula: str) -> tuple[bool, str]:
 
 
 def _reference_matches(
-    state: StandardState, reported: EngineReportedActivity, engine: str,
+    state: StandardState,
+    reported: EngineReportedActivity,
+    engine: str,
+    quantity: str | None = None,
 ) -> tuple[bool, str]:
     """Convention, phase, basis token, and the endmember formula.
 
@@ -291,7 +302,9 @@ def _reference_matches(
             return False, reported.reported
         if polymorph.value != native[1]:
             return False, reported.reported
-    return _engine_reports_formula(engine, state.endmember.formula)
+    return _engine_reports_formula(
+        engine, state.endmember.formula, quantity=quantity,
+    )
 
 
 _DILUTE_REFERENCE_CONVENTIONS = frozenset({
@@ -810,7 +823,12 @@ def melt_activity_requests(
             matches = True
             engine_side = reported_activity.reported
         else:
-            matches, engine_side = _reference_matches(state, reported_activity, engine)
+            matches, engine_side = _reference_matches(
+                state,
+                reported_activity,
+                engine,
+                quantity=inputs.activity_quantity,
+            )
         if not matches:
             # Henrian, 1 wt%, a pure solid, a gas endmember, an unadmitted
             # single-cation basis, or an endmember formula this engine does

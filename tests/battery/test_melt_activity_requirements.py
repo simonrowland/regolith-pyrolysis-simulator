@@ -1802,10 +1802,10 @@ def _assert_melts_parent_oxide_refused(item, formula: str) -> None:
     assert formula in gap.missing[1]
 
 
-@pytest.mark.parametrize("formula", ["Na2O", "CaO", "MgO", "K2O"])
+@pytest.mark.parametrize("formula", ["CaO", "K2O"])
 @pytest.mark.parametrize("basis", ["oxide", "parent", "parent_oxide"])
 def test_parent_oxide_row_is_ready_only_for_imcc(formula, basis):
-    """Na2O, CaO, MgO, and K2O are IMCC parent activities, not MELTS oxide endmembers."""
+    """CaO and K2O are IMCC parent activities. Their MELTS carriers are not in JANAF."""
     experiment, bench, observation = _case(
         composition=_composition((formula, "0.4"), ("SiO2", "0.6")),
         formula=formula,
@@ -1822,6 +1822,46 @@ def test_parent_oxide_row_is_ready_only_for_imcc(formula, basis):
         _assert_melts_parent_oxide_refused(results[engine], formula)
 
 
+@pytest.mark.parametrize("formula", ["Na2O", "MgO"])
+@pytest.mark.parametrize("basis", ["oxide", "parent", "parent_oxide"])
+def test_janaf_closed_parent_oxide_is_ready_for_melts(formula, basis):
+    """Na2O and MgO activities are admitted. The bridge runs after the engine."""
+    experiment, bench, observation = _case(
+        composition=_composition((formula, "0.4"), ("SiO2", "0.6")),
+        formula=formula,
+        basis=basis,
+    )
+    results = _by_engine(_melt(experiment, bench, observation))
+    for engine in _IMCC_ACTIVITY:
+        item = results[engine]
+        assert item.readiness.status is ReadinessStatus.READY
+        assert item.payload is not None
+        assert item.payload["reference_state"] == "raoultian_pure_liquid_oxide_parent"
+    for engine in _MELTS_ACTIVITY:
+        item = results[engine]
+        assert item.readiness.status is ReadinessStatus.READY, item.readiness.gaps
+        assert item.payload is not None
+        assert item.payload["reference_state"] == "raoultian_pure_liquid_endmember"
+        assert item.payload["quantity"] == "activity"
+    analytical = results["internal-analytical"]
+    assert analytical.readiness.status is ReadinessStatus.READY
+    magemin = results["magemin"]
+    assert magemin.payload is None
+    assert magemin.readiness.status is ReadinessStatus.NOT_APPLICABLE
+
+
+def test_na2o_activity_coefficient_stays_a_melts_refusal():
+    """The endmember bridge converts activities, not coefficients."""
+    experiment, bench, observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        formula="Na2O",
+        quantity=Quantity.ACTIVITY_COEFFICIENT,
+    )
+    results = _by_engine(_melt(experiment, bench, observation))
+    for engine in _MELTS_ACTIVITY:
+        _assert_melts_parent_oxide_refused(results[engine], "Na2O")
+
+
 def test_formula_basis_names_ts1985_parent_oxide_for_imcc():
     experiment, bench, observation = _case(
         composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
@@ -1835,7 +1875,10 @@ def test_formula_basis_names_ts1985_parent_oxide_for_imcc():
         assert item.payload is not None
         assert item.payload["reference_state"] == "raoultian_pure_liquid_oxide_parent"
     for engine in _MELTS_ACTIVITY:
-        _assert_melts_parent_oxide_refused(results[engine], "Na2O")
+        item = results[engine]
+        assert item.readiness.status is ReadinessStatus.READY, item.readiness.gaps
+        assert item.payload is not None
+        assert item.payload["reference_state"] == "raoultian_pure_liquid_endmember"
 
 
 @pytest.mark.parametrize("basis", ["oxide", "parent", "parent_oxide"])

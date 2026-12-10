@@ -2692,6 +2692,16 @@ def _classify_flagged_notice_facts(
         for _kind, reason, _band in notices
     ):
         strata.append(FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION)
+    # The token owner is the bridge. Importing it here keeps this
+    # classifier from carrying a second copy of the reason prefix.
+    from engines.alphamelts.domain import PARENT_OXIDE_ENDMEMBER_BRIDGE
+
+    if any(
+        isinstance(reason, str)
+        and reason.startswith(f"{PARENT_OXIDE_ENDMEMBER_BRIDGE};")
+        for _kind, reason, _band in notices
+    ):
+        strata.append(PARENT_OXIDE_ENDMEMBER_BRIDGE)
     if any(
         isinstance(reason, str)
         and reason.startswith(f"{FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED}:")
@@ -18510,22 +18520,53 @@ def _predict_with_engine(
         Engine.ALPHAMELTS,
         Engine.THERMOENGINE,
     ):
-        # The converter refuses Na2O, CaO, MgO, FeO, and K2O, including a
-        # same-named key. It returns a(SiO2) from SiO2_Liq and a(H2O)
-        # from H2O or H2O_Liq. Element labels are not oxide activities.
+        # Identity endmembers stay in melts_endmember_to_parent_oxide_activity.
+        # Na2O and MgO go through the JANAF endmember bridge, which owns
+        # the stoichiometry. FeO, CaO, K2O, and Cr2O3 have no closed route
+        # and remain that function's typed refusal.
         from engines.alphamelts.domain import (
             _canonical_oxide_activity_map_with_notices,
             melts_endmember_to_parent_oxide_activity,
+            parent_oxide_janaf_endmember_bridge,
         )
 
         if engine is Engine.ALPHAMELTS:
             _, activity_repair_warnings = (
                 _canonical_oxide_activity_map_with_notices(reported)
             )
-        value, converter_reason = melts_endmember_to_parent_oxide_activity(
-            reported, compared,
+        bridge = parent_oxide_janaf_endmember_bridge(
+            compared,
+            quantity=quantity.value,
+            temperature_K=T,
+            endmember_activities=reported,
         )
-        magnitude = value
+        if bridge is None:
+            value, converter_reason = melts_endmember_to_parent_oxide_activity(
+                reported, compared,
+            )
+            magnitude = value
+        else:
+            magnitude = bridge.value
+            converter_reason = bridge.refusal
+            if bridge.notice:
+                notices = union_notices(
+                    notices,
+                    (
+                        Notice(
+                            kind=NoticeKind.DERIVATION_USES_COMPILATION,
+                            affected_quantities=(Quantity.ACTIVITY,),
+                            reason=bridge.notice,
+                            origin=observation.observation_id,
+                            authority=Authority.BRIDGE,
+                            band=(
+                                "JANAF liquid formation Gibbs; "
+                                "MELTS endmember activities"
+                            ),
+                        ),
+                    ),
+                )
+                if authority is not Authority.EXTRAPOLATED:
+                    authority = Authority.BRIDGE
     else:
         matched, activity_repair_warnings = _match_reported_species_with_notices(
             compared,

@@ -24,6 +24,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from typing import Dict, Iterable, List, Mapping, Sequence, Tuple
 
 from engines.domain_reason import OutOfDomainReason, reason_value
@@ -606,9 +607,12 @@ def melts_endmember_to_parent_oxide_activity(
     residual against experimental ``a(CaO)`` would fabricate a number
     the model does not produce.
 
-    Same obstruction for MgO (carriers Mg2SiO4, MgCr2O4) and the other
-    oxides that exist only inside compound endmembers (Na2O, K2O, FeO,
-    ...).
+    Same obstruction for every compound parent when this function is
+    called without a temperature. Na2O and MgO have a separate owner,
+    :func:`parent_oxide_janaf_endmember_bridge`, which is the only path
+    that returns a number for them. FeO, CaO, K2O, and Cr2O3 stay
+    refusals: the carrier or the oxide liquid is not in JANAF, so an
+    engine-to-JANAF offset would not cancel.
 
     Therefore: identity when the parent is a reported oxide endmember.
     A same-named key is not that identity for any other oxide. Na2O,
@@ -720,6 +724,276 @@ def _parent_oxide_not_endmember(
     )
 
 
+# Scored parent-oxide activities whose carrier, silica, and oxide liquids
+# are all JANAF tables. The token is the flagged-stratum reason prefix.
+PARENT_OXIDE_ENDMEMBER_BRIDGE = 'parent_oxide_endmember_bridge'
+
+
+@dataclass(frozen=True)
+class ParentOxideJanafBridge:
+    """Balanced reaction ``carrier = nu_oxide * parent + nu_silica * SiO2``.
+
+    Every liquid in the reaction has a JANAF table. Fe2SiO4, CaSiO3,
+    KAlSiO4, and MgCr2O4 do not, so FeO, CaO, K2O, and Cr2O3 are absent.
+    """
+
+    parent: str
+    carrier: str
+    nu_oxide: int
+    nu_silica: int
+    carrier_table: str
+    parent_table: str
+    silica_table: str
+    reaction: str
+
+
+PARENT_OXIDE_JANAF_BRIDGES: dict[str, ParentOxideJanafBridge] = {
+    'Na2O': ParentOxideJanafBridge(
+        parent='Na2O',
+        carrier='Na2SiO3',
+        nu_oxide=1,
+        nu_silica=1,
+        carrier_table='Na-017',
+        parent_table='Na-013',
+        silica_table='O-038',
+        reaction='Na2SiO3(l) = Na2O(l) + SiO2(l)',
+    ),
+    'MgO': ParentOxideJanafBridge(
+        parent='MgO',
+        carrier='Mg2SiO4',
+        nu_oxide=2,
+        nu_silica=1,
+        carrier_table='Mg-029',
+        parent_table='Mg-009',
+        silica_table='O-038',
+        reaction='Mg2SiO4(l) = 2 MgO(l) + SiO2(l)',
+    ),
+}
+
+
+@dataclass(frozen=True)
+class ParentOxideBridgeResult:
+    """One bridge decision. ``notice`` is empty unless ``value`` is set."""
+
+    value: float | None
+    refusal: str
+    notice: str
+
+
+def parent_oxide_endmember_bridge_admits(
+    formula: str, quantity: str | None,
+) -> bool:
+    """Activity rows whose parent has a closed JANAF endmember route.
+
+    Activity coefficients are not this conversion. An empty activity map
+    is not the test: the engine has not been called yet.
+    """
+
+    if quantity != 'activity':
+        return False
+    parent = canonical_melt_oxide_activity_name(formula)
+    if parent is None:
+        parent = _liquid_oxide_endmember_label(formula)
+    return parent in PARENT_OXIDE_JANAF_BRIDGES
+
+
+def _positive_endmember_activity(
+    activities: Mapping[str, float], name: str,
+) -> float | None:
+    for label, raw in activities.items():
+        key = str(label).strip().strip('"\'')
+        if key.endswith('_Liq'):
+            key = key[:-4]
+        if key != name:
+            continue
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            continue
+        if value > 0.0 and math.isfinite(value):
+            return value
+    return None
+
+
+def _bridge_reference_factor(
+    delta_kj: Decimal, nu_oxide: int, temperature_K: Decimal,
+) -> Decimal:
+    """exp(ΔG° / (nu_oxide RT)).
+
+    ΔG° is kJ/mol and JANAF R*T is J/mol, so the exponent multiplies by
+    1000. The result is dimensionless. At ΔG° = 0 the factor is 1.
+
+    JANAF is imported here, not at module import. ``domain`` is on the
+    path ``simulator`` uses to finish importing, so a top-level JANAF
+    import cycles before this module has defined its names.
+    """
+
+    from simulator.reference_data.janaf import _janaf_rt_j_per_mol_K
+
+    rt_j = _janaf_rt_j_per_mol_K(temperature_K)
+    exponent = (delta_kj * Decimal('1000')) / (Decimal(nu_oxide) * rt_j)
+    return exponent.exp()
+
+
+def parent_oxide_janaf_endmember_bridge(
+    parent_oxide: str,
+    *,
+    quantity: str,
+    temperature_K: float | Decimal | None,
+    endmember_activities: Mapping[str, float] | None,
+) -> ParentOxideBridgeResult | None:
+    """Parent-oxide activity from MELTS endmember activities and JANAF ΔfG.
+
+    Returns None when this parent has no closed route. The caller then
+    uses :func:`melts_endmember_to_parent_oxide_activity`, which is the
+    identity for SiO2, TiO2, Al2O3, Fe2O3, and H2O and a typed refusal
+    otherwise.
+
+    Derivation, for a route ``carrier = nu_oxide * parent + nu_silica * SiO2``.
+    MELTS reports ``a_i = exp((μ_i − μ°_i,engine) / RT)`` on the pure
+    endmember. Define the parent potential in that same frame by the
+    stoichiometry the endmembers already obey:
+    ``nu_oxide * μ_parent = μ_carrier − nu_silica * μ_SiO2``.
+    The activity against the pure liquid parent is
+    ``a_parent = exp((μ_parent − μ°_parent) / RT)``.
+    Each species that exists in both databases differs by a frame offset
+    δ = μ°_engine − ΔfG_JANAF. Substituting
+    ``μ_engine = μ_JANAF + δ`` makes δ_carrier − nu_silica*δ_SiO2 cancel
+    against the parent's own offset, because the reaction is balanced
+    and the parent's μ° is the JANAF value rather than an engine value
+    the model does not define. What remains uses only JANAF liquid ΔfG:
+
+        a_parent = (a_carrier / a_SiO2**nu_silica)**(1/nu_oxide)
+                   * exp(ΔG° / (nu_oxide RT))
+        ΔG° = ΔfG_carrier − nu_silica*ΔfG_SiO2 − nu_oxide*ΔfG_parent
+
+    Units: ΔfG is kJ/mol, R is JANAF 8.31441 J/(mol·K), T is kelvin,
+    and the exponent is dimensionless. The activities stay dimensionless.
+    Limiting case: when ``a_carrier / a_SiO2**nu_silica = exp(−ΔG°/RT)``,
+    a_parent is 1. A pure carrier liquid (a_carrier = 1) is not that
+    case, because a_SiO2 is not 1 in pure Na2SiO3 or pure Mg2SiO4.
+
+    The activities are the engine's and ΔG° is JANAF's, so the result is
+    a bridge, not a certified single-database chain. Solid references are
+    not converted here; ``fusion_comparison_reference`` already moved
+    those onto the liquid before this call. This function does not read
+    the constant gamma table.
+    """
+
+    parent = canonical_melt_oxide_activity_name(parent_oxide)
+    if parent is None:
+        parent = _liquid_oxide_endmember_label(parent_oxide) or str(parent_oxide).strip()
+    route = PARENT_OXIDE_JANAF_BRIDGES.get(parent)
+    if route is None:
+        return None
+    activities = endmember_activities or {}
+    if quantity != 'activity':
+        _value, reason = melts_endmember_to_parent_oxide_activity(activities, parent)
+        return ParentOxideBridgeResult(None, reason, '')
+    if temperature_K is None:
+        _value, reason = melts_endmember_to_parent_oxide_activity(activities, parent)
+        return ParentOxideBridgeResult(None, reason, '')
+    try:
+        temperature = Decimal(str(temperature_K))
+    except (InvalidOperation, TypeError, ValueError):
+        return ParentOxideBridgeResult(
+            None,
+            (
+                f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                f'JANAF bridge {route.reaction} needs a finite temperature; '
+                f'no a({parent}) was invented'
+            ),
+            '',
+        )
+    if not temperature.is_finite() or temperature <= 0:
+        return ParentOxideBridgeResult(
+            None,
+            (
+                f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                f'JANAF bridge {route.reaction} needs a finite temperature; '
+                f'no a({parent}) was invented'
+            ),
+            '',
+        )
+    carrier_activity = _positive_endmember_activity(activities, route.carrier)
+    silica_activity = _positive_endmember_activity(activities, 'SiO2')
+    if carrier_activity is None or silica_activity is None:
+        missing = route.carrier if carrier_activity is None else 'SiO2'
+        return ParentOxideBridgeResult(
+            None,
+            (
+                f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                f'JANAF bridge {route.reaction} needs a positive {missing} '
+                f'endmember activity and this solve reported none; '
+                f'no a({parent}) was invented'
+            ),
+            '',
+        )
+    # JANAF stays off the module-import path. ``domain`` is imported while
+    # ``simulator`` is still initialising, so a top-level import cycles.
+    from simulator.reference_data.janaf import (
+        JanafParseError,
+        _formation_gibbs_energy_kj_per_mol_at,
+    )
+
+    try:
+        g_carrier = _formation_gibbs_energy_kj_per_mol_at(
+            route.carrier_table, temperature,
+        )
+        g_parent = _formation_gibbs_energy_kj_per_mol_at(
+            route.parent_table, temperature,
+        )
+        g_silica = _formation_gibbs_energy_kj_per_mol_at(
+            route.silica_table, temperature,
+        )
+        delta_kj = (
+            g_carrier
+            - Decimal(route.nu_silica) * g_silica
+            - Decimal(route.nu_oxide) * g_parent
+        )
+        factor = _bridge_reference_factor(delta_kj, route.nu_oxide, temperature)
+        ratio = (
+            Decimal(str(carrier_activity))
+            / (Decimal(str(silica_activity)) ** route.nu_silica)
+        )
+        activity = (ratio ** (Decimal(1) / Decimal(route.nu_oxide))) * factor
+        value = float(activity)
+    except (JanafParseError, ValueError, InvalidOperation, OverflowError, ArithmeticError) as exc:
+        return ParentOxideBridgeResult(
+            None,
+            (
+                f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                f'JANAF liquid ΔfG for {route.reaction} is not usable at '
+                f'{temperature} K ({exc}); no extrapolation and '
+                f'no a({parent}) was invented'
+            ),
+            '',
+        )
+    if not math.isfinite(value) or value <= 0.0:
+        return ParentOxideBridgeResult(
+            None,
+            (
+                f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                f'JANAF bridge {route.reaction} produced a non-positive '
+                f'activity at {temperature} K; no a({parent}) was invented'
+            ),
+            '',
+        )
+    notice = (
+        f'{PARENT_OXIDE_ENDMEMBER_BRIDGE}; '
+        f'authority=bridge; '
+        f'route={route.reaction}; '
+        f'carrier={route.carrier}; '
+        f'nu_oxide={route.nu_oxide}; nu_SiO2={route.nu_silica}; '
+        f'standard_state=JANAF liquid formation Gibbs; '
+        f'tables={route.carrier_table}/{route.parent_table}/{route.silica_table}; '
+        f'T_K={temperature}; '
+        f'a_{route.carrier}={carrier_activity}; a_SiO2={silica_activity}; '
+        f'a_{parent}={value}'
+    )
+    return ParentOxideBridgeResult(value, '', notice)
+
+
 def _is_non_oxide_species_name(name: object) -> bool:
     """Detect non-oxide species names (metals, halides, sulfides).
 
@@ -764,7 +1038,13 @@ __all__: Iterable[str] = (
     'MELTS_LIQUID_OXIDE_ENDMEMBERS',
     'MELTS_OXIDE_BASIS',
     'MELTS_PARENT_OXIDE_NOT_ENDMEMBER',
+    'PARENT_OXIDE_ENDMEMBER_BRIDGE',
+    'PARENT_OXIDE_JANAF_BRIDGES',
+    'ParentOxideBridgeResult',
+    'ParentOxideJanafBridge',
     'canonical_melt_oxide_activity_name',
     'canonical_oxide_activity_map',
     'melts_endmember_to_parent_oxide_activity',
+    'parent_oxide_endmember_bridge_admits',
+    'parent_oxide_janaf_endmember_bridge',
 )
