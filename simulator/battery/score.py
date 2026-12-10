@@ -79,6 +79,7 @@ from simulator.battery.enums import (
     FORMATION_QUANTITIES,
     FUSION_QUANTITIES,
     KINETIC_YIELD_QUANTITIES,
+    PYROLYSIS_YIELD_QUANTITIES,
     MEASURED_EVIDENCE,
     MELT_ACTIVITY_QUANTITIES,
     MetricOperation,
@@ -353,6 +354,7 @@ from simulator.battery.validity import (
     _partial_pressure_observations_by_experiment,
     apparatus_geometry_interval_notice,
     comparison_method_cell_constant_cancels,
+    pyrolysis_yield_apparatus_notice_applies,
     run_validity_gates,
 )
 from simulator.oxygen_buffers import feo_iw_log10_fO2_bar
@@ -1544,13 +1546,7 @@ def rail_for_quantity(quantity: Quantity | None, *, species_formula: str = "") -
         return Rail.WALL_DEPOSITION
     if quantity in {Quantity.FE3_FE2_RATIO, Quantity.VALENCE_RATIO}:
         return Rail.REDOX
-    if quantity in {
-        Quantity.YIELD_FRACTION,
-        Quantity.O2_YIELD,
-        Quantity.MASS_LOSS_FRACTION,
-        Quantity.MASS_LOSS_FRACTION_VS_T,
-        Quantity.EVOLVED_GAS_YIELD,
-    }:
+    if quantity in PYROLYSIS_YIELD_QUANTITIES:
         return Rail.PYROLYSIS_YIELD
     if quantity in KINETIC_YIELD_QUANTITIES:
         if species_formula in _SIO_FORMULAS:
@@ -2280,7 +2276,9 @@ def _unverified_apparatus_notices(
         and mass_loss_interval_bounds(quantity, reference.value) is None
     ):
         return ()
-    if reference.admission.status is not AdmissionStatus.ADMITTED:
+    if not pyrolysis_yield_apparatus_notice_applies(
+        reference.admission.status, quantity
+    ):
         return ()
     formula = identity.species.formula if identity.species is not None else ""
     predict_and_flag = rail_for_quantity(quantity, species_formula=formula) is not None
