@@ -268,20 +268,21 @@ def test_deduplicated_diagnostic_references_have_no_dangling_or_orphan_entries(
         ),
         pytest.param(
             {
-                "observations": {},
+                "observations": {"record": {"sha256_ref": "node-x"}},
                 "deduplicated_diagnostics": {
-                    "cycle-a": {"sha256_ref": "cycle-b"},
-                    "cycle-b": {"sha256_ref": "cycle-a"},
+                    "node-x": {"sha256_ref": "node-y"},
+                    "node-y": {"sha256_ref": "node-x"},
                 },
             },
-            "cycle",
-            id="unreachable-cycle",
+            "reference cycle at",
+            id="reachable-cycle",
         ),
     ],
 )
 def test_diagnostic_blob_integrity_rejects_invalid_reference_graphs(
     payload: dict[str, Any], message: str
 ) -> None:
+    # This reachable graph must fail if cycle rejection is replaced with a return.
     with pytest.raises(AssertionError, match=message):
         _assert_diagnostic_blob_integrity(payload)
 
