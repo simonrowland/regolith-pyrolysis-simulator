@@ -4,7 +4,10 @@ from unittest.mock import patch
 
 import pytest
 
-from simulator.accounting.formulas import resolve_species_formula
+from simulator.accounting.formulas import (
+    ATOMIC_WEIGHTS_G_PER_MOL,
+    resolve_species_formula,
+)
 from simulator.core import FERRIC_DIVERGENCE_WARNING_THRESHOLD
 from simulator.evaporation import EvaporationFluxRefusal
 from simulator.session_cli import SessionScriptRunner
@@ -194,6 +197,41 @@ def _mass_closure_mol_tolerance(sim, species: str) -> float:
     return kg_slack / formula.molar_mass_kg_per_mol()
 
 
+def _assert_shuttle_matches_na_limited_ledger(
+    shuttle_produced_kg: float,
+    na_debit_mol: float,
+    fe2o3_consumed_mol: float,
+    m_fe_kg_per_mol: float,
+) -> None:
+    """Na-limited ferric-first identity for the staged Na shuttle.
+
+    2 Na + Fe2O3 -> Na2O + 2 FeO spends two Na and yields no Fe metal.
+    Leftover Na reduces FeO (2 Na + FeO -> Na2O + Fe), one Fe per two Na.
+    Fe mol = na_debit_mol/2 - fe2o3_consumed_mol. M_Fe is the atomic-weight
+    table's Fe in kg/mol, so mol * kg/mol = kg. rel 1e-9 fails if either
+    reaction leaks.
+    """
+    na_limited_fe_kg = (
+        na_debit_mol / 2.0 - fe2o3_consumed_mol
+    ) * m_fe_kg_per_mol
+    assert shuttle_produced_kg == pytest.approx(na_limited_fe_kg, rel=1e-9)
+
+
+def _assert_shuttle_metal_stays_visible(
+    shuttle_produced_kg: float,
+    na_debit_mol: float,
+    m_fe_kg_per_mol: float,
+) -> None:
+    """At least 95% of the Na-limited Fe maximum reaches metal.
+
+    The maximum is na_debit_mol/2 * M_Fe, the yield if every Na reduced
+    FeO and none was spent on Fe2O3. This ceiling run's ferric debit is
+    about 3.3% of that maximum. Plain > 0 so an empty ledger cannot pass.
+    """
+    assert shuttle_produced_kg > 0.0
+    assert shuttle_produced_kg >= 0.95 * (na_debit_mol / 2.0) * m_fe_kg_per_mol
+
+
 def _cumulative_transition_imbalance_kg(sim) -> float:
     registry = sim.atom_ledger.registry
     return sum(
@@ -248,7 +286,31 @@ def test_c2a_staged_k_shuttle_and_conservation_remain_visible(
         HOT_HOLD_C
     )
     assert shuttle_snapshots
-    assert shuttle_produced_kg > 10.0
+    # Na debit and Fe2O3 consumed are the posted c3_na_shuttle_reduction
+    # lots. M_Fe comes from the atomic-weight table (g/mol / 1000 = kg/mol).
+    na_debit_mol = 0.0
+    fe2o3_consumed_mol = 0.0
+    for transition in sim.atom_ledger.transitions:
+        if transition.name != "c3_na_shuttle_reduction":
+            continue
+        na_debit_mol += _transition_side_species_mol(
+            sim, transition.debits, "Na"
+        )
+        fe2o3_consumed_mol += _transition_side_species_mol(
+            sim, transition.debits, "Fe2O3"
+        )
+    m_fe_kg_per_mol = ATOMIC_WEIGHTS_G_PER_MOL["Fe"] / 1000.0
+    _assert_shuttle_matches_na_limited_ledger(
+        shuttle_produced_kg,
+        na_debit_mol,
+        fe2o3_consumed_mol,
+        m_fe_kg_per_mol,
+    )
+    _assert_shuttle_metal_stays_visible(
+        shuttle_produced_kg,
+        na_debit_mol,
+        m_fe_kg_per_mol,
+    )
     assert shuttle_fe > 10.0
     assert max(s.temperature_C for s in shuttle_snapshots) < 1200.0
     assert _max_mass_balance_pct(sim) < MASS_BALANCE_MAX_PCT
