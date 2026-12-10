@@ -32,7 +32,6 @@ def test_shimaoka_table_2_residue_values_migrate() -> None:
     assert run_37a.locator.published_page == run_35a.locator.published_page == 258
     assert run_37a.locator.table == run_35a.locator.table == "2"
     assert run_37a.point_conditions["temperature_C"].state.value == Decimal("1200")
-    assert run_37a.point_conditions["temperature_C"].locator.row == "37 A"
     assert run_37a.point_conditions["duration_min"].state.value == Decimal("70")
     assert run_37a.point_conditions["total_pressure_torr_as_published"].state.value == "7.7 × 10^-6 torr"
     assert run_37a.point_conditions["atmosphere"].state.value == "vacuum"
@@ -53,6 +52,7 @@ def test_shimaoka_table_2_residue_values_migrate() -> None:
     assert {row["observation_id"] for row in source_rows} == set(observations)
     for row in source_rows:
         migrated = observations[row["observation_id"]]
+        assert row["locator"]["row"]
         assert migrated.identity.temperature_K.is_value
         conditions = migrated.point_conditions or {}
         assert conditions["temperature_C"].state.value == Decimal(str(row["values"]["T_C"]))

@@ -83,8 +83,29 @@ def test_richter_table1_residues_link_to_the_printed_starts_and_conditions() -> 
 
     all_points = [point for points in points_by_start.values() for point in points]
     assert len(all_points) == 18
+    gas_mixture_rows = {
+        "B-113-3", "B-113-4", "BCAI-ss1", "BCAI-ss2", "BCAI-s1",
+        "BCAI-s3", "BCAI-m1", "BCAI-m2",
+    }
+    assert {
+        point["sample_id"]
+        for point in all_points
+        if point["point_conditions"]["atmosphere"]["state"]["value"] == "H2 + CO2"
+    } == gas_mixture_rows
+    for point in all_points:
+        if point["sample_id"] in gas_mixture_rows:
+            atmosphere_locator = point["point_conditions"]["atmosphere"]["locator"]
+            assert atmosphere_locator["table"] == "1"
+            assert atmosphere_locator["row"] == point["sample_id"]
+            assert atmosphere_locator["column"] == "atmosphere"
+            assert atmosphere_locator["line_range"] == "3"
+            assert atmosphere_locator["source_sha256"] == "5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b"
     assert sum(isinstance(point["Mg_loss_pct_as_published"], str) for point in all_points) == 15
-    assert sum(point["Mg_loss_pct_as_published"]["state"]["tag"] == "unknown" for point in all_points) == 3
+    assert sum(
+        isinstance(point["Mg_loss_pct_as_published"], dict)
+        and point["Mg_loss_pct_as_published"]["state"]["tag"] == "unknown"
+        for point in all_points
+    ) == 3
 
     assert validator.check_all_fidelity_samples_match(document, label=SID) == []
     warnings = []

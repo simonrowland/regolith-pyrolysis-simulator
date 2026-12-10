@@ -4,7 +4,9 @@ from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
 
+from scripts import source_battery_report
 from simulator.battery.enums import Quantity
+from simulator.battery.migrate import migrate
 from tests.battery.factories import migrate_one_extract
 from tools import validate_literature_extracts as validator
 
@@ -25,10 +27,18 @@ def test_cohen_table2_residue_rows_link_to_the_printed_start_and_conditions() ->
     )
     assert observation["observation_id"] == OBSERVATION_ID
     assert observation["starting_composition_observation_id"] == START_ID
-    assert observation["values"]["composition_wt_pct"] == {
+    residue_composition = observation["values"]["composition_wt_pct"]
+    assert {
+        key: value for key, value in residue_composition.items() if key != "locator"
+    } == {
         "SiO2": "40.34", "Al2O3": "3.36", "TiO2": "0.08",
         "FeO": "25.72", "MnO": "0.28", "MgO": "28.05", "CaO": "2.17",
     }
+    assert (
+        residue_composition["locator"]["source_sha256"]
+        == observation["locator"]["source_sha256"]
+    )
+    assert residue_composition["locator"]["line_range"] == "2"
     assert len(observation["values"]["series"]) == 6
     assert len(start["values"]["composition_wt_pct"]) == 11
     assert set(start["values"]["field_locators"]) == {
@@ -36,7 +46,11 @@ def test_cohen_table2_residue_rows_link_to_the_printed_start_and_conditions() ->
         "total_wt_pct_as_printed",
     }
     assert set(observation["values"]["field_locators"]) == {
-        *(f"composition_wt_pct.{oxide}" for oxide in observation["values"]["composition_wt_pct"]),
+        *(
+            f"composition_wt_pct.{oxide}"
+            for oxide in observation["values"]["composition_wt_pct"]
+            if oxide != "locator"
+        ),
         "liquidus_C_as_published",
     }
     for point in observation["values"]["series"]:
@@ -46,16 +60,24 @@ def test_cohen_table2_residue_rows_link_to_the_printed_start_and_conditions() ->
         assert point["point_conditions"]["duration_h"]["locator"]["line_range"]
         assert point["locator"]["quotes_path"].endswith("/table2.csv")
         assert point["locator"]["row"] in {"1h", "2h", "4h", "6h", "12h", "18h"}
-        assert all(
-            locator["line_range"] and locator["column"]
-            for locator in point["field_locators"].values()
-        )
-    assert all(
-        sample.get("locator", {}).get("column")
-        and sample.get("locator", {}).get("line_range")
-        for sample in document["fidelity_samples"]
+        for field_name, locator in point["field_locators"].items():
+            assert locator["line_range"], field_name
+            if locator.get("table"):
+                assert locator.get("row") and locator.get("column"), field_name
+            else:
+                assert locator.get("section") == "2.1 Conditions for the Evaporation of CI Material"
+    fidelity_samples = [
+        sample for sample in document["fidelity_samples"]
         if sample.get("path", "").startswith(f"species.Mg.observations[{OBSERVATION_ID}]")
-    )
+    ]
+    assert fidelity_samples
+    for sample in fidelity_samples:
+        locator = sample["locator"]
+        assert locator["line_range"]
+        if locator.get("table"):
+            assert locator.get("row") and locator.get("column")
+        else:
+            assert locator.get("section") == "2.1 Conditions for the Evaporation of CI Material"
 
     warnings = []
     errors = validator.validate_extract_document(
@@ -71,15 +93,23 @@ def test_cohen_table2_residue_rows_link_to_the_printed_start_and_conditions() ->
 
     migrator = migrate_one_extract(ROOT, EXTRACT, index={}, aliases={})
     migrator.finalize()
+    bench = next(
+        bench for bench in migrator.result.benches.values()
+        if bench.id.endswith("::bench::cohen-ci-deltech-furnace")
+    )
+    measurement = bench.temperature_measurement["sensor"]
+    assert measurement.state.value.startswith("S-type thermocouple calibrated")
+    assert measurement.locator is not None
     migrated = [row for row in migrator.result.observations.values() if row.source_id == SID]
     residues = [row for row in migrated if row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION]
     yields = [row for row in migrated if row.identity.quantity.value is Quantity.MASS_LOSS_FRACTION]
-    assert len(residues) == 36
+    assert len(residues) == 42
     assert len(yields) == 6
     for row in residues:
         assert row.identity.temperature_K.is_value
         assert row.identity.temperature_K.value == Decimal("1853.15")
         conditions = row.point_conditions or {}
+        assert conditions["starting_composition"].locator is not None
         assert conditions["temperature_C"].state.value == Decimal("1580")
         assert conditions["temperature_C"].locator is not None
         assert conditions["duration_h"].state.is_value
@@ -96,4 +126,19 @@ def test_cohen_mutated_residue_cell_breaks_its_render_checked_pin() -> None:
         for error in validator.check_all_fidelity_samples_match(
             mutated, label="mutated Cohen 2004 residue cell"
         )
+    )
+
+
+def test_cohen_extract_migrates_without_hard_issues(tmp_path) -> None:
+    isolated = source_battery_report._isolated_source_root(
+        SID,
+        ROOT,
+        tmp_path / "isolated",
+    )
+    result = migrate(isolated, write=False)
+
+    assert result.validation is not None
+    assert not result.validation.hard_issues, "\n".join(
+        f"{issue.reason.value}: {issue.path}: {issue.detail}"
+        for issue in result.validation.hard_issues
     )

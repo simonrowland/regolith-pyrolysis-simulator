@@ -7781,8 +7781,8 @@ sources:
       file_count: 31
     tables:
       path: tables/cohen-2004-open-system-chondrule-melting
-      exists: false
-      file_count: 0
+      exists: true
+      file_count: 3
     extract:
       path: extracts/cohen-2004-open-system-chondrule-melting.yaml
       present: false
@@ -7793,7 +7793,7 @@ sources:
       error: null
       last_stage: null
       date: null
-    commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+    commit: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
 - source_id: cohen-2006-iron-silicate-reduction-isotopes
   aliases: []
   citation: Cohen B.A., Levasseur S., Zanda B., Hewins R.H., and Halliday A.N. (2006). Kinetic isotope
@@ -18833,7 +18833,7 @@ sources:
     tables:
       path: tables/kems-037-richter-2002
       exists: true
-      file_count: 2
+      file_count: 6
     extract:
       path: extracts/kems-037-richter-2002.yaml
       present: true
@@ -18844,7 +18844,7 @@ sources:
       error: null
       last_stage: decoded
       date: '2026-09-06'
-    commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+    commit: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
 - source_id: kems-038-matchett-2006
   aliases: []
   citation: Matchett, J. (2006), "Production of Lunar Oxygen Through Vacuum Pyrolysis", Major Research
@@ -38301,7 +38301,7 @@ sources:
     tables:
       path: tables/shimaoka-nakamura-1989-nipr2-252
       exists: true
-      file_count: 6
+      file_count: 7
     extract:
       path: extracts/shimaoka-nakamura-1989-nipr2-252.yaml
       present: true
@@ -38312,7 +38312,7 @@ sources:
       error: null
       last_stage: extracted
       date: '2026-10-05'
-    commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+    commit: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
 - source_id: shimaoka-nakamura-1991-iau-colloq126-79
   aliases: []
   citation: Shimaoka, T. & Nakamura, N. (1991), "The effect of total pressure on vaporization of alkalis
@@ -51580,8 +51580,8 @@ sources:
       file_count: 1
     tables:
       path: tables/yu-2003-k-na-evaporation-chondrule-melts
-      exists: false
-      file_count: 0
+      exists: true
+      file_count: 3
     extract:
       path: extracts/yu-2003-k-na-evaporation-chondrule-melts.yaml
       present: false
@@ -51592,7 +51592,7 @@ sources:
       error: null
       last_stage: null
       date: null
-    commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+    commit: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
 - source_id: yu-hewins-1997-lpsc28-1613
   aliases: []
   citation: 'Yu, Y. & Hewins, R. H. (1997), "Evaporation of potassium and sodium under vacuum conditions:

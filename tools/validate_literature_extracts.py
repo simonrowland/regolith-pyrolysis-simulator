@@ -587,7 +587,13 @@ def _extends_printed_value(text: str, index: int, nxt: str, *, sign_attaches: bo
     return False
 
 
-def _span_is_complete_printed_value(text: str, start: int, end: int) -> bool:
+def _span_is_complete_printed_value(
+    text: str,
+    start: int,
+    end: int,
+    *,
+    allow_literal_superscript: bool = False,
+) -> bool:
     """The only boundary predicate. Every matcher accepts a span through it.
 
     Invariant: a digit-bearing value matches source text only as a complete
@@ -605,7 +611,7 @@ def _span_is_complete_printed_value(text: str, start: int, end: int) -> bool:
     """
     if not (0 <= start < end <= len(text)):
         return False
-    if _token_holds_superscript(text, start, end):
+    if _token_holds_superscript(text, start, end) and not allow_literal_superscript:
         return False
     if _span_is_formula_subscript(text, start):
         return False
@@ -2696,9 +2702,11 @@ def _scored_evidence_leaves(
     """Coverable leaves and non-finite leaves of one scored observation.
 
     One walk. ``values`` and each scored numeric condition are the evidence.
-    A ``locator`` inside a condition is provenance. The first list is what
-    a pin can cover. The second list is NaN and ±Inf. Those addresses are
-    never omitted and are never coverable.
+    ``field_locators`` and locator address members inside ``values`` are
+    provenance. A locator's ``note`` remains evidence. A ``locator`` inside a
+    condition is provenance. The first list is what a pin can cover. The
+    second list is NaN and ±Inf. Those addresses are never omitted and are
+    never coverable.
     """
     coverable: list[tuple[Any, ...]] = []
     non_finite: list[tuple[Any, ...]] = []
@@ -2711,7 +2719,11 @@ def _scored_evidence_leaves(
         non_finite.extend(child_non_finite)
 
     if "values" in observation:
-        take(observation.get("values"), ("values",), frozenset())
+        take(
+            observation.get("values"),
+            ("values",),
+            frozenset(),
+        )
     for key in _SCORED_NUMERIC_CONDITIONS:
         if key not in observation or observation.get(key) is None:
             continue
@@ -2728,8 +2740,10 @@ def _scored_measured_leaves(observation: Mapping[str, Any]) -> list[tuple[Any, .
 
     Addresses sit in one evidence tree. ``("values", "alpha")`` and
     ``("T_range_K", 0)`` are different leaves even when the numbers are
-    equal. A ``locator`` inside a condition is provenance and is not a
-    leaf. An annotation string other than ``reason`` is skipped only as a
+    equal. ``field_locators`` and locator address fields inside ``values``,
+    plus a ``locator`` inside a condition, are provenance, not leaves. A
+    annotation string other than
+    ``reason`` is skipped only as a
     direct child of ``values``. A ``reason`` is skipped only when its
     parent condition state has a non-value ``StateTag``, at any depth.
     ``tag: value`` and a mapping with no state tag stay leaves, at the
@@ -2913,9 +2927,10 @@ def _classify_measured_leaves(
     address is the path of mapping keys and list indexes from ``value``.
     A container is not a leaf. ``()`` is a measured scalar payload.
     Membership of a string does not consult the numeric grammar:
-    ``0.91Pa`` is coverable because it contains digits. ``skip_keys``
-    drops a provenance mapping (a condition ``locator``) and does not
-    apply when walking ``values``.
+    ``0.91Pa`` is coverable because it contains digits. Under ``values``,
+    ``field_locators`` and locator address fields are provenance while a
+    nested locator ``note`` stays a measured leaf. Caller-provided
+    ``skip_keys`` drops condition-level locator mappings.
     """
     if isinstance(value, bool):
         return [], []
@@ -2933,6 +2948,16 @@ def _classify_measured_leaves(
         coverable: list[tuple[Any, ...]] = []
         non_finite: list[tuple[Any, ...]] = []
         for key, child in value.items():
+            if prefix[:1] == ("values",) and key in ("field_locators", "locator"):
+                if key == "locator" and isinstance(child, Mapping) and "note" in child:
+                    note_coverable, note_non_finite = _classify_measured_leaves(
+                        child["note"],
+                        prefix + (key, "note"),
+                        skip_keys=frozenset(),
+                    )
+                    coverable.extend(note_coverable)
+                    non_finite.extend(note_non_finite)
+                continue
             if key in skip_keys or _is_annotation_string(
                 prefix, key, child, value
             ):
@@ -3585,6 +3610,20 @@ def _string_leaf_in_text(leaf: str, text: str) -> bool:
     text = _fold_numeric_signs(text)
     if not _string_has_ascii_digit(leaf):
         return leaf in text
+    if "^" in leaf:
+        start = 0
+        while True:
+            index = text.find(leaf, start)
+            if index < 0:
+                return False
+            if _span_is_complete_printed_value(
+                text,
+                index,
+                index + len(leaf),
+                allow_literal_superscript=True,
+            ):
+                return True
+            start = index + 1
     leaf = _fold_digit_groups(leaf)
     text = _fold_digit_groups(text)
     if not _printed_value_carried(leaf, text):
