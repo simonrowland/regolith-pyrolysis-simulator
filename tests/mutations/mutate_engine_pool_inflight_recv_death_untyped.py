@@ -9,6 +9,9 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 SOURCE = ROOT / "simulator/engine_pool.py"
 TEST = (
     "tests/test_engine_worker.py::"
@@ -56,7 +59,7 @@ def main() -> int:
                 TEST,
             ],
             cwd=ROOT,
-            env=env,
+            env=child_pytest_environment(env),
             check=False,
         )
     finally:

@@ -9,6 +9,9 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 SOURCE = ROOT / 'simulator/melt_backend/alphamelts.py'
 TARGET = '                    _reraise_petthermotools_startup_failure(exc)'
 MUTATION = """                    if exc.exc_name == 'ImportError':
@@ -46,7 +49,7 @@ def main() -> int:
                 TEST,
             ],
             cwd=ROOT,
-            env=env,
+            env=child_pytest_environment(env),
             capture_output=True,
             text=True,
             timeout=300,

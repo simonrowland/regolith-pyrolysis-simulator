@@ -13,6 +13,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 TARGET = ROOT / "simulator" / "battery" / "input_provenance.py"
 NEEDLE = (
     "def input_composition_echo_detail(identity: Identity) "
@@ -40,7 +43,7 @@ def _run() -> int:
     current = env.get("PYTHONPATH", "")
     if root not in current.split(os.pathsep):
         env["PYTHONPATH"] = root if not current else root + os.pathsep + current
-    completed = subprocess.run(PYTEST, cwd=ROOT, env=env)
+    completed = subprocess.run(PYTEST, cwd=ROOT, env=child_pytest_environment(env))
     return completed.returncode
 
 

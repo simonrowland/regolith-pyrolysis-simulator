@@ -13,6 +13,9 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 SOURCE = ROOT / 'engines/alphamelts/thermoengine.py'
 TARGET = """        mol = _thermoengine_native_call(
             lambda: self._chem.wt_to_mol_oxide(wt)
@@ -46,7 +49,7 @@ def main() -> int:
                 TEST,
             ],
             cwd=ROOT,
-            env=env,
+            env=child_pytest_environment(env),
             capture_output=True,
             text=True,
             timeout=300,

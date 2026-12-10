@@ -9,6 +9,9 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 SOURCE = ROOT / 'simulator/melt_backend/magemin.py'
 TEST = ROOT / 'tests/test_magemin_backend.py'
 NARROW = 'except _MAGEMinEngineCallError as exc:'
@@ -36,7 +39,7 @@ def main() -> int:
                 'equilibrate_propagates_local_call_helper_errors',
             ],
             cwd=ROOT,
-            env=env,
+            env=child_pytest_environment(env),
             capture_output=True,
             text=True,
             check=False,

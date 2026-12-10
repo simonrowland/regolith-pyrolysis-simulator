@@ -10,6 +10,9 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 SOURCE = ROOT / "simulator/battery/identity.py"
 TARGET = r'''_PRINTED_VALENCE_QUANTITY = re.compile(
     r"(?P<log10>log10_)?(?P<element>[A-Z][a-z]?)(?P<numerator>\d+)"
@@ -49,7 +52,7 @@ def main() -> int:
                 TEST,
             ],
             cwd=ROOT,
-            env=env,
+            env=child_pytest_environment(env),
             capture_output=True,
             text=True,
             timeout=300,

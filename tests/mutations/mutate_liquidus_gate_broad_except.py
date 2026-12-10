@@ -10,6 +10,9 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 CORE = ROOT / 'simulator' / 'core.py'
 TEST = (
     'tests/chemistry/test_evaporation_freeze_gate.py::'
@@ -58,7 +61,7 @@ def main() -> int:
                 '--tb=short',
             ],
             cwd=ROOT,
-            env=env,
+            env=child_pytest_environment(env),
             check=False,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

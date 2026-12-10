@@ -6,8 +6,10 @@ import os
 import textwrap
 from functools import partial
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
+from scripts.pytest_child_environment import child_pytest_environment
 
 from simulator import engine_cache
 from tests._monkeypatch_signature_guard import (
@@ -461,10 +463,11 @@ def _run_module_scope_case(pytester, monkeypatch, source: str, rows: str, *, inp
     pytester.makeconftest(_INNER_CONFTEST)
     pytester.makepyfile(test_scope=textwrap.dedent(source))
     args = ("-q", "-p", "no:cacheprovider", "-o", "addopts=")
-    if inprocess:
-        result = pytester.runpytest_inprocess(*args)
-    else:
-        result = pytester.runpytest_subprocess(*args)
+    with patch.dict(os.environ, child_pytest_environment(), clear=True):
+        if inprocess:
+            result = pytester.runpytest_inprocess(*args)
+        else:
+            result = pytester.runpytest_subprocess(*args)
     assert record.is_file(), "\n".join(result.outlines[-50:] + result.errlines[-20:])
     recorded = [line for line in record.read_text(encoding="utf-8").splitlines() if line]
     return result, recorded

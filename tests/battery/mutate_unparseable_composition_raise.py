@@ -15,6 +15,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 SCORE = ROOT / "simulator" / "battery" / "score.py"
 START = "def _engine_prediction_or_unparseable_component("
 END = "\ndef predict_with_engine("
@@ -74,6 +77,7 @@ def main() -> int:
             cwd=ROOT,
             capture_output=True,
             text=True,
+            env=child_pytest_environment(),
         )
     finally:
         SCORE.write_text(original, encoding="utf-8")

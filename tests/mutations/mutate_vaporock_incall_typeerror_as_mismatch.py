@@ -13,6 +13,9 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 SOURCE = ROOT / "simulator/melt_backend/vaporock.py"
 TEST = (
     "tests/test_vaporock_backend.py::"
@@ -65,7 +68,7 @@ def main() -> int:
                 TEST,
             ],
             cwd=ROOT,
-            env=env,
+            env=child_pytest_environment(env),
             check=False,
         )
     finally:

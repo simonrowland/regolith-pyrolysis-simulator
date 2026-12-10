@@ -26,9 +26,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+if __package__:
+    from .pytest_child_environment import child_pytest_environment
+else:
+    from pytest_child_environment import child_pytest_environment
+
 
 def _run_bucket(name: str, args: list[str], repo_root: Path) -> int:
-    env = os.environ.copy()
+    env = child_pytest_environment()
     env["REGOLITH_PYTEST_BUCKET"] = name
     print(f"== pytest {name} bucket ==")
     print(" ".join(args))

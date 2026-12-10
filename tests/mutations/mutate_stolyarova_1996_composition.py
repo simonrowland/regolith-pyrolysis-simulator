@@ -10,6 +10,9 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 SOURCE = ROOT / "data/literature/extracts/stolyarova-1996-cao-alumina-silica-kems.yaml"
 TEST = (
     "tests/battery/test_migrate.py::"
@@ -45,7 +48,7 @@ def main() -> int:
                 TEST,
             ],
             cwd=ROOT,
-            env=env,
+            env=child_pytest_environment(env),
             capture_output=True,
             text=True,
             check=False,

@@ -15,6 +15,11 @@ from typing import Any, Literal
 
 import yaml
 
+if __package__:
+    from .pytest_child_environment import child_pytest_environment
+else:
+    from pytest_child_environment import child_pytest_environment
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -129,7 +134,7 @@ def _run_test(
     *,
     env: dict[str, str] | None = None,
 ) -> bool:
-    test_env = None if env is None else {**os.environ, **env}
+    test_env = child_pytest_environment({**os.environ, **(env or {})})
     try:
         result = subprocess.run(
             [sys.executable, "-m", "pytest", "-q", case.test_nodeid],

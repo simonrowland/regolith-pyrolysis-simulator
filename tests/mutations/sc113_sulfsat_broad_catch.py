@@ -9,6 +9,9 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 SOURCE = ROOT / "simulator/melt_backend/sulfsat.py"
 TEST = "tests/test_sulfsat_gate.py::test_pysulfsat_failure_is_diagnostic_and_local_helper_errors_propagate"
 OLD = "except _PySulfSatCallError as exc:"
@@ -35,7 +38,7 @@ def main() -> int:
                 TEST,
             ],
             cwd=ROOT,
-            env=env,
+            env=child_pytest_environment(env),
             text=True,
             capture_output=True,
             check=False,

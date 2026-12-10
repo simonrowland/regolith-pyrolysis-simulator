@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 from _mutation_pytest import is_expected_test_failure
+from pytest_child_environment import child_pytest_environment
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +41,7 @@ def main() -> int:
         result = subprocess.run(
             [sys.executable, "-m", "pytest", "-q", "-n", "0", "--timeout=300", "-p", "no:cacheprovider", TEST],
             cwd=ROOT,
-            env={**os.environ, "PYTHONPATH": str(ROOT)},
+            env=child_pytest_environment({**os.environ, "PYTHONPATH": str(ROOT)}),
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

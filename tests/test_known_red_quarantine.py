@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from scripts.pytest_child_environment import child_pytest_environment
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _SYNTHETIC_ROSTER = Path(__file__).with_name("fixtures") / "known_red_synthetic.toml"
 _PLUGIN_AVAILABLE = find_spec("tests._plugins.known_red") is not None
@@ -51,7 +53,7 @@ def _run(
     return subprocess.run(
         command,
         cwd=project_root,
-        env={**os.environ, "PYTHONPATH": pythonpath},
+        env=child_pytest_environment({**os.environ, "PYTHONPATH": pythonpath}),
         capture_output=True,
         check=False,
         text=True,

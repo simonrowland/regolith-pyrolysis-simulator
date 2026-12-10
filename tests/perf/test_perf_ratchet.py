@@ -19,6 +19,7 @@ import sys
 import pytest
 
 import benchmarks.engine_throughput_bench as bench
+from scripts.pytest_child_environment import child_pytest_environment
 from benchmarks.engine_throughput_bench import (
     BASELINE_PATH,
     MACHINE_CLASS,
@@ -387,6 +388,7 @@ def test_pytest_gate_refusal_is_process_nonzero(tmp_path) -> None:
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-n0", str(test_path)],
         cwd=bench.REPO_ROOT,
+        env=child_pytest_environment(),
         capture_output=True,
         check=False,
         text=True,

@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
+from scripts.pytest_child_environment import child_pytest_environment
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -72,7 +73,7 @@ def _run_probe(
     if junit_xml is not None:
         command.extend(("--junitxml", str(junit_xml)))
     command.append(str(test_file))
-    environment = {**os.environ, "PYTEST_ADDOPTS": ""}
+    environment = child_pytest_environment()
     if xdist_workers is not None:
         for key in tuple(environment):
             if key.startswith("PYTEST_XDIST_"):

@@ -9,6 +9,9 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 WRITER = ROOT / "tools" / "migrate_pilot_extracts.py"
 TEST = ROOT / "tests" / "test_migrate_pilot_retired_sources.py"
 MUTATIONS = (
@@ -40,7 +43,7 @@ def main() -> int:
                     str(TEST),
                 ],
                 cwd=ROOT,
-                env=environment,
+                env=child_pytest_environment(environment),
                 check=False,
                 timeout=300,
                 capture_output=True,

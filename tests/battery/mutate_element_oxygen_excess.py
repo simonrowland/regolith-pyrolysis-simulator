@@ -18,6 +18,9 @@ import sys
 from pathlib import Path
 
 SEAT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SEAT))
+from scripts.pytest_child_environment import child_pytest_environment
+
 SOURCE = SEAT / "simulator" / "battery" / "composition.py"
 DEMAND_MARKER = (
     "oxygen_demand += cation_moles * Decimal(valence) / Decimal(2)"
@@ -78,7 +81,7 @@ def _mutate(original: str, marker: str, broken: str, select: str, label: str) ->
                 select,
             ],
             cwd=SEAT,
-            env=_env(),
+            env=child_pytest_environment(_env()),
             capture_output=True,
             text=True,
             timeout=300,
