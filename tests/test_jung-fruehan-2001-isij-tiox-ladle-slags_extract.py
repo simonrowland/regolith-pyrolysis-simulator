@@ -75,10 +75,13 @@ def test_rendered_table_pins_standard_state_and_fidelity_coverage() -> None:
         assert "C/CO" in row["oxygen_potential_basis"]["state"]["value"]
         assert "Fe" in row["metal_phase_as_published"]["state"]["value"]
         assert row["metal_composition_as_published"]["state"]["value"]["components"]
+        metal_locator = row["metal_composition_as_published"]["locator"]
+        assert metal_locator["source_path"] == TABLE_TRANSCRIPTION
+        assert metal_locator["source_sha256"] == TABLE_TRANSCRIPTION_SHA256
 
     samples = document["fidelity_samples"]
-    assert len(samples) == 266
-    assert sum(".metal_composition_as_published." in sample["path"] for sample in samples) == 38
+    assert len(samples) == 228
+    assert not any(".metal_composition_as_published." in sample["path"] for sample in samples)
     source_digests = {
         (sample["locator"]["source_path"], sample["locator"]["source_sha256"])
         for sample in samples

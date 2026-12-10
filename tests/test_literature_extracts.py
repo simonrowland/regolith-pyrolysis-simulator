@@ -5866,9 +5866,9 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
     ),
 )
 # Green has 131 existing mount-dependent pins. The three CMAS extracts add
-# 1,199 + 58 + 612 exact pins; the TiOx extracts add 266 Jung and 70 Morizane
+# 1,199 + 58 + 612 exact pins; the TiOx extracts add 228 Jung and 60 Morizane
 # corpus pins, 72 Park Table 1 pins, and 254 Park figure-audit pins.
-_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 2662
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 2614
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6087,11 +6087,11 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     #   + 1199 ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13 exact cell pins
     #   +   58 sun-shi-qiu-2017-cmas-30-alumina-phase-equilibrium exact cell pins
     #   +  612 prikusuma-et-al-2024-cmas-ferronickel-equilibria per-leaf pins
-    #   +  266 jung-fruehan-2001-isij-tiox-ladle-slags transcription/text pins
-    #   +   70 morizane-1999-tiox-blast-furnace-slags text/table pins
+    #   +  228 jung-fruehan-2001-isij-tiox-ladle-slags transcription/text pins
+    #   +   60 morizane-1999-tiox-blast-furnace-slags text/table pins
     #   +   72 park-2009-tio2-activity-steel-slag Table 1 pins
     #   +  254 park-2009-tio2-activity-steel-slag figure-audit corpus pins
-    #   = 2662, all mount-dependent.
+    #   = 2614, all mount-dependent.
     assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_CEILING
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)

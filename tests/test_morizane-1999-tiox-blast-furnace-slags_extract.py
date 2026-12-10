@@ -64,10 +64,13 @@ def test_table_iii_pins_standard_state_and_fidelity_coverage() -> None:
         assert "C/CO" in row["oxygen_potential_basis"]["state"]["value"]
         assert "Carbon-saturated iron" in row["metal_phase_as_published"]["state"]["value"]
         assert row["metal_composition_as_published"]["state"]["value"]["components"]
+        metal_locator = row["metal_composition_as_published"]["locator"]
+        assert metal_locator["source_path"] == TEXT_SOURCE
+        assert metal_locator["source_sha256"] == TEXT_SOURCE_SHA256
 
     samples = document["fidelity_samples"]
-    assert len(samples) == 70
-    assert sum(".metal_composition_as_published." in sample["path"] for sample in samples) == 10
+    assert len(samples) == 60
+    assert not any(".metal_composition_as_published." in sample["path"] for sample in samples)
     assert all(
         sample["locator"]["source_path"] == TEXT_SOURCE
         and sample["locator"]["source_sha256"] == TEXT_SOURCE_SHA256
