@@ -999,13 +999,14 @@ def _feo_basis_clause(
 # Oeltjen 1999 p.58: QUAS sits nearly ×3 above KEMS for sample 1 and
 # about ×10 above for sample 2. The scored bridge residuals
 # (1.5202538318710048 dex at s1 p01, 1889.11 K; 2.139875245391906 dex
-# at s2 p01, 1841.65 K) exceed that band by the amounts below on the
-# shared half-coefficient lever, ∂dex/∂μ°(Al2O3) = ∂dex/∂μ°(K2O)
-# = −1/(R T ln 10), R = GAS_CONSTANT. excess_kJ = (residual − quas)
-# * R * T * ln(10) / 1000, with quas = log10(3) and log10(10). JANAF
-# Al-100 and O-038 differ from the engine μ° by about +1.2 and −0.06
-# kJ/mol, and KAlSiO4 has no independent liquid apparent G here. These
-# two values are named and not subtracted. Do not retune.
+# at s2 p01, 1841.65 K) exceed that band by the amounts below.
+# excess_kJ = (residual − quas) * R * T * ln(10) / 1000, with
+# quas = log10(3) and log10(10), R = GAS_CONSTANT. That energy is the
+# half-coefficient lever on μ°(K2O). μ°(KAlSiO4) is the double lever,
+# half those energies. MELTS K-bearing liquid mixing is the third open
+# candidate. Engine μ°(Al2O3) minus JANAF Al-100 is +1.19 and +1.43
+# kJ/mol. Engine μ°(SiO2) minus JANAF O-038 is −0.06 kJ/mol. Those two
+# are cleared. The excesses are named and not subtracted. Do not retune.
 _K2O_FLAGGED_EXCESS_S1_P01_KJ = Decimal('37.72650982784437319241310445')
 _K2O_FLAGGED_EXCESS_S2_P01_KJ = Decimal('40.18965640961800625313569164')
 _K2O_LIQUID_NASA_CITATION = (
@@ -1079,8 +1080,11 @@ def _k2o_liquid_parent_clause() -> str:
         f'{_K2O_LIQUID_NASA_CITATION}; '
         'apparent-G convention, 1 bar; g_ref is not added again; '
         'flagged_offset=not_applied; '
-        'flagged_species=mu0_Al2O3_or_mu0_K2O; '
-        'flagged_lever=half_coefficient; '
+        'flagged_species=mu0_K2O_or_mu0_KAlSiO4_or_K_liquid_mixing; '
+        'flagged_lever_mu0_K2O=half_coefficient; '
+        'flagged_lever_mu0_KAlSiO4=double_coefficient; '
+        'cleared_Al2O3_vs_Al-100_kJ_mol=+1.19/+1.43; '
+        'cleared_SiO2_vs_O-038_kJ_mol=-0.06; '
         'flagged_comparator=Oeltjen_1999_p58_QUAS; '
         'quas_s1_factor=3; '
         'quas_s2_factor=10; '
@@ -1120,7 +1124,11 @@ def _bridge_parent_apparent_kJ(route: ParentOxideJanafBridge, temperature: Decim
     not this polynomial.
 
     The K2O clause names the Oeltjen p.58 QUAS excess. It is not
-    subtracted from G or from the activity.
+    subtracted from G or from the activity. The open candidates are
+    μ°(K2O) on the half lever, μ°(KAlSiO4) on the double lever, and
+    MELTS K-bearing liquid mixing. Engine μ°(Al2O3) versus JANAF
+    Al-100 and engine μ°(SiO2) versus JANAF O-038 are cleared on
+    that clause.
     """
 
     if route.parent_standard == 'nasa_glenn_k2o_liquid':
@@ -1230,7 +1238,10 @@ def parent_oxide_janaf_endmember_bridge(
     NG-1599, valid from 1013 K through 6000 K), not K-012 plus fusion.
     b1 on that liquid segment does not set H(298.15) = ΔfH(298.15).
     The excess of the scored K2O residual over Oeltjen's printed QUAS
-    band is named on the notice and is not applied. Na2O, MgO, FeO,
+    band is named on the notice and is not applied. The open
+    candidates are μ°(K2O), μ°(KAlSiO4), and MELTS K-bearing liquid
+    mixing. Al2O3 versus Al-100 and SiO2 versus O-038 are cleared
+    there. Na2O, MgO, FeO,
     and CaO use only an SiO2 cofactor. FeO is the Fe2+ activity from
     Fe2SiO4; Fe2O3 is not a term. A measured label that is not
     stoichiometric FeO is flagged and still scored as that Fe2+

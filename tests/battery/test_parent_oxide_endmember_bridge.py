@@ -308,6 +308,13 @@ def test_pure_endmember_limit_is_unit_activity():
     assert "k2o_liquid=nasa_thermo_inp_K2O(L)" in k2o.notice
     assert "Nasa9Segment.evaluate_ratios" in k2o.notice
     assert "flagged_offset=not_applied" in k2o.notice
+    assert (
+        "flagged_species=mu0_K2O_or_mu0_KAlSiO4_or_K_liquid_mixing"
+        in k2o.notice
+    )
+    assert "flagged_species=mu0_Al2O3_or_mu0_K2O" not in k2o.notice
+    assert "cleared_Al2O3_vs_Al-100_kJ_mol=+1.19/+1.43" in k2o.notice
+    assert "cleared_SiO2_vs_O-038_kJ_mol=-0.06" in k2o.notice
     assert "flagged_comparator=Oeltjen_1999_p58_QUAS" in k2o.notice
     assert "crystal_plus_cited_fusion" not in k2o.notice
     assert "JANAF K-012 liquid" not in k2o.notice
@@ -940,8 +947,10 @@ _PRIMARY_DEX = {
 # ln(a_KAlSiO4 / (a_Al2O3^½ · a_SiO2)) / (ν ln 10). reference_dex is
 # Δ / (ν R T ln 10). residual_dex is their sum minus log10(measured).
 # Comparator: Oeltjen 1999 p.58, QUAS nearly ×3 (sample 1) and about
-# ×10 (sample 2) above KEMS. The excess over that band is the flagged
-# half-lever offset and is not applied. reference_dex is the float
+# ×10 (sample 2) above KEMS. The excess over that band is flagged on
+# μ°(K2O), μ°(KAlSiO4), or K-bearing liquid mixing, and is not
+# applied. Al2O3 versus Al-100 and SiO2 versus O-038 are cleared.
+# reference_dex is the float
 # evaluate_ratios parent G. A dropped ½ on Al2O3 would move the s1
 # activity-ratio term by +1.675 dex; the pinned term is +0.070.
 _K2O_DECOMPOSED_DEX = {
@@ -955,6 +964,14 @@ _K2O_DECOMPOSED_DEX = {
         "-11.25407168592971417654380854",
         2.139875245391906,
     ),
+}
+# Engine μ° minus JANAF liquid apparent G, kJ/mol. Al-100 and O-038.
+# A frame change of 1 kJ/mol fails the 0.001 kJ/mol pin.
+_CLEARED_FRAME_GAP_KJ = {
+    ("s1_p01", "Al2O3"): Decimal("1.191967174935805"),
+    ("s1_p01", "SiO2"): Decimal("-0.059039178439870"),
+    ("s2_p01", "Al2O3"): Decimal("1.433322377818470"),
+    ("s2_p01", "SiO2"): Decimal("-0.055694193998640"),
 }
 _K2O_SPLIT_IDS = frozenset({
     "oeltjen-1999-coal-slag-thermochemistry::oeltjen_1999_fig621_s1_p01",
@@ -1185,6 +1202,12 @@ def test_kalsilite_has_no_independent_liquid_apparent_g():
 
     Robie and Waldbaum 1968 kaliophilite is a 298.15 K crystal table.
     Kelley and King 1961 is KAlSiO4(c) heat capacity at 298.15 K.
+    Robie and Hemingway 1995 (USGS B2131, high-temperature p.369)
+    covers crystal kalsilite only: hexagonal crystals from 298.15 K
+    to 810 K and high kaliophilite from 810 K to 1800 K. Both scored
+    temperatures are above 1800 K. That table has no liquid and no
+    fusion enthalpy, so it is not a liquid comparator. Rows are
+    NOT IMAGE-CHECKED.
     The Berman liquid integral is the engine μ°, not a second standard.
     IMCC sf04 stores a complex-formation A, B fit, not that apparent G.
     """
@@ -1204,6 +1227,27 @@ def test_kalsilite_has_no_independent_liquid_apparent_g():
     )
     assert robie["formula"] == "KAlSiO4"
     assert robie["table_kind"] == "properties_298k"
+    b2131 = json.loads(
+        (
+            REPO_ROOT
+            / "data/literature/compilations/robie-hemingway-1995-usgs-b2131"
+            / "records/high-temperature-p369.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert b2131["source_id"] == "robie-hemingway-1995-usgs-b2131"
+    assert b2131["page"] == 369
+    assert b2131["name_as_published"] == "KALIOPHILLITE (KALSILITE)"
+    phase = b2131["phase_as_published"]
+    assert "Hexagonal crystals 298.15 to 810 K" in phase
+    assert "High kaliophillite 810 to 1800 K" in phase
+    assert "liquid" not in phase.lower()
+    assert "fusion" not in b2131
+    temperatures = [
+        row["cells"]["temperature"]["value"] for row in b2131["rows"]
+    ]
+    assert max(temperatures) == 1800.0
+    assert Decimal("1841.65") > Decimal(str(max(temperatures)))
+    assert Decimal("1889.11") > Decimal(str(max(temperatures)))
     kelley = json.loads(
         (
             REPO_ROOT
@@ -1283,7 +1327,14 @@ def _assert_k2o_frame_substitution(notice: str, measured, ratio_dex, dex, observ
     live_excess = _flagged_quas_excess_kJ(dex, quas, temperature)
     assert abs(live_excess - expected_excess) < Decimal("1e-6")
     assert "flagged_comparator=Oeltjen_1999_p58_QUAS" in notice
-    assert "flagged_species=mu0_Al2O3_or_mu0_K2O" in notice
+    assert (
+        "flagged_species=mu0_K2O_or_mu0_KAlSiO4_or_K_liquid_mixing"
+        in notice
+    )
+    assert "flagged_species=mu0_Al2O3_or_mu0_K2O" not in notice
+    assert "cleared_Al2O3_vs_Al-100_kJ_mol=+1.19/+1.43" in notice
+    assert "cleared_SiO2_vs_O-038_kJ_mol=-0.06" in notice
+    assert "flagged_offset=not_applied" in notice
     measured_dex = Decimal(str(measured)).ln() / ln10
     substitutions = (
         ("Al2O3", "Al-100", "Al-096", mu_al, "Al2O3"),
@@ -1319,7 +1370,12 @@ def _assert_k2o_frame_substitution(notice: str, measured, ratio_dex, dex, observ
             UserWarning,
             stacklevel=2,
         )
-        assert abs(gap_kJ) < Decimal("5")
+        point = "s1_p01" if observation_id.endswith("s1_p01") else "s2_p01"
+        expected_gap = _CLEARED_FRAME_GAP_KJ[(point, label)]
+        # 0.001 kJ/mol is below a 1 kJ/mol frame change.
+        assert abs(gap_kJ - expected_gap) < Decimal("0.001"), (
+            observation_id, label, gap_kJ, expected_gap,
+        )
         assert residual - quas > Decimal("0.9")
 
 
