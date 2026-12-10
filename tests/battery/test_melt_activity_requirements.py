@@ -15,6 +15,8 @@ from types import SimpleNamespace
 
 import pytest
 
+import simulator.battery.consumer_inputs as consumer_inputs_module
+import simulator.battery.generators.bench as bench_generator
 from simulator.battery.consumer_inputs import REQUIREMENTS, collect_consumer_inputs
 from simulator.battery.enums import (
     AmountBasis,
@@ -43,6 +45,7 @@ from simulator.battery.waypoints import (
     MELT_ACTIVITY_ENGINES,
     GapReason,
     ReadinessStatus,
+    WaypointAuthority,
     consumer_readiness,
 )
 from tests.battery import factories as f
@@ -139,6 +142,15 @@ def test_real_feo_activity_compositions_reach_openimcc(
     )
 
     assert request is not None, extract_name
+    if extract.stem == "oneill-2002-feo-activity-coefficients-cmas":
+        assert not any(
+            flag.get("flag_id") == "reference_state_default"
+            for flag in request.readiness.flags
+        )
+        prediction = predict_with_engine(
+            Engine.OPENIMCC, observation, experiment=experiment
+        )
+        assert prediction.execution.state is ExecutionState.PRODUCED
     if extract.stem == "basu-2008-feo-steelmaking":
         joint_gap = next(
             (
@@ -895,20 +907,214 @@ def test_other_quantities_are_not_applicable_and_do_not_loosen_engine_point():
     assert engine_point[0].status is not ReadinessStatus.READY
 
 
-def test_stolyarova_untyped_reference_state_is_not_consumed():
+def _has_reference_state_default(results):
+    return any(
+        flag.get("flag_id") == "reference_state_default"
+        for result in results
+        for flag in result.readiness.flags
+    )
+
+
+def _bench_for_migrated_observation(migrator, experiment, observation):
+    if experiment.bench_id is not None:
+        bench = migrator.result.benches.get(experiment.bench_id)
+        if bench is not None:
+            return bench
+    return Bench(
+        experiment.bench_id or observation.observation_id,
+        experiment.work_id or observation.source_id or observation.observation_id,
+        BenchIdentity(BenchIdentityBasis.DESCRIBED_IN_THIS_WORK),
+    )
+
+
+def test_printed_pure_liquid_reference_scores_without_default_flag():
     experiment, bench, observation = _case(
-        composition=_composition(("CaO", "0.6"), ("SiO2", "0.4")),
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        known_reference=True,
+        formula="Na2O",
+        phase=Phase.L,
+    )
+    results = _melt(experiment, bench, observation)
+    assert any(item.payload is not None for item in results)
+    assert not _has_reference_state_default(results)
+
+
+def test_unprinted_kems_oxide_reference_uses_stable_phase_default_and_flag():
+    from simulator.battery.enums import Engine, ExecutionState
+    from simulator.battery.score import predict_with_engine
+
+    experiment, bench, observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
         known_reference=False,
-        formula="SiO2",
+        formula="Na2O",
+        temperature=Value.point_of(Decimal("2000")),
     )
     observation = replace(
         observation, source_id="kems-053-stolyarova-1991"
     )
     results = _melt(experiment, bench, observation)
+    assert any(item.payload is not None for item in results)
+    assert _has_reference_state_default(results)
+    default_flag = next(
+        flag
+        for item in results
+        for flag in item.readiness.flags
+        if flag.get("flag_id") == "reference_state_default"
+    )
+    assert default_flag["authority"] == "extrapolated"
+    assert "Na2O" in default_flag["notice"]
+    assert "2000" in default_flag["notice"]
+    prediction = predict_with_engine(
+        Engine.OPENIMCC, observation, experiment=experiment
+    )
+    assert prediction.execution.state is ExecutionState.PRODUCED
+
+
+def test_unprinted_compound_oxide_reference_uses_the_same_janaf_default():
+    experiment, bench, observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        known_reference=False,
+        formula="NaBO2",
+        temperature=Value.point_of(Decimal("2000")),
+    )
+
+    resolution = collect_consumer_inputs(
+        experiment, bench, observation
+    ).reference_state
+
+    assert resolution.authority is WaypointAuthority.EXTRAPOLATED
+    assert resolution.state is not None
+    assert resolution.state.endmember.formula == "NaBO2"
+
+
+@pytest.mark.parametrize(
+    "reason",
+    (
+        "source names a vapour reference; no typed vapour convention exists",
+        "source standard_state is not typed: virtual reference melt with X SiO2 = 0.45",
+        "CSA6 is a multicomponent melt reference, not a pure oxide",
+    ),
+    ids=("vapour-reference", "non-oxide-reference", "multicomponent-melt-reference"),
+)
+def test_explicit_untyped_reference_basis_still_refuses_as_mismatch(reason):
+    experiment, bench, observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        known_reference=False,
+        formula="Na2O",
+    )
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            reference_state=State.unknown(reason),
+        ),
+    )
+    results = _melt(experiment, bench, observation)
     assert all(item.payload is None for item in results)
     assert all(item.readiness.status is ReadinessStatus.NOT_APPLICABLE for item in results)
-    assert results[0].readiness.gaps[0].waypoint == "reference_state"
-    assert results[0].readiness.gaps[0].reason is GapReason.MISSING_EVIDENCE
+    assert results[0].readiness.gaps[0].reason is GapReason.REFERENCE_STATE_MISMATCH
+    assert not _has_reference_state_default(results)
+
+
+def test_real_printed_reference_melt_is_not_defaulted_to_a_pure_oxide():
+    from pathlib import Path
+
+    from tests.battery.factories import migrate_one_extract
+
+    root = Path(__file__).resolve().parents[2]
+    extract = root / "data/literature/extracts/inoue-suito-1982-na-silicate-sulfur-partitions.yaml"
+    migrator = migrate_one_extract(root, extract, index=None, aliases={})
+    migrator.finalize()
+    observation = next(
+        row
+        for row in migrator.result.observations.values()
+        if row.source_id == extract.stem
+        and "inoue_suito_1982_na2o_activity_haller_1250" in row.observation_id
+    )
+    experiment = migrator.result.experiments[observation.experiment_id]
+    bench = _bench_for_migrated_observation(migrator, experiment, observation)
+    results = _melt(experiment, bench, observation)
+    assert all(item.payload is None for item in results)
+    assert results[0].readiness.gaps[0].reason is GapReason.REFERENCE_STATE_MISMATCH
+    assert not _has_reference_state_default(results)
+
+
+def test_real_untyped_liquid_wuestite_reference_is_not_defaulted():
+    from pathlib import Path
+
+    from tests.battery.factories import migrate_one_extract
+
+    root = Path(__file__).resolve().parents[2]
+    extract = root / "data/literature/extracts/colson-floden-haugen-2005-nio-feo-o2-activities.yaml"
+    migrator = migrate_one_extract(root, extract, index=None, aliases={})
+    migrator.finalize()
+    observation = next(
+        row
+        for row in migrator.result.observations.values()
+        if row.source_id == extract.stem
+        and "p007_t03_r02_c04" in row.observation_id
+    )
+    experiment = migrator.result.experiments[observation.experiment_id]
+    bench = _bench_for_migrated_observation(migrator, experiment, observation)
+    results = _melt(experiment, bench, observation)
+    assert all(item.payload is None for item in results)
+    assert results[0].readiness.gaps[0].reason is GapReason.REFERENCE_STATE_MISMATCH
+    assert not _has_reference_state_default(results)
+
+
+def test_mutation_probe_reference_default_flag_cannot_be_dropped(monkeypatch):
+    experiment, bench, observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        known_reference=False,
+        formula="Na2O",
+        temperature=Value.point_of(Decimal("2000")),
+    )
+    original = bench_generator._readiness_flags
+
+    def drop_default_flag(provenance, payload):
+        return tuple(
+            flag
+            for flag in original(provenance, payload)
+            if flag.get("flag_id") != "reference_state_default"
+        )
+
+    monkeypatch.setattr(bench_generator, "_readiness_flags", drop_default_flag)
+    with pytest.raises(AssertionError):
+        assert _has_reference_state_default(_melt(experiment, bench, observation))
+
+
+def test_mutation_probe_default_cannot_override_a_printed_reference(monkeypatch):
+    experiment, bench, observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        known_reference=True,
+        formula="Na2O",
+        phase=Phase.L,
+    )
+    original = consumer_inputs_module.resolve_melt_activity_reference_state
+
+    def default_even_when_printed(row, method, temperature):
+        row = replace(
+            row,
+            identity=replace(
+                row.identity,
+                reference_state=State.unknown("qualifier does not name a reference_state"),
+            ),
+        )
+        return original(row, method, temperature)
+
+    monkeypatch.setattr(
+        consumer_inputs_module,
+        "resolve_melt_activity_reference_state",
+        default_even_when_printed,
+    )
+    with pytest.raises(AssertionError):
+        assert not _has_reference_state_default(_melt(experiment, bench, observation))
 
 
 @pytest.mark.parametrize("oxide", ["TiO2", "Cr2O3", "MnO", "V2O3", "Eu2O3", "CeO2", "SO3", "Ga2O3"])

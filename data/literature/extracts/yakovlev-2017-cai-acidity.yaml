@@ -1515,7 +1515,18 @@ species:
       - 1873.15
       - 1873.15
       phase: l
-      standard_state: 'Equation (4), published page 254: p_i = p_i° a_i = p_i° x_i γ_i, where p_i is the partial pressure of component i in melt, p_i° is the partial pressure of pure component i, a_i is the activity of component i in the melt, x_i is the molar fraction of component i in the melt, and γ_i is the activity coefficient of component i in the melt. The physical phase of the pure component is not stated.'
+      standard_state: &yakovlev_sio2_reference
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: SiO2
+              phase: {tag: unknown, reason: source does not state the pure-component phase}
+            component_basis: SiO2
+        inferred: false
+        locator: {page: 4, published_page: 254, pdf_page_index: 3, equation: '4'}
+        note: Pure oxide component reference; its physical phase is unspecified.
       units: dimensionless activity
       values:
         quantity: activity
@@ -1910,7 +1921,7 @@ species:
       - 1873.15
       - 1873.15
       phase: l
-      standard_state: 'Equation (4), published page 254: p_i = p_i° a_i = p_i° x_i γ_i, where p_i is the partial pressure of component i in melt, p_i° is the partial pressure of pure component i, a_i is the activity of component i in the melt, x_i is the molar fraction of component i in the melt, and γ_i is the activity coefficient of component i in the melt. The physical phase of the pure component is not stated.'
+      standard_state: *yakovlev_sio2_reference
       units: dimensionless activity
       values:
         quantity: activity
@@ -6062,6 +6073,18 @@ species:
                 note: Y-axis read 56.42 ± 0.08 wt% at page pixel y=897.8.
     - observation_id: yakovlev_2017_fig5_MgO_s3
       type: activity_coefficient
+      standard_state: &yakovlev_mgo_reference
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: MgO
+              phase: {tag: unknown, reason: source does not state the pure-component phase}
+            component_basis: MgO
+        inferred: false
+        locator: {page: 4, published_page: 254, pdf_page_index: 3, equation: '4'}
+        note: Pure oxide component reference; its physical phase is unspecified.
       locator:
         page: 4
         published_page: 254
@@ -6082,7 +6105,6 @@ species:
       - 1873.15
       - 1873.15
       phase: l
-      standard_state: 'Equation (4), published page 254: p_i = p_i° a_i = p_i° x_i γ_i, where p_i is the partial pressure of component i in melt, p_i° is the partial pressure of pure component i, a_i is the activity of component i in the melt, x_i is the molar fraction of component i in the melt, and γ_i is the activity coefficient of component i in the melt. The physical phase of the pure component is not stated.'
       units: dimensionless activity
       values:
         quantity: activity
@@ -6168,6 +6190,7 @@ species:
                 note: Axis read 28.13 mol% CaO ± 0.040. Closure is inferred from the caption.
     - observation_id: yakovlev_2017_fig5_MgO_s4
       type: activity_coefficient
+      standard_state: *yakovlev_mgo_reference
       locator:
         page: 4
         published_page: 254
@@ -6189,7 +6212,6 @@ species:
       - 1873.15
       - 1873.15
       phase: l
-      standard_state: 'Equation (4), published page 254: p_i = p_i° a_i = p_i° x_i γ_i, where p_i is the partial pressure of component i in melt, p_i° is the partial pressure of pure component i, a_i is the activity of component i in the melt, x_i is the molar fraction of component i in the melt, and γ_i is the activity coefficient of component i in the melt. The physical phase of the pure component is not stated.'
       units: dimensionless activity
       values:
         quantity: activity
@@ -6431,6 +6453,7 @@ species:
                 note: Axis read 30.03 mol% CaO ± 0.150. Closure is inferred from the caption.
     - observation_id: yakovlev_2017_fig6_MgO_s3
       type: activity_coefficient
+      standard_state: *yakovlev_mgo_reference
       locator:
         page: 4
         published_page: 254
@@ -6450,7 +6473,6 @@ species:
       - 1873.15
       - 1873.15
       phase: l
-      standard_state: 'Equation (4), published page 254: p_i = p_i° a_i = p_i° x_i γ_i, where p_i is the partial pressure of component i in melt, p_i° is the partial pressure of pure component i, a_i is the activity of component i in the melt, x_i is the molar fraction of component i in the melt, and γ_i is the activity coefficient of component i in the melt. The physical phase of the pure component is not stated.'
       units: dimensionless activity
       values:
         quantity: activity
@@ -6488,6 +6510,7 @@ species:
           Al2O3_mole_percent_as_read: '9.89'
     - observation_id: yakovlev_2017_fig6_MgO_s4
       type: activity_coefficient
+      standard_state: *yakovlev_mgo_reference
       locator:
         page: 4
         published_page: 254
@@ -6509,7 +6532,6 @@ species:
       - 1873.15
       - 1873.15
       phase: l
-      standard_state: 'Equation (4), published page 254: p_i = p_i° a_i = p_i° x_i γ_i, where p_i is the partial pressure of component i in melt, p_i° is the partial pressure of pure component i, a_i is the activity of component i in the melt, x_i is the molar fraction of component i in the melt, and γ_i is the activity coefficient of component i in the melt. The physical phase of the pure component is not stated.'
       units: dimensionless activity
       values:
         quantity: activity

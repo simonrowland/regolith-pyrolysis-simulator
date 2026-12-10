@@ -23,7 +23,7 @@ from simulator.battery.records import (
 from simulator.battery.migrate import to_plain
 from simulator.battery.waypoints import (
     ConsumerReadiness, ReadinessStatus, ReadinessGap, GapReason,
-    ENGINE_POINT_CONSUMERS, MELT_ACTIVITY_ENGINES, Waypoint,
+    ENGINE_POINT_CONSUMERS, MELT_ACTIVITY_ENGINES, Waypoint, WaypointAuthority,
     WaypointFlag,
     WaypointResult, _prediction_pressure_waypoint, pure_substance_engine_point_gap,
     is_invalid_row_composition_gap,
@@ -877,6 +877,12 @@ def melt_activity_requests(
                     "engine_reports": reported,
                 },
             }
+            if reference.authority is WaypointAuthority.EXTRAPOLATED:
+                routes["reference_state"].update({
+                    "authority": reference.authority.value,
+                    "flag_id": "reference_state_default",
+                    "notice": reference.notice,
+                })
             if shared is not None:
                 payload["fO2_log"] = shared.log10_fO2_bar
                 payload["fO2_tier"] = shared.tier

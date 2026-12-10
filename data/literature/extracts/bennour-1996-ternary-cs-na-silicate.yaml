@@ -816,7 +816,13 @@ species:
       - 1573
       - 1573
       phase: l
-      standard_state: 'Second reference state (dimer hypothesis): Cs2Si_nO_(2n+1) silicate end member for XSiO2 = 0.50; a=1 at the section end x(Cs2O) = 0.50. Our results on the mixing of {(1 − X₂ − X₃) SiO₂, X₂Cs₂O, X₃Na₂O} are calculated by assuming the second reference state that means that the oxide activities are related to the square of the ionic intensities.'
+      standard_state:
+        state:
+          tag: unknown
+          reason: Printed dimer reference is a Cs silicate end member, not a pure Cs2O end member.
+        inferred: false
+        locator: {page: 11, published_page: 238, pdf_page_index: 10, equation: '6'}
+        note: Second-reference convention for the dimer hypothesis.
       regime: kems_effusion
       units: dimensionless activity; mole-fraction composition
       values:
@@ -1419,7 +1425,13 @@ species:
       - 1573
       - 1573
       phase: l
-      standard_state: 'Second reference state (dimer hypothesis): Cs2Si_nO_(2n+1) silicate end member for XSiO2 = 0.85; a=1 at the section end x(Cs2O) = 0.15. Our results on the mixing of {(1 − X₂ − X₃) SiO₂, X₂Cs₂O, X₃Na₂O} are calculated by assuming the second reference state that means that the oxide activities are related to the square of the ionic intensities.'
+      standard_state:
+        state:
+          tag: unknown
+          reason: Printed dimer reference is a Cs silicate end member, not a pure Cs2O end member.
+        inferred: false
+        locator: {page: 11, published_page: 238, pdf_page_index: 10, equation: '6'}
+        note: Second-reference convention for the dimer hypothesis.
       regime: kems_effusion
       units: dimensionless activity; mole-fraction composition
       values:

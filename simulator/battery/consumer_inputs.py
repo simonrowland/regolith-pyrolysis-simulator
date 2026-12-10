@@ -42,7 +42,7 @@ class ConsumerInputs:
     run_charges: SpeciesWaypoints
     evidence: Mapping[str, object]
     constraints: tuple[ConsumerReadiness, ...]
-    # Owner decision: preserve a typed source reference or provide typed absence.
+    # Owner decision: preserve a printed state or apply the typed oxide default.
     reference_state: MeltActivityReferenceResolution
     # Activity / activity-coefficient rows only. Other observables are not this consumer.
     melt_activity: bool = False
@@ -189,7 +189,9 @@ def collect_consumer_inputs(experiment, bench, observation=None) -> ConsumerInpu
         melt_activity=is_melt_activity_observation(observation),
         identity_composition=identity_composition_waypoint(observation),
         pure_substance_reference=observation is not None and is_pure_substance_engine_reference(observation),
-        reference_state=resolve_melt_activity_reference_state(observation),
+        reference_state=resolve_melt_activity_reference_state(
+            observation, experiment.method, waypoints["temperature_K"]
+        ),
         activity_quantity=_activity_quantity(observation),
         measured_species=(
             observation.identity.species.formula

@@ -1764,7 +1764,18 @@ species:
       - 1663.0
       phase: FetO-P2O5_oxide_melt_in_Fe_crucible
       condensed_form: *id002
-      standard_state: gamma_P2O5 relative to P2O5(l) using Turkdogan and Pearson (ref 17)
+      standard_state:
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: P2O5
+              phase: {tag: value, value: l}
+            component_basis: P2O5
+        inferred: false
+        locator: {published_page: 1917, pdf_page_index: 6, section: 4.3.3}
+      standard_state_as_printed: P2O5(l)
       regime: kems_effusion
       units: dimensionless activity coefficient
       values:

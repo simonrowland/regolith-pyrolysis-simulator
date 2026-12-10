@@ -94,13 +94,18 @@ species:
       - 2200.0
       phase: Al2O3-SiO2 melt
       experiment: shornikov-2000-kems-aluminosilicate-melts
-      standard_state: 'Equation (14) on published page 685 integrates ln a(SiO2) from x(Al2O3)=0 by the
-        Belton–Fruehan ion-current ratio. Published page 686 says this avoids errors from the thermodynamic
-        functions of pure components selected as standard states. The paper does not name the phase of
-        that pure-composition limit. The reference phase is not stated. The 2026-10-20 pure-oxide phase
-        inference is not applied: the anchor is the extrapolated integration limit of equation (14), not
-        a reference-ion-current measurement over a pure oxide and not a tabulated pure-oxide standard at the experiment
-        temperature.'
+      standard_state: &shornikov_2000_sio2_reference
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: SiO2
+              phase: {tag: unknown, reason: source does not state the pure-component phase}
+            component_basis: SiO2
+        inferred: false
+        locator: {page: 3, published_page: 686, pdf_page_index: 2}
+        note: Pure-component standard state; its physical phase is unspecified.
       regime: kems_effusion
       units: dimensionless activity; x(Al2O3) mol% as plotted on a linear axis
       values:
@@ -439,13 +444,7 @@ species:
       - 2300.0
       phase: Al2O3-SiO2 melt
       experiment: shornikov-2000-kems-aluminosilicate-melts
-      standard_state: 'Equation (14) on published page 685 integrates ln a(SiO2) from x(Al2O3)=0 by the
-        Belton–Fruehan ion-current ratio. Published page 686 says this avoids errors from the thermodynamic
-        functions of pure components selected as standard states. The paper does not name the phase of
-        that pure-composition limit. The reference phase is not stated. The 2026-10-20 pure-oxide phase
-        inference is not applied: the anchor is the extrapolated integration limit of equation (14), not
-        a reference-ion-current measurement over a pure oxide and not a tabulated pure-oxide standard at the experiment
-        temperature.'
+      standard_state: *shornikov_2000_sio2_reference
       regime: kems_effusion
       units: dimensionless activity; x(Al2O3) mol% as plotted on a linear axis
       values:
@@ -1053,13 +1052,7 @@ species:
       - 2400.0
       phase: Al2O3-SiO2 melt
       experiment: shornikov-2000-kems-aluminosilicate-melts
-      standard_state: 'Equation (14) on published page 685 integrates ln a(SiO2) from x(Al2O3)=0 by the
-        Belton–Fruehan ion-current ratio. Published page 686 says this avoids errors from the thermodynamic
-        functions of pure components selected as standard states. The paper does not name the phase of
-        that pure-composition limit. The reference phase is not stated. The 2026-10-20 pure-oxide phase
-        inference is not applied: the anchor is the extrapolated integration limit of equation (14), not
-        a reference-ion-current measurement over a pure oxide and not a tabulated pure-oxide standard at the experiment
-        temperature.'
+      standard_state: *shornikov_2000_sio2_reference
       regime: kems_effusion
       units: dimensionless activity; x(Al2O3) mol% as plotted on a linear axis
       values:
@@ -2355,13 +2348,18 @@ species:
       - 2200.0
       phase: Al2O3-SiO2 melt
       experiment: shornikov-2000-kems-aluminosilicate-melts
-      standard_state: 'Published page 685: the liquidus curve obtained in [1] determined the choice of
-        standard states for calculating the activities of aluminum oxide in Al2O3–SiO2 melts (Fig. 2).
-        The lower integration limit in equation (1) was set equal to the x*(SiO2) concentrations of the
-        line of corundum crystallization, 28.56 ± 0.15 mol % SiO2 at 2200 K. The paper does not name a
-        pure oxide endmember for that limit. The reference phase is not stated. The 2026-10-20 pure-oxide
-        phase inference is not applied: the anchor is the corundum crystallization line at x*, not a pure
-        oxide measured in the cell.'
+      standard_state: &shornikov_2000_al2o3_reference
+        state:
+          tag: value
+          value:
+            convention: raoultian_pure_endmember
+            endmember:
+              formula: Al2O3
+              phase: {tag: unknown, reason: source does not state the pure-component phase}
+            component_basis: Al2O3
+        inferred: false
+        locator: {page: 3, published_page: 686, pdf_page_index: 2}
+        note: Pure-component standard state; its physical phase is unspecified.
       regime: kems_effusion
       units: dimensionless activity; x(Al2O3) mol% as plotted on a linear axis
       values:
@@ -2760,13 +2758,7 @@ species:
       - 2300.0
       phase: Al2O3-SiO2 melt
       experiment: shornikov-2000-kems-aluminosilicate-melts
-      standard_state: 'Published page 685: the liquidus curve obtained in [1] determined the choice of
-        standard states for calculating the activities of aluminum oxide in Al2O3–SiO2 melts (Fig. 2).
-        The lower integration limit in equation (1) was set equal to the x*(SiO2) concentrations of the
-        line of corundum crystallization, 9.90 ± 0.15 mol % SiO2 at 2300 K. The paper does not name a
-        pure oxide endmember for that limit. The reference phase is not stated. The 2026-10-20 pure-oxide
-        phase inference is not applied: the anchor is the corundum crystallization line at x*, not a pure
-        oxide measured in the cell.'
+      standard_state: *shornikov_2000_al2o3_reference
       regime: kems_effusion
       units: dimensionless activity; x(Al2O3) mol% as plotted on a linear axis
       values:
@@ -3403,13 +3395,7 @@ species:
       - 2400.0
       phase: Al2O3-SiO2 melt
       experiment: shornikov-2000-kems-aluminosilicate-melts
-      standard_state: 'Published page 685: the liquidus curve obtained in [1] determined the choice of
-        standard states for calculating the activities of aluminum oxide in Al2O3–SiO2 melts (Fig. 2).
-        The lower integration limit in equation (1) was set equal to the x*(SiO2) concentrations of the
-        line of corundum crystallization, x*(SiO2) = 0 at 2400 K. The paper does not name a pure oxide
-        endmember for that limit. The reference phase is not stated. The 2026-10-20 pure-oxide phase inference
-        is not applied: the anchor is the corundum crystallization line at x*, not a pure oxide measured
-        in the cell.'
+      standard_state: *shornikov_2000_al2o3_reference
       regime: kems_effusion
       units: dimensionless activity; x(Al2O3) mol% as plotted on a linear axis
       values:
