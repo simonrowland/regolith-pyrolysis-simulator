@@ -2084,6 +2084,62 @@ def test_provider_splits_baffle_product_from_wall_deposit(
     for element, net in dict(proposal.atom_balance_proof).items():
         assert abs(net) < 1e-9
 
+    # Premise: SiO disproportionation is 2 SiO -> Si + SiO2. For an account
+    # receiving f mol SiO, the products carry 0.5f mol Si in Si and 0.5f mol
+    # Si plus f mol O in SiO2. Units are mol-atoms. The 75/25 wall/baffle
+    # split must conserve each share independently before the account totals
+    # are summed; no other reactant can source these atoms.
+    source_map = result.diagnostic["_origin_credit_sources"]
+
+    def mapped_sio_atoms(
+        account: str,
+        product: str,
+        element: str,
+    ) -> float:
+        return math.fsum(
+            float(row["mol_atoms"])
+            for row in source_map.get(account, {}).get(product, {}).get(
+                element, []
+            )
+            if row["account"] == "process.overhead_gas"
+            and row["species"] == "SiO"
+        )
+
+    assert mapped_sio_atoms(
+        "process.condensation_train", "Si", "Si"
+    ) + mapped_sio_atoms(
+        "process.condensation_train", "SiO2", "Si"
+    ) == pytest.approx(baffle_mol, rel=1.0e-12, abs=1.0e-14)
+    assert mapped_sio_atoms(
+        "process.wall_deposit", "Si", "Si"
+    ) + mapped_sio_atoms(
+        "process.wall_deposit", "SiO2", "Si"
+    ) == pytest.approx(wall_mol, rel=1.0e-12, abs=1.0e-14)
+    assert mapped_sio_atoms(
+        "process.condensation_train", "SiO2", "O"
+    ) == pytest.approx(
+        baffle_mol, rel=1.0e-12, abs=1.0e-14
+    )
+    assert mapped_sio_atoms(
+        "process.wall_deposit", "SiO2", "O"
+    ) == pytest.approx(
+        wall_mol, rel=1.0e-12, abs=1.0e-14
+    )
+    assert mapped_sio_atoms(
+        "process.condensation_train", "Si", "Si"
+    ) + mapped_sio_atoms(
+        "process.wall_deposit", "Si", "Si"
+    ) == pytest.approx(
+        expected_sio_mol, rel=1.0e-12, abs=1.0e-14
+    )
+    assert mapped_sio_atoms(
+        "process.condensation_train", "SiO2", "O"
+    ) + mapped_sio_atoms(
+        "process.wall_deposit", "SiO2", "O"
+    ) == pytest.approx(
+        expected_sio_mol, rel=1.0e-12, abs=1.0e-14
+    )
+
 
 def test_provider_sio_wall_plan_matches_declared_free_reaction(
     vapor_pressure_data, feedstocks_data, setpoints_data

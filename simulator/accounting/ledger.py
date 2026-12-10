@@ -1399,15 +1399,18 @@ class AtomLedger:
                         float(account_origins.get(origin, 0.0)) > tolerance
                         for origin in MATERIAL_ORIGINS
                     )
-                    # ``reservoir.fo2_buffer`` contains O2 only, so its O
-                    # atoms form one well-mixed molecular pool just like the
-                    # overhead O2 species pool. Algebra: a withdrawal W draws
-                    # W*I_origin/sum(I) mol O-atoms from each origin. Units
-                    # are mol O-atoms. Limit: this exception is specific to
-                    # the O2-only buffer; other mixed-origin accounts still
-                    # require an explicit amalgamated-pool declaration.
+                    # Premise: cleaned_melt is a well-mixed reservoir at the
+                    # hour scale, so a generic partial element debit samples
+                    # each live origin in its account share. Algebra: a debit
+                    # W takes W*I_origin/sum(I) mol-atoms from each origin.
+                    # Units are mol-atoms. Limit: this applies only to
+                    # unnamed partial debits; an explicit origin allocation
+                    # above wins, and the approximation does not resolve
+                    # sub-hour spatial segregation. The O2-only buffer is
+                    # likewise a well-mixed molecular pool.
                     pool_ratio = live_origins > 1 and (
                         (account, element) in self._amalgamated_pool_elements
+                        or account == "process.cleaned_melt"
                         or (
                             account == "reservoir.fo2_buffer"
                             and element == "O"

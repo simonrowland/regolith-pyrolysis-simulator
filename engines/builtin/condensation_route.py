@@ -490,6 +490,22 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 },
             )
 
+        # Preserve the current baffle credit rows before wall products are
+        # merged below. A species may be credited both to a baffle account
+        # and to one or more wall accounts; origin follows each (account,
+        # species) lot, so the baffle reaction map must never search across
+        # the later wall rows.
+        baffle_credit_mol_by_account: dict[str, dict[str, float]] = {}
+        for account, products in credits.items():
+            for product, mol in products.items():
+                current_mol = float(mol) - float(
+                    prior_credits.get(account, {}).get(product, 0.0)
+                )
+                if current_mol > 0.0:
+                    baffle_credit_mol_by_account.setdefault(account, {})[
+                        str(product)
+                    ] = current_mol
+
         if not credits and not wall_plan["product_mol_by_account"]:
             return IntentResult(
                 intent=ChemistryIntent.CONDENSATION_ROUTE,
@@ -578,17 +594,54 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         origin_credit_sources: dict[
             str, dict[str, dict[str, list[dict[str, Any]]]]
         ] = {}
+        stage3_oxide_product_mol_by_account: dict[str, float] = {}
+
+        def split_baffle_product_by_account(
+            product: str,
+            product_mol: float,
+        ) -> dict[str, float]:
+            """Allocate a baffle product by the amounts in its credit lots."""
+            rows = [
+                (account, float(products.get(product, 0.0)))
+                for account, products in baffle_credit_mol_by_account.items()
+                if float(products.get(product, 0.0)) > 0.0
+            ]
+            total_mol = math.fsum(mol for _account, mol in rows)
+            if total_mol <= 0.0 or product_mol <= 0.0:
+                return {}
+            # Premise: account rows partition this same product from one
+            # baffle reaction. Algebra: each row receives product_mol times
+            # its account mol divided by the total account mol; shares sum to
+            # product_mol. Units are mol product; the ratio is dimensionless.
+            # Limit: only baffle lots participate here; wall lots are mapped
+            # independently from their own reaction rows below.
+            remaining_mol = float(product_mol)
+            shares: dict[str, float] = {}
+            for index, (account, account_mol) in enumerate(rows):
+                share = (
+                    remaining_mol
+                    if index == len(rows) - 1
+                    else float(product_mol) * account_mol / total_mol
+                )
+                if share > 0.0:
+                    shares[account] = share
+                    remaining_mol -= share
+            return shares
+
         if reactive_mol > 0.0 and stage3_oxide:
             oxide_formula = resolve_species_formula(stage3_oxide, registry)
-            oxide_account = next(
-                (
-                    account
-                    for account, species_moles in credits.items()
-                    if stage3_oxide in species_moles
-                ),
-                None,
+            stage3_oxide_product_mol_by_account = split_baffle_product_by_account(
+                stage3_oxide, oxide_mol
             )
-            if oxide_account is not None:
+            if not stage3_oxide_product_mol_by_account:
+                raise OriginUnresolvedError(
+                    "stage-3 oxide has no baffle credit row: "
+                    f"{stage3_oxide}"
+                )
+            for (
+                oxide_account,
+                oxide_account_mol,
+            ) in stage3_oxide_product_mol_by_account.items():
                 element_sources = {}
                 for element, coefficient in oxide_formula.elements.items():
                     source_species = (
@@ -600,7 +653,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     # or O2 debit; units are mol oxide * atoms/oxide. This
                     # explicit reaction map excludes non-reactive vapor O;
                     # source species and extents are fixed by this reaction.
-                    source_atoms = oxide_mol * float(coefficient)
+                    source_atoms = oxide_account_mol * float(coefficient)
                     if source_atoms > 0.0:
                         element_sources[str(element)] = [{
                             "account": "process.overhead_gas",
@@ -710,19 +763,6 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                             + origin_rows
                         )
 
-        def credit_account_for_product(product: str) -> str | None:
-            accounts = [
-                account
-                for account, product_moles in credits.items()
-                if float(product_moles.get(product, 0.0)) > 0.0
-            ]
-            if len(accounts) > 1:
-                raise OriginUnresolvedError(
-                    "condensation product has multiple credit accounts: "
-                    f"{product}"
-                )
-            return accounts[0] if accounts else None
-
         # Baffle reactions are single-parent vapor transforms, sometimes with
         # an O2 reactant. Their booking rows state the exact leg; ordinary
         # condensation products use the vapor species itself as the sole
@@ -737,17 +777,35 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             if isinstance(booking, Mapping)
             else []
         )
-        mapped_baffle_product_mol: dict[str, float] = {}
+        mapped_baffle_product_mol_by_account: dict[
+            str, dict[str, float]
+        ] = {}
         mapped_baffle_vapour_mol = 0.0
         for leg in baffle_legs:
             leg_products: dict[str, dict[str, float]] = {}
             for product, mol in dict(leg.get("products_mol") or {}).items():
-                account = credit_account_for_product(str(product))
-                if account is not None and float(mol) > 0.0:
-                    leg_products.setdefault(account, {})[str(product)] = float(mol)
-                    mapped_baffle_product_mol[str(product)] = (
-                        mapped_baffle_product_mol.get(str(product), 0.0)
-                        + float(mol)
+                product = str(product)
+                product_mol = float(mol)
+                if product_mol <= 0.0:
+                    continue
+                account_shares = split_baffle_product_by_account(
+                    product, product_mol
+                )
+                if not account_shares:
+                    raise OriginUnresolvedError(
+                        "baffle reaction product has no credit row: "
+                        f"{product}"
+                    )
+                for account, account_mol in account_shares.items():
+                    leg_products.setdefault(account, {})[product] = (
+                        leg_products.setdefault(account, {}).get(product, 0.0)
+                        + account_mol
+                    )
+                    account_products = mapped_baffle_product_mol_by_account.setdefault(
+                        account, {}
+                    )
+                    account_products[product] = (
+                        account_products.get(product, 0.0) + account_mol
                     )
             if leg_products:
                 leg_vapour_mol = float(leg.get("vapour_mol") or 0.0)
@@ -771,16 +829,23 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             - mapped_baffle_vapour_mol,
         )
         ordinary_baffle_products: dict[str, dict[str, float]] = {}
-        for product, mol in condensed_product_mol.items():
-            product = str(product)
-            remainder = float(mol) - mapped_baffle_product_mol.get(product, 0.0)
-            if product == stage3_oxide:
-                # Its complete atom map was written directly from stage-3's
-                # named Na/K and O2 debits above.
-                continue
-            account = credit_account_for_product(product)
-            if account is not None and remainder > 0.0:
-                ordinary_baffle_products.setdefault(account, {})[product] = remainder
+        for account, products in baffle_credit_mol_by_account.items():
+            for product, mol in products.items():
+                mapped_mol = mapped_baffle_product_mol_by_account.get(
+                    account, {}
+                ).get(product, 0.0)
+                if product == stage3_oxide:
+                    # Stage-3 oxide atoms are mapped from its named alkali and
+                    # O2 reactants above; only an additional baffle-leg amount
+                    # can remain for this same account/species.
+                    mapped_mol += float(
+                        stage3_oxide_product_mol_by_account.get(account, 0.0)
+                    )
+                remainder = float(mol) - mapped_mol
+                if remainder > 0.0:
+                    ordinary_baffle_products.setdefault(account, {})[
+                        product
+                    ] = remainder
         if ordinary_baffle_products and baffle_vapour_mol > 0.0:
             append_reaction_origin_map(
                 ordinary_baffle_products,

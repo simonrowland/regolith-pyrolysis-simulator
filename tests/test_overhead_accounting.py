@@ -352,11 +352,12 @@ def test_partial_oxygen_withhold_publishes_pre_scale_rate(monkeypatch):
         parent_mean_rate_factor, rel=1.0e-12
     )
 
-    # Premise: the direct caller uses the same positive predicted product and
-    # limited O2 inventory. Algebra: allowed product remains about
-    # 5.5e-13 kg/h, below the debit floor, so it publishes the pre-scale rate.
-    # Units are kg/h. Limit: with no notice-list promoter, the direct
-    # diagnostic still retains the positive omitted rate.
+    # Premise: the direct caller applies parent depletion before the O2 cap.
+    # Algebra: raw 1 kg/h over 1000 kg parent gives k=0.001 h^-1 and a
+    # one-hour mean rate of raw*(-expm1(-k)/k)=0.9995001666 kg/h; oxygen
+    # scaling withholds that rate before it is committed. Units: k is h^-1
+    # and the published rate is kg/h. Limit: the value is pre-O2-scale, not
+    # pre-parent-depletion; the synthetic ratio isolates this ordering.
     sim._last_evaporation_flux_diagnostic = None
     direct = (
         evaporation_module.EvaporationMixin._analytic_evaporation_depletion_rates(
@@ -374,7 +375,9 @@ def test_partial_oxygen_withhold_publishes_pre_scale_rate(monkeypatch):
     direct_flag = sim._last_evaporation_flux_diagnostic[
         "oxygen_limited_vapor"
     ]["CrO2"]
-    assert direct_flag["rate_kg_hr"] == pytest.approx(1.0)
+    assert direct_flag["rate_kg_hr"] == pytest.approx(
+        parent_mean_rate_factor, rel=1.0e-12
+    )
 
 
 def test_empty_parent_withhold_publishes_predicted_rate(monkeypatch):
@@ -675,8 +678,15 @@ def test_real_provider_partition_changes_across_two_ticks_on_both_paths(
     # ticks so a stale (previous-tick) projection cannot pass.
     sim = _sio_train_sim()
     sim.melt.campaign = CampaignPhase.C2A
-    sim._overhead_headspace_config["enabled"] = finite_headspace_enabled
-    sim.overhead_model._finite_headspace_enabled = finite_headspace_enabled
+    headspace_config = dict(sim._overhead_headspace_config)
+    headspace_config["enabled"] = finite_headspace_enabled
+    if finite_headspace_enabled:
+        # Premise: the finite-headspace branch computes stock pressure with
+        # nRT/V, so enabling it requires a positive configured volume. Use a
+        # one-cubic-metre test vessel; pressure units then remain Pa. Limit:
+        # the disabled branch needs no volume and keeps its original setup.
+        headspace_config["volume_m3"] = 1.0
+    sim._configure_overhead_headspace(headspace_config=headspace_config)
     sim._update_temperature = lambda: None
     sim._get_equilibrium = lambda: object()
     fluxes = iter((
@@ -2424,6 +2434,11 @@ def test_controlled_o2_na_partial_uses_carrier_molar_flow():
     sim = _gas_train_sim()
     sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
     sim.melt.background_gas_species = "Ar"
+    # Premise: positive Ar carrier flow requires a positive Ar cover. Algebra:
+    # the 0.4 mbar total minus 0.2 mbar O2 leaves 0.2 mbar background gas;
+    # a mole fraction of one assigns that remainder to Ar. Units are mbar.
+    # Limit: this is a positive-cover carrier-balance fixture, not zero cover.
+    sim.melt.background_gas_mole_fraction = 1.0
     sim.melt.p_total_mbar = 0.4
     sim.melt.pO2_mbar = 0.2
     cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)

@@ -804,6 +804,155 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
     assert abs(sim._make_snapshot().mass_balance_error_pct) < 5.0e-12
 
 
+def test_production_hour_partial_cleaned_melt_o_debit_is_pro_rata(
+    monkeypatch,
+) -> None:
+    sim = _make_sim()
+    sim.melt.campaign = CampaignPhase.C2A
+    sim.melt.temperature_C = 1600.0
+    sim.melt.p_total_mbar = 0.2
+    sim._reset_redox_source_diagnostics_for_hour()
+
+    melt_mol = sim.atom_ledger.mol_by_account("process.cleaned_melt")
+    total_fe_mol = melt_mol.get("FeO", 0.0) + 2.0 * melt_mol.get(
+        "Fe2O3", 0.0
+    )
+    delta_fe2o3_mol = 0.10
+    target_ferric = (
+        2.0 * melt_mol.get("Fe2O3", 0.0) + 2.0 * delta_fe2o3_mol
+    ) / total_fe_mol
+    monkeypatch.setattr(
+        fe_redox_respeciation,
+        "kress91_fe3_over_sigma_fe",
+        lambda **_: target_ferric,
+    )
+    # 4 FeO + O2 -> 2 Fe2O3: 0.10 mol Fe2O3 needs 0.05 mol reagent O2.
+    # The oxidation leaves reagent O in Fe2O3 beside feedstock O in the
+    # remaining melt, which makes a later account-level O debit mixed-origin.
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas",
+        {"O2": delta_fe2o3_mol / 2.0},
+        source="production-hour mixed-melt oxygen",
+        material_origin="reagent",
+    )
+    assert sim._apply_fe_redox_respeciation()["status"] == "ok"
+    melt_o_before = sim.atom_ledger.origin_atom_moles_by_account()[
+        "process.cleaned_melt"
+    ]["O"]
+    total_melt_o_before = math.fsum(melt_o_before.values())
+    assert melt_o_before["reagent"] > 0.0
+    assert melt_o_before["feedstock"] > 0.0
+
+    fe_data = sim.vapor_pressures["metals"]["Fe"]
+    fe_rate_kg_hr = 1.0e-5
+    flux = EvaporationFlux(
+        species_kg_hr={"Fe": fe_rate_kg_hr},
+        total_kg_hr=fe_rate_kg_hr,
+    )
+    flux.update_totals()
+    committed = []
+
+    monkeypatch.setattr(
+        sim.campaign_mgr,
+        "apply_lab_schedule_controls",
+        lambda *a, **k: None,
+    )
+    monkeypatch.setattr(
+        sim.campaign_mgr,
+        "apply_c2a_staged_gas_controls",
+        lambda *a, **k: None,
+    )
+    monkeypatch.setattr(
+        sim, "_apply_c2a_knudsen_pressure_adjustment", lambda: None
+    )
+    monkeypatch.setattr(sim, "_apply_teststand_chamber_pressure", lambda: None)
+    monkeypatch.setattr(sim, "_update_temperature", lambda: None)
+    monkeypatch.setattr(
+        sim,
+        "_apply_oxygen_reservoir_exchange",
+        lambda **_: sim.melt.oxygen_reservoir,
+    )
+    monkeypatch.setattr(sim, "_apply_o2_bubbler", lambda: {})
+    monkeypatch.setattr(sim, "_apply_char_feo_reduction", lambda: None)
+    monkeypatch.setattr(sim, "_apply_fe_redox_respeciation", lambda **_: {})
+    monkeypatch.setattr(sim, "_apply_native_fe_saturation_split", lambda **_: {})
+    monkeypatch.setattr(
+        sim, "_refresh_oxygen_reservoir_transport_pO2_for_vapor", lambda: None
+    )
+    monkeypatch.setattr(
+        sim,
+        "_get_equilibrium",
+        lambda: SimpleNamespace(liquid_fraction=1.0),
+    )
+    monkeypatch.setattr(sim, "_calculate_surface_closed_evaporation", lambda _eq: flux)
+    monkeypatch.setattr(
+        sim,
+        "_apply_c0_bakeout",
+        lambda **_: {"provider_status": "not_applicable"},
+    )
+    monkeypatch.setattr(
+        sim, "_configure_condensation_operating_conditions", lambda _flux: None
+    )
+    monkeypatch.setattr(sim, "_apply_lab_surface_temperatures", lambda **_: None)
+
+    def commit_hour_flux(hour_flux):
+        _credited, transition = sim._credit_evaporation_transition(
+            "Fe",
+            fe_rate_kg_hr,
+            fe_rate_kg_hr,
+            fe_data,
+            return_transition=True,
+        )
+        assert transition is not None
+        committed.append(transition)
+        sim._ledger_committed_evap_flux_this_tick = hour_flux
+        return hour_flux
+
+    monkeypatch.setattr(sim, "_route_to_condensation", commit_hour_flux)
+    monkeypatch.setattr(
+        sim,
+        "_surface_backpressure_vector_for_flux",
+        lambda _flux: {"Fe": 20.0},
+    )
+    monkeypatch.setattr(
+        sim,
+        "_settle_evaporative_redox_after_batch",
+        lambda **_: None,
+    )
+
+    sim.step()
+
+    assert len(committed) == 1
+    committed[0].validate_conservation(sim.species_formula_registry)
+    feo_debit = next(
+        lot
+        for lot in committed[0].debits
+        if lot.account == "process.cleaned_melt" and "FeO" in lot.species_kg
+    )
+    o_debit_by_origin = {
+        origin: float(values.get("O", 0.0))
+        for origin, values in feo_debit.origin_atom_moles.items()
+    }
+    total_o_debit = math.fsum(o_debit_by_origin.values())
+    assert feo_debit.attribution_method_by_element["O"] == "pool_ratio"
+    assert 0.0 < total_o_debit < total_melt_o_before
+    # Premise: an unnamed partial cleaned-melt O debit samples the hour-scale
+    # well-mixed reservoir. Algebra: each origin debit is W*I_origin/sum(I);
+    # units are mol O-atoms. Limit: an explicitly named origin would override
+    # this ratio, and it does not model sub-hour spatial segregation.
+    assert o_debit_by_origin["reagent"] == pytest.approx(
+        total_o_debit * melt_o_before["reagent"] / total_melt_o_before,
+        rel=1.0e-12,
+        abs=1.0e-14,
+    )
+    assert o_debit_by_origin["feedstock"] == pytest.approx(
+        total_o_debit * melt_o_before["feedstock"] / total_melt_o_before,
+        rel=1.0e-12,
+        abs=1.0e-14,
+    )
+    assert abs(sim._make_snapshot().mass_balance_error_pct) <= 5.0e-12
+
+
 def test_solid_evaporative_buffer_o2_drains_to_headspace_at_fO2_hold(
     monkeypatch,
 ) -> None:
@@ -878,7 +1027,7 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     sim = session.simulator
     hot_hours = set()
     c6_releases = []
-    c6_o2_unavailable_refusal_seen = False
+    c6_o2_unfunded_respeciation_seen = False
     initial_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -914,27 +1063,36 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                         # Fe2O3 -> 2 FeO + 1/2 O2; mol O2 = mol Fe2O3 / 2.
                         assert o2 == pytest.approx(ferric_debit / 2.0, abs=1e-12)
             for diagnostic in sim._fe_redox_respeciation_diagnostics_this_hr:
-                if (
-                    diagnostic.get("reason")
-                    == "fe_redox_respeciation_o2_unavailable"
-                    and float(diagnostic.get("available_o2_mol", 0.0)) == 0.0
-                    and float(diagnostic.get("unfunded_o2_mol", 0.0)) > 0.0
-                ):
-                    c6_o2_unavailable_refusal_seen = True
+                available_o2_mol = float(
+                    diagnostic.get("available_o2_mol", 0.0) or 0.0
+                )
+                applied_o2_mol = float(
+                    diagnostic.get("applied_o2_mol", 0.0) or 0.0
+                )
+                unfunded_o2_mol = float(
+                    diagnostic.get("unfunded_o2_mol", 0.0) or 0.0
+                )
+                if unfunded_o2_mol > 0.0:
+                    # Premise: same-hour committed overhead O2 can fund a
+                    # partial Kress oxidation. Algebra: 0.5 mol O2 is
+                    # consumed per mol Fe2O3, so the applied amount must not
+                    # exceed the available gas and the rest remains flagged.
+                    # Units are mol O2; the limit is zero (complete funding).
+                    assert 0.0 <= applied_o2_mol <= available_o2_mol
+                    c6_o2_unfunded_respeciation_seen = True
         transition_count = len(sim.atom_ledger.transitions)
     assert sim.is_complete()
     assert hot_hours == {167, 168}
-    # C6's Kress target may request more ferric iron, but it can only oxidize
-    # FeO with committed overhead O2. Native Fe0 evaporation is Fe(l)->Fe(g)
-    # and releases none; the Na shuttle's oxygen is already in Na2O. The
-    # studio trace at h244 had 0 mol available against 131.376 mol required,
-    # so the unfunded respeciation is refused and cannot release O2.
+    # C6's Kress target may exceed the same-hour committed overhead O2. Native
+    # Fe0 evaporation is Fe(l)->Fe(g) and releases none; the Na shuttle's
+    # oxygen is already in Na2O. Any gas-funded portion is limited by
+    # 0.5 mol O2 per mol Fe2O3, and the remaining request must stay flagged.
     from tests.chemistry.test_condensation_green_pins import (
         deterministic_gate_payload,
     )
 
     deterministic_gate_payload(sim)
-    assert c6_o2_unavailable_refusal_seen
+    assert c6_o2_unfunded_respeciation_seen
     assert not c6_releases
     final_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)

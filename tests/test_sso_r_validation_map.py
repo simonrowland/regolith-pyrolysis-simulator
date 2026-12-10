@@ -932,31 +932,51 @@ def test_owner_pn2_anchor_reports_current_certification_state(
     assert owner["SiO_provider_pO2_bar"] == pytest.approx(
         owner_closure["predicted_pO2_bar"], rel=1.0e-9, abs=0.0
     )
-    # Premise: a finite positive sweep throttles the open Hertz-Knudsen
-    # bound. Diagnostic K, C, P_eq, q fields come from
-    # simulator/overhead.py:2999-3024 and are carried as closed_form_terms
-    # by :4455-4462 and :4567-4573; C is S/P (:4172-4184). Algebra:
-    # finite S and positive K*P give a positive gas partial, so q>0; the
-    # finite transport resistance also keeps q below the open-HK limit K*P_eq.
-    # Units: K and C are mol/(s Pa), P_eq is Pa, and q and K*P_eq
-    # are mol/s. Limit: infinite sweep approaches the open-HK upper bound;
-    # this positive finite sweep stays strictly below it.
+    # Premise: this owner uses finite positive carrier flow, so the solved
+    # denominator S is finite and positive. The diagnostic publishes K,
+    # P_eq, and q in simulator/overhead.py:2999-3024 and carries the term as
+    # closed_form_terms at :4455-4462 and :4567-4573; carrier flow is exposed
+    # at :4560-4565. Algebra: q=K*P_eq*S/(S+K*P), hence 0<q<K*P_eq for
+    # finite positive S, K, P and P_eq. Units: K and S/P are mol/(s Pa),
+    # P_eq is Pa, and q is mol/s. Limit: the upper bound is approached only
+    # as S tends to infinity; this owner row has finite sweep.
     owner_surface = _surface_capture(
         sso_r_owner_surface.OWNER_RECIPE_PO2_MBAR,
         source="grid",
     )
     owner_diagnostic = owner_surface["diagnostic"]
     sio_term = owner_diagnostic["closed_form_terms"]["SiO"]
+    # Premise: carrier diagnostics publish the empty wall-row list at
+    # simulator/overhead.py:5104 and the evaporation report carries the
+    # returned state at simulator/evaporation.py:1795-1800. Algebra:
+    # report the applicable set as an empty list, preserving diagnostic shape
+    # without inventing a pressure. Units are none; nonempty lists are for
+    # actual unavailable wall-sink rows.
+    assert "sink_wall_pO2_unavailable" in owner_diagnostic
+    assert owner_diagnostic["sink_wall_pO2_unavailable"] == []
     # Premise: this owner grid row is the zero-sink surface limit. Algebra:
     # simulator/overhead.py:3016-3024 packs p_sink_Pa in this diagnostic;
     # the zero-sink owner limit makes it exactly zero. Units are Pa. Limit:
     # this source term applies only to the selected owner recipe row.
     assert sio_term["p_sink_Pa"] == 0.0
-    conductance = float(sio_term["K_mol_s_Pa"])
-    equilibrium_pressure = float(sio_term["P_eq_Pa"])
-    escape_conductance = float(sio_term["C_mol_s_Pa"])
-    q_mol_s = float(sio_term["q_mol_s"])
-    assert math.isfinite(escape_conductance) and escape_conductance > 0.0
+    # Premise: provider surface pressure and the SiO equilibrium series are
+    # stamped from this solved oxygen partial at simulator/evaporation.py:
+    # 2038-2082 and surfaced by scripts/sso_r_validation_map.py:652-657.
+    # Assert numeric presence before conversion so an absent value is a clear
+    # diagnostic failure, not a TypeError at a later arithmetic comparison.
+    raw_terms = tuple(
+        sio_term.get(key)
+        for key in ("K_mol_s_Pa", "P_eq_Pa", "q_mol_s")
+    )
+    assert all(
+        isinstance(value, (int, float)) and math.isfinite(float(value))
+        for value in raw_terms
+    )
+    conductance, equilibrium_pressure, q_mol_s = map(float, raw_terms)
+    carrier_flow = owner_diagnostic.get("carrier_molar_flow_mol_s")
+    assert isinstance(carrier_flow, (int, float))
+    carrier_flow = float(carrier_flow)
+    assert math.isfinite(carrier_flow) and carrier_flow > 0.0
     assert conductance > 0.0 and equilibrium_pressure > 0.0
     assert 0.0 < q_mol_s < conductance * equilibrium_pressure
     # The owner row selects a grid row in

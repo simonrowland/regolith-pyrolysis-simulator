@@ -5101,6 +5101,7 @@ class OverheadGasModel:
                 'sink_pressures_Pa': {},
                 'sink_extrapolations_by_species': {},
                 'sink_extrapolation_warnings': [],
+                'sink_wall_pO2_unavailable': [],
                 'conductance_mol_s_Pa': {},
                 'regime': 'carrier_balance',
                 'knudsen_number': None,

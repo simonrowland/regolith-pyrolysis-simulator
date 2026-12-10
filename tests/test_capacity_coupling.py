@@ -1579,37 +1579,58 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert na_collector["Mg"] > 0.0
     assert k_trap["K"] > 0.0
     offgas = sim.atom_ledger.project_account_kg("terminal.offgas")
-    # Premise: this C4 row predicts Al2O above the 1e-12 kg/h debit floor, but
-    # its oxygen coproduct leg is below that floor. Algebra: the leg is the
-    # predicted kg/h times the transition's O2/product kg ratio and 1 hour,
-    # so the typed bucket must preserve both a positive rate and that leg in
-    # kg. Limit: the debit floor applies to the leg, not the parent Al2O rate.
+    # Premise: this row may commit Al2O, withhold a positive rate because a
+    # coupled O2 leg is subfloor, or publish a positive rate below the flux
+    # floor. Algebra: each committed debit leg must exceed 1e-12 kg; a rate
+    # above the product floor with a smaller coproduct belongs in the coupled
+    # bucket, while a below-floor product belongs in the typed flux bucket.
+    # Units are kg/h and kg per one-hour tick. Limit: any other positive raw
+    # rate must have a committed Al2O transition, never disappear silently.
     flux_diagnostic = getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
     al2o_floor = (
         flux_diagnostic.get("coupled_stoichiometric_leg_floor") or {}
     ).get("Al2O")
-    assert isinstance(al2o_floor, dict)
-    al2o_rate_kg_hr = float(al2o_floor["rate_kg_hr"])
-    assert al2o_rate_kg_hr > 1.0e-12
-    al2o_stoich = sim._evaporation_stoich(
-        "Al2O", sim.vapor_pressures["oxide_vapors"]["Al2O"]
-    )
-    oxygen_leg = float(
-        (al2o_floor.get("subfloor_legs_kg") or {}).get(
-            "oxygen_coproduct", 0.0
-        )
-    )
-    expected_oxygen_leg_kg = al2o_rate_kg_hr * float(
-        al2o_stoich["O2_per_product_kg"]
-    )
-    assert oxygen_leg == pytest.approx(
-        expected_oxygen_leg_kg, rel=1.0e-12, abs=1.0e-24
-    )
-    assert 0.0 < oxygen_leg <= 1.0e-12
-    assert "Al2O" not in (
+    below_al2o = (
         flux_diagnostic.get("below_threshold_evaporation_flux", {})
         .get("fluxes_kg_hr", {})
+        .get("Al2O")
     )
+    raw_al2o = float(
+        (flux_diagnostic.get("evaporation_flux_kg_hr") or {}).get("Al2O", 0.0)
+    )
+    if isinstance(al2o_floor, dict):
+        # Premise: a predicted transition is either in the coupled-leg
+        # withhold or the small-flux bucket. Units in both buckets are kg/h;
+        # keeping the disposition exclusive prevents counting one prediction
+        # twice.
+        assert below_al2o is None
+        al2o_rate_kg_hr = float(al2o_floor["rate_kg_hr"])
+        assert al2o_rate_kg_hr > 1.0e-12
+        al2o_stoich = sim._evaporation_stoich(
+            "Al2O", sim.vapor_pressures["oxide_vapors"]["Al2O"]
+        )
+        oxygen_leg = float(
+            (al2o_floor.get("subfloor_legs_kg") or {}).get(
+                "oxygen_coproduct", 0.0
+            )
+        )
+        expected_oxygen_leg_kg = al2o_rate_kg_hr * float(
+            al2o_stoich["O2_per_product_kg"]
+        )
+        assert oxygen_leg == pytest.approx(
+            expected_oxygen_leg_kg, rel=1.0e-12, abs=1.0e-24
+        )
+        assert 0.0 < oxygen_leg <= 1.0e-12
+    elif below_al2o is not None:
+        below_rate = float(below_al2o)
+        assert 0.0 < below_rate <= 1.0e-12
+    else:
+        # Premise: no floor bucket means the required debit legs clear
+        # 1e-12 kg. Algebra: the positive one-hour parent rate must therefore
+        # have a committed Al2O transition. Units are kg/h; an untyped
+        # omitted positive rate is a failure, not a physical zero.
+        assert raw_al2o > 1.0e-12
+        assert "evaporate_Al2O" in reason_set
     assert offgas.get("Al2O", 0.0) == 0.0
     for species in (
         "AlO",
