@@ -344,7 +344,7 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         "sample_scope_as_printed": "one Madagascar hibonite grain",
         "locator": {
             "source_path": (
-                "corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/"
+                "raw/floss-1998-corundum-hibonite-evaporation-residues/"
                 "floss-1998-corundum-hibonite-evaporation-residues.pdf"
             ),
             "page": 2,
@@ -515,9 +515,7 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
             assert mass.state.value.interval_low == Decimal("0.000063")
             assert mass.state.value.interval_high == Decimal("0.000086")
             assert mass.locator is not None
-            assert mass.locator.source_path == (
-                f"corpus/{document['source']['corpus_asset']}"
-            )
+            assert mass.locator.source_path == document["source"]["corpus_asset"]
 
     for experiment in result.experiments.values():
         duration = experiment.thermal_schedule.total_duration_s
@@ -525,9 +523,7 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         assert duration.state.value.interval_low == Decimal("60")
         assert duration.state.value.interval_high == Decimal("7200")
         assert duration.locator is not None
-        assert duration.locator.source_path == (
-            f"corpus/{document['source']['corpus_asset']}"
-        )
+        assert duration.locator.source_path == document["source"]["corpus_asset"]
 
     synthetic_sample_ids = {"CA6-1", "CA6-2", "CA6-4", "RTE-12", "RTE-13"}
     for experiment_id, sample_id in sample_ids_by_experiment_id.items():
