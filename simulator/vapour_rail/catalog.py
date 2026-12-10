@@ -1262,10 +1262,11 @@ class CompiledPressureEvaluator:
             ),
         )
         # Non-field attributes so t-622 dataclass canonicalization is unchanged.
-        # Keep the established primary extrapolation notice and expose every
-        # distinct notice in the plural attribute for downstream publication.
+        # Keep green's primary notice order and publish collected disclosures
+        # through the shared owner below.
         from simulator.vapour_rail.instrumentation import (
             explicit_singular_notice,
+            merge_public_notice,
             notice_attribute,
             public_carrier_notices,
         )
@@ -1327,26 +1328,29 @@ class CompiledPressureEvaluator:
             extrapolation_items = distinct_extrapolation
         else:
             extrapolation_items = []
+        extrapolation_publication: dict[str, Any] = {}
+        if isinstance(primary_notice, Mapping):
+            merge_public_notice(
+                extrapolation_publication,
+                "extrapolation_notice",
+                primary_notice,
+            )
+        for notice in extrapolation_items:
+            merge_public_notice(
+                extrapolation_publication,
+                "extrapolation_notices",
+                notice,
+            )
         object.__setattr__(
             evaluation,
             "extrapolation_notice",
-            primary_notice,
+            extrapolation_publication.get("extrapolation_notice"),
         )
-        raw_receipt_extrapolation = (
-            receipt.get("extrapolation_notice")
-            if isinstance(receipt, Mapping)
-            else None
-        )
-        receipt_is_plural = isinstance(raw_receipt_extrapolation, (list, tuple))
-        if isinstance(receipt, Mapping):
-            receipt_is_plural = receipt_is_plural or isinstance(
-                receipt.get("extrapolation_notices"), (list, tuple)
-            )
-        if receipt_is_plural and extrapolation_items:
+        if "extrapolation_notices" in extrapolation_publication:
             object.__setattr__(
                 evaluation,
                 "extrapolation_notices",
-                extrapolation_items,
+                extrapolation_publication["extrapolation_notices"],
             )
         # Receipt notices and evaluator notices share a key. Assigning the
         # evaluator last used to drop a distinct notice on the oxygen receipt.

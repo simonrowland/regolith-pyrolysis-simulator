@@ -483,12 +483,25 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
     for row in document["per_hour_summary"]:
         if row["T_C"] == 2200.0:
             metadata = row["vapour_batch_summary"]["metadata"]
-            sio_notices = metadata["carrier_notices_by_species"]["SiO"][
+            # d-495 pins the notice set; zzj-R3 keeps singleton disclosures
+            # under the per-species singular field and stacks only in plural.
+            sio_primary = metadata.get(
+                "extrapolation_notices_by_species", {}
+            ).get("SiO")
+            sio_carrier_notices = metadata.get(
+                "carrier_notices_by_species", {}
+            ).get("SiO", {})
+            sio_notices = (
+                [sio_primary] if isinstance(sio_primary, dict) else []
+            )
+            for notice in sio_carrier_notices.get(
                 "extrapolation_notices"
-            ]
-            # Physics ruling d-495: pin the disclosure set, not its selected
-            # primary or ordering. The temperature miss and any high-pO2
-            # input outside the evaluator band must remain visible.
+            ) or ():
+                if notice not in sio_notices:
+                    sio_notices.append(notice)
+            # Pin the disclosure set, not its selected primary or ordering.
+            # The temperature miss and any high-pO2 input outside the
+            # evaluator band must remain visible.
             notice_reasons = {notice.get("reason") for notice in sio_notices}
             assert "oxide_vapor_pressure_out_of_validated_range" in notice_reasons
             temperature_notice = next(

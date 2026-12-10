@@ -114,7 +114,7 @@ from simulator.diagnostics import (
     pressure_coating_pareto_diagnostic,
     wall_deposit_sticking_authority_status,
 )
-from simulator.vapour_rail.instrumentation import public_carrier_notices
+from simulator.vapour_rail.instrumentation import apply_public_carrier_notices
 from simulator.wall_deposit_availability import wall_deposit_figure_availability
 from simulator.liner_life import build_liner_life_run_diagnostic
 from simulator.diagnostic_helpers.vacuum_pyrolysis import (
@@ -3109,17 +3109,9 @@ def build_per_hour_summary(
                 )
                 if isinstance(notice, Mapping) and notice:
                     extrapolation_notices[str(species)] = dict(notice)
-                found = public_carrier_notices(channel)
-                if found:
-                    published: dict[str, Any] = {}
-                    for key, items in found.items():
-                        copied = [dict(item) for item in items]
-                        if key == "extrapolation_notice":
-                            published[key] = copied[0]
-                            if len(copied) > 1:
-                                published["extrapolation_notices"] = copied
-                        else:
-                            published[key] = copied
+                published: dict[str, Any] = {}
+                apply_public_carrier_notices(published, channel)
+                if published:
                     pressure_notices[str(species)] = published
         # Keep the legacy primary notice sourced from the channel's own extra,
         # as it was before carrier notices were merged for disclosure.

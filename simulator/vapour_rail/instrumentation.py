@@ -607,26 +607,41 @@ def merge_public_notice(
 ) -> None:
     """Append one disclosure onto a typed publication surface.
 
-    Extrapolation uses the singular key for one distinct notice and adds the
-    plural key only when multiple distinct notices are stacked. Other notice
-    keys remain list-valued so a surface can preserve distinct notices from
-    multiple carriers.
+    Extrapolation keeps a selected singular primary and adds the plural key
+    when distinct siblings are stacked. Plural-only input stays plural and
+    never acquires an invented primary. Other notice keys remain list-valued
+    so a surface can preserve distinct notices from multiple carriers.
     """
 
     if not isinstance(notice, Mapping) or not notice:
         return
-    if key == "extrapolation_notices":
+    plural_source = key == "extrapolation_notices"
+    if plural_source:
         key = "extrapolation_notice"
     if key == "extrapolation_notice":
+        existing_primary = _iter_notice_mappings(target.get(key))
         current = [
             *_iter_notice_mappings(target.get(key)),
             *_iter_notice_mappings(target.get("extrapolation_notices")),
         ]
         merged = _dedupe_notices((*current, notice))
-        target[key] = merged[0]
-        if len(merged) > 1:
+        if existing_primary:
+            primary = existing_primary[0]
+        elif plural_source or not merged:
+            primary = None
+        else:
+            primary = merged[0]
+        if primary is None:
+            target.pop(key, None)
+            if merged:
+                target["extrapolation_notices"] = list(merged)
+            else:
+                target.pop("extrapolation_notices", None)
+        elif tuple(merged) != (primary,):
+            target[key] = primary
             target["extrapolation_notices"] = list(merged)
         else:
+            target[key] = primary
             target.pop("extrapolation_notices", None)
         return
     existing = target.get(key)
@@ -638,14 +653,29 @@ def merge_public_notice(
 def apply_public_carrier_notices(target: dict[str, Any], carrier: Any) -> None:
     """Copy every carrier notice onto ``target``.
 
-    Extrapolation uses a singular notice, plus a plural list when multiple
-    distinct notices are stacked. Other notice keys retain every distinct
-    item as a list. Exact duplicates collapse.
+    An explicit singular extrapolation notice selects the primary. Distinct
+    siblings stay in the plural list; plural-only input remains plural. Other
+    notice keys retain every distinct item as a list. Exact duplicates
+    collapse.
     """
 
-    for key, notices in public_carrier_notices(carrier).items():
+    notices_by_key = public_carrier_notices(carrier)
+    extrapolation_primary = explicit_singular_notice(
+        carrier, "extrapolation_notice"
+    )
+    if extrapolation_primary is not None:
+        merge_public_notice(
+            target, "extrapolation_notice", extrapolation_primary
+        )
+    for key, notices in notices_by_key.items():
+        publication_key = (
+            "extrapolation_notices"
+            if key == "extrapolation_notice"
+            and extrapolation_primary is None
+            else key
+        )
         for notice in notices:
-            merge_public_notice(target, key, notice)
+            merge_public_notice(target, publication_key, notice)
 
 
 def serialize_vapour_answer(answer: VapourAnswer) -> dict[str, Any]:
