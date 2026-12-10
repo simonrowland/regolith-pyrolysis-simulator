@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from decimal import Decimal
 from pathlib import Path
 
@@ -15,6 +16,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ID = "park-2009-tio2-activity-steel-slag"
 EXTRACT = ROOT / "data/literature/extracts" / f"{SOURCE_ID}.yaml"
 SLAG_COMPONENTS = {"CaO", "Al2O3", "SiO2", "TiO2", "CaF2", "MgO"}
+FIGURE_AUDIT = f"tables/{SOURCE_ID}/figure-audit.csv"
+FIGURE_AUDIT_SHA256 = "e86061a5645ce9a787fa3e6b1fda7d5b5f37d8b8c03537b7874c54a4dd71b647"
+TABLE_SOURCE = (
+    "text/park-2009-tio2-activity-steel-slag/mineru/p003-p003/out/"
+    "regolith-park-2009-tio2-activity-steel-slag-p003-p003/vlm/"
+    "regolith-park-2009-tio2-activity-steel-slag-p003-p003.md"
+)
+TABLE_SOURCE_SHA256 = "163fe9d0d0f7afefff80fb248138cdd27dab5b261ae9605c1a53b15ab66487b7"
 
 
 def test_table1_and_figure6_pins_keep_full_caf2_composition_and_unknown_basis() -> None:
@@ -42,9 +51,9 @@ def test_table1_and_figure6_pins_keep_full_caf2_composition_and_unknown_basis() 
         assert locator["published_page"] == 341
         assert locator["figure"] == "6"
         assert locator["row"] and locator["column"]
-        assert locator["line_range"] == "295-297"
+        assert locator["line_range"] == "299-301"
         assert row["point_conditions"]["temperature_K"]["state"]["value"] == "1873"
-        assert row["point_conditions"]["temperature_K"]["as_printed"] == "1873 K"
+        assert row["point_conditions"]["temperature_K"]["as_printed"] == "1 873 K"
         composition = row["point_conditions"]["composition"]
         assert set(composition["state"]["value"]["components"]) == SLAG_COMPONENTS
         assert composition["state"]["value"]["amount_basis"] == "mass_percent"
@@ -128,12 +137,33 @@ def test_table1_and_figure6_pins_keep_full_caf2_composition_and_unknown_basis() 
         for row in observations
     )
 
-    assert len(document["fidelity_samples"]) == 335
-    assert all(
-        sample["locator"]["source_path"]
-        == "text/park-2009-tio2-activity-steel-slag/pdftotext-layout.txt"
+    assert len(document["fidelity_samples"]) == 326
+    assert not any(
+        ".metal_phase_as_published.state.value" in sample["path"]
         for sample in document["fidelity_samples"]
     )
+    source_digests = {
+        (sample["locator"]["source_path"], sample["locator"]["source_sha256"])
+        for sample in document["fidelity_samples"]
+    }
+    assert source_digests == {
+        (FIGURE_AUDIT, FIGURE_AUDIT_SHA256),
+        (TABLE_SOURCE, TABLE_SOURCE_SHA256),
+    }
+    configured_corpus_root = os.environ.get("REGOLITH_CORPUS_ROOT", "").strip()
+    assert configured_corpus_root
+    corpus_root = Path(configured_corpus_root).expanduser().resolve()
+    assert not (ROOT / FIGURE_AUDIT).exists()
+    audit_path, audit_bytes, audit_sha256, refusal = validator._open_source_artifact(
+        FIGURE_AUDIT,
+        repository_root=ROOT,
+        corpus_root=corpus_root,
+        expected_sha256=FIGURE_AUDIT_SHA256,
+    )
+    assert refusal is None
+    assert audit_path == (corpus_root / FIGURE_AUDIT).resolve()
+    assert audit_bytes is not None
+    assert audit_sha256 == FIGURE_AUDIT_SHA256
     assert validator.check_all_fidelity_samples_match(document, label=SOURCE_ID) == []
     warnings = validator.fidelity_source_warnings(document, label=SOURCE_ID)
     assert not [warning for warning in warnings if warning.kind == "uncovered_observation"]

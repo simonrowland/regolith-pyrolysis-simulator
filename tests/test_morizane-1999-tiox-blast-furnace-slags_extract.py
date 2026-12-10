@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ID = "morizane-1999-tiox-blast-furnace-slags"
 EXTRACT = ROOT / "data/literature/extracts" / f"{SOURCE_ID}.yaml"
 SLAG_COMPONENTS = {"CaO", "SiO2", "MgO", "Al2O3", "TiO1.5", "TiO2"}
+TEXT_SOURCE = "text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt"
+TEXT_SOURCE_SHA256 = "f679dd4477ea0e48f9918d241b8d41c0019da16bd0640fc31cadd6aec1d199be"
 
 
 def _observations(document: dict) -> list[tuple[str, dict]]:
@@ -46,7 +48,8 @@ def test_table_iii_pins_standard_state_and_fidelity_coverage() -> None:
         assert row["locator"]["published_page"] == 37
         assert row["locator"]["table"] == "III"
         assert row["locator"].get("row") and row["locator"].get("column")
-        assert row["locator"].get("line_range") == "507-515"
+        row_line = 519 + int(row["locator"]["row"])
+        assert row["locator"].get("line_range") == f"{row_line}-{row_line}"
         comp = row["point_conditions"]["composition"]["state"]["value"]
         assert set(comp["components"]) == SLAG_COMPONENTS
         assert comp["amount_basis"] == "mass_percent"
@@ -60,12 +63,14 @@ def test_table_iii_pins_standard_state_and_fidelity_coverage() -> None:
         assert "Ti4+" in treatment and "Ti3+" in treatment and "Ti2+" in treatment
         assert "C/CO" in row["oxygen_potential_basis"]["state"]["value"]
         assert "Carbon-saturated iron" in row["metal_phase_as_published"]["state"]["value"]
+        assert row["metal_composition_as_published"]["state"]["value"]["components"]
 
     samples = document["fidelity_samples"]
-    assert len(samples) == 50
+    assert len(samples) == 70
+    assert sum(".metal_composition_as_published." in sample["path"] for sample in samples) == 10
     assert all(
-        sample["locator"]["source_path"]
-        == "text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt"
+        sample["locator"]["source_path"] == TEXT_SOURCE
+        and sample["locator"]["source_sha256"] == TEXT_SOURCE_SHA256
         for sample in samples
     )
     assert validator.check_all_fidelity_samples_match(document, label=SOURCE_ID) == []

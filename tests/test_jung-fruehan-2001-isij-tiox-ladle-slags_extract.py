@@ -15,6 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ID = "jung-fruehan-2001-isij-tiox-ladle-slags"
 EXTRACT = ROOT / "data/literature/extracts" / f"{SOURCE_ID}.yaml"
 SLAG_COMPONENTS = {"CaO", "SiO2", "Al2O3", "MgO", "TiO1.5", "TiO2"}
+TABLE_TRANSCRIPTION = f"tables/{SOURCE_ID}/table2-3-printed-cell-transcription.txt"
+TABLE_TRANSCRIPTION_SHA256 = "0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0"
+TEXT_SOURCE = (
+    "text/jung-fruehan-2001-isij-tiox-ladle-slags/mineru/p001-p007/out/"
+    "src--jung-fruehan-2001-isij-tiox-ladle-slags--JungFruehan2001_ISIJInt41_1447-p001-p007/"
+    "vlm/src--jung-fruehan-2001-isij-tiox-ladle-slags--JungFruehan2001_ISIJInt41_1447-p001-p007.md"
+)
+TEXT_SOURCE_SHA256 = "1a79efa6ff8b88e9bb3fd3831dbe9f705f11049da3ad7a338d496563931b4c02"
 
 
 def _observations(document: dict) -> list[tuple[str, dict]]:
@@ -53,6 +61,9 @@ def test_rendered_table_pins_standard_state_and_fidelity_coverage() -> None:
         assert set(comp["components"]) == SLAG_COMPONENTS
         assert comp["amount_basis"] == "mass_percent"
         assert row["point_conditions"]["temperature_K"]["state"]["value"] == "1873"
+        assert row["point_conditions"]["temperature_K"]["as_printed"] == (
+            "1873 K" if row["locator"]["table"] == "2" else "1 873 K"
+        )
         standard_state = row["standard_state"]
         assert standard_state["as_printed"].endswith("pure solid state.")
         assert standard_state["state"]["tag"] == "value"
@@ -63,14 +74,19 @@ def test_rendered_table_pins_standard_state_and_fidelity_coverage() -> None:
         assert "Ti2+" not in treatment
         assert "C/CO" in row["oxygen_potential_basis"]["state"]["value"]
         assert "Fe" in row["metal_phase_as_published"]["state"]["value"]
+        assert row["metal_composition_as_published"]["state"]["value"]["components"]
 
     samples = document["fidelity_samples"]
-    assert len(samples) == 190
-    assert all(
-        sample["locator"]["source_path"]
-        == "text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt"
+    assert len(samples) == 266
+    assert sum(".metal_composition_as_published." in sample["path"] for sample in samples) == 38
+    source_digests = {
+        (sample["locator"]["source_path"], sample["locator"]["source_sha256"])
         for sample in samples
-    )
+    }
+    assert source_digests == {
+        (TABLE_TRANSCRIPTION, TABLE_TRANSCRIPTION_SHA256),
+        (TEXT_SOURCE, TEXT_SOURCE_SHA256),
+    }
     assert validator.check_all_fidelity_samples_match(document, label=SOURCE_ID) == []
     warnings = validator.fidelity_source_warnings(document, label=SOURCE_ID)
     assert not [warning for warning in warnings if warning.kind == "uncovered_observation"]
