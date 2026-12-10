@@ -163,13 +163,13 @@ def test_borosilicate_measurements_are_preserved_and_redox_is_not_overstated() -
         "page": 2,
         "published_page": 2,
         "pdf_page_index": 1,
-        "section": "2.1 Synthesis of sulfur-free glasses",
+        "section": "2.1. Synthesis of sulfur-free glasses",
     }
     assert sulfur_point["point_conditions"]["method_detail_as_printed"]["locator"] == {
         "page": 3,
         "published_page": 3,
         "pdf_page_index": 2,
-        "section": "2.2 Synthesis of sulfur-containing glasses",
+        "section": "2.2. Synthesis of sulfur-containing glasses",
     }
     assert all(
         point["point_conditions"]["T_C"]["state"]["value"] == "1200"
