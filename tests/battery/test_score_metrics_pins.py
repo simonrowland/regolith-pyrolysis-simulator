@@ -684,6 +684,7 @@ _MOVED_NAMES = (
     "band_dimension_matches",
     "compute_metric",
     "decision_band_for",
+    "mass_loss_interval_bounds",
     "match_status",
     "metric_operation",
     "metric_operation_for_identity",

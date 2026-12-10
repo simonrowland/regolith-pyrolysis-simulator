@@ -486,9 +486,9 @@ def test_r11_area_shape_and_documented_schedule(fig3_source, r11_inputs):
     )
 
     row, experiment = r11_inputs
-    assert _mass_loss_area_inputs(experiment, row, fig3_source) == pytest.approx(
-        (0.0000913, 0.0000800, 0.10)
-    )
+    assert _mass_loss_area_inputs(
+        experiment, row, fig3_source, sample_mass_kg=0.0001904
+    )[:3] == pytest.approx((0.0000913, 0.0000800, 0.10))
     total_duration_s, _source = _duration_seconds_with_source(experiment, row)
     assert total_duration_s == 5400.0
     maximum, duration, segments = _mass_loss_thermal_segments(
@@ -506,7 +506,9 @@ def test_area_outside_printed_uncertainty_refuses(fig3_source, r11_inputs):
     row, experiment = r11_inputs
     fig3_source["species"]["Mg"]["observations"][0]["equipment"]["sample_surface_area"]["value"][0]["final_area_mm2"] = 50
     with pytest.raises(ResidueInventoryRefusal) as failure:
-        _mass_loss_area_inputs(experiment, row, fig3_source)
+        _mass_loss_area_inputs(
+            experiment, row, fig3_source, sample_mass_kg=0.0001904
+        )
     assert failure.value.reason == "area_shape_not_self_similar"
 
 
@@ -544,7 +546,9 @@ def test_r11_hand_computed_hkl_and_shrinking_area(fig3_source, r11_inputs):
     inventory = {oxide: m0 * amount / sum(wt.values()) / _formula_terms(oxide)[1]
                  for oxide, amount in wt.items()}
     alpha = _mass_loss_sourced_alphas(experiment, fig3_source, 2073.15)["Mg"]["alpha"]
-    area, _, _ = _mass_loss_area_inputs(experiment, row, fig3_source)
+    area, _, _, _ = _mass_loss_area_inputs(
+        experiment, row, fig3_source, sample_mass_kg=m0
+    )
     channels = (
         ResidueChannel("Mg", "Mg", "MgO", alpha, "Richter Fig. 3"),
         ResidueChannel("O2", "O2", None, 1.0, "stoichiometric coproduct"),
@@ -623,6 +627,21 @@ def test_sourced_r11_integrates_schedule_and_exposes_bounds(
     assert bound["preheat_bound_kg"] > 0
     assert bound["point_loss_kg"] == pytest.approx(float(prediction.value) * 0.0001904)
     assert bound["bound_kg"] == bound["preheat_bound_kg"]
+    # This prescribed engine supplies Mg and oxygen only. The retained
+    # oxides cannot be interpreted as measured zero flux.
+    missing = prediction.refusal_detail["not_modelled"]
+    assert set(missing["initial_mass_kg"]) == {"Al2O3", "CaO", "SiO2"}
+    assert missing["initial_wt_pct"] == pytest.approx(
+        88.51885188518851, abs=1e-12
+    )
+    assert missing["initial_mol_pct"] == pytest.approx(
+        82.76760260607855, abs=1e-12
+    )
+    loss_interval = prediction.refusal_detail["loss_interval"]
+    assert loss_interval["width"] == pytest.approx(
+        (sum(missing["initial_mass_kg"].values()) + bound["preheat_bound_kg"]) / 0.0001904
+    )
+    assert loss_interval["comparable"] is False
     # The fixture's vacuum joint diagnostic exceeds 1%; it cannot gate this
     # healthy sourced point whose preheat envelope is below the threshold.
     assert (bound["joint_arm_loss_kg_non_gating"] - bound["point_loss_kg"]
@@ -802,13 +821,12 @@ def test_inventory_ceiling_is_shared_across_steps_segments_preheat_and_gases(
         return result
 
     monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", integrate)
-    with pytest.raises(ResidueInventoryRefusal) as failure:
-        residue.predict_mass_loss_fraction(
-            "openimcc", experiment, temperature_K=2073.15,
-            source_document=fig3_source, observation=row,
-        )
-    assert failure.value.reason == "preheat_bound_not_negligible"
-    bound = json.loads(failure.value.detail)
+    prediction = residue.predict_mass_loss_fraction(
+        "openimcc", experiment, temperature_K=2073.15,
+        source_document=fig3_source, observation=row,
+    )
+    assert not json.loads(prediction.engine_metadata["loss_interval"])["comparable"]
+    bound = json.loads(prediction.engine_metadata["mass_loss_bound"])
     assert integrations == [("sphere_constant", 2, 120.0)]
     assert bound["bound_kg"] == pytest.approx(ceiling, rel=1e-14, abs=0.0)
     assert bound["inventory_capped_channels"] == list(gases)
@@ -952,22 +970,38 @@ def test_non_negligible_preheat_is_not_mislabelled_missing_alpha():
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_stated_bulk_uncertainty_refuses_even_below_one_percent(
-    r11_inputs, prescribed_pressure_engine,
+def test_stated_bulk_uncertainty_keeps_side_by_side_even_below_one_percent(
+    r11_inputs, prescribed_pressure_engine, monkeypatch,
 ):
     from simulator.battery.enums import UncertaintyKind
     from simulator.battery.records import Uncertainty
+    import simulator.battery.residue as residue
 
     row, experiment = r11_inputs
+    # The prescribed engine models Mg only. Al2O3, CaO and SiO2 would widen
+    # the interval with no sigma at all, so this fixture is MgO alone: sigma
+    # is what decides comparable.
+    monkeypatch.setattr(
+        residue, "_initial_oxide_wt_percent", lambda _sample: {"MgO": 100.0}
+    )
+    unstated = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+    assert unstated.value is not None, unstated.refusal_detail
+    assert unstated.refusal_detail["not_modelled"]["initial_mass_kg"] == {}
+    assert unstated.refusal_detail["loss_interval"]["comparable"] is True
     # Synthetic uncertainty tests the stated branch; Richter itself states none.
-    row = replace(row, uncertainty=Uncertainty(
+    stated_row = replace(row, uncertainty=Uncertainty(
         kind=UncertaintyKind.PRINTED, verbatim="synthetic absolute fraction 1e-9",
         value=Decimal("1e-9"), basis="absolute_fraction_of_initial_mass",
     ))
-    prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
-    assert prediction.value is None
-    assert prediction.refusal_detail["reason"] == "preheat_bound_not_negligible"
-    detail = json.loads(prediction.refusal_detail["detail"])
+    prediction = predict_with_engine(
+        Engine.OPENIMCC, stated_row, experiment=experiment
+    )
+    assert prediction.value is not None, prediction.refusal_detail
+    assert prediction.refusal_detail["loss_interval"]["comparable"] is False
+    detail = json.loads(next(
+        n.reason.removeprefix("mass_loss_bound:") for n in prediction.notices
+        if n.reason.startswith("mass_loss_bound:")
+    ))
     assert detail["fraction_clause_passed"] is True
     assert detail["uncertainty_clause_passed"] is False
 
@@ -1192,8 +1226,14 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
     assert failure.value.reason == "residue_pressure_channels_missing"
     assert failure.value.detail == "Zr"
     preheat_computed = 1e-30 * (segment_temperatures[0] - 273.15)
-    assert len(failure.value.notices) == 1
-    assert_omission(failure.value.notices[0], preheat_computed)
+    # A failed preheat diagnostic still permits an attempt at the first
+    # documented segment. Preserve both independent engine observations.
+    attempted_computed = [
+        1e-30 * (temperature - 273.15) for temperature in segment_temperatures[:2]
+    ]
+    assert len(failure.value.notices) == len(attempted_computed)
+    for notice, computed in zip(failure.value.notices, attempted_computed):
+        assert_omission(notice, computed)
     refused_payload = json.loads(failure.value.below_threshold_omissions)
     assert refused_payload["records"]["Al"][0]["computed_pressure_Pa"] == preheat_computed
     assert refused_payload["records"]["Al"][0]["provenance"] == (
@@ -1209,8 +1249,9 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
         notice for notice in refused.notices
         if notice.kind is NoticeKind.INPUT_OMITTED
     ]
-    assert len(refused_omissions) == 1
-    assert_omission(refused_omissions[0], preheat_computed)
+    assert len(refused_omissions) == len(attempted_computed)
+    for notice, computed in zip(refused_omissions, attempted_computed):
+        assert_omission(notice, computed)
     scored_payload = json.loads(refused.refusal_detail["below_threshold_omissions"])
     assert scored_payload["records"]["Al"][0]["species"] == "Al"
     assert scored_payload["records"]["Al"][0]["reporting_threshold_Pa"] == 1e-15

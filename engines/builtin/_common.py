@@ -69,6 +69,38 @@ def unpack_controls(request: IntentRequest) -> dict[str, Any]:
     return dict(request.control_inputs or {})
 
 
+FERRIC_FIRST_METAL_SUPPRESSED_CODE = (
+    "fe0_suppressed_by_remaining_ferric_iron"
+)
+
+
+def ferric_first_metal_suppressed_notice(
+    *,
+    step: str,
+    remaining_fe2o3_mol: float,
+    would_have_produced_fe_mol: float,
+) -> dict[str, Any]:
+    """Build a typed predict-and-flag notice for Fe0 blocked by ferric iron."""
+
+    return {
+        "kind": "ferric_first_metal_suppression",
+        "type": "typed_notice",
+        "code": FERRIC_FIRST_METAL_SUPPRESSED_CODE,
+        "flag": FERRIC_FIRST_METAL_SUPPRESSED_CODE,
+        "authority": "diagnostic",
+        "evidence_tier": "PREDICT_AND_FLAG",
+        "step": step,
+        "remaining_fe2o3_mol": float(remaining_fe2o3_mol),
+        "closed_redox_fe0_mol": 0.0,
+        "would_have_produced_fe_mol": float(would_have_produced_fe_mol),
+        "message": (
+            "Ferric iron remains after ferric-first reduction; the closed "
+            "iron balance predicts no Fe0 for this transition. Fe + Fe2O3 "
+            "comproportionates to 3 FeO."
+        ),
+    }
+
+
 _CONTROL_DEFAULT_MISSING = object()
 
 

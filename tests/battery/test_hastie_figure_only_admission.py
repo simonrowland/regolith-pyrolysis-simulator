@@ -250,11 +250,16 @@ def test_hastie_unknown_kms_regime_rows_are_flagged_before_engine_refusals(
             assert notice.origin == row.observation_id
             assert notice.authority is Authority.EXTRAPOLATED
             assert notice.reason.startswith(
-                "apparatus_unverified:in_cell_partial_pressure_sum;"
+                "apparatus_unverified:in_cell_partial_pressure_sum; original_reason="
             )
             assert "check_detail=" in notice.reason
             assert "original_reason=" in notice.reason
-            assert "engine-native input path on the unchanged row" in notice.reason
+            assert notice.reason.count("original_reason=") == 1
+            assert (
+                "; authority=extrapolated; default=engine-native input path on the unchanged row; "
+                "flag=regime_unverified: source claims molecular-flow Knudsen effusion; "
+                "regime_default=authors' molecular-flow Knudsen claim; regime_limit="
+            ) in notice.reason
 
 
 def test_hastie_fig5_points_use_the_printed_initial_glass_proxy(tmp_path) -> None:

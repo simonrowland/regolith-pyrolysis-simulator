@@ -26,7 +26,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR, localcontext
 from fractions import Fraction
-from functools import lru_cache, partial
+from functools import cached_property, lru_cache, partial
 from pathlib import Path
 from types import MappingProxyType
 from typing import (
@@ -51,6 +51,7 @@ from simulator.supervised_process_pool import (
     supervised_process_map,
 )
 from simulator.battery.source_declarations import (
+    ELIEZER_HOWALD_1978_SOURCE_ID as _ELIEZER_HOWALD_1978_SOURCE_ID,
     HASHIMOTO_RESIDUE_PREDICTOR,
     SOSSI_RESIDUE_PREDICTOR,
     declared_residue_predictor as _declared_residue_predictor,
@@ -58,6 +59,7 @@ from simulator.battery.source_declarations import (
 )
 from simulator.source_ids import (
     HASHIMOTO_SOURCE_ID as _HASHIMOTO_SOURCE_ID,
+    RICHTER_CAI_SOURCE_ID,
     SF04_WORKBOOK_SOURCE_ID,
     SOSSI_SOURCE_ID as _SOSSI_SOURCE_ID,
 )
@@ -77,6 +79,7 @@ from simulator.battery.enums import (
     FORMATION_QUANTITIES,
     FUSION_QUANTITIES,
     KINETIC_YIELD_QUANTITIES,
+    PYROLYSIS_YIELD_QUANTITIES,
     MEASURED_EVIDENCE,
     MELT_ACTIVITY_QUANTITIES,
     MetricOperation,
@@ -145,6 +148,8 @@ from simulator.battery.source_oxygen import (
 from simulator.battery.phase_field import is_outside_single_liquid_field_reason
 from simulator.battery.input_provenance import (
     ANALYSED_MELT_MINUS_SCORED,
+    PRINTED_STARTING_BULK,
+    SCORED_PHASE_ANALYSIS,
     SINGLE_LIQUID_MASS_FRACTION,
     InputDecision,
     analysed_melt_decision,
@@ -161,7 +166,6 @@ from simulator.battery.input_provenance import (
 from simulator.physical_constants import (
     ATM_PA_DECIMAL,
     BAR_PA_DECIMAL,
-    CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT,
     GAS_CONSTANT_DECIMAL,
     PA_PER_BAR,
@@ -249,8 +253,6 @@ from simulator.battery.records import (
     polymorph_token,
     Species,
     StandardState,
-    ThermalSchedule,
-    ThermalSetpoint,
     union_notices,
 )
 from simulator.battery.score_report import (
@@ -290,6 +292,7 @@ from simulator.battery.score_metrics import (
     band_dimension_matches,
     compute_metric,
     decision_band_for,
+    mass_loss_interval_bounds,
     match_status,
     metric_operation,
     metric_operation_for_identity,
@@ -351,6 +354,7 @@ from simulator.battery.validity import (
     _partial_pressure_observations_by_experiment,
     apparatus_geometry_interval_notice,
     comparison_method_cell_constant_cancels,
+    pyrolysis_yield_apparatus_notice_applies,
     run_validity_gates,
 )
 from simulator.oxygen_buffers import feo_iw_log10_fO2_bar
@@ -383,6 +387,9 @@ SINGLE_LIQUID_ENGINES: frozenset[Engine] = frozenset(
 )
 # Generic engine cells report melt activities and vapour pressures. Thermo
 # quantities come from the engine-specific compilation tier.
+_RESIDUE_INTERVAL_UNINFORMATIVE_REASON = (
+    "residue_composition_interval_uninformative"
+)
 _ENGINE_CELL_PREDICTED_QUANTITIES = frozenset(
     _VAPOUR_EQUILIBRIUM
     | {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
@@ -1001,6 +1008,12 @@ class ScoreContext:
     )
     _observation_ids: frozenset[str] = field(init=False, repr=False, compare=False)
 
+    @cached_property
+    def _reality_panel_identity_index(self) -> Mapping[str, tuple[str, ...]]:
+        from simulator.battery.reality_panel import _observation_source_index
+
+        return _observation_source_index(self.observations)
+
     def __post_init__(self) -> None:
         rows_by_experiment: dict[str, list[Observation]] = {}
         observation_ids: set[str] = set()
@@ -1218,23 +1231,27 @@ def parse_species_formula(
 ) -> tuple[tuple[str, float], ...] | None:
     """Parse explicit stoichiometry; None → unmatched, never string equality.
 
-    The baseline ``formula_composition`` result is returned unchanged. Its
-    source-derived extension accepts element symbols with numeric counts,
-    nested ``()[]{}`` groups, hydrate segments (including fractional or
-    decimal water multipliers) separated by a middle dot, TeX math wrappers /
-    ``\\text{}``, and TeX or Unicode subscripts. Newly normalized terminal
-    phase or polymorph labels require a matching existing species axis, as in
-    ``$AsCl_3(g)$`` and ``$Fe(α)$``. A terminal bracket phase label that the
-    accounting parser would strip, as in ``Fe2O3[s]``, uses that same axis
-    before the fallback. Mineral names, variable compositions, and unverified
-    charge or phase labels remain unmatched.
+    It accepts element symbols with numeric counts, nested ``()[]{}``
+    groups, hydrate segments (including fractional or decimal water
+    multipliers) separated by a middle dot or an unambiguous ASCII
+    compound-adduct separator, TeX math wrappers / ``\\text{}``, and TeX or
+    Unicode subscripts. Dotted decimals keep JANAF's count meaning unless the
+    accounting owner identifies an unambiguous compound adduct. Newly
+    normalized terminal phase or polymorph labels require a matching existing
+    species axis, as in ``$AsCl_3(g)$`` and ``$Fe(α)$``. A terminal bracket
+    phase label that the accounting parser would strip, as in ``Fe2O3[s]``,
+    uses that same axis before the fallback. Mineral names, variable
+    compositions, and unverified charge or phase labels remain unmatched.
     """
 
     if not formula or formula.strip().lower() in {"unknown", "none", "n/a"}:
         return None
-    established = formula_composition(formula)
-    if established is not None:
-        return established
+    # Preserve JANAF's decimal-subscript grammar for dotted formulas until
+    # the accounting owner can identify a compound adduct unambiguously.
+    if "." not in formula:
+        established = formula_composition(formula)
+        if established is not None:
+            return established
 
     text = formula.strip()
     if text.startswith("$") and text.endswith("$"):
@@ -1245,11 +1262,6 @@ def parse_species_formula(
     text = text.replace(r"\cdot", "·").replace(r"\bullet", "·")
     text = re.sub(r"_\{(\d+)\}|_(\d+)", lambda m: m.group(1) or m.group(2), text)
     text = fold_subscript_digits(text)
-    # formula_composition reads the ASCII-dot water-adduct separator as a
-    # decimal count. Refuse that normalized form first; raw fast-path results
-    # and explicit middle-dot hydrates stay unchanged.
-    if "·" not in text and re.search(r"\.\d+H2O", text):
-        return None
     phase_labels = {
         "c": Phase.CR,
         "cr": Phase.CR,
@@ -1305,6 +1317,15 @@ def parse_species_formula(
         if species is None or charge_value(species) != annotated_charge:
             return None
         text = text[: charge_annotation.start()]
+
+    if "." in text:
+        from simulator.accounting.formulas import (
+            _is_integer_compound_adduct,
+            atoms_parse_formula_else_janaf,
+        )
+
+        if _is_integer_compound_adduct(text):
+            return atoms_parse_formula_else_janaf(text)
 
     if "·" in text:
         hydrated: defaultdict[str, float] = defaultdict(float)
@@ -1525,13 +1546,7 @@ def rail_for_quantity(quantity: Quantity | None, *, species_formula: str = "") -
         return Rail.WALL_DEPOSITION
     if quantity in {Quantity.FE3_FE2_RATIO, Quantity.VALENCE_RATIO}:
         return Rail.REDOX
-    if quantity in {
-        Quantity.YIELD_FRACTION,
-        Quantity.O2_YIELD,
-        Quantity.MASS_LOSS_FRACTION,
-        Quantity.MASS_LOSS_FRACTION_VS_T,
-        Quantity.EVOLVED_GAS_YIELD,
-    }:
+    if quantity in PYROLYSIS_YIELD_QUANTITIES:
         return Rail.PYROLYSIS_YIELD
     if quantity in KINETIC_YIELD_QUANTITIES:
         if species_formula in _SIO_FORMULAS:
@@ -1665,6 +1680,10 @@ SAMPLE_PHASE_CRYSTALLINE_VS_LIQUID_ENGINE = (
 )
 SAMPLE_PHASE_LIQUID_MODEL_OUT_OF_DOMAIN = "liquid_model_vs_subsolidus_sample"
 SAMPLE_PHASE_NOT_STATED = "sample_phase_not_stated"
+# Predict-and-flag names. They are not the two-phase refusal marker: the
+# liquid composition is not printed, so the row stays scored.
+SAMPLE_PHASE_BULK_AS_LIQUID = "bulk_scored_as_homogeneous_liquid"
+SAMPLE_PHASE_BRANCH_UNSETTLED = "phase_branch_not_settled_by_page"
 
 
 def crystalline_sample_detail(
@@ -1791,6 +1810,37 @@ def vapour_crystalline_sample_liquid_engine_refusal(
     return detail
 
 
+def _located_unknown_phase_reason(record: object) -> str | None:
+    """A located unknown-phase reason, or None when the record is not one."""
+
+    if not isinstance(record, Mapping):
+        return None
+    state = record.get("state")
+    locator = record.get("locator")
+    if (
+        not isinstance(state, Mapping)
+        or state.get("tag") != "unknown"
+        or not isinstance(locator, Mapping)
+        or not locator
+    ):
+        return None
+    reason = state.get("reason")
+    if not isinstance(reason, str) or not reason.strip():
+        return None
+    return reason
+
+
+def _bulk_liquid_caveat_reason(recorded: str | None) -> str | None:
+    """The recorded bulk-as-liquid sentence, when this marker names one."""
+
+    if recorded is None:
+        return None
+    for token in (SAMPLE_PHASE_BULK_AS_LIQUID, SAMPLE_PHASE_BRANCH_UNSETTLED):
+        if recorded == token or recorded.startswith(token + ":"):
+            return recorded
+    return None
+
+
 def liquid_model_subsolidus_sample_notice(
     identity: Identity,
     *,
@@ -1803,7 +1853,8 @@ def liquid_model_subsolidus_sample_notice(
     """Nonblocking phase caveat for a single-liquid vapour score.
 
     A crystalline sample gets the out-of-domain reason; an unknown phase gets
-    the not-stated reason. ``ENGINE_MODEL_CAVEAT`` preserves the prediction,
+    the not-stated reason. A located bulk-as-liquid marker is copied through
+    as its own caveat. ``ENGINE_MODEL_CAVEAT`` preserves the prediction,
     status, eligibility, and existing headline membership.
     """
 
@@ -1834,25 +1885,38 @@ def liquid_model_subsolidus_sample_notice(
     )
     if sample_phase_detail is None:
         if sample_phase is None:
-            source_phase_unknown = any(
-                isinstance(record, Mapping)
-                and isinstance(record.get("state"), Mapping)
-                and record["state"].get("tag") == "unknown"
-                and record["state"].get("reason")
-                in {
+            # Both records stay visible. An unrecognised located reason
+            # must not hide a recognised reason on the other record.
+            # A Figure 1 marker names the assumption, so it wins over the
+            # generic not-stated notice when both are present.
+            recognized: list[str] = []
+            for record in (measured_condensed_form, measured_sample_phase):
+                recorded = _located_unknown_phase_reason(record)
+                bulk_reason = _bulk_liquid_caveat_reason(recorded)
+                if bulk_reason is not None:
+                    if bulk_reason not in recognized:
+                        recognized.append(bulk_reason)
+                    continue
+                if recorded in {
                     "phase_not_stated_in_source",
                     "phase_not_stated_for_high_temperature_residuals",
-                }
-                and isinstance(record.get("locator"), Mapping)
-                and bool(record["locator"])
-                for record in (measured_condensed_form, measured_sample_phase)
-            )
-            if not source_phase_unknown:
+                }:
+                    if SAMPLE_PHASE_NOT_STATED not in recognized:
+                        recognized.append(SAMPLE_PHASE_NOT_STATED)
+            if not recognized:
                 return None
+            chosen = next(
+                (
+                    reason
+                    for reason in recognized
+                    if _bulk_liquid_caveat_reason(reason) is not None
+                ),
+                recognized[0],
+            )
             return Notice(
                 kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                 affected_quantities=(quantity,),
-                reason=SAMPLE_PHASE_NOT_STATED,
+                reason=chosen,
                 origin=origin,
             )
         return None
@@ -1945,21 +2009,6 @@ def _residual_key_parts(key: object) -> tuple[str, str, str, str] | None:
     return (head, quantity, rail, engine)
 
 
-def _temperature_token(head: str) -> Decimal | None:
-    """Identity temperature ``residual_key`` appends as ``:T=`` on the reference head."""
-
-    _prefix, marker, token = head.rpartition(":T=")
-    if not marker or not token:
-        return None
-    try:
-        value = Decimal(token)
-    except InvalidOperation:
-        return None
-    if not value.is_finite():
-        return None
-    return value
-
-
 def residual_key_slots(key: object) -> tuple[str, str, str, Decimal | None]:
     """Return quantity, rail, engine, and identity temperature from a residual key.
 
@@ -1971,7 +2020,9 @@ def residual_key_slots(key: object) -> tuple[str, str, str, Decimal | None]:
     if parts is None:
         return (MISSING_QUANTITY_KEY_TOKEN, "", "", None)
     head, quantity, rail, engine = parts
-    return (quantity, rail, engine, _temperature_token(head))
+    from simulator.battery.stable_ids import residual_temperature
+
+    return (quantity, rail, engine, residual_temperature(head))
 
 
 def _distribution_ratio_on_redox_rail(formula: str) -> bool:
@@ -2194,6 +2245,107 @@ def _initial_charge_composition_notice(reference: Observation) -> Notice | None:
     )
 
 
+def _no_sign_sentence(*, over_limit: bool) -> str:
+    """No effusion-regime sign is claimed.
+
+    Drowart, Chatillon, Hastie and Bonnell (Pure Appl. Chem. 77, 2005)
+    keep the Hertz-Knudsen relation inside about ±2.5% for K = λ/(2r)
+    from 0.4 to 8, a two-sided band. A sharp aperture carries more mass
+    than free-molecular flow once it leaves that regime (Liepmann, J.
+    Fluid Mech. 10, 1961, 65), so the molecular inversion can read high.
+    Motzfeldt depletion, p_cell/p_eq = 1 / (1 + W_o A_o / (α A_sample)),
+    is fixed by geometry and α and does not flip at the cell-pressure
+    ceiling. The sign needs L/d, areas and α, which this notice does not
+    have, so it does not assert one.
+    """
+
+    if over_limit:
+        return "bias direction is not claimed: the ceiling does not fix the sign"
+    return (
+        "bias direction is not claimed because the in-cell pressure "
+        "sum is not shown to exceed the free-molecular limit"
+    )
+
+
+def _in_cell_regime_flag_clause(detail: Mapping) -> str:
+    """State the unverified in-cell regime and the pressure against its limit."""
+
+    sum_pa = detail.get("printed_partial_pressure_sum_Pa")
+    lower_pa = detail.get("printed_partial_pressure_lower_bound_Pa")
+    limit = detail.get("pressure_limit_Pa")
+    if lower_pa is not None and (sum_pa is None or str(sum_pa) == str(lower_pa)):
+        reported = f"in_cell_pressure_lower_bound_Pa={lower_pa}"
+        comparable = lower_pa
+    elif sum_pa is not None:
+        reported = f"in_cell_pressure_sum_Pa={sum_pa}"
+        comparable = sum_pa
+    elif lower_pa is not None:
+        reported = (
+            "in_cell_pressure_sum=unavailable; "
+            f"in_cell_pressure_lower_bound_Pa={lower_pa}"
+        )
+        comparable = None
+    else:
+        reported = "in_cell_pressure_sum=unavailable"
+        comparable = None
+    limit_text = "unavailable" if limit is None else str(limit)
+    over_limit = False
+    if comparable is not None and limit is not None:
+        try:
+            over_limit = Decimal(str(comparable)) > Decimal(str(limit))
+        except (InvalidOperation, ValueError, ArithmeticError):
+            over_limit = False
+    return (
+        f"regime unverified; {reported}; pressure_limit_Pa={limit_text}; "
+        f"{_no_sign_sentence(over_limit=over_limit)}"
+    )
+
+
+def _published_knudsen_flag_clause(detail: Mapping) -> str | None:
+    """Regime notice for a published Kn below the free-molecular minimum."""
+
+    kn = detail.get("knudsen_number_orifice")
+    if kn is None:
+        return None
+    threshold = detail.get("threshold")
+    threshold_text = "unavailable" if threshold is None else str(threshold)
+    return (
+        "regime unverified; "
+        f"knudsen_number_orifice={kn}; "
+        f"free_molecular_knudsen_min={threshold_text}; "
+        f"{_no_sign_sentence(over_limit=True)}"
+    )
+
+
+def _pressure_to_diameter_flag_clause(detail: Mapping) -> str:
+    """Regime notice for a measured cell pressure over the p/d limit."""
+
+    def _text(value: object) -> str:
+        return "unavailable" if value is None else str(value)
+
+    return (
+        "regime unverified; "
+        f"in_cell_total_pressure_Pa={_text(detail.get('in_cell_total_pressure_Pa'))}; "
+        "pressure_to_diameter_Pa_per_mm="
+        f"{_text(detail.get('pressure_to_diameter_Pa_per_mm'))}; "
+        f"pressure_limit_Pa={_text(detail.get('pressure_limit_Pa'))}; "
+        f"{_no_sign_sentence(over_limit=True)}"
+    )
+
+
+def _background_flag_clause(detail: Mapping) -> str:
+    """Printed background bound against the KEMS ceiling. No bias sign."""
+
+    def _text(value: object) -> str:
+        return "unavailable" if value is None else str(value)
+
+    return (
+        f"printed_background_lower_Pa={_text(detail.get('lower_bound_Pa'))}; "
+        f"printed_background_upper_Pa={_text(detail.get('upper_bound_Pa'))}; "
+        f"background_limit_Pa={_text(detail.get('threshold_Pa'))}"
+    )
+
+
 def _has_calibration_not_grounded(checks: Iterable[GateCheck]) -> bool:
     for candidate in checks:
         check = _require_gate_check(candidate)
@@ -2220,9 +2372,14 @@ def _unverified_apparatus_notices(
     if not isinstance(identity, Identity):
         return ()
     quantity = quantity_token(identity)
-    if quantity is None or point_magnitude(reference.value) is None:
+    if quantity is None or (
+        point_magnitude(reference.value) is None
+        and mass_loss_interval_bounds(quantity, reference.value) is None
+    ):
         return ()
-    if reference.admission.status is not AdmissionStatus.ADMITTED:
+    if not pyrolysis_yield_apparatus_notice_applies(
+        reference.admission.status, quantity
+    ):
         return ()
     formula = identity.species.formula if identity.species is not None else ""
     predict_and_flag = rail_for_quantity(quantity, species_formula=formula) is not None
@@ -2352,7 +2509,6 @@ def _unverified_apparatus_notices(
             check,
             experiment=experiment,
             allow_calibration=allow_calibration,
-            allow_missing_calibration=kems_activity,
             allow_missing_geometry=predict_and_flag or kems_activity,
             allow_unknown_method=(
                 predict_and_flag and quantity is not Quantity.ACTIVITY_COEFFICIENT
@@ -2424,13 +2580,34 @@ def _unverified_apparatus_notices(
             )
             if limit_detail:
                 regime_limit += f" ({limit_detail})"
-            reason = (
-                "apparatus_unverified:in_cell_partial_pressure_sum; "
-                f"original_reason={original_reason}; "
-                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
-                "authority=extrapolated; "
-                f"regime_limit={regime_limit}; default={stated_default}"
-            )
+            if (
+                experiment.method.is_value
+                and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+            ):
+                # Integration keeps the Knudsen claim sentence in this order.
+                # The oxide bridge appends the pressure-versus-limit clause,
+                # including the no-bias-sign sentence, on the same notice.
+                reason = (
+                    "apparatus_unverified:in_cell_partial_pressure_sum; "
+                    f"original_reason={original_reason}; "
+                    f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                    "authority=extrapolated; "
+                    "default=engine-native input path on the unchanged row; "
+                    "flag=regime_unverified: source claims molecular-flow "
+                    "Knudsen effusion; regime_default=authors' molecular-flow "
+                    f"Knudsen claim; regime_limit={regime_limit}; "
+                    f"{_in_cell_regime_flag_clause(detail)}"
+                )
+            else:
+                reason = (
+                    "apparatus_unverified:in_cell_partial_pressure_sum; "
+                    f"original_reason={original_reason}; "
+                    f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                    "authority=extrapolated; "
+                    f"regime_limit={regime_limit}; "
+                    f"{_in_cell_regime_flag_clause(detail)}; "
+                    f"default={stated_default}"
+                )
             band = (
                 f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
                 if pressure_limit is not None
@@ -2452,6 +2629,21 @@ def _unverified_apparatus_notices(
                 f"authority=extrapolated; default={stated_default}"
             )
             band = None
+        elif fact == "exposed_area_m2":
+            original_reason = str(
+                detail.get("reason") or RefusalReason.UNDERDETERMINED_APPARATUS.value
+            )
+            reason = (
+                "apparatus_unverified:exposed_area_m2; "
+                f"original_reason={original_reason}; "
+                "check_detail="
+                f"{json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                "default=simulator.battery.residue._mass_loss_area_inputs uses "
+                "located area first, then a source/engine-density equivalent sphere; "
+                "the selected numeric area and sensitivity are attached by the predictor"
+            )
+            band = None
         elif fact == "method_unknown":
             original_reason = str(
                 detail.get("reason") or "pressure series method is not stated"
@@ -2462,6 +2654,69 @@ def _unverified_apparatus_notices(
                 f"authority=extrapolated; default={stated_default}"
             )
             band = None
+        elif fact == "orifice_knudsen" and (
+            regime_clause := _published_knudsen_flag_clause(detail)
+        ) is not None:
+            threshold = detail.get("threshold")
+            original_reason = str(
+                detail.get("reason")
+                or "published orifice Knudsen number is below the free-molecular minimum"
+            )
+            reason = (
+                "apparatus_unverified:orifice_knudsen; "
+                f"original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                f"{regime_clause}; "
+                f"default={stated_default}"
+            )
+            band = (
+                f"free-molecular orifice Knudsen number >= {threshold}"
+                if threshold is not None
+                else "free-molecular orifice Knudsen minimum unavailable"
+            )
+        elif fact == "orifice_pressure_to_diameter":
+            pressure_limit = detail.get("pressure_limit_Pa")
+            original_reason = str(
+                detail.get("reason")
+                or "measured cell pressure exceeds the free-molecular p/d limit"
+            )
+            reason = (
+                "apparatus_unverified:orifice_pressure_to_diameter; "
+                f"original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                f"{_pressure_to_diameter_flag_clause(detail)}; "
+                f"default={stated_default}"
+            )
+            band = (
+                f"free-molecular cell pressure <= {pressure_limit} Pa"
+                if pressure_limit is not None
+                else "free-molecular cell pressure limit unavailable"
+            )
+        elif fact == "background_pressure":
+            background_limit = detail.get("threshold_Pa")
+            original_reason = str(
+                detail.get("reason")
+                or (
+                    "unknown"
+                    if gates.reason is None
+                    else gates.reason.value
+                )
+            )
+            reason = (
+                "apparatus_unverified:background_pressure; "
+                f"original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                f"{_background_flag_clause(detail)}; "
+                f"default={stated_default}"
+            )
+            band = (
+                f"KEMS background pressure <= {background_limit} Pa"
+                if background_limit is not None
+                else "KEMS background pressure limit unavailable"
+            )
         else:
             original_reason = str(
                 detail.get("reason")
@@ -6694,8 +6949,12 @@ def build_conjuncts(
 ) -> EligibleConjuncts:
     quantity = quantity_token(reference.identity) if isinstance(reference.identity, Identity) else None
     ref_point = point_magnitude(reference.value)
+    reference_interval = mass_loss_interval_bounds(quantity, reference.value)
     cand_point = None if candidate is None else point_magnitude(candidate.value)
-    finite_points = ref_point is not None and cand_point is not None
+    finite_points = (
+        (ref_point is not None or reference_interval is not None)
+        and cand_point is not None
+    )
     valid_domain = numeric is not None and numeric.value.is_finite()
     evidence_ok = _reference_has_measured_evidence(reference)
     identity_ok = False
@@ -9808,12 +10067,81 @@ def _activity_request_or_contract_refusal(
     )
 
 
+def _eliezer_howald_liquid_silica_reference_default(
+    observation: Observation,
+) -> tuple[Observation, Notice | None]:
+    """Apply the source-declared liquid-SiO2 reference-state default.
+
+    The located source context identifies SiO2(l), while the activity rows do
+    not carry its standard state. Keep the assumption in the scorer, where it
+    remains visible as an input-omitted notice.
+    """
+
+    identity = observation.identity
+    if not isinstance(identity, Identity):
+        return observation, None
+    quantity = quantity_token(identity)
+    species = identity.species
+    reference_state = identity.reference_state
+    if (
+        not _source_rule_enabled(
+            observation.source_id, "liquid_silica_activity_reference_default"
+        )
+        or quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        or species is None
+        or species.formula != "SiO2"
+        or phase_token(species) is not Phase.L
+        or (reference_state is not None and not reference_state.is_unknown)
+    ):
+        return observation, None
+
+    original_reason = (
+        "reference_state was not mapped from source"
+        if reference_state is None
+        else reference_state.reason or "source does not state reference_state"
+    )
+    standard_state = StandardState(
+        convention=ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER,
+        endmember=species,
+        component_basis=species.formula,
+    )
+    notice = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(quantity,),
+        reason=(
+            "d-460 stated default: Raoultian pure liquid SiO2 reference state; "
+            f"original reason: {original_reason}"
+        ),
+        origin=observation.observation_id,
+    )
+    return (
+        replace(
+            observation,
+            identity=replace(identity, reference_state=State.of(standard_state)),
+        ),
+        notice,
+    )
+
+
 def _assumption_notice(quantity: Quantity, reason: str) -> Notice:
     return Notice(
         kind=NoticeKind.PRESSURE_PROVENANCE_UNKNOWN,
         affected_quantities=(quantity,),
         reason=reason,
         origin="score:predict_with_engine",
+    )
+
+
+def _static_total_pressure_stratum_notice(
+    quantity: Quantity, *, reason: str, band: str
+) -> Notice:
+    return Notice(
+        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+        affected_quantities=(quantity,),
+        reason=reason,
+        origin="score:predict_with_engine",
+        band=band,
+        authority=Authority.EXTRAPOLATED,
     )
 
 
@@ -10317,11 +10645,13 @@ def _langmuir_prediction_identity(
     mass_kg: Decimal,
     pressure_pa: Decimal,
     duration_s: Decimal,
+    fo2_pa: Decimal | None = None,
+    congruent_vacuum_preset: bool = False,
 ) -> Identity:
     """Identity of the coordinate the integrator actually ran.
 
-    Unknown fO2 stays not applicable: this route does not parse a buffer
-    label into pascals, and the integrator keeps its congruent oxygen balance.
+    The congruent vacuum preset does not consume a located fO2. Every other
+    row records the method owner's oxygen potential in pascals.
     """
 
     identity = reference.identity
@@ -10333,11 +10663,14 @@ def _langmuir_prediction_identity(
     if not _axis_resolved(identity.total_pressure_Pa):
         updates["total_pressure_Pa"] = State.of(pressure_pa)
     if not _axis_resolved(identity.fO2_Pa):
-        updates["fO2_Pa"] = State.not_applicable(
-            "langmuir residue route does not take located fO2_Pa; "
-            "a printed buffer stays on the observation notice; "
-            "the integrator keeps congruent oxygen balance"
-        )
+        if congruent_vacuum_preset:
+            updates["fO2_Pa"] = State.not_applicable(
+                "langmuir residue route does not take located fO2_Pa; "
+                "a printed buffer stays on the observation notice; "
+                "the integrator keeps congruent oxygen balance"
+            )
+        elif fo2_pa is not None:
+            updates["fO2_Pa"] = State.of(fo2_pa)
     exposure_state = identity.exposure
     current = (
         exposure_state.value
@@ -10365,18 +10698,29 @@ def _langmuir_prediction_identity(
     return replace(identity, **updates)
 
 
+def _printed_total_pressure_pa(located: object) -> Decimal | None:
+    """Printed point or admitted upper bound, in Pa. Unusable stays unset."""
+
+    if not _pressure_is_usable(located):
+        return None
+    value = located.state.value
+    if isinstance(value, Value) and value.kind is ValueKind.POINT and value.point is not None:
+        return value.point
+    if isinstance(value, Value) and value.bound_value is not None:
+        return value.bound_value
+    return None
+
+
 def _langmuir_evaluated_pressure_pa(
     experiment: Experiment, observation: Observation
 ) -> Decimal:
-    """Pressure the integrator evaluates, via the same owners it calls."""
+    """Vacuum-preset pressure: the printed value, else the 1e-6 bar default."""
 
-    located = experiment.pressure_environment.total_pressure_Pa
-    if _pressure_is_usable(located):
-        value = located.state.value
-        if isinstance(value, Value) and value.kind is ValueKind.POINT and value.point is not None:
-            return value.point
-        if isinstance(value, Value) and value.bound_value is not None:
-            return value.bound_value
+    printed = _printed_total_pressure_pa(
+        experiment.pressure_environment.total_pressure_Pa
+    )
+    if printed is not None:
+        return printed
     from simulator.diagnostic_helpers.binary_pot_battery import (
         _DEFAULT_PRESSURE_BAR,
     )
@@ -10389,6 +10733,50 @@ def _langmuir_evaluated_pressure_pa(
 
         raise ResidueInventoryRefusal(invalid)
     return Decimal(str(_DEFAULT_PRESSURE_BAR)) * PA_PER_BAR_DEC
+
+
+def _langmuir_route_pressure_pa(
+    experiment: Experiment,
+    observation: Observation,
+    decision: object,
+    *,
+    congruent_vacuum_preset: bool,
+) -> Decimal:
+    """Total pressure this residue route records.
+
+    Premise: an unprinted total pressure is not a vacuum. The far-field
+    species pressure is not this total; the method owner keeps that at
+    0 Pa unless the row is a vacuum congruent preset.
+    Relation: a printed point or upper bound wins. The congruent vacuum
+    preset otherwise uses the existing 1e-6 bar scorer default. Every
+    other unprinted pressure uses the method owner's flagged 101325 Pa
+    and does not call total_pressure_bar_for_score.
+    Units: both owners return Pa. 101325 Pa = 1.01325 bar. 1e-6 bar = 0.1 Pa.
+    Limit: a vacuum Langmuir source with a printed ceiling, such as
+    Zhang at 0.0001 Pa, still returns that ceiling.
+    """
+
+    from simulator.battery.residue import ResidueInventoryRefusal
+
+    if congruent_vacuum_preset:
+        return _langmuir_evaluated_pressure_pa(experiment, observation)
+    printed = _printed_total_pressure_pa(
+        experiment.pressure_environment.total_pressure_Pa
+    )
+    if printed is not None:
+        return printed
+    total = getattr(decision, "total_pressure_Pa", None)
+    if (
+        isinstance(total, (int, float))
+        and not isinstance(total, bool)
+        and math.isfinite(float(total))
+        and float(total) >= 0.0
+    ):
+        return Decimal(str(total))
+    raise ResidueInventoryRefusal(
+        "total_pressure_not_stated",
+        "non-vacuum mass-loss decision left total pressure unset",
+    )
 
 
 def _comparison_identity(
@@ -10417,6 +10805,12 @@ def _comparison_identity(
         for notice in prediction.notices
     )
     melt_identity = _melt_identity_for_valence(identity)
+    residue_identity_conditions = prediction.refusal_detail.get(
+        "residue_identity_conditions"
+    )
+    has_residue_identity_conditions = isinstance(
+        residue_identity_conditions, Mapping
+    )
     resolved_oxygen = solved_oxygen_balance or (
         selected_oxygen is not None and selected_oxygen[0] is not None
     )
@@ -10450,6 +10844,7 @@ def _comparison_identity(
         and not comparison_activity
         and not redox
         and knudsen_total_pressure is None
+        and not has_residue_identity_conditions
         and melt_identity is identity
         and not fusion_polymorph_flag
         and not phase_decision_applied
@@ -10512,6 +10907,13 @@ def _comparison_identity(
             bar, _notice, invalid = total_pressure_bar_for_score(identity, quantity)
             if invalid is None:
                 updates["total_pressure_Pa"] = State.of(Decimal(str(bar)) * PA_PER_BAR_DEC)
+    if (
+        has_residue_identity_conditions
+        and (identity.total_pressure_Pa is None or not identity.total_pressure_Pa.is_value)
+    ):
+        pressure_pa = residue_identity_conditions.get("total_pressure_Pa")
+        if pressure_pa is not None:
+            updates["total_pressure_Pa"] = State.of(as_decimal(str(pressure_pa)))
     if not updates:
         return identity
     return replace(identity, **updates)
@@ -11923,7 +12325,12 @@ def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
     if not isinstance(provenance, Mapping):
         return ()
     notices = []
-    for key in ("method_assumption", "pressure_assumption", "schedule_assumption"):
+    for key in (
+        "method_assumption",
+        "pressure_assumption",
+        "schedule_assumption",
+        "area_assumption",
+    ):
         assumption = provenance.get(key)
         if not assumption:
             continue
@@ -11936,6 +12343,8 @@ def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
                 kind=(
                     NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
                     if pressure_assumption
+                    else NoticeKind.UNVERIFIED_APPARATUS
+                    if key == "area_assumption"
                     else NoticeKind.FALLBACK
                 ),
                 affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
@@ -12170,6 +12579,29 @@ def _prediction_identity_with_fo2(
     )
 
 
+def _printed_total_pressure_bar(
+    identity: Identity, observation: Observation
+) -> Decimal | None:
+    """Return a printed positive total pressure, with no stated default.
+
+    The static-equilibrium gate uses this to decide whether a source already
+    printed a call point. ``_phase_total_pressure_input`` is the owner that
+    fills a missing point; this predicate must stay silent.
+    """
+
+    state = identity.total_pressure_Pa
+    if state is not None and state.is_value and state.value is not None:
+        pa = nominal_pressure_pa(state)
+    else:
+        located = (observation.point_conditions or {}).get("total_pressure_Pa")
+        if located is None or located.inference is not None or not located.state.is_value:
+            return None
+        pa = nominal_pressure_pa(located)
+    if pa is None or not pa.is_finite() or pa <= 0:
+        return None
+    return pa / PA_PER_BAR_DEC
+
+
 def _phase_total_pressure_input(
     identity: Identity,
     observation: Observation,
@@ -12177,8 +12609,13 @@ def _phase_total_pressure_input(
     bench: Bench | None,
     *,
     quantity: Quantity,
+    vacuum: bool | None = None,
 ) -> tuple[Decimal, Identity, Notice | None] | None:
-    """Resolve pressure for a condensed phase prediction, flagging defaults."""
+    """Resolve pressure for a condensed phase prediction, flagging defaults.
+
+    ``vacuum`` is the caller's already-decided vacuum classification. None
+    asks ``_is_vacuum_study``. A vacuum study never receives the 1 atm default.
+    """
 
     from simulator.battery.waypoints import (
         _is_vacuum_study,
@@ -12227,7 +12664,8 @@ def _phase_total_pressure_input(
         ),
         None,
     )
-    vacuum = _is_vacuum_study(experiment, bench, observation)
+    if vacuum is None:
+        vacuum = _is_vacuum_study(experiment, bench, observation)
     pressure_bar: Decimal | None = None
     original_reason: str
     default_text: str
@@ -14218,7 +14656,7 @@ def _predict_phase_row(
     ):
         return refused(
             RefusalReason.IDENTITY_INCOMPLETE,
-            {"reason": "missing_input", "input": "composition"},
+            {"reason": "missing_input", "input": "composition", "detail": getattr(composition_state, "reason", None)},
             execution=ExecutionState.NOT_PROBED,
         )
     metal_charge = _unaccepted_metal_charge(engine, composition_state.value)
@@ -14576,178 +15014,6 @@ def _residue_exception_provenance(exc: object) -> dict[str, object]:
     return dict(provenance) if isinstance(provenance, Mapping) else {}
 
 
-def _markova_mass_loss_schedule_preset(
-    experiment: Experiment | None,
-    observation: Observation,
-    source_document: Mapping[str, Any],
-    temperature_K: float | None,
-) -> Experiment | None:
-    """Build the Markova step schedule from its table grid for this row."""
-    if (
-        observation.source_id != "kems-026-markova-1984"
-        or experiment is None
-        or temperature_K is None
-    ):
-        return experiment
-
-    sample_id = str(experiment.experiment_id).rsplit("::", 1)[-1]
-    if sample_id not in {"V", "VI"}:
-        return experiment
-
-    method_context = next(
-        (
-            context
-            for block in (source_document.get("species") or {}).values()
-            if isinstance(block, Mapping)
-            for context in block.get("context", ()) or ()
-            if isinstance(context, Mapping)
-            if context.get("observation_id")
-            == "markova_1984_kems_method_stepwise_heating"
-        ),
-        None,
-    )
-    method_values = None if method_context is None else method_context.get("values")
-    step_duration_min = (
-        method_values.get("step_duration_min")
-        if isinstance(method_values, Mapping)
-        else None
-    )
-    if not isinstance(step_duration_min, (int, float)) or step_duration_min <= 0:
-        return experiment
-
-    table = next(
-        (
-            row
-            for block in (source_document.get("species") or {}).values()
-            if isinstance(block, Mapping)
-            for row in block.get("observations", ()) or ()
-            if isinstance(row, Mapping)
-            and row.get("observation_id", "").startswith(
-                "markova_1984_table2_residual_melt_"
-            )
-            and isinstance(row.get("values"), Mapping)
-            and row["values"].get("composition_id") == sample_id
-        ),
-        None,
-    )
-    if table is None:
-        return experiment
-
-    series = table["values"].get("series") or ()
-    # The T=0 row is the initial charge, not a run temperature or a hold.
-    printed_steps = [
-        row
-        for row in series
-        if isinstance(row, Mapping)
-        and isinstance(row.get("T_C"), (int, float))
-        and float(row["T_C"]) > 0.0
-        and isinstance(row.get("mass_loss_pct"), (int, float))
-    ]
-    target_C = float(temperature_K) - CELSIUS_TO_KELVIN_OFFSET
-    target_index = next(
-        (
-            index
-            for index, row in enumerate(printed_steps)
-            if math.isclose(float(row["T_C"]), target_C, abs_tol=0.01)
-        ),
-        None,
-    )
-    if target_index is None:
-        return experiment
-    printed_steps = printed_steps[: target_index + 1]
-    if any(
-        float(right["T_C"]) <= float(left["T_C"])
-        for left, right in zip(printed_steps, printed_steps[1:])
-    ):
-        return experiment
-
-    # Premise: each inferred Table 2 temperature is held for the printed 15 min.
-    # Algebra: t_total = Σ(15 min per step) = n × 15 min; each interval uses its listed T.
-    # Unit check: n × min × 60 s/min leaves seconds.
-    # Sanity value: the final VI grid has 11 holds, so t_total = 165 min = 9900 s.
-    step_duration_s = float(step_duration_min) * 60.0
-    duration_locator_raw = method_context.get("locator", {})
-    duration_locator = (
-        Locator(**{
-            key: duration_locator_raw[key]
-            for key in (
-                "page", "published_page", "pdf_page_index", "table", "paragraph",
-                "section", "note",
-            )
-            if duration_locator_raw.get(key) is not None
-        })
-        if isinstance(duration_locator_raw, Mapping)
-        else None
-    )
-    setpoints = []
-    for row in printed_steps:
-        locator_raw = row.get("locator")
-        locator = (
-            Locator(**{
-                key: locator_raw[key]
-                for key in (
-                    "page", "published_page", "pdf_page_index", "table",
-                    "note",
-                )
-                if locator_raw.get(key) is not None
-            })
-            if isinstance(locator_raw, Mapping)
-            else None
-        )
-        setpoints.append(
-            ThermalSetpoint(
-                temperature_K=Located(
-                    State.of(
-                        Value(
-                            ValueKind.POINT,
-                            point=Decimal(
-                                str(
-                                    float(row["T_C"])
-                                    + CELSIUS_TO_KELVIN_OFFSET
-                                )
-                            ),
-                        )
-                    ),
-                    locator,
-                ),
-                hold_duration_s=Located(
-                    State.of(
-                        Value(ValueKind.POINT, point=Decimal(str(step_duration_s)))
-                    ),
-                    duration_locator,
-                ),
-            )
-        )
-    total_duration_s = step_duration_s * len(setpoints)
-    existing_schedule = experiment.thermal_schedule or ThermalSchedule()
-    existing_method = existing_schedule.method
-    original_method = (
-        str(existing_method.state.value)
-        if existing_method is not None and existing_method.state.is_value
-        else "stepwise heating"
-    )
-    schedule_assumption = (
-        "mass_loss_schedule_assumption: scoring preset: Markova 1984 step schedule; "
-        "stated assumption: "
-        "15-minute holds at each nonzero printed Table 2 temperature through this row, "
-        "in table order; step set inferred from the table T grid"
-    )
-    schedule = replace(
-        existing_schedule,
-        method=Located(
-            State.of(f"{original_method}; {schedule_assumption}"),
-            None if existing_method is None else existing_method.locator,
-        ),
-        setpoints_and_holds=tuple(setpoints),
-        total_duration_s=Located(
-            State.of(
-                Value(ValueKind.POINT, point=Decimal(str(total_duration_s)))
-            )
-        ),
-    )
-    return replace(experiment, thermal_schedule=schedule)
-
-
 def _predict_mass_loss_with_residue(
     engine: Engine,
     identity: Identity,
@@ -14759,6 +15025,7 @@ def _predict_mass_loss_with_residue(
     from simulator.battery.residue import (
         ResidueEngineNonconvergence,
         ResidueInventoryRefusal,
+        _mass_loss_schedule_preset,
         predict_mass_loss_fraction,
     )
 
@@ -14798,7 +15065,7 @@ def _predict_mass_loss_with_residue(
     )
     source_document = load_yaml(source_path) if source_path.is_file() else {}
     temperature = temperature_of(identity)
-    experiment = _markova_mass_loss_schedule_preset(
+    experiment = _mass_loss_schedule_preset(
         experiment,
         observation,
         source_document,
@@ -14897,12 +15164,15 @@ def _predict_mass_loss_with_residue(
                 NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
                 if flag.startswith("mass_loss_total_pressure_assumption:")
                 else NoticeKind.UNVERIFIED_APPARATUS
-                if flag.startswith("mass_loss_alpha_assumed_unity:")
+                if flag.startswith((
+                    "mass_loss_alpha_assumed_unity:",
+                    "mass_loss_area_default:",
+                ))
                 else NoticeKind.OUT_OF_CERTIFIED_BAND
                 if (
                     "paper-demonstrated-window" in flag
                     or flag == "openimcc_extrapolated"
-                    or flag.startswith("alpha_extrapolated:")
+                    or flag.startswith(("alpha_extrapolated:", "mass_loss_JANAF_extrapolated:"))
                 )
                 else NoticeKind.FALLBACK
             ),
@@ -14925,6 +15195,18 @@ def _predict_mass_loss_with_residue(
         or flag.startswith(("alpha_extrapolated:", "mass_loss_"))
     ) + omission_notices(result.engine_metadata.get("below_threshold_omissions"))
     domain_notices = tuple(n for n in notices if n.kind is NoticeKind.OUT_OF_CERTIFIED_BAND)
+    diagnostics = {
+        key: json.loads(result.engine_metadata[key])
+        for key in (
+            "loss_interval",
+            "trajectory",
+            "not_modelled",
+            "residue_identity_conditions",
+        )
+        if key in result.engine_metadata
+    }
+    if "thermochemistry_authority" in result.engine_metadata:
+        diagnostics["thermochemistry_authority"] = result.engine_metadata["thermochemistry_authority"]
     return EnginePrediction(
         engine=engine,
         channel=channel,
@@ -14940,6 +15222,7 @@ def _predict_mass_loss_with_residue(
         lineage_complete=False,
         identity=identity,
         refusal_detail={
+            **diagnostics,
             "duration_s": result.engine_metadata.get("duration_s"),
             "duration_source": result.engine_metadata.get("duration_source"),
             "alpha_by_channel": json.loads(
@@ -14950,6 +15233,190 @@ def _predict_mass_loss_with_residue(
             "method_class=calculated_residue_integrator; "
             "sourced_and_assumed_alpha; bounded_preheat; self_similar_printed_area"
         ),
+    )
+
+
+def _richter_residue_prediction(
+    context: ScoreContext,
+    reference: Observation,
+    engine: Engine,
+    cache: dict[
+        tuple[str, Engine, frozenset[str] | None], Mapping[str, object]
+    ],
+) -> EnginePrediction:
+    """Route Richter's existing integrated oxide trajectory to its residue rail."""
+    channel = ENGINE_CHANNELS[engine]
+    sources = ENGINE_COEFFICIENT_SOURCES[engine]
+    identity = reference.identity
+    formula = identity.species.formula if isinstance(identity, Identity) else ""
+    if engine not in {Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC}:
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=ExecutionState.UNSUPPORTED),
+            coefficient_sources=sources,
+            lineage_complete=False,
+            refusal_reason=RefusalReason.UNSUPPORTED,
+            refusal_detail={
+                "reason": "engine_not_supported_for_richter_residue",
+                "engine": engine.value,
+            },
+            identity=identity,
+        )
+    cached = _residue_prediction_cache_entry(
+        cache, RICHTER_CAI_SOURCE_ID, engine
+    )
+    predictions_by_run = dict(cached or {})
+    mass_loss_prediction = predictions_by_run.get(reference.experiment_id)
+    if mass_loss_prediction is None:
+        experiment = context.experiments.get(reference.experiment_id)
+        if experiment is None:
+            raise ValueError("richter_residue_experiment_missing")
+        mass_loss_prediction = _predict_mass_loss_with_residue(
+            engine,
+            identity,
+            channel,
+            sources,
+            experiment,
+            reference,
+        )
+        predictions_by_run[reference.experiment_id] = mass_loss_prediction
+        _residue_prediction_cache_entry(
+            cache, RICHTER_CAI_SOURCE_ID, engine, value=predictions_by_run
+        )
+    if (
+        mass_loss_prediction.execution.state is not ExecutionState.PRODUCED
+        or mass_loss_prediction.value is None
+    ):
+        return replace(mass_loss_prediction, identity=identity)
+
+    trajectory = mass_loss_prediction.refusal_detail.get("trajectory")
+    if not isinstance(trajectory, Sequence) or not trajectory:
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=ExecutionState.ATTEMPTED_UNAVAILABLE),
+            coefficient_sources=mass_loss_prediction.coefficient_sources,
+            lineage_complete=False,
+            refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
+            refusal_detail={"reason": "richter_residue_trajectory_missing"},
+            notices=mass_loss_prediction.notices,
+            identity=identity,
+        )
+    endpoint = trajectory[-1]
+    composition = endpoint.get("residue_wt_pct") if isinstance(endpoint, Mapping) else None
+    point = composition.get(formula) if isinstance(composition, Mapping) else None
+    if point is None:
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=ExecutionState.UNSUPPORTED),
+            coefficient_sources=mass_loss_prediction.coefficient_sources,
+            lineage_complete=False,
+            refusal_reason=RefusalReason.UNSUPPORTED,
+            refusal_detail={
+                "reason": "residue_component_not_in_integrated_inventory",
+                "species": formula,
+            },
+            notices=mass_loss_prediction.notices,
+            identity=identity,
+        )
+
+    # Richter Table 1 reports residue oxides normalized to 100 wt%. The
+    # integrator's existing projection is 100*n_i*M_i/sum(n_j*M_j), so the
+    # mapped value and its interval already share the printed mass basis.
+    point = float(point)
+    intervals = endpoint.get("residue_wt_pct_intervals", {})
+    interval = intervals.get(formula) if isinstance(intervals, Mapping) else None
+    if not isinstance(interval, Mapping):
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=ExecutionState.ATTEMPTED_UNAVAILABLE),
+            coefficient_sources=mass_loss_prediction.coefficient_sources,
+            lineage_complete=False,
+            refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
+            refusal_detail={
+                "reason": "richter_residue_interval_missing",
+                "species": formula,
+            },
+            notices=mass_loss_prediction.notices,
+            identity=identity,
+        )
+    detail = {
+        **mass_loss_prediction.refusal_detail,
+        "residue_interval": dict(interval),
+        "residue_quantity_basis": "oxide_wt_percent_normalized_to_100",
+        "consumed_row": {
+            "observation_id": reference.observation_id,
+            "experiment_id": reference.experiment_id,
+            "species": formula,
+            "locator": to_plain(reference.locator),
+        },
+    }
+    identity_conditions = detail.get("residue_identity_conditions")
+    notices = tuple(
+        replace(
+            notice,
+            affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+        )
+        for notice in mass_loss_prediction.notices
+    )
+    if (
+        isinstance(identity_conditions, Mapping)
+        and identity_conditions.get("fO2_consumed") is False
+    ):
+        fO2_state = identity.fO2_Pa if isinstance(identity, Identity) else None
+        fO2_source = (
+            "not located"
+            if fO2_state is None
+            else str(fO2_state.value)
+            if fO2_state.is_value
+            else fO2_state.reason or fO2_state.tag.value
+        )
+        notices = union_notices(
+            notices,
+            (
+                Notice(
+                    kind=NoticeKind.INPUT_OMITTED,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason=(
+                        "richter_free_evaporation_fO2_not_used: source state "
+                        f"{fO2_source}; integrator uses unbuffered gas channels"
+                    ),
+                    origin="richter-residue-r1",
+                ),
+            ),
+        )
+    if interval.get("comparable") is False:
+        notices = union_notices(
+            notices,
+            (
+                Notice(
+                    kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason=_RESIDUE_INTERVAL_UNINFORMATIVE_REASON,
+                    origin="richter-residue-r1",
+                    band=json.dumps(interval, sort_keys=True, default=str),
+                ),
+            ),
+        )
+    return EnginePrediction(
+        engine=engine,
+        channel=channel,
+        execution=Execution(
+            state=ExecutionState.PRODUCED,
+            call_evidence=f"{engine.value}:richter-residue:{reference.experiment_id}",
+        ),
+        value=Decimal(str(point)),
+        unit=QUANTITY_UNITS[Quantity.RESIDUE_COMPONENT_COMPOSITION],
+        coefficient_sources=mass_loss_prediction.coefficient_sources,
+        lineage_complete=False,
+        authority=mass_loss_prediction.authority,
+        notices=notices,
+        identity=identity,
+        refusal_detail=detail,
+        version=mass_loss_prediction.version,
     )
 
 
@@ -16559,13 +17026,10 @@ def _catalog_evaluated_prediction(
     if evaluation.out_of_range:
         authority = Authority.EXTRAPOLATED
         notices = (
-            Notice(
-                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
-                affected_quantities=(quantity,),
-                reason="catalog_temperature_extrapolated",
+            _catalog_temperature_extrapolated_notice(
+                quantity=quantity,
                 origin=observation.observation_id or "catalog_evaluator",
-                band=f"[{low:g}, {high:g}] K",
-                authority=Authority.EXTRAPOLATED,
+                valid_temperature_K=(float(low), float(high)),
             ),
         )
     elif evaluation.status:
@@ -17628,6 +18092,15 @@ def _predict_with_engine(
             )
         )
 
+    # Printed Figure 1 identity stays KO0.5. The oxygen ladder and the cell
+    # take the oxide formula-unit basis. ``requested`` is the printed map.
+    if (
+        composition_value is not None
+        and isinstance(getattr(observation, "provenance", None), Mapping)
+        and observation.provenance.get("score_preset") == "eliezer_howald_1978_figure1"
+    ):
+        composition_value = _eliezer_figure1_engine_basis(composition_value)
+
     if engine is Engine.MAGEMIN and quantity is Quantity.ACTIVITY and wt is not None:
         from engines.magemin.domain import MAGEMinDomainGate
 
@@ -18163,6 +18636,26 @@ def _predict_with_engine(
             )
             if invalid_refusal is not None:
                 return invalid_refusal
+            bridged = _oxide_activity_vapour_bridge_prediction(
+                engine=engine,
+                channel=channel,
+                sources=sources,
+                identity=identity,
+                quantity=quantity,
+                formula=formula,
+                temperature_K=float(T),
+                composition_wt=wt,
+                po2=po2,
+                requested=requested,
+                engine_version=engine_version,
+                prior_notices=tuple(extra_notices),
+                printed_fo2=printed_fo2,
+                refusal_reason=exc.reason_code,
+                engine_reason=None,
+                detail=str(exc),
+            )
+            if bridged is not None:
+                return bridged
             return EnginePrediction(
                 engine=engine,
                 channel=channel,
@@ -18233,6 +18726,26 @@ def _predict_with_engine(
     if status != "ok":
         typed = str(refusal or status or "unavailable")
         engine_side_reason = str(getattr(cell, "engine_reason", None) or "")
+        bridged = _oxide_activity_vapour_bridge_prediction(
+            engine=engine,
+            channel=channel,
+            sources=sources,
+            identity=identity,
+            quantity=quantity,
+            formula=formula,
+            temperature_K=float(T),
+            composition_wt=wt,
+            po2=po2,
+            requested=requested,
+            engine_version=engine_version,
+            prior_notices=notices,
+            printed_fo2=printed_fo2,
+            refusal_reason=typed,
+            engine_reason=engine_side_reason or None,
+            detail=None,
+        )
+        if bridged is not None:
+            return bridged
         if engine is Engine.MAGEMIN and quantity is Quantity.ACTIVITY:
             cell_status = str(getattr(cell, "engine_status", "") or "")
             worker_failure = _engine_worker_lifecycle_failure(cell)
@@ -19038,7 +19551,8 @@ def candidate_observation(
         value = Value.point_of(prediction.value)
     provenance = (
         dict(prediction.refusal_detail)
-        if quantity_token(identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        if (quantity_token(identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+            or "trajectory" in prediction.refusal_detail)
         and prediction.value is not None
         else (
             {"source_oxygen_condition": reference.provenance["source_oxygen_condition"]}
@@ -19380,9 +19894,9 @@ def _hashimoto_residue_prediction(
             )
         from simulator.battery.residue import (
             ResidueInventoryRefusal,
-            _element_retention_ratio_from_inventories,
+            _hashimoto_project_oxide_wt_pct,
             _printed_fm_definition,
-            _require_element_retention_transport_inputs,
+            _projected_element_retention_ratio,
         )
 
         formula = reference.identity.species.formula
@@ -19390,7 +19904,12 @@ def _hashimoto_residue_prediction(
             definition, definition_record = _printed_fm_definition(
                 (reference.point_conditions or {}).get("fm_definition")
             )
-            _require_element_retention_transport_inputs(
+            if primary.primary_inventory_mol is None:
+                raise ResidueInventoryRefusal(
+                    "element_inventory_unavailable",
+                    "Hashimoto integrator did not expose its final inventory",
+                )
+            value = _projected_element_retention_ratio(
                 {
                     "duration": primary_provenance.get("duration_s"),
                     "temperature": primary_provenance.get("temperature_K"),
@@ -19407,30 +19926,64 @@ def _hashimoto_residue_prediction(
                             "oxygen_boundary"
                         ),
                     },
-                }
-            )
-            if primary.primary_inventory_mol is None:
-                raise ResidueInventoryRefusal(
-                    "element_inventory_unavailable",
-                    "Hashimoto integrator did not expose its final inventory",
-                )
-            value = _element_retention_ratio_from_inventories(
+                },
                 primary.initial_inventory_mol,
                 primary.primary_inventory_mol,
                 formula,
                 definition,
                 concentration_basis=definition_record.get("concentration_basis"),
+                nonpositive_detail=(
+                    f"no positive Hashimoto {formula} retention"
+                ),
             )
             band = None
         else:
-            value = primary.primary_oxide_wt_pct.get(formula)
+            trajectory = getattr(primary, "trajectory", ())
+            if trajectory:
+                trajectory_point = trajectory[-1]
+                target_duration_s = float(primary_provenance["duration_s"])
+                target_temperature_K = float(primary_provenance["temperature_K"])
+                if (
+                    not math.isclose(
+                        trajectory_point.elapsed_s,
+                        target_duration_s,
+                        rel_tol=0.0,
+                        abs_tol=1.0e-9,
+                    )
+                    or not math.isclose(
+                        trajectory_point.temperature_K,
+                        target_temperature_K,
+                        rel_tol=0.0,
+                        abs_tol=1.0e-9,
+                    )
+                ):
+                    raise ResidueInventoryRefusal(
+                        "residue_trajectory_point_mismatch",
+                        reference.experiment_id,
+                    )
+                # Each Hashimoto Table 2 row is an independent run; its printed
+                # duration and target temperature identify the final hold point.
+                value = _hashimoto_project_oxide_wt_pct(
+                    trajectory_point.residue_mol
+                ).get(formula)
+                primary_provenance["scored_trajectory_point"] = {
+                    "elapsed_s": trajectory_point.elapsed_s,
+                    "temperature_K": trajectory_point.temperature_K,
+                    "residue_mol": dict(trajectory_point.residue_mol),
+                }
+            else:
+                # Hashimoto observations are run-end compositions. The residue
+                # owner already projects that integrated endpoint; intermediate
+                # trajectory absence must not discard the endpoint prediction.
+                value = primary.primary_oxide_wt_pct.get(formula)
+                primary_provenance["trajectory_status"] = {
+                    "state": "missing",
+                    "reason": "residue_trajectory_missing",
+                    "scope": "intermediate_points_only",
+                }
             band = primary.sensitivity_band_wt_pct.get(formula)
         if value is None or (band is None and not is_retention):
             raise ValueError("hashimoto_oxide_prediction_missing:" + formula)
-        if is_retention and value <= 0.0:
-            raise ResidueInventoryRefusal(
-                "residue_metric_domain", f"no positive Hashimoto {formula} retention"
-            )
         notices = [
             Notice(
                 kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
@@ -19578,11 +20131,10 @@ def _knudsen_residue_prediction(
     reported_quantity = quantity or Quantity.RESIDUE_COMPONENT_COMPOSITION
     from simulator.battery.residue import (
         ResidueEngineNonconvergence, ResidueInventoryRefusal,
-        _element_retention_ratio_from_inventories,
         _duration_seconds_with_source,
         _printed_fm_definition,
+        _projected_element_retention_ratio,
         predict_knudsen_residue_composition,
-        _require_element_retention_transport_inputs,
     )
 
     experiment = context.experiments.get(reference.experiment_id)
@@ -19635,7 +20187,9 @@ def _knudsen_residue_prediction(
                             else control.gas_ratio.value
                         )
                     )
-            _require_element_retention_transport_inputs(
+            provenance["duration_s"] = duration_s
+            provenance["duration_source"] = duration_source
+            value = _projected_element_retention_ratio(
                 {
                     "duration": duration_s,
                     "temperature": reference.identity.temperature_K,
@@ -19652,11 +20206,7 @@ def _knudsen_residue_prediction(
                             "sweep_gas": pressure_environment.sweep_gas,
                         }
                     ),
-                }
-            )
-            provenance["duration_s"] = duration_s
-            provenance["duration_source"] = duration_source
-            value = _element_retention_ratio_from_inventories(
+                },
                 result.get("initial_inventory_mol") or {},
                 result.get("final_inventory_mol") or {},
                 reference.identity.species.formula,
@@ -19665,12 +20215,11 @@ def _knudsen_residue_prediction(
                 final_bulk_mass_adjustment_kg=float(
                     result.get("final_bulk_mass_adjustment_kg") or 0.0
                 ),
+                nonpositive_detail=(
+                    "no positive Knudsen "
+                    f"{reference.identity.species.formula} retention"
+                ),
             )
-            if value <= 0.0:
-                raise ResidueInventoryRefusal(
-                    "residue_metric_domain",
-                    f"no positive Knudsen {reference.identity.species.formula} retention",
-                )
             provenance["fm_definition"] = dict(definition_record)
             provenance["predicted_element_retention_ratio"] = value
         else:
@@ -19723,17 +20272,19 @@ def _sossi_residue_prediction(
     selected_experiment_ids: frozenset[str] | None = None,
     test_experiment_ids: frozenset[str] | None = None,
 ) -> EnginePrediction:
-    """Predict one Sossi Mn/Ti cell from the shared per-run inventory result."""
+    """Predict one Sossi trace-element cell from the shared per-run inventory."""
     channel = ENGINE_CHANNELS[engine]
     sources = ENGINE_COEFFICIENT_SOURCES[engine]
     quantity = quantity_token(reference.identity)
     is_retention = quantity is Quantity.ELEMENT_RETENTION_RATIO
     reported_quantity = quantity or Quantity.RESIDUE_COMPONENT_COMPOSITION
     formula = reference.identity.species.formula
+    from simulator.battery.residue import _SOSSI_TRACE_PARENTS
+
     cohort_selection = _residue_cohort_selection(
         selected_experiment_ids, test_experiment_ids
     )
-    if formula not in {"Mn", "Ti"}:
+    if formula not in _SOSSI_TRACE_PARENTS:
         reason = "element_unavailable" if is_retention else "channel_missing"
         refusal, execution_state = _residue_reason_classification(reason)
         return EnginePrediction(
@@ -19756,10 +20307,9 @@ def _sossi_residue_prediction(
     try:
         from simulator.battery.residue import (
             ResidueInventoryRefusal,
-            _element_retention_ratio_from_inventories,
             _printed_fm_definition,
             _predict_sossi_residue_cohort,
-            _require_element_retention_transport_inputs,
+            _projected_element_retention_ratio,
         )
 
         if engine not in {Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC}:
@@ -19790,7 +20340,7 @@ def _sossi_residue_prediction(
                 if oxygen is not None and oxygen.state.is_value:
                     buffered_fO2_by_experiment[short_id] = float(oxygen.state.value)
                 element = row.identity.species.formula
-                if element in {"Mn", "Ti"}:
+                if element in _SOSSI_TRACE_PARENTS:
                     trace = point.get("starting_component_ppm")
                     if trace is not None and trace.state.is_value:
                         trace_ppm_by_experiment.setdefault(short_id, {})[
@@ -19863,9 +20413,9 @@ def _sossi_residue_prediction(
                 str(run_refusal.get("reason") or "sossi_run_refused"),
                 json.dumps(run_refusal, sort_keys=True, default=str),
             )
-        if formula in prediction.channel_missing_elements:
+        if is_retention and formula in prediction.channel_missing_elements:
             raise ResidueInventoryRefusal(
-                "element_unavailable" if is_retention else "channel_missing",
+                "element_unavailable",
                 f"no {formula} evaporation channel for {engine.value}",
             )
         if is_retention:
@@ -19883,28 +20433,28 @@ def _sossi_residue_prediction(
                 if pressure is not None and buffered_fO2 is not None
                 else None
             )
-            transport_inputs = {
-                "duration": provenance.get("duration_s"),
-                "temperature": provenance.get("temperature_K"),
-                "fO2": provenance.get("buffered_fO2_log"),
-                "starting_composition": provenance.get("initial_inventory_mol"),
-                "sample_area_or_geometry": (reference.point_conditions or {}).get(
-                    "sample_area_or_geometry"
-                ),
-                "gas_conditions": gas_conditions,
-            }
-            _require_element_retention_transport_inputs(transport_inputs)
             final_buffer_exchange = (
                 provenance.get("buffer_oxygen_exchange_mol_by_geometry", {})
                 .get(str(provenance.get("geometry_policy_id") or ""), 0.0)
             )
-            value = _element_retention_ratio_from_inventories(
+            value = _projected_element_retention_ratio(
+                {
+                    "duration": provenance.get("duration_s"),
+                    "temperature": provenance.get("temperature_K"),
+                    "fO2": provenance.get("buffered_fO2_log"),
+                    "starting_composition": provenance.get("initial_inventory_mol"),
+                    "sample_area_or_geometry": (reference.point_conditions or {}).get(
+                        "sample_area_or_geometry"
+                    ),
+                    "gas_conditions": gas_conditions,
+                },
                 provenance.get("initial_inventory_mol") or {},
                 provenance.get("integrated_inventory_mol") or {},
                 formula,
                 definition,
                 concentration_basis=definition_record.get("concentration_basis"),
                 final_oxygen_exchange_mol=float(final_buffer_exchange),
+                nonpositive_detail=f"no positive Sossi {formula} prediction",
             )
             band = None
         else:
@@ -19938,6 +20488,18 @@ def _sossi_residue_prediction(
         else:
             provenance["predicted_element_ppm"] = value
             provenance["sensitivity_band_ppm_for_cell"] = band
+            intervals = provenance.get("element_ppm_intervals")
+            residue_interval = (
+                intervals.get(formula) if isinstance(intervals, Mapping) else None
+            )
+            if isinstance(residue_interval, Mapping):
+                provenance["residue_interval"] = dict(residue_interval)
+        density_source = provenance.get("density_source")
+        density_disclosure = (
+            f"{density_source}; feeds the primary bead area"
+            if isinstance(density_source, str)
+            else "density fallback provenance missing"
+        )
         notices = [
             Notice(
                 kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
@@ -19951,9 +20513,71 @@ def _sossi_residue_prediction(
                 affected_quantities=(reported_quantity,),
                 reason="pt_wire_loop_bead_geometry_assumed",
                 origin="sossi-residue-r5",
-                band=str(band) if band is not None else None,
+                band=(
+                    f"{band}; {density_disclosure}"
+                    if band is not None
+                    else density_disclosure
+                ),
             ),
         ]
+        if not is_retention:
+            interval = provenance.get("residue_interval")
+            if formula in prediction.channel_missing_elements:
+                not_modelled = provenance.get("not_modelled", {})
+                not_modelled_row = (
+                    not_modelled.get(formula)
+                    if isinstance(not_modelled, Mapping)
+                    else None
+                )
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                        affected_quantities=(reported_quantity,),
+                        reason="sossi_trace_element_not_modelled",
+                        origin="sossi-residue-r6",
+                        band=json.dumps(
+                            {
+                                "element": formula,
+                                "not_modelled": not_modelled_row,
+                                "interval": interval,
+                            },
+                            sort_keys=True,
+                            default=str,
+                        ),
+                    )
+                )
+            assumption_rows = provenance.get("trace_oxide_assumptions", {})
+            assumption = (
+                assumption_rows.get(formula)
+                if isinstance(assumption_rows, Mapping)
+                else None
+            )
+            if isinstance(assumption, Mapping):
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.FALLBACK,
+                        affected_quantities=(reported_quantity,),
+                        reason=assumption.get("flag"),
+                        origin="sossi-residue-r6",
+                        band=(
+                            f"{formula} inventory oxide={assumption.get('oxide')}; "
+                            f"basis={assumption.get('basis')}"
+                        ),
+                    )
+                )
+            if (
+                isinstance(interval, Mapping)
+                and interval.get("comparable") is False
+            ):
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                        affected_quantities=(reported_quantity,),
+                        reason=_RESIDUE_INTERVAL_UNINFORMATIVE_REASON,
+                        origin="sossi-residue-r6",
+                        band=json.dumps(interval, sort_keys=True, default=str),
+                    )
+                )
         activity_extensions = provenance.get("melt_activity_extensions")
         mno_activity_extension = (
             activity_extensions.get("MnO")
@@ -20500,7 +21124,15 @@ def _langmuir_scoring_experiment(
     area_m2: Decimal,
     area_locator: Locator | None,
     pressure: Located[Any] | None,
+    congruent_vacuum_preset: bool = False,
 ) -> tuple[Experiment, str]:
+    """Copy the run onto the integrator's sample and apparatus fields.
+
+    Only a declared vacuum Langmuir source replaces the method. An unclaimed
+    row keeps the printed method: forcing Langmuir makes the vacuum owner
+    treat the open-system token as a printed vacuum and skip fO2.
+    """
+
     method_state = experiment.method
     printed_method = (
         str(getattr(method_state.value, "value", method_state.value))
@@ -20526,12 +21158,12 @@ def _langmuir_scoring_experiment(
         if experiment.apparatus is None
         else replace(experiment.apparatus, geometry=geometry)
     )
-    scoring = replace(
-        experiment,
-        method=State.of(MethodToken.LANGMUIR_FREE_EVAPORATION),
-        sample=sample,
-        apparatus=apparatus,
-    )
+    scoring = replace(experiment, sample=sample, apparatus=apparatus)
+    if congruent_vacuum_preset:
+        scoring = replace(
+            scoring,
+            method=State.of(MethodToken.LANGMUIR_FREE_EVAPORATION),
+        )
     if pressure is not None and not _pressure_is_usable(
         experiment.pressure_environment.total_pressure_Pa
     ):
@@ -20650,6 +21282,7 @@ def _langmuir_preset_notices(
     printed_method: str,
     *,
     geometry_default: bool,
+    congruent_vacuum_preset: bool = False,
 ) -> tuple[Notice, ...]:
     from simulator.battery.residue import (
         _HASHIMOTO_DENSITY_KG_M3,
@@ -20669,36 +21302,43 @@ def _langmuir_preset_notices(
             "initial area is the printed exposed area; the 2700 kg/m3 "
             "sphere default is not used"
         )
-    notices = [
-        Notice(
-            kind=NoticeKind.FALLBACK,
-            affected_quantities=(quantity,),
-            reason=(
-                f"printed method={printed_method}; scoring preset uses "
-                "langmuir_free_evaporation on a copy of the experiment; "
-                "the stored method is unchanged; Hertz-Knudsen free "
-                "evaporation with no gas film (gas_resistance_enabled is "
-                "false on this integrator; series_flux is not applied)"
-            ),
-            origin=_LANGMUIR_PRESET_ORIGIN,
-        ),
+    notices = []
+    if congruent_vacuum_preset:
+        notices.append(
+            Notice(
+                kind=NoticeKind.FALLBACK,
+                affected_quantities=(quantity,),
+                reason=(
+                    f"printed method={printed_method}; scoring preset uses "
+                    "langmuir_free_evaporation on a copy of the experiment; "
+                    "the stored method is unchanged; Hertz-Knudsen free "
+                    "evaporation with no gas film (gas_resistance_enabled is "
+                    "false on this integrator; series_flux is not applied)"
+                ),
+                origin=_LANGMUIR_PRESET_ORIGIN,
+            )
+        )
+    notices.append(
         Notice(
             kind=NoticeKind.FALLBACK if geometry_default else NoticeKind.ENGINE_MODEL_CAVEAT,
             affected_quantities=(quantity,),
             reason=geometry_reason,
             origin=_LANGMUIR_PRESET_ORIGIN,
-        ),
-        Notice(
-            kind=NoticeKind.ENGINE_MODEL_CAVEAT,
-            affected_quantities=(quantity,),
-            reason=(
-                "no located fO2_Pa is passed to the integrator; a printed "
-                "buffer label, if any, is not parsed into pascals; the "
-                "integrator keeps its congruent oxygen balance"
-            ),
-            origin=_LANGMUIR_PRESET_ORIGIN,
-        ),
-    ]
+        )
+    )
+    if congruent_vacuum_preset:
+        notices.append(
+            Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(quantity,),
+                reason=(
+                    "no located fO2_Pa is passed to the integrator; a printed "
+                    "buffer label, if any, is not parsed into pascals; the "
+                    "integrator keeps its congruent oxygen balance"
+                ),
+                origin=_LANGMUIR_PRESET_ORIGIN,
+            )
+        )
     for flag in flags:
         if flag.startswith("mass_loss_bound:") or flag.startswith(
             "mass_loss_area_self_similarity:"
@@ -20706,10 +21346,16 @@ def _langmuir_preset_notices(
             continue
         if flag.startswith("mass_loss_total_pressure_assumption:"):
             kind = NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
-            reason = (
-                flag.split(": ", 1)[1]
-                + "; this is the scorer's unprinted-pressure default, not 1 atm"
-            )
+            body = flag.split(": ", 1)[1]
+            # The vacuum preset's 1e-6 bar default is not 1 atm. The ambient
+            # owner's 101325 Pa flag already names that default.
+            if "101325" in body or "1 atm" in body:
+                reason = body
+            else:
+                reason = (
+                    body
+                    + "; this is the scorer's unprinted-pressure default, not 1 atm"
+                )
         elif flag.startswith("mass_loss_alpha_assumed_unity:"):
             kind = NoticeKind.FALLBACK
             reason = (
@@ -20745,6 +21391,48 @@ def _langmuir_preset_notices(
     return tuple(notices)
 
 
+def _langmuir_not_modelled_oxides(metadata: object) -> frozenset[str]:
+    """Oxides the integrator kept because they have no evaporation channel."""
+
+    if not isinstance(metadata, Mapping):
+        return frozenset()
+    encoded = metadata.get("not_modelled_oxides")
+    if isinstance(encoded, str):
+        parsed = json.loads(encoded)
+    elif isinstance(encoded, (list, tuple, set, frozenset)):
+        parsed = list(encoded)
+    else:
+        return frozenset()
+    if not isinstance(parsed, list):
+        return frozenset()
+    return frozenset(str(oxide) for oxide in parsed)
+
+
+def _element_oxides_lack_evaporation_channel(
+    element: str,
+    initial_inventory_mol: Mapping[str, object],
+    not_modelled: frozenset[str],
+) -> bool:
+    """True when every positive host oxide of the element has no channel."""
+
+    from simulator.battery.residue import _formula_terms
+
+    if not not_modelled:
+        return False
+    hosts: list[str] = []
+    for oxide, amount in initial_inventory_mol.items():
+        try:
+            moles = float(amount)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(moles) or moles <= 0.0:
+            continue
+        atoms, _molar_mass = _formula_terms(str(oxide))
+        if atoms.get(element, 0.0) > 0.0:
+            hosts.append(str(oxide))
+    return bool(hosts) and all(oxide in not_modelled for oxide in hosts)
+
+
 def _langmuir_residue_prediction(
     context: ScoreContext,
     reference: Observation,
@@ -20752,12 +21440,19 @@ def _langmuir_residue_prediction(
     cache: dict[
         tuple[str, Engine, frozenset[str] | None], Mapping[str, object]
     ],
+    *,
+    congruent_vacuum_preset: bool = False,
 ) -> EnginePrediction:
-    """Project one residue cell from the free-evaporation integrator."""
+    """Project one residue cell from the free-evaporation integrator.
+
+    A declared vacuum Langmuir source may pass congruent_vacuum_preset.
+    An unclaimed row leaves it false and is scored on the printed method.
+    """
 
     from simulator.battery.residue import (
         ResidueEngineNonconvergence,
         ResidueInventoryRefusal,
+        _mass_loss_initial_inventory_mol,
     )
 
     channel = ENGINE_CHANNELS[engine]
@@ -20775,7 +21470,10 @@ def _langmuir_residue_prediction(
         )
         weights, composition_locator = _starting_oxide_weights(reference)
         carried = _carried_elements(weights)
-        if subtype == "element_ppm_by_mass" and formula not in carried:
+        is_retention = quantity is Quantity.ELEMENT_RETENTION_RATIO
+        if (
+            subtype == "element_ppm_by_mass" or is_retention
+        ) and formula not in carried:
             return _langmuir_refusal_from_reason(
                 engine,
                 channel,
@@ -20793,7 +21491,18 @@ def _langmuir_residue_prediction(
                 "oxide_not_in_starting_charge",
                 element=formula,
             )
-        if subtype not in {"oxide_wt_percent", "element_ppm_by_mass"}:
+        if is_retention:
+            if subtype not in {"mass_retention", "concentration_retention"}:
+                return _langmuir_refusal_from_reason(
+                    engine,
+                    channel,
+                    sources,
+                    reference,
+                    "residue_basis_unsupported",
+                    detail=str(subtype),
+                    element=formula,
+                )
+        elif subtype not in {"oxide_wt_percent", "element_ppm_by_mass"}:
             return _langmuir_refusal_from_reason(
                 engine,
                 channel,
@@ -20818,6 +21527,11 @@ def _langmuir_residue_prediction(
                         "" if temperature is None else format(temperature, "f"),
                         _condition_point_token(reference, "duration_s"),
                         _condition_point_token(reference, "duration_h"),
+                        "congruent" if congruent_vacuum_preset else "printed-method",
+                        _condition_point_token(reference, "fO2_log"),
+                        _condition_point_token(reference, "fO2_Pa"),
+                        _condition_point_token(reference, "oxygen_partial_pressure_Pa"),
+                        _condition_point_token(reference, "total_pressure_Pa"),
                     )
                 )
             }
@@ -20868,9 +21582,12 @@ def _langmuir_residue_prediction(
                 area_m2=area_m2,
                 area_locator=area_locator,
                 pressure=pressure,
+                congruent_vacuum_preset=congruent_vacuum_preset,
             )
             from simulator.battery.residue import (
                 IsolatedOpenImccWorkerError,
+                _duration_seconds_with_source,
+                _mass_loss_method_for_prediction,
                 predict_mass_loss_fraction,
             )
             from simulator.melt_backend.openimcc_bridge import (
@@ -20878,13 +21595,34 @@ def _langmuir_residue_prediction(
             )
 
             try:
-                pressure_pa = _langmuir_evaluated_pressure_pa(scoring, scoring_row)
-                duration_amount = None
-                for condition_name, scale in _PRINTED_DURATION_FIELD_SCALES:
-                    found = _observation_condition_amount(scoring_row, condition_name, scale)
-                    if found is not None:
-                        duration_amount = found[0]
-                        break
+                decision = _mass_loss_method_for_prediction(
+                    scoring,
+                    observation=scoring_row,
+                    temperature_K=(
+                        None if temperature is None else float(temperature)
+                    ),
+                )
+                if decision is None:
+                    raise ResidueInventoryRefusal(
+                        "residue_method_unsupported",
+                        "mass-loss method owner returned no decision",
+                    )
+                pressure_pa = _langmuir_route_pressure_pa(
+                    scoring,
+                    scoring_row,
+                    decision,
+                    congruent_vacuum_preset=congruent_vacuum_preset,
+                )
+                # The retention gate must admit the clock the integrator used.
+                # _duration_seconds_with_source prefers
+                # thermal_schedule.total_duration_s (seconds) and otherwise
+                # the located row duration. An observation amount alone
+                # raises duration_missing after a schedule-only integral.
+                # Limit: a row with neither clock stores None, and the gate
+                # refuses, as the integrator does before a composition exists.
+                integrated_duration_s, _integrated_duration_source = (
+                    _duration_seconds_with_source(scoring, scoring_row)
+                )
                 result = predict_mass_loss_fraction(
                     engine.value,
                     scoring,
@@ -20910,16 +21648,88 @@ def _langmuir_residue_prediction(
                     "detail": str(exc.detail or ""),
                 }
             else:
+                buffered = getattr(decision, "buffered_fO2_log", None)
+                fo2_pa = None
+                if (
+                    not congruent_vacuum_preset
+                    and isinstance(buffered, (int, float))
+                    and not isinstance(buffered, bool)
+                    and math.isfinite(float(buffered))
+                ):
+                    # Owner log is log10(pO2_Pa / bar). Pa = 10**log * 1e5 Pa/bar.
+                    fo2_pa = (
+                        Decimal(str(10 ** float(buffered))) * PA_PER_BAR_DEC
+                    )
+                # Premise: explicit Langmuir, a vacuum-classified defaulted
+                # Langmuir, and vacuum-chamber free_molecular leave
+                # buffered_fO2_log unset. The integral already ran on its
+                # congruent oxygen balance. Relation: the retention gate
+                # treats a non-empty string as present, and the declared
+                # preset already passes this token. The token is not a
+                # pressure. Limit: a finite owner log above stays a number
+                # (printed fO2 or DP-010); only an unset log on these two
+                # regimes takes the token.
+                congruent_regimes = {"legacy_free_molecular", "free_molecular"}
+                if congruent_vacuum_preset and fo2_pa is None:
+                    fo2_transport: object = "congruent_vacuum_oxygen_balance"
+                elif (
+                    isinstance(buffered, (int, float))
+                    and not isinstance(buffered, bool)
+                    and math.isfinite(float(buffered))
+                ):
+                    fo2_transport = float(buffered)
+                elif str(getattr(decision, "regime", "") or "") in congruent_regimes:
+                    fo2_transport = "congruent_vacuum_oxygen_balance"
+                else:
+                    fo2_transport = None
+                backpressure = getattr(decision, "species_backpressure_Pa", None)
+                flag_list = list(tuple(getattr(result, "engine_flags", ()) or ()))
+                for extra in (
+                    getattr(decision, "assumption", None),
+                    getattr(decision, "pressure_assumption", None),
+                    *tuple(getattr(decision, "flags", ()) or ()),
+                ):
+                    if isinstance(extra, str) and extra and extra not in flag_list:
+                        flag_list.append(extra)
                 cached = {
                     "composition_wt_pct": dict(result.composition_wt_pct or {}),
                     "final_inventory_mol": dict(result.final_inventory_mol or {}),
-                    "flags": tuple(result.engine_flags),
+                    "initial_inventory_mol": _mass_loss_initial_inventory_mol(
+                        {str(name): float(amount) for name, amount in weights.items()},
+                        float(mass_kg),
+                    ),
+                    "flags": tuple(flag_list),
                     "printed_method": printed_method,
                     "geometry_default": geometry_default,
                     "mass_kg": format(mass_kg, "f"),
                     "pressure_Pa": format(pressure_pa, "f"),
                     "duration_s": (
-                        None if duration_amount is None else format(duration_amount, "f")
+                        None
+                        if not isinstance(integrated_duration_s, (int, float))
+                        or isinstance(integrated_duration_s, bool)
+                        or not math.isfinite(float(integrated_duration_s))
+                        else format(float(integrated_duration_s), "f")
+                    ),
+                    "fo2_pa": None if fo2_pa is None else format(fo2_pa, "f"),
+                    "fo2_transport": fo2_transport,
+                    "congruent_vacuum_preset": congruent_vacuum_preset,
+                    "regime": str(getattr(decision, "regime", "") or ""),
+                    "area_m2": format(area_m2, "f"),
+                    "temperature_K": (
+                        None if temperature is None else format(temperature, "f")
+                    ),
+                    "species_backpressure_Pa": (
+                        None
+                        if not isinstance(backpressure, (int, float))
+                        or isinstance(backpressure, bool)
+                        else float(backpressure)
+                    ),
+                    "not_modelled_oxides": tuple(
+                        sorted(
+                            _langmuir_not_modelled_oxides(
+                                getattr(result, "engine_metadata", None)
+                            )
+                        )
                     ),
                     "error": None,
                 }
@@ -20944,16 +21754,90 @@ def _langmuir_residue_prediction(
         inventory = cached.get("final_inventory_mol")
         if not isinstance(composition_wt, Mapping) or not isinstance(inventory, Mapping):
             raise ResidueInventoryRefusal("residue_metric_domain", formula)
-        if subtype == "oxide_wt_percent":
+        not_modelled = frozenset(cached.get("not_modelled_oxides") or ())
+        initial_inventory = cached.get("initial_inventory_mol")
+        if is_retention:
+            from simulator.battery.residue import (
+                _printed_fm_definition,
+                _projected_element_retention_ratio,
+            )
+
+            definition, definition_record = _printed_fm_definition(
+                (reference.point_conditions or {}).get("fm_definition")
+            )
+            if subtype is not None and subtype != definition:
+                raise ResidueInventoryRefusal(
+                    "fo_definition_mismatch",
+                    f"identity subtype={subtype}; fm_definition={definition}",
+                )
+            if not isinstance(initial_inventory, Mapping):
+                raise ResidueInventoryRefusal(
+                    "element_inventory_unavailable", "initial inventory is unavailable"
+                )
+            if _element_oxides_lack_evaporation_channel(
+                formula, initial_inventory, not_modelled
+            ):
+                raise ResidueInventoryRefusal(
+                    "channel_missing",
+                    f"no evaporation channel for {formula}",
+                )
+            gas_conditions: dict[str, object] = {
+                "regime": str(cached.get("regime") or ""),
+            }
+            if cached.get("pressure_Pa") is not None:
+                gas_conditions["total_pressure_Pa"] = float(cached["pressure_Pa"])
+            if cached.get("species_backpressure_Pa") is not None:
+                gas_conditions["species_backpressure_Pa"] = float(
+                    cached["species_backpressure_Pa"]
+                )
+            retention = _projected_element_retention_ratio(
+                {
+                    "duration": (
+                        None
+                        if cached.get("duration_s") is None
+                        else float(cached["duration_s"])
+                    ),
+                    "temperature": (
+                        None
+                        if cached.get("temperature_K") is None
+                        else float(cached["temperature_K"])
+                    ),
+                    "fO2": cached.get("fo2_transport"),
+                    "starting_composition": initial_inventory,
+                    "sample_area_or_geometry": (
+                        None
+                        if cached.get("area_m2") is None
+                        else float(cached["area_m2"])
+                    ),
+                    "gas_conditions": gas_conditions,
+                },
+                initial_inventory,
+                inventory,
+                formula,
+                definition,
+                concentration_basis=definition_record.get("concentration_basis"),
+                nonpositive_detail=f"no positive {formula} retention",
+            )
+            value = Decimal(str(retention))
+        elif subtype == "oxide_wt_percent":
+            if formula in not_modelled:
+                raise ResidueInventoryRefusal(
+                    "channel_missing",
+                    f"no evaporation channel for {formula}",
+                )
             predicted = composition_wt.get(formula)
             if (
                 not isinstance(predicted, (int, float))
                 or isinstance(predicted, bool)
                 or not math.isfinite(float(predicted))
-                or float(predicted) <= 0.0
             ):
                 raise ResidueInventoryRefusal(
                     "oxide_not_in_integrator_inventory", formula
+                )
+            if float(predicted) <= 0.0:
+                raise ResidueInventoryRefusal(
+                    "residue_metric_domain",
+                    f"no positive {formula} residue",
                 )
             value = Decimal(str(predicted))
         else:
@@ -20961,12 +21845,26 @@ def _langmuir_residue_prediction(
                 _inventory_bulk_and_element_masses_kg,
             )
 
+            if isinstance(initial_inventory, Mapping) and (
+                _element_oxides_lack_evaporation_channel(
+                    formula, initial_inventory, not_modelled
+                )
+            ):
+                raise ResidueInventoryRefusal(
+                    "channel_missing",
+                    f"no evaporation channel for {formula}",
+                )
             total_kg, masses = _inventory_bulk_and_element_masses_kg(
                 inventory, 0.0, (formula,)
             )
             ppm = masses[formula] / total_kg * 1.0e6
-            if not math.isfinite(ppm) or ppm <= 0.0:
+            if not math.isfinite(ppm):
                 raise ResidueInventoryRefusal("element_unavailable", formula)
+            if ppm <= 0.0:
+                raise ResidueInventoryRefusal(
+                    "residue_metric_domain",
+                    f"no positive {formula} residue",
+                )
             value = Decimal(str(ppm))
         flags = cached.get("flags")
         flag_tuple = tuple(flags) if isinstance(flags, tuple) else ()
@@ -20977,11 +21875,14 @@ def _langmuir_residue_prediction(
             and cached.get("pressure_Pa") is not None
             and cached.get("duration_s") is not None
         ):
+            stored_fo2 = cached.get("fo2_pa")
             filled_identity = _langmuir_prediction_identity(
                 reference,
                 mass_kg=Decimal(str(cached["mass_kg"])),
                 pressure_pa=Decimal(str(cached["pressure_Pa"])),
                 duration_s=Decimal(str(cached["duration_s"])),
+                fo2_pa=None if stored_fo2 is None else Decimal(str(stored_fo2)),
+                congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
             )
         return _langmuir_cell_prediction(
             engine,
@@ -20998,6 +21899,7 @@ def _langmuir_residue_prediction(
                 flag_tuple,
                 printed_method,
                 geometry_default=bool(cached.get("geometry_default")),
+                congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
             ),
         )
     except ResidueInventoryRefusal as exc:
@@ -21360,6 +22262,14 @@ def _compile_residual_with_lineage(
         reference, applied_fusion_uncertainty = (
             _fusion_comparison_reference_with_verdict(reference, engine=engine)
         )
+    reference, reference_state_notice = (
+        _eliezer_howald_liquid_silica_reference_default(reference)
+    )
+    if reference_state_notice is not None:
+        reference = replace(
+            reference,
+            notices=union_notices(reference.notices, (reference_state_notice,)),
+        )
     identity = reference.identity
     quantity = quantity_token(identity) if isinstance(identity, Identity) else None
     formula = (
@@ -21379,6 +22289,123 @@ def _compile_residual_with_lineage(
     origin = context.origins.get(reference.observation_id)
     review_status = context.extract_review.get(reference.source_id or "")
     experiment = context.experiments.get(reference.experiment_id)
+    static_equilibrium = (
+        experiment is not None
+        and experiment.method.is_value
+        and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
+    )
+    static_pressure_default_notice = None
+    static_pressure_stratum_notice = None
+    if (
+        static_equilibrium
+        and isinstance(identity, Identity)
+        and rail in {Rail.MELT_ACTIVITY, Rail.REDOX}
+        and quantity in PHASE_COMPOSITION_QUANTITIES
+        and _printed_total_pressure_bar(identity, reference) is None
+    ):
+        from simulator.battery.fo2_ladder import (
+            _declared_static_co_pressure,
+            _source_static_atmosphere_kind,
+        )
+
+        inoue_sulfur_co_pressure = _declared_static_co_pressure(
+            experiment, reference, quantity
+        )
+        experiment_pressure = (
+            None
+            if experiment is None
+            else nominal_pressure_pa(
+                experiment.pressure_environment.total_pressure_Pa
+            )
+        )
+        if (
+            inoue_sulfur_co_pressure is None
+            and experiment_pressure is not None
+            and experiment_pressure > 0
+            and experiment.pressure_environment.total_pressure_Pa.inference is None
+        ):
+            reference = replace(
+                reference,
+                point_conditions={
+                    **(reference.point_conditions or {}),
+                    "total_pressure_Pa": experiment.pressure_environment.total_pressure_Pa,
+                },
+            )
+        else:
+            atmosphere_kind = _source_static_atmosphere_kind(
+                experiment, reference, quantity
+            )
+            qualitative_vacuum = atmosphere_kind == "printed_vacuum"
+            if qualitative_vacuum:
+                # The phase helper owns the call pressure. Vacuum text uses
+                # its 1 bar condensed-phase default, never 1 atm, and the
+                # notice names that same default.
+                phase_pressure = _phase_total_pressure_input(
+                    identity,
+                    reference,
+                    experiment,
+                    None
+                    if experiment is None
+                    else _bench_for_score(experiment, context.benches),
+                    quantity=quantity,
+                    vacuum=True,
+                )
+                assert phase_pressure is not None
+                _pressure_bar, identity, static_pressure_default_notice = (
+                    phase_pressure
+                )
+                reference = replace(
+                    reference,
+                    identity=identity,
+                    provenance={
+                        **(reference.provenance or {}),
+                        "_score_static_total_pressure_default": True,
+                    },
+                )
+            else:
+                total_pressure = (
+                    inoue_sulfur_co_pressure.state.value
+                    if inoue_sulfur_co_pressure is not None
+                    else ATM_PA_DECIMAL
+                )
+                identity = replace(
+                    identity,
+                    total_pressure_Pa=State.of(total_pressure),
+                )
+                reference = replace(
+                    reference,
+                    identity=identity,
+                    provenance={
+                        **(reference.provenance or {}),
+                        "_score_static_total_pressure_default": True,
+                    },
+                )
+                if inoue_sulfur_co_pressure is not None:
+                    pressure_reason = (
+                        "total pressure not printed; P_CO=1 atm in Inoue & Suito "
+                        "1982 p. 518 is used for the C-CO buffer point; "
+                        "engine pressure input=1 atm (101325 Pa); "
+                        "flag=static_total_pressure_from_buffer_statement"
+                    )
+                else:
+                    pressure_reason = (
+                        "total pressure not printed; engine pressure input "
+                        "default=1 atm (101325 Pa); ambient-air fO2 is resolved separately "
+                        "only when no source atmosphere is printed; "
+                        "flag=static_total_pressure_default"
+                    )
+                static_pressure_default_notice = _assumption_notice(
+                    quantity, pressure_reason
+                )
+                static_pressure_stratum_notice = (
+                    _static_total_pressure_stratum_notice(
+                        quantity,
+                        reason=(
+                            "static_total_pressure_default: " + pressure_reason
+                        ),
+                        band="static_total_pressure_default",
+                    )
+                )
     implied_alpha_reference = _implied_alpha_activity_observation(reference)
     gate_reference = implied_alpha_reference or reference
     if experiment is not None:
@@ -21485,6 +22512,16 @@ def _compile_residual_with_lineage(
         approximate_value_notices,
         approximate_pressure_notices,
         geometry_interval_notices,
+        (
+            ()
+            if static_pressure_default_notice is None
+            else (static_pressure_default_notice,)
+        ),
+        (
+            ()
+            if static_pressure_stratum_notice is None
+            else (static_pressure_stratum_notice,)
+        ),
         _quench_notices(reference),
     )
     liquid_sample_domain_notice = (
@@ -21578,6 +22615,78 @@ def _compile_residual_with_lineage(
             exclusions=("duplicate_of",),
         )
 
+    target_in_input_detail = _static_target_in_prediction_input_detail(
+        reference,
+        identity,
+        quantity,
+        static_equilibrium=static_equilibrium,
+    )
+    if target_in_input_detail is not None:
+        return _refused(
+            RefusalReason.INPUT_COMPOSITION_IS_SCORED_PHASE_ANALYSIS,
+            target_in_input_detail,
+            execution=Execution(state=ExecutionState.NOT_PROBED),
+            exclusions=("predictor_input_excludes_own_target",),
+        )
+
+    if (
+        static_equilibrium
+        and quantity in MELT_ACTIVITY_QUANTITIES
+        and isinstance(identity, Identity)
+        and quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        and identity.composition is not None
+        and identity.composition.is_unknown
+        and "multiple" in identity.composition.reason.casefold()
+    ):
+        return _refused(
+            RefusalReason.UNSUPPORTED,
+            {
+                "reason": "not_an_observable",
+                "quantity": quantity.value,
+                "input": "single_composition",
+                "detail": identity.composition.reason,
+            },
+            execution=Execution(state=ExecutionState.NOT_PROBED),
+            exclusions=("single_measured_composition", "status_match_or_mismatch"),
+        )
+
+    if (
+        static_equilibrium
+        and quantity is Quantity.ACTIVITY
+        and isinstance(identity, Identity)
+        and _phase_role_value(identity, "phase_role") is PhaseRole.METAL
+    ):
+        missing_inputs: list[str] = []
+        temperature = temperature_of(identity)
+        composition = identity.composition
+        reference_state = identity.reference_state
+        if temperature is None or not temperature.is_finite() or temperature <= 0:
+            missing_inputs.append("temperature_K")
+        if (
+            composition is None
+            or not composition.is_value
+            or not isinstance(composition.value, Composition)
+        ):
+            missing_inputs.append("composition")
+        if (
+            reference_state is None
+            or not reference_state.is_value
+            or not isinstance(reference_state.value, StandardState)
+        ):
+            missing_inputs.append("reference_state")
+        if missing_inputs:
+            return _refused(
+                RefusalReason.IDENTITY_INCOMPLETE,
+                {
+                    "reason": "missing_input",
+                    "quantity": quantity.value,
+                    "phase_role": PhaseRole.METAL.value,
+                    "inputs": missing_inputs,
+                },
+                execution=Execution(state=ExecutionState.NOT_PROBED),
+                exclusions=("temperature_composition_reference_state_present",),
+            )
+
     if _is_quantity_not_predicted(quantity):
         return _refused(
             RefusalReason.UNSUPPORTED,
@@ -21660,10 +22769,13 @@ def _compile_residual_with_lineage(
             execution=Execution(state=ExecutionState.NOT_PROBED),
             exclusions=("status_match_or_mismatch",),
         )
+    static_phase_row = (
+        static_equilibrium
+        and rail in {Rail.MELT_ACTIVITY, Rail.REDOX}
+        and quantity in PHASE_COMPOSITION_QUANTITIES
+    )
     if (
-        experiment is not None
-        and experiment.method.is_value
-        and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
+        static_equilibrium
         and rail is not Rail.VAPOUR
         and not (
             rail is Rail.MELT_ACTIVITY
@@ -21672,6 +22784,7 @@ def _compile_residual_with_lineage(
             and phase_token(identity.species) in {Phase.L, Phase.GLASS}
             and _phase_role_value(identity, "phase_role") is not PhaseRole.METAL
         )
+        and not static_phase_row
     ):
         return _refused(
             RefusalReason.UNSUPPORTED,
@@ -21734,7 +22847,8 @@ def _compile_residual_with_lineage(
             execution=Execution(state=ExecutionState.NOT_PROBED),
             exclusions=("identity_equal", "status_match_or_mismatch"),
         )
-    if point_magnitude(reference.value) is None:
+    reference_interval = mass_loss_interval_bounds(quantity, reference.value)
+    if point_magnitude(reference.value) is None and reference_interval is None:
         reason_token = "value_unknown"
         if reference.value.kind is ValueKind.UNAVAILABLE:
             reason_token = reference.value.unavailable_reason or "value_unavailable"
@@ -22418,6 +23532,22 @@ def _compile_residual_with_lineage(
         equal = _same_row_knudsen_residue_identity_equal(
             compared_reference, compared_candidate
         )
+    elif (
+        quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and isinstance(identity, Identity)
+        and isinstance(
+            prediction.refusal_detail.get("residue_identity_conditions"), Mapping
+        )
+        and prediction.refusal_detail["residue_identity_conditions"].get(
+            "fO2_consumed"
+        ) is False
+        and (identity.fO2_Pa is None or not identity.fO2_Pa.is_value)
+    ):
+        equal = _identity_equal(
+            compared_reference,
+            compared_candidate,
+            ignore_fO2=True,
+        )
     elif fo2_mode is Fo2Mode.ENGINE_INTRINSIC and quantity in MELT_ACTIVITY_QUANTITIES:
         equal = _identity_equal(
             compared_reference,
@@ -22484,23 +23614,28 @@ def _compile_residual_with_lineage(
             )
 
     ref_point = point_magnitude(reference.value)
+    if reference_interval is not None:
+        # The interval owner uses both printed endpoints; this lower endpoint
+        # is only a placeholder for downstream code that requires a scalar.
+        ref_point = reference_interval[0]
     assert ref_point is not None
-    if isinstance(identity, Identity):
-        scaled, scale_reason, scale_detail = _engine_scale_reference(
-            identity, ref_point, phase_siblings, phase_sibling_refusal
-        )
-        if scale_reason is not None:
-            return _refused(
-                scale_reason,
-                scale_detail or {"reason": scale_reason.value},
-                execution=prediction.execution,
-                extra_notices=prediction.notices,
-                source_relation=source_relation,
+    if reference_interval is None:
+        if isinstance(identity, Identity):
+            scaled, scale_reason, scale_detail = _engine_scale_reference(
+                identity, ref_point, phase_siblings, phase_sibling_refusal
             )
-        assert scaled is not None
-        ref_point = scaled
-    else:
-        ref_point = _phase_component_reference_wt_percent(identity, ref_point)
+            if scale_reason is not None:
+                return _refused(
+                    scale_reason,
+                    scale_detail or {"reason": scale_reason.value},
+                    execution=prediction.execution,
+                    extra_notices=prediction.notices,
+                    source_relation=source_relation,
+                )
+            assert scaled is not None
+            ref_point = scaled
+        else:
+            ref_point = _phase_component_reference_wt_percent(identity, ref_point)
     printed = _PrintedBandResolution()
     fusion_band_refusal: Mapping[str, object] | None = None
     fusion_uncertainty = None
@@ -22513,6 +23648,32 @@ def _compile_residual_with_lineage(
     # missing JANAF sigma, not a printed uncertainty. d-443 still reads the row.
     measurement_printed_refusal = None
     reference_phase_resolved = False
+    loss_interval = prediction.refusal_detail.get("loss_interval")
+    residue_interval = prediction.refusal_detail.get("residue_interval")
+    metric_candidate = prediction.value
+    loss_interval_excludes_reference = False
+    if (
+        quantity is Quantity.MASS_LOSS_FRACTION
+        and isinstance(loss_interval, Mapping)
+    ):
+        lower = as_decimal(str(loss_interval["lower"]))
+        upper = as_decimal(str(loss_interval["upper"]))
+        if loss_interval["comparable"]:
+            metric_candidate = min(upper, max(lower, ref_point))
+        else:
+            # An interval that excludes the printed retention is a mismatch.
+            # An uninformative interval stays side by side.
+            loss_interval_excludes_reference = not lower <= ref_point <= upper
+    elif (
+        isinstance(residue_interval, Mapping)
+        and residue_interval.get("comparable") is True
+    ):
+        lower = as_decimal(str(residue_interval["lower"]))
+        upper = as_decimal(str(residue_interval["upper"]))
+        # The interval is the scored prediction: a measured point inside it
+        # has zero distance, while an outside point is compared to its nearest
+        # endpoint on the already-resolved oxide-wt% or element-ppm basis.
+        metric_candidate = min(upper, max(lower, ref_point))
     if implied_alpha:
         numeric, metric_reason, metric_detail = _implied_alpha_numeric(prediction.value)
     else:
@@ -22770,7 +23931,7 @@ def _compile_residual_with_lineage(
         )
         numeric, metric_reason, metric_detail = populate_numeric(
             quantity=quantity,
-            candidate=prediction.value,
+            candidate=metric_candidate,
             reference=ref_point,
             source_relation=source_relation,
             metric_uncertainty=(
@@ -22783,7 +23944,27 @@ def _compile_residual_with_lineage(
             derived_band=derived_band,
             operation_override=row_operation,
             band_operation=row_operation,
+            reference_interval=reference_interval,
         )
+        regime_unverified_lower_bound = (
+            quantity in {Quantity.P_SAT, Quantity.P_PARTIAL, Quantity.P_REFERENCE}
+            and experiment is not None
+            and experiment.method.is_value
+            and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+            and any(
+                check.name == "in_cell_partial_pressure_sum" and not check.passed
+                for check in gates.checks
+            )
+        )
+        if numeric is not None and regime_unverified_lower_bound:
+            # Premise: for equilibrium evaporation, Whitman–Motzfeld gives
+            # p_eq = p_meas * (1 + W*a_orifice/(alpha*A_sample)), with
+            # 0 <= W <= 1, a_orifice >= 0, and alpha,A_sample > 0. The
+            # correction is dimensionless, so p_eq and p_meas are both Pa;
+            # p_meas <= p_eq. A positive dex residual means the engine is
+            # above this lower bound, so clamp it to zero. As
+            # a_orifice -> 0, p_eq -> p_meas.
+            numeric = replace(numeric, value=min(numeric.value, Decimal("0")))
         if (
             numeric is None
             and metric_reason is RefusalReason.METRIC_DOMAIN
@@ -22895,6 +24076,18 @@ def _compile_residual_with_lineage(
         )
         for notice in flagged_notices
     ) or fusion_band_refusal is not None
+    if (
+        quantity is Quantity.MASS_LOSS_FRACTION
+        and isinstance(loss_interval, Mapping)
+        and not loss_interval["comparable"]
+        and not loss_interval_excludes_reference
+    ):
+        has_no_band_flag = True
+    if (
+        isinstance(residue_interval, Mapping)
+        and residue_interval.get("comparable") is False
+    ):
+        has_no_band_flag = True
     if has_no_band_flag:
         numeric = replace(numeric, decision_band=None)
     if implied_alpha:
@@ -22905,7 +24098,9 @@ def _compile_residual_with_lineage(
         }[numeric.verdict or "consistent"]
     else:
         status = match_status(numeric)
-    if has_no_band_flag:
+    if loss_interval_excludes_reference:
+        status = ResidualStatus.MISMATCH
+    elif has_no_band_flag:
         status = ResidualStatus.NO_BAND
     if (
         fusion_uncertainty is not None
@@ -23097,6 +24292,89 @@ def _check_refs(gates: GateOutcome, reason: RefusalReason) -> tuple[str, ...]:
     if not gates.passed and gates.reason is reason and gates.primary_check:
         return (gates.primary_check,)
     return ()
+
+
+def _static_target_in_prediction_input_detail(
+    reference: Observation,
+    identity: Identity,
+    quantity: Quantity | None,
+    *,
+    static_equilibrium: bool,
+) -> dict[str, object] | None:
+    """Find a static phase row whose own point is present in its bulk input.
+
+    The input map and target must share a source row and use mass-percent
+    amounts. This identifies a copied assay, not a coincident component in a
+    separately located starting bulk.
+    """
+
+    if (
+        not static_equilibrium
+        or quantity is not Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+        or reference.value.kind is not ValueKind.POINT
+        or reference.value.point is None
+        or identity.species is None
+    ):
+        return None
+    identity_state = identity.composition
+    if (
+        identity_state is None
+        or not identity_state.is_value
+        or not isinstance(identity_state.value, Composition)
+    ):
+        return None
+    identity_composition = identity_state.value
+    if (
+        identity_composition.amount_basis is not AmountBasis.MASS_PERCENT
+        or identity_composition.input_provenance == PRINTED_STARTING_BULK
+    ):
+        return None
+    point_condition = (reference.point_conditions or {}).get("composition")
+    if (
+        not isinstance(point_condition, Located)
+        or not point_condition.state.is_value
+        or not isinstance(point_condition.state.value, Composition)
+    ):
+        return None
+    condition_composition = point_condition.state.value
+    if condition_composition.amount_basis is not AmountBasis.MASS_PERCENT:
+        return None
+
+    formula = identity.species.formula
+    target = reference.value.point
+    input_amount = dict(identity_composition.components).get(formula)
+    condition_amount = dict(condition_composition.components).get(formula)
+    if input_amount != target or condition_amount != target:
+        return None
+
+    def source_row(locator: Locator | None) -> tuple[str, str, str] | None:
+        if locator is None or locator.page is None or locator.table is None:
+            return None
+        fields: dict[str, str] = {}
+        for part in (locator.note or "").split(";"):
+            key, separator, value = part.partition("=")
+            if separator:
+                fields[key.strip()] = value.strip()
+        row = fields.get("row_label") or fields.get("row")
+        if row is None:
+            return None
+        return str(locator.page), str(locator.table), row
+
+    row = source_row(reference.locator)
+    if row is None or source_row(point_condition.locator) != row:
+        return None
+    if identity_composition.input_provenance not in {
+        None,
+        SCORED_PHASE_ANALYSIS,
+    }:
+        return None
+    return {
+        "category": "invalid_input",
+        "reason": "target_in_prediction_input",
+        "formula": formula,
+        "input_amount": str(input_amount),
+        "observed_amount": str(target),
+    }
 
 
 def _gate_tables(
@@ -23746,13 +25024,42 @@ def write_residuals_jsonl(
     path: Path,
     *,
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    stamp = derive_store_stamp(root or REPO_ROOT)
-    lines = [dumps_store_stamp(stamp)]
-    lines.extend(
-        dumps_residual_line(residual, candidates.get(residual.candidate or ""))
+    """Write residuals, fail-closed when the full store ``catalog`` is supplied."""
+
+    from simulator.battery.reality_panel import (
+        _build_reality_panel_identity_inputs,
+    )
+
+    store_root = root or REPO_ROOT
+    store_stamp = derive_store_stamp(store_root)
+    observations = candidates if catalog is None else catalog
+    identity_inputs = _build_reality_panel_identity_inputs(
+        observations,
+        catalog=catalog,
+        comparison_rows=None,
+    )
+    from simulator.battery.reality_panel import partition_panel_rows
+
+    rows = [
+        json.loads(
+            dumps_residual_line(
+                residual, candidates.get(residual.candidate or "")
+            )
+        )
         for residual in residuals
+    ]
+    visible_rows, _held_out_rows = partition_panel_rows(
+        rows, resolver=identity_inputs.resolver, catalog=catalog
+    )
+    public_ids = {id(row) for row in visible_rows}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [dumps_store_stamp(store_stamp)]
+    lines.extend(
+        json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        for row in rows
+        if id(row) in public_ids
     )
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
@@ -23810,6 +25117,7 @@ class _ResidualReportMetadata:
     static_refusals: Sequence[Mapping[str, object]] = ()
     selected_reference_count: int = 0
     selected_reference_ids: frozenset[str] | None = None
+    held_out_panel_rows: tuple[Mapping[str, object], ...] = ()
 
 
 class _ResidualJsonlRows:
@@ -23823,20 +25131,25 @@ class _ResidualJsonlRows:
     ) -> None:
         self.path = path
         self._typed_family_band_values = (
-            {} if metadata is None else metadata.family_band_values
+            {}
+            if metadata is None
+            else getattr(metadata, "family_band_values", {})
         )
         self._typed_headline_band_values = (
-            {} if metadata is None else metadata.headline_band_values
+            {}
+            if metadata is None
+            else getattr(metadata, "headline_band_values", {})
         )
         self._typed_tier_band_values = (
-            {} if metadata is None else metadata.tier_band_values
+            {}
+            if metadata is None
+            else getattr(metadata, "tier_band_values", {})
         )
         self.selected_reference_ids = (
             None
             if metadata is None
             else getattr(metadata, "selected_reference_ids", None)
         )
-
     def __iter__(self) -> Iterable[dict[str, object]]:
         return _iter_residuals_jsonl(self.path)
 
@@ -27328,17 +28641,53 @@ def write_headline_summary_json(
     context: ScoreContext,
     engines: Sequence[Engine],
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> None:
     """Write the tier-separated accuracy ratchet input."""
 
+    from simulator.battery.reality_panel import (
+        _reality_panel_sidecar_path,
+        load_reality_panel_report_for_rows,
+        partition_panel_rows,
+        public_observations,
+    )
+
+    residuals = tuple(residuals)
+    report_directory = (root or context.root) / "data" / "battery"
+    resolver = _score_report_identity_resolver(
+        context.observations,
+        output_directory=report_directory,
+        identity_index=context._reality_panel_identity_index,
+    )
+    public_residuals, _held_out_residuals = partition_panel_rows(
+        residuals, resolver=resolver, catalog=catalog
+    )
+    public_context = replace(
+        context,
+        observations=public_observations(
+            context.observations, resolver=resolver, catalog=catalog
+        ) or {},
+    )
+    all_payloads = tuple(_ResidualRowsPayloadView(residuals, context))
+    public_payloads = tuple(
+        _ResidualRowsPayloadView(public_residuals, public_context)
+    )
+    panel_path = _reality_panel_sidecar_path(
+        report_directory
+    )
+    reality_panel = load_reality_panel_report_for_rows(
+        panel_path, all_payloads, catalog=catalog, resolver=resolver
+    )
     stamp = derive_store_stamp(root or REPO_ROOT)
     payload = headline_summary_payload(
-        headline_records(residuals, context=context, engines=engines),
+        headline_records(public_residuals, context=public_context, engines=engines),
         store_stamp=stamp,
     )
     payload["assumed_band"] = _assumed_band_summary(
-        (to_plain(row) for row in residuals), context.observations
+        public_payloads, public_context.observations
     )
+    if reality_panel is not None:
+        payload["reality_panels"] = reality_panel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(payload, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
@@ -27685,6 +29034,23 @@ def _report_engine_set(rows: Iterable[Mapping[str, object]]) -> tuple[Engine, ..
     return tuple(Engine(name) for name in sorted(names))
 
 
+def _score_report_identity_resolver(
+    observations: Mapping[str, Observation] | None,
+    *,
+    output_directory: Path,
+    identity_index: Mapping[str, tuple[str, ...]],
+):
+    from simulator.battery.compilation_tier import _load_battery_compilation_comparisons
+    from simulator.battery.reality_panel import _build_identity_resolver
+
+    comparisons = _load_battery_compilation_comparisons(output_directory)
+    return _build_identity_resolver(
+        observations,
+        comparison_rows=comparisons,
+        identity_index=identity_index,
+    )
+
+
 def render_score_report(
     residuals: Sequence[Residual],
     *,
@@ -27695,23 +29061,86 @@ def render_score_report(
     unmapped_legacy_keys: Sequence[str] = (),
     studio_hostname: str | None = None,
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> str:
+    from simulator.battery.reality_panel import (
+        _reality_panel_sidecar_path,
+        load_reality_panel_report_for_rows,
+        partition_panel_rows,
+        public_observations,
+    )
+
+    selected_references = getattr(residuals, "selected", ())
+    residuals = tuple(residuals)
+    pin_failures = tuple(pin_failures)
+    status_diff = tuple(status_diff)
+    report_directory = (root or context.root) / "data" / "battery"
+    resolver = _score_report_identity_resolver(
+        context.observations,
+        output_directory=report_directory,
+        identity_index=context._reality_panel_identity_index,
+    )
+    unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+    combined = (*residuals, *pin_failures, *status_diff, *unmapped_keys)
+    public_inputs, _held_out_inputs = partition_panel_rows(
+        combined, resolver=resolver, catalog=catalog
+    )
+    public_ids = {id(row) for row in public_inputs}
+    public_residuals = tuple(row for row in residuals if id(row) in public_ids)
+    public_pins = tuple(row for row in pin_failures if id(row) in public_ids)
+    public_diffs = tuple(row for row in status_diff if id(row) in public_ids)
+    public_unmapped = tuple(
+        key
+        for key, row in zip(unmapped_legacy_keys, unmapped_keys)
+        if id(row) in public_ids
+    )
+    report_residuals = tuple(public_residuals)
+    report_context = replace(
+        context,
+        observations=public_observations(
+            context.observations, resolver=resolver, catalog=catalog
+        ) or {},
+    )
+    selected = selected_references
+    if selected:
+        original_observations = context.observations
+        public_selected = {
+            reference
+            for reference in selected
+            if reference not in original_observations
+            or reference in report_context.observations
+        }
+    else:
+        public_selected = set()
+    public_view = _ResidualRowsPayloadView(report_residuals, report_context)
+    public_view.selected = public_selected
+    panel_rows = tuple(_ResidualRowsPayloadView(residuals, context))
+    panel_path = _reality_panel_sidecar_path(
+        (root or context.root) / "data" / "battery"
+    )
+    reality_panel = load_reality_panel_report_for_rows(
+        panel_path, panel_rows, catalog=catalog, resolver=resolver
+    )
     report = _render_score_report_from_payloads_legacy(
-        _ResidualRowsPayloadView(residuals, context),
-        context=context,
+        public_view,
+        context=report_context,
         engines=engines,
-        pin_failures=pin_failures,
-        status_diff=status_diff,
-        unmapped_legacy_keys=unmapped_legacy_keys,
+        pin_failures=public_pins,
+        status_diff=public_diffs,
+        unmapped_legacy_keys=public_unmapped,
         studio_hostname=studio_hostname,
         store_stamp=derive_store_stamp(root or REPO_ROOT),
+        _rows_are_public=True,
+        _reality_panel=reality_panel,
+        resolver=resolver,
+        catalog=catalog,
     )
     report = _append_quench_pair_diagnostics(
-        report, paired_quench_diagnostics(context)
+        report, paired_quench_diagnostics(report_context)
     )
     return format_element_retention_diagnostics(
         report,
-        element_retention_report_data(residuals, context.observations),
+        element_retention_report_data(report_residuals, report_context.observations),
     )
 
 
@@ -27727,7 +29156,71 @@ def _render_score_report_from_payloads_legacy(
     store_stamp: Mapping[str, object] | None = None,
     _aggregate: _ScorePayloadAccumulator | None = None,
     shard_failures: Sequence[Mapping[str, object]] = (),
+    _rows_are_public: bool = False,
+    _reality_panel: Mapping[str, object] | None = None,
+    resolver=None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> str:
+    from simulator.battery.reality_panel import (
+        decide_reality_panel,
+        partition_panel_rows,
+        public_observations,
+        _reality_panel_sidecar_path,
+    )
+
+    if iter(rows) is rows:
+        rows = tuple(rows)
+    input_rows = rows
+    resolver = resolver or _score_report_identity_resolver(
+        context.observations,
+        output_directory=context.root / "data" / "battery",
+        identity_index=context._reality_panel_identity_index,
+    )
+    if _rows_are_public:
+        reality_panel = _reality_panel
+        if reality_panel is None and _aggregate is not None:
+            reality_panel = getattr(_aggregate, "reality_panel", None)
+        report_context = replace(
+            context,
+            observations=public_observations(
+                context.observations, resolver=resolver, catalog=catalog
+            ) or {},
+        )
+    else:
+        source_rows = tuple(rows)
+        source_pins = tuple(pin_failures)
+        source_diffs = tuple(status_diff)
+        unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+        combined_inputs = (*source_rows, *source_pins, *source_diffs, *unmapped_keys)
+        public_inputs, held_out_inputs = partition_panel_rows(
+            combined_inputs, resolver=resolver, catalog=catalog
+        )
+        public_ids = {id(row) for row in public_inputs}
+        public_rows = tuple(row for row in source_rows if id(row) in public_ids)
+        pin_failures = tuple(row for row in source_pins if id(row) in public_ids)
+        status_diff = tuple(row for row in source_diffs if id(row) in public_ids)
+        unmapped_legacy_keys = tuple(
+            key
+            for key, row in zip(unmapped_legacy_keys, unmapped_keys)
+            if id(row) in public_ids
+        )
+        reality_panel = decide_reality_panel(
+            source_rows,
+            resolver=resolver,
+            scope_rows=combined_inputs,
+            catalog=catalog,
+            sidecar_path=_reality_panel_sidecar_path(
+                context.root / "data" / "battery"
+            ),
+        )
+        rows = public_rows if held_out_inputs else input_rows
+        report_context = replace(
+            context,
+            observations=public_observations(
+                context.observations, resolver=resolver, catalog=catalog
+            ) or {},
+        )
+    context = report_context
     aggregate = _aggregate or _ScorePayloadAccumulator.from_rows(
         rows, context=context, engines=engines
     )
@@ -27763,6 +29256,7 @@ def _render_score_report_from_payloads_legacy(
             engine.value for engine in engines
         ),
         eligibility_census=eligibility_census,
+        reality_panel=reality_panel,
         headline_rows=aggregate.headline_records(engines=report_engines),
         e15_lines=_e15_report_lines(aggregate.e15_points, context.observations),
         flagged_rows=aggregate.flagged_records(),
@@ -27914,6 +29408,12 @@ def _empty_headline_payload_stats() -> dict[str, object]:
         "n_no_band": 0,
         "dex_values": [],
         "band_widths": set(),
+        "n_valid_numeric": 0,
+        "n_valid_score_eligible": 0,
+        "n_valid_inside_band": 0,
+        "n_valid_banded": 0,
+        "n_valid_no_band": 0,
+        "n_valid_band_widths": 0,
     }
 
 
@@ -27925,6 +29425,7 @@ def _headline_payload_record(
     *,
     typed_widths: Iterable[str] | None = None,
     include_eligible_references: bool = True,
+    include_contributor_counts: bool = False,
 ) -> dict[str, object]:
     dex_values = stats["dex_values"]
     band_widths = stats["band_widths"]
@@ -27967,6 +29468,24 @@ def _headline_payload_record(
         "decision_strata": [],
         "data_scatter_ratio": None if rms_over_band is None else str(rms_over_band),
     }
+    if include_contributor_counts:
+        record.update(
+            {
+                "n_banded": stats["n_banded"],
+                "mean_dex": (
+                    None
+                    if not dex_values
+                    else str(sum(dex_values, Decimal(0)) / len(dex_values))
+                ),
+                "_n_valid_numeric": stats["n_valid_numeric"],
+                "_n_dex_contributors": len(dex_values),
+                "_n_band_width_contributors": stats["n_valid_band_widths"],
+                "_n_score_eligible_contributors": stats["n_valid_score_eligible"],
+                "_n_inside_band_contributors": stats["n_valid_inside_band"],
+                "_n_banded_contributors": stats["n_valid_banded"],
+                "_n_no_band_contributors": stats["n_valid_no_band"],
+            }
+        )
     if not include_eligible_references:
         record.pop("n_eligible_references")
     return record
@@ -27993,6 +29512,24 @@ def headline_payloads(
     tier: str = "measured",
     hulls: dict[tuple[str, str, str], _ConditionHull] | None = None,
     observations: Mapping[str, Observation] | None = None,
+) -> list[dict[str, object]]:
+    return _headline_payloads(
+        rows,
+        engines,
+        tier=tier,
+        hulls=hulls,
+        observations=observations,
+    )
+
+
+def _headline_payloads(
+    rows: Iterable[Mapping[str, object]],
+    engines: Sequence[Engine],
+    *,
+    tier: str = "measured",
+    hulls: dict[tuple[str, str, str], _ConditionHull] | None = None,
+    observations: Mapping[str, Observation] | None = None,
+    include_contributor_counts: bool = False,
 ) -> list[dict[str, object]]:
     if tier not in {"measured", "compilation"}:
         raise ValueError(f"unknown headline tier {tier!r}")
@@ -28030,6 +29567,36 @@ def headline_payloads(
         if not isinstance(numeric, Mapping):
             continue
         stats["n_scored"] = int(stats["n_scored"]) + 1
+        numeric_value = None
+        valid_value = None
+        if (
+            include_contributor_counts
+            or numeric.get("operation") == MetricOperation.DEX.value
+        ):
+            try:
+                numeric_value = as_decimal(numeric.get("value"))
+            except (TypeError, ValueError, ArithmeticError):
+                numeric_value = None
+            if numeric_value is not None and numeric_value.is_finite():
+                valid_value = numeric_value
+        if include_contributor_counts and valid_value is not None:
+            stats["n_valid_numeric"] = int(stats["n_valid_numeric"]) + 1
+        if include_contributor_counts and valid_value is not None:
+            if row.get("score_eligible"):
+                stats["n_valid_score_eligible"] = (
+                    int(stats["n_valid_score_eligible"]) + 1
+                )
+            if status == ResidualStatus.MATCH.value:
+                stats["n_valid_inside_band"] = (
+                    int(stats["n_valid_inside_band"]) + 1
+                )
+            if status in {
+                ResidualStatus.MATCH.value,
+                ResidualStatus.MISMATCH.value,
+            }:
+                stats["n_valid_banded"] = int(stats["n_valid_banded"]) + 1
+            if status == ResidualStatus.NO_BAND.value:
+                stats["n_valid_no_band"] = int(stats["n_valid_no_band"]) + 1
         if hulls is not None:
             from simulator.battery.compilation_tier import reference_observation
 
@@ -28046,10 +29613,10 @@ def headline_payloads(
         if status == ResidualStatus.NO_BAND.value:
             stats["n_no_band"] = int(stats["n_no_band"]) + 1
         if numeric.get("operation") == MetricOperation.DEX.value:
-            try:
-                stats["dex_values"].append(as_decimal(numeric.get("value")))  # type: ignore[union-attr]
-            except (TypeError, ValueError, ArithmeticError):
-                pass
+            if numeric_value is not None and (
+                not include_contributor_counts or valid_value is not None
+            ):
+                stats["dex_values"].append(numeric_value)  # type: ignore[union-attr]
         band = numeric.get("decision_band")
         if (
             numeric.get("operation") == MetricOperation.DEX.value
@@ -28057,7 +29624,20 @@ def headline_payloads(
             and band.get("unit") == "dimensionless"
         ):
             try:
-                stats["band_widths"].add(as_decimal(band.get("value")))  # type: ignore[union-attr]
+                width = as_decimal(band.get("value"))
+                valid_width = width.is_finite()
+                if not include_contributor_counts or (
+                    valid_value is not None and valid_width
+                ):
+                    stats["band_widths"].add(width)  # type: ignore[union-attr]
+                if (
+                    include_contributor_counts
+                    and valid_value is not None
+                    and valid_width
+                ):
+                    stats["n_valid_band_widths"] = (
+                        int(stats["n_valid_band_widths"]) + 1
+                    )
             except (TypeError, ValueError, ArithmeticError):
                 pass
     out: list[dict[str, object]] = []
@@ -28077,6 +29657,7 @@ def headline_payloads(
             stats,
             typed_widths=typed_widths,
             include_eligible_references=False,
+            include_contributor_counts=include_contributor_counts,
         )
         if relation:
             record.update(_redox_source_relation_fields(relation))
@@ -28148,10 +29729,46 @@ class _ResidualJsonlStream:
         store_stamp: Mapping[str, object] | None = None,
         sort_on_finalize: bool = True,
         compact_static_refusals: bool = False,
+        observations: Mapping[str, Observation] | None = None,
+        catalog: Mapping[str, Observation] | None = None,
+        identity_index: Mapping[str, tuple[str, ...]] | None = None,
+        comparison_rows: Iterable[Mapping[str, object]] | None = None,
+        identity_inputs=None,
     ) -> None:
         self.sort_on_finalize = sort_on_finalize
-        self.partial_path = path.with_name(path.name + ".partial")
         self.root = root or REPO_ROOT
+        from simulator.battery.reality_panel import (
+            _build_reality_panel_identity_inputs,
+            partition_panel_rows,
+        )
+
+        self._partition_panel_rows = partition_panel_rows
+        if sort_on_finalize:
+            if identity_inputs is None:
+                if identity_index is None:
+                    raise TypeError(
+                        "sorted residual streams require the catalog identity index"
+                    )
+                identity_inputs = _build_reality_panel_identity_inputs(
+                    observations,
+                    catalog=catalog,
+                    comparison_rows=comparison_rows,
+                    identity_index=identity_index,
+                )
+            self.catalog = identity_inputs.catalog
+            self.observations = identity_inputs.observations
+            self.panel_identity_resolver = identity_inputs.resolver
+        else:
+            self.catalog = catalog
+            self.observations = catalog if catalog is not None else observations
+            self.panel_identity_resolver = None
+        self.panel_exposures = (
+            {}
+            if self.panel_identity_resolver is None
+            else self.panel_identity_resolver.exposures
+        )
+        self.panel_rows: list[Mapping[str, object]] = []
+        self.partial_path = path.with_name(path.name + ".partial")
         self.compact_static_refusals = compact_static_refusals
         self.static_refusal_counts: Counter[tuple[str, str, str]] = Counter()
         self.store_stamp = (
@@ -28195,6 +29812,7 @@ class _ResidualJsonlStream:
         ] = defaultdict(set)
         self.report_aggregate: _ScorePayloadAccumulator | None = None
         self.count = 0
+        self.input_count = 0
         self.selected_reference_ids: set[str] = set()
         self._last_flush = time.monotonic()
 
@@ -28219,24 +29837,32 @@ class _ResidualJsonlStream:
         *,
         sort_order: tuple[str, int, int, int] | None = None,
     ) -> None:
-        if self.compact_static_refusals:
-            static_key = _static_refusal_summary_key(residual)
-            if static_key is not None:
-                self.static_refusal_counts[static_key] += 1
-                return
+        static_key = (
+            _static_refusal_summary_key(residual)
+            if self.compact_static_refusals
+            else None
+        )
         line = dumps_residual_line(residual, candidate).encode("utf-8")
         numeric = residual.numeric
-        decision_band = None if numeric is None else numeric.decision_band
-        band_value = None if decision_band is None else str(decision_band.value)
-        numeric_value = None if numeric is None else str(numeric.value)
-        self._append_line(
+        self._append_payload(
             line,
-            rail="" if residual.rail is None else residual.rail.value,
-            reference=residual.reference,
-            key=residual.key,
-            band_value=band_value,
-            numeric_value=numeric_value,
+            json.loads(line),
             sort_order=sort_order,
+            static_key=static_key,
+            typed_numeric_value=(
+                None
+                if not self.sort_on_finalize or numeric is None
+                else str(numeric.value)
+            ),
+            typed_band_value=(
+                None
+                if (
+                    not self.sort_on_finalize
+                    or numeric is None
+                    or numeric.decision_band is None
+                )
+                else str(numeric.decision_band.value)
+            ),
         )
 
     def append_payload_line(
@@ -28248,18 +29874,57 @@ class _ResidualJsonlStream:
         payload = json.loads(line)
         if not isinstance(payload, Mapping):
             raise ValueError("score shard row is not an object")
+        self._append_payload(
+            line,
+            payload,
+            sort_order=sort_order,
+        )
+
+    def _append_payload(
+        self,
+        line: bytes,
+        payload: Mapping[str, object],
+        *,
+        sort_order: tuple[str, int, int, int] | None,
+        static_key: tuple[str, str, str] | None = None,
+        typed_numeric_value: str | None = None,
+        typed_band_value: str | None = None,
+    ) -> None:
+        self.input_count += 1
+        if self.sort_on_finalize:
+            resolver = self.panel_identity_resolver
+            assert resolver is not None
+            _public_rows, held_out_rows = self._partition_panel_rows(
+                (payload,), resolver=resolver, catalog=self.catalog
+            )
+            if held_out_rows:
+                self.panel_rows.append(payload)
+                return
+            resolution = resolver.resolve(payload)
+            if any(
+                source_id in self.panel_exposures
+                for source_id in resolution.source_ids
+            ):
+                self.panel_rows.append(payload)
+        if static_key is not None:
+            self.static_refusal_counts[static_key] += 1
+            return
         numeric = payload.get("numeric")
         band = numeric.get("decision_band") if isinstance(numeric, Mapping) else None
-        band_value = (
-            str(band["value"])
-            if isinstance(band, Mapping) and band.get("value") is not None
-            else None
-        )
-        numeric_value = (
-            str(numeric["value"])
-            if isinstance(numeric, Mapping) and numeric.get("value") is not None
-            else None
-        )
+        band_value = typed_band_value
+        if band_value is None:
+            band_value = (
+                str(band["value"])
+                if isinstance(band, Mapping) and band.get("value") is not None
+                else None
+            )
+        numeric_value = typed_numeric_value
+        if numeric_value is None:
+            numeric_value = (
+                str(numeric["value"])
+                if isinstance(numeric, Mapping) and numeric.get("value") is not None
+                else None
+            )
         self._append_line(
             line.rstrip(b"\r\n"),
             rail=str(payload.get("rail") or ""),
@@ -28287,7 +29952,11 @@ class _ResidualJsonlStream:
             # The sidecar is written first. After both flushes, each complete
             # residual line has exactly one recoverable serial-order entry.
             self._order_file.write(
-                json.dumps(stable_order, ensure_ascii=False, separators=(",", ":"))
+                json.dumps(
+                    stable_order,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
                 + "\n"
             )
             self._order_file.flush()
@@ -28376,8 +30045,19 @@ class _ResidualJsonlStream:
             "rail COLLATE BINARY, reference COLLATE BINARY, key COLLATE BINARY, "
             "order_ref COLLATE BINARY, order_point, order_engine, order_subrow, seq)"
         )
-        report_aggregate = _ScorePayloadAccumulator(
+        from simulator.battery.reality_panel import public_observations
+
+        resolver = self.panel_identity_resolver
+        assert resolver is not None
+
+        report_context = replace(
             context,
+            observations=public_observations(
+                context.observations, resolver=resolver, catalog=self.catalog
+            ) or {},
+        )
+        report_aggregate = _ScorePayloadAccumulator(
+            report_context,
             engines,
             static_refusals=self.static_refusals,
             typed_family_band_values=self.band_values,
@@ -28816,6 +30496,7 @@ class _ScorePayloadAccumulator:
         self.context = context
         self.engines = tuple(engines)
         self.engine_names = {engine.value for engine in engines}
+        self.reality_panel: Mapping[str, object] | None = None
         self.static_refusals = tuple(dict(row) for row in static_refusals)
         self._row_metadata_cache: dict[
             str,
@@ -29125,7 +30806,6 @@ class _ScorePayloadAccumulator:
         row_metadata: _ScorePayloadRowMetadata | None = None,
     ) -> _ScorePayloadRowMetadata:
         from simulator.battery.compilation_tier import _tier_cell_from_payload_fields
-
         metadata = row_metadata or self._row_metadata(row)
         assumed_quantity = (
             None if metadata.observation is None
@@ -29438,6 +31118,8 @@ class _ScorePayloadAccumulator:
             static_refusals=self.static_refusals,
         )
         payload["assumed_band"] = self.assumed_bands.payload()
+        if self.reality_panel is not None:
+            payload["reality_panels"] = self.reality_panel
         return payload
 
 
@@ -29447,8 +31129,56 @@ def write_headline_summary_from_payloads_json(
     *,
     engines: Sequence[Engine],
     observations: Mapping[str, Observation] | None = None,
+    catalog: Mapping[str, Observation] | None = None,
     origins: Mapping[str, str] | None = None,
     store_stamp: Mapping[str, object] | None = None,
+) -> None:
+    from simulator.battery.reality_panel import (
+        _observation_source_index,
+        _reality_panel_sidecar_path,
+        load_reality_panel_report_for_rows,
+        partition_panel_rows,
+        public_observations,
+    )
+
+    rows = tuple(rows)
+    resolver = _score_report_identity_resolver(
+        observations,
+        output_directory=path.parent,
+        identity_index=_observation_source_index(observations or {}),
+    )
+    public_rows, _held_out_rows = partition_panel_rows(
+        rows, resolver=resolver, catalog=catalog
+    )
+    reality_panel = load_reality_panel_report_for_rows(
+        _reality_panel_sidecar_path(path.parent),
+        rows,
+        catalog=catalog,
+        resolver=resolver,
+    )
+    public_obs = public_observations(
+        observations, resolver=resolver, catalog=catalog
+    )
+    _write_headline_summary_from_public_payloads_json(
+        public_rows,
+        path,
+        engines=engines,
+        observations=public_obs,
+        origins=origins,
+        store_stamp=store_stamp,
+        reality_panel=reality_panel,
+    )
+
+
+def _write_headline_summary_from_public_payloads_json(
+    rows: Iterable[Mapping[str, object]],
+    path: Path,
+    *,
+    engines: Sequence[Engine],
+    observations: Mapping[str, Observation] | None = None,
+    origins: Mapping[str, str] | None = None,
+    store_stamp: Mapping[str, object] | None = None,
+    reality_panel: Mapping[str, object] | None = None,
 ) -> None:
     rows = tuple(rows)
     payload = headline_summary_payload(
@@ -29461,6 +31191,8 @@ def write_headline_summary_from_payloads_json(
         store_stamp=store_stamp,
     )
     payload["assumed_band"] = _assumed_band_summary(rows, observations)
+    if reality_panel is not None:
+        payload["reality_panels"] = reality_panel
     _write_headline_summary_payload_json(payload, path)
 
 
@@ -29546,8 +31278,88 @@ def render_score_report_from_payloads(
     store_stamp: Mapping[str, object] | None = None,
     mismatch_warning: str | None = None,
     observations: Mapping[str, Observation] | None = None,
+    catalog: Mapping[str, Observation] | None = None,
     origins: Mapping[str, str] | None = None,
+    output_directory: Path | None = None,
 ) -> str:
+    from simulator.battery.reality_panel import (
+        _observation_source_index,
+        _reality_panel_sidecar_path,
+        decide_reality_panel,
+        partition_panel_rows,
+        public_observations,
+    )
+
+    if iter(rows) is rows:
+        rows = tuple(rows)
+    input_rows = rows
+    source_rows = tuple(rows)
+    pin_failures = tuple(pin_failures)
+    status_diff = tuple(status_diff)
+    report_directory = output_directory or (REPO_ROOT / "data" / "battery")
+    resolver = _score_report_identity_resolver(
+        observations,
+        output_directory=report_directory,
+        identity_index=_observation_source_index(observations or {}),
+    )
+    unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+    combined = (*source_rows, *pin_failures, *status_diff, *unmapped_keys)
+    public_inputs, held_out_inputs = partition_panel_rows(
+        combined, resolver=resolver, catalog=catalog
+    )
+    public_ids = {id(row) for row in public_inputs}
+    public_rows = tuple(row for row in source_rows if id(row) in public_ids)
+    public_pins = tuple(row for row in pin_failures if id(row) in public_ids)
+    public_diffs = tuple(row for row in status_diff if id(row) in public_ids)
+    public_unmapped = tuple(
+        key
+        for key, row in zip(unmapped_legacy_keys, unmapped_keys)
+        if id(row) in public_ids
+    )
+    reality_panel = decide_reality_panel(
+        source_rows,
+        resolver=resolver,
+        scope_rows=combined,
+        catalog=catalog,
+        sidecar_path=_reality_panel_sidecar_path(
+            report_directory
+        ),
+    )
+    return _render_score_report_from_public_payloads(
+        public_rows if held_out_inputs else input_rows,
+        engines=engines,
+        hostname=hostname,
+        pin_failures=public_pins,
+        status_diff=public_diffs,
+        unmapped_legacy_keys=public_unmapped,
+        studio_hostname=studio_hostname,
+        store_stamp=store_stamp,
+        mismatch_warning=mismatch_warning,
+        observations=public_observations(
+            observations, resolver=resolver, catalog=catalog
+        ),
+        origins=origins,
+        reality_panel=reality_panel,
+    )
+
+
+def _render_score_report_from_public_payloads(
+    rows: Iterable[Mapping[str, object]],
+    *,
+    engines: Sequence[Engine],
+    hostname: str,
+    pin_failures: Sequence[Mapping[str, object]] = (),
+    status_diff: Sequence[Mapping[str, object]] = (),
+    unmapped_legacy_keys: Sequence[str] = (),
+    studio_hostname: str | None = None,
+    store_stamp: Mapping[str, object] | None = None,
+    mismatch_warning: str | None = None,
+    observations: Mapping[str, Observation] | None = None,
+    origins: Mapping[str, str] | None = None,
+    reality_panel: Mapping[str, object] | None = None,
+) -> str:
+    if iter(rows) is rows:
+        rows = tuple(rows)
     eligibility_census = eligibility_failure_census(
         rows,
         conjunct_names=SCORE_ELIGIBLE_CONJUNCTS,
@@ -29647,6 +31459,7 @@ def render_score_report_from_payloads(
         observations_present=observations is not None,
         all_numeric_records=all_numeric_records,
         eligibility_census=eligibility_census,
+        reality_panel=reality_panel,
         measured_headline_rows=measured_headline_rows,
         e15_lines=e15_lines,
         flagged_rows=flagged_rows,
@@ -29800,12 +31613,170 @@ def status_diff_rows(
     return diffs, unmapped
 
 
-_ELIEZER_HOWALD_1978_SOURCE_ID = (
-    "eliezer-howald-1978-potassium-silicate-vapor-pressure"
-)
 _ELIEZER_FIGURE1_DEFAULT_LOG_BASE = "log10"
 _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT = "atm"
+_ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE = "argon"
 _ELIEZER_FIGURE1_CONTEXT_PREFIX = "eliezer_howald_1978_figure1_point"
+# Prose absence phrases for this extract. The seven blank tokens live on
+# fo2_ladder._BLANK_CARRIER. These phrases stay here: attaching one to
+# that set would skip effusion by accident.
+_ELIEZER_FIGURE1_ATMOSPHERE_ABSENT = frozenset(
+    {
+        "not stated",
+        "not printed",
+        "not reported",
+        "not given",
+        "unspecified",
+        "unreported",
+    }
+)
+# Printed furnace carriers. Casefold before lookup, so Argon and argon
+# are one gas. Any other single word is metadata, not a species.
+_ELIEZER_FIGURE1_CARRIER_NAMES = frozenset({"argon", "helium"})
+# Journal p. 1022, first full left-column paragraph, above Experimental Section.
+# The argon sentence is there. It is not in "Potassium vapor pressure measurements".
+_ELIEZER_FIGURE1_ARGON_LOCATOR = Locator(
+    page=2,
+    pdf_page_index=1,
+    published_page=1022,
+    paragraph="first full left-column paragraph, above the Experimental Section",
+)
+
+
+def _eliezer_figure1_atmosphere_token(raw: object) -> str | None:
+    """A typed carrier name, or None when the text is not one.
+
+    Spellings compare after casefold, so Argon and argon are one gas.
+    A phrase such as ``not reported``, or a single word that is not a
+    supported carrier, is unknown metadata, not a species.
+    """
+
+    token = str(raw or "").strip().casefold()
+    from simulator.battery.fo2_ladder import _BLANK_CARRIER
+
+    if (
+        token in _BLANK_CARRIER
+        or token in _ELIEZER_FIGURE1_ATMOSPHERE_ABSENT
+        or any(character.isspace() for character in token)
+    ):
+        return None
+    if token not in _ELIEZER_FIGURE1_CARRIER_NAMES:
+        return None
+    return token
+
+
+def _eliezer_figure1_furnace_atmosphere(
+    document: Mapping[str, object],
+    rows: tuple[Mapping[str, object], ...],
+) -> tuple[str, str | None]:
+    """Resolve the located furnace atmosphere once.
+
+    The method-context record and the figure ``common_conditions`` are the
+    common furnace evidence. The eleven point-row copies are not a vote:
+    a missing copy does not abort the scorecard. Unknown or conflicting
+    metadata takes ``_ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE`` and a
+    d-460 reason. This function does not raise for that metadata.
+    """
+
+    contexts: list[Mapping[str, object]] = []
+    species = document.get("species") if isinstance(document, Mapping) else None
+    potassium = species.get("K") if isinstance(species, Mapping) else None
+    raw_context = potassium.get("context") if isinstance(potassium, Mapping) else None
+    for row in raw_context or ():
+        if isinstance(row, Mapping):
+            contexts.append(row)
+
+    located: list[str] = []
+    for row in contexts:
+        observation_id = str(row.get("observation_id") or "")
+        values = row.get("values")
+        if not isinstance(values, Mapping):
+            continue
+        if (
+            row.get("type") == "measurement_method_context"
+            and observation_id.endswith("vapor_pressure_method_context")
+        ):
+            token = _eliezer_figure1_atmosphere_token(
+                values.get("atmosphere_as_printed")
+            )
+            if token is not None:
+                located.append(token)
+        if (
+            row.get("type") == "figure_context"
+            and observation_id == "eliezer_howald_1978_figure1_context"
+        ):
+            common = values.get("common_conditions")
+            if isinstance(common, Mapping):
+                token = _eliezer_figure1_atmosphere_token(
+                    common.get("atmosphere_as_printed")
+                )
+                if token is not None:
+                    located.append(token)
+
+    point_tokens: list[str] = []
+    for row in rows:
+        values = row.get("values")
+        if not isinstance(values, Mapping) or "atmosphere_as_printed" not in values:
+            continue
+        token = _eliezer_figure1_atmosphere_token(values.get("atmosphere_as_printed"))
+        if token is not None:
+            point_tokens.append(token)
+
+    located_names = set(located)
+    if len(located_names) == 1 and all(
+        token == next(iter(located_names)) for token in point_tokens
+    ):
+        return next(iter(located_names)), None
+    if not located_names and len(set(point_tokens)) <= 1:
+        return (
+            _ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE,
+            "furnace atmosphere metadata unknown",
+        )
+    seen = ", ".join(sorted(located_names | set(point_tokens)))
+    return (
+        _ELIEZER_FIGURE1_DEFAULT_FURNACE_ATMOSPHERE,
+        f"furnace atmosphere metadata conflicting: {seen}",
+    )
+
+
+def _eliezer_figure1_engine_basis(composition: Composition) -> Composition:
+    """Project the printed Figure 1 mole map onto the engine oxide basis.
+
+    The observation keeps the printed KO0.5 identity. Oxygen resolution and
+    the cell take oxide formula units from ``normalize_formula_unit_moles``.
+    Per mole of printed mixture, 0.1444 mol KO0.5 = 0.0722 mol K2O alongside
+    0.8556 mol SiO2. The owner's alias is ``("K2O", 0.5)``: one K2O formula
+    unit is two KO0.5 units, so potassium atoms are conserved. SiO2 is
+    already an oxide formula unit. Amounts are not renormalized, so they
+    sum to 0.9278 and are formula-unit moles, not mole fractions. wt% is
+    the mass ratio of these amounts.
+    """
+
+    from simulator.chemistry.structural_activity import normalize_formula_unit_moles
+
+    projected: dict[str, Decimal] = {}
+    order: list[str] = []
+    for name, amount in composition.components:
+        mapped, unsupported = normalize_formula_unit_moles({name: 1.0})
+        if unsupported or len(mapped) != 1:
+            return composition
+        oxide, factor = next(iter(mapped.items()))
+        if oxide not in projected:
+            order.append(oxide)
+        projected[oxide] = projected.get(oxide, Decimal(0)) + (
+            amount * Decimal(str(factor))
+        )
+    if not order:
+        return composition
+    return Composition(
+        basis="oxide_formula_unit_moles",
+        components=tuple((oxide, projected[oxide]) for oxide in order),
+        amount_basis=AmountBasis.MOL_INVENTORY,
+        proxy_flag=composition.proxy_flag,
+        proxy_source=composition.proxy_source,
+        analysis_selection_rule=composition.analysis_selection_rule,
+        input_provenance=composition.input_provenance,
+    )
 
 
 def _eliezer_figure1_pressure_pa(log_p: Decimal) -> Decimal:
@@ -29822,6 +31793,96 @@ def _eliezer_figure1_pressure_pa(log_p: Decimal) -> Decimal:
         else:
             raise ValueError("unsupported Eliezer Figure 1 log-base default")
         return pressure_atm * ATM_PA_DECIMAL
+
+
+_ELIEZER_FIGURE1_BRANCH_LOCATOR = {
+    "page": 6,
+    "pdf_page_index": 5,
+    "published_page": 1026,
+    "figure": "4",
+}
+# Figure 4, folio 1026. The silica liquidus at bulk X_KO0.5=0.1444 was
+# read from the diagram as near 1710-1720 K. 1715 K is the midpoint of
+# that read. It is an equilibrium inference, not a measured phase.
+# Folio 1022's 111 K is the span of retained observations, not this line.
+_ELIEZER_FIGURE1_LIQUIDUS_K = Decimal(1715)
+
+
+def _eliezer_figure1_phase_reason(
+    ten4_over_t: Decimal,
+    ten4_over_t_tolerance: Decimal,
+) -> str | None:
+    """Bulk-as-liquid caveat, or None when the point is above the liquidus.
+
+    The boundary is the Figure 4 equilibrium liquidus. The point's own
+    digitisation tolerance, already read from the preset row, sets the
+    temperature band. A band entirely above the liquidus is homogeneous
+    liquid at equilibrium. A band entirely below it is liquid plus
+    tridymite at equilibrium. A band that crosses the liquidus is not
+    settled. Folio 1022 does not measure which of those states the sample
+    was in. The printed bulk stays the engine input.
+    """
+
+    hot_ten4 = ten4_over_t - ten4_over_t_tolerance
+    cold_ten4 = ten4_over_t + ten4_over_t_tolerance
+    if hot_ten4 <= 0:
+        raise ValueError("Figure 1 10^4/T tolerance crosses zero")
+    hottest_K = Decimal(10000) / hot_ten4
+    coldest_K = Decimal(10000) / cold_ten4
+    measured = (
+        "folio 1022 does not measure the phase "
+        "(homogeneous glass, tridymite-saturated liquid, or an "
+        "intermediate nonequilibrium state); "
+        f"digitisation tolerance ±{ten4_over_t_tolerance} in 10^4/T; "
+        "printed X_KO0.5=0.1444 is scored as a homogeneous liquid; "
+        "the equilibrium liquid composition is not printed"
+    )
+    if coldest_K > _ELIEZER_FIGURE1_LIQUIDUS_K:
+        return None
+    if hottest_K < _ELIEZER_FIGURE1_LIQUIDUS_K:
+        return (
+            SAMPLE_PHASE_BULK_AS_LIQUID
+            + ": Figure 4 (folio 1026) equilibrium liquidus is near "
+            "1710-1720 K at bulk X_KO0.5=0.1444, so equilibrium at this "
+            "temperature is liquid plus tridymite; "
+            + measured
+        )
+    return (
+        SAMPLE_PHASE_BRANCH_UNSETTLED
+        + ": Figure 4 (folio 1026) equilibrium liquidus is near "
+        "1710-1720 K at bulk X_KO0.5=0.1444; this 10^4/T band crosses "
+        "that liquidus; "
+        + measured
+    )
+
+
+def _eliezer_figure1_point_provenance(
+    raw_id: str,
+    ten4_over_t: Decimal,
+    ten4_over_t_tolerance: Decimal,
+) -> dict[str, object]:
+    """Score-time provenance. A phase marker is present only when needed."""
+
+    provenance: dict[str, object] = {
+        "score_preset": "eliezer_howald_1978_figure1",
+        "source_context_id": raw_id,
+        "defaulted_fields": ("method", "unit", "log base"),
+        "defaulted_pressure_unit": _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT,
+        "defaulted_log_base": _ELIEZER_FIGURE1_DEFAULT_LOG_BASE,
+        "ten4_over_T_digitisation_tolerance": str(ten4_over_t_tolerance),
+    }
+    phase_reason = _eliezer_figure1_phase_reason(
+        ten4_over_t,
+        ten4_over_t_tolerance,
+    )
+    if phase_reason is not None:
+        # The caveat reads this record. It is not the two-phase refusal
+        # marker, so the row stays on the numeric path.
+        provenance["measured_condensed_form"] = {
+            "state": {"tag": "unknown", "reason": phase_reason},
+            "locator": dict(_ELIEZER_FIGURE1_BRANCH_LOCATOR),
+        }
+    return provenance
 
 
 def _eliezer_howald_figure1_scoring_preset(
@@ -29862,6 +31923,11 @@ def _eliezer_howald_figure1_scoring_preset(
         raise ValueError(
             f"expected 11 Eliezer Figure 1 point reads, found {len(rows)}"
         )
+    from simulator.battery.records import SweepGas
+
+    printed_atmosphere, furnace_default_reason = (
+        _eliezer_figure1_furnace_atmosphere(document, rows)
+    )
 
     source_work = next(
         (work for work in works.values() if source_id in work.source_ids), None
@@ -29889,6 +31955,13 @@ def _eliezer_howald_figure1_scoring_preset(
     # The source measures vapor by atomic absorption through an orifice,
     # calibrated against Plante equilibrium vapor pressures. STATIC_EQUILIBRIUM
     # is only the vapour-rail equilibrium-comparison convention, not its method.
+    # The first full left-column paragraph on folio 1022, above the
+    # Experimental Section, prints the argon furnace atmosphere and does not
+    # print pO2. A resolved named carrier blocks congruent effusion closure;
+    # unprinted pO2 stays the ladder's tier-4 default. Unknown or conflicting
+    # furnace metadata uses the named argon default and a d-460 notice, and
+    # does not abort the scorecard. Flow and the carrier partial pressure are
+    # not printed, so they stay unknown.
     figure_experiment = replace(
         source_experiment,
         experiment_id=figure_experiment_id,
@@ -29900,12 +31973,36 @@ def _eliezer_howald_figure1_scoring_preset(
             )
         },
         locator=method_locator,
+        pressure_environment=replace(
+            source_experiment.pressure_environment,
+            sweep_gas=Located(
+                State.of(
+                    SweepGas(
+                        species=printed_atmosphere,
+                        flow_sccm=State.unknown(
+                            f"{printed_atmosphere} flow rate is not printed/stated"
+                        ),
+                        partial_pressure_Pa=State.unknown(
+                            f"{printed_atmosphere} partial pressure is not "
+                            "printed/stated"
+                        ),
+                    )
+                ),
+                locator=(
+                    _ELIEZER_FIGURE1_ARGON_LOCATOR
+                    if (
+                        furnace_default_reason is None
+                        and printed_atmosphere == "argon"
+                    )
+                    else None
+                ),
+            ),
+        ),
     )
 
     corpus_locator = (
-        "text/eliezer-howald-1978-potassium-silicate-vapor-pressure/"
-        "pdftotext-layout.txt:93-97 (PDF p. 2, published p. 1022, "
-        "Potassium vapor pressure measurements)"
+        f"text/{source_id}/pdftotext-layout.txt:93-97 "
+        "(PDF p. 2, published p. 1022, Potassium vapor pressure measurements)"
     )
     # Corpus methods locator: the paper says Plante equilibrium vapor
     # pressures calibrate the cells (text lines 93-97, above). Figure 1 only
@@ -29989,6 +32086,21 @@ def _eliezer_howald_figure1_scoring_preset(
             origin=observation_id,
             authority=Authority.EXTRAPOLATED,
         )
+        row_notices = [default_notice]
+        if furnace_default_reason is not None:
+            row_notices.append(
+                Notice(
+                    kind=NoticeKind.FIGURE_ONLY,
+                    affected_quantities=(Quantity.P_PARTIAL,),
+                    reason=(
+                        "d-460 stated default: "
+                        f"{furnace_default_reason}; "
+                        f"default={printed_atmosphere}"
+                    ),
+                    origin=observation_id,
+                    authority=Authority.EXTRAPOLATED,
+                )
+            )
         score_observations[observation_id] = Observation(
             observation_id=observation_id,
             experiment_id=figure_experiment_id,
@@ -30013,7 +32125,7 @@ def _eliezer_howald_figure1_scoring_preset(
                 status=AdmissionStatus.ADMITTED,
                 reason="score-time preset for the Figure 1 open-circle read",
             ),
-            notices=(default_notice,),
+            notices=tuple(row_notices),
             source_id=source_id,
             locator=locator,
             read_from=f"pdf:{source_id}",
@@ -30026,13 +32138,245 @@ def _eliezer_howald_figure1_scoring_preset(
                 ),
             },
             authority=Authority.EXTRAPOLATED,
-            provenance={
-                "score_preset": "eliezer_howald_1978_figure1",
-                "source_context_id": raw_id,
-                "defaulted_fields": ("method", "unit", "log base"),
-                "defaulted_pressure_unit": _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT,
-                "defaulted_log_base": _ELIEZER_FIGURE1_DEFAULT_LOG_BASE,
-                "ten4_over_T_digitisation_tolerance": str(ten4_over_t_tolerance),
-            },
+            provenance=_eliezer_figure1_point_provenance(
+                raw_id,
+                ten4_over_t,
+                ten4_over_t_tolerance,
+            ),
         )
     return {figure_experiment_id: figure_experiment}, score_observations
+
+
+def _catalog_temperature_extrapolated_notice(
+    *,
+    quantity: Quantity,
+    origin: str,
+    valid_temperature_K: tuple[float, float],
+) -> Notice:
+    """The catalog temperature-continuation notice.
+
+    ``_catalog_evaluated_prediction`` and the oxide-activity vapour bridge
+    both flag the same continuation. The band is the evaluator's certified
+    range, formatted once. A second builder would let one path drop the
+    band the other still prints.
+    """
+
+    low, high = valid_temperature_K
+    return Notice(
+        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+        affected_quantities=(quantity,),
+        reason="catalog_temperature_extrapolated",
+        origin=origin,
+        band=f"[{float(low):g}, {float(high):g}] K",
+        authority=Authority.EXTRAPOLATED,
+    )
+
+
+def _oxide_activity_vapour_bridge_prediction(
+    *,
+    engine: Engine,
+    channel: str,
+    sources: tuple[str, ...],
+    identity: Identity,
+    quantity: Quantity,
+    formula: str,
+    temperature_K: float,
+    composition_wt: Mapping[str, float] | None,
+    po2: object,
+    requested: State[Composition] | None,
+    engine_version: str | None,
+    prior_notices: tuple[Notice, ...],
+    printed_fo2: bool,
+    refusal_reason: str | None,
+    engine_reason: str | None,
+    detail: str | None,
+) -> EnginePrediction | None:
+    """Flagged vapour pressure when MELTS refuses before launch.
+
+    ``oxide_activity_vapour_bridge_reason`` is the only admission decision.
+    None leaves the caller's refusal unchanged. Once that decision names a
+    reason, this returns a prediction and does not launch MELTS: a flagged
+    pressure, or a typed refusal when the table cannot be called.
+    """
+
+    if quantity not in _VAPOUR_EQUILIBRIUM:
+        return None
+    from engines.alphamelts.domain import DEFAULT_SILICATE_NETWORK_BAND_WT_PCT
+    from simulator.chemistry.melt_activity import (
+        OxideActivityVapourBalanceError,
+        oxide_activity_vapour_bridge_reason,
+        predict_oxide_activity_vapour,
+    )
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        PO2_COMMANDED,
+        PO2_OXYGEN_BALANCE_EFFUSION,
+        _solve_cell_oxygen_balance,
+    )
+
+    admitted = oxide_activity_vapour_bridge_reason(
+        refusal_reason=refusal_reason,
+        engine_reason=engine_reason,
+        detail=detail,
+    )
+    if admitted is None:
+        return None
+
+    commanded_bar: float | None = None
+    oxygen_balance = None
+    mode = getattr(po2, "mode", None)
+    supplied_bar = getattr(po2, "po2_bar", None)
+    if mode == PO2_COMMANDED and supplied_bar is not None:
+        commanded = float(supplied_bar)
+        if math.isfinite(commanded) and commanded > 0.0:
+            commanded_bar = commanded
+    elif mode == PO2_OXYGEN_BALANCE_EFFUSION and supplied_bar is None:
+        cell_material = getattr(po2, "cell_material", None)
+
+        def oxygen_balance(species_parents, model_pa):
+            # Pa from the vapour table; the cell solver's residual is
+            # homogeneous in pressure, and its wall gases are in bar.
+            from openimcc.gas import oxygen_balance_species_metadata
+
+            def model_bar(pO2_bar: float) -> dict[str, float]:
+                pressures = model_pa(pO2_bar)
+                return {
+                    name: float(value) / PA_PER_BAR
+                    for name, value in pressures.items()
+                }
+
+            try:
+                metadata = oxygen_balance_species_metadata(species_parents)
+                solved_bar, _pressures, _solved, _fraction, _info = (
+                    _solve_cell_oxygen_balance(
+                        model_bar,
+                        metadata,
+                        temperature_K=float(temperature_K),
+                        cell_material=cell_material,
+                    )
+                )
+            except OxideActivityVapourBalanceError:
+                raise
+            except Exception as exc:
+                raise OxideActivityVapourBalanceError(str(exc)) from exc
+            return float(solved_bar)
+
+    result = predict_oxide_activity_vapour(
+        formula,
+        dict(composition_wt or {}),
+        temperature_K,
+        commanded_bar,
+        original_reason=admitted,
+        certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+        oxygen_balance=oxygen_balance,
+    )
+    call_evidence = f"oxide_activity_vapour_bridge:{admitted}"
+    if result.pressure_Pa is None or result.refusal_reason is not None:
+        reason, state = {
+            "no_usable_composition": (
+                RefusalReason.IDENTITY_INCOMPLETE,
+                ExecutionState.NOT_PROBED,
+            ),
+            "no_temperature": (
+                RefusalReason.IDENTITY_UNKNOWN,
+                ExecutionState.NOT_PROBED,
+            ),
+            "non_numeric": (
+                RefusalReason.INVALID_IDENTITY,
+                ExecutionState.NOT_PROBED,
+            ),
+            "no_vapour_pressure_row": (
+                RefusalReason.UNSUPPORTED,
+                ExecutionState.UNSUPPORTED,
+            ),
+            "missing_pO2": (
+                RefusalReason.IDENTITY_INCOMPLETE,
+                ExecutionState.NOT_PROBED,
+            ),
+            "oxygen_balance_unsolved": (
+                RefusalReason.UNSUPPORTED,
+                ExecutionState.UNSUPPORTED,
+            ),
+        }.get(
+            str(result.refusal_reason),
+            (RefusalReason.UNSUPPORTED, ExecutionState.UNSUPPORTED),
+        )
+        refusal_detail: dict[str, object] = {
+            "reason": result.refusal_reason or "oxide_activity_vapour_bridge",
+            "original_reason": result.original_reason,
+        }
+        if result.detail:
+            refusal_detail["detail"] = result.detail
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=state, call_evidence=call_evidence),
+            authority=Authority.REFUSED,
+            notices=tuple(prior_notices),
+            coefficient_sources=sources,
+            lineage_complete=False,
+            refusal_reason=reason,
+            refusal_detail=refusal_detail,
+            identity=identity,
+            requested_composition=requested,
+            version=engine_version,
+        )
+
+    authority = (
+        Authority.BRIDGE
+        if result.authority == "bridge"
+        else Authority.EXTRAPOLATED
+    )
+    notices = tuple(prior_notices)
+    bridge_origin = (
+        "simulator.chemistry.melt_activity.predict_oxide_activity_vapour"
+    )
+    if result.notice:
+        notices = union_notices(
+            notices,
+            (
+                Notice(
+                    kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                    affected_quantities=(quantity,),
+                    reason=result.notice,
+                    origin=bridge_origin,
+                    band=result.band,
+                    authority=authority,
+                ),
+            ),
+        )
+    if result.temperature_band_K is not None:
+        notices = union_notices(
+            notices,
+            (
+                _catalog_temperature_extrapolated_notice(
+                    quantity=quantity,
+                    origin=bridge_origin,
+                    valid_temperature_K=result.temperature_band_K,
+                ),
+            ),
+        )
+    low_wt, high_wt = result.certified_band_wt_pct
+    return EnginePrediction(
+        engine=engine,
+        channel=channel,
+        execution=Execution(
+            state=ExecutionState.PRODUCED,
+            call_evidence=call_evidence,
+        ),
+        value=as_decimal(str(result.pressure_Pa)),
+        unit="Pa",
+        authority=authority,
+        notices=notices,
+        coefficient_sources=sources,
+        lineage_complete=lineage_complete_for(sources),
+        certified_band={
+            "SiO2_wt_pct": (Decimal(str(low_wt)), Decimal(str(high_wt))),
+        },
+        identity=_prediction_identity_with_fo2(
+            identity,
+            result.pO2_bar,
+            preserve_existing=printed_fo2,
+        ),
+        requested_composition=requested,
+        version=engine_version,
+    )
