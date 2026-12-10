@@ -1024,6 +1024,31 @@ def _thermo_domain_extension_notice(
     }
 
 
+def _complete_temperature_notice(
+    notice: dict[str, Any],
+    *,
+    temperature_K: float,
+    valid_range_K: Sequence[float],
+    reason: str,
+) -> None:
+    notice.setdefault("temperature_K", float(temperature_K))
+    notice.setdefault("valid_range_K", [
+        float(valid_range_K[0]),
+        float(valid_range_K[1]),
+    ])
+    notice.setdefault("authority_level", "extrapolated")
+    notice.setdefault(
+        "certified_band",
+        {
+            "temperature_K": [
+                float(valid_range_K[0]),
+                float(valid_range_K[1]),
+            ]
+        },
+    )
+    notice.setdefault("reason", reason)
+
+
 @dataclass(frozen=True)
 class CompiledPressureEvaluator:
     """One immutable pressure path shared by evaporation and condensation.
@@ -1092,15 +1117,11 @@ class CompiledPressureEvaluator:
             log10_reference = self._out_of_domain_log10_continuation(
                 temperature_K, temperature_notice=temperature_notice,
             )
-            temperature_band = [float(low), float(high)]
-            temperature_notice.setdefault("temperature_K", float(temperature_K))
-            temperature_notice.setdefault("valid_range_K", temperature_band)
-            temperature_notice.setdefault("authority_level", "extrapolated")
-            temperature_notice.setdefault(
-                "certified_band", {"temperature_K": temperature_band}
-            )
-            temperature_notice.setdefault(
-                "reason", self.out_of_range_status
+            _complete_temperature_notice(
+                temperature_notice,
+                temperature_K=temperature_K,
+                valid_range_K=self.valid_temperature_K,
+                reason=self.out_of_range_status,
             )
         else:
             log10_reference = self.reference_model.log10_pressure(temperature_K)
@@ -1435,6 +1456,13 @@ class CompiledPressureEvaluator:
             if out_of_range
             else self.reference_model.log10_pressure(temperature)
         )
+        if out_of_range:
+            _complete_temperature_notice(
+                temperature_notice,
+                temperature_K=temperature,
+                valid_range_K=self.valid_temperature_K,
+                reason=self.out_of_range_status,
+            )
         reference_ln = float(reference_log10) * math.log(10.0)
         activity_term_ln = self.activity_exponent * float(activity.ln_value)
         oxygen_term_ln = 0.0
@@ -1608,6 +1636,8 @@ class CompiledPressureEvaluator:
                 return self._reciprocal_T_tangent_log10(temperature_K)
 
         # mode == "reciprocal_T_tangent"
+        if temperature_notice is not None:
+            temperature_notice["continuation"] = "reciprocal_T_tangent"
         return self._reciprocal_T_tangent_log10(temperature_K)
 
     def _physical_oor_continuation_mode(self) -> str:

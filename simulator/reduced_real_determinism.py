@@ -2176,6 +2176,7 @@ class PT0DeterminismStore:
         sim: Any,
         *,
         fO2_log: float,
+        redox_state: RedoxState | None = None,
     ) -> bool:
         """Compare the retained gate pin with a key rebuilt by its owner."""
 
@@ -2196,6 +2197,7 @@ class PT0DeterminismStore:
         candidates = self._gate_curve_replay_key_candidates_for_pin(
             sim,
             fO2_log=fO2_log,
+            redox_state=redox_state,
         )
         return not candidates or not any(
             canonical_json_bytes(candidate) == retained_key
@@ -2207,6 +2209,7 @@ class PT0DeterminismStore:
         sim: Any,
         *,
         fO2_log: float,
+        redox_state: RedoxState | None = None,
     ) -> None:
         """Refresh a same-hour gate pin after its replacement is established."""
 
@@ -2221,6 +2224,7 @@ class PT0DeterminismStore:
         candidates = self._gate_curve_replay_key_candidates_for_pin(
             sim,
             fO2_log=fO2_log,
+            redox_state=redox_state,
         )
         if not candidates:
             sim._liquid_feo_resolved_curve_replay_key = None
@@ -2236,6 +2240,7 @@ class PT0DeterminismStore:
         sim: Any,
         *,
         fO2_log: float,
+        redox_state: RedoxState | None = None,
     ) -> tuple[dict[str, Any], ...]:
         curve = getattr(sim, "_liquid_feo_resolved_curve", None)
         role = (
@@ -2243,17 +2248,31 @@ class PT0DeterminismStore:
             if isinstance(curve, Mapping)
             else None
         )
-        if role is None:
+        if role is not None:
+            roles = (role,)
+        elif (
+            hasattr(curve, "redox_state_identity")
+            or (
+                isinstance(curve, Mapping)
+                and str(curve.get("source", "")).startswith("kress91_")
+            )
+        ):
+            # Typed or serialized Kress floor fallbacks have no provider role
+            # of their own. Pin the controls under the same roles the replay
+            # owner would query so a later same-hour control change is seen.
+            roles = _gate_provider_roles_for_replay(sim)
+        else:
             return ()
+        redox_state = redox_state or getattr(
+            curve,
+            "redox_state_identity",
+            getattr(sim, "_liquid_feo_resolved_curve_redox_state", None),
+        )
         return self._gate_curve_replay_keys(
             sim,
             fO2_log=fO2_log,
-            redox_state=getattr(
-                sim,
-                "_liquid_feo_resolved_curve_redox_state",
-                None,
-            ),
-            roles=(role,),
+            redox_state=redox_state,
+            roles=roles,
         )
 
     def _gate_curve_replay_keys(
@@ -5556,7 +5575,7 @@ class PT1PersistentEquilibriumStore:
                 elif effective_notices_json == existing_notices_json:
                     # A read-only row with no disclosure field is not a usable
                     # hit. Copy it locally once this computation measured one.
-                    base_disclosures = entry["law_disclosures"]
+                    base_disclosures = entry.get("law_disclosures")
                     if (
                         base_disclosures is not None
                         or incoming_disclosures is None

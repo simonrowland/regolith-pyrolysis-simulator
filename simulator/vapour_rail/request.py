@@ -1541,6 +1541,11 @@ def refusal_closure(
                     )
                 apply_public_carrier_notices(evaluation_extra, provenance)
                 apply_public_carrier_notices(evaluation_extra, evaluation)
+                if not isinstance(primary_notice, Mapping):
+                    # Carrier merging preserves every notice in the plural
+                    # field. It must not choose a primary from a plural-only
+                    # extrapolation receipt.
+                    evaluation_extra.pop("extrapolation_notice", None)
                 if _unit_activity_note is not None:
                     from simulator.silent_zero import merge_notes_into_mapping
 

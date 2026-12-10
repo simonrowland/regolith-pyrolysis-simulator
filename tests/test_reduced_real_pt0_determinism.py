@@ -2869,6 +2869,170 @@ def test_pt0_gate_replay_separates_buffers_at_same_scalar_fO2(
         )
 
 
+def test_same_hour_buffer_replay_refresh_keeps_redox_descriptor(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.engine_binding_admission import write_gate_curve_memo_record
+
+    _select_synthetic_gate_curve_binding(tmp_path, monkeypatch)
+    scalar_fO2_log = -9.0
+    state, _other_state = _freeze_gate_redox_state_pair(
+        distinct_buffers=True,
+        monkeypatch=monkeypatch,
+    )
+    db_path = tmp_path / "same-hour-buffer-refresh.db"
+    first_pressure_bar = 1.0
+    second_pressure_bar = 1.01
+
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    capture_sim = _build_pt0_sim(capture)
+    capture_sim.start_campaign(CampaignPhase.C2A_STAGED)
+    register_synthetic_gate_curve_producer(capture_sim)
+    capture_sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = scalar_fO2_log
+    capture_sim.melt.oxygen_reservoir.reference_T_K = (
+        REDOX_STATE_REFERENCE_T_K
+    )
+    capture_sim._sync_oxygen_reservoir_mirror()
+
+    def capture_at_pressure(pressure_bar: float, liquidus_T_C: float) -> None:
+        capture_sim.melt.p_total_mbar = pressure_bar * MBAR_PER_BAR
+        curve = {
+            "source": "gate_liquid_fraction:fallback:magemin-shadow",
+            "status": "ok",
+            "solidus_T_C": 1210.0,
+            "liquidus_T_C": liquidus_T_C,
+            "path": ((1210.0, 0.0), (liquidus_T_C, 1.0)),
+        }
+        record = write_gate_curve_memo_record(
+            capture_sim,
+            curve,
+            redox_state=state,
+            provider_outcome=rrd.gate_curve_provider_outcome_for_status("ok"),
+        )
+        record["law_disclosures"] = []
+        record["key"] = capture_sim._freeze_gate_cache_key(
+            pressure_bar=pressure_bar,
+            fO2_log=capture_sim._freeze_gate_redox_key_fO2_log(
+                fO2_log=scalar_fO2_log,
+            ),
+            redox_state=state,
+        )
+        capture_sim._freeze_gate_liquid_fraction_cache = record
+        capture.capture_gate_curve(
+            capture_sim,
+            fO2_log=scalar_fO2_log,
+            curve=curve,
+            redox_state=state,
+            law_disclosures=[],
+        )
+
+    capture_at_pressure(first_pressure_bar, 1320.0)
+    capture_at_pressure(second_pressure_bar, 1330.0)
+
+    replay = PT0DeterminismStore("replay", db_path=db_path)
+    replay_sim = _build_pt0_sim(replay)
+    replay_sim.start_campaign(CampaignPhase.C2A_STAGED)
+    register_synthetic_gate_curve_producer(replay_sim)
+    replay_sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = scalar_fO2_log
+    replay_sim.melt.oxygen_reservoir.reference_T_K = (
+        REDOX_STATE_REFERENCE_T_K
+    )
+    replay_sim._sync_oxygen_reservoir_mirror()
+    replay_sim.melt.p_total_mbar = first_pressure_bar * MBAR_PER_BAR
+    replay_sim._freeze_gate_cache_key_and_domain(
+        pressure_bar=first_pressure_bar,
+        fO2_log=scalar_fO2_log,
+        redox_state=state,
+    )
+    initial_curve = replay.replay_gate_curve(
+        replay_sim,
+        fO2_log=scalar_fO2_log,
+        redox_state=state,
+    )
+    assert initial_curve["liquidus_T_C"] == 1320.0
+    assert replay_sim._liquid_feo_resolved_curve_redox_state == state
+
+    provider_calls: list[ChemistryIntent] = []
+
+    def unexpected_live_dispatch(intent, *_args, **_kwargs):
+        provider_calls.append(intent)
+        raise AssertionError("same-hour buffer refresh should replay PT-0")
+
+    monkeypatch.setattr(
+        replay_sim,
+        "_freeze_gate_curve_from_gate_dispatch",
+        unexpected_live_dispatch,
+    )
+    replay_sim.melt.p_total_mbar = second_pressure_bar * MBAR_PER_BAR
+    refreshed_domain = replay_sim.liquid_feo_domain_at(
+        1500.0 + CELSIUS_TO_KELVIN_OFFSET
+    )
+
+    assert refreshed_domain.liquidus_T_C == 1330.0
+    assert replay.hits == 2
+    assert provider_calls == []
+    assert replay_sim._liquid_feo_resolved_curve_redox_state == state
+
+
+def test_typed_kress_floor_pin_tracks_same_hour_control_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.melt_backend.magemin import MAGEMinDomainIdentity
+
+    scalar_fO2_log = -9.0
+    state, _other_state = _freeze_gate_redox_state_pair(
+        distinct_buffers=True,
+        monkeypatch=monkeypatch,
+    )
+    store = PT0DeterminismStore("replay")
+    sim = _build_pt0_sim(store)
+    sim.start_campaign(CampaignPhase.C2A_STAGED)
+    register_synthetic_gate_curve_producer(sim)
+    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = scalar_fO2_log
+    sim.melt.oxygen_reservoir.reference_T_K = REDOX_STATE_REFERENCE_T_K
+    sim._sync_oxygen_reservoir_mirror()
+    identity = MAGEMinDomainIdentity("in_band", "clear", None, None)
+    sim._freeze_gate_current_magemin_domain_identity = identity
+    floor = sim._melt_redox_liquidus_floor_fallback(
+        source="none:liquidus_unavailable",
+        reason="test provider refusal",
+        liquidus_status="unavailable",
+        redox_state=state,
+    )
+    monkeypatch.setattr(
+        sim,
+        "_melt_redox_liquidus_gate_record",
+        lambda **_kwargs: floor,
+    )
+    monkeypatch.setattr(
+        sim,
+        "_melt_redox_gate_current_pin_verdict",
+        lambda: (identity, True),
+    )
+
+    assert sim._establish_melt_redox_gate_authority_for_current_hour(
+        redox_state=state,
+    ) is floor
+    assert sim._liquid_feo_resolved_curve is floor
+    assert sim._liquid_feo_resolved_curve_redox_state == state
+    fO2_log, redox_state_kwargs = sim._liquid_feo_current_gate_redox_inputs()
+    store._refresh_gate_curve_replay_key(
+        sim,
+        fO2_log=fO2_log,
+        **redox_state_kwargs,
+    )
+    assert sim._liquid_feo_resolved_curve_replay_key is not None
+
+    sim.melt.p_total_mbar += 10.0
+    fO2_log, redox_state_kwargs = sim._liquid_feo_current_gate_redox_inputs()
+    assert store._gate_curve_replay_key_changed(
+        sim,
+        fO2_log=fO2_log,
+        **redox_state_kwargs,
+    )
+
+
 def test_physics_bucket_replay_scope_keeps_nonabsolute_redox_identity(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -8862,7 +9026,9 @@ def _valid_test_gate_payload() -> dict[str, Any]:
 
 def test_pt0_gate_curve_codec_misses_floor_rows_without_magemin_source(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from simulator.vapour_rail import run_disclosure
     from simulator.evaporation import _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
 
     db_path = tmp_path / 'markerless-gate-curve.db'
@@ -8947,17 +9113,17 @@ def test_pt0_gate_curve_codec_misses_floor_rows_without_magemin_source(
 
     replay = PT0DeterminismStore('replay', db_path=db_path)
     accepted = []
-    original_accept = replay._accept_cached_hit
+    original_accept = run_disclosure._accept_stored_gate_memo
 
-    def record_accepted(entry, *, owner=None, decoded_payload=None):
+    def record_accepted(entry, *, owner=None):
         accepted.append(entry)
-        return original_accept(
-            entry,
-            owner=owner,
-            decoded_payload=decoded_payload,
-        )
+        return original_accept(entry, owner=owner)
 
-    replay._accept_cached_hit = record_accepted
+    monkeypatch.setattr(
+        run_disclosure,
+        "_accept_stored_gate_memo",
+        record_accepted,
+    )
     payload = replay._lookup_first_available(
         'freeze_gate_curve', (key, alternate_key),
     )
@@ -18082,7 +18248,7 @@ def test_pt1_sidecar_write_decision_table(
             scope="key",
         )
         assert admitted is not None
-        admitted_disclosures = admitted.entry["law_disclosures"]
+        admitted_disclosures = admitted.entry.get("law_disclosures")
         if expected_class == "malformed":
             assert isinstance(
                 admitted_disclosures,
@@ -18121,7 +18287,7 @@ def test_pt1_sidecar_write_decision_table(
                 type(rrd._UNKNOWN_LAW_DISCLOSURES),
             )
         else:
-            assert cached["law_disclosures"] is None
+            assert cached.get("law_disclosures") is None
 
 
 def test_pt1_interpolation_skips_corrupt_shadowed_attached_duplicate(

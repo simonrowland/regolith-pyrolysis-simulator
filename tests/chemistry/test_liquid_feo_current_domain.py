@@ -336,15 +336,17 @@ def test_over_threshold_unmodelled_component_uses_flagged_kress_floor(
     curve = sim._establish_melt_redox_gate_authority_for_current_hour()
 
     assert curve['source'] == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+    assert sim._liquid_feo_resolved_curve is curve
+    assert sim._liquid_feo_resolved_curve_hour == int(sim.melt.hour)
     refusal = curve['gate_provider_refusal']
     assert refusal['status'] == 'out_of_domain'
     assert refusal['authority'] == 'extrapolated'
     assert refusal['qualification'] == 'out_of_domain_kress91_floor_prediction'
     assert 'composition_projected_over_threshold' in refusal['reason']
-    assert refusal['provider_diagnostic']['exception_class'] == (
+    assert sim._freeze_gate_provider_diagnostic['exception_class'] == (
         'LiquidusSampleError'
     )
-    assert refusal['provider_diagnostic']['exception_message'] == (
+    assert sim._freeze_gate_provider_diagnostic['exception_message'] == (
         'MAGEMin refused the projected bulk'
     )
     curve_dropped = {

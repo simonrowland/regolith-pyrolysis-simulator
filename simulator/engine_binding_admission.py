@@ -540,21 +540,6 @@ def _gate_curve_producer_evidence(
     return admission_fingerprint(identity, provenance)
 
 
-def _gate_curve_evidence_has_known_magemin_version(
-    evidence: GateCurveEvidence,
-) -> bool:
-    if evidence.identity is None or evidence.identity.engine_id != "magemin":
-        return True
-    provenance = evidence.provenance or {}
-    return (
-        "runtime_version" not in provenance
-        or not _magemin_runtime_version_is_unknown(
-            evidence.identity,
-            provenance,
-        )
-    )
-
-
 def _unresolved_gate_curve_evidence(
     sim: Any,
     provider_role: str | None,
@@ -1153,13 +1138,10 @@ def _gate_curve_memo_evidence_is_locally_reusable(
     *,
     provider_role: str | None,
 ) -> bool:
-    return (
-        _gate_curve_evidence_has_known_magemin_version(evidence)
-        and _gate_curve_memo_evidence_can_support_reuse(
-            sim,
-            evidence.producer_evidence,
-            provider_role=provider_role,
-        )
+    return _gate_curve_memo_evidence_can_support_reuse(
+        sim,
+        evidence.producer_evidence,
+        provider_role=provider_role,
     )
 
 
@@ -1853,6 +1835,11 @@ def _live_cache_eligibility(
     memo_provider_role: str | None = None,
 ) -> bool:
     try:
+        authorize_binding(
+            identity,
+            current_provenance,
+            receipt_path=receipt_path,
+        )
         if _magemin_runtime_version_is_unknown(
             identity,
             current_provenance,
@@ -1861,11 +1848,6 @@ def _live_cache_eligibility(
                 identity,
                 "MAGEMin runtime version unknown",
             )
-        authorize_binding(
-            identity,
-            current_provenance,
-            receipt_path=receipt_path,
-        )
         if published_fingerprint is not None and published_fingerprint != (
             admission_fingerprint(identity, current_provenance)
         ):

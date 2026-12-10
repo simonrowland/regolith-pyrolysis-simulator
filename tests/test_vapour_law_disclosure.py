@@ -1845,15 +1845,15 @@ def test_cache_publication_paths_use_the_disclosure_chokepoint() -> None:
     )[0]
     live_open = "with bind_simulation_run(self), open_computation()"
     # Held, local, and shared are the stored-memo returns. Each goes through
-    # accept_stored_memo. A raw deepcopy of the hold is the bypass this pins.
+    # _accept_stored_gate_memo. A raw deepcopy of the hold is the bypass this pins.
     assert "return copy.deepcopy(held" not in body
     assert "publish_stored_disclosures(" not in body
     assert "stored_disclosures_known(" not in body
     assert "recorded_law_disclosures(" not in body
-    assert body.count("accept_stored_memo(") == 3
-    held_accept = body.index("accept_stored_memo(")
-    local_accept = body.index("accept_stored_memo(", held_accept + 1)
-    shared_accept = body.index("accept_stored_memo(", local_accept + 1)
+    assert body.count("_accept_stored_gate_memo(") == 3
+    held_accept = body.index("_accept_stored_gate_memo(")
+    local_accept = body.index("_accept_stored_gate_memo(", held_accept + 1)
+    shared_accept = body.index("_accept_stored_gate_memo(", local_accept + 1)
     assert held_accept < body.index("replay_gate_curve(")
     assert body.index(bind) < body.index("replay_gate_curve(")
     assert body.index("replay_gate_curve(") < local_accept < shared_accept
