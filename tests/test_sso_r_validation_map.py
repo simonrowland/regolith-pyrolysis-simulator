@@ -43,13 +43,13 @@ CONFIGURED_OWNER_PN2_ANCHORS = {
 # owner golden was 0.02310574860646939 kg/h; the configless fallback was
 # 0.02824157889055116 kg/h.
 OWNER_SIO_FLUX_KG_HR_REGEN = None
-# REGEN-PENDING: rederive this owner row after correcting its oxygen sources.
-# For pO2,in=1e-6 mbar and pN2=10 mbar, the 0.01 mol/s sweep supplies
-# n_O2,in=3.6e-6 mol/h. At n_SiO=1.013e-3 mol/h, SiO's transition metadata
-# adds 0.5*n_SiO=5.07e-4 mol/h O2. With about 38.1 mol/h total flow and
-# 10.000001 mbar cover, pO2,surface is about 1.3402e-7 bar, not 1e-9 bar.
+# REGEN-PENDING: hypothetical LOW-row illustration, not this owner's measured
+# SiO flux. A hypothetical n_SiO=1.013e-3 mol/h is 4.466e-5 kg/h by
+# M(SiO)=0.044084 kg/mol and co-evolves 0.5*n_SiO=5.07e-4 mol/h O2. With
+# 3.6e-6 mol/h inlet O2 and about 38.1 mol/h total flow at 10.000001 mbar,
+# this illustration gives pO2,surface about 1.3402e-7 bar, not 1e-9 bar.
 # The controller will regenerate the owner and dependent goldens from the
-# corrected self-consistent flux; no SiO magnitude is assumed here.
+# corrected self-consistent flux.
 # Configless fallback, not canonical. Used when the consumed curve did not
 # come from the gate liquid-fraction path.
 CONFIGLESS_FALLBACK_NOT_CANONICAL = {
@@ -945,6 +945,11 @@ def test_owner_pn2_anchor_reports_current_certification_state(
     )
     owner_diagnostic = owner_surface["diagnostic"]
     sio_term = owner_diagnostic["closed_form_terms"]["SiO"]
+    # Premise: this owner grid row is the zero-sink surface limit. Algebra:
+    # simulator/overhead.py:3016-3024 packs p_sink_Pa in this diagnostic;
+    # the zero-sink owner limit makes it exactly zero. Units are Pa. Limit:
+    # this source term applies only to the selected owner recipe row.
+    assert sio_term["p_sink_Pa"] == 0.0
     conductance = float(sio_term["K_mol_s_Pa"])
     equilibrium_pressure = float(sio_term["P_eq_Pa"])
     escape_conductance = float(sio_term["C_mol_s_Pa"])

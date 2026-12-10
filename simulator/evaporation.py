@@ -7158,6 +7158,39 @@ class EvaporationMixin:
                 computed[str(species)] = rate
         self._wall_supply_computed_kg_hr = computed
 
+    def _flag_parent_oxide_limited_vapor(
+        self,
+        species: str,
+        rate_kg_hr: float,
+        parent_oxide: str,
+        available_parent_kg: float,
+        requested_parent_kg: float,
+        *,
+        interval_hr: float = 1.0,
+    ) -> None:
+        """Retain a positive predicted product rate withheld by parent stock."""
+        if rate_kg_hr <= 0.0:
+            return
+        flux_diagnostic = getattr(
+            self, '_last_evaporation_flux_diagnostic', None
+        )
+        if not isinstance(flux_diagnostic, dict):
+            flux_diagnostic = {}
+            self._last_evaporation_flux_diagnostic = flux_diagnostic
+        flagged = flux_diagnostic.setdefault(
+            'parent_oxide_limited_vapor', {}
+        )
+        if not isinstance(flagged, dict):
+            flagged = {}
+            flux_diagnostic['parent_oxide_limited_vapor'] = flagged
+        flagged[str(species)] = {
+            'rate_kg_hr': float(rate_kg_hr),
+            'parent_oxide': str(parent_oxide),
+            'available_parent_kg': float(available_parent_kg),
+            'requested_parent_kg': float(requested_parent_kg),
+            'interval_hr': float(interval_hr),
+        }
+
     def _apply_analytic_evaporation_depletion(
         self, evap_flux: EvaporationFlux, dt_hr: float = 1.0,
     ) -> EvaporationFlux:
@@ -7395,32 +7428,17 @@ class EvaporationMixin:
                     if inventory_notices_out is not None:
                         inventory_notices_out.append(notice)
                     else:
-                        flux_diagnostic = getattr(
-                            self, '_last_evaporation_flux_diagnostic', None
-                        )
-                        if not isinstance(flux_diagnostic, dict):
-                            flux_diagnostic = {}
-                            self._last_evaporation_flux_diagnostic = (
-                                flux_diagnostic
-                            )
-                        flagged = flux_diagnostic.setdefault(
-                            'parent_oxide_limited_vapor', {}
-                        )
-                        if not isinstance(flagged, dict):
-                            flagged = {}
-                            flux_diagnostic[
-                                'parent_oxide_limited_vapor'
-                            ] = flagged
                         for species, rate_kg_hr in (
                             withheld_rates_kg_hr.items()
                         ):
-                            flagged[species] = {
-                                'rate_kg_hr': rate_kg_hr,
-                                'parent_oxide': parent_oxide,
-                                'available_parent_kg': available_parent_kg,
-                                'requested_parent_kg': requested_parent_kg,
-                                'interval_hr': float(dt_hr),
-                            }
+                            self._flag_parent_oxide_limited_vapor(
+                                species,
+                                rate_kg_hr,
+                                parent_oxide,
+                                available_parent_kg,
+                                requested_parent_kg,
+                                interval_hr=dt_hr,
+                            )
                 for entry in entries:
                     _note(entry['species'], 0.0)
                 continue
@@ -7434,21 +7452,7 @@ class EvaporationMixin:
                 0.0, min(max_fraction, depletion_fraction))
             parent_draw_kg = available_parent_kg * depletion_fraction
             requested_parent_kg = total_parent_draw_kg_hr * dt_hr
-            if (
-                inventory_notices_out is not None
-                and requested_parent_kg >= available_parent_kg
-            ):
-                inventory_notices_out.append({
-                    'limiter': 'parent_oxide',
-                    'parent_oxide': parent_oxide,
-                    'species': list(sorted(
-                        entry['species'] for entry in entries
-                    )),
-                    'requested_kg': requested_parent_kg,
-                    'available_kg': available_parent_kg,
-                    'committed_kg': parent_draw_kg,
-                    'interval_hr': dt_hr,
-                })
+            withheld_rates_kg_hr: dict[str, float] = {}
             for entry in entries:
                 share = entry['parent_draw_kg_hr'] / total_parent_draw_kg_hr
                 product_kg = (
@@ -7459,10 +7463,41 @@ class EvaporationMixin:
                 product_rate = product_kg / dt_hr
                 if group_clears_debit_floor and product_kg > 1e-12:
                     effective_rates[entry['species']] = product_rate
+                elif float(entry['raw_rate_kg_hr']) > 0.0:
+                    # Preserve the positive raw prediction when dust parent
+                    # stock or a subfloor product leg prevents any debit.
+                    withheld_rates_kg_hr[str(entry['species'])] = float(
+                        entry['raw_rate_kg_hr']
+                    )
                 _note(
                     entry['species'],
                     product_rate if product_kg > 0.0 else 0.0,
                 )
+            if requested_parent_kg >= available_parent_kg or withheld_rates_kg_hr:
+                notice = {
+                    'limiter': 'parent_oxide',
+                    'parent_oxide': parent_oxide,
+                    'species': list(sorted(
+                        entry['species'] for entry in entries
+                    )),
+                    'requested_kg': requested_parent_kg,
+                    'available_kg': available_parent_kg,
+                    'committed_kg': parent_draw_kg,
+                    'interval_hr': dt_hr,
+                    'withheld_rates_kg_hr': withheld_rates_kg_hr,
+                }
+                if inventory_notices_out is not None:
+                    inventory_notices_out.append(notice)
+                else:
+                    for species, rate_kg_hr in withheld_rates_kg_hr.items():
+                        self._flag_parent_oxide_limited_vapor(
+                            species,
+                            rate_kg_hr,
+                            parent_oxide,
+                            available_parent_kg,
+                            requested_parent_kg,
+                            interval_hr=dt_hr,
+                        )
 
         # The current tick's producer transitions are committed before any
         # O2-consuming vapor. Treat their post-parent-depletion coproduct as
@@ -8033,6 +8068,19 @@ class EvaporationMixin:
         available_kg = self.atom_ledger.kg_by_account(
             'process.cleaned_melt').get(stoich['parent_oxide'], 0.0)
         if available_kg <= 1e-12:
+            # Premise: the router has a positive predicted vapor rate but the
+            # parent is at or below the transition's 1e-12 kg debit floor.
+            # Algebra: requested parent = product kg/h times the stoich
+            # parent/product kg/kg for this one-hour route. Units are parent
+            # kg and product kg/h. Limit: return no transition, but retain
+            # the predicted rate for ordinary and native-Fe callers alike.
+            self._flag_parent_oxide_limited_vapor(
+                species,
+                rate_kg_hr,
+                str(stoich['parent_oxide']),
+                float(available_kg),
+                float(rate_kg_hr) * float(stoich['oxide_per_product_kg']),
+            )
             return {}
         remaining_kg_hr = route_result.remaining_by_species.get(
             species, 0.0)
@@ -8550,24 +8598,13 @@ class EvaporationMixin:
             # retain the predicted kg/h in the parent-withhold flag. Units:
             # parent kg and product kg/h for the one-hour tick. Limit: no
             # transition or mass is committed when parent stock is subfloor.
-            flux_diagnostic = getattr(
-                self, "_last_evaporation_flux_diagnostic", None
+            self._flag_parent_oxide_limited_vapor(
+                species,
+                rate_kg_hr,
+                parent_oxide,
+                available_kg,
+                oxide_removed,
             )
-            if not isinstance(flux_diagnostic, dict):
-                flux_diagnostic = {}
-                self._last_evaporation_flux_diagnostic = flux_diagnostic
-            flagged = flux_diagnostic.setdefault(
-                "parent_oxide_limited_vapor", {}
-            )
-            if not isinstance(flagged, dict):
-                flagged = {}
-                flux_diagnostic["parent_oxide_limited_vapor"] = flagged
-            flagged[str(species)] = {
-                "rate_kg_hr": float(rate_kg_hr),
-                "parent_oxide": str(parent_oxide),
-                "available_parent_kg": float(available_kg),
-                "requested_parent_kg": float(oxide_removed),
-            }
             return (0.0, None) if return_transition else 0.0
 
         # Mirror the legacy validation: the AccountingError surface is

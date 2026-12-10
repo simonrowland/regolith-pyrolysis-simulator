@@ -411,6 +411,166 @@ def test_committed_same_hour_evaporation_o2_can_fund_fe_oxidation(
     assert abs(sim._make_snapshot().mass_balance_error_pct) < 5.0e-12
 
 
+def test_mixed_origin_overhead_oxygen_allows_partial_respeciation_withdrawal(
+    monkeypatch,
+) -> None:
+    sim = _make_sim()
+    sim.melt.temperature_C = 1600.0
+    sim.melt.p_total_mbar = 0.2
+    sim._reset_redox_source_diagnostics_for_hour()
+    assert sim.atom_ledger.mol_by_account("process.overhead_gas").get(
+        "O2", 0.0
+    ) == pytest.approx(0.0)
+    # The commanded inlet is a reagent input; same-hour SiO evaporation below
+    # supplies feedstock-origin coproduct O2 through its balanced transition.
+    inlet_o2_mol = 0.05
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas",
+        {"O2": inlet_o2_mol},
+        source="same-hour carrier inlet oxygen",
+        material_origin="reagent",
+    )
+    sio_data = sim.vapor_pressures["oxide_vapors"]["SiO"]
+    sio_stoich = sim._evaporation_stoich("SiO", sio_data)
+    coproduct_o2_mol = 0.20
+    sio_rate_kg_hr = (
+        coproduct_o2_mol
+        * OXYGEN_MOLAR_MASS_KG_PER_MOL
+        / float(sio_stoich["O2_per_product_kg"])
+    )
+    _sio_credited, sio_transition = sim._credit_evaporation_transition(
+        "SiO",
+        sio_rate_kg_hr,
+        sio_rate_kg_hr,
+        sio_data,
+        apply_evaporative_redox_source_terms=False,
+        return_transition=True,
+    )
+    assert sio_transition is not None
+    assert _transition_account_species_mol(
+        sim,
+        sio_transition,
+        side="credits",
+        account="process.overhead_gas",
+        species="O2",
+    ) == pytest.approx(coproduct_o2_mol)
+
+    melt_mol = sim.atom_ledger.mol_by_account("process.cleaned_melt")
+    total_fe_mol = melt_mol.get("FeO", 0.0) + 2.0 * melt_mol.get(
+        "Fe2O3", 0.0
+    )
+    target_delta_fe2o3_mol = 0.60
+    target_ferric = (
+        2.0 * melt_mol.get("Fe2O3", 0.0) + 2.0 * target_delta_fe2o3_mol
+    ) / total_fe_mol
+    assert target_ferric <= 1.0
+    monkeypatch.setattr(
+        fe_redox_respeciation,
+        "kress91_fe3_over_sigma_fe",
+        lambda **_: target_ferric,
+    )
+
+    # Premise: the target adds 0.60 mol Fe2O3, so 4 FeO + O2 -> 2 Fe2O3
+    # requires 0.30 mol O2, while inlet plus SiO coproduct provide 0.25 mol.
+    # The settle applies 0.25 mol O2 (0.50 mol O atoms) and flags 0.05 mol
+    # unfunded; the same transition leaves SiO vapor in the overhead, so its
+    # O-atom pool exceeds the O2 debit and the mixed-origin withdrawal is
+    # partial. Units are mol; this is the former OriginUnresolvedError case.
+    # Limit: this verifies element-origin allocation, not molecule identity.
+    overhead_o2_before = sim.atom_ledger.mol_by_account(
+        "process.overhead_gas"
+    ).get("O2", 0.0)
+    assert overhead_o2_before == pytest.approx(inlet_o2_mol + coproduct_o2_mol)
+    origins_before = (
+        sim.atom_ledger.origin_atom_moles_by_account()
+        ["process.overhead_gas"]["O"]
+    )
+    assert origins_before["reagent"] > 0.0
+    assert origins_before["feedstock"] > 0.0
+    total_o_before = math.fsum(
+        sim.atom_ledger.atom_moles_by_account(account).get("O", 0.0)
+        for account in sim.atom_ledger.mol_by_account()
+    )
+
+    sim._settle_evaporative_redox_after_batch(
+        same_hour_inlet_o2_mol=inlet_o2_mol,
+    )
+
+    diagnostic = sim._fe_redox_respeciation_diagnostics_this_hr[-1]
+    assert diagnostic["respeciation_status"] == "partial"
+    assert diagnostic["available_o2_mol"] == pytest.approx(
+        inlet_o2_mol + coproduct_o2_mol
+    )
+    assert diagnostic["required_o2_mol"] == pytest.approx(
+        0.5 * target_delta_fe2o3_mol
+    )
+    assert diagnostic["applied_o2_mol"] == pytest.approx(
+        inlet_o2_mol + coproduct_o2_mol
+    )
+    assert diagnostic["unfunded_o2_mol"] == pytest.approx(0.05)
+    transition = next(
+        transition
+        for transition in reversed(sim.atom_ledger.transitions)
+        if transition.name == "fe_redox_respeciation"
+    )
+    transition.validate_conservation(sim.species_formula_registry)
+    o2_debit = next(
+        lot
+        for lot in transition.debits
+        if lot.account == "process.overhead_gas" and "O2" in lot.species_kg
+    )
+    debit_o_atoms_mol = 2.0 * (inlet_o2_mol + coproduct_o2_mol)
+    total_overhead_o_atoms_mol = math.fsum(origins_before.values())
+    assert debit_o_atoms_mol < total_overhead_o_atoms_mol
+    # Premise: O atoms from inlet, coproduct, and residual SiO share one
+    # overhead account. Algebra: a well-mixed withdrawal W from origin stocks
+    # I_i is W*I_i/sum(I); each debit remains in mol-atoms and closes to W.
+    # Limit: this is the ledger's element-pool attribution, not molecule-level
+    # origin tracking; the category counters remain separate for downstream
+    # reagent and yield reporting.
+    expected_debit_by_origin = {
+        origin: debit_o_atoms_mol * float(amount) / total_overhead_o_atoms_mol
+        for origin, amount in origins_before.items()
+    }
+    assert o2_debit.attribution_method_by_element["O"] == "pool_ratio"
+    for origin, expected_mol in expected_debit_by_origin.items():
+        assert o2_debit.origin_atom_moles[origin]["O"] == pytest.approx(
+            expected_mol
+        )
+    fe2o3_credit = next(
+        lot
+        for lot in transition.credits
+        if lot.account == "process.cleaned_melt" and "Fe2O3" in lot.species_kg
+    )
+    assert fe2o3_credit.origin_atom_moles["reagent"]["O"] == pytest.approx(
+        expected_debit_by_origin["reagent"]
+    )
+    origins_after = (
+        sim.atom_ledger.origin_atom_moles_by_account()
+        ["process.overhead_gas"]["O"]
+    )
+    for origin, amount in origins_before.items():
+        assert origins_after[origin] == pytest.approx(
+            float(amount) - expected_debit_by_origin[origin]
+        )
+    # The O2 species is exhausted at the 0.25 mol inventory limit; remaining
+    # overhead SiO keeps the element-origin pool nonempty after this debit.
+    assert sim.atom_ledger.mol_by_account("process.overhead_gas").get(
+        "O2", 0.0
+    ) == pytest.approx(0.0)
+    assert math.fsum(origins_after.values()) > 0.0
+    total_o_after = math.fsum(
+        sim.atom_ledger.atom_moles_by_account(account).get("O", 0.0)
+        for account in sim.atom_ledger.mol_by_account()
+    )
+    assert total_o_after == pytest.approx(
+        total_o_before,
+        rel=0.0,
+        abs=2.0 * math.ulp(total_o_before),
+    )
+    assert abs(sim._make_snapshot().mass_balance_error_pct) < 5.0e-12
+
+
 def test_solid_evaporative_buffer_o2_drains_to_headspace_at_fO2_hold(
     monkeypatch,
 ) -> None:

@@ -326,19 +326,20 @@ def test_partial_oxygen_withhold_publishes_pre_scale_rate(monkeypatch):
     # while only 1.1e-12 kg O2 is available. Algebra: the allowed product is
     # about 1.1e-12/2 = 5.5e-13 kg/h, below the 1e-12 kg/h debit floor; the
     # typed notice must retain the pre-scale positive product rate. Units:
-    # kg O2 divided by kg O2/kg product gives kg product for one hour. Limit:
-    # this synthetic ratio isolates the numerical floor; it does not alter
-    # any production transition or its committed inventory.
+    # kg O2 divided by kg O2/kg product gives kg product for one hour. The
+    # withhold reports the 1.0 kg/h pre-scale prediction, not the subfloor
+    # admitted rate. Limit: this synthetic ratio isolates the numerical floor;
+    # it does not alter any production transition or its committed inventory.
     assert depleted.species_kg_hr == {}
     diagnostic = sim._last_evaporation_flux_diagnostic
     oxygen_flag = diagnostic["oxygen_limited_vapor"]["CrO2"]
     notice = diagnostic["analytic_evaporation_depletion_notices"][0]
     assert oxygen_flag["available_oxygen_kg"] > 1.0e-12
-    assert 0.0 < oxygen_flag["rate_kg_hr"]
+    assert oxygen_flag["rate_kg_hr"] == pytest.approx(1.0)
     assert oxygen_flag["rate_kg_hr"] == pytest.approx(
         notice["withheld_rates_kg_hr"]["CrO2"]
     )
-    assert notice["withheld_rates_kg_hr"]["CrO2"] > 1.0e-12
+    assert notice["withheld_rates_kg_hr"]["CrO2"] == pytest.approx(1.0)
 
     # Premise: the direct caller uses the same positive predicted product and
     # limited O2 inventory. Algebra: allowed product remains about
@@ -362,10 +363,7 @@ def test_partial_oxygen_withhold_publishes_pre_scale_rate(monkeypatch):
     direct_flag = sim._last_evaporation_flux_diagnostic[
         "oxygen_limited_vapor"
     ]["CrO2"]
-    assert direct_flag["rate_kg_hr"] == pytest.approx(
-        notice["withheld_rates_kg_hr"]["CrO2"]
-    )
-    assert direct_flag["rate_kg_hr"] > 1.0e-12
+    assert direct_flag["rate_kg_hr"] == pytest.approx(1.0)
 
 
 def test_empty_parent_withhold_publishes_predicted_rate(monkeypatch):
@@ -424,6 +422,78 @@ def test_empty_parent_withhold_publishes_predicted_rate(monkeypatch):
     assert sim._last_evaporation_flux_diagnostic[
         "parent_oxide_limited_vapor"
     ]["CrO2"]["rate_kg_hr"] == pytest.approx(0.1)
+
+
+def test_production_router_flags_drained_parent_rate(monkeypatch):
+    sim = _cro2_train_sim()
+    sim._last_evaporation_flux_diagnostic = None
+    original_kg_by_account = sim.atom_ledger.kg_by_account
+
+    def _empty_cleaned_melt(account=None):
+        if account == "process.cleaned_melt":
+            return {}
+        return original_kg_by_account(account)
+
+    monkeypatch.setattr(sim.atom_ledger, "kg_by_account", _empty_cleaned_melt)
+    route_result = CondensationRouteResult(
+        remaining_by_species={"CrO2": 0.1},
+        condensed_by_stage_species={},
+    )
+
+    result = sim._route_evaporated_species_to_condensation(
+        route_result, "CrO2", 0.1
+    )
+
+    # Premise: the production router receives a positive CrO2 prediction but
+    # its Cr2O3 parent is drained. Algebra: requested parent is 0.1 kg/h times
+    # the stoichiometric kg Cr2O3/kg CrO2; the router must withhold the vapor
+    # and retain 0.1 kg/h in the typed parent bucket. Units are parent kg and
+    # product kg/h. Limit: the route returns before any transition is committed.
+    assert result == {}
+    flag = sim._last_evaporation_flux_diagnostic[
+        "parent_oxide_limited_vapor"
+    ]["CrO2"]
+    assert flag["rate_kg_hr"] == pytest.approx(0.1)
+    assert flag["parent_oxide"] == "Cr2O3"
+    assert flag["available_parent_kg"] == 0.0
+
+
+def test_dust_parent_withhold_publishes_pre_scale_rate(monkeypatch):
+    sim = _cro2_train_sim()
+    sim._last_evaporation_flux_diagnostic = None
+    original_kg_by_account = sim.atom_ledger.kg_by_account
+
+    def _dust_cleaned_melt(account=None):
+        if account == "process.cleaned_melt":
+            return {"Cr2O3": 5.0e-13}
+        return original_kg_by_account(account)
+
+    monkeypatch.setattr(sim.atom_ledger, "kg_by_account", _dust_cleaned_melt)
+    requested = EvaporationFlux(
+        species_kg_hr={"CrO2": 0.1},
+        total_kg_hr=0.1,
+    )
+    requested.update_totals()
+
+    depleted = sim._apply_analytic_evaporation_depletion(requested)
+
+    # Premise: positive dust parent stock is below the 1e-12 kg debit floor.
+    # Algebra: first-order depletion leaves a positive product estimate, but
+    # the parent group cannot commit; retain the original 0.1 kg/h prediction
+    # in withheld_rates_kg_hr. Units are kg parent and kg product/h. Limit:
+    # neither the raw prediction nor the subfloor estimate becomes a debit.
+    assert 0.0 < 5.0e-13 <= 1.0e-12
+    assert depleted.species_kg_hr == {}
+    notice = sim._last_evaporation_flux_diagnostic[
+        "analytic_evaporation_depletion_notices"
+    ][0]
+    assert notice["limiter"] == "parent_oxide"
+    assert notice["available_kg"] == pytest.approx(5.0e-13)
+    assert notice["withheld_rates_kg_hr"]["CrO2"] == pytest.approx(0.1)
+    flag = sim._last_evaporation_flux_diagnostic[
+        "parent_oxide_limited_vapor"
+    ]["CrO2"]
+    assert flag["rate_kg_hr"] == pytest.approx(0.1)
 
 
 def test_transition_withhold_on_empty_parent_flags_predicted_rate(monkeypatch):
