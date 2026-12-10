@@ -944,7 +944,9 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:_freeze_gate_liquid_fraction_cache': {
         "path": 'simulator/core.py',
-        "line": 1556,
+        "line": _source_assignment_line(
+            'simulator/core.py', '_freeze_gate_liquid_fraction_cache'
+        ),
         "kind": 'store',
         "name": '_freeze_gate_liquid_fraction_cache',
         "carries_disclosure": True,

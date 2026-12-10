@@ -1739,13 +1739,7 @@ def _zero_channel_is_valid(
         current_cap = current_capped_pressure_Pa
         if current_cap is None:
             pressure_maps = (
-                ({
-                    str(species): (
-                        getattr(snapshot, 'closed_pressure_Pa', None)
-                        if getattr(snapshot, 'closed_pressure_Pa', None) is not None
-                        else getattr(snapshot, 'pressure_Pa', None)
-                    )
-                },)
+                ({str(species): getattr(snapshot, 'pressure_Pa', None)},)
                 if snapshot is not None
                 else (
                     flux_overlay.get('selected_runtime_pa_by_species', {}),
@@ -4134,6 +4128,14 @@ class EvaporationMixin:
                 # A cap-zero proof whose pressure or film changed is a fresh
                 # candidate; only a proof valid for this trial remains zero.
                 active_species.add(species_id)
+                snapshot = snapshots.get(species_id)
+                if snapshot is not None:
+                    snapshots[species_id] = replace(
+                        snapshot,
+                        channel_state='eligible',
+                        cap_proof=None,
+                        fresh_required=True,
+                    )
                 continue
             if state != 'eligible':
                 continue
@@ -4295,7 +4297,7 @@ class EvaporationMixin:
                 trial_o2_partial = float(trial_o2_partial)
             except (TypeError, ValueError, OverflowError):
                 trial_o2_partial = math.nan
-            if math.isfinite(trial_o2_partial) and trial_o2_partial > 0.0:
+            if math.isfinite(trial_o2_partial) and trial_o2_partial >= 0.0:
                 dispatch_kwargs['observation_pO2_bar'] = (
                     trial_o2_partial / PA_PER_BAR
                 )
@@ -4313,11 +4315,17 @@ class EvaporationMixin:
                 )
                 if callable(transport_reader):
                     trial_transport_pO2 = transport_reader()
-            initial_snapshot_pass = _pass == 0 and all(
+            initial_snapshot_pass = _pass == 0 and (
+                overhead_partials_Pa is None
+                or all(
+                    isinstance(snapshots.get(species), _VapourCarrierSnapshot)
+                    and snapshots[species].transport_pO2_bar == trial_transport_pO2
+                    for species in active_species
+                )
+            ) and all(
                 isinstance(snapshots.get(species), _VapourCarrierSnapshot)
                 and snapshots[species].pressure_Pa is not None
                 and not snapshots[species].fresh_required
-                and snapshots[species].transport_pO2_bar == trial_transport_pO2
                 for species in active_species
             )
             if initial_snapshot_pass:
@@ -4410,14 +4418,17 @@ class EvaporationMixin:
                     )
                     continue
                 if (
-                    species in catalog_continuation_species
-                    and previous_snapshot is not None
+                    previous_snapshot is not None
                     and not previous_snapshot.fresh_required
                     and isinstance(previous_snapshot.pressure_Pa, Real)
+                    and not isinstance(previous_snapshot.pressure_Pa, bool)
+                    and math.isfinite(float(previous_snapshot.pressure_Pa))
                     and previous_snapshot.pressure_Pa > 0.0
                 ):
-                    # Retain the complete admitted evaluation. In particular,
-                    # its provenance and fugacity operands travel with its price.
+                    # A partial provider response does not invalidate an
+                    # ordinary peer whose complete snapshot was already
+                    # resolved. Its pressure, provenance and operands remain
+                    # the same evaluation for this closure pass.
                     iteration_snapshots[species] = replace(
                         previous_snapshot, closed_pressure_Pa=None
                     )
@@ -4568,8 +4579,8 @@ class EvaporationMixin:
                 'publication_Pa': dict(current_publication),
                 'temperature_K': float(temperature_K),
                 'provenance_by_species': iteration_provenance,
-                'source_reaction_fO2_bar': None,
-                'transport_pO2_bar': None,
+                'source_reaction_fO2_bar': fresh_source_fO2,
+                'transport_pO2_bar': iteration_transport_pO2,
                 'source_reaction_fO2_bar_by_species': (
                     dict(source_reaction_fO2_bar_by_species)
                 ),
@@ -4587,8 +4598,8 @@ class EvaporationMixin:
                 temperature_K=temperature_K,
                 overhead_partials_Pa=partials,
                 provenance_by_species=iteration_provenance,
-                source_reaction_fO2_bar=None,
-                transport_pO2_bar=None,
+                source_reaction_fO2_bar=fresh_source_fO2,
+                transport_pO2_bar=iteration_transport_pO2,
                 source_reaction_fO2_bar_by_species=(
                     source_reaction_fO2_bar_by_species
                 ),
@@ -5325,29 +5336,31 @@ class EvaporationMixin:
         root_closed = (
             isinstance(context, Mapping) and bool(context.get("root_closed"))
         )
-        if (
-            overhead_partials_override_Pa is not None
-            and isinstance(context, dict)
-            and "film_partials_Pa" in context
-            and "film_pressure_Pa" in context
-        ):
-            partials, pressure = EvaporationMixin._langmuir_film(
-                self,
-                overhead_partials_override_Pa,
-                zero_species=vapor_pressures,
-            )
-            context["film_partials_Pa"] = partials
-            context["film_pressure_Pa"] = pressure
-            return partials, pressure
-        if (
+        has_stored_film = (
             isinstance(context, Mapping)
             and "film_partials_Pa" in context
             and "film_pressure_Pa" in context
+        )
+        if (
+            (root_closed or overhead_partials_override_Pa is not None)
+            and has_stored_film
         ):
             partials = dict(context["film_partials_Pa"])
             for species in vapor_pressures:
                 partials.setdefault(species, 0.0)
             return partials, float(context["film_pressure_Pa"])
+        if root_closed:
+            raise EvaporationFluxRefusal(
+                "langmuir_film_missing",
+                {
+                    "reason": "langmuir_film_missing",
+                    "detail": (
+                        "evaporation flux requires the film stored by "
+                        "the surface evaluation"
+                    ),
+                    "evaporation_flux_kg_hr": {},
+                },
+            )
         if overhead_partials_override_Pa is not None:
             partials, pressure = EvaporationMixin._langmuir_film(
                 self,
@@ -5355,27 +5368,6 @@ class EvaporationMixin:
                 zero_species=vapor_pressures,
             )
             return partials, pressure
-        if root_closed:
-            if (
-                not isinstance(context, Mapping)
-                or "film_partials_Pa" not in context
-                or "film_pressure_Pa" not in context
-            ):
-                raise EvaporationFluxRefusal(
-                    "langmuir_film_missing",
-                    {
-                        "reason": "langmuir_film_missing",
-                        "detail": (
-                            "evaporation flux requires the film stored by "
-                            "the surface evaluation"
-                        ),
-                        "evaporation_flux_kg_hr": {},
-                    },
-                )
-            partials = dict(context["film_partials_Pa"])
-            for species in vapor_pressures:
-                partials.setdefault(species, 0.0)
-            return partials, float(context["film_pressure_Pa"])
         partials = {
             species: self._evaporation_bulk_partial_pressure_pa(species)
             for species in vapor_pressures
@@ -5676,7 +5668,7 @@ class EvaporationMixin:
             return flux
 
         if (
-            (did_live_solve or not interpolated_provenance)
+            not interpolated_provenance
             and _zero_liquid_precedes_interpolation(equilibrium)
         ):
             return return_zero_liquid_flux()
@@ -5996,26 +5988,24 @@ class EvaporationMixin:
                 'vapour_batch': batch_report,
             }
             return flux
-        if outcome.reason == 'typed_non_debit':
-            _publish_current_transport_parameter_notices(
-                self, flux_overlay_report
+        cap_proven_zero_pressures = {
+            str(species): 0.0
+            for species, snapshot in (
+                snapshots.items() if isinstance(snapshots, Mapping) else ()
             )
-            self._last_evaporation_flux_diagnostic = {
-                **dict(outcome.evidence),
-                'batch_channel_states': dict(
-                    flux_overlay_report.get('batch_channel_states', {}) or {}
-                ),
-                'net_driving_force_by_species': dict(
-                    flux_overlay_report.get(
-                        'net_driving_force_by_species', {}
-                    ) or {}
-                ),
-                'reason': 'vapour_batch_all_channels_non_debiting',
-                'evaporation_flux_kg_hr': {},
-                'vapour_batch': batch_report,
-                'vapour_batch_flux_overlay': flux_overlay_report,
+            if (
+                getattr(snapshot, 'channel_state', None) == 'zero_by_physics'
+                and isinstance(getattr(snapshot, 'cap_proof', None), Mapping)
+            )
+        }
+        if cap_proven_zero_pressures:
+            # Preserve the cap proof's zero at the real provider boundary so
+            # it records a computed zero rate. Batch-owned physical zeros stay
+            # typed in the overlay and are not turned into flux inputs.
+            vapor_pressures = {
+                **dict(vapor_pressures),
+                **cap_proven_zero_pressures,
             }
-            return flux
         partial_melt_diagnostic_builder = getattr(
             self, '_build_partial_melt_offgassing_diagnostic', None
         )
@@ -10031,13 +10021,19 @@ class EvaporationMixin:
         filmed_partials, filmed_pressure = EvaporationMixin._langmuir_film(
             self, film_partials_input
         )
-        # The provider request contains only joint-closure pressures. A
-        # physical-zero channel stays typed in the overlay and carries no
-        # pressure operand.
+        # A cap-proven zero is still an actual publisher input: send 0 Pa so
+        # the provider records its zero-rate result at the boundary. Batch-
+        # owned physical zeros have no cap proof and remain typed evidence.
+        if snapshots is not None:
+            for species_id, snapshot in snapshots.items():
+                if (
+                    states.get(str(species_id)) == 'zero_by_physics'
+                    and isinstance(snapshot.cap_proof, Mapping)
+                ):
+                    request_pressures[str(species_id)] = 0.0
         request_pressures = {
             str(species): pressure
             for species, pressure in request_pressures.items()
-            if channel_states.get(str(species)) != 'zero_by_physics'
         }
         controls = _EvaporationProviderControls(
             base_controls,

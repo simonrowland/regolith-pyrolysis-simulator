@@ -62,6 +62,7 @@ from typing import (
     Dict,
     Literal,
     Mapping,
+    NotRequired,
     Optional,
     Sequence,
     TypedDict,
@@ -904,6 +905,41 @@ class _PresumedMeltAboveFerricOxideMeltingNotice(TypedDict):
     uncertified_threshold_temperature_C: float
     threshold_is_certified: Literal[False]
     rejected_candidates: list[Dict[str, Any]]
+
+
+class _TotalPressureCeilingForcedFeReductionNotice(TypedDict):
+    type: Literal[
+        'total_pressure_ceiling_forced_fe_reduction_without_liquidus_authority'
+    ]
+    status: Literal['flagged_extrapolation']
+    authority: Literal['extrapolated']
+    reason: Literal['no_admissible_liquidus_authority']
+    temperature_C: float
+    log10_total_pressure_bar: float
+    stored_log10_fO2_before: float
+    stored_log10_fO2_before_forced_reduction: float
+    fe2o3_reduced_mol: float
+    o2_routed_to_overhead_mol: float
+    model: Literal['Kress91']
+    why: Literal['no_admissible_liquidus_authority']
+
+
+class _TotalPressureFo2CeilingAppliedDiagnostic(TypedDict):
+    type: Literal['total_pressure_fo2_ceiling_applied']
+    status: Literal['applied', 'unmet']
+    stored_log10_fO2_before: float
+    stored_log10_fO2_after: float
+    log10_total_pressure_bar: float
+    o2_routed_to_overhead_mol: float
+    fe_split_withheld_by_d496: bool
+    flags: list[str]
+    fe2o3_reduced_mol: NotRequired[float]
+    buffer_o2_routed_to_overhead_mol: NotRequired[float]
+    fe_split_o2_routed_to_overhead_mol: NotRequired[float]
+    fe_split_initially_withheld_by_d496: NotRequired[bool]
+    liquidus_authority_notice: NotRequired[
+        _TotalPressureCeilingForcedFeReductionNotice
+    ]
 
 
 @dataclass(frozen=True)
@@ -3428,11 +3464,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         if saturated:
             # The evaporation transition already credited its O2 to the buffer.
-            # At saturation, solve the finite Fe split BEFORE moving the remainder:
-            # 2 FeO + 1/2 O2 = Fe2O3, so uptake is Δn(Fe2O3)/2 mol O2.
-            # Its ledger debit, not C_m * Δln(fO2), owns the absorbed atoms.
-            # At zero Fe uptake all the credited O2 leaves to overhead; no second
-            # source or parallel redox inventory is introduced.
+            # At saturation, the finite Fe split and the existing buffer drain
+            # are settled through ledger transitions after the full batch.
             temperature_K = (
                 float(self.melt.temperature_C) + CELSIUS_TO_KELVIN_OFFSET
             )
@@ -3445,154 +3478,175 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             excess_o2_mol = max(0.0, float(
                 self.atom_ledger.mol_by_account(FO2_BUFFER_ACCOUNT).get(OXYGEN_SPECIES, 0.0)
             ))
-            fe_split_withheld_by_d496 = (
-                diagnostic.get('respeciation_status')
-                == 'withheld_no_admissible_liquidus_authority'
-            )
-            fe_split_withheld = fe_split_withheld_by_d496 or (
-                diagnostic.get('respeciation_status') == 'skipped_solid'
-            )
-            withheld_reason = (
-                'Fe split withheld by d-496'
-                if fe_split_withheld_by_d496
-                else 'Fe split unavailable without liquidus authority'
-            )
+            fe_split_withheld_by_d496 = diagnostic.get(
+                'respeciation_status'
+            ) in {
+                'withheld_no_admissible_liquidus_authority',
+                # A missing curve can take the null-action branch before it
+                # has an authority notice to distinguish it from a solid.
+                # Both statuses mean d-496 supplied no liquidus authority.
+                'skipped_solid',
+            }
             if (
                 log_fO2_before > log10_total_pressure_bar
-                and fe_split_withheld
+                and fe_split_withheld_by_d496
             ):
-                if excess_o2_mol <= OXYGEN_RESERVOIR_NOOP_MOL:
-                    ceiling_diagnostic = {
-                        'type': 'total_pressure_ceiling_unmet_fe_split_withheld',
-                        'status': 'unmet',
-                        'stored_log10_fO2': log_fO2_before,
-                        'log10_total_pressure_bar': log10_total_pressure_bar,
-                        'reason': f'no_free_buffer_oxygen; {withheld_reason}',
-                    }
-                    self._fe_redox_respeciation_diagnostics_this_hr.append(
-                        ceiling_diagnostic
-                    )
-                    self._last_fe_redox_respeciation_diagnostic = ceiling_diagnostic
-                    return
-                full_capacity = self._melt_redox_capacity_mol_per_ln_fO2(
-                    fO2_log=log_fO2_before,
-                    T_K=temperature_K,
+                # d-499 first routes the evaporation-owned buffer. Its full
+                # ledger amount moves through commit_batch; the shared
+                # integrator decides how much of that source has a resolvable
+                # reservoir response. Any remaining impossible fO2 is then
+                # predicted by d-500's reducing-only Kress91 extension.
+                buffer_o2_routed_mol = (
+                    excess_o2_mol
+                    if excess_o2_mol > OXYGEN_RESERVOIR_NOOP_MOL
+                    else 0.0
                 )
-                if (
-                    not math.isfinite(full_capacity)
-                    or full_capacity <= OXYGEN_RESERVOIR_NOOP_MOL
-                ):
+                if buffer_o2_routed_mol > 0.0:
                     self._dispatch_and_commit(
                         ChemistryIntent.OXYGEN_RESERVOIR_EXCHANGE,
                         control_inputs={
-                            'dn_to_headspace_mol': excess_o2_mol
+                            'dn_to_headspace_mol': buffer_o2_routed_mol,
                         },
                     )
-                    if math.isfinite(full_capacity):
-                        self._apply_oxygen_reservoir_redox_source_terms(
-                            {
-                                'redox_source:total_pressure_ceiling': (
-                                    -excess_o2_mol
-                                )
-                            },
-                            exchange_direction='total_pressure_ceiling_to_gas',
-                            temperature_K=temperature_K,
-                            melt_redox_capacity_override_mol_per_ln_fO2=0.0,
-                        )
-                    else:
-                        self._refresh_oxygen_reservoir_without_exchange(
-                            melt_intrinsic_fO2_log=log_fO2_before,
-                            reference_T_K=temperature_K,
-                            exchange_direction=(
-                                'total_pressure_ceiling_to_gas'
+                    self._apply_oxygen_reservoir_redox_source_terms(
+                        {
+                            'redox_source:total_pressure_ceiling_buffer': (
+                                -buffer_o2_routed_mol
                             ),
+                        },
+                        exchange_direction='total_pressure_ceiling_to_gas',
+                        temperature_K=temperature_K,
+                    )
+
+                log_before_forced_reduction = (
+                    self._current_melt_redox_fO2_log()
+                )
+                if (
+                    log_before_forced_reduction
+                    > log10_total_pressure_bar + 1.0e-12
+                ):
+                    forced_notice: _TotalPressureCeilingForcedFeReductionNotice = {
+                        'type': (
+                            'total_pressure_ceiling_forced_fe_reduction_without_liquidus_authority'
+                        ),
+                        'status': 'flagged_extrapolation',
+                        'authority': 'extrapolated',
+                        'reason': 'no_admissible_liquidus_authority',
+                        'temperature_C': float(self.melt.temperature_C),
+                        'log10_total_pressure_bar': log10_total_pressure_bar,
+                        'stored_log10_fO2_before': log_fO2_before,
+                        'stored_log10_fO2_before_forced_reduction': (
+                            log_before_forced_reduction
+                        ),
+                        'fe2o3_reduced_mol': 0.0,
+                        'o2_routed_to_overhead_mol': buffer_o2_routed_mol,
+                        'model': 'Kress91',
+                        'why': 'no_admissible_liquidus_authority',
+                    }
+                    forced_diagnostic = self._apply_fe_redox_respeciation(
+                        oxygen_source=FE_REDOX_OXYGEN_SOURCE_FO2_BUFFER,
+                        fO2_log_override=log10_total_pressure_bar,
+                        internal_o2_capacity_mol=0.0,
+                        forced_extrapolation_notice=forced_notice,
+                    )
+                    forced_delta_fe2o3_mol = 0.0
+                    if forced_diagnostic.get('transition_name'):
+                        forced_delta_fe2o3_mol = forced_diagnostic.get(
+                            'applied_delta_fe2o3_mol'
                         )
-                    ceiling_diagnostic = {
-                        'type': 'total_pressure_ceiling_unmet_fe_split_withheld',
-                        'status': 'unmet',
-                        'stored_log10_fO2': log_fO2_before,
+                        if forced_delta_fe2o3_mol is None:
+                            forced_delta_fe2o3_mol = forced_diagnostic.get(
+                                'delta_fe2o3_mol', 0.0
+                            )
+                    try:
+                        forced_delta_fe2o3_mol = float(
+                            forced_delta_fe2o3_mol or 0.0
+                        )
+                    except (TypeError, ValueError, OverflowError):
+                        forced_delta_fe2o3_mol = 0.0
+                    reduced_fe2o3_mol = max(
+                        0.0, -forced_delta_fe2o3_mol
+                    )
+                    fe_split_o2_routed_mol = max(
+                        0.0,
+                        float(
+                            self.atom_ledger.mol_by_account(
+                                FO2_BUFFER_ACCOUNT
+                            ).get(OXYGEN_SPECIES, 0.0)
+                            or 0.0
+                        ),
+                    )
+                    if fe_split_o2_routed_mol > OXYGEN_RESERVOIR_NOOP_MOL:
+                        self._dispatch_and_commit(
+                            ChemistryIntent.OXYGEN_RESERVOIR_EXCHANGE,
+                            control_inputs={
+                                'dn_to_headspace_mol': fe_split_o2_routed_mol,
+                            },
+                        )
+                    total_routed_o2_mol = (
+                        buffer_o2_routed_mol + fe_split_o2_routed_mol
+                    )
+                    forced_notice.update({
+                        'fe2o3_reduced_mol': reduced_fe2o3_mol,
+                        'o2_routed_to_overhead_mol': total_routed_o2_mol,
+                        'stored_log10_fO2_before_forced_reduction': (
+                            log_before_forced_reduction
+                        ),
+                    })
+                    ceiling_diagnostic: _TotalPressureFo2CeilingAppliedDiagnostic = {
+                        'type': 'total_pressure_fo2_ceiling_applied',
+                        'status': (
+                            'applied'
+                            if self._current_melt_redox_fO2_log()
+                            <= log10_total_pressure_bar + 1.0e-12
+                            else 'unmet'
+                        ),
                         'stored_log10_fO2_before': log_fO2_before,
+                        'stored_log10_fO2_after': (
+                            self._current_melt_redox_fO2_log()
+                        ),
                         'log10_total_pressure_bar': log10_total_pressure_bar,
-                        'o2_routed_to_overhead_mol': excess_o2_mol,
-                        'flags': ['EXCESS_OXYGEN_TO_GAS'],
-                        'reason': (
-                            'no_resolvable_redox_capacity; '
-                            f'{withheld_reason}'
+                        'o2_routed_to_overhead_mol': total_routed_o2_mol,
+                        'buffer_o2_routed_to_overhead_mol': (
+                            buffer_o2_routed_mol
+                        ),
+                        'fe_split_o2_routed_to_overhead_mol': (
+                            fe_split_o2_routed_mol
+                        ),
+                        'fe2o3_reduced_mol': reduced_fe2o3_mol,
+                        'fe_split_withheld_by_d496': True,
+                        'fe_split_initially_withheld_by_d496': True,
+                        'liquidus_authority_notice': dict(forced_notice),
+                        'flags': (
+                            ['EXCESS_OXYGEN_TO_GAS']
+                            if total_routed_o2_mol > OXYGEN_RESERVOIR_NOOP_MOL
+                            else []
                         ),
                     }
-                    self._fe_redox_respeciation_diagnostics_this_hr.append(
-                        ceiling_diagnostic
+                    forced_diagnostic.update(ceiling_diagnostic)
+                    if self._fe_redox_respeciation_diagnostics_this_hr:
+                        self._fe_redox_respeciation_diagnostics_this_hr[-1].update(
+                            forced_diagnostic
+                        )
+                    self._last_fe_redox_respeciation_diagnostic = (
+                        forced_diagnostic
                     )
-                    self._last_fe_redox_respeciation_diagnostic = ceiling_diagnostic
                     return
-                # The reservoir capacity is in mol O2 per ln(fO2). Route the
-                # free buffer inventory needed to bring its stored potential
-                # to the gas-phase pressure ceiling; any excess remains in
-                # the buffer account.
-                required_o2_mol = full_capacity * max(
-                    0.0,
-                    (log_fO2_before - log10_total_pressure_bar)
-                    * math.log(10.0),
-                )
-                routed_o2_mol = min(excess_o2_mol, required_o2_mol)
-                if routed_o2_mol <= OXYGEN_RESERVOIR_NOOP_MOL:
-                    ceiling_diagnostic = {
-                        'type': 'total_pressure_ceiling_unmet_fe_split_withheld',
-                        'status': 'unmet',
-                        'stored_log10_fO2': log_fO2_before,
-                        'log10_total_pressure_bar': log10_total_pressure_bar,
-                        'reason': (
-                            'no_resolvable_redox_capacity; '
-                            f'{withheld_reason}'
-                        ),
-                    }
-                    self._fe_redox_respeciation_diagnostics_this_hr.append(
-                        ceiling_diagnostic
-                    )
-                    self._last_fe_redox_respeciation_diagnostic = ceiling_diagnostic
-                    return
-                # The gas-phase ceiling is independent of liquidus authority.
-                # Route its oxygen through the normal ledger transition while
-                # leaving the unavailable Fe split untouched.
-                self._dispatch_and_commit(
-                    ChemistryIntent.OXYGEN_RESERVOIR_EXCHANGE,
-                    control_inputs={'dn_to_headspace_mol': routed_o2_mol},
-                )
-                self._apply_oxygen_reservoir_redox_source_terms(
-                    {'redox_source:total_pressure_ceiling': -routed_o2_mol},
-                    exchange_direction='total_pressure_ceiling_to_gas',
-                    temperature_K=temperature_K,
-                    melt_redox_capacity_override_mol_per_ln_fO2=full_capacity,
-                )
-                log_fO2_after = self._current_melt_redox_fO2_log()
-                if log_fO2_after > log10_total_pressure_bar + 1.0e-12:
-                    ceiling_diagnostic = {
-                        'type': 'total_pressure_ceiling_unmet_fe_split_withheld',
-                        'status': 'unmet',
-                        'stored_log10_fO2': log_fO2_after,
-                        'stored_log10_fO2_before': log_fO2_before,
-                        'log10_total_pressure_bar': log10_total_pressure_bar,
-                        'o2_routed_to_overhead_mol': routed_o2_mol,
-                        'flags': ['EXCESS_OXYGEN_TO_GAS'],
-                        'reason': (
-                            f'insufficient_free_buffer_oxygen; '
-                            f'{withheld_reason}'
-                        ),
-                    }
-                    self._fe_redox_respeciation_diagnostics_this_hr.append(
-                        ceiling_diagnostic
-                    )
-                    self._last_fe_redox_respeciation_diagnostic = ceiling_diagnostic
-                    return
-                ceiling_diagnostic = {
+
+                ceiling_diagnostic: _TotalPressureFo2CeilingAppliedDiagnostic = {
                     'type': 'total_pressure_fo2_ceiling_applied',
                     'status': 'applied',
                     'stored_log10_fO2_before': log_fO2_before,
-                    'stored_log10_fO2_after': log_fO2_after,
+                    'stored_log10_fO2_after': log_before_forced_reduction,
                     'log10_total_pressure_bar': log10_total_pressure_bar,
-                    'o2_routed_to_overhead_mol': routed_o2_mol,
-                    'fe_split_withheld_by_d496': fe_split_withheld_by_d496,
-                    'flags': ['EXCESS_OXYGEN_TO_GAS'],
+                    'o2_routed_to_overhead_mol': buffer_o2_routed_mol,
+                    'fe2o3_reduced_mol': 0.0,
+                    'fe_split_withheld_by_d496': True,
+                    'flags': (
+                        ['EXCESS_OXYGEN_TO_GAS']
+                        if buffer_o2_routed_mol > OXYGEN_RESERVOIR_NOOP_MOL
+                        else []
+                    ),
                 }
                 self._fe_redox_respeciation_diagnostics_this_hr.append(
                     ceiling_diagnostic
@@ -6461,6 +6515,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         getattr(self, '_last_melt_regime_diagnostic', {}) or {}
                     )
                     diagnostic.update({
+                        'status': diagnostic.get(
+                            'status',
+                            'held_curve_silica_edge_extrapolation',
+                        ),
                         'liquidus_status': 'extrapolated',
                         'liquidus_authority': 'extrapolated',
                         'liquidus_authority_notice': dict(
@@ -7127,9 +7185,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 applied_delta_ln = 0.0
             else:
                 # The derivative is a local tangent, not an unlimited oxygen
-                # capacity. Stop its prediction at the gas pressure ceiling;
-                # evaporative oxygen left after the finite Fe split is moved
-                # by OXYGEN_RESERVOIR_EXCHANGE, never discarded by this clamp.
+                # capacity. Stop positive-source predictions at the gas
+                # pressure ceiling; sinks retain the existing redox response.
                 if net_o2_equiv_mol > 0.0:
                     candidate_fO2_log = min(
                         candidate_fO2_log,
@@ -7847,6 +7904,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         fO2_log_override: Optional[float] = None,
         internal_o2_capacity_mol: Optional[float] = None,
         update_reservoir_state: bool = True,
+        forced_extrapolation_notice: Mapping[str, Any] | None = None,
         gate_authority: _MeltRedoxGateAuthority | object = (
             _RESOLVE_MELT_REDOX_GATE_AUTHORITY
         ),
@@ -7891,6 +7949,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 gate_authority=gate_authority,
             )
         )
+        forced_extrapolation = (
+            not has_liquid_authority
+            and isinstance(forced_extrapolation_notice, Mapping)
+        )
         regime_diagnostic = getattr(
             self,
             '_last_melt_regime_diagnostic',
@@ -7918,7 +7980,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             == 'presumed_melt_above_ferric_oxide_melting'
             else None
         )
-        if not has_liquid_authority:
+        if not has_liquid_authority and not forced_extrapolation:
             authority_notice = (
                 getattr(self, '_last_melt_regime_diagnostic', {}) or {}
             ).get('liquidus_authority_notice')
@@ -7969,16 +8031,30 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._fe_redox_respeciation_diagnostics_this_hr.append(dict(diagnostic))
             self.melt.oxygen_reservoir.ferric_divergence = dict(divergence)
             return diagnostic
-        fO2_log, reference_T_K = self._melt_fO2_reference_state_at_temperature(
-            T_K,
-            gate_authority=gate_authority,
-        )
-        if fO2_log_override is not None:
+        if forced_extrapolation:
+            if fO2_log_override is None:
+                raise AccountingError(
+                    'forced extrapolated Fe reduction requires a ceiling fO2'
+                )
             fO2_log = self._finite_oxygen_reservoir_fO2_log(
                 float(fO2_log_override),
-                context='fe_redox_respeciation_override',
+                context='forced_fe_redox_respeciation_override',
                 candidate_fO2_log=float(fO2_log_override),
             )
+            reference_T_K = T_K
+        else:
+            fO2_log, reference_T_K = (
+                self._melt_fO2_reference_state_at_temperature(
+                    T_K,
+                    gate_authority=gate_authority,
+                )
+            )
+            if fO2_log_override is not None:
+                fO2_log = self._finite_oxygen_reservoir_fO2_log(
+                    float(fO2_log_override),
+                    context='fe_redox_respeciation_override',
+                    candidate_fO2_log=float(fO2_log_override),
+                )
         fO2_log = min(fO2_log, self._melt_redox_fO2_upper_bound_log())
         control_inputs = {
             'source': 'scalar Kress91 fO2 ledger re-speciation',
@@ -7999,6 +8075,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             fO2_log=fO2_log,
         )
         diagnostic = dict(result.diagnostic or {})
+        if forced_extrapolation:
+            diagnostic.update({
+                'liquidus_authority': 'extrapolated',
+                'liquidus_authority_notice': dict(
+                    forced_extrapolation_notice or {}
+                ),
+                'forced_reduction_result_direction': diagnostic.get(
+                    'direction', 'none'
+                ),
+                'gate_authority': {
+                    'kind': 'extrapolated',
+                    'source': (
+                        'd-500 total-pressure ceiling Kress91 reduction'
+                    ),
+                },
+            })
         if d497_notice is not None:
             diagnostic['liquidus_authority_notice'] = dict(d497_notice)
             diagnostic['liquidus_authority'] = 'extrapolated'
@@ -8006,16 +8098,39 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             diagnostic['liquidus_authority_notice'] = dict(d498_notice)
             diagnostic['liquidus_authority'] = 'extrapolated'
         diagnostic['status'] = str(result.status)
-        diagnostic['gate_authority'] = (
-            self._melt_redox_gate_authority_provenance(gate_authority)
-        )
+        if not forced_extrapolation:
+            diagnostic['gate_authority'] = (
+                self._melt_redox_gate_authority_provenance(gate_authority)
+            )
         proposal = result.transition
+        if forced_extrapolation and (
+            str(result.status) != 'ok'
+            or diagnostic.get('direction') != 'reducing'
+        ):
+            # d-500 predicts only Fe2O3 reduction. If Kress91 places the
+            # current ferric fraction at or below the ceiling target, clamp
+            # the stale scalar fO2 without applying an oxidizing proposal.
+            proposal = None
+            if str(result.status) == 'ok':
+                diagnostic['direction'] = 'none'
+                diagnostic['forced_fe2o3_reduced_mol'] = 0.0
         if proposal is None:
             self._chem_no_op_dispatch_count += 1
         else:
-            transition_source, transition_meta = (
-                self._melt_redox_transition_provenance(gate_authority)
-            )
+            if forced_extrapolation:
+                transition_source = 'melt_redox_gate_authority:extrapolated'
+                transition_meta = {
+                    'melt_redox_gate_authority': {
+                        'kind': 'extrapolated',
+                        'source': (
+                            'd-500 total-pressure ceiling Kress91 reduction'
+                        ),
+                    },
+                }
+            else:
+                transition_source, transition_meta = (
+                    self._melt_redox_transition_provenance(gate_authority)
+                )
             transition = self._commit_proposal(
                 ChemistryIntent.FE_REDOX_RESPECIATION,
                 proposal,
@@ -8041,7 +8156,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         float(diagnostic.get('o2_debit_mol', 0.0) or 0.0),
                     )
                 )
-        if update_reservoir_state:
+        if update_reservoir_state and (
+            not forced_extrapolation or str(result.status) == 'ok'
+        ):
             reservoir = self.melt.oxygen_reservoir
             reservoir.melt_intrinsic_fO2_log = fO2_log
             reservoir.reference_T_K = reference_T_K
@@ -8627,7 +8744,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             pressure_diagnostic if isinstance(pressure_diagnostic, Mapping) else {},
         )
         zero_liquid = (
-            (did_live_solve or not interpolated_provenance)
+            not interpolated_provenance
             and _zero_liquid_precedes_interpolation(equilibrium)
         )
         liquid_fraction_factor = (
@@ -18214,14 +18331,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._effective_transport_capacity_this_tick = (
                 effective_transport_capacity
             )
-        committed_alpha_authority_status = {
-            species: status
-            for species, status in (
-                evap_flux.alpha_authority_status_by_species.items()
-            )
-            if species in evap_flux.species_kg_hr
-        }
-        if committed_alpha_authority_status:
+        if evap_flux.alpha_authority_status_by_species:
             engaged_alpha_authority = dict(
                 getattr(
                     self,
@@ -18230,8 +18340,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 or {}
             )
+            # Preserve green's engagement record, including a model that was
+            # evaluated but produced no committed mass because its inventory
+            # or oxygen co-reactant was exhausted.
             engaged_alpha_authority.update(
-                committed_alpha_authority_status
+                evap_flux.alpha_authority_status_by_species
             )
             self._alpha_authority_status_by_species_engaged = dict(
                 sorted(engaged_alpha_authority.items())

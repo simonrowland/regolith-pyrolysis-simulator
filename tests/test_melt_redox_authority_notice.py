@@ -529,11 +529,21 @@ def test_h139_real_gate_failure_uses_shared_d497_identity_decision(
         'SiO2': 37.85830450226344,
         'TiO2': 1.9507355094721168,
     }
-    current_composition = {
-        **held_composition,
+    current_trace_oxides = {
         'Fe2O3': 2.6,
         'FeO': 12.02,
         'SiO2': 28.51025001706391,
+    }
+    other_oxide_scale = (
+        100.0 - sum(current_trace_oxides.values())
+    ) / sum(
+        value
+        for oxide, value in held_composition.items()
+        if oxide not in current_trace_oxides
+    )
+    current_composition = {
+        oxide: current_trace_oxides.get(oxide, value * other_oxide_scale)
+        for oxide, value in held_composition.items()
     }
     current_redox = RedoxState.absolute(-2.0)
     held_redox = RedoxState.absolute(-2.0002451172401443)

@@ -391,24 +391,21 @@ def _eval_pO2_bar(
     source_reaction_fO2_bar: float | None,
     carriers: list[_Carrier],
 ) -> float | None:
-    """pO2 that published the oxygen-coupled pressures.
+    """Lowest per-carrier pO2 that published an oxygen-coupled pressure.
 
-    The provider's source-reaction fO2 is that evaluation. If it is
-    missing, the lowest metal-rail reference is the stand-in: that is
-    the pO2 the mass-action law actually used.
+    Each carrier's ``p_ref_bar`` comes from its provider snapshot, including
+    its own source-reaction and transport operands. Use those references for
+    the floor gate; a batch-wide scalar can hide a below-floor evaluation.
     """
 
-    source = _positive(source_reaction_fO2_bar)
-    if source is not None:
-        return source
     refs = [
         carrier.p_ref_bar
         for carrier in carriers
         if _needs_surface_balance(carrier) and carrier.p_ref_bar is not None
     ]
-    if not refs:
-        return None
-    return min(refs)
+    if refs:
+        return min(refs)
+    return _positive(source_reaction_fO2_bar)
 
 
 def _capacity_is_negligible(capacity_mol_per_ln_fO2: float | None) -> bool:
