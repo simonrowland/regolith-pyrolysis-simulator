@@ -21,6 +21,7 @@ from simulator.state import (
 
 
 MULTI_TICK_COUNT = 4
+ZERO_COVER_MASS_RATIO_REGEN = None
 C0_ENDPOINT_SETPOINTS = {
     "temp_range_C": [20, 950],
     "dT_dt_C_per_hr": 200,
@@ -199,16 +200,18 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
             segment.wall_deposit_account: segment.surface_area_m2
             for segment in session.simulator.condensation_model.pipe_segments
         }
-        # Premise: the fixture's default areas are A_up=4.0*A_throat and
-        # A_down=4.5*A_throat, but route() removes upstream capture before
-        # recomputing the downstream SiO flux. Algebra: m_i=J_i*A_i*M*dt,
-        # so m_down/m_up=(J_down/J_up)*(4.5/4.0); the area ratio alone is
-        # not the mass ratio. The receipt's 0.05249/0.06086 kg/h masses
-        # imply J_down/J_up≈0.766 and m_down/m_up≈0.862<1. Units: J is
-        # mol/(m²·s), so J*A*M*3600 s is kg per one-hour tick; ratios are
-        # dimensionless. Limit: equal
-        # fluxes would give the area ratio only if upstream depletion were
-        # absent; zero cover still permits the upstream wall to capture.
+        # Premise: commanded cover pressure is zero, but estimate_transport_state
+        # floors allowed pressure at 1 Pa (simulator/overhead.py:1901). In the
+        # free-molecular regime with sinks, duct_axial_partial_profile uses
+        # p(xi)=p_in+(p_sink-p_in)*xi, then p_local=p(xi)*(q_arriving/q_inlet)
+        # (simulator/condensation.py:9743-9819). Upstream capture lowers both
+        # q_arriving and downstream local pressure, reducing J. Algebra:
+        # m_i=J_i*A_i*M*dt, hence m_down/m_up=(J_down/J_up)*(4.5/4.0);
+        # the axial depletion can make the flux ratio smaller than 4.0/4.5.
+        # Units: J is mol/(m2 s), area m2, molar mass kg/mol, and dt seconds,
+        # so m_i is kg and the ratio is dimensionless. Limit: equal local
+        # fluxes would recover only the area ratio; the pressure floor and
+        # sequential sinks set the actual mass ratio.
         throat_m2 = session.simulator.overhead_model.initial_throat_area_m2
         assert segment_area_by_account[
             "process.wall_deposit_segment_stage_0_to_stage_1"
@@ -217,6 +220,10 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
             "process.wall_deposit_segment_stage_1_to_stage_2"
         ] == pytest.approx(throat_m2 * 4.5)
         assert 0.0 < downstream < upstream
+        assert ZERO_COVER_MASS_RATIO_REGEN is not None, "controller regen pending"
+        assert downstream / upstream == pytest.approx(
+            ZERO_COVER_MASS_RATIO_REGEN, rel=1.0e-9
+        )
 
     stage_capture_kg = sum(session.simulator.atom_ledger.kg_by_account(
         "process.condensation_train"
