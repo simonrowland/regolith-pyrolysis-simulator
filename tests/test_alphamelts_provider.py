@@ -440,7 +440,7 @@ def test_domain_gate_rejects_empty_composition():
 
 def test_out_of_domain_diagnostics_preserve_finite_composition_maps():
     request = _make_request(
-        ChemistryIntent.SILICATE_LIQUID,
+        ChemistryIntent.SILICATE_LIQUIDUS,
         composition_mol={'SiO2': 1.0},
     )
     composition_mol_by_account = {
@@ -472,7 +472,7 @@ def test_out_of_domain_diagnostics_use_backend_composition_mapping(monkeypatch):
     from simulator.melt_backend.alphamelts import AlphaMELTSBackend
 
     request = _make_request(
-        ChemistryIntent.SILICATE_LIQUID,
+        ChemistryIntent.SILICATE_LIQUIDUS,
         composition_mol={'SiO2': 1.0},
     )
     composition_mol_by_account = {
