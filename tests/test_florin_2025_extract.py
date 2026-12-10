@@ -1,5 +1,6 @@
 """Pins the Table 3 copper isotope series and its sample-wise reduction."""
 
+from decimal import Decimal
 from pathlib import Path
 
 import yaml
@@ -40,6 +41,42 @@ def test_florin_2025_isotope_series_and_isolated_migration() -> None:
     assert elemental[0]["S_ug_g_as_printed"] == "—"
     assert elemental[37]["S_ug_g_as_printed"] == "b.d.l."
 
+    table1 = next(
+        row
+        for row in payload["species"]["Cu"]["context"]
+        if row["observation_id"] == "florin_2025_table_1_starting_glass_composition"
+    )["values"]["rows"]
+    cu_start = {
+        "SiO2": "43.8",
+        "Al2O3": "13.51",
+        "MgO": "9.49",
+        "CaO": "20.58",
+        "B2O3": "9.6",
+        "CuO": str(Decimal(table1[5]["Cu_series_mean"]) / Decimal("10000")),
+    }
+    cus_start = {
+        "SiO2": "45.3",
+        "Al2O3": "14.07",
+        "MgO": "7.4",
+        "CaO": "20.77",
+        "B2O3": "10.5",
+        "CuO": str(Decimal(table1[5]["CuS_series_mean"]) / Decimal("10000")),
+        "S": str(Decimal(table1[6]["CuS_series_mean"]) / Decimal("10000")),
+    }
+    assert table1[5]["Cu_series_mean"] == 21740
+    assert table1[5]["CuS_series_mean"] == 9221
+    assert table1[6]["CuS_series_mean"] == 4890
+    assert all("composition_wt_pct" not in pin["path"] for pin in payload["fidelity_samples"])
+    for index, row in enumerate(elemental):
+        expected = cu_start if index < 25 else cus_start
+        source_composition = row["composition_wt_pct"]
+        assert source_composition["amount_basis"] == "mass_percent"
+        assert source_composition["components"] == expected
+        assert "derived-unit-conversion" in source_composition["locator"]["note"]
+        assert source_composition["locator"]["source_sha256"] == (
+            "c994322a991551d8b3f7c452dcee592d89232f05fc034b55afdedf5116627a4e"
+        )
+
     migrator = Migrator(root=ROOT, index={}, aliases={})
     migrator._migrate_extract(EXTRACT)
     migrator.finalize()
@@ -67,3 +104,12 @@ def test_florin_2025_isotope_series_and_isolated_migration() -> None:
     residue_points = [row for row in migrated if row.observation_id.split("::")[1] == "florin_2025_table_3_elemental_residue_rows"]
     assert len(residue_points) == 50
     assert residue_points[0].value.point == 20653
+    for index, migrated_row in enumerate(residue_points):
+        expected = cu_start if index < 25 else cus_start
+        starting = migrated_row.point_conditions["starting_composition"]
+        assert starting.state.is_value
+        assert starting.state.value == {
+            component: Decimal(amount) for component, amount in expected.items()
+        }
+        assert starting.locator.page == 3
+        assert "derived-unit-conversion" in starting.locator.note
