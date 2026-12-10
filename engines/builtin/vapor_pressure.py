@@ -305,6 +305,11 @@ def _attach_pO2_floor_inversion_notices(
 ) -> dict[str, dict[str, Any]]:
     """Single choke: flag published metal P that used the pO2 floor."""
 
+    from simulator.vapour_rail.instrumentation import (
+        merge_public_notice,
+        public_carrier_notices,
+    )
+
     notices: dict[str, dict[str, Any]] = {}
     token = MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
     for species, pressure_Pa in vapor_pressures.items():
@@ -322,11 +327,9 @@ def _attach_pO2_floor_inversion_notices(
             continue
         notices[str(species)] = notice
         provenance["floor_inversion_notice"] = notice
-        # Public carrier extra copies provenance["extrapolation_notice"].
-        # Dual-write only when the primary slot is empty, preserving a
-        # temperature-range notice already published there.
-        if provenance.get("extrapolation_notice") is None:
-            provenance["extrapolation_notice"] = notice
+        # Do not replace a temperature-range notice already on this key.
+        if "extrapolation_notice" not in public_carrier_notices(provenance):
+            merge_public_notice(provenance, "extrapolation_notice", notice)
         vapor_pressure_provenance[str(species)] = provenance
         source = str(vapor_pressure_sources.get(species) or "")
         if source and token not in source.split(":"):
@@ -4289,6 +4292,10 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
         # not inferred from authority_level. The map is not published.
         executed_compiled_laws: dict[str, Any] = {}
         from simulator.vapour_rail.catalog import CatalogCompileError
+        from simulator.vapour_rail.instrumentation import (
+            apply_public_carrier_notices,
+            merge_public_notice,
+        )
 
         for name, data in oxide_vapors_data.items():
             if self._vapour_rail_catalog is not None:
@@ -4671,22 +4678,22 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     "source_label": source_label,
                 }
                 if compiled_evaluator is not None:
-                    oxygen_notice = evaluation.extrapolation_notice
+                    apply_public_carrier_notices(
+                        vapor_pressure_provenance[name], evaluation
+                    )
                 elif pO2_scaled:
-                    oxygen_notice = transport_notice
-                else:
-                    oxygen_notice = None
-                if isinstance(oxygen_notice, Mapping):
-                    vapor_pressure_provenance[name].setdefault(
-                        "extrapolation_notice", dict(oxygen_notice)
+                    apply_public_carrier_notices(
+                        vapor_pressure_provenance[name],
+                        transport_o2.observation_or_setpoint_receipt,
                     )
                 if source_activity_floor_notice is not None:
                     vapor_pressure_provenance[name][
                         "source_activity_floor_notice"
                     ] = dict(source_activity_floor_notice)
-                    vapor_pressure_provenance[name].setdefault(
+                    merge_public_notice(
+                        vapor_pressure_provenance[name],
                         "extrapolation_notice",
-                        dict(source_activity_floor_notice),
+                        source_activity_floor_notice,
                     )
                 if compiled_evaluator is not None:
                     vapor_pressure_provenance[name][
