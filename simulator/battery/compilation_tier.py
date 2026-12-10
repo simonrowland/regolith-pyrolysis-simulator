@@ -62,6 +62,7 @@ from simulator.battery.enums import (
     ValueKind,
     ProprietaryEngineRefusal,
     refuse_proprietary_engine_use,
+    residual_status_token,
 )
 from simulator.battery.identity import (
     Identity,
@@ -163,6 +164,9 @@ _THERMO_QUANTITIES = (
     | PURE_STANDARD_THERMO
     | FUSION_QUANTITIES
 )
+_PHASE_ASSEMBLAGE_QUANTITIES = frozenset(
+    {Quantity.EQUILIBRIUM_PHASE_COMPOSITION, Quantity.DISTRIBUTION_RATIO}
+)
 _ENGINE_ELLINGHAM_QUANTITIES = frozenset({Quantity.DELTA_FG, Quantity.LOG10_KF})
 _ENGINE_PURE_PHASE_QUANTITIES = frozenset(
     {Quantity.CP, Quantity.S, Quantity.H_MINUS_H298}
@@ -245,7 +249,7 @@ def _compilation_engines_for_pair(
     quantity = quantity_token(identity)
     if quantity is None:
         return tuple(engines)
-    if quantity is Quantity.EQUILIBRIUM_PHASE_COMPOSITION:
+    if quantity in _PHASE_ASSEMBLAGE_QUANTITIES:
         return tuple(engine for engine in engines if engine in MELTS_ENGINES)
     if quantity is Quantity.P_PARTIAL:
         return tuple(engine for engine in engines if engine is not Engine.MAGEMIN)
@@ -367,6 +371,11 @@ def _compilation_engines_for_scoring(
         return tuple(engines)
     from simulator.battery.score import is_compilation_source, is_internal_consistency
 
+    if (
+        isinstance(observation.identity, Identity)
+        and quantity_token(observation.identity) in _PHASE_ASSEMBLAGE_QUANTITIES
+    ):
+        return _compilation_engines_for_pair(engines, observation.identity)
     if not (
         is_compilation_evidence(observation)
         or is_compilation_source(observation.source_id, origin)
@@ -6320,6 +6329,110 @@ def _compilation_tier_report_lines_from_payloads(
     return lines
 
 
+NASA9_FIT_CHANNEL_PREFIX = "nasa9_fit:"
+_NASA9_FIT_TYPED_REFUSAL_DETAILS = frozenset({"fit-unavailable"})
+
+
+def nasa9_fit_channel(engine: Engine | str) -> str:
+    engine_token = engine.value if isinstance(engine, Engine) else str(engine)
+    return f"{NASA9_FIT_CHANNEL_PREFIX}{engine_token}"
+
+
+def is_nasa9_fit_row(row: object) -> bool:
+    channel = row.get("comparison_channel") if isinstance(row, Mapping) else None
+    return isinstance(channel, str) and channel.startswith(NASA9_FIT_CHANNEL_PREFIX)
+
+
+def nasa9_fit_status(row: object) -> ResidualStatus | None:
+    status = None
+    if isinstance(row, Mapping):
+        status = row.get("status")
+        if status is None:
+            status = row.get("outcome")
+    return residual_status_token(status)
+
+
+def _is_nasa9_fit_count_only_row(row: object) -> bool:
+    """Recognize the privacy-safe count-only shape without classifying it."""
+
+    if not isinstance(row, Mapping):
+        return False
+    required = {"comparison_channel", "quantity", "outcome"}
+    allowed = required | {"refusal_reason"}
+    if not required.issubset(row) or not set(row).issubset(allowed):
+        return False
+    return True
+
+
+def nasa9_fit_engine(channel: object) -> str:
+    if not isinstance(channel, str) or not channel.startswith(
+        NASA9_FIT_CHANNEL_PREFIX
+    ):
+        return ""
+    return channel[len(NASA9_FIT_CHANNEL_PREFIX) :]
+
+
+def nasa9_fit_refusal_code(value: object) -> str:
+    try:
+        return RefusalReason(str(value)).value
+    except ValueError:
+        return "untyped"
+
+
+def nasa9_fit_outcome(row: object) -> tuple[str, str | None]:
+    """Return the one status and refusal code used by comparison projections."""
+
+    status = nasa9_fit_status(row)
+    refusal_reason = (
+        row.get("refusal_reason") if isinstance(row, Mapping) else None
+    )
+    if _is_nasa9_fit_count_only_row(row):
+        if status is not None and status is not ResidualStatus.REFUSED:
+            if refusal_reason is not None:
+                return (
+                    ResidualStatus.REFUSED.value,
+                    RefusalReason.CONDITIONAL_FIELD.value,
+                )
+            return status.value, None
+        reason = nasa9_fit_refusal_code(refusal_reason)
+        if reason == "untyped":
+            reason = RefusalReason.NOT_PROBED.value
+        return ResidualStatus.REFUSED.value, reason
+    if status is ResidualStatus.EXCLUDED:
+        if isinstance(row, Mapping) and (
+            row.get("value") is not None or refusal_reason is not None
+        ):
+            return ResidualStatus.REFUSED.value, RefusalReason.CONDITIONAL_FIELD.value
+        return status.value, None
+    value = row.get("value") if isinstance(row, Mapping) else None
+    try:
+        finite_value = (
+            Decimal(str(value)).is_finite() if value is not None else False
+        )
+    except (ArithmeticError, TypeError, ValueError):
+        finite_value = False
+    if (
+        status is not None
+        and status is not ResidualStatus.REFUSED
+        and finite_value
+    ):
+        return status.value, None
+
+    reason = nasa9_fit_refusal_code(refusal_reason)
+    if reason == "untyped":
+        reason = RefusalReason.NOT_PROBED.value
+    return ResidualStatus.REFUSED.value, reason
+
+
+def nasa9_fit_refusal_detail(value: object) -> dict[str, str]:
+    if not isinstance(value, Mapping):
+        return {}
+    reason = value.get("reason")
+    if isinstance(reason, str) and reason in _NASA9_FIT_TYPED_REFUSAL_DETAILS:
+        return {"reason": reason}
+    return {}
+
+
 def write_compilation_comparisons_jsonl(context, path: Path) -> int:
     """Write per-point NASA-9 and Ellingham comparisons from their tier scores.
 
@@ -6498,7 +6611,7 @@ def _write_compilation_comparisons_jsonl(
                 payload = {
                     "reference_id": comparison.reference.observation_id,
                     "quantity": comparison.quantity.value,
-                    "comparison_channel": f"nasa9_fit:{comparison.engine.value}",
+                    "comparison_channel": nasa9_fit_channel(comparison.engine),
                     "comparison_key": (
                         f"nasa9-fit::{record.get('record_id')}::"
                         f"{comparison.quantity.value}::T="
@@ -6551,12 +6664,49 @@ def iter_compilation_comparisons_jsonl(path: Path) -> Iterable[dict[str, object]
     if not path.is_file():
         return
     with path.open(encoding="utf-8") as stream:
-        for line in stream:
-            if not line.strip():
-                continue
-            payload = json.loads(line)
-            if isinstance(payload, dict):
-                yield payload
+        yield from _iter_compilation_comparisons_jsonl(stream)
+
+
+@lru_cache(maxsize=2)
+def _cached_compilation_comparison_rows(
+    path: Path,
+    size: int,
+    mtime_ns: int,
+) -> tuple[dict[str, object], ...]:
+    return tuple(iter_compilation_comparisons_jsonl(path))
+
+
+def _load_compilation_comparison_rows(path: Path) -> tuple[dict[str, object], ...]:
+    """Load one committed comparison sidecar for report-only consumers."""
+
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return ()
+    return _cached_compilation_comparison_rows(path, stat.st_size, stat.st_mtime_ns)
+
+
+def _load_battery_compilation_comparisons(
+    battery_directory: Path,
+) -> tuple[dict[str, object], ...]:
+    """Load the comparison sidecar owned by one battery output directory."""
+
+    return _load_compilation_comparison_rows(
+        battery_directory / "compilation-comparisons.jsonl"
+    )
+
+
+def _iter_compilation_comparisons_jsonl(
+    lines: Iterable[str | bytes],
+) -> Iterable[dict[str, object]]:
+    """Decode sidecar lines from a file or an already-open archive member."""
+
+    for line in lines:
+        if not line.strip():
+            continue
+        payload = json.loads(line)
+        if isinstance(payload, dict):
+            yield payload
 
 
 def _prediction_from_attempt(engine: Engine, observation: Observation, attempt: ThermoAttempt):

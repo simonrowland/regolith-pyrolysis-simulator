@@ -580,6 +580,62 @@ def _write_min_tree(root: Path, extract: dict | None = None) -> Path:
     return root
 
 
+def test_source_notices_are_inherited_by_series_points(tmp_path: Path) -> None:
+    extract = yaml.safe_load(yaml.safe_dump(FIXTURE_EXTRACT))
+    extract["species"]["Na"]["observations"][0]["notices"] = [
+        {
+            "kind": NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION.value,
+            "affected_quantities": [Quantity.P_SAT.value],
+            "reason": "formula derived from a source-printed sample composition",
+            "origin": "Table 1 sample row",
+        }
+    ]
+
+    result = migrate(_write_min_tree(tmp_path / "source-notice", extract), write=False)
+    rows = tuple(result.observations.values())
+
+    assert len(rows) == 2
+    _assert_series_inherits_composition_notice(rows)
+
+
+def _assert_series_inherits_composition_notice(rows) -> None:
+    assert all(
+        any(
+            notice.kind is NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION
+            for notice in row.notices
+        )
+        for row in rows
+    )
+
+
+def test_source_notice_inheritance_probe_detects_dropped_row_notice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extract = yaml.safe_load(yaml.safe_dump(FIXTURE_EXTRACT))
+    extract["species"]["Na"]["observations"][0]["notices"] = [
+        {
+            "kind": NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION.value,
+            "affected_quantities": [Quantity.P_SAT.value],
+            "reason": "formula derived from a source-printed sample composition",
+            "origin": "Table 1 sample row",
+        }
+    ]
+    original_emit = Migrator._emit_exploded_point
+
+    def drop_composition_notice(self, *args, **kwargs):
+        kwargs["notices"] = tuple(
+            notice
+            for notice in kwargs.get("notices", ())
+            if notice.kind is not NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION
+        )
+        return original_emit(self, *args, **kwargs)
+
+    monkeypatch.setattr(Migrator, "_emit_exploded_point", drop_composition_notice)
+    result = migrate(_write_min_tree(tmp_path / "source-notice-mutant", extract), write=False)
+    with pytest.raises(AssertionError):
+        _assert_series_inherits_composition_notice(tuple(result.observations.values()))
+
+
 def test_values_method_is_used_when_extract_regime_is_absent(tmp_path: Path) -> None:
     extract = yaml.safe_load(yaml.safe_dump(FIXTURE_EXTRACT))
     observation = extract["species"]["Na"]["observations"][0]

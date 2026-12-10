@@ -4496,6 +4496,35 @@ def observation_matches_source_tokens(
     return any(token in folded_id or token in folded_source for token in tokens)
 
 
+def _load_migrated_observations(
+    root: Path,
+    tokens: tuple[str, ...] | None,
+) -> dict[str, Observation]:
+    """Load observation records without deserializing unrelated works."""
+
+    observations: dict[str, Observation] = {}
+    for directory in (
+        root / "data" / "literature" / "extracts-v2",
+        root / "data" / "literature" / "observations-v2",
+    ):
+        if not directory.is_dir():
+            continue
+        for path in iter_observation_store_paths(directory):
+            if not path_matches_source_tokens(path, directory, tokens):
+                continue
+            doc = load_yaml(path)
+            if not isinstance(doc, Mapping):
+                continue
+            for raw_obs in doc.get("observations") or []:
+                obs = observation_from_plain(raw_obs)
+                if not observation_matches_source_tokens(
+                    obs.observation_id, obs.source_id, tokens
+                ):
+                    continue
+                observations[obs.observation_id] = obs
+    return observations
+
+
 def load_migrated_store(
     root: Path | None = None,
     *,
@@ -4526,25 +4555,7 @@ def load_migrated_store(
         for raw_exp in doc.get("experiments") or []:
             exp = experiment_from_plain(raw_exp)
             experiments[exp.experiment_id] = exp
-    for directory in (
-        root / "data" / "literature" / "extracts-v2",
-        root / "data" / "literature" / "observations-v2",
-    ):
-        if not directory.is_dir():
-            continue
-        for path in iter_observation_store_paths(directory):
-            if not path_matches_source_tokens(path, directory, tokens):
-                continue
-            doc = load_yaml(path)
-            if not isinstance(doc, Mapping):
-                continue
-            for raw_obs in doc.get("observations") or []:
-                obs = observation_from_plain(raw_obs)
-                if not observation_matches_source_tokens(
-                    obs.observation_id, obs.source_id, tokens
-                ):
-                    continue
-                observations[obs.observation_id] = obs
+    observations = _load_migrated_observations(root, tokens)
     from simulator.battery.validity import comparison_method_cell_constant_cancels
 
     # Persisted v2 activity rows omit the method prose; recover it from their
@@ -28108,6 +28119,9 @@ class Migrator:
             values = dict(raw_values)
         else:
             values = {}
+        source_notices = tuple(
+            _notice_from_plain(notice) for notice in (obs.get("notices") or ())
+        )
         context = source_context or {}
         closure_components_by_observation = context.get(
             "same_row_composition_closure_components"
@@ -30889,7 +30903,11 @@ class Migrator:
                     source_derivation=source_derivation,
                     phase_provenance=phase_provenance,
                     identity_provenance=identity_provenance,
-                    notices=(*point_notices, *ambient_pressure_notices),
+                    notices=(
+                        *source_notices,
+                        *point_notices,
+                        *ambient_pressure_notices,
+                    ),
                     equipment=obs.get("equipment"),
                     parent_reason=hold_reason,
                     parent_values=values,
@@ -31017,6 +31035,7 @@ class Migrator:
                         phase_provenance=phase_provenance,
                         identity_provenance=identity_provenance,
                         notices=(
+                            *source_notices,
                             *(
                                 ()
                                 if total_iron_notice is None
@@ -31155,6 +31174,7 @@ class Migrator:
                     phase_provenance=phase_provenance,
                     identity_provenance=identity_provenance,
                     notices=(
+                        *source_notices,
                         *(
                             ()
                             if total_iron_notice is None
@@ -31354,6 +31374,7 @@ class Migrator:
                         source_derivation=source_derivation,
                         phase_provenance=sample_source_provenance,
                         notices=(
+                            *source_notices,
                             *(
                                 ()
                                 if total_iron_notice is None
@@ -31411,10 +31432,7 @@ class Migrator:
             elif obs.get("uncertainty"):
                 verbatim["source_uncertainty"] = obs.get("uncertainty")
             uncertainty = Uncertainty(kind=UncertaintyKind.PRINTED, verbatim=verbatim)
-        observation_notices: list[Notice] = []
-        observation_notices.extend(
-            _notice_from_plain(notice) for notice in (obs.get("notices") or ())
-        )
+        observation_notices: list[Notice] = list(source_notices)
         observation_notices.extend(
             _source_value_flag_notices(values, quantity=q_token, origin=obs_id)
         )

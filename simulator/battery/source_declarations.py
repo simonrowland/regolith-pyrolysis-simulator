@@ -42,6 +42,9 @@ B592_SOURCE_ID = "kelley-king-1961-usbm-b592"
 B2131_SOURCE_ID = "robie-hemingway-1995-usgs-b2131"
 B689_SOURCE_ID = "pankratz-1987-usbm-b689"
 B696_SOURCE_ID = "pankratz-1994-usbm-b696"
+ELIEZER_HOWALD_1978_SOURCE_ID = (
+    "eliezer-howald-1978-potassium-silicate-vapor-pressure"
+)
 
 
 def _b1259_element_reference_resolver(
@@ -87,6 +90,14 @@ def _b677_element_reference_resolver(
 
 
 SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
+    ELIEZER_HOWALD_1978_SOURCE_ID: {
+        "liquid_silica_activity_reference_default": SourceRule(
+            True,
+            "Eliezer & Howald (1978), page 1023 activity rows and Table III's "
+            "SiO2(l) thermodynamic data; the activity standard state is not "
+            "separately stated, so d-460 uses a Raoultian pure-liquid default.",
+        ),
+    },
     SF04_WORKBOOK_SOURCE_ID: {
         "sf04_workbook": SourceRule(
             True,

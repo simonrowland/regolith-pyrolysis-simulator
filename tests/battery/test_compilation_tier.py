@@ -23,6 +23,7 @@ from simulator.battery.compilation_tier import (
     _parse_product,
     _iter_compilation_series_cells,
     compilation_family,
+    nasa9_fit_outcome,
     predict_thermo_attempt,
 )
 from simulator.battery.enums import (
@@ -93,6 +94,20 @@ from tests.engine_availability import (
 _PRINTED_DFG = Decimal("-3.886")
 _PRINTED_LOGK = Decimal("0.092")
 _T = Decimal("2200")
+
+
+def test_nasa9_fit_outcome_refuses_missing_value_key() -> None:
+    row = {
+        "comparison_channel": "nasa9_fit:internal-analytical",
+        "quantity": Quantity.CP.value,
+        "status": ResidualStatus.MATCH.value,
+    }
+
+    assert "value" not in row
+    assert nasa9_fit_outcome(row) == (
+        ResidualStatus.REFUSED.value,
+        RefusalReason.NOT_PROBED.value,
+    )
 
 
 def _element_identity(
@@ -1865,6 +1880,81 @@ def test_compilation_thermo_routes_by_phase_and_engine_quantity_capability() -> 
     )
 
 
+def _assert_measured_phase_rows_skip_non_assemblage_engines(
+    quantity: Quantity,
+) -> None:
+    from simulator.battery.score import score_store
+
+    observation = F.observation(
+        f"measured-phase-routing-{quantity.value}",
+        "exp-1",
+        _na2o_liquid(quantity),
+        Decimal("50"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=f"measured-phase-routing-{quantity.value}",
+    )
+    residuals, _candidates = score_store(
+        _context(observation),
+        engines=(Engine.VAPOROCK, Engine.INTERNAL_ANALYTICAL),
+    )
+    assert not any(
+        row.reference == observation.observation_id for row in residuals
+    ), "production scoring retained non-assemblage phase engines"
+
+
+@pytest.mark.parametrize(
+    "quantity",
+    (Quantity.EQUILIBRIUM_PHASE_COMPOSITION, Quantity.DISTRIBUTION_RATIO),
+    ids=("phase-composition", "distribution-ratio"),
+)
+def test_measured_phase_rows_route_only_to_assemblage_engines(
+    quantity: Quantity,
+) -> None:
+    from simulator.battery.compilation_tier import _compilation_engines_for_scoring
+    from simulator.battery.score import MELTS_ENGINES, SCORE_ENGINE_SET
+
+    observation = F.observation(
+        f"measured-phase-routing-candidate-{quantity.value}",
+        "exp-1",
+        _na2o_liquid(quantity),
+        Decimal("50"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=f"measured-phase-routing-candidate-{quantity.value}",
+    )
+    assert _compilation_engines_for_scoring(
+        SCORE_ENGINE_SET,
+        observation,
+        None,
+        production_scoring=True,
+    ) == tuple(engine for engine in SCORE_ENGINE_SET if engine in MELTS_ENGINES)
+
+
+@pytest.mark.parametrize(
+    "quantity",
+    (Quantity.EQUILIBRIUM_PHASE_COMPOSITION, Quantity.DISTRIBUTION_RATIO),
+    ids=("phase-composition", "distribution-ratio"),
+)
+def test_measured_phase_routing_mutation_reaches_production_consumer(
+    quantity: Quantity, monkeypatch
+) -> None:
+    import simulator.battery.compilation_tier as compilation_tier
+
+    _assert_measured_phase_rows_skip_non_assemblage_engines(quantity)
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            compilation_tier,
+            "_compilation_engines_for_scoring",
+            lambda engines, _observation, _origin, *, production_scoring: tuple(
+                engines
+            ),
+        )
+        with pytest.raises(
+            AssertionError,
+            match="production scoring retained non-assemblage phase engines",
+        ):
+            _assert_measured_phase_rows_skip_non_assemblage_engines(quantity)
+
+
 @pytest.mark.parametrize(
     ("formula", "cea_formula", "cea_name"),
     (
@@ -2794,7 +2884,9 @@ def test_compilation_comparison_sidecar_is_additive_and_streamed(tmp_path) -> No
         centre=Decimal("-481.399"),
         pin_band_value=Decimal("0.05"),
     )
-    legacy_pin_failures = pin_failures(residuals, (legacy_pin,))
+    legacy_pin_failures = pin_failures(
+        residuals, (legacy_pin,), observations=context.observations
+    )
     report_path.write_text(
         render_score_report(
             residuals,
@@ -2872,7 +2964,11 @@ def test_compilation_comparison_sidecar_is_additive_and_streamed(tmp_path) -> No
     )
     compared: list[dict[str, str]] = []
     failures = pin_failures(
-        [], pins, compilation_comparisons=rows, comparisons=compared
+        [],
+        pins,
+        compilation_comparisons=rows,
+        observations=context.observations,
+        comparisons=compared,
     )
     assert len(compared) == 2
     assert [row["within_pin_band"] for row in compared] == ["true", "false"]
@@ -2966,6 +3062,7 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
         [],
         pins,
         compilation_comparisons=iter_compilation_comparisons_jsonl(sidecar),
+        observations=context.observations,
         comparisons=comparisons,
     )
 
@@ -2981,7 +3078,12 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
     )
     target_alias = "janaf::Al-096:T=1100::nasa_cea_9::delta_fG_kJ_mol"
     target_pin = next(pin for pin in pins if target_alias in pin.aliases)
-    legacy_failure = pin_failures([], (target_pin,))
+    legacy_failure = pin_failures(
+        [], (target_pin,), observations=context.observations
+    )
+    assert len(legacy_failure) == 1
+    assert legacy_failure[0]["reason"] == "no_live_residual_for_reference"
+    assert legacy_failure[0]["key"] == target_pin.key
     legacy_report = render_score_report(
         [],
         context=context,
@@ -2989,12 +3091,7 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
         pin_failures=legacy_failure,
         root=root,
     )
-    legacy_row = next(
-        line
-        for line in legacy_report.splitlines()
-        if line.startswith(f"| `{target_pin.key}` |")
-    )
-    assert legacy_row.split("|")[2].strip() == "no_live_residual_for_reference"
+    assert f"| `{target_pin.key}` | no_live_residual_for_reference |" in legacy_report
     comparison_report = render_score_report(
         [],
         context=context,
@@ -3011,9 +3108,24 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
 def test_real_compilation_pin_score_report_reason_before_sidecar() -> None:
     from pathlib import Path
 
+    from simulator.battery.migrate import load_yaml, observation_from_plain
     from simulator.battery.pins import load_pins, pin_failures
 
     root = Path(__file__).resolve().parents[2]
+    document = load_yaml(
+        root
+        / "data"
+        / "literature"
+        / "observations-v2"
+        / "compilations-janaf"
+        / "janaf-Al.yaml"
+    )
+    raw_observation = next(
+        row
+        for row in document["observations"]
+        if row.get("locator", {}).get("record") == "Al-096"
+    )
+    context = _context(observation_from_plain(raw_observation))
     target_alias = "janaf::Al-096:T=1100::nasa_cea_9::delta_fG_kJ_mol"
     pin = next(
         record
@@ -3022,17 +3134,19 @@ def test_real_compilation_pin_score_report_reason_before_sidecar() -> None:
         ]
         if target_alias in record.aliases
     )
-    failures = pin_failures([], (pin,))
+    failures = pin_failures([], (pin,), observations=context.observations)
+    assert len(failures) == 1
+    assert failures[0]["reason"] == "no_live_residual_for_reference"
+    assert failures[0]["key"] == pin.key
     report = render_score_report(
         [],
-        context=_context(),
+        context=context,
         engines=(Engine.INTERNAL_ANALYTICAL,),
         pin_failures=failures,
         root=root,
     )
 
-    row = next(line for line in report.splitlines() if line.startswith(f"| `{pin.key}` |"))
-    assert row.split("|")[2].strip() == "no_live_residual_for_reference"
+    assert f"| `{pin.key}` | no_live_residual_for_reference |" in report
 
 
 def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) -> None:
@@ -3054,6 +3168,14 @@ def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) 
         checker,
         "load_pins",
         lambda _path: {"pin_band_records": (pin,)},
+    )
+    monkeypatch.setattr(
+        checker,
+        "_load_reality_panel_observation_index",
+        lambda _root: (
+            {key: {"observation_id": key, "source_id": "janaf"}},
+            {key: ("janaf",)},
+        ),
     )
     residuals = tmp_path / "residuals.jsonl"
     residuals.write_text("", encoding="utf-8")

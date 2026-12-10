@@ -8,9 +8,269 @@ from __future__ import annotations
 
 import hashlib
 import json
-
-from decimal import Decimal
+import re
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from enum import StrEnum
 from typing import Any, Mapping
+
+from simulator.battery.enums import Engine, Quantity, Rail
+
+
+_ENGINE_ID_VALUES = frozenset(item.value for item in Engine)
+_QUANTITY_ID_VALUES = frozenset(item.value for item in Quantity)
+_RAIL_ID_VALUES = frozenset(item.value for item in Rail)
+
+
+class PinChannel(StrEnum):
+    INTERNAL_ANALYTICAL = "internal-analytical"
+    NASA_CEA_9 = "nasa_cea_9"
+    VAPOUR_RAIL_PSAT = "vapour_rail_psat"
+    ELLINGHAM = "ellingham"
+    NASA_CEA_VS_ELLINGHAM = "nasa_cea_vs_ellingham"
+    VAPOROCK = "vaporock"
+    MASS_SPEC = "mass_spec"
+    MELTS = "melts"
+    ALPHAMELTS = "alphamelts"
+    THERMOENGINE = "thermoengine"
+    MAGEMIN = "magemin"
+    OPENIMCC = "openimcc"
+    TABLE_SELF_CHECK = "table_self_check"
+
+
+CHANNEL_NASA_CEA = PinChannel.NASA_CEA_9.value
+CHANNEL_ELLINGHAM = PinChannel.ELLINGHAM.value
+CHANNEL_CEA_VS_ELLINGHAM = PinChannel.NASA_CEA_VS_ELLINGHAM.value
+CHANNEL_VAPOUR_RAIL_PSAT = PinChannel.VAPOUR_RAIL_PSAT.value
+CHANNEL_TABLE_SELF_CHECK = PinChannel.TABLE_SELF_CHECK.value
+QUANTITY_DELTA_FG_KJ_MOL = "delta_fG_kJ_mol"
+QUANTITY_DELTA_FG_KJ_PER_MOL_O2 = "delta_fG_kJ_per_mol_O2"
+QUANTITY_LOG10_KF = "log10_Kf"
+QUANTITY_LOG10_PSAT = "log10_Psat_over_P0"
+
+_COMPILATION_COMPARISON_CHANNELS = frozenset(
+    {
+        CHANNEL_NASA_CEA,
+        CHANNEL_ELLINGHAM,
+        CHANNEL_CEA_VS_ELLINGHAM,
+        CHANNEL_VAPOUR_RAIL_PSAT,
+        PinChannel.TABLE_SELF_CHECK.value,
+    }
+)
+_COMPILATION_COMPARISON_QUANTITIES = frozenset(
+    {
+        QUANTITY_DELTA_FG_KJ_MOL,
+        QUANTITY_DELTA_FG_KJ_PER_MOL_O2,
+        QUANTITY_LOG10_KF,
+        QUANTITY_LOG10_PSAT,
+    }
+)
+_SERIES_POINT_SUFFIX_PATTERN = re.compile(
+    r"^(?P<temperature>[^:]+)(?::row=(?P<row>[^:]*))?"
+    r"(?::h=(?P<digest>[^:]+))?$"
+)
+_LEGACY_WRAPPED_REFERENCE_PATTERN = re.compile(
+    r"^(?P<prefix>[^:]+)::(?P<reference>.+)::(?P<engine>"
+    + "|".join(re.escape(engine.value) for engine in Engine)
+    + r")$"
+)
+SeriesPointIdParts = tuple[str, str, str, str, str]
+
+
+@dataclass(frozen=True)
+class AmbiguousSeriesPointId:
+    """Possible parses when a source prefix cannot be distinguished from a record."""
+
+    candidates: tuple[SeriesPointIdParts, ...]
+
+
+def parse_series_point_id(
+    value: object,
+) -> SeriesPointIdParts | AmbiguousSeriesPointId | None:
+    """Parse a stored point id without guessing whether its prefix is a source."""
+
+    if not isinstance(value, str):
+        return None
+    record_prefix, marker, suffix = value.partition("::T=")
+    if not marker:
+        return None
+    match = _SERIES_POINT_SUFFIX_PATTERN.fullmatch(suffix)
+    if match is None:
+        return None
+    tail = (
+        match.group("temperature"),
+        match.group("row") or "",
+        match.group("digest") or "",
+    )
+    source_stripped = ("", record_prefix, *tail)
+    source, separator, record = record_prefix.partition("::")
+    if not separator or not source or not record:
+        return source_stripped
+    source_prefixed = (source, record, *tail)
+    return AmbiguousSeriesPointId((source_stripped, source_prefixed))
+
+
+def _identity_interpretations(value: object) -> tuple[str, ...]:
+    """Return identities carried by scorer, compilation, and legacy keys."""
+
+    if not isinstance(value, str):
+        return ()
+    from simulator.battery.score import _residual_key_parts
+
+    identities: list[str] = []
+    pending = [value]
+    visited: set[str] = set()
+    while pending:
+        current = pending.pop()
+        if current in visited:
+            continue
+        visited.add(current)
+        if current.startswith("engine:"):
+            marker, separator, suffix = current.partition(":")
+            engine, separator, reference = suffix.partition(":")
+            if marker == "engine" and separator and engine and reference:
+                if reference not in identities:
+                    identities.append(reference)
+                pending.append(reference)
+
+        # Compilation comparison keys put the referenced observation in
+        # field two; residual keys put it in the head. Recognize the former
+        # before the generic four-field residual grammar so the compilation
+        # id cannot be mistaken for the observation identity.
+        comparison_fields = current.rsplit("::", 2)
+        if len(comparison_fields) == 3:
+            comparison_prefix, comparison_channel, comparison_quantity = (
+                comparison_fields
+            )
+            _compilation_id, separator, reference = comparison_prefix.partition(
+                "::"
+            )
+            if (
+                separator
+                and _compilation_id
+                and reference
+                and comparison_channel in _COMPILATION_COMPARISON_CHANNELS
+                and comparison_quantity
+                in _COMPILATION_COMPARISON_QUANTITIES
+                and (
+                    _residual_temperature_parts(reference) is not None
+                    or parse_series_point_id(reference) is not None
+                )
+            ):
+                if reference not in identities:
+                    identities.append(reference)
+                pending.append(reference)
+                continue
+
+        legacy_fields = current.split("::")
+        if len(legacy_fields) in {4, 7}:
+            source, record_temperature, engine, quantity = legacy_fields[:4]
+            temperature_parts = _residual_temperature_parts(record_temperature)
+            has_pin_suffix = len(legacy_fields) == 4 or (
+                all(legacy_fields[4:6])
+                and legacy_fields[6] in _ENGINE_ID_VALUES
+            )
+            if (
+                source
+                and quantity
+                and (quantity in _QUANTITY_ID_VALUES or len(legacy_fields) == 7)
+                and temperature_parts is not None
+                and engine in _ENGINE_ID_VALUES
+                and has_pin_suffix
+            ):
+                record, _temperature = temperature_parts
+                for identity in (
+                    f"{source}::{record_temperature}",
+                    f"{source}::{record}",
+                    record,
+                ):
+                    if identity not in identities:
+                        identities.append(identity)
+                    pending.append(identity)
+                continue
+
+        residual_parts = _residual_key_parts(current)
+        point_id = current
+        is_residual_key = (
+            residual_parts is not None
+            and residual_parts[1] in _QUANTITY_ID_VALUES | {"quantity_unknown"}
+            and residual_parts[2] in _RAIL_ID_VALUES
+        )
+        if is_residual_key and residual_parts is not None:
+            head, _quantity, _rail, _engine = residual_parts
+            if head and head not in identities:
+                identities.append(head)
+            if head != current:
+                pending.append(head)
+            point_id = head
+        else:
+            wrapped = _LEGACY_WRAPPED_REFERENCE_PATTERN.fullmatch(current)
+            if wrapped is not None:
+                reference = wrapped.group("reference")
+                if reference not in identities:
+                    identities.append(reference)
+                pending.append(reference)
+        temperature_reference = temperature_identity_parts(point_id)
+        if temperature_reference is not None:
+            identity = temperature_reference[0]
+            if identity and identity not in identities:
+                identities.append(identity)
+        temperature_parts = _residual_temperature_parts(point_id)
+        if temperature_parts is not None:
+            point_id = temperature_parts[0]
+        parsed = parse_series_point_id(point_id)
+        if isinstance(parsed, AmbiguousSeriesPointId):
+            candidates = parsed.candidates
+        elif parsed is not None:
+            candidates = (parsed,)
+        else:
+            continue
+        for source, record, _temperature, _row, _digest in candidates:
+            for identity in (f"{source}::{record}" if source else record, record):
+                if identity and identity not in identities:
+                    identities.append(identity)
+    return tuple(identities)
+
+
+def temperature_identity_parts(value: str) -> tuple[str, str] | None:
+    """Return the record and temperature from a point id or legacy ``record:T=`` id."""
+
+    point = parse_series_point_id(value)
+    if isinstance(point, tuple):
+        source, record, temperature, _row, _digest = point
+        return (f"{source}::{record}" if source else record, temperature)
+    if isinstance(point, AmbiguousSeriesPointId):
+        return None
+    parts = _residual_temperature_parts(value)
+    if parts is None:
+        return None
+    prefix, temperature = parts
+    return (prefix, str(temperature))
+
+
+def residual_temperature(value: object) -> Decimal | None:
+    """Read a residual ``:T=`` suffix without consuming a stored point suffix."""
+
+    parts = _residual_temperature_parts(value)
+    return None if parts is None else parts[1]
+
+
+def _residual_temperature_parts(value: object) -> tuple[str, Decimal] | None:
+    """Split one numeric residual temperature suffix from its identity."""
+
+    if not isinstance(value, str):
+        return None
+    index = value.rfind(":T=")
+    if index <= 0 or value[index - 1] == ":":
+        return None
+    token = value[index + 3 :]
+    if not token or ":" in token:
+        return None
+    try:
+        temperature = Decimal(token)
+    except InvalidOperation:
+        return None
+    return (value[:index], temperature) if temperature.is_finite() else None
 
 
 def temperature_token(value: Any) -> str:

@@ -23,7 +23,21 @@ def _install_fake_slice(
         encoding="utf-8",
     )
     monkeypatch.setenv("TMPDIR", str(tmp_path))
-    monkeypatch.setattr(gate, "load_score_context", lambda _root: object())
+    # main() builds reality-panel identity inputs before the slice. These
+    # tests replace the slice and must not load the observation catalog.
+    monkeypatch.setattr(
+        gate,
+        "load_score_context",
+        lambda _root: SimpleNamespace(
+            observations={},
+            _reality_panel_identity_index={},
+        ),
+    )
+    monkeypatch.setattr(
+        gate,
+        "_build_reality_panel_identity_inputs",
+        lambda *_args, **_kwargs: SimpleNamespace(),
+    )
 
     def run_slice(_context: object, output_path: Path, **_kwargs: Any):
         run_name = output_path.stem
@@ -193,6 +207,14 @@ def test_parallel_warm_worker_counters_are_summed_per_engine(
             self.static_refusal_counts: dict = {}
             self.selected_reference_ids: set[str] = set()
             self._database = None
+            # The parallel path asks the stream which refs stay public.
+            # These stand-in rows are not held out.
+            self.catalog = {}
+            self.panel_rows = []
+            self.panel_identity_resolver = SimpleNamespace(
+                exposures={},
+                source_class=lambda _row: "public",
+            )
 
         def append_payload_line(self, *_args: Any, **_kwargs: Any) -> None:
             self.count += 1
@@ -259,6 +281,7 @@ def test_parallel_warm_worker_counters_are_summed_per_engine(
         context,
         tmp_path / "parallel-warm.jsonl",
         workers=2,
+        identity_inputs=SimpleNamespace(),
     )
 
     assert metadata.selected_reference_ids == {"ref-1", "ref-2"}

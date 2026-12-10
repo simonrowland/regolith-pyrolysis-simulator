@@ -1280,7 +1280,10 @@ def test_uncalibrated_kems_partial_pressure_scores_with_calibration_notice(
     assert all(row["median_dex"] is not None for row in summary_rows)
     assert all(row["rms_dex"] is not None for row in summary_rows)
     report = render_score_report_from_payloads(
-        (payload,), engines=(Engine.INTERNAL_ANALYTICAL,), hostname="test"
+        (payload,),
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        hostname="test",
+        observations={},
     )
     assert "calibration-not-grounded | vapour | internal-analytical | 1" in report
 
@@ -4319,6 +4322,80 @@ def test_species_formula_parser_preserves_200_existing_parses() -> None:
         assert parse_species_formula(row["formula"]) == expected
 
 
+def _robie_fe875s_observations():
+    context = load_score_context(
+        Path(__file__).resolve().parents[2],
+        sources=("robie-hemingway-1995-usgs-b2131",),
+    )
+    return tuple(
+        observation
+        for observation in context.observations.values()
+        if observation.identity.species is not None
+        and observation.identity.species.formula == "Fe.875S"
+    )
+
+
+def _assert_robie_fe875s_formulas_parse(observations) -> None:
+    # Twenty source series records expand to 80 scoreable point references.
+    assert len(observations) == 20
+    for observation in observations:
+        species = observation.identity.species
+        assert species is not None
+        assert score_mod.parse_species_formula(
+            species.formula, species=species
+        ) == (("Fe", 0.875), ("S", 1.0))
+
+
+def test_species_formula_parser_accepts_leading_decimal_counts_in_source_rows() -> None:
+    _assert_robie_fe875s_formulas_parse(_robie_fe875s_observations())
+
+
+def test_species_formula_leading_decimal_mutation_probe_detects_regression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    observations = _robie_fe875s_observations()
+    original = score_mod.parse_species_formula
+
+    def reject_fe875s(formula: str, *, species=None):
+        if formula == "Fe.875S":
+            return None
+        return original(formula, species=species)
+
+    monkeypatch.setattr(score_mod, "parse_species_formula", reject_fe875s)
+    with pytest.raises(AssertionError):
+        _assert_robie_fe875s_formulas_parse(observations)
+
+
+def _assert_fractional_single_element_formulas_remain_unknown() -> None:
+    for formula in ("W.465", "Fe.9470"):
+        assert score_mod.parse_species_formula(formula) is None
+
+
+def test_species_formula_parser_refuses_fractional_single_element_rows() -> None:
+    _assert_fractional_single_element_formulas_remain_unknown()
+    assert score_mod.parse_species_formula("Fe.947O") == (
+        ("Fe", 0.947),
+        ("O", 1.0),
+    )
+
+
+def test_fractional_single_element_mutation_probe_detects_false_composition(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original = score_mod.formula_composition
+
+    def parse_fractional_single_element(formula: str):
+        if formula == "W.465":
+            return (("W", 0.465),)
+        if formula == "Fe.9470":
+            return (("Fe", 0.947),)
+        return original(formula)
+
+    monkeypatch.setattr(score_mod, "formula_composition", parse_fractional_single_element)
+    with pytest.raises(AssertionError):
+        _assert_fractional_single_element_formulas_remain_unknown()
+
+
 def test_species_formula_parser_accepts_published_typography() -> None:
     assert parse_species_formula("$Ta_{2}C$") == (("C", 1.0), ("Ta", 2.0))
     assert parse_species_formula("V₂S₃") == (("S", 3.0), ("V", 2.0))
@@ -4327,15 +4404,53 @@ def test_species_formula_parser_accepts_published_typography() -> None:
     ) == (("Cl", 1.0), ("H", 1.0))
 
 
-def test_species_formula_parser_refuses_normalized_ascii_dot_adducts() -> None:
-    for formula in ("Al₂O₃.3H₂O", "$Al_2O_3.3H_2O$", "CoSO₄.7H₂O"):
-        assert parse_species_formula(formula) is None
+def _assert_ascii_dot_formula_pins() -> None:
+    assert score_mod.parse_species_formula("Al₂O₃.3H₂O") == (
+        ("Al", 2.0),
+        ("H", 6.0),
+        ("O", 6.0),
+    )
+    assert score_mod.parse_species_formula("$Al_2O_3.3H_2O$") == (
+        ("Al", 2.0),
+        ("H", 6.0),
+        ("O", 6.0),
+    )
+    assert score_mod.parse_species_formula("CoSO₄.7H₂O") == (
+        ("Co", 1.0),
+        ("H", 14.0),
+        ("O", 11.0),
+        ("S", 1.0),
+    )
+    assert score_mod.parse_species_formula("3Al2O3.2SiO2") == (
+        ("Al", 6.0),
+        ("O", 13.0),
+        ("Si", 2.0),
+    )
 
-    for formula in ("Fe0.947O", "Al2O3.3H2O"):
-        assert parse_species_formula(formula) == score_mod.formula_composition(formula)
+
+def test_species_formula_parser_accepts_ascii_dot_adducts() -> None:
+    _assert_ascii_dot_formula_pins()
+    assert parse_species_formula("Fe0.947O") == score_mod.formula_composition(
+        "Fe0.947O"
+    )
     assert parse_species_formula(
         "Fe0.947O(c)", species=Species("Fe0.947O", Phase.CR)
     ) == score_mod.formula_composition("Fe0.947O")
+
+
+def test_species_formula_ascii_dot_mutation_probe_detects_regression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original = score_mod.parse_species_formula
+
+    def refuse_ascii_dot_adducts(formula: str, *, species=None):
+        if "." in formula:
+            return None
+        return original(formula, species=species)
+
+    monkeypatch.setattr(score_mod, "parse_species_formula", refuse_ascii_dot_adducts)
+    with pytest.raises(AssertionError):
+        _assert_ascii_dot_formula_pins()
 
 
 def test_species_formula_parser_accepts_nested_groups() -> None:
@@ -8876,7 +8991,7 @@ def test_e15_report_rows_cover_three_stolyarova_sources() -> None:
         for index, observation in enumerate(candidates[:3]):
             rows.append(
                 {
-                    "key": f"e15-test::{Engine.OPENIMCC.value}",
+                    "key": observation.observation_id,
                     "reference": observation.observation_id,
                     "candidate_request": {"engine": Engine.OPENIMCC.value},
                     "rail": Rail.VAPOUR.value,
@@ -11672,11 +11787,19 @@ def test_measured_headline_mode_serializes_typed_residuals_end_to_end(
         evidence=EvidenceClass.MEASURED_DIRECT,
         source_id=work.work_id,
     )
-    context = _context(work, experiment, reference)
+    candidate_observation = F.observation(
+        "synthetic-predicted-observation",
+        experiment.experiment_id,
+        F.psat_identity("Na"),
+        Decimal("2"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=work.work_id,
+    )
+    context = _context(work, experiment, reference, candidate_observation)
     residual = F.residual(
         f"headline::{reference.observation_id}::{Engine.INTERNAL_ANALYTICAL.value}",
         reference.observation_id,
-        candidate="predicted",
+        candidate=candidate_observation.observation_id,
         status=ResidualStatus.MATCH,
         rail=Rail.VAPOUR,
         numeric=ResidualNumeric(
@@ -15377,9 +15500,27 @@ def test_missing_live_result_is_coverage_failure() -> None:
         pin_band_value=Decimal("0.01"),
         pin_band_unit="dimensionless",
     )
-    failures = pin_failures([], [record])
-    assert failures
-    assert failures[0]["reason"] == "no_live_residual_for_reference"
+    failures = pin_failures([], [record], observations={})
+    assert failures == [
+        {
+            "reason": "no_live_residual_for_reference",
+            "unattributed_unmatched_count": 1,
+        }
+    ]
+
+
+def _pin_test_observations() -> dict[str, dict[str, str]]:
+    return {
+        "pin-ref": {
+            "observation_id": "pin-ref",
+            "source_id": "public-pin-fixture-source",
+        },
+        "pin-candidate": {
+            "observation_id": "pin-candidate",
+            "source_id": "public-pin-fixture-source",
+            "experiment_id": "exp-1",
+        },
+    }
 
 
 def _pin_test_record(channel: str) -> PinBandRecord:
@@ -15414,6 +15555,7 @@ def test_pin_failures_matches_legacy_channel_by_identity() -> None:
     failures = pin_failures(
         [_pin_test_residual(Decimal("1.05"))],
         [_pin_test_record("ellingham")],
+        observations=_pin_test_observations(),
     )
 
     assert failures == []
@@ -15432,7 +15574,11 @@ def test_pin_failures_report_definitional_exclusion_explicitly() -> None:
         ),
     )
 
-    failures = pin_failures([residual], [_pin_test_record("internal-analytical")])
+    failures = pin_failures(
+        [residual],
+        [_pin_test_record("internal-analytical")],
+        observations=_pin_test_observations(),
+    )
 
     assert len(failures) == 1
     assert failures[0]["reason"] == "unexpected_definitional_exclusion"
@@ -15478,6 +15624,7 @@ def test_pin_payloads_match_legacy_channel_by_identity() -> None:
             }
         ],
         [_pin_test_record("ellingham")],
+        observations=_pin_test_observations(),
         comparisons=comparisons,
     )
 
@@ -15499,13 +15646,30 @@ def test_pin_failures_deduplicate_identical_pin_keys() -> None:
     pin = _pin_test_record("internal-analytical")
     pin = replace(pin, aliases=(pin.key,), old_key=pin.key)
 
-    failures = pin_failures([_pin_test_residual(Decimal("1.01"))], [pin])
+    failures = pin_failures(
+        [_pin_test_residual(Decimal("1.01"))],
+        [pin],
+        observations=_pin_test_observations(),
+    )
 
     assert failures == []
 
 
 def test_compilation_pin_join_uses_sidecar_not_engine_residuals() -> None:
     comparisons: list[dict[str, str]] = []
+    observations = _pin_test_observations()
+    observations.update(
+        {
+            "pin-ref#t1100v1.03": {
+                "observation_id": "pin-ref#t1100v1.03",
+                "source_id": "public-pin-fixture-source",
+            },
+            "record": {
+                "observation_id": "record",
+                "source_id": "public-pin-fixture-source",
+            },
+        }
+    )
     failures = pin_failures(
         [
             {
@@ -15516,6 +15680,7 @@ def test_compilation_pin_join_uses_sidecar_not_engine_residuals() -> None:
             }
         ],
         [_pin_test_record("nasa_cea_9")],
+        observations=observations,
         compilation_comparisons=[
             {
                 "reference_id": "pin-ref#t1100v1.03",
@@ -15542,13 +15707,16 @@ def test_pin_failures_reports_unmapped_channel() -> None:
     failures = pin_failures(
         [_pin_test_residual(Decimal("1"))],
         [_pin_test_record("nasa_cea_vs_ellingham")],
+        observations=_pin_test_observations(),
     )
 
     assert failures[0]["reason"] == "unmapped_pin_channel"
     assert failures[0]["channel"] == "nasa_cea_vs_ellingham"
 
     absent_unmapped_failures = pin_failures(
-        [], [_pin_test_record("nasa_cea_vs_ellingham")]
+        [],
+        [_pin_test_record("nasa_cea_vs_ellingham")],
+        observations=_pin_test_observations(),
     )
     assert absent_unmapped_failures[0]["reason"] == "unmapped_pin_channel"
 
@@ -15562,6 +15730,7 @@ def test_pin_failures_reports_unmapped_channel() -> None:
             }
         ],
         [_pin_test_record("nasa_cea_vs_ellingham")],
+        observations=_pin_test_observations(),
     )
     assert exact_key_failures[0]["reason"] == "unmapped_pin_channel"
 
@@ -15582,6 +15751,7 @@ def test_pin_failures_reports_ambiguous_matches() -> None:
     failures = pin_failures(
         [],
         [_pin_test_record("ellingham")],
+        observations=_pin_test_observations(),
         compilation_comparisons=sidecar_rows,
     )
 
@@ -15593,10 +15763,41 @@ def test_pin_failures_rejects_outside_band_live_value() -> None:
     failures = pin_failures(
         [_pin_test_residual(Decimal("1.051"))],
         [_pin_test_record("ellingham")],
+        observations=_pin_test_observations(),
     )
 
     assert failures[0]["reason"] == "outside_pin_band"
     assert failures[0]["source"] == "internal-analytical"
+
+
+def test_pin_failure_heading_counts_detailed_and_unattributed_failures() -> None:
+    from simulator.battery.score_report import _pin_failure_report_lines
+
+    mixed = _pin_failure_report_lines(
+        (
+            {"key": "public-pin", "reason": "outside_pin_band"},
+            {
+                "reason": "unresolved_pin_failure",
+                "unattributed_unmatched_count": 40,
+            },
+        )
+    )
+    unattributed = _pin_failure_report_lines(
+        ({"reason": "unresolved_pin_failure", "unattributed_unmatched_count": 40},)
+    )
+    many_unattributed = _pin_failure_report_lines(
+        ({"reason": "held_out_panel_pin", "unattributed_unmatched_count": 60},)
+    )
+
+    assert mixed[0].startswith("41 pin failures")
+    assert any(
+        line.endswith("40 unattributed | — | — | — |") for line in mixed
+    )
+    assert unattributed[0].startswith("40 pin failures")
+    assert not any(line == "None." for line in unattributed)
+    assert many_unattributed[0].startswith("60 pin failures")
+    assert any("held_out_panel_pin: 60 unattributed" in line for line in many_unattributed)
+    assert not any("10 more" in line for line in many_unattributed)
 
 
 def _stamp(**overrides) -> dict:
@@ -15974,9 +16175,16 @@ def test_streamed_scoring_is_byte_identical_to_legacy_fixture(
         centre=Decimal("0"),
         pin_band_value=Decimal("0.1"),
     )
-    old_pin_failures = pin_failures(legacy_residuals, (pin,))
+    old_pin_failures = pin_failures(
+        legacy_residuals, (pin,), observations=context.observations
+    )
     assert old_pin_failures[0]["reason"] == "outside_pin_band"
-    assert _pin_failures_from_payloads(payloads, (pin,)) == old_pin_failures
+    assert (
+        _pin_failures_from_payloads(
+            payloads, (pin,), observations=context.observations
+        )
+        == old_pin_failures
+    )
 
     legacy_summary = tmp_path / "legacy-summary.json"
     streamed_summary = tmp_path / "streamed-summary.json"
@@ -16636,7 +16844,18 @@ def test_battery_report_only_streams_residual_jsonl(
         evidence=EvidenceClass.MEASURED_DIRECT,
         source_id=work.work_id,
     )
-    context = _context(work, experiment, reference)
+    fit_references = tuple(
+        F.observation(
+            f"nasa9-fit::record::cp::T={temperature}",
+            experiment.experiment_id,
+            reference.identity,
+            Decimal("1"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id=work.work_id,
+        )
+        for temperature in (1200, 1300)
+    )
+    context = _context(work, experiment, reference, *fit_references)
     residual = Residual(
         key=f"fixture::{reference.observation_id}::{Engine.INTERNAL_ANALYTICAL.value}",
         reference=reference.observation_id,
@@ -16939,6 +17158,7 @@ def test_score_report_from_payloads_surfaces_mismatch_warning() -> None:
         hostname="test",
         store_stamp=recorded,
         mismatch_warning=warning,
+        observations={},
     )
     assert "This report measured store `bbb222ddd`" in report
     assert "Warning:" in report
@@ -16950,6 +17170,7 @@ def test_score_report_from_payloads_surfaces_mismatch_warning() -> None:
         hostname="test",
         store_stamp=live,
         mismatch_warning=None,
+        observations={},
     )
     assert "This report measured store `aaa111ccc`" in silent
     assert "Warning:" not in silent
@@ -16980,6 +17201,7 @@ def test_unstamped_ledger_report_is_unknown_provenance() -> None:
         hostname="test",
         store_stamp=None,
         mismatch_warning=warning,
+        observations={},
     )
     assert "The measuring store for this ledger is unknown" in report
     assert "This report measured store" not in report
@@ -16992,6 +17214,7 @@ def test_unstamped_ledger_report_is_unknown_provenance() -> None:
         hostname="test",
         store_stamp=None,
         mismatch_warning=None,
+        observations={},
     )
     assert "The measuring store for this ledger is unknown" in quiet
     assert "This report measured store" not in quiet
@@ -22790,7 +23013,10 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
         )
     ] == [(FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION, 1)]
     report = render_score_report_from_payloads(
-        (payload,), engines=(Engine.OPENIMCC,), hostname="test"
+        (payload,),
+        engines=(Engine.OPENIMCC,),
+        hostname="test",
+        observations={},
     )
     assert (
         f"| {residual.rail.value} | {Engine.OPENIMCC.value} | "
@@ -25568,3 +25794,293 @@ def test_printed_knudsen_number_notice_does_not_claim_both_ends() -> None:
     )
     assert regime.passed
     assert regime.checks[0].name == "orifice_knudsen"
+
+
+@pytest.mark.parametrize(
+    "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
+)
+def test_published_typed_activity_unknown_method_scores_flagged_and_pressure_unknown_method_still_refuses(
+    quantity: Quantity,
+) -> None:
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+        flagged_strata,
+    )
+
+    experiment = _unknown_method_experiment()
+    identity = replace(
+        F.activity_identity(
+            formula="CaO",
+            T_K=Decimal("1823"),
+            endmember_phase=Phase.L,
+            component_basis="CaO",
+        ),
+        quantity=quantity,
+    )
+    activity = F.observation(
+        "published-cao-activity-unknown-method",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.4"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="published-activity-work",
+    )
+    residual, _candidate = _compile(
+        activity,
+        experiment,
+        _predict(Decimal("0.3"), identity),
+        review="reviewed",
+    )
+
+    assert residual.status is not ResidualStatus.REFUSED
+    assert residual.numeric is not None
+    assert residual.score_eligible is False
+    notice = next(
+        item
+        for item in residual.notices
+        if item.kind is NoticeKind.UNVERIFIED_APPARATUS
+    )
+    assert "method_unknown" in notice.reason
+    assert flagged_strata(residual.notices) == (
+        FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+    )
+
+    pressure_identities = (
+        (F.psat_identity("Na"), Decimal("0.1")),
+        (_partial_identity(), Decimal("1")),
+    )
+    for index, (pressure_identity, value) in enumerate(pressure_identities):
+        pressure = F.observation(
+            f"unknown-method-pressure-{index}",
+            experiment.experiment_id,
+            pressure_identity,
+            value,
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="published-pressure-work",
+        )
+        flagged, _candidate = _compile(
+            pressure,
+            experiment,
+            _predict(value, pressure_identity),
+            review="reviewed",
+        )
+        assert flagged.status is ResidualStatus.NO_BAND
+        assert flagged.numeric is not None
+        assert flagged.score_eligible is False
+        notice = next(
+            item
+            for item in flagged.notices
+            if item.kind is NoticeKind.UNVERIFIED_APPARATUS
+        )
+        assert notice.reason.startswith("method_unknown:")
+        assert notice.authority is Authority.EXTRAPOLATED
+
+    untyped_identity = replace(
+        identity,
+        reference_state=State.not_applicable("published reference state is absent"),
+    )
+    untyped_activity = F.observation(
+        "published-cao-activity-unknown-method-untyped-reference",
+        experiment.experiment_id,
+        untyped_identity,
+        Decimal("0.4"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="published-activity-work",
+    )
+    untyped_refused, _candidate = _compile(
+        untyped_activity,
+        experiment,
+        _predict(Decimal("0.3"), untyped_identity),
+        review="reviewed",
+    )
+    assert untyped_refused.status is ResidualStatus.REFUSED
+    assert untyped_refused.refusal is not None
+    if quantity is Quantity.ACTIVITY:
+        assert untyped_refused.refusal.reason is RefusalReason.INVALID_IDENTITY
+        assert untyped_refused.refusal.detail["fields"] == ["reference_state"]
+        untyped_notice = next(
+            notice
+            for notice in untyped_refused.notices
+            if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        )
+        assert untyped_notice.reason.startswith("method_unknown:")
+    else:
+        assert untyped_refused.refusal.reason is RefusalReason.METHOD_UNKNOWN
+        assert untyped_refused.refusal.detail["primary_check"] == "method"
+        assert not any(
+            notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+            for notice in untyped_refused.notices
+        )
+
+
+def test_static_equilibrium_method_is_scoped_to_the_vapour_rail() -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    reference = F.observation(
+        "static-method-activity",
+        experiment.experiment_id,
+        F.activity_identity(formula="NaO0.5"),
+        Decimal("0.5"),
+        source_id="static-source",
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.5"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+        predict=predict,
+    )
+    assert residual.rail is Rail.MELT_ACTIVITY
+    assert calls == [Engine.INTERNAL_ANALYTICAL]
+
+
+@pytest.mark.parametrize(
+    "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
+)
+def test_uncalibrated_kems_activity_uses_calibration_not_grounded_stratum(
+    quantity: Quantity,
+) -> None:
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+        FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+        flagged_strata,
+    )
+
+    identity = replace(
+        F.activity_identity(formula="NaO0.5"), quantity=quantity
+    )
+    experiment = F.kems_experiment(
+        orifice_area=None, clausing=None, kn=Decimal("20"), calibrated=False
+    )
+    reference = replace(
+        F.observation(
+            "uncalibrated-comparison-activity",
+            experiment.experiment_id,
+            identity,
+            Decimal("0.2"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="stolyarova-1996-cao-alumina-silica-kems",
+        ),
+        provenance=_comparison_activity_provenance(
+            "same_effective_setup_assumed"
+        ),
+    )
+    gates = run_validity_gates(experiment, reference)
+    if quantity is Quantity.ACTIVITY_COEFFICIENT:
+        assert gates.passed is False
+        assert gates.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+        calibration_check = next(
+            check for check in gates.checks if check.name == "kems_calibration"
+        )
+        assert calibration_check.passed is False
+        assert calibration_check.detail["flag"] == "calibration_not_grounded"
+        residual, _ = _compile(
+            reference,
+            experiment,
+            _predict(Decimal("0.2"), identity),
+            review="reviewed",
+        )
+        assert residual.status is ResidualStatus.NO_BAND
+        assert residual.numeric is not None
+        assert residual.score_eligible is False
+        calibration_notice = next(
+            notice
+            for notice in residual.notices
+            if notice.reason.startswith("calibration_not_grounded:")
+        )
+        assert (
+            "KEMS activity requires a recorded calibration"
+            in calibration_notice.reason
+        )
+        assert "check_detail=" in calibration_notice.reason
+        assert calibration_notice.authority is Authority.EXTRAPOLATED
+        apparatus_notice = next(
+            notice
+            for notice in residual.notices
+            if notice.reason.startswith("apparatus_unverified:geometry_determinants")
+        )
+        assert "original_reason=underdetermined_apparatus" in apparatus_notice.reason
+        assert flagged_strata(residual.notices) == (
+            FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+            FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+        )
+        context = _context(F.work(), experiment, reference, review="reviewed")
+        _assert_flagged_residual_is_excluded_from_measured_headline(
+            residual, context, Engine.INTERNAL_ANALYTICAL
+        )
+        return
+
+    calibration_check = next(
+        check for check in gates.checks if check.name == "kems_calibration"
+    )
+    assert gates.passed
+    assert calibration_check.passed
+    assert calibration_check.detail["flag"] == "calibration_not_grounded"
+
+    residual, _ = _compile(
+        reference,
+        experiment,
+        _predict(Decimal("0.2"), identity),
+        review="reviewed",
+    )
+    assert residual.status is not ResidualStatus.REFUSED
+    assert residual.numeric is not None
+    assert residual.score_eligible is False
+    notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+    )
+    assert notice.reason.startswith(
+        "calibration_not_grounded: original_reason=No calibration entry has been "
+        "recorded yet."
+    )
+    assert "KEMS activity requires a recorded calibration" in notice.reason
+    assert "check_detail=" in notice.reason
+    assert "authority=extrapolated" in notice.reason
+    assert flagged_strata(residual.notices) == (
+        FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+    )
+
+
+def test_unknown_method_on_vapour_is_typed_method_unknown() -> None:
+    exp = _unknown_method_experiment()
+    gate = underdetermined_apparatus(exp, Quantity.P_SAT)
+    assert gate.passed is False
+    assert gate.reason is RefusalReason.METHOD_UNKNOWN
+    assert gate.primary_check == "method"
+    assert gate.reason is not RefusalReason.UNDERDETERMINED_APPARATUS
+
+    ident = F.psat_identity("Na")
+    ref = F.observation(
+        "yakovlev-psat",
+        exp.experiment_id,
+        ident,
+        Decimal("0.1"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="work-1",
+    )
+    residual, _ = _compile(
+        ref,
+        exp,
+        _predict(Decimal("0.1"), ident),
+        review="reviewed",
+    )
+    assert residual.status is ResidualStatus.NO_BAND
+    assert residual.numeric is not None
+    assert residual.score_eligible is False
+    notice = next(
+        item
+        for item in residual.notices
+        if item.kind is NoticeKind.UNVERIFIED_APPARATUS
+    )
+    assert notice.reason.startswith("method_unknown:")
+    assert notice.authority is Authority.EXTRAPOLATED

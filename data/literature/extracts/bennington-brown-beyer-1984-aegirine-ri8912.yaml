@@ -590,12 +590,18 @@ species:
         row: reaction 24
         table: '4'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [delta_fH]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: kcal/mol
       per: mol_species
       method_as_published: Authors’ thermochemical-cycle calculation.
       standard_state: Formation enthalpy at 298.15 K from the elements as stated; numerical pressure is not printed.
       values:
         quantity: delta_fH
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -760,12 +766,18 @@ species:
         row: all 52 printed pairs
         table: '5'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [cp]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: cal/mol/K
       per: mol_species
       method_as_published: Adiabatic calorimetry.
       standard_state: As printed; no numerical pressure is stated.
       values:
         quantity: cp
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_direct
         points:
         - T_K: '19.10'
@@ -3173,12 +3185,18 @@ species:
         row: all 54 printed rows
         table: '6'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [cp]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: cal/mol/K
       per: mol_species
       method_as_published: Smoothed by Justice FITAB from this study’s measured thermal data.
       standard_state: As printed; no numerical pressure is stated.
       values:
         quantity: cp
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '20'
@@ -13010,12 +13028,18 @@ species:
         row: all 18 printed pairs
         table: '7'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [cp]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: cal/mol/K
       per: mol_species
       method_as_published: Differential scanning calorimetry; argon atmosphere; 10 K/min scan in 50-K steps.
       standard_state: As printed; no numerical pressure is stated.
       values:
         quantity: cp
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_direct
         points:
         - T_K: '348'
@@ -13841,6 +13865,11 @@ species:
         row: all 26 printed rows
         table: '8'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [cp]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: cal/mol/K
       per: mol_species
       method_as_published: Authors’ thermodynamic calculation from the measured thermal data and the stated formation
@@ -13848,6 +13877,7 @@ species:
       standard_state: Formation elements frame as stated in the table caption; source does not state a numerical pressure.
       values:
         quantity: cp
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -15069,6 +15099,11 @@ species:
         row: all 26 printed rows
         table: '8'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [S]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: cal/mol/K
       per: mol_species
       method_as_published: Authors’ thermodynamic calculation from the measured thermal data and the stated formation
@@ -15076,6 +15111,7 @@ species:
       standard_state: Formation elements frame as stated in the table caption; source does not state a numerical pressure.
       values:
         quantity: S
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -17528,6 +17564,11 @@ species:
         row: all 26 printed rows
         table: '8'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [H_minus_H298]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: kcal/mol
       per: mol_species
       method_as_published: Authors’ thermodynamic calculation from the measured thermal data and the stated formation
@@ -17535,6 +17576,7 @@ species:
       standard_state: Formation elements frame as stated in the table caption; source does not state a numerical pressure.
       values:
         quantity: H_minus_H298
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -18756,6 +18798,11 @@ species:
         row: all 26 printed rows
         table: '8'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [delta_fH]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: kcal/mol
       per: mol_species
       method_as_published: Authors’ thermodynamic calculation from the measured thermal data and the stated formation
@@ -18763,6 +18810,7 @@ species:
       standard_state: Formation elements frame as stated in the table caption; source does not state a numerical pressure.
       values:
         quantity: delta_fH
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -19984,6 +20032,11 @@ species:
         row: all 26 printed rows
         table: '8'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [delta_fG]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: kcal/mol
       per: mol_species
       method_as_published: Authors’ thermodynamic calculation from the measured thermal data and the stated formation
@@ -19991,6 +20044,7 @@ species:
       standard_state: Formation elements frame as stated in the table caption; source does not state a numerical pressure.
       values:
         quantity: delta_fG
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -21212,6 +21266,11 @@ species:
         row: all 26 printed rows
         table: '8'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [log10_Kf]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: dimensionless
       per: mol_species
       method_as_published: Authors’ thermodynamic calculation from the measured thermal data and the stated formation
@@ -21219,6 +21278,7 @@ species:
       standard_state: Formation elements frame as stated in the table caption; source does not state a numerical pressure.
       values:
         quantity: log10_Kf
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -22440,6 +22500,11 @@ species:
         row: all 15 printed rows
         table: '9'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [cp]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: cal/mol/K
       per: mol_species
       method_as_published: Authors’ thermodynamic calculation from the measured thermal data and the stated formation
@@ -22447,6 +22512,7 @@ species:
       standard_state: Formation oxides frame as stated in the table caption; source does not state a numerical pressure.
       values:
         quantity: cp
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -23160,6 +23226,11 @@ species:
         row: all 15 printed rows
         table: '9'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [S]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: cal/mol/K
       per: mol_species
       method_as_published: Authors’ thermodynamic calculation from the measured thermal data and the stated formation
@@ -23167,6 +23238,7 @@ species:
       standard_state: Formation oxides frame as stated in the table caption; source does not state a numerical pressure.
       values:
         quantity: S
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -24606,6 +24678,11 @@ species:
         row: all 15 printed rows
         table: '9'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [H_minus_H298]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: kcal/mol
       per: mol_species
       method_as_published: Authors’ thermodynamic calculation from the measured thermal data and the stated formation
@@ -24613,6 +24690,7 @@ species:
       standard_state: Formation oxides frame as stated in the table caption; source does not state a numerical pressure.
       values:
         quantity: H_minus_H298
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -27500,12 +27578,18 @@ species:
         published_page: 1
         row: delta fH elements
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [delta_fH]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: kcal/mol
       per: mol_species
       method_as_published: Authors’ derived thermodynamic result, printed in the abstract.
       standard_state: 298.15 K standard-state result as labeled in the abstract.
       values:
         quantity: delta_fH
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -27643,12 +27727,18 @@ species:
         published_page: 1
         row: standard entropy
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [S]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: cal/mol/K
       per: mol_species
       method_as_published: Authors’ derived thermodynamic result, printed in the abstract.
       standard_state: 298.15 K standard-state result as labeled in the abstract.
       values:
         quantity: S
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -27720,12 +27810,18 @@ species:
         published_page: 1
         row: delta fG elements
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [delta_fG]
+        reason: "Mapped to the adjusted aegirine formula printed in Table 1, published p. 4 (physical PDF page 9); separate Fe valence counts are retained as elemental Fe counts."
+        origin: "Table 1, published p. 4, adjusted formula"
       units: kcal/mol
       per: mol_species
       method_as_published: Authors’ derived thermodynamic result, printed in the abstract.
       standard_state: 298.15 K standard-state result as labeled in the abstract.
       values:
         quantity: delta_fG
+        formula: Na0.869Fe0.7362Fe0.16Mn0.03Ca0.1121Al0.141Si1.9738O6
         method_class: measured_reduced
         points:
         - T_K: '298.15'
@@ -28915,12 +29011,18 @@ species:
         row: 11
         table: '4'
       phase: cr
+      notices:
+      - kind: species-identified-by-composition
+        affected_quantities: [delta_fH]
+        reason: "Na2SO4 formula mapped from Table 4, published p. 8 (physical PDF page 13), reaction 21; the printed III(c) phase label is retained as the source context."
+        origin: "Table 4, published p. 8, reaction 21"
       units: kcal/mol
       per: mol_species
       method_as_published: Literature value listed by the authors for the constituent formation reaction.
       standard_state: Formation enthalpy at 298.15 K for the reaction as printed in Table 4.
       values:
         quantity: delta_fH
+        formula: Na2SO4
         method_class: quoted_attributed
         points:
         - T_K: '298.15'

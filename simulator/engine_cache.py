@@ -358,12 +358,14 @@ REFUSAL_SUBPROCESS_DIED = "subprocess_died"
 
 # Wire tokens owned by alphamelts.py. Repeated here so this module does not
 # import the adapter. The allowlist pin binds each token to that constant.
-# These three are composition predicates evaluated before the binary starts,
-# so not_converged here is the guard's status, not a solver outcome.
+# These are composition predicates evaluated before the binary starts, so a
+# named refusal status or not_converged here is a guard result, not a solver
+# outcome.
 _PRELAUNCH_CRASH_REFUSAL_CODES = frozenset({
     "subprocess_fe_free_absolute_fo2_crash",
     "subprocess_cao_sio2_binary_crash",
     "subprocess_fe_free_silicate_imposed_fo2_crash",
+    "alphamelts_aborts_k2o_sio2_melt",
 })
 
 CACHEABLE_REFUSAL_CODES = frozenset({
@@ -433,8 +435,14 @@ def _cacheable_refusal_status(
     # process_failure is intentionally absent: a returncode, signal, or
     # timeout on the result stays unstored even when the reason is listed.
     return (
-        refusal_reason in _NOT_CONVERGED_CACHEABLE_REASONS
-        and status == "not_converged"
+        (
+            refusal_reason in _PRELAUNCH_CRASH_REFUSAL_CODES
+            and status == refusal_reason
+        )
+        or (
+            refusal_reason in _NOT_CONVERGED_CACHEABLE_REASONS
+            and status == "not_converged"
+        )
     )
 
 
@@ -463,7 +471,7 @@ ENGINE_CHEMISTRY_VERSION = {
     "internal-analytical": 4,
     "vaporock": 1,
     "magemin": 4,
-    "alphamelts": 5,
+    "alphamelts": 6,
     "thermoengine": 5,
 }
 
@@ -489,6 +497,7 @@ ENGINE_CHEMISTRY_VERSION = {
 # internal-analytical v4: 2026-12-06 t-539 Mg boiling seam (19158e829e, 0b7973c3b5) - Mg Ellingham dG/K_decomp/activity move in 1363.15-1366 K only
 # alphamelts v5: 2026-12-06 alphaMELTS binary pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
 # thermoengine v5: 2026-12-06 ThermoEngine pin unchanged, t-539 Mg boiling seam (0b7973c3b5) - Ellingham-fallback Mg vapour pressure moves in 1363.15-1366 K
+# alphamelts v6: 2026-12-08 alphaMELTS binary pin unchanged, ehkrs2 K2O-SiO2 prelaunch refusal (0e70304cb7, 12ebdddb49, bebbba2f60) - an imposed-fO2 two-component K2O-SiO2 melt now returns the cacheable refusal alphamelts_aborts_k2o_sio2_melt instead of the v5 not_converged/subprocess_fe_free_absolute_fo2_crash row or, for near-binary K2O-SiO2 melts that missed that guard, the v5 subprocess_died/out_of_domain SIGABRT row
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]
