@@ -38,6 +38,7 @@ _NON_UNIT_EXPONENT_ROW_IDS = {
     "Si2",
     "Si3",
 }
+_P2O5_CARRIER_ROW_IDS = {"P4", "P4O6", "P4O10", "PO", "PO2"}
 
 
 def _assert_frozen(actual: Any, expected: Any, path: tuple[str, ...] = ()) -> None:
@@ -130,10 +131,21 @@ def test_activity_exponent_inventory_covers_every_non_unit_catalog_row(
     assert len(inventory) == len(_NON_UNIT_EXPONENT_ROW_IDS)
     for row in inventory:
         assert set(row["paths"]) == {"fallback", "provider"}
+        assert all(
+            sample["pressure_Pa"] == "omitted:no_pressure_record"
+            for sample in row["paths"]["fallback"]["samples"]
+        )
         for path in row["paths"].values():
             assert len(path["samples"]) == 2
             first, second = path["samples"]
             assert first["parent_oxide_mol"] == 2.0 * second["parent_oxide_mol"]
+    p_rows = [row for row in inventory if row["row_id"] in _P2O5_CARRIER_ROW_IDS]
+    assert {row["row_id"] for row in p_rows} == _P2O5_CARRIER_ROW_IDS
+    for row in p_rows:
+        for path in row["paths"].values():
+            for sample in path["samples"]:
+                assert sample["activity"] == "typed:activity_not_reported"
+                assert sample["pressure_Pa"] == "omitted:no_pressure_record"
     _assert_frozen(inventory, expected["activity_exponent_inventory"])
 
 
