@@ -67,7 +67,7 @@ T_FOR_1000_PA_PER_MOL = 1000.0 / GAS_CONSTANT
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 # Studio receipt changed this solved flux from the green 0.03392819754860723
 # kg/h; the corrected absolute value is pending controller regen.
-CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN = None
+CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN = 1.0
 
 
 @lru_cache(maxsize=None)
