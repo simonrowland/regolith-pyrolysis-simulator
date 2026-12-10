@@ -374,15 +374,17 @@ experiments:
   pressure_environment:
     total_pressure_Pa:
       state:
-        tag: unknown
-        reason: The ratio analysis is retained; no usable full starting composition or residue composition
-          is printed.
+        tag: value
+        value: {kind: point, point: '0.0001333223684210526315789473684', approximate: true}
       locator:
         source_path: tables/gibson-hubbard-1973-lunar-soils-volatilization/observations.md
         source_sha256: 6f1ea3d1be58724a9c499ad19d93ced72096223b12d67055699df909c7b27a08
         page: 1
         pdf_page_index: 0
+        published_page: 286
         section: experimental conditions
+        line_range: '7'
+        note: Printed total pressure 10^-6 Torr.
     sweep_gas:
       state:
         tag: unknown
@@ -398,6 +400,7 @@ experiments:
       regime_class:
         tag: unknown
         reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  # 1 Torr = 101325/760 Pa ≈ 133.322 Pa; the approximate printed 10^-6 Torr is ≈1.33×10^-4 Pa.
   pressure_as_published: total pressure 10^-6 Torr
   oxygen_pressure_as_published: pO2 <10^-10 atm
   maximum_duration_as_published: up to 72 h

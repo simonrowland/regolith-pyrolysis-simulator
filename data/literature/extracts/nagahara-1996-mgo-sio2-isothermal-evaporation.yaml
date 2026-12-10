@@ -524,17 +524,19 @@ experiments:
         figure: '2'
         note: Starting SiO2 value from Figure 2 legend; MgO is closure-derived using the Methods binary-system
           statement.
+    # 1 mg = 1e-6 kg, so the printed about 15 mg converts to about 1.5e-5 kg.
     mass_kg:
       state:
-        tag: unknown
-        reason: Source reports an approximate ~15 mg charge, not an exact mass.
+        tag: value
+        value: {kind: point, point: '0.000015', approximate: true}
       locator:
         source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
         source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
         page: 1
         pdf_page_index: 0
+        published_page: 927
         section: Methods
-        note: Approximately 15 mg as stated in Methods.
+        note: Printed about 15 mg per charge.
     starting_composition_basis: MgO closure-derived as 100 minus printed SiO2 wt% for the stated binary
       system; not printed as a measured component.
     starting_composition_inference:
@@ -585,7 +587,7 @@ experiments:
         page: 2
         pdf_page_index: 1
         figure: '2'
-    sample_mass_as_published: ~15 mg
+  sample_mass_as_published: about 15 mg
 - experiment_id: sio2-62-wt-pct-start
   bench_id: nagahara-1996-mgo-sio2-isothermal-evaporation-bench
   method:
@@ -615,15 +617,16 @@ experiments:
           statement.
     mass_kg:
       state:
-        tag: unknown
-        reason: Source reports an approximate ~15 mg charge, not an exact mass.
+        tag: value
+        value: {kind: point, point: '0.000015', approximate: true}
       locator:
         source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
         source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
         page: 1
         pdf_page_index: 0
+        published_page: 927
         section: Methods
-        note: Approximately 15 mg as stated in Methods.
+        note: Printed about 15 mg per charge.
     starting_composition_basis: MgO closure-derived as 100 minus printed SiO2 wt% for the stated binary
       system; not printed as a measured component.
     starting_composition_inference:
@@ -669,7 +672,7 @@ experiments:
         tag: value
         value: isothermal evaporation at 1700 °C
       locator: *id002
-    sample_mass_as_published: ~15 mg
+  sample_mass_as_published: about 15 mg
 - experiment_id: sio2-64-wt-pct-start
   bench_id: nagahara-1996-mgo-sio2-isothermal-evaporation-bench
   method:
@@ -699,15 +702,16 @@ experiments:
           statement.
     mass_kg:
       state:
-        tag: unknown
-        reason: Source reports an approximate ~15 mg charge, not an exact mass.
+        tag: value
+        value: {kind: point, point: '0.000015', approximate: true}
       locator:
         source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
         source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
         page: 1
         pdf_page_index: 0
+        published_page: 927
         section: Methods
-        note: Approximately 15 mg as stated in Methods.
+        note: Printed about 15 mg per charge.
     starting_composition_basis: MgO closure-derived as 100 minus printed SiO2 wt% for the stated binary
       system; not printed as a measured component.
     starting_composition_inference:
@@ -753,7 +757,7 @@ experiments:
         tag: value
         value: isothermal evaporation at 1700 °C
       locator: *id002
-    sample_mass_as_published: ~15 mg
+  sample_mass_as_published: about 15 mg
 - experiment_id: sio2-68-wt-pct-start
   bench_id: nagahara-1996-mgo-sio2-isothermal-evaporation-bench
   method:
@@ -783,15 +787,16 @@ experiments:
           statement.
     mass_kg:
       state:
-        tag: unknown
-        reason: Source reports an approximate ~15 mg charge, not an exact mass.
+        tag: value
+        value: {kind: point, point: '0.000015', approximate: true}
       locator:
         source_path: tables/nagahara-1996-mgo-sio2-isothermal-evaporation/figure-2.md
         source_sha256: 238568901fbe50727bb7a99bd1a3dd2617a53c8b979aad995b4f782c9ee28352
         page: 1
         pdf_page_index: 0
+        published_page: 927
         section: Methods
-        note: Approximately 15 mg as stated in Methods.
+        note: Printed about 15 mg per charge.
     starting_composition_basis: MgO closure-derived as 100 minus printed SiO2 wt% for the stated binary
       system; not printed as a measured component.
     starting_composition_inference:
@@ -837,7 +842,7 @@ experiments:
         tag: value
         value: isothermal evaporation at 1700 °C
       locator: *id002
-    sample_mass_as_published: ~15 mg
+  sample_mass_as_published: about 15 mg
 species:
   SiO2:
     observations:
