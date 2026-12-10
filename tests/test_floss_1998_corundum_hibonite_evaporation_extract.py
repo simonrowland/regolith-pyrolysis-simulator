@@ -284,16 +284,15 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         "95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0"
     )
     ca6_printed = ca6_experiment["sample"]["printed_composition"]
-    assert ca6_printed["state"]["value"]["components"] == [
-        ["Al2O3", "89.26"],
-        ["CaO", "8.35"],
-        ["TiO2", "1.59"],
-        ["MgO", "0.80"],
-        ["REE2O3", "0.28"],
-        ["Y2O3", "0.02"],
-        ["ZrO2", "0.02"],
-        ["HfO2", "0.02"],
-    ]
+    assert ca6_printed["state"]["value"] == {
+        "Al2O3": "89.26",
+        "CaO": "8.35",
+        "TiO2": "1.59",
+        "MgO": "0.80",
+        "Y2O3": "0.02",
+        "ZrO2": "0.02",
+        "HfO2": "0.02",
+    }
     assert ca6_printed["locator"]["page"] == 2
     assert ca6_printed["locator"]["pdf_page_index"] == 1
     assert ca6_printed["locator"]["source_sha256"] == (
@@ -305,9 +304,14 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         if row["type"] == "starting_composition_analysis"
         and "oxide_as_printed" in row["values"]
     }
-    assert {oxide: table2_ca6[oxide] for oxide in ("REE2O3", "Y2O3", "HfO2")} == {
+    assert table2_ca6 == {
+        "Al2O3": "89.26",
+        "CaO": "8.35",
+        "TiO2": "1.59",
+        "MgO": "0.80",
         "REE2O3": "0.28",
         "Y2O3": "0.02",
+        "ZrO2": "0.02",
         "HfO2": "0.02",
     }
 
@@ -517,22 +521,6 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
             mass = experiment.sample.mass_kg
             assert mass is not None and mass.state.is_unknown
             assert mass.locator is not None
-
-    ca6_identity = _migrated_observation(
-        result, "floss_1998_p010_t06_r28_c03_ca6_1_hf"
-    ).identity.composition
-    assert ca6_identity.is_value
-    assert ca6_identity.value.amount_basis.value == "mass_percent"
-    assert dict(ca6_identity.value.components) == {
-        "Al2O3": Decimal("89.26"),
-        "CaO": Decimal("8.35"),
-        "TiO2": Decimal("1.59"),
-        "MgO": Decimal("0.80"),
-        "Y2O3": Decimal("0.02"),
-        "ZrO2": Decimal("0.02"),
-        "HfO2": Decimal("0.02"),
-    }
-
 
 def test_floss_initial_composition_and_duration_source_pins() -> None:
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))

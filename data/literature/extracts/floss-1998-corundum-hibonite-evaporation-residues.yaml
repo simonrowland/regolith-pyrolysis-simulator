@@ -1412,30 +1412,18 @@ experiments:
         published_page: 192
         table: '2'
         column: Synthetic CA6
-        note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula and is retained in printed_composition. Supported oxide values are retained as printed without wt% renormalization.
+        note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula and remains in the table context. The component map retains supported oxide values without wt% renormalization.
     printed_composition:
       state:
         tag: value
-        value:
-          basis: printed_oxides
-          amount_basis: mass_percent
-          components: &floss_ca6_printed_components
-          - - Al2O3
-            - '89.26'
-          - - CaO
-            - '8.35'
-          - - TiO2
-            - '1.59'
-          - - MgO
-            - '0.80'
-          - - REE2O3
-            - '0.28'
-          - - Y2O3
-            - '0.02'
-          - - ZrO2
-            - '0.02'
-          - - HfO2
-            - '0.02'
+        value: &floss_ca6_printed_components
+          Al2O3: '89.26'
+          CaO: '8.35'
+          TiO2: '1.59'
+          MgO: '0.80'
+          Y2O3: '0.02'
+          ZrO2: '0.02'
+          HfO2: '0.02'
       locator:
         source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         source_sha256: 95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0
@@ -1444,7 +1432,7 @@ experiments:
         published_page: 192
         table: '2'
         column: Synthetic CA6
-        note: Table 2 synthetic CA6 column; all eight numeric oxide values are retained as printed in wt%, including aggregate REE2O3. Dashes and total are not components.
+        note: Table 2 synthetic CA6 supported component values in wt%; aggregate REE2O3 is retained in the separate table context. Dashes and total are not components.
     starting_composition_note: Synthetic CA6 unique starting oxide analysis from Table 2.
     sample_mass_as_printed: No exact per-run charge mass is reported.
   pressure_environment:
@@ -1531,14 +1519,11 @@ experiments:
         published_page: 192
         table: '2'
         column: Synthetic CA6
-        note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula and is retained in printed_composition. Supported oxide values are retained as printed without wt% renormalization.
+        note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula and remains in the table context. The component map retains supported oxide values without wt% renormalization.
     printed_composition:
       state:
         tag: value
-        value:
-          basis: printed_oxides
-          amount_basis: mass_percent
-          components: *floss_ca6_printed_components
+        value: *floss_ca6_printed_components
       locator:
         source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         source_sha256: 95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0
@@ -1547,7 +1532,7 @@ experiments:
         published_page: 192
         table: '2'
         column: Synthetic CA6
-        note: Table 2 synthetic CA6 column; all eight numeric oxide values are retained as printed in wt%, including aggregate REE2O3. Dashes and total are not components.
+        note: Table 2 synthetic CA6 supported component values in wt%; aggregate REE2O3 is retained in the separate table context. Dashes and total are not components.
     starting_composition_note: Synthetic CA6 unique starting oxide analysis from Table 2.
     sample_mass_as_printed: No exact per-run charge mass is reported.
   pressure_environment:
@@ -1634,14 +1619,11 @@ experiments:
         published_page: 192
         table: '2'
         column: Synthetic CA6
-        note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula and is retained in printed_composition. Supported oxide values are retained as printed without wt% renormalization.
+        note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula and remains in the table context. The component map retains supported oxide values without wt% renormalization.
     printed_composition:
       state:
         tag: value
-        value:
-          basis: printed_oxides
-          amount_basis: mass_percent
-          components: *floss_ca6_printed_components
+        value: *floss_ca6_printed_components
       locator:
         source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
         source_sha256: 95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0
@@ -1650,7 +1632,7 @@ experiments:
         published_page: 192
         table: '2'
         column: Synthetic CA6
-        note: Table 2 synthetic CA6 column; all eight numeric oxide values are retained as printed in wt%, including aggregate REE2O3. Dashes and total are not components.
+        note: Table 2 synthetic CA6 supported component values in wt%; aggregate REE2O3 is retained in the separate table context. Dashes and total are not components.
     starting_composition_note: Synthetic CA6 unique starting oxide analysis from Table 2.
     sample_mass_as_printed: No exact per-run charge mass is reported.
   pressure_environment:
