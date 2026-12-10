@@ -4680,7 +4680,15 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     "source_label": source_label,
                 }
                 provenance = vapor_pressure_provenance[name]
-                receipt = transport_o2.observation_or_setpoint_receipt
+                receipt = (
+                    transport_o2.observation_or_setpoint_receipt
+                    if (
+                        compiled_evaluator is None
+                        or compiled_evaluator.oxygen_fugacity_channel
+                        != "intrinsic_melt"
+                    )
+                    else None
+                )
                 primary_notice = None
                 if compiled_evaluator is not None:
                     evaluation_notice = explicit_singular_notice(

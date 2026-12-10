@@ -1553,16 +1553,7 @@ class CompiledPressureEvaluator:
             )
         primary_notice = receipt_extrapolation_notice
         if primary_notice is None:
-            if (
-                temperature_notice.get("continuation")
-                == "reciprocal_T_tangent"
-                and floor_notice is not None
-            ):
-                # Green's typed shadow had no temperature notice for this
-                # ordinary tangent path, leaving floor inversion primary.
-                primary_notice = floor_notice
-            else:
-                primary_notice = temperature_notice or floor_notice
+            primary_notice = temperature_notice or floor_notice
         self_notices = public_carrier_notices(self)
         if isinstance(primary_notice, Mapping):
             payload["extrapolation_notice"] = [dict(primary_notice)]

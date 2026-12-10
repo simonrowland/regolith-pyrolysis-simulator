@@ -530,10 +530,7 @@ def _gate_curve_producer_evidence(
     provenance: Mapping[str, Any],
 ) -> str:
     if (
-        (
-            "runtime_version" in provenance
-            and _magemin_runtime_version_is_unknown(identity, provenance)
-        )
+        _magemin_runtime_version_is_unknown(identity, provenance)
         or _selected_producer_digest(identity, provenance) is None
     ):
         return "evidence-unavailable"
@@ -1141,7 +1138,6 @@ def _gate_curve_memo_evidence_is_locally_reusable(
     if (
         evidence.identity is not None
         and evidence.identity.engine_id == "magemin"
-        and "runtime_version" in (evidence.provenance or {})
         and _magemin_runtime_version_is_unknown(
             evidence.identity,
             evidence.provenance or {},

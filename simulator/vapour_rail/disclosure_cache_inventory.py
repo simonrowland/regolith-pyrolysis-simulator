@@ -975,7 +975,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/engine_binding_admission.py:grouped_entries': {
         "path": 'simulator/engine_binding_admission.py',
-        "line": 1644,
+        "line": 1640,
         "kind": 'store',
         "name": 'grouped_entries',
         "carries_disclosure": False,
@@ -983,7 +983,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/engine_binding_admission.py:receipt_entries': {
         "path": 'simulator/engine_binding_admission.py',
-        "line": 1656,
+        "line": 1652,
         "kind": 'store',
         "name": 'receipt_entries',
         "carries_disclosure": False,
