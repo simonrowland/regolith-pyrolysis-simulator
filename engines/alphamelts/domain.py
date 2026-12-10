@@ -608,12 +608,11 @@ def melts_endmember_to_parent_oxide_activity(
     the model does not produce.
 
     Same obstruction for every compound parent when this function is
-    called without a temperature. Na2O and MgO have a separate owner,
-    :func:`parent_oxide_janaf_endmember_bridge`, which returns a number
-    only when the solve also reports the engine pure-endmember μ°.
-    FeO, CaO, K2O, and Cr2O3 stay refusals: the carrier or the oxide
-    liquid is not a JANAF table, so there is no parent standard state
-    in the engine's apparent-G frame.
+    called without a temperature. Na2O, MgO, FeO, CaO, K2O, and Cr2O3
+    have a separate owner, :func:`parent_oxide_janaf_endmember_bridge`,
+    which returns a number only when the solve also reports the engine
+    pure-endmember μ°. This function does not apply that bridge. A
+    same-named key is still not the parent-oxide activity.
 
     Therefore: identity when the parent is a reported oxide endmember.
     A same-named key is not that identity for any other oxide. Na2O,
@@ -725,27 +724,55 @@ def _parent_oxide_not_endmember(
     )
 
 
-# Scored parent-oxide activities whose carrier, silica, and oxide liquids
-# are all JANAF tables. The token is the flagged-stratum reason prefix.
+# Scored parent-oxide activities. The carrier and every engine cofactor
+# use the solve's pure-endmember apparent Gibbs energy. The parent uses
+# JANAF liquid ΔfG plus element g_ref, except K2O, whose liquid is the
+# crystal table plus the cited fusion estimate. The token is the
+# flagged-stratum reason prefix.
 PARENT_OXIDE_ENDMEMBER_BRIDGE = 'parent_oxide_endmember_bridge'
 
 
 @dataclass(frozen=True)
-class ParentOxideJanafBridge:
-    """Balanced reaction ``carrier = nu_oxide * parent + nu_silica * SiO2``.
+class ParentOxideCofactor:
+    """One oxide beside the parent in ``carrier = nu_oxide*parent + sum nu_j*j``.
 
-    Every liquid in the reaction has a JANAF table. Fe2SiO4, CaSiO3,
-    KAlSiO4, and MgCr2O4 do not, so FeO, CaO, K2O, and Cr2O3 are absent.
+    ``source`` is ``engine`` when ``j`` is a MELTS liquid endmember: both
+    ``a_j`` and ``μ°_j`` come from the solve. ``source`` is ``bridge`` when
+    ``j`` is itself a parent on this owner: ``a_j`` is that route's activity
+    and ``μ°_j`` is that parent's apparent Gibbs energy. ``nu`` is the
+    stoichiometric coefficient of ``j`` in the carrier reaction.
+    """
+
+    oxide: str
+    nu: int | Decimal
+    source: str
+
+
+@dataclass(frozen=True)
+class ParentOxideJanafBridge:
+    """Carrier reaction that defines one parent-oxide activity.
+
+    ``nu_oxide`` and ``nu_silica`` stay so a silica-only route still prints
+    the landed notice. Extra oxides live in ``cofactors``. SiO2, when it is
+    in the reaction, is one of those cofactors with ``source='engine'``.
+    ``parent_standard`` is ``janaf_liquid`` when ``parent_table`` is the
+    liquid ΔfG, or ``crystal_plus_cited_fusion`` when the liquid is the
+    crystal table plus the cited fusion estimate.
     """
 
     parent: str
     carrier: str
-    nu_oxide: int
-    nu_silica: int
+    nu_oxide: int | Decimal
+    nu_silica: int | Decimal
     carrier_table: str
     parent_table: str
     silica_table: str
     reaction: str
+    cofactors: tuple[ParentOxideCofactor, ...] = ()
+    parent_standard: str = 'janaf_liquid'
+
+
+_HALF = Decimal('0.5')
 
 
 PARENT_OXIDE_JANAF_BRIDGES: dict[str, ParentOxideJanafBridge] = {
@@ -758,6 +785,7 @@ PARENT_OXIDE_JANAF_BRIDGES: dict[str, ParentOxideJanafBridge] = {
         parent_table='Na-013',
         silica_table='O-038',
         reaction='Na2SiO3(l) = Na2O(l) + SiO2(l)',
+        cofactors=(ParentOxideCofactor('SiO2', 1, 'engine'),),
     ),
     'MgO': ParentOxideJanafBridge(
         parent='MgO',
@@ -768,6 +796,59 @@ PARENT_OXIDE_JANAF_BRIDGES: dict[str, ParentOxideJanafBridge] = {
         parent_table='Mg-009',
         silica_table='O-038',
         reaction='Mg2SiO4(l) = 2 MgO(l) + SiO2(l)',
+        cofactors=(ParentOxideCofactor('SiO2', 1, 'engine'),),
+    ),
+    # 2 FeO + SiO2 = Fe2SiO4. Fe2O3 is a separate MELTS endmember and is
+    # not a term. The activity is a(FeO) of Fe2+ only.
+    'FeO': ParentOxideJanafBridge(
+        parent='FeO',
+        carrier='Fe2SiO4',
+        nu_oxide=2,
+        nu_silica=1,
+        carrier_table='',
+        parent_table='Fe-019',
+        silica_table='O-038',
+        reaction='Fe2SiO4(l) = 2 FeO(l) + SiO2(l)',
+        cofactors=(ParentOxideCofactor('SiO2', 1, 'engine'),),
+    ),
+    'CaO': ParentOxideJanafBridge(
+        parent='CaO',
+        carrier='CaSiO3',
+        nu_oxide=1,
+        nu_silica=1,
+        carrier_table='',
+        parent_table='Ca-028',
+        silica_table='O-038',
+        reaction='CaSiO3(l) = CaO(l) + SiO2(l)',
+        cofactors=(ParentOxideCofactor('SiO2', 1, 'engine'),),
+    ),
+    # 1/2 K2O + 1/2 Al2O3 + SiO2 = KAlSiO4. K2O has no liquid JANAF table.
+    'K2O': ParentOxideJanafBridge(
+        parent='K2O',
+        carrier='KAlSiO4',
+        nu_oxide=_HALF,
+        nu_silica=1,
+        carrier_table='',
+        parent_table='K-012',
+        silica_table='O-038',
+        reaction='KAlSiO4(l) = 1/2 K2O(l) + 1/2 Al2O3(l) + SiO2(l)',
+        cofactors=(
+            ParentOxideCofactor('Al2O3', _HALF, 'engine'),
+            ParentOxideCofactor('SiO2', 1, 'engine'),
+        ),
+        parent_standard='crystal_plus_cited_fusion',
+    ),
+    # MgO + Cr2O3 = MgCr2O4. a(MgO) is the Mg2SiO4 route, not an endmember.
+    'Cr2O3': ParentOxideJanafBridge(
+        parent='Cr2O3',
+        carrier='MgCr2O4',
+        nu_oxide=1,
+        nu_silica=0,
+        carrier_table='',
+        parent_table='Cr-015',
+        silica_table='',
+        reaction='MgCr2O4(l) = MgO(l) + Cr2O3(l)',
+        cofactors=(ParentOxideCofactor('MgO', 1, 'bridge'),),
     ),
 }
 
@@ -784,7 +865,7 @@ class ParentOxideBridgeResult:
 def parent_oxide_endmember_bridge_admits(
     formula: str, quantity: str | None,
 ) -> bool:
-    """Activity rows whose parent has a closed JANAF endmember route.
+    """Activity rows whose parent has a bridge route.
 
     Activity coefficients are not this conversion. An empty activity map
     is not the test: the engine has not been called yet.
@@ -838,8 +919,12 @@ def _reported_standard_gibbs_J_mol(
     return None
 
 
+def _bridge_nu(nu: int | Decimal) -> Decimal:
+    return nu if isinstance(nu, Decimal) else Decimal(nu)
+
+
 def _bridge_reference_factor(
-    delta_J: Decimal, nu_oxide: int, temperature_K: Decimal,
+    delta_J: Decimal, nu_oxide: int | Decimal, temperature_K: Decimal,
 ) -> Decimal:
     """exp(Δ / (nu_oxide R T)) with the R that built the engine activity.
 
@@ -854,8 +939,115 @@ def _bridge_reference_factor(
 
     from simulator.physical_constants import GAS_CONSTANT_DECIMAL
 
-    exponent = delta_J / (Decimal(nu_oxide) * GAS_CONSTANT_DECIMAL * temperature_K)
+    exponent = delta_J / (_bridge_nu(nu_oxide) * GAS_CONSTANT_DECIMAL * temperature_K)
     return exponent.exp()
+
+
+_TOTAL_IRON_SPECIES = frozenset({
+    'feo_total', 'feot', 'feototal', 'feo_tot', 'feo_t', 'feo*',
+})
+_WUSTITE_SPECIES = frozenset({
+    'fe(1-x)o', 'fe0.947o', 'fe_to',
+})
+
+
+def _feo_basis_clause(
+    species: str | None,
+    endmember: str | None,
+    component_basis: str | None,
+) -> str:
+    """d-460 flag when the measured FeO label is not stoichiometric Fe2+.
+
+    The bridge always returns a(FeO) from Fe2SiO4. A total-iron label or a
+    wüstite formula is not that quantity. The clause names the default and
+    the original label. A stoichiometric FeO row adds nothing.
+    """
+
+    labels: list[str] = []
+    for role, raw in (
+        ('species', species),
+        ('endmember', endmember),
+        ('component_basis', component_basis),
+    ):
+        if raw is None:
+            continue
+        text = str(raw).strip()
+        if not text:
+            continue
+        folded = text.casefold().replace(' ', '')
+        if folded in _TOTAL_IRON_SPECIES or folded in _WUSTITE_SPECIES or text != 'FeO':
+            labels.append(f'{role}={text}')
+    if not labels:
+        return ''
+    return (
+        'feo_basis=default_stoichiometric_Fe2+; '
+        'stated_default=a(FeO) from Fe2SiO4 (Fe2+ only); '
+        'Fe2O3 is a separate MELTS endmember and is not included; '
+        'original=' + '; '.join(labels)
+    )
+
+
+def _bridge_parent_apparent_kJ(route: ParentOxideJanafBridge, temperature: Decimal):
+    """Parent μ° in kJ/mol on the apparent-G convention, plus its notice.
+
+    ``janaf_liquid`` is ΔfG(parent_table) + Σ n_el g_ref. K2O has no
+    liquid JANAF table: add the cited fusion Gibbs energy from
+    ``_janaf_fusion_gibbs_kJ_per_mol`` to the crystal apparent G. That
+    is the same fusion owner the solid-to-liquid measurement conversion
+    uses. A temperature outside the printed table is the helper's
+    exception; this function does not extrapolate.
+    """
+
+    from simulator.melt_backend.pure_phase_janaf_score import (
+        ELEMENT_REFERENCE_TABLES,
+        apparent_gibbs_from_janaf_formation_kJ_mol,
+        janaf_apparent_element_counts,
+    )
+
+    g_app = apparent_gibbs_from_janaf_formation_kJ_mol(
+        route.parent, float(temperature), formation_table_id=route.parent_table,
+    )
+    element_tables = ','.join(
+        f'{name}:{ELEMENT_REFERENCE_TABLES[name]}'
+        for name in sorted(janaf_apparent_element_counts(route.parent))
+    )
+    if route.parent_standard == 'janaf_liquid':
+        clause = (
+            f'parent_mu0=JANAF {route.parent_table} liquid ΔfG plus element '
+            f'reference g_ref ({element_tables}), apparent-G convention, 1 bar'
+        )
+        return g_app, clause
+    if route.parent_standard != 'crystal_plus_cited_fusion':
+        raise ValueError(f'unknown parent_standard {route.parent_standard}')
+    from simulator.reference_data.janaf import (
+        _FUSION_ENTHALPY_ESTIMATES,
+        _janaf_fusion_gibbs_kJ_per_mol,
+    )
+
+    estimate = _FUSION_ENTHALPY_ESTIMATES[route.parent]
+    g_app = g_app + _janaf_fusion_gibbs_kJ_per_mol(
+        estimate.delta_h_fus_J_per_mol / Decimal(1000),
+        temperature,
+        estimate.melting_K,
+    )
+    clause = (
+        f'parent_mu0=JANAF {route.parent_table} crystal apparent G plus '
+        f'cited fusion dG_fus=dH_fus*(1-T/Tm); dCp_fus=neglected; '
+        f'{route.parent.casefold()}_liquid=crystal_plus_cited_fusion; '
+        f'not a JANAF liquid table; {estimate.citation}; '
+        f'element reference g_ref ({element_tables}), apparent-G '
+        f'convention, 1 bar'
+    )
+    return g_app, clause
+
+
+def _silica_only_engine_route(route: ParentOxideJanafBridge) -> bool:
+    """Landed Na2O/MgO shape: one engine SiO2 cofactor and a liquid parent."""
+
+    if route.parent_standard != 'janaf_liquid' or len(route.cofactors) != 1:
+        return False
+    cofactor = route.cofactors[0]
+    return cofactor.oxide == 'SiO2' and cofactor.source == 'engine'
 
 
 def parent_oxide_janaf_endmember_bridge(
@@ -865,6 +1057,10 @@ def parent_oxide_janaf_endmember_bridge(
     temperature_K: float | Decimal | None,
     endmember_activities: Mapping[str, float] | None,
     engine_standard_gibbs_J_mol: Mapping[str, float] | None = None,
+    measured_species: str | None = None,
+    measured_endmember: str | None = None,
+    measured_basis: str | None = None,
+    _stack: frozenset[str] = frozenset(),
 ) -> ParentOxideBridgeResult | None:
     """Parent-oxide activity in one Gibbs frame.
 
@@ -887,46 +1083,50 @@ def parent_oxide_janaf_endmember_bridge(
     would cancel the element terms and leave the engine-versus-JANAF
     residual in the activity. That is not this formula.
 
-    Algebra, for ``carrier = nu_oxide * parent + nu_silica * SiO2``.
-    Reconstruct the engine-frame potentials
-    ``μ_i = μ°_i,engine + RT ln a_i`` and the parent by stoichiometry,
-    ``μ_parent = (μ_carrier − nu_silica * μ_SiO2) / nu_oxide``. The
-    activity against the pure liquid parent, in that same frame, is
-    ``a_parent = exp((μ_parent − μ°_parent) / RT)``. The parent's
-    standard state is the JANAF liquid converted into the apparent-G
-    convention, ``μ°_parent = ΔfG_parent(T) + Σ n_el g_ref_el(T)``, at
-    1 bar. Expanding gives
+    Algebra. One carrier reaction,
+    ``carrier = nu_oxide * parent + Σ_j nu_j * j``. Reconstruct
+    ``μ_i = μ°_i + RT ln a_i`` and
+    ``μ_parent = (μ_carrier − Σ_j nu_j μ_j) / nu_oxide``. The activity
+    against the pure parent in that frame is
+    ``a_parent = exp((μ_parent − μ°_parent) / RT)``. Expanding gives
 
-        a_parent = (a_carrier / a_SiO2**nu_silica)**(1/nu_oxide)
+        a_parent = (a_carrier / Π_j a_j**nu_j)**(1/nu_oxide)
                    * exp(Δ / (nu_oxide R T))
-        Δ = μ°_carrier,engine − nu_silica*μ°_SiO2,engine
-            − nu_oxide*G_app(parent)
+        Δ = μ°_carrier − Σ_j nu_j μ°_j − nu_oxide * G_app(parent)
 
-    with every Gibbs energy in J/mol. The engine values are the solve's
-    T,P. The parent value is the 1-bar JANAF conversion. This function
-    does not add a parent ``∫V dP``.
+    The brief's ``Δ_r G°`` of ``carrier → products`` is ``−Δ``. Na2O
+    and MgO are this formula with one engine cofactor, SiO2, and the
+    same operation order as the landed silica expression, so their
+    activities are unchanged. An engine cofactor takes both ``a_j`` and
+    ``μ°_j`` from the solve. A bridge cofactor (Cr2O3's MgO) takes
+    ``a_j`` from this function and ``μ°_j`` from that parent's apparent
+    Gibbs energy, not from an engine endmember. K2O's ``G_app`` is the
+    K-012 crystal apparent G plus the cited fusion ``ΔG``. FeO is the
+    Fe2+ activity from Fe2SiO4; Fe2O3 is not a term. A measured label
+    that is not stoichiometric FeO is flagged and still scored as that
+    Fe2+ activity.
 
-    Units. Engine μ° and ``R T`` are J/mol. ``G_app`` is computed in
-    kJ/mol and multiplied by 1000 before the subtraction. ``R`` is
-    J/(mol·K) and T is kelvin, so the exponent is dimensionless. The
-    activities stay dimensionless.
+    Units. Engine μ° and ``R T`` are J/mol. ``G_app`` is kJ/mol and is
+    multiplied by 1000 before the subtraction. ``R`` is J/(mol·K) and T
+    is kelvin, so the exponent is dimensionless. Activities stay
+    dimensionless. The engine values are the solve's T,P. The parent
+    value is 1 bar. This function does not add a parent ``∫V dP``.
 
     Limiting case, not a JANAF round-trip. At 1673.15 K take engine
     μ°(SiO2) = −1_800_000 J/mol and μ°(Na2SiO3) = −2_400_000 J/mol
     (apparent-G scale; neither is the JANAF ΔfG of that liquid). With
-    a(SiO2) = 1 and
-    ``a(Na2SiO3) = exp(−Δ / RT)`` for the Δ above, a(Na2O) = 1.
-    Substituting the JANAF ΔfG of Na-017 and O-038 for those two engine
-    values does not return 1. A pure carrier liquid (a = 1, a(SiO2) = 1)
-    is not the limit either, unless those engine μ° happen to equal
-    ``nu_silica*μ°_SiO2 + nu_oxide*G_app(parent)``.
+    every cofactor activity 1 and
+    ``a(carrier) = exp(−Δ / RT)`` for the Δ above, a(parent) = 1.
+    Substituting the JANAF ΔfG of the carrier for the engine μ° does
+    not return 1. A pure carrier liquid (every activity 1) is not the
+    limit either, unless those μ° equal ``Σ nu_j μ°_j + nu_oxide G_app``.
 
-    The activities and the carrier/SiO2 standard states are the
-    engine's. The parent standard state is JANAF's, moved onto the
-    engine convention. The result is a bridge. Solid references are not
-    converted here; ``fusion_comparison_reference`` already moved those
-    onto the liquid before this call. This function does not read the
-    constant gamma table.
+    The carrier and engine-cofactor standard states are the engine's.
+    The parent standard state is moved onto that convention. The result
+    is a bridge. Solid references are not converted here;
+    ``fusion_comparison_reference`` already moved those onto the liquid
+    before this call. This function does not read the constant gamma
+    table.
     """
 
     parent = canonical_melt_oxide_activity_name(parent_oxide)
@@ -935,6 +1135,16 @@ def parent_oxide_janaf_endmember_bridge(
     route = PARENT_OXIDE_JANAF_BRIDGES.get(parent)
     if route is None:
         return None
+    if parent in _stack:
+        return ParentOxideBridgeResult(
+            None,
+            (
+                f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                f'parent-oxide bridge recursion returned to {parent}; '
+                f'no a({parent}) was invented'
+            ),
+            '',
+        )
     activities = endmember_activities or {}
     if quantity != 'activity':
         _value, reason = melts_endmember_to_parent_oxide_activity(activities, parent)
@@ -964,10 +1174,7 @@ def parent_oxide_janaf_endmember_bridge(
             ),
             '',
         )
-    carrier_activity = _positive_endmember_activity(activities, route.carrier)
-    silica_activity = _positive_endmember_activity(activities, 'SiO2')
-    if carrier_activity is None or silica_activity is None:
-        missing = route.carrier if carrier_activity is None else 'SiO2'
+    def _missing_activity(missing: str) -> ParentOxideBridgeResult:
         return ParentOxideBridgeResult(
             None,
             (
@@ -978,23 +1185,43 @@ def parent_oxide_janaf_endmember_bridge(
             ),
             '',
         )
-    # JANAF and the apparent-G helper stay off the module-import path.
-    # ``domain`` is imported while ``simulator`` is still initialising,
-    # and the helper's module imports the ThermoEngine package.
-    from simulator.melt_backend.pure_phase_janaf_score import (
-        ELEMENT_REFERENCE_TABLES,
-        apparent_gibbs_from_janaf_formation_kJ_mol,
-        janaf_apparent_element_counts,
-    )
+
+    def _missing_mu(missing: str) -> ParentOxideBridgeResult:
+        return ParentOxideBridgeResult(
+            None,
+            (
+                f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                f'engine pure-endmember standard-state Gibbs energy was '
+                f'not reported for {missing}; no a({parent}) was invented'
+            ),
+            '',
+        )
+
+    carrier_activity = _positive_endmember_activity(activities, route.carrier)
+    if carrier_activity is None:
+        return _missing_activity(route.carrier)
+    for cofactor in route.cofactors:
+        if cofactor.source == 'engine':
+            if _positive_endmember_activity(activities, cofactor.oxide) is None:
+                return _missing_activity(cofactor.oxide)
+        elif cofactor.source != 'bridge':
+            return ParentOxideBridgeResult(
+                None,
+                (
+                    f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                    f'JANAF bridge {route.reaction} has an unknown cofactor '
+                    f'source {cofactor.source!r} for {cofactor.oxide}; '
+                    f'no a({parent}) was invented'
+                ),
+                '',
+            )
+    # JANAF stays off the module-import path. ``domain`` is imported while
+    # ``simulator`` is still initialising, and the helper imports ThermoEngine.
     from simulator.reference_data.janaf import JanafParseError
 
     try:
-        g_app_parent_kJ = apparent_gibbs_from_janaf_formation_kJ_mol(
-            route.parent, float(temperature), formation_table_id=route.parent_table,
-        )
-        element_tables = ','.join(
-            f'{name}:{ELEMENT_REFERENCE_TABLES[name]}'
-            for name in sorted(janaf_apparent_element_counts(route.parent))
+        g_app_parent_kJ, parent_clause = _bridge_parent_apparent_kJ(
+            route, temperature,
         )
     except (
         JanafParseError, KeyError, ValueError, InvalidOperation,
@@ -1014,32 +1241,107 @@ def parent_oxide_janaf_endmember_bridge(
     mu_carrier_J = _reported_standard_gibbs_J_mol(
         engine_standard_gibbs_J_mol, route.carrier,
     )
-    mu_silica_J = _reported_standard_gibbs_J_mol(
-        engine_standard_gibbs_J_mol, 'SiO2',
-    )
-    if mu_carrier_J is None or mu_silica_J is None:
-        missing = route.carrier if mu_carrier_J is None else 'SiO2'
-        return ParentOxideBridgeResult(
-            None,
-            (
-                f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
-                f'engine pure-endmember standard-state Gibbs energy was '
-                f'not reported for {missing}; no a({parent}) was invented'
-            ),
-            '',
+    if mu_carrier_J is None:
+        return _missing_mu(route.carrier)
+    # (cofactor, activity, mu_J as Decimal, mu as printed). Engine μ° keeps
+    # the float the solve reported so the landed notice text is unchanged.
+    ordered: list[tuple[ParentOxideCofactor, float, Decimal, object]] = []
+    for cofactor in route.cofactors:
+        if cofactor.source == 'engine':
+            activity_j = _positive_endmember_activity(activities, cofactor.oxide)
+            mu_j = _reported_standard_gibbs_J_mol(
+                engine_standard_gibbs_J_mol, cofactor.oxide,
+            )
+            if activity_j is None:
+                return _missing_activity(cofactor.oxide)
+            if mu_j is None:
+                return _missing_mu(cofactor.oxide)
+            ordered.append((cofactor, activity_j, Decimal(str(mu_j)), mu_j))
+            continue
+        if cofactor.oxide == parent or cofactor.oxide in _stack:
+            return ParentOxideBridgeResult(
+                None,
+                (
+                    f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                    f'parent-oxide bridge recursion returned to '
+                    f'{cofactor.oxide}; no a({parent}) was invented'
+                ),
+                '',
+            )
+        nested = parent_oxide_janaf_endmember_bridge(
+            cofactor.oxide,
+            quantity=quantity,
+            temperature_K=temperature,
+            endmember_activities=activities,
+            engine_standard_gibbs_J_mol=engine_standard_gibbs_J_mol,
+            _stack=_stack | {parent},
         )
+        if nested is None or nested.value is None:
+            nested_reason = '' if nested is None else nested.refusal
+            return ParentOxideBridgeResult(
+                None,
+                (
+                    f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                    f'JANAF bridge {route.reaction} needs a({cofactor.oxide}) '
+                    f'from the {cofactor.oxide} bridge and that bridge refused '
+                    f'({nested_reason}); no a({parent}) was invented'
+                ),
+                '',
+            )
+        nested_route = PARENT_OXIDE_JANAF_BRIDGES.get(cofactor.oxide)
+        if nested_route is None:
+            return ParentOxideBridgeResult(
+                None,
+                (
+                    f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                    f'{cofactor.oxide} has no parent-oxide bridge; '
+                    f'no a({parent}) was invented'
+                ),
+                '',
+            )
+        try:
+            g_nested_kJ, _nested_clause = _bridge_parent_apparent_kJ(
+                nested_route, temperature,
+            )
+        except (
+            JanafParseError, KeyError, ValueError, InvalidOperation,
+            OverflowError, ArithmeticError,
+        ) as exc:
+            return ParentOxideBridgeResult(
+                None,
+                (
+                    f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
+                    f'JANAF apparent Gibbs energy for {cofactor.oxide} '
+                    f'({nested_route.parent_table}) is not usable at '
+                    f'{temperature} K ({exc}); no extrapolation and '
+                    f'no a({parent}) was invented'
+                ),
+                '',
+            )
+        mu_nested = g_nested_kJ * Decimal('1000')
+        ordered.append((cofactor, float(nested.value), mu_nested, mu_nested))
     try:
-        delta_J = (
-            Decimal(str(mu_carrier_J))
-            - Decimal(route.nu_silica) * Decimal(str(mu_silica_J))
-            - Decimal(route.nu_oxide) * g_app_parent_kJ * Decimal('1000')
-        )
+        # Same order as the landed silica expression: start at the carrier,
+        # subtract each cofactor, then the parent. An int coefficient uses
+        # an int power so Na2O/MgO stay Decimal-identical.
+        delta_J = Decimal(str(mu_carrier_J))
+        ratio = Decimal(str(carrier_activity))
+        for cofactor, activity_j, mu_j, _printed in ordered:
+            coeff = _bridge_nu(cofactor.nu)
+            delta_J = delta_J - coeff * mu_j
+            base = Decimal(str(activity_j))
+            if isinstance(cofactor.nu, int):
+                ratio = ratio / (base ** cofactor.nu)
+            else:
+                ratio = ratio / (base ** coeff)
+        coeff_p = _bridge_nu(route.nu_oxide)
+        delta_J = delta_J - coeff_p * g_app_parent_kJ * Decimal('1000')
         factor = _bridge_reference_factor(delta_J, route.nu_oxide, temperature)
-        ratio = (
-            Decimal(str(carrier_activity))
-            / (Decimal(str(silica_activity)) ** route.nu_silica)
-        )
-        activity = (ratio ** (Decimal(1) / Decimal(route.nu_oxide))) * factor
+        if isinstance(route.nu_oxide, int):
+            powered = ratio ** (Decimal(1) / Decimal(route.nu_oxide))
+        else:
+            powered = ratio ** (Decimal(1) / coeff_p)
+        activity = powered * factor
         value = float(activity)
     except (ValueError, InvalidOperation, OverflowError, ArithmeticError):
         return ParentOxideBridgeResult(
@@ -1061,24 +1363,72 @@ def parent_oxide_janaf_endmember_bridge(
             ),
             '',
         )
-    notice = (
-        f'{PARENT_OXIDE_ENDMEMBER_BRIDGE}; '
-        f'authority=bridge; '
-        f'route={route.reaction}; '
-        f'carrier={route.carrier}; '
-        f'nu_oxide={route.nu_oxide}; nu_SiO2={route.nu_silica}; '
-        f'engine_mu0=ThermoEngine pure-liquid-endmember apparent Gibbs '
-        f'(Berman/MELTS, elements at 298.15 K) at the solve T,P; '
-        f'parent_mu0=JANAF {route.parent_table} liquid ΔfG plus element '
-        f'reference g_ref ({element_tables}), apparent-G convention, 1 bar; '
-        f'pressure=engine mu0 is the solve pressure and the parent apparent '
-        f'Gibbs energy is 1 bar; no volume integral; '
-        f'T_K={temperature}; '
-        f'mu0_{route.carrier}_J_mol={mu_carrier_J}; '
-        f'mu0_SiO2_J_mol={mu_silica_J}; '
-        f'a_{route.carrier}={carrier_activity}; a_SiO2={silica_activity}; '
-        f'a_{parent}={value}'
-    )
+    basis = ''
+    if parent == 'FeO':
+        basis = _feo_basis_clause(
+            measured_species, measured_endmember, measured_basis,
+        )
+    basis_text = f'{basis}; ' if basis else ''
+    if _silica_only_engine_route(route):
+        _cofactor, silica_activity, _mu_decimal, mu_silica_J = ordered[0]
+        notice = (
+            f'{PARENT_OXIDE_ENDMEMBER_BRIDGE}; '
+            f'authority=bridge; '
+            f'route={route.reaction}; '
+            f'carrier={route.carrier}; '
+            f'nu_oxide={route.nu_oxide}; nu_SiO2={route.nu_silica}; '
+            f'engine_mu0=ThermoEngine pure-liquid-endmember apparent Gibbs '
+            f'(Berman/MELTS, elements at 298.15 K) at the solve T,P; '
+            f'{parent_clause}; '
+            f'pressure=engine mu0 is the solve pressure and the parent apparent '
+            f'Gibbs energy is 1 bar; no volume integral; '
+            f'T_K={temperature}; '
+            f'mu0_{route.carrier}_J_mol={mu_carrier_J}; '
+            f'mu0_SiO2_J_mol={mu_silica_J}; '
+            f'a_{route.carrier}={carrier_activity}; a_SiO2={silica_activity}; '
+            f'{basis_text}a_{parent}={value}'
+        )
+    else:
+        parts = [
+            PARENT_OXIDE_ENDMEMBER_BRIDGE,
+            'authority=bridge',
+            f'route={route.reaction}',
+            f'carrier={route.carrier}',
+            f'nu_oxide={route.nu_oxide}',
+            (
+                'engine_mu0=ThermoEngine pure-liquid-endmember apparent Gibbs '
+                '(Berman/MELTS, elements at 298.15 K) at the solve T,P'
+            ),
+            parent_clause,
+        ]
+        for cofactor, activity_j, _mu_j, printed_mu in ordered:
+            if cofactor.source == 'bridge':
+                nested_route = PARENT_OXIDE_JANAF_BRIDGES[cofactor.oxide]
+                parts.append(
+                    f'nu_{cofactor.oxide}={cofactor.nu}; '
+                    f'a_{cofactor.oxide} from the {nested_route.carrier} bridge; '
+                    f'mu0_{cofactor.oxide}_J_mol={printed_mu}; '
+                    f'mu0_{cofactor.oxide} is the parent apparent Gibbs energy, '
+                    f'not an engine endmember; '
+                    f'a_{cofactor.oxide}={activity_j}'
+                )
+            else:
+                parts.append(
+                    f'nu_{cofactor.oxide}={cofactor.nu}; '
+                    f'mu0_{cofactor.oxide}_J_mol={printed_mu}; '
+                    f'a_{cofactor.oxide}={activity_j}'
+                )
+        parts.append(
+            'pressure=engine mu0 is the solve pressure and the parent apparent '
+            'Gibbs energy is 1 bar; no volume integral'
+        )
+        parts.append(f'T_K={temperature}')
+        parts.append(f'mu0_{route.carrier}_J_mol={mu_carrier_J}')
+        parts.append(f'a_{route.carrier}={carrier_activity}')
+        if basis:
+            parts.append(basis)
+        parts.append(f'a_{parent}={value}')
+        notice = '; '.join(parts)
     return ParentOxideBridgeResult(value, '', notice)
 
 
@@ -1129,6 +1479,7 @@ __all__: Iterable[str] = (
     'PARENT_OXIDE_ENDMEMBER_BRIDGE',
     'PARENT_OXIDE_JANAF_BRIDGES',
     'ParentOxideBridgeResult',
+    'ParentOxideCofactor',
     'ParentOxideJanafBridge',
     'canonical_melt_oxide_activity_name',
     'canonical_oxide_activity_map',

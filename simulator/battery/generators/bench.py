@@ -195,12 +195,12 @@ def _melts_reports_oxide_endmember(
 ) -> tuple[bool, str]:
     """Whether a MELTS liquid can be asked for this activity formula.
 
-    Oxide endmembers are reported directly. Na2O and MgO activities are
-    admitted when ``parent_oxide_endmember_bridge_admits`` says the JANAF
-    route closes; the empty activity map is not that test, because the
-    engine has not run. Every other compound parent, and every activity
-    coefficient, stays the typed refusal from
-    ``melts_endmember_to_parent_oxide_activity``.
+    Oxide endmembers are reported directly. Activities whose parent is in
+    ``PARENT_OXIDE_JANAF_BRIDGES`` are admitted when
+    ``parent_oxide_endmember_bridge_admits`` says so; the empty activity
+    map is not that test, because the engine has not run. Every other
+    compound parent, and every activity coefficient, stays the typed
+    refusal from ``melts_endmember_to_parent_oxide_activity``.
     """
 
     from engines.alphamelts.domain import (

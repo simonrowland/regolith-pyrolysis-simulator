@@ -137,11 +137,16 @@ MELTS_QUARTZ_ADJUSTMENT_KJ_MOL = -1.291
 # and keeps H-H(298.15) on the 298.15 K element zero.  The separate cr and
 # l tables do not share that zero (Mg boils at 1366.104 K, so the 1500 K
 # reference is the gas row of Mg-001, not Mg-003 liquid).
+# Fe-003 is the Fe element ref. Fe-001 is Fe0.947O and is not this zero.
 ELEMENT_REFERENCE_TABLES: Mapping[str, str] = {
     'Mg': 'Mg-001',
     'Al': 'Al-001',
     'Si': 'Si-001',
     'Na': 'Na-001',
+    'Fe': 'Fe-003',
+    'Ca': 'Ca-001',
+    'Cr': 'Cr-001',
+    'K': 'K-001',
     'O2': 'O-029',
 }
 

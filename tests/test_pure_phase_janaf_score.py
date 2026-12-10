@@ -1137,3 +1137,127 @@ def test_converted_phase_residuals_sum_to_the_reaction_residual():
         assert reaction_sum(zip(nus, phase_residuals)) == pytest.approx(
             reaction_residual, abs=1e-9
         )
+
+
+# Berman liquid endmember μ° at 1 bar. Coefficients are the initWithH
+# arguments in ThermoEngine src/LiquidMelts.m (MgCr2O4, Fe2SiO4, CaSiO3,
+# KAlSiO4). The solid H and S integrals are BermanProperties.m
+# getEnthalpyFromT / getEntropyFromT, evaluated at tFusion while trl is
+# still 298.15 (LiquidMeltsGenericEM.m sets trl = 1673.15 only after that
+# call). v0 is 0, and at p = pr = 1 bar the liquid volume terms in
+# getGibbsFreeEnergyFromT are zero. The default
+# isGibbsFreeEnergyReferenceStateUsed is NO, so there is no Robie
+# 298.15·S term. k1/k2/k3 are the stored literals (k1:-19.239E2 is
+# −1923.9). Units are J and J/K.
+_LIQUID_ENDMEMBER_COEFFICIENTS = {
+    'MgCr2O4': dict(
+        H=-1783640.0, S=106.02, k0=201.981, k1=-5.519e2, k2=-57.844e5,
+        k3=57.729e7, l1=0.0, l2=0.0, Tt=0.0, deltaH=0.0,
+        tFusion=2673.15, sFusion=73.22, cpLiq=335.1,
+    ),
+    'Fe2SiO4': dict(
+        H=-1479360.0, S=150.930, k0=248.93, k1=-19.239e2, k2=0.0,
+        k3=-13.910e7, l1=0.0, l2=0.0, Tt=0.0, deltaH=0.0,
+        tFusion=1490.0, sFusion=59.9, cpLiq=240.2,
+    ),
+    'CaSiO3': dict(
+        H=-1627427.0, S=85.279, k0=141.16, k1=-4.172e2, k2=-58.576e5,
+        k3=94.074e7, l1=0.0, l2=0.0, Tt=0.0, deltaH=0.0,
+        tFusion=1817.0, sFusion=31.5, cpLiq=172.4,
+    ),
+    'KAlSiO4': dict(
+        H=-2111813.55, S=133.9653, k0=186.0, k1=0.0, k2=-131.067e5,
+        k3=213.893e7, l1=-7.096454e-2, l2=21.682e-5, Tt=800.15,
+        deltaH=1154.0, tFusion=2023.15, sFusion=24.5, cpLiq=217.0,
+    ),
+}
+
+
+def _hand_berman_liquid_mu0_J(coeffs: dict, temperature_K: float, *, fusion: bool) -> float:
+    """Apparent G of one pure MELTS liquid at 1 bar, from the published integrals."""
+
+    from math import log, sqrt
+
+    tr = 298.15
+    trl = 298.15
+    tf = coeffs['tFusion']
+    enthalpy = (
+        coeffs['H']
+        + coeffs['k0'] * (tf - tr)
+        + 2.0 * coeffs['k1'] * (sqrt(tf) - sqrt(tr))
+        - coeffs['k2'] * (1.0 / tf - 1.0 / tr)
+        - 0.5 * coeffs['k3'] * (1.0 / (tf * tf) - 1.0 / (tr * tr))
+    )
+    entropy = (
+        coeffs['S']
+        + coeffs['k0'] * log(tf / tr)
+        - 2.0 * coeffs['k1'] * (1.0 / sqrt(tf) - 1.0 / sqrt(tr))
+        - 0.5 * coeffs['k2'] * (1.0 / (tf * tf) - 1.0 / (tr * tr))
+        - (1.0 / 3.0) * coeffs['k3'] * (1.0 / (tf * tf * tf) - 1.0 / (tr * tr * tr))
+    )
+    if coeffs['Tt'] > 0.0 and tf > coeffs['Tt']:
+        tt = coeffs['Tt']
+        l1 = coeffs['l1']
+        l2 = coeffs['l2']
+        enthalpy += (
+            coeffs['deltaH']
+            + 0.5 * l1 * l1 * (tt * tt - trl * trl)
+            + (2.0 / 3.0) * l1 * l2 * (tt * tt * tt - trl * trl * trl)
+            + 0.25 * l2 * l2 * (tt ** 4 - trl ** 4)
+        )
+        entropy += (
+            coeffs['deltaH'] / tt
+            + l1 * l1 * (tt - trl)
+            + l1 * l2 * (tt * tt - trl * trl)
+            + (1.0 / 3.0) * l2 * l2 * (tt * tt * tt - trl * trl * trl)
+        )
+    if fusion:
+        enthalpy += coeffs['sFusion'] * tf
+        entropy += coeffs['sFusion']
+    heat_capacity = coeffs['cpLiq']
+    return (
+        enthalpy
+        + heat_capacity * (temperature_K - tf)
+        - temperature_K * (entropy + heat_capacity * log(temperature_K / tf))
+    )
+
+
+@needs_thermoengine
+def test_new_carrier_mu0_matches_the_berman_liquid_integral():
+    """One hand μ° per new carrier, against the engine, not a pasted number."""
+
+    from simulator.engine_local_config import setup_thermoengine_dylib_path
+
+    setup_thermoengine_dylib_path()
+    import numpy as np
+    from thermoengine import model
+
+    database = model.Database(database='Berman', liq_mod='v1.0', calib=True)
+    liquid = database.get_phase('Liq')
+    names = [str(name) for name in liquid.endmember_names]
+    temperature_K = 1673.15
+    # The published endmember integral and LiquidMelts gibbs_energy on a pure
+    # mole vector are not bitwise. The first receipt (MgCr2O4) missed by
+    # 0.425 J. 1 J still rejects a dropped sFusion, which moves G by >1000 J.
+    rows = []
+    for carrier, coeffs in _LIQUID_ENDMEMBER_COEFFICIENTS.items():
+        index = names.index(carrier)
+        pure = [0.0 for _name in names]
+        pure[index] = 1.0
+        engine = float(np.asarray(
+            liquid.gibbs_energy(temperature_K, 1.0, mol=[pure])
+        ).reshape(-1)[0])
+        hand = _hand_berman_liquid_mu0_J(coeffs, temperature_K, fusion=True)
+        without_fusion = _hand_berman_liquid_mu0_J(
+            coeffs, temperature_K, fusion=False,
+        )
+        rows.append((carrier, hand, engine, hand - engine, abs(without_fusion - engine)))
+    report = "\n".join(
+        f"{carrier}: hand={hand:.6f} engine={engine:.6f} "
+        f"delta_J={delta:.6f} without_fusion_abs_J={gap:.1f}"
+        for carrier, hand, engine, delta, gap in rows
+    )
+    assert all(abs(delta) <= 1.0 for _carrier, _hand, _engine, delta, _gap in rows), (
+        "hand Berman liquid integral vs pure-liquid gibbs_energy\n" + report
+    )
+    assert all(gap > 1000.0 for _carrier, _hand, _engine, _delta, gap in rows), report

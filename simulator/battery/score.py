@@ -850,6 +850,20 @@ def _canonicalize_feo_activity_prediction(
     ):
         return prediction, None
 
+    # The Fe2SiO4 bridge already returns a(FeO) on JANAF Fe-019. That
+    # notice is the standard. Any other thermoengine or alphamelts FeO
+    # activity still has no declared offset and refuses below.
+    from engines.alphamelts.domain import PARENT_OXIDE_ENDMEMBER_BRIDGE
+
+    for notice in prediction.notices:
+        reason = notice.reason
+        if (
+            reason.startswith(f"{PARENT_OXIDE_ENDMEMBER_BRIDGE};")
+            and "Fe-019" in reason
+            and "Fe2SiO4" in reason
+        ):
+            return prediction, None
+
     standard, refusal = _resolve_feo_activity_standard(
         prediction.engine,
         prediction.coefficient_sources,
@@ -18521,10 +18535,10 @@ def _predict_with_engine(
         Engine.THERMOENGINE,
     ):
         # Identity endmembers stay in melts_endmember_to_parent_oxide_activity.
-        # Na2O and MgO go through the endmember bridge, which needs the
-        # engine pure-endmember μ°. FeO, CaO, K2O, and Cr2O3 have no closed
-        # route and remain that function's typed refusal. A missing μ°
-        # refuses; it is not replaced with JANAF ΔfG.
+        # Parents in PARENT_OXIDE_JANAF_BRIDGES go through the one bridge,
+        # which needs the engine pure-endmember μ°. A missing μ° refuses;
+        # it is not replaced with JANAF ΔfG. The measured labels are passed
+        # through so the owner can flag a non-Fe2+ FeO basis.
         from engines.alphamelts.domain import (
             _canonical_oxide_activity_map_with_notices,
             melts_endmember_to_parent_oxide_activity,
@@ -18536,12 +18550,25 @@ def _predict_with_engine(
                 _canonical_oxide_activity_map_with_notices(reported)
             )
         engine_mu0 = getattr(cell, "endmember_standard_gibbs_J_mol", None)
+        measured_endmember = None
+        measured_basis = None
+        reference_state = identity.reference_state
+        if (
+            reference_state is not None
+            and reference_state.is_value
+            and isinstance(reference_state.value, StandardState)
+        ):
+            measured_endmember = reference_state.value.endmember.formula
+            measured_basis = reference_state.value.component_basis
         bridge = parent_oxide_janaf_endmember_bridge(
             compared,
             quantity=quantity.value,
             temperature_K=T,
             endmember_activities=reported,
             engine_standard_gibbs_J_mol=engine_mu0,
+            measured_species=formula,
+            measured_endmember=measured_endmember,
+            measured_basis=measured_basis,
         )
         if bridge is None:
             value, converter_reason = melts_endmember_to_parent_oxide_activity(
@@ -18562,10 +18589,19 @@ def _predict_with_engine(
                             origin=observation.observation_id,
                             authority=Authority.BRIDGE,
                             band=(
-                                "engine pure-liquid-endmember apparent Gibbs "
-                                "(Berman/MELTS, elements at 298.15 K); "
-                                "JANAF parent liquid ΔfG plus element "
-                                "reference g_ref"
+                                (
+                                    "engine pure-liquid-endmember apparent Gibbs "
+                                    "(Berman/MELTS, elements at 298.15 K); "
+                                    "crystal apparent G plus cited fusion, "
+                                    "not a JANAF liquid table"
+                                )
+                                if "crystal_plus_cited_fusion" in bridge.notice
+                                else (
+                                    "engine pure-liquid-endmember apparent Gibbs "
+                                    "(Berman/MELTS, elements at 298.15 K); "
+                                    "JANAF parent liquid ΔfG plus element "
+                                    "reference g_ref"
+                                )
                             ),
                         ),
                     ),
