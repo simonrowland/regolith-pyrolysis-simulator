@@ -155,6 +155,12 @@ class WaypointResult:
 
 
 @dataclass(frozen=True)
+class MeltActivityReferenceResolution:
+    state: StandardState | None
+    absence: WaypointAbsence | None = None
+
+
+@dataclass(frozen=True)
 class SpeciesWaypoints(Mapping[str, WaypointResult]):
     by_species: Mapping[str, WaypointResult]
     absence: WaypointAbsence | None = None
@@ -1728,22 +1734,27 @@ def normalized_composition(
     return result
 
 
-def reference_state_is_known(observation: Observation | None) -> bool:
-    """A value reference state. Unknown is not a convention the engines can match."""
-    if observation is None:
-        return False
-    state = observation.identity.reference_state
-    return state is not None and state.is_value
-
-
-def reference_state_value(observation: Observation | None) -> StandardState | None:
-    """The printed standard state, when it is a value. Matching is separate."""
-    if not reference_state_is_known(observation):
-        return None
-    assert observation is not None
-    assert observation.identity.reference_state is not None
-    value = observation.identity.reference_state.value
-    return value if isinstance(value, StandardState) else None
+def resolve_melt_activity_reference_state(
+    observation: Observation | None,
+) -> MeltActivityReferenceResolution:
+    """Return the printed, typed reference state without changing readiness."""
+    identity_state = (
+        observation.identity.reference_state if observation is not None else None
+    )
+    if (
+        identity_state is not None
+        and identity_state.is_value
+        and isinstance(identity_state.value, StandardState)
+    ):
+        return MeltActivityReferenceResolution(identity_state.value)
+    return MeltActivityReferenceResolution(
+        None,
+        absence=WaypointAbsence(
+            "reference_state",
+            GapReason.MISSING_EVIDENCE,
+            ("identity.reference_state",),
+        ),
+    )
 
 
 def is_melt_activity_observation(observation: Observation | None) -> bool:

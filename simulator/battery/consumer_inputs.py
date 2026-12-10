@@ -4,14 +4,14 @@ from dataclasses import dataclass, fields, is_dataclass
 from collections.abc import Mapping
 from decimal import Decimal
 
-from simulator.battery.records import Located, StandardState, Value
+from simulator.battery.records import Located, Value
 from simulator.battery.enums import ValueKind
 from simulator.battery.waypoints import (
     Waypoint, WaypointResult, WaypointAuthority, SpeciesWaypoints,
     ConsumerReadiness, _AUTHORITY_RANK, _result, charge_moles_by_species, thermal_path,
     pressure_boundary, oxygen_condition, effective_escape_area, normalized_composition,
     identity_composition_waypoint, is_melt_activity_observation, is_pure_substance_engine_reference,
-    reference_state_is_known, reference_state_value,
+    MeltActivityReferenceResolution, resolve_melt_activity_reference_state,
 )
 
 
@@ -42,15 +42,13 @@ class ConsumerInputs:
     run_charges: SpeciesWaypoints
     evidence: Mapping[str, object]
     constraints: tuple[ConsumerReadiness, ...]
+    # Owner decision: preserve a typed source reference or provide typed absence.
+    reference_state: MeltActivityReferenceResolution
     # Activity / activity-coefficient rows only. Other observables are not this consumer.
     melt_activity: bool = False
     # Per-row mole map from identity.composition. Absent when the identity has none.
     identity_composition: Waypoint | None = None
     pure_substance_reference: bool = False
-    # Unknown reference state is not a melt activity the engines can run.
-    reference_state_known: bool = False
-    # Printed standard state when it is a value. Engines still have to match it.
-    reference_state: StandardState | None = None
     # activity or activity_coefficient. Absent on every other quantity.
     activity_quantity: str | None = None
     # Measured species formula. A multivalent solute can sit outside the bulk map.
@@ -191,8 +189,7 @@ def collect_consumer_inputs(experiment, bench, observation=None) -> ConsumerInpu
         melt_activity=is_melt_activity_observation(observation),
         identity_composition=identity_composition_waypoint(observation),
         pure_substance_reference=observation is not None and is_pure_substance_engine_reference(observation),
-        reference_state_known=reference_state_is_known(observation),
-        reference_state=reference_state_value(observation),
+        reference_state=resolve_melt_activity_reference_state(observation),
         activity_quantity=_activity_quantity(observation),
         measured_species=(
             observation.identity.species.formula

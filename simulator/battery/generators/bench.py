@@ -23,7 +23,8 @@ from simulator.battery.records import (
 from simulator.battery.migrate import to_plain
 from simulator.battery.waypoints import (
     ConsumerReadiness, ReadinessStatus, ReadinessGap, GapReason,
-    ENGINE_POINT_CONSUMERS, MELT_ACTIVITY_ENGINES, Waypoint, WaypointFlag,
+    ENGINE_POINT_CONSUMERS, MELT_ACTIVITY_ENGINES, Waypoint,
+    WaypointFlag,
     WaypointResult, _prediction_pressure_waypoint, pure_substance_engine_point_gap,
     is_invalid_row_composition_gap,
 )
@@ -651,14 +652,16 @@ def melt_activity_requests(
         return tuple(_not_applicable(provenance, engine, (gap,)) for engine in MELT_ACTIVITY_ENGINES)
     if not inputs.melt_activity:
         return tuple(_not_applicable(provenance, engine) for engine in MELT_ACTIVITY_ENGINES)
-    if not inputs.reference_state_known or not isinstance(inputs.reference_state, StandardState):
-        # A vapour-referenced or untyped standard state is not a(oxide).
-        # Excluded, not run with a guessed convention.
+    reference = inputs.reference_state
+    if not isinstance(reference.state, StandardState):
+        absence = reference.absence
         gap = ReadinessGap(
-            "reference_state", GapReason.MISSING_EVIDENCE, ("identity.reference_state",),
+            "reference_state",
+            absence.reason if absence is not None else GapReason.MISSING_EVIDENCE,
+            absence.missing if absence is not None else ("identity.reference_state",),
         )
         return tuple(_not_applicable(provenance, engine, (gap,)) for engine in MELT_ACTIVITY_ENGINES)
-    state = inputs.reference_state
+    state = reference.state
     composition = _melt_composition(inputs)
     gaps: list[ReadinessGap] = []
     if composition.selected is not None and len(composition.selected.value) == 1:
