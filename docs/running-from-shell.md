@@ -230,21 +230,25 @@ directly too, which is why `--campaign C2A` works.
 ## 5. Backend selection (fidelity)
 
 - **`--backend internal-analytical`** (legacy alias `stub`; default): a fast, deterministic
-  empirical screening engine. Vapor pressures are computed from NIST-JANAF Ellingham
-  oxide-stability thermodynamics and Antoine reference equations, including the
-  `SiO₂ ⇌ SiO + ½O₂` pathway. Antoine coefficients, and pseudo-`P_sat` rows where those
-  are the live rail, are fitted reference terms; the Ellingham oxide equilibrium is
-  tabulated thermochemistry. Non-iron oxide activities use a simplified constant-table
-  γ model through the midrange, with pure-endmember continuity; FeO uses Kress/CALPHAD
-  activity. It does **not** solve full multicomponent silicate melt phase equilibrium:
-  no liquidus or melt/solid phase fractions (`liquid_fraction` is left unsolved). The
-  extraction sequence and product ledger are the mass balance of that vapor calculation.
-  They are screening results and cannot certify a yield or phase claim. (Both names
+  empirical screening engine. Vapor pressures are computed from phase-specific Ellingham
+  oxide-stability relations and Antoine reference equations, including the
+  `SiO₂ ⇌ SiO + ½O₂` pathway. Antoine coefficients, including pseudo-`P_sat` rows where
+  those are the live rail, are fitted reference terms; the Ellingham equilibrium uses
+  thermochemical relations fitted to tabulated source data, principally NIST-JANAF.
+  Non-iron oxide activities use a simplified constant-table γ model through the
+  midrange, with pure-endmember continuity; FeO uses Kress/CALPHAD activity. It does
+  **not** solve full multicomponent silicate melt phase equilibrium:
+  no liquidus or melt/solid phase fractions (`liquid_fraction` is left unsolved). Vapor
+  pressures drive quantitative extraction predictions through the simulator's
+  mass-balanced process model. The product ledger also reflects additive reagents and
+  other modeled steps, including metallothermy, native-Fe saturation, and electrolysis.
+  Neither the extraction predictions nor the product ledger can certify a yield or phase
+  claim. (Both names
   resolve to the same backend; runs serialize the canonical `internal-analytical` token
   in `run_metadata.backend`.)
-- **`--backend alphamelts`**: adds the real MELTS-family **melt solution model** on top of
-  that vapor physics (liquidus, phase fractions, non-ideal activities; the diagnostic
-  authority). Accurate but slow (~6+ min per equilibrium, and the liquidus search is a
+- **`--backend alphamelts`**: adds the full silicate **melt solution model**, resolving
+  liquidus and melt/solid phase fractions with composition-dependent non-ideal activities.
+  Accurate but slow (~6+ min per equilibrium, and the liquidus search is a
   multi-point bracket/bisect), so a full campaign can take hours; opt-in.
 - **`--backend thermoengine`**: the ENKI ThermoEngine MELTS backend as a first-class
   selection (`ThermoEngineBackend`, `real_backend_family = THERMOENGINE`) rather than a
@@ -286,11 +290,15 @@ directly too, which is why `--campaign C2A` works.
 - **Run from the repo root** so `data/` and `engines/` resolve; `--output` is relative to
   the current directory.
 - **The default backend is `internal-analytical`** (legacy alias `stub`), a fast empirical
-  screening engine. It computes vapor pressures from NIST-JANAF Ellingham thermodynamics
-  and Antoine reference equations, with simplified table-based melt activities, but does
-  **not** solve full multicomponent silicate melt equilibrium. The extraction sequence
-  and product ledger are that calculation's mass balance; they cannot certify a yield or
-  phase claim. Pass
+  screening engine. It computes vapor pressures from phase-specific Ellingham
+  thermochemical relations and Antoine reference equations, with Ellingham fits grounded
+  principally in NIST-JANAF data. Simplified non-iron melt activities use constant-table γ
+  through the midrange with pure-endmember continuity; FeO uses Kress/CALPHAD activity.
+  It does **not** solve full multicomponent silicate melt equilibrium. Vapor pressures
+  drive quantitative extraction predictions through the simulator's mass-balanced process
+  model. The product ledger also reflects additive reagents and other modeled steps,
+  including metallothermy, native-Fe saturation, and electrolysis. Neither the extraction
+  predictions nor the ledger can certify a yield or phase claim. Pass
   `--backend alphamelts` for the full melt-phase equilibrium (slow). Each run records
   `run_metadata.backend` (plus `backend_status`, `backend_real_active`,
   `backend_authoritative`, `evidence_class`, and `engines_used`) alongside a
