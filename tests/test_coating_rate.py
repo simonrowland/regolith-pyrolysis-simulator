@@ -688,7 +688,10 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # 1.1368683772161604e-14. These are ledger-closure rounding leaves;
         # balance-neutral SHA256 stays 382facd8..., so all other coating
         # output is fixed.
-        "0fa6a2840709108a600ed15931ddc851fb075d40898c8ab7ad31ace7001aa8cb"
+        # t-2083: melt-oxide activity bands declared at printed resolution;
+        # the C0 fixture gains gamma-domain authority payloads and band labels
+        # only (0 physical numeric leaves changed; flux/ledger digests equal).
+        "f5c25556817d6646d1c3b62271e10a8b41ff5a7a8320a56adb46e3a13d94f3ba"
     )
 
 
