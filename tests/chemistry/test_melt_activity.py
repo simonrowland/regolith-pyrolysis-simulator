@@ -89,6 +89,26 @@ def test_gamma_domain_authority_in_domain_anchor_still_labels_na() -> None:
     assert melt_oxide_gamma_domain_authority("CaO", 1873.0) is None
 
 
+@pytest.mark.parametrize("temperature_K", [1672.999, 1673.001, 2473.0])
+def test_na_outside_single_point_band_still_predicts_and_flags(temperature_K):
+    activity = melt_oxide_activity(
+        "Na2O",
+        {},
+        cation_mol_fraction={"Na2O": 0.01},
+        temperature_K=temperature_K,
+    )
+    assert activity is not None
+    assert activity.gamma == pytest.approx(1.0e-3)
+    assert activity.activity == pytest.approx(1.0e-5)
+    assert activity.valid_range_K == (1673.0, 1673.0)
+    assert activity.authority_status == (
+        "out_of_gamma_domain_status_bearing_non_authoritative"
+    )
+    assert activity.warning is not None
+    assert "constant_gamma_extrapolated_out_of_domain" in activity.warning
+    assert "valid_range_K=[1673, 1673]" in activity.warning
+
+
 @pytest.mark.parametrize("x_value", [-0.1, float("nan"), float("inf"), 1.5])
 def test_melt_oxide_activity_refuses_degenerate_supplied_mole_fraction(x_value):
     with pytest.raises(ValueError, match="must be finite and within \\[0, 1\\]"):
@@ -146,6 +166,74 @@ def test_single_cation_finite_inventory_still_normalizes() -> None:
     fractions = single_cation_mole_fractions({"SiO2": 1.0, "Al2O3": 1.0})
     assert fractions["SiO2"] == pytest.approx(1.0 / 3.0)
     assert fractions["Al2O3"] == pytest.approx(2.0 / 3.0)
+
+
+def test_openimcc_request_uses_formula_owner_and_keeps_admitted_oxides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dataclasses import replace
+    from decimal import Decimal
+    from pathlib import Path
+
+    from simulator.battery.enums import Engine
+    from simulator.battery.generators import bench
+    from simulator.battery.records import State
+    from simulator.battery.score import (
+        _eliezer_howald_liquid_silica_reference_default,
+    )
+    from tests.battery.factories import migrate_one_extract
+
+    root = Path(__file__).resolve().parents[2]
+    extract = (
+        root
+        / "data/literature/extracts/eliezer-howald-1978-potassium-silicate-vapor-pressure.yaml"
+    )
+    migrator = migrate_one_extract(root, extract, index=None, aliases={})
+    migrator.finalize()
+    observation = next(
+        row
+        for row in migrator.result.observations.values()
+        if row.observation_id.endswith("phase_diagram_x0102_sio2_activity")
+    )
+    experiment = migrator.result.experiments[observation.experiment_id]
+    point_composition = observation.point_conditions["composition"]
+    printed = point_composition.state.value
+    moles = {name: float(amount) for name, amount in printed.as_map().items()}
+    # The request builder selects point_conditions.composition. Move 0.001
+    # mol from SiO2 to V2O5 on that route so this exercises the same input it
+    # would receive in production.
+    moles["SiO2"] -= 0.001
+    moles["V2O5"] = 0.001
+    composition = replace(
+        printed,
+        components=tuple(
+            (name, Decimal(str(amount))) for name, amount in moles.items()
+        ),
+    )
+    observation = replace(
+        observation,
+        point_conditions={
+            **observation.point_conditions,
+            "composition": replace(
+                point_composition, state=State.of(composition)
+            ),
+        },
+    )
+    observation, notice = _eliezer_howald_liquid_silica_reference_default(
+        observation
+    )
+    assert notice is not None
+
+    monkeypatch.setattr(bench, "multivalent_components", lambda *_a, **_kw: ())
+    request = bench.activity_request_for_engine(
+        experiment, observation, Engine.OPENIMCC.value
+    )
+    assert request is not None and request.payload is not None
+    # KO0.5 is two formula units per K2O, so 0.102 / 2 = 0.051 K2O;
+    # the point silica is 0.898 before moving 0.001 mol into V2O5.
+    assert request.payload["composition_mol"] == pytest.approx(
+        {"K2O": 0.051, "SiO2": 0.897, "V2O5": 0.001}
+    )
 
 
 def test_signed_dust_floor_is_unchanged() -> None:

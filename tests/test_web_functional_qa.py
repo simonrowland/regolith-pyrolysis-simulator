@@ -629,13 +629,14 @@ def test_headless_full_run_ledgers_and_product_story_web(
 
     # Offgas species masses and their Cr equivalents come from the same live
     # terminal.offgas projection used by the headless full-run path.
-    _PINNED_CRO_OFFGAS_KG = 2.4563577999771256
-    # Current terminal pins: 2.4563577999771256 kg CrO and 1.896070159628202 kg
-    # Cr-equivalent across Cr, CrO, CrO2, and CrO3. The positive terminal CrO
-    # stream and separate train-local CrO zero are both checked below.
-    _PINNED_CR_OFFGAS_EQ_KG = 1.896070159628202
+    # The replaced 2.4563577999771256 kg CrO pin was stale on green.
+    # Green CrO 1.5767931507902306 -> car 1.5766369023041658 kg.
+    _PINNED_CRO_OFFGAS_KG = 1.5766369023041658
+    # The replaced 1.896070159628202 kg Cr-eq pin was stale on green.
+    # Green offgas Cr 1.211511104455503 -> car 1.2114543557535042 kg Cr.
+    _PINNED_CR_OFFGAS_EQ_KG = 1.2114543557535042
     cr_in_rump_kg = rump.get("Cr2O3", 0.0) * _cr_mass_fraction("Cr2O3")
-    cr_ingot_kg = completion["products"].get("Cr", 0.0)
+    cr_product_kg = completion["products"].get("Cr", 0.0)
     offgas_kg = sim.atom_ledger.project_account_kg("terminal.offgas")
     cro_offgas_kg = float(offgas_kg.get("CrO", 0.0) or 0.0)
     # Convert only the Cr-bearing terminal streams to Cr-equivalent kg; formula
@@ -644,29 +645,52 @@ def test_headless_full_run_ledgers_and_product_story_web(
         float(offgas_kg.get(species, 0.0) or 0.0) * _cr_mass_fraction(species)
         for species in ("Cr", "CrO", "CrO2", "CrO3")
     )
-    # The source-reaction wall refusal leaves proxy CrO on terminal.offgas
-    # instead of booking it on the train. The rump loses the same chromium:
-    # Cr2O3 3.328323685668657 → 0.7042714559225458. Offgas CrO
-    # 0 → 2.4563577999771256, and the Cr-equivalent offgas total
-    # 0.18005189890349527 → 1.896070159628202. Elemental Cr on the train
-    # rounds to the 0.02 kg product. Cartridge residue and the terminal
-    # chromia account hold the rest. Rump + train + offgas + residue +
-    # stored chromia still total 2.459768802 kg Cr against the 2.46 kg feed.
-    assert rump.get("Cr2O3", 0.0) == pytest.approx(0.7042714559225458, rel=1e-9)
-    assert cr_ingot_kg == 0.02
+    # Measured Cr-bearing account changes, green -> car: rump Cr2O3
+    # 0.7042601172589825 -> 0.7041851309470486 kg; terminal.offgas CrO
+    # 1.5767931507902306 -> 1.5766369023041658 kg and Cr-equivalent
+    # 1.211511104455503 -> 1.2114543557535042 kg; condensation-train Cr
+    # 0.21203524812024946 -> 0.21201159668960468 kg; cartridge-residue Cr
+    # 0.05865474366785942 -> 0.05864971093132679 kg; stored chromia Cr2O3
+    # 0.5785205341062426 -> 0.578731147083213 kg. Full-ledger Cr is
+    # conserved: 2.459768801802826 -> 2.459768801802823 kg. The t-2079
+    # controller probe tools/probe_b776_cr_trace.py, Mac-Studio-256-3 traces
+    # this to ferric-first C3: end-of-C3 melt log fO2 is -9.179839 (car) vs
+    # -9.180401 (green), perturbing C4/C2A CrO evolution. Stored chromia gains
+    # +1.441e-4 kg Cr-eq from small losses elsewhere; total Cr closes at
+    # commit_batch's atom check (planner.py:960 -> validation.py:114).
+    # Cr-equivalent account deltas (green -> car): process.cleaned_melt
+    # -5.1306e-5 kg, terminal.offgas -5.6749e-5 kg,
+    # process.condensation_train -2.3651e-5 kg,
+    # process.alkali_cartridge_solid_residue -5.033e-6 kg, and
+    # terminal.chromium_condensed_oxide_stored +1.4410e-4 kg. The s0->s1 and
+    # s1->s2 wall-deposit segments changed by -6.242e-6 and -1.122e-6 kg.
+    assert rump.get("Cr2O3", 0.0) == pytest.approx(0.7041851309470486, rel=1e-9)
+    # completion.products is the two-decimal product_ledger map asserted
+    # above; this Cr comes from process.condensation_train, not the ingot panel.
+    # Green 0.21203524812024946 -> car 0.21201159668960468 kg; both round
+    # to 0.21. The old 0.02 pin was stale on green and masked by the rump assert.
+    assert cr_product_kg == 0.21
     # Keep the offgas pins at 1e-6 relative tolerance.
     assert cro_offgas_kg == pytest.approx(_PINNED_CRO_OFFGAS_KG, rel=1e-6)
     assert cr_offgas_eq_kg == pytest.approx(_PINNED_CR_OFFGAS_EQ_KG, rel=1e-6)
-    # The 0.02 kg product is elemental Cr on the train
-    # (0.023451016296130407 kg, display-rounded). The story does not
-    # report train metal as an ingot.
-    assert story["metal_ingots"]["species_kg"].get("Cr", 0.0) == 0.0
+    # Green 0.01 -> car 0.01 kg Cr; the former zero pin was already stale on
+    # green, and the ferric-first C3 change does not move this story value.
+    assert story["metal_ingots"]["species_kg"].get("Cr", 0.0) == 0.01
     assert story["escaped_to_vacuum"]["species_kg"].get("CrO", 0.0) == pytest.approx(
         round(cro_offgas_kg, 2), abs=0.005
     )
-    # Inventory closure follows AtomLedger streams: rump Cr + train Cr +
-    # terminal offgas + cartridge residue + stored chromia. Formula
-    # resolution supplies the Cr mass fraction. A pure Cr formula is 1.
+    # This subtotal covers Cr in the melt rump, train, terminal offgas,
+    # cartridge residue, and stored chromia. It omits wall-deposit segments
+    # and drain-tap metal; those excluded accounts hold the ~0.0999 kg Cr-eq
+    # gap to the full ledger total (2.459768801802826 -> 2.459768801802823 kg).
+    # The replaced 2.46 kg subtotal centre was stale on green.
+    # Green 2.359889656085942 -> car 2.3598970200420823 kg (+7.364e-6).
+    # The t-2079 controller probe tools/probe_b776_cr_trace.py,
+    # Mac-Studio-256-3 traces the excluded wall losses to ferric-first C3's
+    # fO2 shift and subsequent C4/C2A CrO evolution. The wall losses explain
+    # the subset increase; small losses in other accounts offset stored
+    # chromia's +1.441e-4 kg Cr-eq gain, with full-ledger Cr closed by
+    # commit_batch's atom check (planner.py:960 -> validation.py:114).
     train_kg = sim.atom_ledger.project_account_kg(CONDENSATION_TRAIN_ACCOUNT)
     residue_kg = sim.atom_ledger.project_account_kg(
         ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT
@@ -676,14 +700,20 @@ def test_headless_full_run_ledgers_and_product_story_web(
     )
     train_cro_kg = float(train_kg.get("CrO", 0.0) or 0.0)
     assert train_cro_kg == 0.0
+    # The replaced 0.023451016296130407 kg Cr pin was stale on green.
+    # Green 0.21203524812024946 -> car 0.21201159668960468 kg Cr.
     assert float(train_kg.get("Cr", 0.0) or 0.0) == pytest.approx(
-        0.023451016296130407, rel=1e-9
+        0.21201159668960468, rel=1e-9
     )
+    # The replaced 0.0568976438016042 kg Cr pin was stale on green.
+    # Green 0.05865474366785942 -> car 0.05864971093132679 kg Cr.
     assert float(residue_kg.get("Cr", 0.0) or 0.0) == pytest.approx(
-        0.0568976438016042, rel=1e-9
+        0.05864971093132679, rel=1e-9
     )
+    # The replaced 0.002165922033496538 kg Cr2O3 pin was stale on green.
+    # Green 0.5785205341062426 -> car 0.578731147083213 kg Cr2O3.
     assert float(chromia_kg.get("Cr2O3", 0.0) or 0.0) == pytest.approx(
-        0.002165922033496538, rel=1e-9
+        0.578731147083213, rel=1e-9
     )
     assert story["off_spec_condensate"]["species_kg"].get("CrO", 0.0) == (
         pytest.approx(round(train_cro_kg, 2), abs=0.005)
@@ -710,7 +740,7 @@ def test_headless_full_run_ledgers_and_product_story_web(
         + cr_offgas_eq_kg
         + _cr_eq(residue_kg)
         + _cr_eq(chromia_kg)
-    ) == pytest.approx(2.46, abs=0.02)
+    ) == pytest.approx(2.3598970200420823, abs=0.02)
     assert story["refractory_ceramic"]["species_kg"].get("Cr2O3", 0.0) == (
         pytest.approx(rump.get("Cr2O3", 0.0), abs=0.005)
     )

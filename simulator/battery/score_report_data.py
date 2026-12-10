@@ -7,7 +7,19 @@ from collections import defaultdict
 from decimal import Decimal
 from typing import Callable, Iterable, Mapping, NamedTuple
 
-from simulator.battery.enums import Quantity, ResidualStatus, ValueKind
+from simulator.battery.compilation_tier import (
+    is_nasa9_fit_row,
+    nasa9_fit_engine,
+    nasa9_fit_refusal_code,
+    nasa9_fit_refusal_detail,
+    nasa9_fit_outcome,
+)
+from simulator.battery.enums import (
+    Quantity,
+    ResidualStatus,
+    ValueKind,
+    residual_status_token,
+)
 from simulator.battery.identity import Identity, quantity_token
 from simulator.battery.records import Observation, Residual, Uncertainty
 
@@ -261,34 +273,30 @@ def eligibility_failure_census(
 def nasa9_fit_comparison_report_data(
     comparisons: Iterable[Mapping[str, object]],
 ) -> Nasa9FitComparisonData:
-    """Aggregate NASA-9 fit-comparison totals and typed refusal details."""
+    """Aggregate NASA-9 fit-comparison totals by typed refusal code."""
 
     counts: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0, 0])
     refusals: dict[tuple[str, str, str, str], int] = defaultdict(int)
     for row in comparisons:
-        channel = row.get("comparison_channel")
-        if not isinstance(channel, str) or not channel.startswith("nasa9_fit:"):
+        if not is_nasa9_fit_row(row):
             continue
-        engine = channel.partition(":")[2]
+        engine = nasa9_fit_engine(row.get("comparison_channel"))
         quantity = str(row.get("quantity") or "unknown")
-        status = row.get("status")
-        numeric = row.get("value") is not None and status not in {
-            ResidualStatus.REFUSED.value,
-            ResidualStatus.EXCLUDED.value,
-        }
+        outcome, refusal_reason = nasa9_fit_outcome(row)
+        status = residual_status_token(outcome)
+        numeric = status is not None and status is not ResidualStatus.REFUSED
         group = counts[(engine, quantity)]
         group[0] += 1
-        if status == ResidualStatus.EXCLUDED.value:
+        if status is ResidualStatus.EXCLUDED:
             group[2] += 1
             continue
         if numeric:
             group[1] += 1
             continue
         group[3] += 1
-        reason = str(row.get("refusal_reason") or "untyped")
-        detail = row.get("refusal_detail")
+        reason = nasa9_fit_refusal_code(refusal_reason)
         detail_text = json.dumps(
-            dict(detail) if isinstance(detail, Mapping) else {},
+            nasa9_fit_refusal_detail(row.get("refusal_detail")),
             ensure_ascii=False,
             sort_keys=True,
             separators=(",", ":"),
