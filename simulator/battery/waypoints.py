@@ -514,10 +514,15 @@ def _is_vacuum_study(
         route.route == "vacuum_total_pressure_upper_bound" for route in oxygen.routes
     ):
         return True
-    if experiment is not None and experiment.method.is_value:
+    # A missing method is not a printed vacuum token. Pressure and the
+    # notes below still decide. Richter's bound is <1e-6 Torr =
+    # 0.000133 Pa, which is under the 1 Pa vacuum ceiling, so that row
+    # stays a vacuum study when the method field itself is absent.
+    method = experiment.method if experiment is not None else None
+    if getattr(method, "is_value", False):
         if (
-            experiment.method.value in _OPEN_SYSTEM_METHOD_TOKENS
-            and experiment.method.value is not MethodToken.SOLAR_FURNACE_PYROLYSIS
+            method.value in _OPEN_SYSTEM_METHOD_TOKENS
+            and method.value is not MethodToken.SOLAR_FURNACE_PYROLYSIS
         ):
             return True
 
@@ -554,9 +559,10 @@ def _is_vacuum_study(
                 collect_text(value)
 
     if experiment is not None:
-        collect_text(experiment.method)
-        if experiment.method.is_unknown:
-            method_reason = experiment.method.reason or ""
+        if method is not None:
+            collect_text(method)
+        if getattr(method, "is_unknown", False):
+            method_reason = method.reason or ""
             marker = " is not a closed method token"
             if method_reason.startswith("regime ") and marker in method_reason:
                 encoded_regime = method_reason[

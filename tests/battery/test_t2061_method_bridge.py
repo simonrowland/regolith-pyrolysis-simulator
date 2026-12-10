@@ -110,8 +110,98 @@ def test_other_unknown_method_uses_flagged_langmuir_default() -> None:
 
     assert decision.method == MethodToken.LANGMUIR_FREE_EVAPORATION.value
     assert decision.regime == "legacy_free_molecular"
+    assert decision.carrier_pressure_Pa is None
+    assert decision.species_backpressure_Pa == 0.0
+    assert decision.total_pressure_Pa == 101325.0
+    assert decision.buffered_fO2_log == pytest.approx(
+        math.log10(0.21 * 101325.0 / 100000.0)
+    )
     assert "mass_loss_method_assumption:" in decision.assumption
     assert "default=langmuir_free_evaporation" in decision.assumption
+    assert any(
+        flag.startswith("mass_loss_ambient_air_redox_default:")
+        for flag in decision.flags
+    )
+    assert any("default=101325 Pa" in flag for flag in (
+        decision.pressure_assumption or "",
+        *decision.flags,
+    ))
+    carrier_flags = (
+        "mass_loss_far_field_species_backpressure_zero_open_purge:",
+        "mass_loss_carrier_unprinted_default_air:",
+        "mass_loss_carrier_air_as_n2_transport:",
+    )
+    assert not any(
+        flag.startswith(carrier_flags) for flag in decision.flags
+    )
+
+
+def test_explicit_langmuir_keeps_congruent_vacuum_preset() -> None:
+    decision = _mass_loss_method_for_prediction(
+        _experiment(MethodToken.LANGMUIR_FREE_EVAPORATION)
+    )
+
+    assert decision.method == MethodToken.LANGMUIR_FREE_EVAPORATION.value
+    assert decision.regime == "legacy_free_molecular"
+    assert decision.assumption is None
+    assert decision.buffered_fO2_log is None
+    assert decision.species_backpressure_Pa is None
+    assert decision.total_pressure_Pa is None
+    assert decision.carrier_pressure_Pa is None
+
+
+def test_defaulted_langmuir_fo2_drop_is_mutation_killed(monkeypatch) -> None:
+    import simulator.battery.residue as residue
+    from dataclasses import replace
+
+    def assert_owner_fo2() -> None:
+        decision = residue._mass_loss_method_for_prediction(
+            _experiment(MethodToken.DTA_DSC)
+        )
+        assert decision.buffered_fO2_log == pytest.approx(
+            math.log10(0.21 * 101325.0 / 100000.0)
+        )
+        assert decision.total_pressure_Pa == 101325.0
+        assert decision.species_backpressure_Pa == 0.0
+
+    assert_owner_fo2()
+    real = residue._mass_loss_method_for_prediction
+
+    def drop_fo2(*args, **kwargs):
+        decision = real(*args, **kwargs)
+        return replace(decision, buffered_fO2_log=None, flags=())
+
+    monkeypatch.setattr(residue, "_mass_loss_method_for_prediction", drop_fo2)
+    with pytest.raises(AssertionError):
+        assert_owner_fo2()
+
+
+def test_ambient_total_is_not_the_species_far_field(monkeypatch) -> None:
+    import simulator.battery.residue as residue
+
+    def assert_ambient_sink() -> None:
+        assert residue._species_far_field_background_Pa(
+            None, 101325.0, zero_background=False
+        ) == 0.0
+
+    assert_ambient_sink()
+    assert residue._species_far_field_background_Pa(
+        None, 0.0001, zero_background=False
+    ) == pytest.approx(0.0001)
+    assert residue._species_far_field_background_Pa(
+        0.0, 101325.0, zero_background=False
+    ) == 0.0
+    assert residue._species_far_field_background_Pa(
+        None, 101325.0, zero_background=True
+    ) == 0.0
+
+    def always_total(_species, total, *, zero_background):
+        del zero_background
+        return float(total or 0.0)
+
+    monkeypatch.setattr(residue, "_species_far_field_background_Pa", always_total)
+    with pytest.raises(AssertionError):
+        assert_ambient_sink()
 
 
 def test_missing_method_with_hydrogen_uses_flagged_open_sink_default() -> None:

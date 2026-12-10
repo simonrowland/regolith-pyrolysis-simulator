@@ -621,6 +621,7 @@ def _score_store_with_decisions(
                                 point,
                                 engine,
                                 residue_prediction_cache,
+                                congruent_vacuum_preset=True,
                             )
                         if (
                             _shard_failure_reason is None
@@ -636,6 +637,28 @@ def _score_store_with_decisions(
                         ):
                             prediction = _knudsen_residue_prediction(
                                 context, point, engine, residue_prediction_cache,
+                            )
+                        if (
+                            prediction is None
+                            and _shard_failure_reason is None
+                            and duplicate_detail is None
+                            and not diagnostic_prediction
+                            and predict is None
+                            and isinstance(point.identity, Identity)
+                            and quantity in {
+                                Quantity.RESIDUE_COMPONENT_COMPOSITION,
+                                Quantity.ELEMENT_RETENTION_RATIO,
+                            }
+                            and engine in {Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL}
+                        ):
+                            # Unclaimed rows keep the printed method. The mass-loss
+                            # owner applies printed fO2 or DP-010. Do not pass
+                            # congruent_vacuum_preset here.
+                            prediction = _langmuir_residue_prediction(
+                                context,
+                                point,
+                                engine,
+                                residue_prediction_cache,
                             )
                         intrinsic_redox_activity = _has_intrinsic_redox_activity(
                             engine, point
