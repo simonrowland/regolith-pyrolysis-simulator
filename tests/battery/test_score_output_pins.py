@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import re
+from concurrent.futures import wait
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
@@ -2339,9 +2340,31 @@ def test_parallel_merge_and_recovery_preserve_green_decimal_band_bytes(
                 lambda refs, workers: (tuple(refs[::2]), tuple(refs[1::2])),
             )
 
-            def run_inline(tasks, worker, *, initializer, initargs, **_kwargs):
+            def run_inline(
+                tasks,
+                worker,
+                *,
+                max_workers,
+                initializer=None,
+                initargs=(),
+                worker_args=(),
+                wait_fn=wait,
+                mp_context=None,
+                max_inflight_per_worker=1,
+                timeout_seconds=None,
+                has_started=None,
+                before_submit=None,
+                handle_result=None,
+                handle_timeout=None,
+                handle_worker_error=None,
+                task_label=repr,
+                requeue_key=None,
+                executor_factory=None,
+                abort_executor=None,
+                is_unavailable=None,
+            ):
                 initializer(*initargs)
-                results = [worker(task) for task in tasks]
+                results = [worker(task, *worker_args) for task in tasks]
                 assert len(results) == 2
                 if recover:
                     scoped.setattr(

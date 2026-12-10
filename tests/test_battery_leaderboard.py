@@ -14,6 +14,19 @@ from simulator.battery.enums import MetricOperation, NoticeKind, ResidualStatus
 from simulator.battery.score import _median_rms_from_float64, compute_metric
 
 
+def _empty_config_bundle(
+    data_dir: Path | None = None,
+    *,
+    setpoints_path: Path | None = None,
+    feedstocks_path: Path | None = None,
+    vapor_pressures_path: Path | None = None,
+    foulant_thermo_path: Path | None = None,
+    materials_path: Path | None = None,
+    species_catalog_path: Path | None = None,
+) -> SimpleNamespace:
+    return SimpleNamespace(feedstocks={})
+
+
 def _residual(
     observation_id: str,
     *,
@@ -322,7 +335,7 @@ def test_archive_without_comparison_member_ignores_workspace_sidecar(
     monkeypatch.setattr(
         leaderboard_module,
         "load_config_bundle",
-        lambda _root: SimpleNamespace(feedstocks={}),
+        _empty_config_bundle,
     )
     monkeypatch.setattr(migrate, "load_aliases", lambda: {})
     monkeypatch.setattr(
@@ -435,7 +448,7 @@ def test_main_keeps_production_store_public_non_panel_row_without_resolver_stub(
     monkeypatch.setattr(
         leaderboard_module,
         "load_config_bundle",
-        lambda _root: SimpleNamespace(feedstocks={}),
+        _empty_config_bundle,
     )
     monkeypatch.setattr(
         reality_panel,
