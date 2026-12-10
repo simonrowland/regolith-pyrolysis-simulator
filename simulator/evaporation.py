@@ -4415,13 +4415,10 @@ class EvaporationMixin:
             # The provider's observed-pO2 transport input must be strictly
             # positive. A zero trial is an explicit but unsupported transport
             # observation; its dependent channels are refused below.
-            if (
-                callable(dispatch_current)
-                and math.isfinite(trial_o2_partial)
-                and trial_o2_partial > 0.0
-            ):
-                # The override is Pa while provider admission takes bar:
-                # 100 Pa / 100000 Pa per bar = 0.001 bar, not 1 bar.
+            if math.isfinite(trial_o2_partial) and trial_o2_partial > 0.0:
+                # Convert the explicit trial even when this host cannot
+                # redispatch: 1 bar = 1e5 Pa, so p_bar = p_Pa / 1e5;
+                # 100 Pa is 1e-3 bar, not 1 bar.
                 dispatch_kwargs['observation_pO2_bar'] = (
                     trial_o2_partial / PA_PER_BAR
                 )
@@ -4551,6 +4548,23 @@ class EvaporationMixin:
                 fresh_pressures = {
                     species: snapshots[species].pressure_Pa
                     for species in active_species
+                }
+                iteration_transport_pO2 = initial_transport_pO2_bar
+            elif (
+                _pass == 0
+                and trial_transport_pO2 is None
+            ):
+                # Green closes the initial batch evaluation directly when
+                # this trial has no O2 operand; it does not dispatch a second
+                # provider call just to invent one. This is the current batch
+                # evaluation, not a snapshot match: an absent operand never
+                # compares equal to a recorded one.
+                provider_result = vapor_pressure_diagnostic
+                fresh_diagnostic = vapor_pressure_diagnostic
+                fresh_pressures = {
+                    species: vapor_pressures[species]
+                    for species in active_species
+                    if species in vapor_pressures
                 }
                 iteration_transport_pO2 = initial_transport_pO2_bar
             elif callable(dispatch_current) and (

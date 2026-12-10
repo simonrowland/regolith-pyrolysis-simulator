@@ -98,6 +98,13 @@ def test_changed_magemin_identity_withholds_respeciation_but_keeps_evaporation_f
 ) -> None:
     sim = _make_sim()
     sim.melt.temperature_C = 1400.0
+    # d-503 admits the Kress floor only for 30–80 wt% SiO2; keep this
+    # identity-mismatch case outside that band so it still exercises d-496.
+    sim.melt.composition_wt_pct = lambda: {
+        'SiO2': 20.0,
+        'FeO': 66.0,
+        'Fe2O3': 14.0,
+    }
     current_redox_state = RedoxState.absolute(
         sim._current_melt_redox_fO2_log(),
     )

@@ -877,7 +877,7 @@ def _canonicalize_condenser_geometry_stage_keys(
 # Restating the ranked tokens here is what test_backend_status_owner flags, and
 # the reason it could not be avoided before is that dto.py exported the ORDERING
 # but no TYPE -- so a caller needing the type had nowhere to get it.
-_MeltRedoxLiquidusStatus = BackendStatusRanked | Literal['invalid']
+_MeltRedoxLiquidusStatus = BackendStatusRanked | Literal['invalid', 'fallback']
 
 
 class _NoAdmissibleLiquidusAuthorityNotice(TypedDict):
@@ -6534,6 +6534,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             reason: str,
             liquidus_status: _MeltRedoxLiquidusStatus,
         ) -> tuple[_MeltRedoxGateAuthority, bool] | None:
+            temperature_C = float(T_K) - CELSIUS_TO_KELVIN_OFFSET
+            # The calibration floor supports this presumption only above its
+            # own threshold and below d-498's separate high-temperature rule.
+            if not (
+                KRESS91_LIQUID_CALIBRATION_MIN_T_C < temperature_C
+                < D498_PRESUMED_MELT_MINIMUM_T_C
+            ):
+                return None
             composition_reader = getattr(
                 getattr(self, 'melt', None), 'composition_wt_pct', None,
             )
@@ -6595,16 +6603,26 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     'be only partly molten (t-2084 certification scope).'
                 ),
             }
-            is_liquid = self._melt_redox_temperature_shift_is_liquid(
-                T_K,
-                gate_authority=fallback,
-            )
+            # The admitted authority is this Kress floor itself, so its liquid
+            # bit is the floor predicate; do not re-enter gate resolution.
             regime_diagnostic = dict(
                 getattr(self, '_last_melt_regime_diagnostic', {}) or {}
             )
-            regime_diagnostic['liquidus_authority_notice'] = notice
+            regime_diagnostic.update({
+                'status': 'liquidus_floor_presumption',
+                'source': fallback.source,
+                'reason': fallback.reason,
+                'liquidus_status': fallback.liquidus_status,
+                'liquidus_authority': 'fallback',
+                'redox_temperature_shift_threshold_T_C': (
+                    KRESS91_LIQUID_CALIBRATION_MIN_T_C
+                ),
+                'temperature_C': temperature_C,
+                'is_liquid': True,
+                'liquidus_authority_notice': notice,
+            })
             self._last_melt_regime_diagnostic = regime_diagnostic
-            return fallback, is_liquid
+            return fallback, True
 
         if curve is None:
             notice = PyrolysisSimulator._no_admissible_liquidus_authority_notice(
@@ -6712,7 +6730,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                             else notice.get('message')
                             or notice.get('reason')
                         ),
-                        liquidus_status='out_of_domain',
+                        liquidus_status='fallback',
                     )
                     if admitted is not None:
                         return admitted
@@ -18608,18 +18626,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 or {}
             )
-            # This map records alpha authority on committed evaporation only.
-            # Unmeasured-alpha evaluations, including a prediction that
-            # produced no committed mass, are recorded separately by the
-            # degraded-path engagement channel.
+            # Authority remains engaged even if the joint scale or a cutoff
+            # reduces this carrier's committed rate to zero.
             engaged_alpha_authority.update(
-                {
-                    species: status
-                    for species, status in (
-                        evap_flux.alpha_authority_status_by_species.items()
-                    )
-                    if species in evap_flux.species_kg_hr
-                }
+                evap_flux.alpha_authority_status_by_species
             )
             self._alpha_authority_status_by_species_engaged = dict(
                 sorted(engaged_alpha_authority.items())

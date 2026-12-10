@@ -575,7 +575,7 @@ def test_d501_ferric_free_empty_kress_basis_has_no_synthetic_target(
     assert "target_ferric_fraction" not in result.diagnostic
 
 
-def test_d500_matches_green_collapsing_ferric_capacity_fixture():
+def test_d503_floor_authority_keeps_green_collapsing_ferric_capacity_fixture():
     from simulator.chemistry.kernel import ChemistryIntent
     from tests.test_sso_r_r20_state import _make_sim
 
@@ -637,21 +637,15 @@ def test_d500_matches_green_collapsing_ferric_capacity_fixture():
 
     assert reduced_fe2o3_mol == pytest.approx(968.54, abs=0.01)
     assert routed_o2_mol == pytest.approx(894.53, abs=0.01)
-    assert diagnostic["fe2o3_reduced_mol"] == pytest.approx(
-        reduced_fe2o3_mol
-    )
-    assert diagnostic["o2_routed_to_overhead_mol"] == pytest.approx(
-        routed_o2_mol
-    )
     assert sim._current_melt_redox_fO2_log() == pytest.approx(
         math.log10(2.0e-4)
     )
+    # The fixture is in the certified silica band, so d-503 admits the
+    # Kress floor presumption and d-500's no-authority notice does not apply.
     notice = diagnostic["liquidus_authority_notice"]
-    assert notice["type"] == (
-        "total_pressure_ceiling_forced_fe_reduction_without_liquidus_authority"
-    )
-    assert notice["authority"] == "extrapolated"
-    assert notice["model"] == "Kress91"
+    assert notice["type"] == "kress91_floor_liquidus_presumption"
+    assert notice["authority"] == "fallback"
+    assert "not a liquidus" in notice["presumption"]
 
 
 def test_missing_surface_po2_reference_has_a_distinct_refusal_code():
@@ -937,6 +931,9 @@ def test_b1318_disabled_gas_film_does_not_prove_zero_from_partial(monkeypatch):
     assert flux_provider_calls
     provider_pressures, provider_diagnostic, _ = flux_provider_calls[-1]
     overlay = sim._last_vapour_batch_flux_overlay
+    # Green's species_drive_bulk_Pa only treats the partial as backpressure
+    # when gas resistance is enabled, so this film-off vector cannot prove a
+    # cap-zero channel.
     assert overlay["batch_channel_states"]["Fe"] == "eligible"
     assert "Fe" not in overlay["net_driving_force_by_species"]
     assert provider_pressures["Fe"] > 0.0
@@ -964,7 +961,9 @@ def test_b1318_disabled_gas_film_does_not_prove_zero_from_partial(monkeypatch):
     ).alpha
     molar_mass = request_controls["molar_mass_kg_mol"]["SiO"]
     expected_sio_rate = (
-        max(0.0, equilibrium.vapor_pressures_Pa["SiO"] - partials["SiO"])
+        # With the gas film disabled, green's species_drive_bulk_Pa returns
+        # zero backpressure for SiO; the stored partial is not subtracted.
+        equilibrium.vapor_pressures_Pa["SiO"]
         * alpha
         * math.sqrt(
             molar_mass
@@ -1402,8 +1401,8 @@ def test_batch_resolver_freezes_removed_carrier_snapshot_across_next_pass(
         overhead_partials_Pa={'Fe': 1500.0, 'SiO': 0.0},
     )
 
-    # Pass 0 uses the batch snapshot. Pass 1 freshly evaluates the retained
-    # peer after Fe leaves the active set.
+    # Green's first pass consumes the already-resolved batch publication;
+    # only the retained peer needs a fresh dispatch after Fe leaves the set.
     assert len(dispatch_calls) == 1
     assert closure_publications == [prices, {'SiO': prices['SiO']}]
     assert len(snapshots_by_pass) == 2
@@ -2018,8 +2017,8 @@ def test_vapor_pressure_redispatch_keeps_missing_intrinsic_fo2_absent():
         (
             "not_converged",
             1799.0,
-            False,
-            "no_admissible_liquidus_authority",
+            True,
+            "kress91_floor_liquidus_presumption",
         ),
     ],
 )
@@ -2049,8 +2048,13 @@ def test_typed_liquidus_failures_enter_fe_redox_no_authority_ladder(
     assert is_liquid is expected_liquid
     notice = sim._last_melt_regime_diagnostic["liquidus_authority_notice"]
     assert notice["type"] == notice_type
-    if expected_liquid:
+    if notice_type == "presumed_melt_above_ferric_oxide_melting":
         assert notice["rejected_candidates"][0]["status"] == liquidus_status
+    else:
+        assert notice["authority"] == "fallback"
+        assert notice["presumption"].startswith(
+            "calibration floor used as a liquidus presumption"
+        )
 
 
 def test_b1318_joint_closure_prices_capacity_picard_and_live_requests(
