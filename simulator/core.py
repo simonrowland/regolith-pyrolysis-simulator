@@ -6521,23 +6521,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
 
         if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED:
-            if mismatch_identity is not None:
-                return domain(
-                    below_liquidus=None,
-                    liquidus_T_C=None,
-                    solidus_T_C=None,
-                    source="none:liquidus_unknown_after_domain_identity_change",
-                    liquidus_unknown=True,
-                )
-            # A MAGEMin domain verdict is still useful when no gate curve is
-            # available. Preserve that identity without claiming either a
-            # liquidus bound or an unknown-liquidus state.
-            return domain(
-                below_liquidus=None,
-                liquidus_T_C=None,
-                solidus_T_C=None,
-                source="none:liquidus_gate_not_established",
-            )
+            return None
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
             floor_T_C = float(KRESS91_LIQUID_CALIBRATION_MIN_T_C)
             return domain(

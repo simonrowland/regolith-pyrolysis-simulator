@@ -1138,6 +1138,16 @@ def _gate_curve_memo_evidence_is_locally_reusable(
     *,
     provider_role: str | None,
 ) -> bool:
+    if (
+        evidence.identity is not None
+        and evidence.identity.engine_id == "magemin"
+        and "runtime_version" in (evidence.provenance or {})
+        and _magemin_runtime_version_is_unknown(
+            evidence.identity,
+            evidence.provenance or {},
+        )
+    ):
+        return False
     return _gate_curve_memo_evidence_can_support_reuse(
         sim,
         evidence.producer_evidence,

@@ -305,6 +305,8 @@ def _attach_pO2_floor_inversion_notices(
 ) -> dict[str, dict[str, Any]]:
     """Single choke: flag published metal P that used the pO2 floor."""
 
+    from simulator.vapour_rail.instrumentation import public_carrier_notices
+
     notices: dict[str, dict[str, Any]] = {}
     token = MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
     for species, pressure_Pa in vapor_pressures.items():
@@ -322,8 +324,8 @@ def _attach_pO2_floor_inversion_notices(
             continue
         notices[str(species)] = notice
         provenance["floor_inversion_notice"] = notice
-        # Do not replace a temperature-range notice already on this key.
-        if provenance.get("extrapolation_notice") is None:
+        # Preserve existing singular or plural extrapolation notices.
+        if not public_carrier_notices(provenance).get("extrapolation_notice"):
             provenance["extrapolation_notice"] = notice
         vapor_pressure_provenance[str(species)] = provenance
         source = str(vapor_pressure_sources.get(species) or "")
@@ -4291,6 +4293,11 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
         # not inferred from authority_level. The map is not published.
         executed_compiled_laws: dict[str, Any] = {}
         from simulator.vapour_rail.catalog import CatalogCompileError
+        from simulator.vapour_rail.instrumentation import (
+            apply_public_carrier_notices,
+            explicit_singular_notice,
+            merge_public_notice,
+        )
 
         for name, data in oxide_vapors_data.items():
             if self._vapour_rail_catalog is not None:
@@ -4672,35 +4679,44 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     "activity_factor": activity_factor,
                     "source_label": source_label,
                 }
-                oxygen_notice = (
-                    evaluation.extrapolation_notice
-                    if compiled_evaluator is not None
-                    else (
-                        transport_o2.observation_or_setpoint_receipt.get(
-                            "extrapolation_notice"
-                        )
-                        if pO2_scaled
-                        and isinstance(
-                            transport_o2.observation_or_setpoint_receipt.get(
-                                "extrapolation_notice"
-                            ),
-                            Mapping,
-                        )
-                        else None
+                provenance = vapor_pressure_provenance[name]
+                receipt = transport_o2.observation_or_setpoint_receipt
+                primary_notice = None
+                if compiled_evaluator is not None:
+                    evaluation_notice = explicit_singular_notice(
+                        evaluation, "extrapolation_notice"
                     )
+                    primary_notice = primary_notice or evaluation_notice
+                    apply_public_carrier_notices(provenance, evaluation)
+                receipt_notice = (
+                    explicit_singular_notice(receipt, "extrapolation_notice")
+                    if pO2_scaled
+                    else None
                 )
-                if oxygen_notice is not None:
-                    vapor_pressure_provenance[name].setdefault(
-                        "extrapolation_notice", dict(oxygen_notice)
-                    )
+                primary_notice = primary_notice or receipt_notice
+                if pO2_scaled:
+                    apply_public_carrier_notices(provenance, receipt)
                 if source_activity_floor_notice is not None:
-                    vapor_pressure_provenance[name][
-                        "source_activity_floor_notice"
-                    ] = dict(source_activity_floor_notice)
-                    vapor_pressure_provenance[name].setdefault(
-                        "extrapolation_notice",
-                        dict(source_activity_floor_notice),
+                    provenance["source_activity_floor_notice"] = dict(
+                        source_activity_floor_notice
                     )
+                    merge_public_notice(
+                        provenance,
+                        "extrapolation_notice",
+                        source_activity_floor_notice,
+                    )
+                    primary_notice = primary_notice or dict(
+                        source_activity_floor_notice
+                    )
+                if primary_notice is None:
+                    provenance.pop("extrapolation_notice", None)
+                else:
+                    merge_public_notice(
+                        provenance,
+                        "extrapolation_notice",
+                        primary_notice,
+                    )
+                    provenance["extrapolation_notice"] = dict(primary_notice)
                 if compiled_evaluator is not None:
                     vapor_pressure_provenance[name][
                         "P_reference_model_Pa"
@@ -4748,6 +4764,11 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 notice.setdefault("reason", reason)
                 provenance = vapor_pressure_provenance.get(species)
                 if provenance is not None:
+                    merge_public_notice(
+                        provenance,
+                        "extrapolation_notice",
+                        notice,
+                    )
                     provenance["extrapolation_notice"] = dict(notice)
 
         # YAML authority/bracket labels (pressure-neutral; Bug B pattern).

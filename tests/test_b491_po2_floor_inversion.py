@@ -427,7 +427,9 @@ def test_plural_source_notices_do_not_promote_an_extrapolation_primary(
         si_provenance["extrapolation_notice"] = [list_notice]
         si_provenance["floor_inversion_notice"] = notice
     else:
-        si_provenance[source_key] = [notice]
+        si_provenance[source_key] = [
+            list_notice if preserve_as_extrapolation_list else notice
+        ]
     provenance["Si"] = si_provenance
 
     catalog = provider._vapour_rail_catalog
