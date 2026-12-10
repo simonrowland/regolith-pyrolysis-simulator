@@ -11,6 +11,8 @@ from tools import validate_literature_extracts as validator
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = ROOT / "data/literature/extracts/shimaoka-nakamura-1989-nipr2-252.yaml"
+START_ID = "shimaoka_1989_etter_l5_initial_oxide_composition"
+START_SAMPLE_ID = "Etter_L5_mineral_chemistry"
 
 
 def test_shimaoka_table_2_residue_values_migrate() -> None:
@@ -55,6 +57,12 @@ def test_shimaoka_table_2_residue_values_migrate() -> None:
         assert row["locator"]["row"]
         assert migrated.identity.temperature_K.is_value
         conditions = migrated.point_conditions or {}
+        starting_composition = conditions["starting_composition"]
+        assert starting_composition.locator is not None
+        assert starting_composition.locator.published_page == 256
+        assert starting_composition.state.is_value
+        assert starting_composition.state.value["FeO"] == "17.6"
+        assert starting_composition.state.value["Na2O"] == "0.9"
         assert conditions["temperature_C"].state.value == Decimal(str(row["values"]["T_C"]))
         assert conditions["temperature_C"].locator is not None
         assert conditions["duration_min"].state.value == Decimal(str(row["values"]["duration_min"]))
@@ -70,9 +78,26 @@ def test_shimaoka_table_2_residue_values_migrate() -> None:
     means = next(row for row in start["values"]["rows"]
                  if row["analyte"] == "Na" and row["replicate_or_statistic"] == "mean")
     assert (means["A_fine_wt_pct"], means["B_coarse_wt_pct"]) == (0.675, 0.586)
+    initial_start = next(
+        row for row in document["species"]["Na"]["context"]
+        if row["observation_id"] == START_ID
+    )
+    assert initial_start["type"] == "initial_composition"
+    assert initial_start["values"]["sample_id"] == START_SAMPLE_ID
+    assert initial_start["values"]["composition_wt_pct"] == {
+        "SiO2": "42.2", "TiO2": "0.1", "Al2O3": "2.4", "Cr2O3": "0.6",
+        "CaO": "2.0", "FeO": "17.6", "MgO": "26.6", "MnO": "0.3",
+        "K2O": "0.1", "Na2O": "0.9", "FeS": "6.1", "H2O+C": "1.1",
+    }
+    assert sum(
+        (Decimal(value) for value in initial_start["values"]["composition_wt_pct"].values()),
+        Decimal("0"),
+    ) == Decimal("100.0")
     for row in source_rows:
         sample = row["values"]["starting_composition_id"]
         assert sample in {"sample-A", "sample-B"}
+        assert row["values"]["composition_id"] == START_SAMPLE_ID
+        assert row["values"]["field_locators"]["composition_id"]["line_range"] == "16"
         assert row["starting_composition_observation_id"] == start["observation_id"]
         locator = row["locator"]
         assert locator["quotes_path"].endswith("/t2.csv")
@@ -95,5 +120,17 @@ def test_shimaoka_table_2_residue_values_migrate() -> None:
     assert any(
         "value mismatch" in error
         for error in validator.check_all_fidelity_samples_match(mutated, label="mutated Shimaoka Na cell")
+    )
+    mutated_start = deepcopy(document)
+    initial_start = next(
+        row for row in mutated_start["species"]["Na"]["context"]
+        if row["observation_id"] == START_ID
+    )
+    initial_start["values"]["composition_wt_pct"]["H2O+C"] = "999"
+    assert any(
+        "value mismatch" in error
+        for error in validator.check_all_fidelity_samples_match(
+            mutated_start, label="mutated Shimaoka starting oxide cell"
+        )
     )
     assert not migrator.result.validation.hard_issues

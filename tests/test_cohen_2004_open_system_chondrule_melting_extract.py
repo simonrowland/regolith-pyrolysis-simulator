@@ -16,6 +16,7 @@ SID = "cohen-2004-open-system-chondrule-melting"
 EXTRACT = ROOT / "data/literature/extracts" / f"{SID}.yaml"
 OBSERVATION_ID = "cohen_2004_table2_ci_residue_series"
 START_ID = "cohen_2004_table1_ci_like_starting_material"
+START_SAMPLE_ID = "CI_like_material_this_study_wt_pct"
 
 
 def test_cohen_table2_residue_rows_link_to_the_printed_start_and_conditions() -> None:
@@ -27,6 +28,9 @@ def test_cohen_table2_residue_rows_link_to_the_printed_start_and_conditions() ->
     )
     assert observation["observation_id"] == OBSERVATION_ID
     assert observation["starting_composition_observation_id"] == START_ID
+    assert start["type"] == "initial_composition"
+    assert start["values"]["sample_id"] == START_SAMPLE_ID
+    assert start["values"]["field_locators"]["sample_id"]["line_range"] == "1"
     residue_composition = observation["values"]["composition_wt_pct"]
     assert {
         key: value for key, value in residue_composition.items() if key != "locator"
@@ -44,6 +48,7 @@ def test_cohen_table2_residue_rows_link_to_the_printed_start_and_conditions() ->
     assert set(start["values"]["field_locators"]) == {
         *(f"composition_wt_pct.{oxide}" for oxide in start["values"]["composition_wt_pct"]),
         "total_wt_pct_as_printed",
+        "sample_id",
     }
     assert set(observation["values"]["field_locators"]) == {
         *(
@@ -54,6 +59,12 @@ def test_cohen_table2_residue_rows_link_to_the_printed_start_and_conditions() ->
         "liquidus_C_as_published",
     }
     for point in observation["values"]["series"]:
+        assert point["composition_id"] == START_SAMPLE_ID
+        assert point["field_locators"]["composition_id"]["source_sha256"] == (
+            "a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7"
+        )
+        assert point["initial_mass_mg_as_printed"]
+        assert point["field_locators"]["initial_mass_mg_as_printed"]["line_range"]
         assert point["T_C"] == "1580"
         assert point["mass_loss_pct"]
         assert point["point_conditions"]["duration_h"]["state"]["tag"] == "value"
@@ -110,6 +121,10 @@ def test_cohen_table2_residue_rows_link_to_the_printed_start_and_conditions() ->
         assert row.identity.temperature_K.value == Decimal("1853.15")
         conditions = row.point_conditions or {}
         assert conditions["starting_composition"].locator is not None
+        assert conditions["starting_composition"].state.is_value
+        assert conditions["starting_composition"].state.value["SiO2"] == "30.69"
+        assert conditions["starting_composition"].state.value["FeS"] == "20.27"
+        assert conditions["starting_composition"].state.value["C"] == "3.77"
         assert conditions["temperature_C"].state.value == Decimal("1580")
         assert conditions["temperature_C"].locator is not None
         assert conditions["duration_h"].state.is_value
@@ -125,6 +140,19 @@ def test_cohen_mutated_residue_cell_breaks_its_render_checked_pin() -> None:
         "value mismatch" in error
         for error in validator.check_all_fidelity_samples_match(
             mutated, label="mutated Cohen 2004 residue cell"
+        )
+    )
+
+    mutated_start = deepcopy(document)
+    start = next(
+        row for row in mutated_start["species"]["Mg"]["context"]
+        if row["observation_id"] == START_ID
+    )
+    start["values"]["composition_wt_pct"]["SiO2"] = "999"
+    assert any(
+        "value mismatch" in error
+        for error in validator.check_all_fidelity_samples_match(
+            mutated_start, label="mutated Cohen 2004 starting oxide cell"
         )
     )
 

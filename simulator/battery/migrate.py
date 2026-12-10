@@ -30024,6 +30024,34 @@ class Migrator:
                 )
                 for key, value in raw_point_conditions.items()
             }
+        named_start_notice = None
+        if (
+            q_token is Quantity.RESIDUE_COMPONENT_COMPOSITION
+            and isinstance(values, Mapping)
+            and not (
+                isinstance(values.get("series"), list) and values["series"]
+            )
+            and "starting_composition" not in (point_conditions or {})
+        ):
+            indexed_start = _lookup_named_sample_start(
+                values,
+                getattr(self, "_named_sample_start_maps", {}),
+                getattr(self, "_ambiguous_sample_start_tokens", set()),
+            )
+            if indexed_start is not None:
+                start_map, start_locator, start_field = indexed_start
+                point_conditions = {
+                    **(point_conditions or {}),
+                    "starting_composition": _located_printed_component_map(
+                        start_map, start_locator
+                    ),
+                }
+                named_start_notice = Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason=f"starting_composition supplied by {start_field}",
+                    origin=obs_id,
+                )
         if t_known is not None:
             point_conditions = {
                 **(point_conditions or {}),
@@ -31820,6 +31848,8 @@ class Migrator:
                 verbatim["source_uncertainty"] = obs.get("uncertainty")
             uncertainty = Uncertainty(kind=UncertaintyKind.PRINTED, verbatim=verbatim)
         observation_notices: list[Notice] = list(source_notices)
+        if named_start_notice is not None:
+            observation_notices.append(named_start_notice)
         observation_notices.extend(
             _source_value_flag_notices(values, quantity=q_token, origin=obs_id)
         )

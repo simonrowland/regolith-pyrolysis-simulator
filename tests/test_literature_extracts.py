@@ -5961,8 +5961,10 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
         "[CaTiO3]",
     ),
 )
-# Exact unmounted census: 15,245 on b289 plus 1,052 new fidelity keys.
-_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 16297
+# Exact unmounted census: 15,245 on b289 plus 1,052 merged-tree keys
+# (Cohen 119, Richter 227, Shimaoka 156, Yu 550), then 7 Cohen and 25
+# Shimaoka keys added by the source-backed start-composition pins.
+_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 16329
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6187,6 +6189,8 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     #   + 119 Cohen + 227 Richter + 156 Shimaoka + 550 Yu new keys
     #     (unique-key diff from b289; zero removed)
     #   = 16297.
+    #   + 7 net Cohen keys and +25 Shimaoka start-map pins in this continuation
+    #   = 16329.
     assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_COUNT
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)
