@@ -7,6 +7,28 @@ import pytest
 from tools import validate_literature_extracts as validator
 
 
+def test_value_field_locators_are_provenance_not_measured_leaves() -> None:
+    observation = {
+        "values": {
+            "MgO_wt_pct": "28.05",
+            "field_locators": {
+                "MgO_wt_pct": {
+                    "page": 4,
+                    "table": "1",
+                    "row": "sample-1",
+                    "column": "MgO_wt_pct",
+                    "line_range": "3",
+                    "source_sha256": "a" * 64,
+                }
+            },
+        }
+    }
+
+    assert validator._scored_measured_leaves(observation) == [
+        ("values", "MgO_wt_pct")
+    ]
+
+
 @pytest.mark.parametrize(
     ("filename", "expected_pin_count"),
     (
