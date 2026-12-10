@@ -1091,9 +1091,9 @@ def test_without_context_rows_the_initial_charge_does_not_join(
     assert all(_start_map(row) is None for row in rows)
 
 
-def _lu_context() -> ScoreContext:
+def _lu_context(extract_path: Path = LU_EXTRACT) -> ScoreContext:
     migrator = Migrator(ROOT)
-    migrator._migrate_extract(LU_EXTRACT)
+    migrator._migrate_extract(extract_path)
     migrator.finalize()
     result = migrator.result
     return ScoreContext(
@@ -1102,6 +1102,17 @@ def _lu_context() -> ScoreContext:
         observations=result.observations,
         root=ROOT,
     )
+
+
+def _lu_context_with_trace_ppm_in_start(tmp_path: Path) -> ScoreContext:
+    document = yaml.safe_load(LU_EXTRACT.read_text(encoding="utf-8"))
+    sample = document["experiments"][0]["sample"]
+    start_map = sample["printed_composition"]["state"]["value"]
+    trace_ppm = sample["initial_elemental_composition_ppm"]["state"]["value"]
+    start_map.update({f"{element}_ppm": amount for element, amount in trace_ppm.items()})
+    extract_path = tmp_path / LU_EXTRACT.name
+    extract_path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+    return _lu_context(extract_path)
 
 
 def _lu_silica(context: ScoreContext):
@@ -1127,3 +1138,75 @@ def test_lu_trace_ppm_stays_separate_from_the_oxide_charge() -> None:
     assert oxides["SiO2"] == Decimal("63.26")
     assert omitted == ()
     assert Decimal("84") not in oxides.values()
+
+
+def test_lu_trace_ppm_keys_are_omitted_from_the_oxide_charge(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(
+        "simulator.battery.residue.predict_mass_loss_fraction",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("ppm keys reached the integrator")
+        ),
+    )
+    context = _lu_context_with_trace_ppm_in_start(tmp_path)
+    row = _lu_silica(context)
+    weights, _locator, _field = _starting_oxide_weights(
+        row, context.experiments.get(row.experiment_id)
+    )
+    assert weights["Nb_ppm"] == Decimal("84")
+    assert weights["Ta_ppm"] == Decimal("204")
+    oxides, omitted = _oxide_charge_omitting_printed_ppm(weights)
+    assert "Nb_ppm" not in oxides and "Ta_ppm" not in oxides
+    assert oxides["SiO2"] == Decimal("63.26")
+    assert omitted == ("Nb", "Ta")
+
+    narrowed = ScoreContext(
+        works=context.works,
+        experiments=context.experiments,
+        observations={row.observation_id: row},
+        root=context.root,
+    )
+    residuals, _candidates = score_store(
+        narrowed, engines=(Engine.OPENIMCC,), rail=None
+    )
+    scored = [item for item in residuals if item.reference == row.observation_id]
+    assert scored
+    assert any(
+        item.refusal is not None
+        and item.refusal.detail["reason"] == "sample_mass_not_stated"
+        for item in scored
+    )
+    assert any(
+        notice.reason == "printed_ppm_omitted_from_oxide_charge:Nb,Ta"
+        for item in scored
+        for notice in item.notices
+    )
+
+
+def test_without_the_ppm_predicate_lu_refuses_the_formula(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(
+        "simulator.battery.migrate._is_printed_ppm_amount_key",
+        lambda _name: False,
+    )
+    monkeypatch.setattr(
+        "simulator.battery.residue.predict_mass_loss_fraction",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("an unparsed ppm key reached the integrator")
+        ),
+    )
+    context = _lu_context_with_trace_ppm_in_start(tmp_path)
+    row = _lu_silica(context)
+    narrowed = ScoreContext(
+        works=context.works,
+        experiments=context.experiments,
+        observations={row.observation_id: row},
+        root=context.root,
+    )
+    residuals, _candidates = score_store(
+        narrowed, engines=(Engine.OPENIMCC,), rail=None
+    )
+    scored = [item for item in residuals if item.reference == row.observation_id]
+    assert any(
+        item.refusal is not None
+        and item.refusal.detail["reason"] == "residue_formula_invalid"
+        for item in scored
+    )
