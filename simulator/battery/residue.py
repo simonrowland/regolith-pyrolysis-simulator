@@ -9,7 +9,7 @@ import multiprocessing
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from multiprocessing.util import Finalize
 from pathlib import Path
 from typing import Any
@@ -2058,6 +2058,144 @@ def _markova_mass_loss_schedule_for_experiment(
     return schedule, assumption
 
 
+def _printed_finite_number(carrier: object) -> float | None:
+    """A finite printed number, including zero. Prose is not a number.
+
+    Accepts a Located value or a State. A quoted number such as ``'60'``
+    or ``'0'`` is a printed clock. A bound is not a point.
+    """
+
+    if carrier is None:
+        return None
+    state = getattr(carrier, "state", None)
+    if state is None:
+        state = carrier
+    if not getattr(state, "is_value", False):
+        return None
+    value = getattr(state, "value", None)
+    kind = getattr(value, "kind", None)
+    if getattr(kind, "value", kind) == "point":
+        value = getattr(value, "point", None)
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            number = float(Decimal(text))
+        except (InvalidOperation, ValueError, ArithmeticError):
+            return None
+        return number if math.isfinite(number) else None
+    if isinstance(value, (int, float, Decimal)):
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return number if math.isfinite(number) else None
+    return None
+
+
+def _identity_exposure_duration_s(observation: object) -> tuple[float, str] | None:
+    """identity.exposure.duration_s in seconds, including a printed zero."""
+
+    identity = getattr(observation, "identity", None)
+    exposure_state = getattr(identity, "exposure", None)
+    if exposure_state is None or not getattr(exposure_state, "is_value", False):
+        return None
+    exposure = getattr(exposure_state, "value", None)
+    number = _printed_finite_number(getattr(exposure, "duration_s", None))
+    if number is None:
+        return None
+    return number, "identity.exposure.duration_s"
+
+
+def _point_minute_duration(observation: object) -> tuple[float, str] | None:
+    """The first located point time_min or duration_min, converted to seconds.
+
+    1 min = 60 s. An unknown located minute does not block the next field.
+    A printed zero is returned as 0 s.
+    """
+
+    point_conditions = getattr(observation, "point_conditions", None)
+    if not isinstance(point_conditions, Mapping):
+        return None
+    for field in ("time_min", "duration_min"):
+        located = point_conditions.get(field)
+        if located is None or getattr(located, "locator", None) is None:
+            continue
+        number = _printed_finite_number(located)
+        if number is None:
+            continue
+        return number * 60.0, f"point_conditions.{field}"
+    return None
+
+
+def _v1_minute_duration(observation: object) -> tuple[float, str] | None:
+    """A v1 minute clock already scaled to seconds by the printed-run index."""
+
+    from simulator.battery.score import (
+        _PRINTED_MINUTE_DURATION_FIELDS,
+        _extract_run_amount,
+        _residue_sample_token,
+    )
+
+    token = _residue_sample_token(observation)
+    if not token:
+        return None
+    source_id = str(getattr(observation, "source_id", None) or "")
+    for field in _PRINTED_MINUTE_DURATION_FIELDS:
+        found = _extract_run_amount(source_id, token, field)
+        if found is None:
+            continue
+        return float(found[0]), field
+    return None
+
+
+def _identity_sample_mass_kg(observation: object) -> float | None:
+    """identity.sample_mass_kg when it is a positive number of kilograms."""
+
+    identity = getattr(observation, "identity", None)
+    number = _printed_finite_number(getattr(identity, "sample_mass_kg", None))
+    if number is None or number <= 0.0:
+        return None
+    return number
+
+
+def _printed_initial_mass_kg(observation: object) -> float | None:
+    """v1 initial_mass_mg_as_printed, converted to kg by the printed-run index.
+
+    1 mg = 1e-6 kg. Historical starting_weight_g and mass_before_mg stay
+    on the residue mass owner and are not read here.
+    """
+
+    from simulator.battery.score import (
+        _printed_input_by_field,
+        _residue_sample_token,
+    )
+
+    token = _residue_sample_token(observation)
+    if not token:
+        return None
+    source_id = str(getattr(observation, "source_id", None) or "")
+    found = _printed_input_by_field(
+        source_id, token, "initial_mass_mg_as_printed"
+    )
+    if found is None or found[0] <= 0:
+        return None
+    return float(found[0])
+
+
+_FLAGGED_DURATION_FIELDS = frozenset({
+    "identity.exposure.duration_s",
+    "point_conditions.time_min",
+    "point_conditions.duration_min",
+    "duration_min_as_published",
+    "time_min",
+    "duration_min",
+})
+
+
 def _duration_seconds_with_source(
     experiment: object | None, observation: object | None
 ) -> tuple[float | None, str]:
@@ -2097,6 +2235,10 @@ def _duration_seconds_with_source(
             source_label("experiment.thermal_schedule.total_duration_s", experiment_duration),
         )
 
+    # An unknown located duration_s/duration_h keeps its label when no
+    # later clock is a positive number. A later printed zero is the same
+    # absence and must not rename the Zhang zero-duration pin.
+    fallback: tuple[float | None, str] | None = None
     point_conditions = getattr(observation, "point_conditions", None)
     if isinstance(point_conditions, Mapping):
         # Zhang's printed Time min. is stored as seconds in the extract:
@@ -2105,24 +2247,7 @@ def _duration_seconds_with_source(
             located = point_conditions.get(field)
             if located is None or getattr(located, "locator", None) is None:
                 continue
-            duration = _located_point(located)
-            state = getattr(located, "state", None)
-            raw_duration = getattr(state, "value", None)
-            if (
-                duration is None
-                and getattr(state, "is_value", False)
-                and isinstance(raw_duration, (int, float, Decimal))
-                and not isinstance(raw_duration, bool)
-            ):
-                try:
-                    decimal_duration = float(raw_duration)
-                except (TypeError, ValueError, OverflowError):
-                    decimal_duration = math.nan
-                duration = (
-                    decimal_duration
-                    if math.isfinite(decimal_duration)
-                    else None
-                )
+            duration = _printed_finite_number(located)
             note = getattr(getattr(located, "locator", None), "note", None)
             if field == "duration_h" and isinstance(note, str) and (
                 "each printed temperature step" in note
@@ -2133,38 +2258,194 @@ def _duration_seconds_with_source(
             if field == "duration_h" and duration is not None:
                 # 1 h × 3600 s/h = 3600 s; reuse the battery's seconds-per-hour constant.
                 duration *= _SECONDS_PER_HOUR
-            return duration, source_label(f"point_conditions.{field}", located)
+            label = source_label(f"point_conditions.{field}", located)
+            if duration is None:
+                if fallback is None:
+                    fallback = (None, label)
+                continue
+            return duration, label
+
+    def admit_later(found: tuple[float, str] | None) -> tuple[float, str] | None:
+        if found is None:
+            return None
+        amount, _label = found
+        if amount > 0.0:
+            return found
+        if fallback is None and amount == 0.0:
+            return found
+        return None
+
+    later = admit_later(_identity_exposure_duration_s(observation))
+    if later is None:
+        later = admit_later(_point_minute_duration(observation))
+    if later is None:
+        later = admit_later(_v1_minute_duration(observation))
+    if later is not None:
+        return later
+    if fallback is not None:
+        return fallback
     return None, "no located experiment or row duration"
 
 
-def _initial_oxide_wt_percent(sample: object) -> dict[str, float]:
-    initial = getattr(sample, "initial_composition", None)
-    state = None if initial is None else getattr(initial, "state", None)
-    if state is None or not getattr(state, "is_value", False):
-        raise ResidueInventoryRefusal(
-            "initial_composition_not_stated", "sample.initial_composition"
-        )
-    composition = getattr(state, "value", None)
+class _FieldedOxideWeights(dict):
+    """wt% map that also names the field the yield owner admitted."""
+
+    field: str
+
+
+def _tag_oxide_weights(weights: dict[str, float], field: str) -> dict[str, float]:
+    tagged = _FieldedOxideWeights(weights)
+    tagged.field = field
+    return tagged
+
+
+def _numeric_oxide_wt_map(value: object) -> dict[str, float] | None:
+    """A component map of finite nonnegative numbers. A string is not a map."""
+
+    if not isinstance(value, Mapping) or not value:
+        return None
+    weights: dict[str, float] = {}
+    for name, amount in value.items():
+        token = str(name)
+        if token.startswith("_") or isinstance(amount, bool) or amount is None:
+            continue
+        if not isinstance(amount, (int, float, Decimal, str)):
+            return None
+        try:
+            number = float(Decimal(str(amount)))
+        except (InvalidOperation, ValueError, ArithmeticError):
+            return None
+        if not math.isfinite(number) or number < 0.0:
+            return None
+        weights[token] = number
+    if not weights or not any(amount > 0.0 for amount in weights.values()):
+        return None
+    return weights
+
+
+def _composition_oxide_wt_percent(composition: object) -> dict[str, float] | None:
+    """wt% from a typed composition.
+
+    mass_percent components are already wt% and do not go through the mole
+    projector. mole_percent is a percent scale; the projector's
+    w_i = 100 * n_i * M_i / sum(n_j * M_j) cancels that scale. None means
+    the basis is not one this owner converts.
+    """
+
     components = getattr(composition, "components", None)
     if not components:
-        raise ResidueInventoryRefusal(
-            "initial_composition_not_stated", "sample.initial_composition"
-        )
+        return None
     raw_basis = getattr(composition, "amount_basis", "")
     amount_basis = str(getattr(raw_basis, "value", raw_basis))
-    if amount_basis not in {"mole_fraction", "moles", "mole"}:
+    if amount_basis == "mass_percent":
+        try:
+            weights = {str(oxide): float(amount) for oxide, amount in components}
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ResidueInventoryRefusal("initial_composition_invalid") from exc
+    elif amount_basis in {
+        "mole_fraction", "moles", "mole", "mole_percent", "mol_inventory",
+    }:
+        try:
+            amounts = {str(oxide): float(amount) for oxide, amount in components}
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ResidueInventoryRefusal("initial_composition_invalid") from exc
+        if any(not math.isfinite(x) or x < 0.0 for x in amounts.values()):
+            raise ResidueInventoryRefusal("initial_composition_invalid")
+        if not any(amount > 0.0 for amount in amounts.values()):
+            raise ResidueInventoryRefusal("initial_composition_invalid")
+        return _hashimoto_project_oxide_wt_pct(amounts)
+    else:
+        return None
+    if any(not math.isfinite(x) or x < 0.0 for x in weights.values()):
+        raise ResidueInventoryRefusal("initial_composition_invalid")
+    if not any(amount > 0.0 for amount in weights.values()):
+        raise ResidueInventoryRefusal("initial_composition_invalid")
+    return weights
+
+
+def _sample_printed_oxide_wt_percent(sample: object) -> dict[str, float] | None:
+    located = getattr(sample, "printed_composition", None)
+    state = None if located is None else getattr(located, "state", None)
+    if state is None or not getattr(state, "is_value", False):
+        return None
+    return _numeric_oxide_wt_map(getattr(state, "value", None))
+
+
+def _point_start_oxide_wt_percent(
+    observation: object | None,
+) -> tuple[dict[str, float], str] | None:
+    point_conditions = getattr(observation, "point_conditions", None)
+    if not isinstance(point_conditions, Mapping):
+        return None
+    for field in ("starting_composition", "printed_composition"):
+        located = point_conditions.get(field)
+        state = None if located is None else getattr(located, "state", None)
+        if state is None or not getattr(state, "is_value", False):
+            continue
+        weights = _numeric_oxide_wt_map(getattr(state, "value", None))
+        if weights is not None:
+            return weights, f"point_conditions.{field}"
+    return None
+
+
+def _identity_yield_oxide_wt_percent(observation: object | None) -> dict[str, float] | None:
+    identity = getattr(observation, "identity", None)
+    state = getattr(identity, "composition", None)
+    if state is None or not getattr(state, "is_value", False):
+        return None
+    weights = _composition_oxide_wt_percent(getattr(state, "value", None))
+    if weights is None:
+        raw_basis = getattr(getattr(state, "value", None), "amount_basis", "")
+        amount_basis = str(getattr(raw_basis, "value", raw_basis))
         raise ResidueInventoryRefusal(
             "initial_composition_basis_not_supported", amount_basis
         )
-    try:
-        amounts = {str(oxide): float(amount) for oxide, amount in components}
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ResidueInventoryRefusal("initial_composition_invalid") from exc
-    if any(not math.isfinite(x) or x < 0.0 for x in amounts.values()):
-        raise ResidueInventoryRefusal("initial_composition_invalid")
-    if not any(amount > 0.0 for amount in amounts.values()):
-        raise ResidueInventoryRefusal("initial_composition_invalid")
-    return _hashimoto_project_oxide_wt_pct(amounts)
+    return weights
+
+
+def _initial_oxide_wt_percent(
+    sample: object, observation: object | None = None
+) -> dict[str, float]:
+    """Starting oxide wt% for the yield integrator.
+
+    sample.initial_composition remains first. A missing or unknown sample
+    composition is not a zero: the printed sample map, the point map, and
+    identity.composition are the same charge when they are numeric. A prose
+    string is not parsed. The returned dict's ``field`` attribute names the
+    source. Callers that replace this function with a plain dict supply no
+    field, and no new notice is emitted.
+    """
+
+    initial = getattr(sample, "initial_composition", None)
+    state = None if initial is None else getattr(initial, "state", None)
+    if state is not None and getattr(state, "is_value", False):
+        composition = getattr(state, "value", None)
+        components = getattr(composition, "components", None)
+        if not components:
+            raise ResidueInventoryRefusal(
+                "initial_composition_not_stated", "sample.initial_composition"
+            )
+        weights = _composition_oxide_wt_percent(composition)
+        if weights is None:
+            raw_basis = getattr(composition, "amount_basis", "")
+            amount_basis = str(getattr(raw_basis, "value", raw_basis))
+            raise ResidueInventoryRefusal(
+                "initial_composition_basis_not_supported", amount_basis
+            )
+        return _tag_oxide_weights(weights, "sample.initial_composition")
+    printed = _sample_printed_oxide_wt_percent(sample)
+    if printed is not None:
+        return _tag_oxide_weights(printed, "sample.printed_composition")
+    point = _point_start_oxide_wt_percent(observation)
+    if point is not None:
+        weights, field = point
+        return _tag_oxide_weights(weights, field)
+    identity = _identity_yield_oxide_wt_percent(observation)
+    if identity is not None:
+        return _tag_oxide_weights(identity, "identity.composition")
+    raise ResidueInventoryRefusal(
+        "initial_composition_not_stated", "sample.initial_composition"
+    )
 
 
 def _mass_loss_sourced_alphas(
@@ -2881,7 +3162,7 @@ def predict_knudsen_residue_composition(
     )
     if (regime.regime_class.is_value and regime.regime_class.value is not RegimeClass.MOLECULAR) or contradicted:
         raise ResidueInventoryRefusal("knudsen_near_saturation_invalid", "non-molecular orifice regime")
-    wt_pct = _initial_oxide_wt_percent(experiment.sample)
+    wt_pct = _initial_oxide_wt_percent(experiment.sample, reference)
     # A unit reference mass fixes only the mol normalization; no sample mass
     # or apparatus scale is inferred from it. xi is invariant to this scale.
     initial = {oxide: weight / 100.0 / _formula_terms(oxide)[1] for oxide, weight in wt_pct.items()}
@@ -3536,6 +3817,9 @@ def _mass_loss_duration_provenance(
         "duration_source": duration_source,
         "duration_locator": duration_locator,
     }
+    duration_field = duration_source.split(" (", 1)[0]
+    if duration_field in _FLAGGED_DURATION_FIELDS:
+        provenance["input_field"] = duration_field
     markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
     if markova_schedule is not None:
         provenance["schedule_assumption"] = markova_schedule[1]
@@ -3745,12 +4029,19 @@ def predict_mass_loss_fraction(
         raise
 
     sample = getattr(experiment, "sample", None)
-    wt_pct = _initial_oxide_wt_percent(sample)
+    wt_pct = _initial_oxide_wt_percent(sample, observation)
     if temperature_K is None or not math.isfinite(float(temperature_K)):
         raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
     duration_s, duration_source, duration_provenance = (
         _mass_loss_duration_provenance(experiment, observation)
     )
+    composition_field = getattr(wt_pct, "field", None)
+    if (
+        isinstance(composition_field, str)
+        and composition_field
+        and composition_field != "sample.initial_composition"
+    ):
+        duration_provenance["composition_field"] = composition_field
     richter_ramp = (
         getattr(observation, "source_id", None) == RICHTER_CAI_SOURCE_ID
         and bool(getattr(getattr(experiment, "thermal_schedule", None), "ramps", None))
@@ -3826,6 +4117,16 @@ def _predict_mass_loss_fraction_after_duration(
             ("sample_mass_g", 1.0e-3),
             ("sample_mass_mg", 1.0e-6),
         ))
+    if sample_mass_kg is None or sample_mass_kg <= 0.0:
+        identity_mass = _identity_sample_mass_kg(observation)
+        if identity_mass is not None:
+            sample_mass_kg = identity_mass
+            provenance["mass_field"] = "identity.sample_mass_kg"
+    if sample_mass_kg is None or sample_mass_kg <= 0.0:
+        printed_mass = _printed_initial_mass_kg(observation)
+        if printed_mass is not None:
+            sample_mass_kg = printed_mass
+            provenance["mass_field"] = "initial_mass_mg_as_printed"
     if sample_mass_kg is None or sample_mass_kg <= 0.0:
         if not use_bounds:
             raise ResidueInventoryRefusal("sample_mass_not_stated", "sample.mass_kg point")
@@ -4436,6 +4737,10 @@ def _predict_mass_loss_fraction_after_duration(
             metadata["below_threshold_omissions"] = payload
         if not_modelled:
             metadata["not_modelled_oxides"] = json.dumps(sorted(not_modelled))
+        for key in ("input_field", "composition_field", "mass_field"):
+            name = provenance.get(key)
+            if isinstance(name, str) and name:
+                flags.add(f"input_field:{name}")
         composition_wt_pct = None
         final_inventory_mol = None
         if project_composition:
