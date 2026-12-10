@@ -19,6 +19,7 @@ import sys
 import pytest
 
 import benchmarks.engine_throughput_bench as bench
+from scripts._pytest_env import pytest_child_environment
 from benchmarks.engine_throughput_bench import (
     BASELINE_PATH,
     MACHINE_CLASS,
@@ -387,6 +388,7 @@ def test_pytest_gate_refusal_is_process_nonzero(tmp_path) -> None:
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-n0", str(test_path)],
         cwd=bench.REPO_ROOT,
+        env=pytest_child_environment(),
         capture_output=True,
         check=False,
         text=True,
@@ -396,6 +398,21 @@ def test_pytest_gate_refusal_is_process_nonzero(tmp_path) -> None:
     assert result.returncode != 0
     assert "REFUSED-MEASUREMENT" in result.stdout
     assert "xfailed" not in result.stdout
+
+
+def test_pytest_child_environment_drops_parent_report_options(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(
+        "PYTEST_ADDOPTS",
+        "--junitxml=pytest-results.xml --report-log=pytest-report.jsonl",
+    )
+    monkeypatch.setenv("PYTEST_PLUGINS", "tests._plugins.parent_only")
+
+    environment = pytest_child_environment()
+
+    assert "PYTEST_ADDOPTS" not in environment
+    assert "PYTEST_PLUGINS" not in environment
 
 
 def test_pytest_gate_accepts_power_sane_state(

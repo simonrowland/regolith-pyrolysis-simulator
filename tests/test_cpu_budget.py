@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
+from scripts._pytest_env import pytest_child_environment
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -72,7 +73,7 @@ def _run_probe(
     if junit_xml is not None:
         command.extend(("--junitxml", str(junit_xml)))
     command.append(str(test_file))
-    environment = {**os.environ, "PYTEST_ADDOPTS": ""}
+    environment = os.environ.copy()
     if xdist_workers is not None:
         for key in tuple(environment):
             if key.startswith("PYTEST_XDIST_"):
@@ -80,7 +81,7 @@ def _run_probe(
     result = subprocess.run(
         command,
         cwd=REPO_ROOT,
-        env=environment,
+        env=pytest_child_environment(environment),
         capture_output=True,
         text=True,
         timeout=30,

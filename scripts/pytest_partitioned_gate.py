@@ -26,13 +26,20 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts._pytest_env import pytest_child_environment
+
 
 def _run_bucket(name: str, args: list[str], repo_root: Path) -> int:
     env = os.environ.copy()
     env["REGOLITH_PYTEST_BUCKET"] = name
     print(f"== pytest {name} bucket ==")
     print(" ".join(args))
-    completed = subprocess.run(args, cwd=repo_root, env=env)
+    completed = subprocess.run(
+        args,
+        cwd=repo_root,
+        env=pytest_child_environment(env),
+    )
     return completed.returncode
 
 
