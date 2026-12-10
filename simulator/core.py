@@ -2992,61 +2992,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
         F-B1: the commit half of the pre/post-interleave split.  The
         kernel re-runs the full pre-commit validator stack inside
-        ``commit_batch`` (defence in depth). Before committing an oxygen-
-        bearing overhead debit, this boundary declares an already mixed
-        feedstock/reagent O pool pro-rata so the ledger can retain both origins.
+        ``commit_batch`` (defence in depth). The ledger attributes overhead
+        oxygen withdrawals within each gas species, so an O2 debit cannot
+        take oxygen provenance from SiO or another gas.
         """
         kernel = self._require_chem_kernel()
-        overhead_debits = proposal.debits.get('process.overhead_gas', {})
-        # Premise: proposal amounts are species mol and each resolved formula
-        # supplies O atoms per molecule. Algebra: sum(n_i * nu_O_i) gives the
-        # O atoms being withdrawn. Units are mol species * O atoms/species,
-        # hence mol-atoms; only a positive O debit can consume this pool.
-        oxygen_atom_debit_mol = math.fsum(
-            float(species_mol)
-            * float(
-                resolve_species_formula(
-                    str(species), self.species_formula_registry
-                ).elements.get('O', 0.0)
-            )
-            for species, species_mol in overhead_debits.items()
-            if float(species_mol) > 0.0
-        )
-        if oxygen_atom_debit_mol > 0.0:
-            overhead_o_origins = (
-                self.atom_ledger.origin_atom_moles_by_account()
-                .get('process.overhead_gas', {})
-                .get('O', {})
-            )
-            if sum(
-                float(amount) > 0.0
-                for amount in overhead_o_origins.values()
-            ) > 1:
-                # Inlet O2 is reagent (core.py:16918-16925), while oxide
-                # evaporation credits co-evolved oxygen with the parent atoms
-                # (engines/builtin/evaporation_transition.py:327-345). Keep
-                # that distinction: reagent provenance reads live origin
-                # balances at simulator/core.py:3076-3105. O2 bubbler telemetry
-                # does not consume this split; it tracks separately identified
-                # external O2 against total O2 species flow at
-                # simulator/core.py:3859-3918. Terminal yield
-                # disposition separates feedstock from reagent at
-                # simulator/accounting/yield_disposition.py:609-652 after the
-                # overhead bleed carries gas to terminal offgas at
-                # engines/builtin/overhead_bleed.py:413-421. The headspace is
-                # well mixed, so its O-atom withdrawal is pro-rata by origin.
-                # mark_amalgamated_pool selects the ledger allocator but does
-                # not combine the origin counters; apply records each source
-                # debit with pool_ratio attribution (simulator/accounting/
-                # ledger.py:470-489, 951-1005). This commit chokepoint covers
-                # pre/post-batch redox (simulator/core.py:3475, 16655,
-                # 16954-16956), O2-consuming evaporation
-                # (engines/builtin/evaporation_transition.py:327-345), and
-                # stage-3 alkali capture
-                # (engines/builtin/condensation_route.py:521-541).
-                self.atom_ledger.mark_amalgamated_pool(
-                    'process.overhead_gas', ('O',)
-                )
         balances_before = self.atom_ledger.kg_by_account()
         transition = kernel.commit_batch(
             intent,
@@ -16924,6 +16874,21 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     {OXYGEN_SPECIES: same_hour_inlet_o2_mol},
                     source='same-hour carrier inlet oxygen',
                     material_origin='reagent',
+                )
+                # Premise: the existing counter is external O2 retained from
+                # earlier hours, and this load adds a new commanded inlet.
+                # Algebra: E' = min(E + I, N_O2), where E and inlet I are mol
+                # O2 and N_O2 is live overhead O2 mol. The cap keeps external
+                # inventory within physical inventory; I=0 or N_O2=0 adds no
+                # external share. This prevents a later bleed from classifying
+                # commanded inlet oxygen as product O2.
+                overhead_o2_mol = self.atom_ledger.physical_mol_by_account(
+                    'process.overhead_gas'
+                ).get(OXYGEN_SPECIES, 0.0)
+                self._o2_bubbler_external_o2_in_overhead_mol = min(
+                    self._o2_bubbler_external_o2_overhead_mol()
+                    + same_hour_inlet_o2_mol,
+                    max(0.0, float(overhead_o2_mol or 0.0)),
                 )
         # Re-solve on the producer-committed pipe-inlet flux before Kress reads
         # pO2. A pre-route solve can match this flux exactly yet still use the
