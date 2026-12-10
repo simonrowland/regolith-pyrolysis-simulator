@@ -14929,6 +14929,83 @@ def test_initial_composition_leaf_fidelity_pin_rejects_mutated_value():
     assert errors and any("mismatch" in error for error in errors), errors
 
 
+def test_printed_trace_start_fidelity_pin_is_source_evidence(tmp_path, monkeypatch):
+    """A printed starting trace value is pinnable; neighboring metadata is not."""
+    source = b"sample,Cu\nEBT1,45.2\n"
+    artifact = tmp_path / "tables" / "trace-start.csv"
+    artifact.parent.mkdir()
+    artifact.write_bytes(source)
+    digest = hashlib.sha256(source).hexdigest()
+    locator = {
+        "source_path": "tables/trace-start.csv",
+        "source_sha256": digest,
+        "line_range": "2-2",
+    }
+    doc = _minimal_extract()
+    doc["species"] = {}
+    doc["experiments"] = [
+        {
+            "sample": {
+                "printed_trace_composition_ppm": {
+                    "state": {"tag": "value", "value": {"Cu": "45.2"}},
+                },
+                "metadata_note": {
+                    "state": {"tag": "value", "value": {"Cu": "45.2"}},
+                },
+            },
+        },
+    ]
+    sample = {
+        "path": "experiments[0].sample.printed_trace_composition_ppm.state.value.Cu",
+        "value": "45.2",
+        "reviewed_by": "independent reader",
+        "reviewed_on": "2026-12-10",
+        "locator": locator,
+    }
+    doc["fidelity_samples"] = [sample]
+
+    errors = vle.validate_extract_document(
+        doc,
+        expected_source_id="fixture-source",
+        pre_policy_ids=set(),
+        check_fidelity_match=True,
+        artifact_root=tmp_path,
+    )
+    assert errors == [], errors
+    warnings = vle.fidelity_source_warnings(
+        doc, label="trace-start", artifact_root=tmp_path
+    )
+    assert not any(warning.kind == "source_blind_pin" for warning in warnings)
+    assert locator["source_sha256"] == hashlib.sha256(artifact.read_bytes()).hexdigest()
+    assert vle.check_fidelity_sample_matches(doc, sample) == []
+
+    metadata_pin = copy.deepcopy(sample)
+    metadata_pin["path"] = (
+        "experiments[0].sample.metadata_note.state.value.Cu"
+    )
+    doc["fidelity_samples"] = [metadata_pin]
+    metadata_errors = vle.validate_extract_document(
+        doc,
+        expected_source_id="fixture-source",
+        pre_policy_ids=set(),
+        check_fidelity_match=True,
+        artifact_root=tmp_path,
+    )
+    assert any("metadata-only paths refused" in error for error in metadata_errors)
+
+    doc["fidelity_samples"] = [sample]
+    with monkeypatch.context() as mutation:
+        mutation.setattr(vle, "_path_is_initial_composition_evidence", lambda _: False)
+        reverted_errors = vle.validate_extract_document(
+            doc,
+            expected_source_id="fixture-source",
+            pre_policy_ids=set(),
+            check_fidelity_match=True,
+            artifact_root=tmp_path,
+        )
+    assert any("metadata-only paths refused" in error for error in reverted_errors)
+
+
 def test_fidelity_sample_mutation_reds():
     """Prove the gate: mutate one extract value in memory → match test REDS.
 
