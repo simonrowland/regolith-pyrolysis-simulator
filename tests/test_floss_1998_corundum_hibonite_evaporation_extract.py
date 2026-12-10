@@ -460,7 +460,18 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         identity = observation.identity
         if "_ca6_" in observation.observation_id:
             assert conditions["composition"].state.is_value
-            assert identity.composition.is_value
+            starting = conditions["starting_composition"]
+            assert starting.state.is_value
+            assert starting.locator is not None
+            assert starting.state.value == {
+                "Al2O3": Decimal("89.26"),
+                "CaO": Decimal("8.35"),
+                "TiO2": Decimal("1.59"),
+                "MgO": Decimal("0.80"),
+                "Y2O3": Decimal("0.02"),
+                "ZrO2": Decimal("0.02"),
+                "HfO2": Decimal("0.02"),
+            }
         else:
             assert identity.composition.is_unknown
         for axis in (identity.total_pressure_Pa, identity.fO2_Pa):
