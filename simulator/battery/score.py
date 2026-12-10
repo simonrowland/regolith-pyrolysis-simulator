@@ -2245,6 +2245,107 @@ def _initial_charge_composition_notice(reference: Observation) -> Notice | None:
     )
 
 
+def _no_sign_sentence(*, over_limit: bool) -> str:
+    """No effusion-regime sign is claimed.
+
+    Drowart, Chatillon, Hastie and Bonnell (Pure Appl. Chem. 77, 2005)
+    keep the Hertz-Knudsen relation inside about ±2.5% for K = λ/(2r)
+    from 0.4 to 8, a two-sided band. A sharp aperture carries more mass
+    than free-molecular flow once it leaves that regime (Liepmann, J.
+    Fluid Mech. 10, 1961, 65), so the molecular inversion can read high.
+    Motzfeldt depletion, p_cell/p_eq = 1 / (1 + W_o A_o / (α A_sample)),
+    is fixed by geometry and α and does not flip at the cell-pressure
+    ceiling. The sign needs L/d, areas and α, which this notice does not
+    have, so it does not assert one.
+    """
+
+    if over_limit:
+        return "bias direction is not claimed: the ceiling does not fix the sign"
+    return (
+        "bias direction is not claimed because the in-cell pressure "
+        "sum is not shown to exceed the free-molecular limit"
+    )
+
+
+def _in_cell_regime_flag_clause(detail: Mapping) -> str:
+    """State the unverified in-cell regime and the pressure against its limit."""
+
+    sum_pa = detail.get("printed_partial_pressure_sum_Pa")
+    lower_pa = detail.get("printed_partial_pressure_lower_bound_Pa")
+    limit = detail.get("pressure_limit_Pa")
+    if lower_pa is not None and (sum_pa is None or str(sum_pa) == str(lower_pa)):
+        reported = f"in_cell_pressure_lower_bound_Pa={lower_pa}"
+        comparable = lower_pa
+    elif sum_pa is not None:
+        reported = f"in_cell_pressure_sum_Pa={sum_pa}"
+        comparable = sum_pa
+    elif lower_pa is not None:
+        reported = (
+            "in_cell_pressure_sum=unavailable; "
+            f"in_cell_pressure_lower_bound_Pa={lower_pa}"
+        )
+        comparable = None
+    else:
+        reported = "in_cell_pressure_sum=unavailable"
+        comparable = None
+    limit_text = "unavailable" if limit is None else str(limit)
+    over_limit = False
+    if comparable is not None and limit is not None:
+        try:
+            over_limit = Decimal(str(comparable)) > Decimal(str(limit))
+        except (InvalidOperation, ValueError, ArithmeticError):
+            over_limit = False
+    return (
+        f"regime unverified; {reported}; pressure_limit_Pa={limit_text}; "
+        f"{_no_sign_sentence(over_limit=over_limit)}"
+    )
+
+
+def _published_knudsen_flag_clause(detail: Mapping) -> str | None:
+    """Regime notice for a published Kn below the free-molecular minimum."""
+
+    kn = detail.get("knudsen_number_orifice")
+    if kn is None:
+        return None
+    threshold = detail.get("threshold")
+    threshold_text = "unavailable" if threshold is None else str(threshold)
+    return (
+        "regime unverified; "
+        f"knudsen_number_orifice={kn}; "
+        f"free_molecular_knudsen_min={threshold_text}; "
+        f"{_no_sign_sentence(over_limit=True)}"
+    )
+
+
+def _pressure_to_diameter_flag_clause(detail: Mapping) -> str:
+    """Regime notice for a measured cell pressure over the p/d limit."""
+
+    def _text(value: object) -> str:
+        return "unavailable" if value is None else str(value)
+
+    return (
+        "regime unverified; "
+        f"in_cell_total_pressure_Pa={_text(detail.get('in_cell_total_pressure_Pa'))}; "
+        "pressure_to_diameter_Pa_per_mm="
+        f"{_text(detail.get('pressure_to_diameter_Pa_per_mm'))}; "
+        f"pressure_limit_Pa={_text(detail.get('pressure_limit_Pa'))}; "
+        f"{_no_sign_sentence(over_limit=True)}"
+    )
+
+
+def _background_flag_clause(detail: Mapping) -> str:
+    """Printed background bound against the KEMS ceiling. No bias sign."""
+
+    def _text(value: object) -> str:
+        return "unavailable" if value is None else str(value)
+
+    return (
+        f"printed_background_lower_Pa={_text(detail.get('lower_bound_Pa'))}; "
+        f"printed_background_upper_Pa={_text(detail.get('upper_bound_Pa'))}; "
+        f"background_limit_Pa={_text(detail.get('threshold_Pa'))}"
+    )
+
+
 def _has_calibration_not_grounded(checks: Iterable[GateCheck]) -> bool:
     for candidate in checks:
         check = _require_gate_check(candidate)
@@ -2408,7 +2509,6 @@ def _unverified_apparatus_notices(
             check,
             experiment=experiment,
             allow_calibration=allow_calibration,
-            allow_missing_calibration=kems_activity,
             allow_missing_geometry=predict_and_flag or kems_activity,
             allow_unknown_method=(
                 predict_and_flag and quantity is not Quantity.ACTIVITY_COEFFICIENT
@@ -2484,6 +2584,9 @@ def _unverified_apparatus_notices(
                 experiment.method.is_value
                 and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
             ):
+                # Integration keeps the Knudsen claim sentence in this order.
+                # The oxide bridge appends the pressure-versus-limit clause,
+                # including the no-bias-sign sentence, on the same notice.
                 reason = (
                     "apparatus_unverified:in_cell_partial_pressure_sum; "
                     f"original_reason={original_reason}; "
@@ -2492,7 +2595,8 @@ def _unverified_apparatus_notices(
                     "default=engine-native input path on the unchanged row; "
                     "flag=regime_unverified: source claims molecular-flow "
                     "Knudsen effusion; regime_default=authors' molecular-flow "
-                    f"Knudsen claim; regime_limit={regime_limit}"
+                    f"Knudsen claim; regime_limit={regime_limit}; "
+                    f"{_in_cell_regime_flag_clause(detail)}"
                 )
             else:
                 reason = (
@@ -2500,7 +2604,9 @@ def _unverified_apparatus_notices(
                     f"original_reason={original_reason}; "
                     f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
                     "authority=extrapolated; "
-                    f"regime_limit={regime_limit}; default={stated_default}"
+                    f"regime_limit={regime_limit}; "
+                    f"{_in_cell_regime_flag_clause(detail)}; "
+                    f"default={stated_default}"
                 )
             band = (
                 f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
@@ -2548,6 +2654,69 @@ def _unverified_apparatus_notices(
                 f"authority=extrapolated; default={stated_default}"
             )
             band = None
+        elif fact == "orifice_knudsen" and (
+            regime_clause := _published_knudsen_flag_clause(detail)
+        ) is not None:
+            threshold = detail.get("threshold")
+            original_reason = str(
+                detail.get("reason")
+                or "published orifice Knudsen number is below the free-molecular minimum"
+            )
+            reason = (
+                "apparatus_unverified:orifice_knudsen; "
+                f"original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                f"{regime_clause}; "
+                f"default={stated_default}"
+            )
+            band = (
+                f"free-molecular orifice Knudsen number >= {threshold}"
+                if threshold is not None
+                else "free-molecular orifice Knudsen minimum unavailable"
+            )
+        elif fact == "orifice_pressure_to_diameter":
+            pressure_limit = detail.get("pressure_limit_Pa")
+            original_reason = str(
+                detail.get("reason")
+                or "measured cell pressure exceeds the free-molecular p/d limit"
+            )
+            reason = (
+                "apparatus_unverified:orifice_pressure_to_diameter; "
+                f"original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                f"{_pressure_to_diameter_flag_clause(detail)}; "
+                f"default={stated_default}"
+            )
+            band = (
+                f"free-molecular cell pressure <= {pressure_limit} Pa"
+                if pressure_limit is not None
+                else "free-molecular cell pressure limit unavailable"
+            )
+        elif fact == "background_pressure":
+            background_limit = detail.get("threshold_Pa")
+            original_reason = str(
+                detail.get("reason")
+                or (
+                    "unknown"
+                    if gates.reason is None
+                    else gates.reason.value
+                )
+            )
+            reason = (
+                "apparatus_unverified:background_pressure; "
+                f"original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                f"{_background_flag_clause(detail)}; "
+                f"default={stated_default}"
+            )
+            band = (
+                f"KEMS background pressure <= {background_limit} Pa"
+                if background_limit is not None
+                else "KEMS background pressure limit unavailable"
+            )
         else:
             original_reason = str(
                 detail.get("reason")
@@ -16857,13 +17026,10 @@ def _catalog_evaluated_prediction(
     if evaluation.out_of_range:
         authority = Authority.EXTRAPOLATED
         notices = (
-            Notice(
-                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
-                affected_quantities=(quantity,),
-                reason="catalog_temperature_extrapolated",
+            _catalog_temperature_extrapolated_notice(
+                quantity=quantity,
                 origin=observation.observation_id or "catalog_evaluator",
-                band=f"[{low:g}, {high:g}] K",
-                authority=Authority.EXTRAPOLATED,
+                valid_temperature_K=(float(low), float(high)),
             ),
         )
     elif evaluation.status:
@@ -18470,6 +18636,26 @@ def _predict_with_engine(
             )
             if invalid_refusal is not None:
                 return invalid_refusal
+            bridged = _oxide_activity_vapour_bridge_prediction(
+                engine=engine,
+                channel=channel,
+                sources=sources,
+                identity=identity,
+                quantity=quantity,
+                formula=formula,
+                temperature_K=float(T),
+                composition_wt=wt,
+                po2=po2,
+                requested=requested,
+                engine_version=engine_version,
+                prior_notices=tuple(extra_notices),
+                printed_fo2=printed_fo2,
+                refusal_reason=exc.reason_code,
+                engine_reason=None,
+                detail=str(exc),
+            )
+            if bridged is not None:
+                return bridged
             return EnginePrediction(
                 engine=engine,
                 channel=channel,
@@ -18540,6 +18726,26 @@ def _predict_with_engine(
     if status != "ok":
         typed = str(refusal or status or "unavailable")
         engine_side_reason = str(getattr(cell, "engine_reason", None) or "")
+        bridged = _oxide_activity_vapour_bridge_prediction(
+            engine=engine,
+            channel=channel,
+            sources=sources,
+            identity=identity,
+            quantity=quantity,
+            formula=formula,
+            temperature_K=float(T),
+            composition_wt=wt,
+            po2=po2,
+            requested=requested,
+            engine_version=engine_version,
+            prior_notices=notices,
+            printed_fo2=printed_fo2,
+            refusal_reason=typed,
+            engine_reason=engine_side_reason or None,
+            detail=None,
+        )
+        if bridged is not None:
+            return bridged
         if engine is Engine.MAGEMIN and quantity is Quantity.ACTIVITY:
             cell_status = str(getattr(cell, "engine_status", "") or "")
             worker_failure = _engine_worker_lifecycle_failure(cell)
@@ -31939,3 +32145,238 @@ def _eliezer_howald_figure1_scoring_preset(
             ),
         )
     return {figure_experiment_id: figure_experiment}, score_observations
+
+
+def _catalog_temperature_extrapolated_notice(
+    *,
+    quantity: Quantity,
+    origin: str,
+    valid_temperature_K: tuple[float, float],
+) -> Notice:
+    """The catalog temperature-continuation notice.
+
+    ``_catalog_evaluated_prediction`` and the oxide-activity vapour bridge
+    both flag the same continuation. The band is the evaluator's certified
+    range, formatted once. A second builder would let one path drop the
+    band the other still prints.
+    """
+
+    low, high = valid_temperature_K
+    return Notice(
+        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+        affected_quantities=(quantity,),
+        reason="catalog_temperature_extrapolated",
+        origin=origin,
+        band=f"[{float(low):g}, {float(high):g}] K",
+        authority=Authority.EXTRAPOLATED,
+    )
+
+
+def _oxide_activity_vapour_bridge_prediction(
+    *,
+    engine: Engine,
+    channel: str,
+    sources: tuple[str, ...],
+    identity: Identity,
+    quantity: Quantity,
+    formula: str,
+    temperature_K: float,
+    composition_wt: Mapping[str, float] | None,
+    po2: object,
+    requested: State[Composition] | None,
+    engine_version: str | None,
+    prior_notices: tuple[Notice, ...],
+    printed_fo2: bool,
+    refusal_reason: str | None,
+    engine_reason: str | None,
+    detail: str | None,
+) -> EnginePrediction | None:
+    """Flagged vapour pressure when MELTS refuses before launch.
+
+    ``oxide_activity_vapour_bridge_reason`` is the only admission decision.
+    None leaves the caller's refusal unchanged. Once that decision names a
+    reason, this returns a prediction and does not launch MELTS: a flagged
+    pressure, or a typed refusal when the table cannot be called.
+    """
+
+    if quantity not in _VAPOUR_EQUILIBRIUM:
+        return None
+    from engines.alphamelts.domain import DEFAULT_SILICATE_NETWORK_BAND_WT_PCT
+    from simulator.chemistry.melt_activity import (
+        OxideActivityVapourBalanceError,
+        oxide_activity_vapour_bridge_reason,
+        predict_oxide_activity_vapour,
+    )
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        PO2_COMMANDED,
+        PO2_OXYGEN_BALANCE_EFFUSION,
+        _solve_cell_oxygen_balance,
+    )
+
+    admitted = oxide_activity_vapour_bridge_reason(
+        refusal_reason=refusal_reason,
+        engine_reason=engine_reason,
+        detail=detail,
+    )
+    if admitted is None:
+        return None
+
+    commanded_bar: float | None = None
+    oxygen_balance = None
+    mode = getattr(po2, "mode", None)
+    supplied_bar = getattr(po2, "po2_bar", None)
+    if mode == PO2_COMMANDED and supplied_bar is not None:
+        commanded = float(supplied_bar)
+        if math.isfinite(commanded) and commanded > 0.0:
+            commanded_bar = commanded
+    elif mode == PO2_OXYGEN_BALANCE_EFFUSION and supplied_bar is None:
+        cell_material = getattr(po2, "cell_material", None)
+
+        def oxygen_balance(species_parents, model_pa):
+            # Pa from the vapour table; the cell solver's residual is
+            # homogeneous in pressure, and its wall gases are in bar.
+            from openimcc.gas import oxygen_balance_species_metadata
+
+            def model_bar(pO2_bar: float) -> dict[str, float]:
+                pressures = model_pa(pO2_bar)
+                return {
+                    name: float(value) / PA_PER_BAR
+                    for name, value in pressures.items()
+                }
+
+            try:
+                metadata = oxygen_balance_species_metadata(species_parents)
+                solved_bar, _pressures, _solved, _fraction, _info = (
+                    _solve_cell_oxygen_balance(
+                        model_bar,
+                        metadata,
+                        temperature_K=float(temperature_K),
+                        cell_material=cell_material,
+                    )
+                )
+            except OxideActivityVapourBalanceError:
+                raise
+            except Exception as exc:
+                raise OxideActivityVapourBalanceError(str(exc)) from exc
+            return float(solved_bar)
+
+    result = predict_oxide_activity_vapour(
+        formula,
+        dict(composition_wt or {}),
+        temperature_K,
+        commanded_bar,
+        original_reason=admitted,
+        certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+        oxygen_balance=oxygen_balance,
+    )
+    call_evidence = f"oxide_activity_vapour_bridge:{admitted}"
+    if result.pressure_Pa is None or result.refusal_reason is not None:
+        reason, state = {
+            "no_usable_composition": (
+                RefusalReason.IDENTITY_INCOMPLETE,
+                ExecutionState.NOT_PROBED,
+            ),
+            "no_temperature": (
+                RefusalReason.IDENTITY_UNKNOWN,
+                ExecutionState.NOT_PROBED,
+            ),
+            "non_numeric": (
+                RefusalReason.INVALID_IDENTITY,
+                ExecutionState.NOT_PROBED,
+            ),
+            "no_vapour_pressure_row": (
+                RefusalReason.UNSUPPORTED,
+                ExecutionState.UNSUPPORTED,
+            ),
+            "missing_pO2": (
+                RefusalReason.IDENTITY_INCOMPLETE,
+                ExecutionState.NOT_PROBED,
+            ),
+            "oxygen_balance_unsolved": (
+                RefusalReason.UNSUPPORTED,
+                ExecutionState.UNSUPPORTED,
+            ),
+        }.get(
+            str(result.refusal_reason),
+            (RefusalReason.UNSUPPORTED, ExecutionState.UNSUPPORTED),
+        )
+        refusal_detail: dict[str, object] = {
+            "reason": result.refusal_reason or "oxide_activity_vapour_bridge",
+            "original_reason": result.original_reason,
+        }
+        if result.detail:
+            refusal_detail["detail"] = result.detail
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=state, call_evidence=call_evidence),
+            authority=Authority.REFUSED,
+            notices=tuple(prior_notices),
+            coefficient_sources=sources,
+            lineage_complete=False,
+            refusal_reason=reason,
+            refusal_detail=refusal_detail,
+            identity=identity,
+            requested_composition=requested,
+            version=engine_version,
+        )
+
+    authority = (
+        Authority.BRIDGE
+        if result.authority == "bridge"
+        else Authority.EXTRAPOLATED
+    )
+    notices = tuple(prior_notices)
+    bridge_origin = (
+        "simulator.chemistry.melt_activity.predict_oxide_activity_vapour"
+    )
+    if result.notice:
+        notices = union_notices(
+            notices,
+            (
+                Notice(
+                    kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                    affected_quantities=(quantity,),
+                    reason=result.notice,
+                    origin=bridge_origin,
+                    band=result.band,
+                    authority=authority,
+                ),
+            ),
+        )
+    if result.temperature_band_K is not None:
+        notices = union_notices(
+            notices,
+            (
+                _catalog_temperature_extrapolated_notice(
+                    quantity=quantity,
+                    origin=bridge_origin,
+                    valid_temperature_K=result.temperature_band_K,
+                ),
+            ),
+        )
+    low_wt, high_wt = result.certified_band_wt_pct
+    return EnginePrediction(
+        engine=engine,
+        channel=channel,
+        execution=Execution(
+            state=ExecutionState.PRODUCED,
+            call_evidence=call_evidence,
+        ),
+        value=as_decimal(str(result.pressure_Pa)),
+        unit="Pa",
+        authority=authority,
+        notices=notices,
+        coefficient_sources=sources,
+        lineage_complete=lineage_complete_for(sources),
+        certified_band={
+            "SiO2_wt_pct": (Decimal(str(low_wt)), Decimal(str(high_wt))),
+        },
+        identity=_prediction_identity_with_fo2(
+            identity,
+            result.pO2_bar,
+            preserve_existing=printed_fo2,
+        ),
+        requested_composition=requested,
+        version=engine_version,
+    )

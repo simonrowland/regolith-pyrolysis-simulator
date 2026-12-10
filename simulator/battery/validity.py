@@ -160,11 +160,18 @@ def _missing_apparatus_fact(
     *,
     experiment: Experiment,
     allow_calibration: bool = False,
-    allow_missing_calibration: bool = False,
     allow_missing_geometry: bool = False,
     allow_unknown_method: bool = False,
 ) -> str | None:
-    """Name absent apparatus evidence while leaving explicit failures refused."""
+    """Name a failed check the scorer flags. Invalid geometry stays refused.
+
+    One decision for every row. A published sub-threshold orifice Knudsen
+    number, a measured p/d failure, a failed in-cell pressure sum, a missing
+    calibration, and a stated high or straddling background are out-of-domain
+    physics (d-460): the gate still fails, and the scorer flags the printed
+    value against its limit. Invalid geometry returns None, which drops the
+    notice set and refuses the row.
+    """
 
     check = _require_gate_check(check)
     if check.passed:
@@ -176,16 +183,16 @@ def _missing_apparatus_fact(
         and experiment.method.is_unknown
     ):
         return "method_unknown"
-    if check.name == "background_pressure_stated":
+    if check.name in {"background_pressure", "background_pressure_stated"}:
+        # High or straddling background is decided here for every row.
+        # The gate still reports BACKGROUND_PRESSURE_HIGH or the straddle.
         return "background_pressure"
     if check.name == "orifice_knudsen":
-        reason = str(detail.get("reason") or "").casefold()
-        if "unknown" in reason or "not published" in reason or "missing" in reason:
-            return "orifice_knudsen"
-        return None
-    if check.name == "background_pressure":
-        # A stated high or straddling background is an explicit failure.
-        return None
+        # Unpublished Kn and a published number below the free-molecular
+        # minimum are the same scoring flag. The notice distinguishes them.
+        return "orifice_knudsen"
+    if check.name == "orifice_pressure_to_diameter":
+        return "orifice_pressure_to_diameter"
     if check.name == "kems_calibration":
         missing = detail.get("missing")
         calibration = (
@@ -194,18 +201,18 @@ def _missing_apparatus_fact(
             else experiment.apparatus.calibration
         )
         if (
-            allow_missing_calibration
-            and isinstance(missing, (list, tuple, set))
+            isinstance(missing, (list, tuple, set))
             and set(missing) == {"calibration"}
             and not _calibration_standard_is_recorded(calibration)
         ):
             return "calibration_not_grounded"
-    if check.name == "in_cell_partial_pressure_sum":
-        # The gate records a lower bound here when it alone proves the cell is
-        # over the limit. That is an explicit regime failure, not absent input.
-        if detail.get("printed_partial_pressure_sum_Pa") is None:
-            return "in_cell_partial_pressure_sum"
         return None
+    if check.name == "in_cell_partial_pressure_sum":
+        # d-460: a failed in-cell regime is unverified apparatus, including
+        # when the printed sum or a copied lower bound is already over the
+        # free-molecular ceiling. The ceiling flags the comparison. It is
+        # not a reason the engine cannot be called.
+        return "in_cell_partial_pressure_sum"
     if check.name == "geometry_determinants":
         missing = detail.get("missing")
         if detail.get("invalid"):
