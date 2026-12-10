@@ -239,6 +239,7 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
             "process.wall_deposit_segment_stage_1_to_stage_2"
         ] == pytest.approx(throat_m2 * 4.5)
         assert 0.0 < downstream < upstream
+        print("PROBE-JSON-BEGIN", __import__("json").dumps({"probe": "zero_cover", "ratio": downstream / upstream}), "PROBE-JSON-END", flush=True)
         assert ZERO_COVER_MASS_RATIO_REGEN is not None, "controller regen pending"
         assert downstream / upstream == pytest.approx(
             ZERO_COVER_MASS_RATIO_REGEN, rel=1.0e-9
