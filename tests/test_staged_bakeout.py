@@ -356,7 +356,11 @@ def test_c2a_staged_ferric_divergence_remains_diagnostic():
         # ``available_o2_mol`` is the committed overhead gas offered to this
         # same-hour Kress settlement; only that much O2 can fund the update.
         offered_o2_mol = attempt["available_o2_mol"]
+        committed_o2_mol = attempt[
+            "committed_overhead_o2_before_respeciation_mol"
+        ]
         assert offered_o2_mol > 0.0
+        assert offered_o2_mol == pytest.approx(committed_o2_mol)
         assert attempt["applied_o2_mol"] == pytest.approx(
             offered_o2_mol,
         )
