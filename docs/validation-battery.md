@@ -134,7 +134,7 @@ The scored set is `SCORE_ENGINE_SET` in `simulator/battery/score.py`:
 
 | Token | Engine | Composition it takes |
 |---|---|---|
-| `internal-analytical` | The simulator's empirical screening engine, using built-in Ellingham/Antoine models | One homogeneous liquid |
+| `internal-analytical` | The simulator's empirical screening engine, using built-in Ellingham/Antoine models; it cannot certify yield or phase claims | One homogeneous liquid |
 | `openimcc` | [OpenIMCC](https://github.com/simonrowland/openimcc) associate melt-activity and gas model | One homogeneous liquid |
 | `vaporock` | VapoRock vapour–melt equilibrium | One homogeneous liquid |
 | `alphamelts` | alphaMELTS | Resolves the liquid from a bulk composition |
