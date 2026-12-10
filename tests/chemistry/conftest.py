@@ -15,7 +15,11 @@ import pytest
 
 from simulator.core import PyrolysisSimulator
 from simulator.state import CampaignPhase, DecisionType
-from tests.chemistry.support import _build_sim, _load_yaml
+from tests.chemistry.support import (
+    _build_sim,
+    _force_vaporock_unavailable_for_sim,
+    _load_yaml,
+)
 
 
 @pytest.fixture(scope="module")
