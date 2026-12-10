@@ -7,6 +7,7 @@ import tarfile
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 import pytest
 
 import simulator.battery.leaderboard as leaderboard_module
@@ -356,10 +357,17 @@ def test_archive_without_comparison_member_ignores_workspace_sidecar(
     monkeypatch.setattr(
         reality_panel, "_independent_identity_registry", lambda *_args: frozenset()
     )
+
+    def observation_index(
+        root: Path,
+        sources: tuple[str, ...] | None = None,
+    ) -> tuple[dict[str, Any], dict[str, tuple[str, ...]]]:
+        return catalog, reality_panel._observation_source_index(catalog)
+
     monkeypatch.setattr(
         reality_panel,
         "_load_reality_panel_observation_index",
-        lambda _root: (catalog, reality_panel._observation_source_index(catalog)),
+        observation_index,
     )
 
     row = _residual(public_id, source=public_source)
