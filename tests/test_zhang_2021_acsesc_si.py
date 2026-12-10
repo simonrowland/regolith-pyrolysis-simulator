@@ -54,6 +54,8 @@ ZHANG_ALPHA_POINT_PINS = {
         "Bas1200C": (1473.15, 0.07, "0.07 ± 0.02"),
     },
 }
+ZHANG_SI_SOURCE_SHA256 = "c0499ea7d6b5bae37e72b81f5474c9e00a8c159855086fff9847e582dbd95d7b"
+ZHANG_MAIN_SOURCE_SHA256 = "c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e"
 
 
 def _assert_source_pins(doc: dict) -> None:
@@ -89,6 +91,15 @@ def _assert_source_pins(doc: dict) -> None:
     assert len(weights) == 12
     assert len(compositions) == 12
     assert len(mass_loss) == 12
+    assert [pin["locator"]["source_sha256"] for pin in doc["fidelity_samples"]] == [
+        ZHANG_SI_SOURCE_SHA256,
+        ZHANG_MAIN_SOURCE_SHA256,
+        ZHANG_MAIN_SOURCE_SHA256,
+        ZHANG_SI_SOURCE_SHA256,
+        ZHANG_MAIN_SOURCE_SHA256,
+    ]
+    assert doc["fidelity_samples"][3]["value"] == 32.4
+    assert doc["fidelity_samples"][4]["value"] == 15
     assert {row["values"]["sample"] for row in mass_loss} == set(
         ZHANG_TIME_MIN_AND_SECONDS
     )
@@ -101,6 +112,25 @@ def _assert_source_pins(doc: dict) -> None:
     assert doc["scope_assessment"]["note"].count("608 individual EPMA spot analyses") == 1
     assert "S2–S9: 488; S10: 67; S11: 53" in doc["scope_assessment"]["note"]
     for row in compositions:
+        sample = row["values"]["sample"]
+        minutes, expected_duration_s = ZHANG_TIME_MIN_AND_SECONDS[sample]
+        duration = row["point_conditions"]["duration_s"]
+        assert duration["state"]["value"] == {
+            "kind": "point",
+            "point": str(expected_duration_s),
+        }
+        assert duration["locator"]["source_path"] == (
+            "raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf"
+        )
+        assert duration["locator"]["source_sha256"] == ZHANG_MAIN_SOURCE_SHA256
+        assert duration["locator"]["page"] == 71
+        assert duration["locator"]["pdf_page_index"] == 70
+        assert duration["locator"]["table"] == "1"
+        assert duration["locator"]["row"] == sample
+        assert duration["locator"]["column"] == "Time (min.)"
+        assert duration["locator"]["note"] == (
+            f"Printed Table 1 time = {minutes} min.; stored in seconds"
+        )
         assert "composition_wt_pct" not in row["values"]
         assert "total_pressure_Pa" not in row["values"]
         assert row["point_conditions"]["total_pressure_Pa"]["state"]["value"] == {
@@ -168,6 +198,17 @@ def test_zhang_si_render_pins_rows_and_rejects_value_mutation() -> None:
     mutated["species"]["unknown"]["observations"][0]["values"]["runs"][0]["mass_before_mg"] = 40.5
     with pytest.raises(AssertionError):
         _assert_source_pins(mutated)
+
+    mutated_duration = deepcopy(doc)
+    residue = next(
+        row
+        for row in mutated_duration["species"]["unknown"]["observations"]
+        if row["observation_id"]
+        == "zhang_2021_table1_bas1400c15m_residue_composition"
+    )
+    residue["point_conditions"]["duration_s"]["state"]["value"]["point"] = "901"
+    with pytest.raises(AssertionError):
+        _assert_source_pins(mutated_duration)
 
 
 def _assert_zhang_residue_components(result, source_doc: dict) -> dict[str, list]:
@@ -239,6 +280,15 @@ def _assert_zhang_residue_components(result, source_doc: dict) -> dict[str, list
             assert source_temperature.state.value == temperature_C
             assert source_temperature.locator is not None
             assert source_temperature.locator.page == 71
+        _minutes, expected_duration_s = ZHANG_TIME_MIN_AND_SECONDS[sample]
+        duration = child.point_conditions["duration_s"]
+        assert duration.state.is_value
+        assert duration.state.value.kind.value == "point"
+        assert duration.state.value.point == Decimal(str(expected_duration_s))
+        assert duration.locator is not None
+        assert duration.locator.page == 71
+        assert duration.locator.table == "1"
+        assert duration.locator.row == sample
         by_parent[parent_id] = children
 
     return by_parent
