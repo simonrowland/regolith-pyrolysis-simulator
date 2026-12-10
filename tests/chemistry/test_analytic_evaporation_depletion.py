@@ -393,6 +393,63 @@ def test_o2_consuming_vapors_share_overhead_o2_reactant(
     assert required_o2_kg == pytest.approx(expected_o2_draw_kg, rel=1e-12)
 
 
+def test_same_hour_o2_producer_funds_consuming_vapor_before_ledger_commit(
+    vapor_pressure_data, feedstocks_data, setpoints_data
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    sim.start_campaign(CampaignPhase.C2A)
+    assert sim.atom_ledger.kg_by_account("process.overhead_gas").get(
+        "O2", 0.0
+    ) == 0.0
+    producer = "TiO"
+    consumer = "CrO2"
+    stoich = {
+        species: sim._evaporation_stoich(
+            species, _species_data(sim, species)
+        )
+        for species in (producer, consumer)
+    }
+    assert stoich[producer]["O2_per_product_kg"] > 0.0
+    assert stoich[consumer]["O2_per_product_kg"] < 0.0
+    raw_rates = {consumer: 1e-3, producer: 1e-3}
+
+    # Premise: TiO releases 0.5 mol O2/mol TiO, while CrO2 consumes 0.25
+    # mol O2/mol CrO2. At these equal kg/h rates the TiO coproduct exceeds
+    # the CrO2 demand. Algebra: sum(rate_i * O2_per_product_i) is kg O2/h;
+    # the parent-depleted source credits fund the consumer in the same tick.
+    # Unit check: kg vapor/h * kg O2/kg vapor = kg O2/h. Without a starting
+    # overhead O2 stock, a remaining positive CrO2 rate proves that the
+    # same-hour producer was included; no source leaves CrO2 at exact zero.
+    smoothed = sim._apply_analytic_evaporation_depletion(_flux(raw_rates))
+    assert smoothed.species_kg_hr[producer] > 0.0
+    assert smoothed.species_kg_hr[consumer] > 0.0
+    net_o2_kg_hr = sum(
+        smoothed.species_kg_hr[species]
+        * stoich[species]["O2_per_product_kg"]
+        for species in (producer, consumer)
+    )
+    assert net_o2_kg_hr > 0.0
+
+    sim._configure_condensation_operating_conditions(smoothed)
+    sim._route_to_condensation(smoothed)
+    sim._update_melt_composition(smoothed)
+    evaporation_order = [
+        transition.name
+        for transition in sim.atom_ledger.transitions
+        if transition.name in {"evaporate_TiO", "evaporate_CrO2"}
+    ]
+    assert evaporation_order == ["evaporate_TiO", "evaporate_CrO2"]
+    assert sim.atom_ledger.kg_by_account("process.overhead_gas").get(
+        "O2", 0.0
+    ) > 0.0
+    assert abs(sim._make_snapshot().mass_balance_error_pct) <= 5e-12
+
+
 def test_representative_c2a_parent_pool_depletes_as_tail_not_dump(
     vapor_pressure_data, feedstocks_data, setpoints_data
 ):

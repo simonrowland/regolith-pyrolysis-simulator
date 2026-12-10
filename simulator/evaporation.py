@@ -2451,14 +2451,14 @@ class EvaporationMixin:
                 p_ref_Pa = 0.0
             else:
                 p_ref_Pa = p_ref_bar * PA_PER_BAR
-            # One mole per hour of this vapour. The projection's O2 mole
-            # rate is then nu, mol O2 per mol vapour. A negative oxygen
-            # term is consumption, not a coproduct source; the same clip
-            # as the source flux keeps nu at zero in that case.
+            # One mole per hour of this vapour makes the projected O2
+            # coefficient signed nu, mol O2 per mol vapour. Keep a negative
+            # coefficient: CrO2, for example, consumes 0.25 mol O2 per mol
+            # product, and that debit reduces the same-hour net gas balance.
             projected = self._project_evaporation_overhead_source_mol_hr(
                 {species: molar_mass_kg_mol}, {}
             )
-            nu_o2 = max(0.0, float(projected.get('O2', 0.0) or 0.0))
+            nu_o2 = float(projected.get('O2', 0.0) or 0.0)
             # Elemental Ti is the analytical ceiling whose liquid-oxide
             # exponent is already on the closure provenance. The batch
             # pressure used the melt fugacity. The duct coproduct partial
@@ -7367,6 +7367,32 @@ class EvaporationMixin:
                     product_rate if product_kg > 0.0 else 0.0,
                 )
 
+        # The current tick's producer transitions are committed before any
+        # O2-consuming vapor. Treat their post-parent-depletion coproduct as
+        # available for this interval: rate [kg product/h] times O2/product
+        # [kg/kg] times dt [h] is an O2 inventory [kg]. This matches the
+        # source-first ledger order and prevents Cr2O3 + O2 -> CrO2 from being
+        # forced to zero only because the pool was empty at tick start.
+        same_hour_o2_credit_kg_hr = 0.0
+        for parent_oxide in sorted(parent_groups):
+            for entry in parent_groups[parent_oxide]:
+                rate_kg_hr = float(effective_rates.get(entry['species'], 0.0))
+                O2_per_product_kg = float(
+                    entry['stoich'].get('O2_per_product_kg', 0.0)
+                )
+                oxygen_destination = str(
+                    entry['stoich'].get('oxygen_destination') or ''
+                )
+                if (
+                    rate_kg_hr > 0.0
+                    and O2_per_product_kg > 0.0
+                    and oxygen_destination != 'reservoir.fo2_buffer'
+                ):
+                    same_hour_o2_credit_kg_hr += (
+                        rate_kg_hr * O2_per_product_kg
+                    )
+        available_o2_kg += same_hour_o2_credit_kg_hr * dt_hr
+
         o2_draws: list[tuple[str, float]] = []
         for parent_oxide in sorted(parent_groups):
             for entry in parent_groups[parent_oxide]:
@@ -7636,18 +7662,41 @@ class EvaporationMixin:
             )
         )
         canonical_species_order = species_order
-        if any(reaction.get('uptake_mol', 0.0) > 0.0 for reaction in
-               route_result.stage3_reactive_alkali_by_species.values()):
-            # Commit actual gas-side oxygen sources before reactions debit
-            # them. Allocation was computed from the complete parcel above;
-            # this only satisfies the ledger's per-transition no-overdraft
-            # invariant, including sources outside the default SiO-first order.
-            stoich_by_species = {
-                sp: self._evaporation_stoich(sp, (
+        source_first_required = any(
+            reaction.get('uptake_mol', 0.0) > 0.0
+            for reaction in route_result.stage3_reactive_alkali_by_species.values()
+        )
+        stoich_by_species = {}
+        if not source_first_required:
+            for sp in species_order:
+                sp_data = (
                     self.vapor_pressures.get('metals', {}).get(sp)
-                    or self.vapor_pressures.get('oxide_vapors', {}).get(sp) or {}))
-                for sp in species_order
-            }
+                    or self.vapor_pressures.get('oxide_vapors', {}).get(sp)
+                    or {}
+                )
+                stoich = self._evaporation_stoich(sp, sp_data)
+                stoich_by_species[sp] = stoich
+                if (
+                    float(evap_flux.species_kg_hr.get(sp, 0.0) or 0.0) > 0.0
+                    and float(stoich.get('O2_per_product_kg', 0.0)) < 0.0
+                ):
+                    source_first_required = True
+                    break
+        if source_first_required:
+            # Commit actual gas-side oxygen sources before same-hour consumers
+            # debit them. Rate [kg vapor/h] times stoich [kg O2/kg vapor]
+            # sets the coproduct mass, and source-first ordering lets each
+            # transition use that pool without overdrawing the ledger.
+            for sp in species_order:
+                if sp not in stoich_by_species:
+                    sp_data = (
+                        self.vapor_pressures.get('metals', {}).get(sp)
+                        or self.vapor_pressures.get('oxide_vapors', {}).get(sp)
+                        or {}
+                    )
+                    stoich_by_species[sp] = self._evaporation_stoich(
+                        sp, sp_data
+                    )
             source_species = {
                 sp for sp in species_order
                 if _project_evaporation_overhead_source_mol_hr(
