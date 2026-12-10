@@ -370,6 +370,66 @@ class BuiltinEvaporationTransitionProvider(ChemistryProvider):
             atom_balance_proof=atom_proof,
         )
 
+        # Premise: one evaporative stoichiometry turns a single parent oxide
+        # into every vapor/condensate credit and its O2 coproduct. If the row
+        # consumes O2, oxygen atoms in the product come from both the oxide
+        # and the overhead O2 debit. Algebra: for O, allocate each product's
+        # atoms in the ratio parent_O : consumed_O2_O; all other elements
+        # map to the same element of the parent oxide. Every amount is
+        # mol-atoms. Sanity: Na2O -> Na2 + 0.5 O2 maps Na and coproduct O to
+        # Na2O; a negative-O2 row maps product O across both real sources.
+        # Limits: zero O2 debit maps all product O to the oxide; zero O in a
+        # product emits no O row. No atoms in unrelated overhead species or
+        # non-element-pool oxygen enter this credit mapping.
+        parent_oxygen_atoms = parent_oxide_formula.elements.get("O", 0.0) * oxide_mol
+        consumed_o2_mol = float(
+            debits.get("process.overhead_gas", {}).get("O2", 0.0)
+        )
+        consumed_o2_oxygen_atoms = 2.0 * consumed_o2_mol
+        source_oxygen_atoms = parent_oxygen_atoms + consumed_o2_oxygen_atoms
+        origin_credit_sources: dict[
+            str, dict[str, dict[str, list[dict[str, object]]]]
+        ] = {}
+        for account, species_moles in credits.items():
+            account_sources = origin_credit_sources.setdefault(account, {})
+            for product, product_mol in species_moles.items():
+                product_formula = resolve_species_formula(product, registry)
+                element_sources: dict[str, list[dict[str, object]]] = {}
+                for element, atoms_per_product in product_formula.elements.items():
+                    product_atoms = float(product_mol) * float(atoms_per_product)
+                    if product_atoms <= 0.0:
+                        continue
+                    sources: list[dict[str, object]] = []
+                    if element == "O" and consumed_o2_oxygen_atoms > 0.0:
+                        parent_share = (
+                            parent_oxygen_atoms / source_oxygen_atoms
+                            if source_oxygen_atoms > 0.0
+                            else 0.0
+                        )
+                        parent_product_atoms = product_atoms * parent_share
+                        o2_product_atoms = product_atoms - parent_product_atoms
+                        if parent_product_atoms > 0.0:
+                            sources.append({
+                                "account": "process.cleaned_melt",
+                                "species": parent_oxide,
+                                "mol_atoms": parent_product_atoms,
+                            })
+                        if o2_product_atoms > 0.0:
+                            sources.append({
+                                "account": "process.overhead_gas",
+                                "species": "O2",
+                                "mol_atoms": o2_product_atoms,
+                            })
+                    else:
+                        sources.append({
+                            "account": "process.cleaned_melt",
+                            "species": parent_oxide,
+                            "mol_atoms": product_atoms,
+                        })
+                    element_sources[str(element)] = sources
+                if element_sources:
+                    account_sources[str(product)] = element_sources
+
         return IntentResult(
             intent=ChemistryIntent.EVAPORATION_TRANSITION,
             status="ok",
@@ -378,6 +438,7 @@ class BuiltinEvaporationTransitionProvider(ChemistryProvider):
             diagnostic={
                 "credited_condensed_kg": float(condensed_kg),
                 "applied_scale": float(scale),
+                "_origin_credit_sources": origin_credit_sources,
             },
         )
 

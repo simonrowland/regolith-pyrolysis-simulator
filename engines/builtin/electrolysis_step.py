@@ -806,6 +806,30 @@ class BuiltinElectrolysisStepProvider(ChemistryProvider):
         any_capped = False
         oxide_produced_mol_total: dict[str, float] = {}
         unassessed_notices: list[dict[str, object]] = []
+        origin_credit_sources: dict[
+            str, dict[str, dict[str, list[dict[str, object]]]]
+        ] = {}
+
+        def map_credit_source(
+            credit_account: str,
+            credit_species: str,
+            element: str,
+            debit_species: str,
+            mol_atoms: float,
+        ) -> None:
+            if mol_atoms <= 0.0:
+                return
+            rows = (
+                origin_credit_sources
+                .setdefault(credit_account, {})
+                .setdefault(credit_species, {})
+                .setdefault(element, [])
+            )
+            rows.append({
+                "account": "process.cleaned_melt",
+                "species": debit_species,
+                "mol_atoms": float(mol_atoms),
+            })
 
         for oxide, _E, dV, _a, mode, voltage_reference in reducible:
             fraction = weights[oxide] / total_weight
@@ -909,6 +933,27 @@ class BuiltinElectrolysisStepProvider(ChemistryProvider):
                 diagnostic["O2_produced_kg"] += O2_kg
                 diagnostic["O2_produced_mol"] += O2_mol
                 O2_mol_total += O2_mol
+                map_credit_source(
+                    "process.cleaned_melt",
+                    "FeO",
+                    "Fe",
+                    oxide,
+                    feo_mol,
+                )
+                map_credit_source(
+                    "process.cleaned_melt",
+                    "FeO",
+                    "O",
+                    oxide,
+                    feo_mol,
+                )
+                map_credit_source(
+                    "terminal.oxygen_mre_anode_stored",
+                    "O2",
+                    "O",
+                    oxide,
+                    2.0 * O2_mol,
+                )
                 diagnostic["fe_redox_split"] = {
                     **dict(diagnostic.get("fe_redox_split") or {}),
                     "diagnostic_only": False,
@@ -967,6 +1012,7 @@ class BuiltinElectrolysisStepProvider(ChemistryProvider):
                 gas_mol_total[metal] = (
                     gas_mol_total.get(metal, 0.0) + metal_mol
                 )
+                metal_account = "process.overhead_gas"
             else:
                 diagnostic["metals_produced_kg"][metal] = (
                     diagnostic["metals_produced_kg"].get(metal, 0.0) + metal_kg
@@ -976,6 +1022,18 @@ class BuiltinElectrolysisStepProvider(ChemistryProvider):
                 )
                 metal_mol_total[metal] = (
                     metal_mol_total.get(metal, 0.0) + metal_mol
+                )
+                metal_account = "process.metal_phase"
+
+            for element, atoms_per_metal in resolve_species_formula(
+                metal, registry
+            ).elements.items():
+                map_credit_source(
+                    metal_account,
+                    metal,
+                    str(element),
+                    oxide,
+                    metal_mol * float(atoms_per_metal),
                 )
 
             # O2 produced. n_oxy = atoms of O per oxide formula unit
@@ -989,6 +1047,13 @@ class BuiltinElectrolysisStepProvider(ChemistryProvider):
                 diagnostic["O2_produced_mol"] + O2_mol
             )
             O2_mol_total += O2_mol
+            map_credit_source(
+                "terminal.oxygen_mre_anode_stored",
+                "O2",
+                "O",
+                oxide,
+                2.0 * O2_mol,
+            )
 
         # Energy consumed -- DIAGNOSTIC ONLY. The simulator tracks
         # energy via simulator/energy.py's EnergyTracker and the
@@ -1056,7 +1121,10 @@ class BuiltinElectrolysisStepProvider(ChemistryProvider):
             status="ok",
             transition=proposal,
             control_audit=control_audit,
-            diagnostic=diagnostic,
+            diagnostic={
+                **diagnostic,
+                "_origin_credit_sources": origin_credit_sources,
+            },
         )
 
     # ------------------------------------------------------------------

@@ -262,6 +262,53 @@ class BuiltinCaAluminothermicStepProvider(ChemistryProvider):
         aluminate_formula = (
             c3a_formula if aluminate_species == "Ca3Al2O6" else c12a7_formula
         )
+        # Premise: CaO oxygen and cations partition between overhead Ca and
+        # aluminate slag, while Al enters only the slag. Algebra: each CaO
+        # debit contributes one Ca and one O; split its Ca by the product Ca
+        # stoichiometry, send all O to the aluminate, and send al_needed Al
+        # from its declared account. Units are mol-atoms. Limits: every CaO
+        # account row is bounded by its debit; no other element or pool mixes.
+        total_cao_debit_mol = math.fsum(cao_debits.values())
+        slag_ca_mol = (
+            float(aluminate_formula.elements.get("Ca", 0.0)) * r_c7
+        )
+        gas_ca_fraction = ca_produced_mol / total_cao_debit_mol
+        slag_ca_fraction = slag_ca_mol / total_cao_debit_mol
+        gas_ca_sources = []
+        slag_ca_sources = []
+        slag_o_sources = []
+        for account, amount in cao_debits.items():
+            gas_ca_sources.append({
+                "account": account,
+                "species": "CaO",
+                "mol_atoms": amount * gas_ca_fraction,
+            })
+            slag_ca_sources.append({
+                "account": account,
+                "species": "CaO",
+                "mol_atoms": amount * slag_ca_fraction,
+            })
+            slag_o_sources.append({
+                "account": account,
+                "species": "CaO",
+                "mol_atoms": amount,
+            })
+        origin_credit_sources = {
+            "process.overhead_gas": {
+                "Ca": {"Ca": gas_ca_sources},
+            },
+            "terminal.slag": {
+                aluminate_species: {
+                    "Ca": slag_ca_sources,
+                    "O": slag_o_sources,
+                    "Al": [{
+                        "account": source_account,
+                        "species": "Al",
+                        "mol_atoms": al_needed,
+                    }],
+                },
+            },
+        }
         diagnostic = {
             "reaction_family": REACTION_FAMILY_C7_CA_ALUMINOTHERMIC,
             "operation": "reduction",
@@ -287,6 +334,7 @@ class BuiltinCaAluminothermicStepProvider(ChemistryProvider):
             "c7_knob_saturation": self._knob_saturation(
                 "extent_fraction", extent_fraction_raw, extent_fraction
             ),
+            "_origin_credit_sources": origin_credit_sources,
         }
         diagnostic.update(self._extent_diag(candidates, r_c7))
         diagnostic.update(
@@ -774,6 +822,44 @@ class BuiltinCaAluminothermicStepProvider(ChemistryProvider):
             reason="ca_shuttle_alumina_feedback",
             atom_balance_proof=atom_proof,
         )
+        # Premise: CaO combines Ca from the captured Ca pool with O from
+        # alumina, while recovered Al comes from the same Al2O3 debit.
+        # Algebra: CaO carries ca_drawn_mol of each element; Al totals 2*extent
+        # and Al2O3 sources 3*extent O. Units are mol-atoms. Limits: source
+        # rows name the exact account debits, including a split alumina draw.
+        ca_o_sources = [
+            {
+                "account": account,
+                "species": "Al2O3",
+                "mol_atoms": 3.0 * mol,
+            }
+            for account, mol in al2o3_debits.items()
+            if mol > 0.0
+        ]
+        al_sources = [
+            {
+                "account": account,
+                "species": "Al2O3",
+                "mol_atoms": 2.0 * mol,
+            }
+            for account, mol in al2o3_debits.items()
+            if mol > 0.0
+        ]
+        origin_credit_sources = {
+            "process.cleaned_melt": {
+                "CaO": {
+                    "Ca": [{
+                        "account": "process.condensation_train",
+                        "species": "Ca",
+                        "mol_atoms": ca_drawn_mol,
+                    }],
+                    "O": ca_o_sources,
+                },
+            },
+            "process.metal_phase": {
+                "Al": {"Al": al_sources},
+            },
+        }
         saturation = []
         saturation.extend(
             self._knob_saturation(
@@ -811,6 +897,7 @@ class BuiltinCaAluminothermicStepProvider(ChemistryProvider):
                 "ca_shuttle_rate_fraction": rate_fraction,
                 "ca_shuttle_reserve_ca_product_fraction": reserve_fraction,
                 "c7_knob_saturation": saturation,
+                "_origin_credit_sources": origin_credit_sources,
             },
         )
 

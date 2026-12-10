@@ -601,8 +601,14 @@ def test_mixed_origin_overhead_oxygen_allows_partial_respeciation_withdrawal(
         sim.atom_ledger.atom_moles_by_account(account).get("O", 0.0)
         for account in sim.atom_ledger.mol_by_account()
     )
+    # Premise: this production-hour balance starts before a 0.05 mol inlet-O2
+    # load, then transfers its oxygen among overhead O2 and Fe2O3. Algebra:
+    # external input adds 2*0.05 = 0.10 mol O-atoms; the SiO and Fe redox
+    # transitions conserve the remaining O. Units are mol O-atoms. Limit:
+    # this total includes commanded inlet feed, while the species assertions
+    # above separately prove its reagent origin and the unchanged SiO oxygen.
     assert total_o_after == pytest.approx(
-        total_o_before,
+        total_o_before + 2.0 * inlet_o2_mol,
         rel=0.0,
         abs=2.0 * math.ulp(total_o_before),
     )
@@ -1046,6 +1052,164 @@ def test_step_orders_passive_exchange_sources_native_split_and_evaporation(
     )
     assert order.index("evaporative_redox_source_terms") < len(order) - 1
     assert order[-1] == "fe_redox_respeciation"
+
+
+def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
+    monkeypatch,
+) -> None:
+    sim = _make_sim(additives_kg={"Na": 12.0})
+    sim._init_shuttle_inventory(CampaignPhase.C3_NA)
+    sim.melt.campaign = CampaignPhase.C3_NA
+    sim.melt.campaign_hour = 1
+    sim.melt.temperature_C = 1150.0
+    sim.record.path = "A_staged"
+    sim._freeze_gate_enabled = lambda: False
+
+    rates_kg_hr = {"Na": 1.0e-5, "Na2": 1.0e-5}
+    flux = EvaporationFlux(species_kg_hr=rates_kg_hr)
+    flux.update_totals()
+    before_evaporation: dict[str, Any] = {}
+
+    def evaporation_after_shuttle(_equilibrium):
+        before_evaporation["origins"] = (
+            sim.atom_ledger.origin_atom_moles_by_account()
+        )
+        cleaned_na = before_evaporation["origins"].get(
+            "process.cleaned_melt", {}
+        ).get("Na", {})
+        assert cleaned_na.get("feedstock", 0.0) > 0.0
+        assert cleaned_na.get("reagent", 0.0) > 0.0
+        return flux
+
+    def total_na_by_origin() -> dict[str, float]:
+        totals = {"feedstock": [], "reagent": []}
+        for elements in sim.atom_ledger.origin_atom_moles_by_account().values():
+            for origin in totals:
+                amount = float(elements.get("Na", {}).get(origin, 0.0))
+                totals[origin].append(amount)
+        return {origin: math.fsum(parts) for origin, parts in totals.items()}
+
+    monkeypatch.setattr(sim, "_update_temperature", lambda: None)
+    monkeypatch.setattr(
+        sim, "_establish_melt_redox_gate_authority_for_current_hour", lambda: None
+    )
+    monkeypatch.setattr(sim, "_apply_oxygen_reservoir_exchange", lambda: None)
+    monkeypatch.setattr(sim, "_apply_o2_bubbler", lambda: None)
+    monkeypatch.setattr(sim, "_apply_char_feo_reduction", lambda: None)
+    monkeypatch.setattr(sim, "_apply_fe_redox_respeciation", lambda **_: None)
+    monkeypatch.setattr(sim, "_apply_native_fe_saturation_split", lambda **_: None)
+    monkeypatch.setattr(
+        sim, "_refresh_oxygen_reservoir_transport_pO2_for_vapor", lambda: None
+    )
+    monkeypatch.setattr(sim, "_get_equilibrium", lambda: SimpleNamespace())
+    monkeypatch.setattr(
+        sim, "_calculate_surface_closed_evaporation", evaporation_after_shuttle
+    )
+    monkeypatch.setattr(sim, "_apply_c0_bakeout", lambda **_: {})
+    monkeypatch.setattr(sim, "_configure_condensation_operating_conditions", lambda _: None)
+    monkeypatch.setattr(
+        sim, "_apply_lab_surface_temperatures", lambda **_: None
+    )
+    monkeypatch.setattr(sim, "_update_melt_composition", lambda _flux: None)
+    monkeypatch.setattr(sim, "_get_turbine_spec", lambda: None)
+    sim.condensation_model._knudsen_policy_configured = True
+
+    class _NoCaptureRoute:
+        remaining_by_species = dict(rates_kg_hr)
+        condensation_authority_by_species = {}
+        retained_in_source_by_species = {}
+        stage3_reactive_alkali_by_species = {}
+        wall_route_species_order = tuple(rates_kg_hr)
+        wall_deposit_fraction_by_species = {}
+        wall_deposit_account_fractions_by_species = {}
+        wall_reaction_booking_by_species = {}
+
+    monkeypatch.setattr(
+        sim.condensation_model,
+        "route",
+        lambda _flux, _melt: _NoCaptureRoute(),
+    )
+    monkeypatch.setattr(
+        sim, "_surface_backpressure_vector_for_flux", lambda _flux: {}
+    )
+    monkeypatch.setattr(
+        sim.overhead_model,
+        "_resolve_surface_carrier_flow",
+        lambda *_args, **_kwargs: (0.0, False),
+    )
+
+    # Premise: feedstock Na2O and the real C3 shuttle's reagent Na2O share the
+    # cleaned-melt Na pool. Na/Na2 vapor each debit that same parent oxide;
+    # each output's Na atoms must carry the debit's feedstock/reagent ratio.
+    # Algebra: moles of output Na atoms are n(Na) and 2*n(Na2); all units are
+    # mol-atoms. Limit: no condensation or later cartridge transfer is booked,
+    # so the production hour's only post-shuttle Na movement is evaporation.
+    sim.step()
+    after_global_na = total_na_by_origin()
+    initial_origins = before_evaporation["origins"]
+    before_global_na = {
+        origin: math.fsum(
+            float(elements.get("Na", {}).get(origin, 0.0))
+            for elements in initial_origins.values()
+        )
+        for origin in ("feedstock", "reagent")
+    }
+
+    for origin in ("feedstock", "reagent"):
+        assert math.isclose(
+            after_global_na[origin],
+            before_global_na[origin],
+            rel_tol=5.0e-14,
+            abs_tol=0.0,
+        )
+
+    evaporation_transitions = [
+        transition
+        for transition in sim.atom_ledger.transitions
+        if transition.name in {"evaporate_Na", "evaporate_Na2"}
+    ]
+    assert {transition.name for transition in evaporation_transitions} == {
+        "evaporate_Na",
+        "evaporate_Na2",
+    }
+    for transition in evaporation_transitions:
+        vapor_species = transition.name.removeprefix("evaporate_")
+        debit_atoms = {"feedstock": 0.0, "reagent": 0.0}
+        credit_atoms = {"feedstock": 0.0, "reagent": 0.0}
+        for lot in transition.debits:
+            if lot.account != "process.cleaned_melt":
+                continue
+            for origin, elements in lot.origin_atom_moles.items():
+                debit_atoms[origin] += float(elements.get("Na", 0.0))
+        for lot in transition.credits:
+            if lot.account != "process.overhead_gas":
+                continue
+            for origin, elements in lot.origin_atom_moles.items():
+                credit_atoms[origin] += float(elements.get("Na", 0.0))
+        assert debit_atoms["feedstock"] > 0.0
+        assert debit_atoms["reagent"] > 0.0
+        assert debit_atoms == pytest.approx(
+            credit_atoms,
+            rel=5.0e-14,
+            abs=0.0,
+        )
+        expected_atoms = (
+            rates_kg_hr[vapor_species]
+            / resolve_species_formula(
+                vapor_species, sim.species_formula_registry
+            ).molar_mass_kg_per_mol()
+            * float(
+                resolve_species_formula(
+                    vapor_species, sim.species_formula_registry
+                ).elements["Na"]
+            )
+        )
+        assert math.isclose(
+            math.fsum(credit_atoms.values()),
+            expected_atoms,
+            rel_tol=5.0e-14,
+            abs_tol=0.0,
+        )
 
 
 @pytest.mark.parametrize(

@@ -14,7 +14,10 @@ from simulator.accounting import (
 )
 from simulator.accounting.formulas import resolve_species_formula
 from simulator.accounting.ledger import _close_enough
-from simulator.accounting.lots import allocate_pool_withdrawal
+from simulator.accounting.lots import (
+    POOL_WITHDRAWAL_RELATIVE_TOLERANCE,
+    allocate_pool_withdrawal,
+)
 from simulator.accounting.yield_disposition import (
     MELT_RETAINED_SUBDISPOSITIONS,
     OriginUnresolvedError,
@@ -136,6 +139,38 @@ def test_campaign_snapshot_closure_retains_signed_species_roundoff(
         assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
 
 
+def test_full_stock_underdraw_clears_physical_and_origin_residue_together() -> None:
+    ledger = AtomLedger()
+    account = "process.raw_feedstock"
+    starting_mol = 43.4976092113
+    ledger.load_external_mol(
+        account,
+        {"Na": starting_mol},
+        source="round-trip full-stock fixture",
+        material_origin="feedstock",
+    )
+    molar_mass = resolve_species_formula("Na", ledger.registry).molar_mass_kg_per_mol()
+    # Premise: the API receives a kg-native debit just below a canonical mol
+    # pool, but full-withdrawal provenance clears the origin bucket together.
+    # Algebra: the 1e-14 mol residual is below 5e-14*43.4976 mol; both balances
+    # therefore become zero, with residual fraction 2.3e-16. Units are mol Na.
+    # Limits: the relative comparison does not grant an absolute allowance,
+    # and overdrawn negative physical stock remains visible.
+    debit_mol = starting_mol - 1.0e-14
+    ledger.move(
+        "rounded_full_stock_withdrawal",
+        account,
+        "terminal.offgas",
+        {"Na": debit_mol * molar_mass},
+    )
+    assert ledger.mol_by_account(account).get("Na", 0.0) == 0.0
+    assert (
+        ledger.origin_atom_moles_by_account()
+        .get(account, {}).get("Na", {}).get("feedstock", 0.0)
+        == 0.0
+    )
+
+
 def test_yield_disposition_counts_cartridge_residue_mass() -> None:
     from simulator.account_ids import ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT
 
@@ -224,6 +259,10 @@ def test_origin_split_excludes_reagent_atoms_without_scaling_feedstock() -> None
         source="reagent",
         material_origin="reagent",
     )
+    # Premise: this rollback fixture is meant to exercise the strict provenance
+    # pool gate, not the looser physical ledger tolerance. Algebra: half of
+    # 5e-14*1 mol remains inside that gate; units are mol Na. Limits: larger
+    # overdraws still refuse.
     ledger.move(
         "feedstock_na_capture",
         "process.raw_feedstock",
@@ -1507,6 +1546,11 @@ def test_hour_rollback_snapshot_owns_gross_and_cumulative_state() -> None:
         snapshot.cumulative_origin_unattributed_atom_moles()
     )
 
+    # Premise: this test exercises the allowed full-pool roundoff boundary,
+    # whose provenance gate is 5e-14 rather than the looser physical ledger
+    # tolerance. Algebra: a 1 mol stock plus half that relative gate is
+    # clipped to the existing 1 mol origin pool; both amounts are mol Na.
+    # Limit: an overdraw beyond 5e-14 must still refuse.
     ledger.move(
         "later_mutation",
         "process.raw_feedstock",
@@ -1514,7 +1558,7 @@ def test_hour_rollback_snapshot_owns_gross_and_cumulative_state() -> None:
         {
             "Na": (
                 1.0
-                + 0.5 * ledger.balance_relative_tolerance
+                + 0.5 * POOL_WITHDRAWAL_RELATIVE_TOLERANCE
             )
         },
     )
@@ -1580,7 +1624,7 @@ def _refusal_sequence_session(
             {
                 "Na": (
                     1.0
-                    + 0.5 * active_ledger.balance_relative_tolerance
+                    + 0.5 * POOL_WITHDRAWAL_RELATIVE_TOLERANCE
                 )
             },
             amalgamated_pool=True,
@@ -1690,6 +1734,10 @@ def test_yield_disposition_state_persists_within_run_and_resets_between_runs() -
         source="first-run flow",
         material_origin="feedstock",
     )
+    # Premise: keep this test's synthetic dust within the provenance gate so
+    # its purpose remains state persistence rather than a physical-tolerance
+    # overdraw. Algebra: half of 5e-14*1 mol; units are mol Na. Larger excesses
+    # are rejected by the origin pool allocator.
     sim.atom_ledger.move(
         "first_run_unattributed_dust",
         "process.condensation_train",
@@ -1697,7 +1745,7 @@ def test_yield_disposition_state_persists_within_run_and_resets_between_runs() -
         {
             "Na": (
                 1.0
-                + 0.5 * sim.atom_ledger.balance_relative_tolerance
+                + 0.5 * POOL_WITHDRAWAL_RELATIVE_TOLERANCE
             )
         },
     )

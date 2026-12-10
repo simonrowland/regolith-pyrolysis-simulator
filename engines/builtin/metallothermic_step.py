@@ -565,12 +565,42 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
             reason="c3_k_shuttle_fe_reduction",
             atom_balance_proof=atom_proof,
         )
+        # Premise: 2 K + FeO forms K2O and Fe; K and O keep the origins of
+        # their distinct reactants. Algebra: K2O contains mol_K_used mol K and
+        # mol_FeO_reduced mol O; FeO also supplies the same Fe extent. Units
+        # are mol-atoms. Limit: these rows cover this one-oxide K reaction.
+        origin_credit_sources = {
+            "process.cleaned_melt": {
+                "K2O": {
+                    "K": [{
+                        "account": "process.reagent_inventory",
+                        "species": "K",
+                        "mol_atoms": mol_K_used,
+                    }],
+                    "O": [{
+                        "account": "process.cleaned_melt",
+                        "species": "FeO",
+                        "mol_atoms": mol_FeO_reduced,
+                    }],
+                },
+            },
+            "process.metal_phase": {
+                "Fe": {
+                    "Fe": [{
+                        "account": "process.cleaned_melt",
+                        "species": "FeO",
+                        "mol_atoms": mol_FeO_reduced,
+                    }],
+                },
+            },
+        }
         diagnostic = {
             "reaction_family": REACTION_FAMILY_C3_K,
             "reagent_consumed_kg": K_used_kg,
             "oxide_reduced_kg": FeO_removed_kg,
             "metal_produced_kg": Fe_produced_kg,
             "metal_species": "Fe",
+            "_origin_credit_sources": origin_credit_sources,
         }
         diagnostic.update(self._ellingham_fit_diagnostic(fit_extrapolations))
         return IntentResult(
@@ -969,6 +999,72 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
             reason="c3_na_shuttle_reduction",
             atom_balance_proof=atom_proof,
         )
+        # Premise: the shuttle forms Na2O from reagent Na and oxygen in the
+        # reduced FeO/Cr2O3/TiO2; each metal credit keeps its own parent.
+        # Algebra: Na=total_Na_used, O=FeO+3*Cr2O3+2*TiO2, Cr=2*Cr2O3,
+        # and Fe/Ti are one atom per parent formula. Units are mol-atoms.
+        # Limits: zero-extent parent legs are absent; every row names a debit
+        # in this proposal, so pre-existing mixed Na2O never donates atoms.
+        na2o_oxygen_sources: list[dict[str, object]] = []
+        if total_FeO_removed_mol > 0.0:
+            na2o_oxygen_sources.append({
+                "account": "process.cleaned_melt",
+                "species": "FeO",
+                "mol_atoms": total_FeO_removed_mol,
+            })
+        if total_Cr2O3_removed_mol > 0.0:
+            na2o_oxygen_sources.append({
+                "account": "process.cleaned_melt",
+                "species": "Cr2O3",
+                "mol_atoms": 3.0 * total_Cr2O3_removed_mol,
+            })
+        if total_TiO2_removed_mol > 0.0:
+            na2o_oxygen_sources.append({
+                "account": "process.cleaned_melt",
+                "species": "TiO2",
+                "mol_atoms": 2.0 * total_TiO2_removed_mol,
+            })
+        origin_credit_sources: dict[
+            str, dict[str, dict[str, list[dict[str, object]]]]
+        ] = {
+            "process.cleaned_melt": {
+                "Na2O": {
+                    "Na": [{
+                        "account": "process.reagent_inventory",
+                        "species": "Na",
+                        "mol_atoms": total_Na_used_mol,
+                    }],
+                    "O": na2o_oxygen_sources,
+                },
+            },
+        }
+        metal_sources: dict[str, dict[str, list[dict[str, object]]]] = {}
+        if total_Fe_produced_mol > 0.0:
+            metal_sources["Fe"] = {
+                "Fe": [{
+                    "account": "process.cleaned_melt",
+                    "species": "FeO",
+                    "mol_atoms": total_Fe_produced_mol,
+                }],
+            }
+        if total_Cr_produced_mol > 0.0:
+            metal_sources["Cr"] = {
+                "Cr": [{
+                    "account": "process.cleaned_melt",
+                    "species": "Cr2O3",
+                    "mol_atoms": total_Cr_produced_mol,
+                }],
+            }
+        if total_Ti_produced_mol > 0.0:
+            metal_sources["Ti"] = {
+                "Ti": [{
+                    "account": "process.cleaned_melt",
+                    "species": "TiO2",
+                    "mol_atoms": total_Ti_produced_mol,
+                }],
+            }
+        if metal_sources:
+            origin_credit_sources["process.metal_phase"] = metal_sources
         diagnostic = {
             "reaction_family": REACTION_FAMILY_C3_NA,
             "target_stage": target_stage,
@@ -1010,6 +1106,7 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
                 )
                 * 100.0
             ),
+            "_origin_credit_sources": origin_credit_sources,
         }
         diagnostic.update(activity_audit)
         diagnostic.update(self._ellingham_fit_diagnostic(fit_extrapolations))
@@ -1207,6 +1304,35 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
             reason="c6_mg_thermite_primary",
             atom_balance_proof=atom_proof,
         )
+        # Premise: 3 Mg + Al2O3 -> 3 MgO + 2 Al; MgO's elements have
+        # different reactants. Algebra: MgO receives 3*extent mol Mg from
+        # reagent Mg and 3*extent mol O from Al2O3; Al receives 2*extent.
+        # Units are mol-atoms. Limit: only the primary C6 reaction is mapped.
+        origin_credit_sources = {
+            "process.cleaned_melt": {
+                "MgO": {
+                    "Mg": [{
+                        "account": "process.reagent_inventory",
+                        "species": "Mg",
+                        "mol_atoms": mol_Mg_used,
+                    }],
+                    "O": [{
+                        "account": "process.cleaned_melt",
+                        "species": "Al2O3",
+                        "mol_atoms": 3.0 * mol_Al2O3_reduced,
+                    }],
+                },
+            },
+            "process.metal_phase": {
+                "Al": {
+                    "Al": [{
+                        "account": "process.cleaned_melt",
+                        "species": "Al2O3",
+                        "mol_atoms": mol_Al_produced,
+                    }],
+                },
+            },
+        }
         return IntentResult(
             intent=ChemistryIntent.METALLOTHERMIC_STEP,
             status="ok",
@@ -1221,6 +1347,7 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
                 "metal_produced_kg": Al_produced_kg,
                 "mol_Al_produced": mol_Al_produced,
                 **support_diagnostic,
+                "_origin_credit_sources": origin_credit_sources,
             },
         )
 
@@ -1416,6 +1543,35 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
             reason="c6_al_si_back_reduction",
             atom_balance_proof=atom_proof,
         )
+        # Premise: 4 Al + 3 SiO2 -> 2 Al2O3 + 3 Si; alumina's Al and O come
+        # from separate debits. Algebra: 2*Al2O3 extent supplies 4/3*extent
+        # mol Al from metal and 2*extent mol O from SiO2; Si is extent.
+        # Units are mol-atoms. Limit: this maps only the C6 back-reduction.
+        origin_credit_sources = {
+            "process.cleaned_melt": {
+                "Al2O3": {
+                    "Al": [{
+                        "account": "process.metal_phase",
+                        "species": "Al",
+                        "mol_atoms": mol_Al_consumed,
+                    }],
+                    "O": [{
+                        "account": "process.cleaned_melt",
+                        "species": "SiO2",
+                        "mol_atoms": 2.0 * mol_SiO2_consumed,
+                    }],
+                },
+            },
+            "process.metal_phase": {
+                "Si": {
+                    "Si": [{
+                        "account": "process.cleaned_melt",
+                        "species": "SiO2",
+                        "mol_atoms": mol_Si_produced,
+                    }],
+                },
+            },
+        }
         return IntentResult(
             intent=ChemistryIntent.METALLOTHERMIC_STEP,
             status="ok",
@@ -1430,6 +1586,7 @@ class BuiltinMetallothermicStepProvider(ChemistryProvider):
                 "oxide_consumed_kg": SiO2_consumed_kg,
                 "Al2O3_regenerated_kg": Al2O3_regenerated_kg,
                 "Si_produced_kg": Si_produced_kg,
+                "_origin_credit_sources": origin_credit_sources,
             },
         )
 

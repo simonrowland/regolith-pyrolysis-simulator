@@ -159,6 +159,31 @@ class BuiltinNativeFeSaturationProvider(ChemistryProvider):
                 resolve_species_formula,
             ),
         )
+        # Premise: the tapped Fe and co-evolved O2 both come from this FeO
+        # debit, including when its origin mix contains reagent O. Algebra:
+        # FeO -> Fe + 1/2 O2 maps one Fe atom per Fe and two O atoms per O2
+        # molecule. Units are mol-atoms. Limit: native Fe0 vapor is a later
+        # phase transfer and contributes no oxygen to this split.
+        origin_credit_sources = {
+            "terminal.drain_tap_material": {
+                "Fe": {
+                    "Fe": [{
+                        "account": "process.cleaned_melt",
+                        "species": "FeO",
+                        "mol_atoms": native_fe_tap_mol,
+                    }],
+                },
+            },
+            "process.overhead_gas": {
+                "O2": {
+                    "O": [{
+                        "account": "process.cleaned_melt",
+                        "species": "FeO",
+                        "mol_atoms": 2.0 * tap_o2_mol,
+                    }],
+                },
+            },
+        }
         return IntentResult(
             intent=ChemistryIntent.NATIVE_FE_SATURATION,
             status="ok",
@@ -171,5 +196,6 @@ class BuiltinNativeFeSaturationProvider(ChemistryProvider):
                 "overhead_fe_credit_mol": 0.0,
                 "routed_fe_vapor_mol": native_fe_vapor_mol,
                 "overhead_o2_credit_mol": tap_o2_mol,
+                "_origin_credit_sources": origin_credit_sources,
             },
         )

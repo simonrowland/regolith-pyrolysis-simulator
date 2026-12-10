@@ -907,11 +907,14 @@ def test_vent_mirror_excludes_co_present_external_bubbler_oxygen():
     sim._route_to_condensation(flux)
 
     external_o2_mol = 4.0
+    # Premise: commanded bubbler O2 is a reagent source; SiO's coproduct
+    # oxygen is feedstock-origin. The bleed must keep those molecular pools
+    # distinct while both occupy the overhead O2 species.
     sim.atom_ledger.load_external(
         "process.overhead_gas",
         {"O2": external_o2_mol * MOLAR_MASS["O2"] / 1000.0},
-        source="test external bubbler passthrough",
-        material_origin="feedstock",
+        source="test commanded bubbler inlet",
+        material_origin="reagent",
     )
     sim._o2_bubbler_external_o2_in_overhead_mol = external_o2_mol
 

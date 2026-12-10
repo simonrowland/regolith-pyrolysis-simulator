@@ -25,6 +25,7 @@ from simulator.accounting.lots import (
     ATTRIBUTION_METHODS,
     MATERIAL_ORIGINS,
     POOL_WITHDRAWAL_ABSOLUTE_TOLERANCE,
+    POOL_WITHDRAWAL_RELATIVE_TOLERANCE,
     MaterialLot,
     _species_moles_from_kg,
     allocate_pool_withdrawal,
@@ -3134,7 +3135,21 @@ def _apply_lot(
 ) -> None:
     account_balances = balances.setdefault(lot.account, {})
     for species, mol in lot.species_moles_for(registry).items():
-        value = account_balances.get(species, 0.0) + sign * mol
+        current = account_balances.get(species, 0.0)
+        value = current + sign * mol
+        # Premise: a full-stock debit can leave a positive residue when the
+        # requested mol amount round-trips through a kg-native caller. Algebra:
+        # if 0 <= stock-debit <= 5e-14*stock, clear this physical residue at
+        # the same relative gate used to clear its origin pool; both values
+        # are mol of the species and the ratio is unitless. Limits: negative
+        # overdraws stay visible, and no absolute floor is granted; the bound
+        # is 5e-12 percent of this stock.
+        if (
+            sign < 0.0
+            and current > 0.0
+            and 0.0 <= value <= current * POOL_WITHDRAWAL_RELATIVE_TOLERANCE
+        ):
+            value = 0.0
         account_balances[species] = value
     # Keep sub-tolerance signed dust rather than pruning it. A prune of r kg
     # changes whole-ledger closure by exactly -r without a counterpart lot;

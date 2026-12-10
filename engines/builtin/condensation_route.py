@@ -80,6 +80,7 @@ from engines.builtin._common import (
     reject_wrong_intent,
     unpack_controls,
 )
+from simulator.accounting.exceptions import OriginUnresolvedError
 from simulator.chemistry.kernel.capabilities import (
     CapabilityProfile,
     ChemistryIntent,
@@ -610,6 +611,319 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     stage3_oxide
                 ] = element_sources
 
+        def append_reaction_origin_map(
+            product_moles_by_account: Mapping[str, Mapping[str, float]],
+            source_rows: Iterable[tuple[str, str, float]],
+            *,
+            oxygen_credit_mol: float = 0.0,
+        ) -> None:
+            """Map one reaction's product atoms back to its named reactants."""
+            products = {
+                str(account): {
+                    str(product): float(mol)
+                    for product, mol in product_moles.items()
+                    if float(mol) > 0.0
+                }
+                for account, product_moles in product_moles_by_account.items()
+            }
+            if oxygen_credit_mol > 0.0:
+                overhead_products = products.setdefault(
+                    "process.overhead_gas", {}
+                )
+                overhead_products["O2"] = (
+                    overhead_products.get("O2", 0.0)
+                    + float(oxygen_credit_mol)
+                )
+            products = {account: row for account, row in products.items() if row}
+            if not products:
+                return
+
+            source_moles: dict[tuple[str, str], list[float]] = {}
+            for account, source_species, raw_mol in source_rows:
+                amount = float(raw_mol)
+                if amount > 0.0:
+                    source_moles.setdefault(
+                        (str(account), str(source_species)), []
+                    ).append(amount)
+            sources = {
+                key: math.fsum(amounts)
+                for key, amounts in source_moles.items()
+            }
+            source_atoms_by_element: dict[
+                str, list[tuple[str, str, float]]
+            ] = {}
+            for (account, source_species), amount in sources.items():
+                formula = resolve_species_formula(source_species, registry)
+                for element, coefficient in formula.elements.items():
+                    atoms = amount * float(coefficient)
+                    if atoms > 0.0:
+                        source_atoms_by_element.setdefault(
+                            str(element), []
+                        ).append((account, source_species, atoms))
+
+            for account, product_moles in products.items():
+                for product, mol in product_moles.items():
+                    formula = resolve_species_formula(product, registry)
+                    for element, coefficient in formula.elements.items():
+                        product_atoms = float(mol) * float(coefficient)
+                        if product_atoms <= 0.0:
+                            continue
+                        element_sources = source_atoms_by_element.get(
+                            str(element), []
+                        )
+                        source_total = math.fsum(
+                            atoms for _source_account, _source_species, atoms
+                            in element_sources
+                        )
+                        if source_total <= 0.0:
+                            raise OriginUnresolvedError(
+                                "reaction product has no declared atom source: "
+                                f"{account}.{product}.{element}"
+                            )
+                        # Each output atom is drawn from the same element's
+                        # named reactants in proportion to their stoichiometric
+                        # atom supply. The ratio is dimensionless; product and
+                        # source amounts are mol-atoms. Limits: each call is
+                        # one reaction leg, so substrate oxygen cannot leak to
+                        # another wall or baffle product.
+                        origin_rows = []
+                        for (
+                            source_account,
+                            source_species,
+                            source_atoms,
+                        ) in element_sources:
+                            mapped_atoms = (
+                                product_atoms * source_atoms / source_total
+                            )
+                            if mapped_atoms > 0.0:
+                                origin_rows.append({
+                                    "account": source_account,
+                                    "species": source_species,
+                                    "mol_atoms": mapped_atoms,
+                                })
+                        origin_credit_sources.setdefault(account, {}).setdefault(
+                            product, {}
+                        )[str(element)] = (
+                            origin_credit_sources.get(account, {})
+                            .get(product, {})
+                            .get(str(element), [])
+                            + origin_rows
+                        )
+
+        def credit_account_for_product(product: str) -> str | None:
+            accounts = [
+                account
+                for account, product_moles in credits.items()
+                if float(product_moles.get(product, 0.0)) > 0.0
+            ]
+            if len(accounts) > 1:
+                raise OriginUnresolvedError(
+                    "condensation product has multiple credit accounts: "
+                    f"{product}"
+                )
+            return accounts[0] if accounts else None
+
+        # Baffle reactions are single-parent vapor transforms, sometimes with
+        # an O2 reactant. Their booking rows state the exact leg; ordinary
+        # condensation products use the vapor species itself as the sole
+        # source. The separate stage-3 alkali oxide map above names its Na/K
+        # vapor and O2 reactants explicitly.
+        baffle_legs = (
+            [
+                leg for leg in (booking.get("reaction_legs") or ())
+                if isinstance(leg, Mapping)
+                and str(leg.get("surface") or "") != "wall"
+            ]
+            if isinstance(booking, Mapping)
+            else []
+        )
+        mapped_baffle_product_mol: dict[str, float] = {}
+        mapped_baffle_vapour_mol = 0.0
+        for leg in baffle_legs:
+            leg_products: dict[str, dict[str, float]] = {}
+            for product, mol in dict(leg.get("products_mol") or {}).items():
+                account = credit_account_for_product(str(product))
+                if account is not None and float(mol) > 0.0:
+                    leg_products.setdefault(account, {})[str(product)] = float(mol)
+                    mapped_baffle_product_mol[str(product)] = (
+                        mapped_baffle_product_mol.get(str(product), 0.0)
+                        + float(mol)
+                    )
+            if leg_products:
+                leg_vapour_mol = float(leg.get("vapour_mol") or 0.0)
+                mapped_baffle_vapour_mol += leg_vapour_mol
+                leg_sources = [("process.overhead_gas", species, leg_vapour_mol)]
+                leg_o2_debit = float(leg.get("oxygen_debit_mol") or 0.0)
+                if leg_o2_debit > 0.0:
+                    leg_sources.append(("process.overhead_gas", "O2", leg_o2_debit))
+                append_reaction_origin_map(
+                    leg_products,
+                    leg_sources,
+                    oxygen_credit_mol=float(
+                        leg.get("oxygen_credit_mol") or 0.0
+                    ),
+                )
+
+        baffle_vapour_mol = max(
+            0.0,
+            baffle_condensed_kg / vapor_molar_mass
+            - reactive_mol
+            - mapped_baffle_vapour_mol,
+        )
+        ordinary_baffle_products: dict[str, dict[str, float]] = {}
+        for product, mol in condensed_product_mol.items():
+            product = str(product)
+            remainder = float(mol) - mapped_baffle_product_mol.get(product, 0.0)
+            if product == stage3_oxide:
+                # Its complete atom map was written directly from stage-3's
+                # named Na/K and O2 debits above.
+                continue
+            account = credit_account_for_product(product)
+            if account is not None and remainder > 0.0:
+                ordinary_baffle_products.setdefault(account, {})[product] = remainder
+        if ordinary_baffle_products and baffle_vapour_mol > 0.0:
+            append_reaction_origin_map(
+                ordinary_baffle_products,
+                [("process.overhead_gas", species, baffle_vapour_mol)],
+            )
+
+        # Retried condensation holdup is a second real parent pool: prior
+        # products inherit that retained vapor's origin, while current vapor
+        # above remains mapped to the overhead debit.
+        prior_product_accounts = {
+            account: {
+                product: mol
+                for product, mol in product_moles.items()
+                if float(credits.get(account, {}).get(product, 0.0)) > 0.0
+            }
+            for account, product_moles in prior_credits.items()
+        }
+        if any(prior_product_accounts.values()) and prior_holdup_mol > 0.0:
+            append_reaction_origin_map(
+                prior_product_accounts,
+                [(
+                    self.RETAINED_HOLDUP_ACCOUNT,
+                    species,
+                    prior_holdup_mol,
+                )],
+            )
+
+        # Wall chemistry can draw from the arriving vapor, its same-leg O2
+        # debit, and its own wall substrate. Keep each wall account isolated
+        # so one segment's substrate never tags another segment's product.
+        for account, product_moles in wall_plan[
+            "product_mol_by_account"
+        ].items():
+            wall_diag = wall_plan["diagnostics_by_account"].get(account, {})
+            reaction_legs = tuple(wall_diag.get("reaction_legs") or ())
+            mapped_wall_mol: dict[str, float] = {}
+            mapped_wall_vapour_mol = 0.0
+            if reaction_legs and not wall_diag.get("materialization_adjustment"):
+                for leg in reaction_legs:
+                    leg_products = dict(leg.get("products_mol") or {})
+                    if not leg_products:
+                        continue
+                    mapped = {
+                        str(account): {
+                            str(product): float(mol)
+                            for product, mol in leg_products.items()
+                            if float(mol) > 0.0
+                        }
+                    }
+                    leg_vapour_mol = float(leg.get("vapour_mol") or 0.0)
+                    leg_sources = [
+                        ("process.overhead_gas", species, leg_vapour_mol)
+                    ]
+                    leg_o2_debit = float(leg.get("oxygen_debit_mol") or 0.0)
+                    if leg_o2_debit > 0.0:
+                        leg_sources.append(("process.overhead_gas", "O2", leg_o2_debit))
+                    append_reaction_origin_map(
+                        mapped,
+                        leg_sources,
+                        oxygen_credit_mol=float(
+                            leg.get("oxygen_credit_mol") or 0.0
+                        ),
+                    )
+                    mapped_wall_vapour_mol += leg_vapour_mol
+                    for product, mol in leg_products.items():
+                        mapped_wall_mol[str(product)] = (
+                            mapped_wall_mol.get(str(product), 0.0)
+                            + float(mol)
+                        )
+
+            origin_reaction = wall_diag.get("origin_reaction")
+            if (
+                isinstance(origin_reaction, Mapping)
+                and not wall_diag.get("materialization_adjustment")
+            ):
+                group_products = {
+                    str(account): {
+                        str(product): float(mol)
+                        for product, mol in product_moles.items()
+                        if float(mol) > 0.0
+                    }
+                }
+                append_reaction_origin_map(
+                    group_products,
+                    [
+                        (
+                            "process.overhead_gas",
+                            species,
+                            float(origin_reaction.get("vapour_mol") or 0.0),
+                        ),
+                        (
+                            "process.overhead_gas",
+                            "O2",
+                            float(origin_reaction.get("oxygen_debit_mol") or 0.0),
+                        ),
+                    ],
+                    oxygen_credit_mol=float(
+                        origin_reaction.get("oxygen_credit_mol") or 0.0
+                    ),
+                )
+                mapped_wall_mol = {
+                    str(product): float(mol)
+                    for product, mol in product_moles.items()
+                }
+                mapped_wall_vapour_mol = float(
+                    origin_reaction.get("vapour_mol") or 0.0
+                )
+
+            remaining_wall_products: dict[str, float] = {}
+            for product, mol in product_moles.items():
+                remainder = float(mol) - mapped_wall_mol.get(str(product), 0.0)
+                if remainder > 0.0:
+                    remaining_wall_products[str(product)] = remainder
+            remaining_wall_vapour_mol = max(
+                0.0,
+                float(wall_deposit_mol_by_account.get(account, 0.0))
+                - mapped_wall_vapour_mol,
+            )
+            if remaining_wall_products and remaining_wall_vapour_mol > 0.0:
+                remaining_products_by_account = {
+                    str(account): remaining_wall_products
+                }
+                remaining_sources = [
+                    (
+                        "process.overhead_gas",
+                        species,
+                        remaining_wall_vapour_mol,
+                    ),
+                ]
+                for source_species, mol in dict(
+                    wall_plan["substrate_debit_mol_by_account"].get(
+                        account, {}
+                    )
+                ).items():
+                    if float(mol) > 0.0:
+                        remaining_sources.append((
+                            str(account), str(source_species), float(mol)
+                        ))
+                append_reaction_origin_map(
+                    remaining_products_by_account,
+                    remaining_sources,
+                )
+
         product_kg_by_account = self._species_kg_by_account(
             wall_plan["product_mol_by_account"],
             registry,
@@ -955,6 +1269,13 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 "stage_key": raw_leg.get("stage_key"),
                 "account": raw_leg.get("account"),
                 "vapour_mol": raw_leg.get("vapour_mol"),
+                "products_mol": dict(raw_leg.get("products_mol") or {}),
+                "oxygen_debit_mol": float(
+                    raw_leg.get("oxygen_debit_mol") or 0.0
+                ),
+                "oxygen_credit_mol": float(
+                    raw_leg.get("oxygen_credit_mol") or 0.0
+                ),
                 "notices": tuple(raw_leg.get("notices") or ()),
             })
         diagnostics_by_account = {}
@@ -1040,6 +1361,19 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     "mechanism": reaction.reaction_id,
                     "status": "DECLARED_WALL_REACTION",
                     "source": "sp_data.wall_reactions",
+                    "origin_reaction": {
+                        "vapour_mol": float(arrival_mol),
+                        "oxygen_debit_mol": max(
+                            0.0,
+                            float(reaction.o2_mol_per_mol_vapour)
+                            * float(arrival_mol),
+                        ),
+                        "oxygen_credit_mol": max(
+                            0.0,
+                            -float(reaction.o2_mol_per_mol_vapour)
+                            * float(arrival_mol),
+                        ),
+                    },
                     "notices": tuple(reaction.notices),
                 })
             elif species == "Mg":
