@@ -32,7 +32,6 @@ from simulator.battery.score import (
     FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE,
     _langmuir_cell_prediction,
     _langmuir_preset_notices,
-    _langmuir_route_pressure_pa,
     _mass_endpoint_prediction_band,
     _resolved_mass_kg,
     flagged_strata,
