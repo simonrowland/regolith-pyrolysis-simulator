@@ -14,6 +14,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts._pytest_env import pytest_child_environment
+
 ROOT = Path(__file__).resolve().parents[2]
 SCORE = ROOT / "simulator" / "battery" / "score.py"
 START = "def _engine_prediction_or_unparseable_component("
@@ -72,6 +75,7 @@ def main() -> int:
                 "score_store_refuses_one_unparseable_name",
             ],
             cwd=ROOT,
+            env=pytest_child_environment(),
             capture_output=True,
             text=True,
         )

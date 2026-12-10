@@ -28,7 +28,8 @@ trap 'exit 1' HUP INT TERM
 perl -0pi -e 's/and has_section_or_equation/and has_section_or_equation\n            and isinstance(locator.equation, str)\n            and bool(locator.equation.strip())/ or die "could not apply equation-required mutation\n"' "$target"
 
 set +e
-"$python_bin" \
+env -u PYTEST_ADDOPTS -u PYTEST_PLUGINS \
+  "$python_bin" \
   -m pytest -q -n 0 -p no:cacheprovider \
   tests/battery/test_mechanisms.py \
   -k test_model_derived_prose_method_without_equation_passes >"$log" 2>&1

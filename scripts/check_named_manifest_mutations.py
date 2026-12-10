@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts._pytest_env import pytest_child_environment
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,7 +136,7 @@ def _run_test(
         result = subprocess.run(
             [sys.executable, "-m", "pytest", "-q", case.test_nodeid],
             cwd=ROOT,
-            env=test_env,
+            env=pytest_child_environment(test_env),
             capture_output=True,
             text=True,
             timeout=600,

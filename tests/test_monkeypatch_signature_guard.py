@@ -8,6 +8,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from tests._pytest_subprocess import run_pytester_subprocess
 
 from simulator import engine_cache
 from tests._monkeypatch_signature_guard import (
@@ -464,7 +465,7 @@ def _run_module_scope_case(pytester, monkeypatch, source: str, rows: str, *, inp
     if inprocess:
         result = pytester.runpytest_inprocess(*args)
     else:
-        result = pytester.runpytest_subprocess(*args)
+        result = run_pytester_subprocess(pytester, *args)
     assert record.is_file(), "\n".join(result.outlines[-50:] + result.errlines[-20:])
     recorded = [line for line in record.read_text(encoding="utf-8").splitlines() if line]
     return result, recorded
