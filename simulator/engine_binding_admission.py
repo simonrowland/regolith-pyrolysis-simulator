@@ -525,11 +525,31 @@ def _magemin_runtime_version_is_unknown(
     )
 
 
+def _reported_magemin_runtime_version_is_unknown(
+    identity: BindingIdentity,
+    provenance: Mapping[str, Any],
+) -> bool:
+    # Green: test_gate_curve_memo_reuses_without_receipt_and_emits_notice_once
+    # Car: test_cold_magemin_version_failures_do_not_store_or_reuse_gate_memos
+    # The first omits runtime_version; the second supplies an unknown one.
+    # Only the latter blocks in-process reuse.
+    return (
+        identity.engine_id == "magemin"
+        and "runtime_version" in provenance
+        and _magemin_runtime_version_is_unknown(identity, provenance)
+    )
+
+
 def _gate_curve_producer_evidence(
     identity: BindingIdentity,
     provenance: Mapping[str, Any],
 ) -> str:
-    if _selected_producer_digest(identity, provenance) is None:
+    if (
+        _selected_producer_digest(identity, provenance) is None
+        or _reported_magemin_runtime_version_is_unknown(
+            identity, provenance
+        )
+    ):
         return "evidence-unavailable"
     return admission_fingerprint(identity, provenance)
 
@@ -1132,6 +1152,14 @@ def _gate_curve_memo_evidence_is_locally_reusable(
     *,
     provider_role: str | None,
 ) -> bool:
+    if (
+        evidence.identity is not None
+        and _reported_magemin_runtime_version_is_unknown(
+            evidence.identity,
+            evidence.provenance or {},
+        )
+    ):
+        return False
     return _gate_curve_memo_evidence_can_support_reuse(
         sim,
         evidence.producer_evidence,

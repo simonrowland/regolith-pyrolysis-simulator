@@ -76,6 +76,7 @@ from simulator.config import (
     resolve_alphamelts_python_api_model,
     resolve_alphamelts_subprocess_settings,
 )
+from simulator.chemistry.kernel.errors import ProviderUnavailableError
 from simulator.melt_backend.base import (
     EquilibriumResult,
     FO2_GAS_ONLY_NOTICE,
@@ -138,6 +139,13 @@ from simulator.yaml_cache import load_cached_safe_yaml
 
 
 logger = logging.getLogger(__name__)
+
+
+class _AlphaMELTSSubprocessTransportUnavailable(
+    ProviderUnavailableError,
+    ImportError,
+):
+    """Typed provider absence retained as an optional-import failure."""
 
 
 def _ambient_calc_mode() -> str | None:
@@ -1354,11 +1362,7 @@ class _MELTSBackendSupport(MeltBackend):
             if self._engine_path is not None:
                 self._mode = 'subprocess'
             elif require_subprocess:
-                from simulator.chemistry.kernel.errors import (
-                    ProviderUnavailableError,
-                )
-
-                raise ProviderUnavailableError(
+                raise _AlphaMELTSSubprocessTransportUnavailable(
                     'AlphaMELTS subprocess transport unavailable',
                     status='unavailable',
                     diagnostic={

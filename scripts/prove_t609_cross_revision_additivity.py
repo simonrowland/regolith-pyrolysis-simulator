@@ -187,8 +187,43 @@ def _continuation_evidence(
         inside = boundary + step
     edge_log10 = float(reference.log10_pressure(boundary))
     inside_log10 = float(reference.log10_pressure(inside))
-    dlog10_dT = (edge_log10 - inside_log10) / (boundary - inside)
-    slope = dlog10_dT * (-(boundary * boundary))
+
+    if reference.evaluator_family == "tabulated_equilibrium":
+        # These compiled points are the two edge cells from the catalog.
+        # Reconstruct their independent 1/T chord rather than probing the
+        # production continuation helper with a finite-difference tangent.
+        points = reference.points
+        if len(points) < 2:
+            raise ProofFailure(
+                f"{evaluator.species_id}: tabulated continuation has fewer "
+                "than two catalog points"
+            )
+        low_edge = temperature_K < low
+        left, right = points[:2] if low_edge else points[-2:]
+        t0, p0 = map(float, left)
+        t1, p1 = map(float, right)
+        if min(t0, t1, p0, p1) <= 0.0:
+            raise ProofFailure(
+                f"{evaluator.species_id}: tabulated continuation has "
+                "non-positive catalog point"
+            )
+        inverse_t0 = 1.0 / t0
+        inverse_t1 = 1.0 / t1
+        if inverse_t1 == inverse_t0:
+            raise ProofFailure(
+                f"{evaluator.species_id}: tabulated catalog points share 1/T"
+            )
+        log_p0 = math.log10(p0)
+        log_p1 = math.log10(p1)
+        slope = (log_p1 - log_p0) / (inverse_t1 - inverse_t0)
+        # Anchor the chord at the edge being continued: first point below the
+        # table, last point above it.
+        boundary, edge_log10 = (
+            (t0, log_p0) if low_edge else (t1, log_p1)
+        )
+    else:
+        dlog10_dT = (edge_log10 - inside_log10) / (boundary - inside)
+        slope = dlog10_dT * (-(boundary * boundary))
     inverse_temperature_delta = 1.0 / temperature_K - 1.0 / boundary
     reconstructed_reference_log10 = edge_log10 + slope * inverse_temperature_delta
     continuation_reference_log10 = evaluator._out_of_domain_log10_continuation(

@@ -1024,14 +1024,43 @@ def _thermo_domain_extension_notice(
     }
 
 
+def _is_continuation_only_notice(notice: Mapping[str, Any]) -> bool:
+    return bool(notice) and set(notice) == {"continuation"}
+
+
 def _primary_temperature_notice(
     notice: Mapping[str, Any],
 ) -> Mapping[str, Any] | None:
     """Select a real continuation notice, excluding its method-only marker."""
 
-    if notice and any(key != "continuation" for key in notice):
-        return notice
-    return None
+    if not notice or _is_continuation_only_notice(notice):
+        return None
+    return dict(notice)
+
+
+def _complete_temperature_notice(
+    notice: dict[str, Any],
+    *,
+    temperature_K: float,
+    valid_range_K: Sequence[float],
+    reason: str,
+) -> None:
+    notice.setdefault("temperature_K", float(temperature_K))
+    notice.setdefault("valid_range_K", [
+        float(valid_range_K[0]),
+        float(valid_range_K[1]),
+    ])
+    notice.setdefault("authority_level", "extrapolated")
+    notice.setdefault(
+        "certified_band",
+        {
+            "temperature_K": [
+                float(valid_range_K[0]),
+                float(valid_range_K[1]),
+            ]
+        },
+    )
+    notice.setdefault("reason", reason)
 
 
 @dataclass(frozen=True)
@@ -1102,8 +1131,18 @@ class CompiledPressureEvaluator:
             log10_reference = self._out_of_domain_log10_continuation(
                 temperature_K, temperature_notice=temperature_notice,
             )
+            primary_temperature_notice = _primary_temperature_notice(
+                temperature_notice
+            )
+            _complete_temperature_notice(
+                temperature_notice,
+                temperature_K=temperature_K,
+                valid_range_K=self.valid_temperature_K,
+                reason=self.out_of_range_status,
+            )
         else:
             log10_reference = self.reference_model.log10_pressure(temperature_K)
+            primary_temperature_notice = None
 
         log10_pressure = log10_reference
         if self.activity_exponent:
@@ -1277,9 +1316,6 @@ class CompiledPressureEvaluator:
             receipt,
             "extrapolation_notice",
         )
-        primary_temperature_notice = _primary_temperature_notice(
-            temperature_notice
-        )
         floor_notice = None
         if not o2_notice and not primary_temperature_notice:
             floor_notice = _pO2_floor_inversion_notice(
@@ -1443,6 +1479,18 @@ class CompiledPressureEvaluator:
             if out_of_range
             else self.reference_model.log10_pressure(temperature)
         )
+        primary_temperature_notice = (
+            _primary_temperature_notice(temperature_notice)
+            if out_of_range
+            else None
+        )
+        if out_of_range:
+            _complete_temperature_notice(
+                temperature_notice,
+                temperature_K=temperature,
+                valid_range_K=self.valid_temperature_K,
+                reason=self.out_of_range_status,
+            )
         reference_ln = float(reference_log10) * math.log(10.0)
         activity_term_ln = self.activity_exponent * float(activity.ln_value)
         oxygen_term_ln = 0.0
@@ -1531,11 +1579,13 @@ class CompiledPressureEvaluator:
                 pO2_bar_used=oxygen,
                 was_clamped=False,
             )
+        if out_of_range:
+            # Preserve the completed continuation disclosure separately;
+            # the shadow's extrapolation_notice remains green's one selected
+            # primary below.
+            payload["temperature_notice"] = dict(temperature_notice)
         # The reciprocal-tangent marker describes the continuation method;
         # by itself it is not a temperature notice in green's shadow path.
-        primary_temperature_notice = _primary_temperature_notice(
-            temperature_notice
-        )
         primary_notice = receipt_extrapolation_notice
         if not primary_notice:
             primary_notice = primary_temperature_notice or floor_notice

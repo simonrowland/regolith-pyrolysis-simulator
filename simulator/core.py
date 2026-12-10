@@ -5417,24 +5417,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             return False, None, False
 
         if isinstance(pinned_authority, _MeltRedoxLiquidusFloorFallback):
-            current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
-            pinned_verdict = getattr(
-                self,
-                '_melt_redox_gate_authority_tick_verdict_identity',
-                None,
-            )
-            verdict_matches = self._melt_redox_gate_pin_verdicts_match(
-                current_verdict,
-                pinned_verdict,
-            )
             redox_state_matches = redox_state_cache_identity_matches(
                 redox_state,
                 pinned_authority.redox_state_identity,
             )
-            if verdict_matches and redox_state_matches:
+            if redox_state_matches:
                 return True, pinned_authority, False
-            # Preserve the same-hour floor pin until its replacement has
-            # resolved. A typed refusal must leave the next read able to retry.
+            # Reuse a same-hour floor fallback on the same redox identity.
+            # Preserve it until a changed identity's replacement resolves.
             return False, None, True
 
         current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
@@ -5520,7 +5510,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._melt_redox_gate_authority_tick_verdict_identity = (
                 verdict_identity
             )
-            return authority['curve']
         if (
             not isinstance(authority, Mapping)
             and authority is not None
@@ -6524,6 +6513,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     **current_redox_state_kwargs,
                 )
 
+        reusable_extrapolated_magemin_identity = (
+            magemin_provider
+            and isinstance(domain_identity, MAGEMinDomainIdentity)
+            and domain_identity.silica_verdict == 'extrapolated'
+            and domain_identity.reusable
+        )
+        if (
+            curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED
+            and reusable_extrapolated_magemin_identity
+        ):
+            curve = None
         if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED:
             return None
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
@@ -6536,16 +6536,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 reason=curve.reason,
             )
         if curve is None:
-            if (
-                magemin_provider
-                and getattr(domain_identity, 'silica_verdict', None)
-                == 'extrapolated'
-                and getattr(
-                    domain_identity,
-                    'projection_threshold_verdict',
-                    None,
-                ) == 'clear'
-            ):
+            if reusable_extrapolated_magemin_identity:
                 return domain(
                     below_liquidus=None,
                     liquidus_T_C=None,

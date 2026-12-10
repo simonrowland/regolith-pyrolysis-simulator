@@ -460,13 +460,12 @@ def _copy_public_notice(notice: Mapping[str, Any]) -> dict[str, Any]:
 def _iter_notice_mappings(value: Any) -> tuple[dict[str, Any], ...]:
     """Unfold one mapping or a sequence of mappings. Strings are not sequences."""
 
+    from simulator.vapour_rail.catalog import _is_continuation_only_notice
+
     def public_notice(notice: Any) -> dict[str, Any] | None:
         if not isinstance(notice, Mapping) or not notice:
             return None
-        if (
-            set(notice) == {"continuation"}
-            and notice.get("continuation") == "reciprocal_T_tangent"
-        ):
+        if _is_continuation_only_notice(notice):
             return None
         return _copy_public_notice(notice)
 
