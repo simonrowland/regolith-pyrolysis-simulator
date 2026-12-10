@@ -5980,7 +5980,9 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   = 13319
 #   +    4 Richter starting-material table cells (t-2067)
 #   = 13323.
-_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 13323
+#   + 1922 (2026-12-10, w1209b289): Saini 2023 printed-pages locators moved to the corpus, digest-pinned; source-blind only when the corpus is unmounted.
+#   = 15245.
+_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 15245
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6200,6 +6202,8 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     #   = 12819
     #   + 500 Lester Table 2-1 = 13319
     #   + 4 Richter starting-material cells = 13323.
+    #   + 1922 (2026-12-10, w1209b289): Saini 2023 printed-pages locators moved to the corpus, digest-pinned; source-blind only when the corpus is unmounted.
+    #   = 15245.
     assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_COUNT
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)
