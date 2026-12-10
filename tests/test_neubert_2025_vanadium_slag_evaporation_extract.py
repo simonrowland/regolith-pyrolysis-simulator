@@ -19,6 +19,7 @@ from tools.validate_literature_extracts import check_all_fidelity_samples_match
 
 
 SID = "neubert-2025-vanadium-slag-evaporation"
+SOURCE_SHA256 = "ea7e6b14e4d8f44b89d8c13ecd0499d7d20c848c4cfc761343bfa71943fb4dbb"
 EXTRACT = REPO_ROOT / "data/literature/extracts" / f"{SID}.yaml"
 TABLE1_COMPONENTS = (
     "CaO", "SiO2", "Al2O3", "MnO", "TiO2", "MgO", "K2O", "Na2O", "Fe2O3", "P2O5", "V2O5"
@@ -153,6 +154,20 @@ def _table1_grid(document: dict) -> tuple[tuple[str, ...], ...]:
 
 def test_neubert_phase_compositions_migrate_with_species_and_printed_conditions() -> None:
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    assert len(document["fidelity_samples"]) == 3
+    assert all(
+        pin["locator"]["source_sha256"] == SOURCE_SHA256
+        for pin in document["fidelity_samples"]
+    )
+    assert len(document["experiments"]) == 37
+    for experiment in document["experiments"]:
+        mass = experiment["sample"]["mass_kg"]
+        assert mass["state"] == {"tag": "value", "value": "0.025"}
+        assert mass["locator"]["source_sha256"] == SOURCE_SHA256
+        assert mass["locator"]["page"] == 2
+        assert mass["locator"]["pdf_page_index"] == 1
+        assert mass["locator"]["section"] == "2.1. Sample Preparation"
+
     migrator = migrate_one_extract(REPO_ROOT, EXTRACT, index={}, aliases={})
     migrator.finalize()
     result = migrator.result
@@ -222,6 +237,9 @@ def test_neubert_phase_compositions_migrate_with_species_and_printed_conditions(
             for formula, amount in values["composition_wt_pct"].items()
             if formula in TABLE1_COMPONENTS
         }
+        assert conditions["sample_mass_kg"].state.is_value
+        assert conditions["sample_mass_kg"].state.value == Decimal("0.025")
+        assert conditions["sample_mass_kg"].locator is not None
         assert conditions["duration_min"].state.value == Decimal(point["duration_min"])
         assert conditions["total_pressure_Pa"].state.value == expected_pressure
         assert conditions["flow_rate_cm3_min"].state.value == Decimal(point["point_conditions"]["flow_rate_cm3_min"]["state"]["value"])
@@ -252,6 +270,7 @@ def test_neubert_full_tables_are_render_pinned_and_both_grid_mutations_fail() ->
     page3 = pdftotext_page_text(pdf, 3)
     page4 = pdftotext_page_text(pdf, 4)
     assert "Table 1." in page2 and "Table 2." in page2
+    assert "25 g each" in page2
     assert "1873 K" in page3 and "10" in page3 and "cooling of the melts" in page3
     assert "Table 3." in page4 and "36.18" in page4 and "29.97" in page4 and "8.87" in page4
 

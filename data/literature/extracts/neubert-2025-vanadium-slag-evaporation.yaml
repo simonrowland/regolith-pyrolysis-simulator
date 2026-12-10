@@ -52,6 +52,7 @@ fidelity_samples:
   value: '36.18'
   locator:
     source_path: corpus/raw/neubert-2025-vanadium-slag-evaporation/neubert-2025-vanadium-slag-evaporation.pdf
+    source_sha256: ea7e6b14e4d8f44b89d8c13ecd0499d7d20c848c4cfc761343bfa71943fb4dbb
     page: 4
     pdf_page_index: 3
     published_page: 2300681 (4 of 8)
@@ -63,6 +64,7 @@ fidelity_samples:
   value: '29.97'
   locator:
     source_path: corpus/raw/neubert-2025-vanadium-slag-evaporation/neubert-2025-vanadium-slag-evaporation.pdf
+    source_sha256: ea7e6b14e4d8f44b89d8c13ecd0499d7d20c848c4cfc761343bfa71943fb4dbb
     page: 4
     pdf_page_index: 3
     published_page: 2300681 (4 of 8)
@@ -74,6 +76,7 @@ fidelity_samples:
   value: '33.98'
   locator:
     source_path: corpus/raw/neubert-2025-vanadium-slag-evaporation/neubert-2025-vanadium-slag-evaporation.pdf
+    source_sha256: ea7e6b14e4d8f44b89d8c13ecd0499d7d20c848c4cfc761343bfa71943fb4dbb
     page: 4
     pdf_page_index: 3
     published_page: 2300681 (4 of 8)
@@ -92,6 +95,20 @@ experiments:
     row: '01'
     note: Table 3 row 01; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: &neubert_sample_mass
+    mass_kg:
+      state:
+        tag: value
+        value: "0.025"
+      locator:
+        source_path: corpus/raw/neubert-2025-vanadium-slag-evaporation/neubert-2025-vanadium-slag-evaporation.pdf
+        source_sha256: ea7e6b14e4d8f44b89d8c13ecd0499d7d20c848c4cfc761343bfa71943fb4dbb
+        page: 2
+        pdf_page_index: 1
+        published_page: 2300681 (2 of 8)
+        section: 2.1. Sample Preparation
+        note: Sample preparation states that the slags were pressed into 25 g tablets each;
+          converted to 0.025 kg.
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -117,6 +134,7 @@ experiments:
     row: '02'
     note: Table 3 row 02; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -142,6 +160,7 @@ experiments:
     row: '03'
     note: Table 3 row 03; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -167,6 +186,7 @@ experiments:
     row: '04'
     note: Table 3 row 04; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -192,6 +212,7 @@ experiments:
     row: '05'
     note: Table 3 row 05; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -217,6 +238,7 @@ experiments:
     row: '06'
     note: Table 3 row 06; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -242,6 +264,7 @@ experiments:
     row: '07'
     note: Table 3 row 07; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -267,6 +290,7 @@ experiments:
     row: 08
     note: Table 3 row 08; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -292,6 +316,7 @@ experiments:
     row: 09
     note: Table 3 row 09; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -317,6 +342,7 @@ experiments:
     row: '10'
     note: Table 3 row 10; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -342,6 +368,7 @@ experiments:
     row: '11'
     note: Table 3 row 11; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -367,6 +394,7 @@ experiments:
     row: '12'
     note: Table 3 row 12; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -392,6 +420,7 @@ experiments:
     row: '13'
     note: Table 3 row 13; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -417,6 +446,7 @@ experiments:
     row: '14'
     note: Table 3 row 14; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -442,6 +472,7 @@ experiments:
     row: '15'
     note: Table 3 row 15; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -467,6 +498,7 @@ experiments:
     row: '16'
     note: Table 3 row 16; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -492,6 +524,7 @@ experiments:
     row: '17'
     note: Table 3 row 17; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -517,6 +550,7 @@ experiments:
     row: '18'
     note: Table 3 row 18; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -542,6 +576,7 @@ experiments:
     row: '19'
     note: Table 3 row 19; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -567,6 +602,7 @@ experiments:
     row: '20'
     note: Table 3 row 20; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -592,6 +628,7 @@ experiments:
     row: '21'
     note: Table 3 row 21; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -617,6 +654,7 @@ experiments:
     row: '22'
     note: Table 3 row 22; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -642,6 +680,7 @@ experiments:
     row: '23'
     note: Table 3 row 23; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -667,6 +706,7 @@ experiments:
     row: '24'
     note: Table 3 row 24; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -692,6 +732,7 @@ experiments:
     row: '25'
     note: Table 3 row 25; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -717,6 +758,7 @@ experiments:
     row: '26'
     note: Table 3 row 26; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -742,6 +784,7 @@ experiments:
     row: '27'
     note: Table 3 row 27; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -767,6 +810,7 @@ experiments:
     row: '28'
     note: Table 3 row 28; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -792,6 +836,7 @@ experiments:
     row: '29'
     note: Table 3 row 29; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -817,6 +862,7 @@ experiments:
     row: '30'
     note: Table 3 row 30; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -842,6 +888,7 @@ experiments:
     row: '31'
     note: Table 3 row 31; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -867,6 +914,7 @@ experiments:
     row: '32'
     note: Table 3 row 32; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -892,6 +940,7 @@ experiments:
     row: '33'
     note: Table 3 row 33; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -917,6 +966,7 @@ experiments:
     row: '34'
     note: Table 3 row 34; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -942,6 +992,7 @@ experiments:
     row: '35'
     note: Table 3 row 35; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -967,6 +1018,7 @@ experiments:
     row: '36'
     note: Table 3 row 36; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -992,6 +1044,7 @@ experiments:
     row: '37'
     note: Table 3 row 37; exact run id, slag composition, time, pressure, oxygen flow, and oxide cells checked against
       the 600 dpi render.
+  sample: *neubert_sample_mass
   pressure_environment:
     total_pressure_Pa:
       state:
