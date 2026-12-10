@@ -643,14 +643,15 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
     # admitted; atom-ledger closure remains independently bounded at 5e-12%.
     # The lunar cancellation residual is 1.54541037e-14 percentage points
     # below its prior studio pin, a change in the near-equal subtraction path.
-    # b-1338 declared move. Premise: closure_error_pct =
-    # abs(sio_evaporated_mol - terminal_mol) / sio_evaporated_mol * 100.
-    # Algebra: the diagnostic subtracts near-equal bulk-melt SiO2 inventories,
-    # so a different committed SiO (the carrier balance above) moves both the
-    # mole residual and the denominator. Unit check: mol/mol*100 is percent.
-    # Limiting case: equal inventories give 0; a yield-ratio scale does not
-    # predict this residual (lunar 0.785 of the old pin, mars 3.95 times).
-    # Atom-ledger mass balance stays within 5e-12 percent.
+    # REGEN-PENDING #33/#34. Premise: closure_error_pct is
+    # 100*residual_mol/evaporated_SiO_mol. Algebra: the lunar probe moves
+    # from 1.665e-6% to 3.455e-5% as evaporated SiO falls from 1.7539e-4
+    # to 6.9315e-6 mol (25.3x), while the subtraction residual stays near
+    # 2.4e-12 mol (2.920e-12 to 2.395e-12); 25.3*(2.395/2.920)≈20.75,
+    # matching the closure-percent ratio. Units: mol/mol times 100 is
+    # percent; the ledger mass-balance percentage is independent and stays
+    # inside 5e-12%. Limit: equal evaporated and terminal moles give zero;
+    # the old absolute pins remain until the controller regenerates them.
     expected_closure_error_pct = {
         # b-1338 fold12. Same residual as the fold11 studio obtain after
         # the cover-oxygen duct law. The pipe-cap fold and the Na drain
