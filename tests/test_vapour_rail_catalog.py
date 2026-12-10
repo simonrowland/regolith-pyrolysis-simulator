@@ -3390,6 +3390,80 @@ def test_plural_o2_receipt_preserves_green_shadow_selection(
 
 
 @pytest.mark.parametrize(
+    ("antoine_c", "expected_mode"),
+    [
+        pytest.param(0.0, "direct", id="direct"),
+        pytest.param(10.0, "reciprocal_T_tangent", id="reciprocal_T_tangent"),
+    ],
+)
+def test_typed_shadow_uses_floor_primary_when_continuation_has_no_notice(
+    antoine_c: float,
+    expected_mode: str,
+) -> None:
+    from simulator.physical_constants import MELT_DISSOCIATION_PO2_MIN_BAR
+    from simulator.vapour_rail.activity import (
+        ActivityVerdictKind,
+        SourceReactionActivity,
+    )
+    from tests.test_vapour_batch_request import _minimal_family, _u0_stub
+
+    payload = _minimal_family("K")
+    model = payload["families"]["k_test_family"]["physical_properties"][
+        "species"
+    ]["K"]["pressure_models"][0]
+    model["reference_pressure_model"] = {
+        "evaluator_family": "antoine",
+        "coefficients": {"A": 10.0, "B": 10000.0, "C": antoine_c},
+    }
+    catalog = compile_vapour_rail_catalog(
+        payload,
+        u0_manifest=_u0_stub("K"),
+    )
+    species = catalog.species["K"]
+    evaluator = species.evaluator
+    declaration = species.source_reaction_activity
+    assert evaluator is not None
+    assert declaration is not None
+    assert evaluator.pO2_exponent < 0.0
+    assert 900.0 < evaluator.valid_temperature_K[0]
+    assert evaluator._physical_oor_continuation_mode() == expected_mode
+
+    standard = declaration.standard_state
+    activity = SourceReactionActivity(
+        component_id=declaration.component_id,
+        value=1.0,
+        ln_value=0.0,
+        verdict=ActivityVerdictKind.STATUS_BEARING_VALUE,
+        bound_direction=None,
+        reason="floor-primary-without-temperature-notice",
+        standard_state=standard,
+        phase_assemblage_ref="test:liquid_melt",
+        chemical_potential_ref="test:mu",
+        state_fingerprint="state:zze-floor-primary",
+        solve_group_id=None,
+        provider="test",
+        authority=False,
+        target_standard_state=standard,
+    )
+    shadow = evaluator.evaluate_typed_shadow(
+        900.0,
+        activity=activity,
+        pO2_bar=MELT_DISSOCIATION_PO2_MIN_BAR,
+        expected_component_id=declaration.component_id,
+        expected_standard_state=standard,
+        expected_state_fingerprint="state:zze-floor-primary",
+    )
+
+    primary = shadow["extrapolation_notice"]
+    assert len(primary) == 1
+    assert primary[0]["reason"] == (
+        "melt_dissociation_pO2_floor_inverted_through_mass_action"
+    )
+    assert primary[0]["pO2_bar_used"] == MELT_DISSOCIATION_PO2_MIN_BAR
+    assert "temperature_K" not in primary[0]
+
+
+@pytest.mark.parametrize(
     "carrier",
     ["Fe", "FeO_association_gas", "K"],
 )

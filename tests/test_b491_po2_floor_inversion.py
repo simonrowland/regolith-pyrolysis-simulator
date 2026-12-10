@@ -465,7 +465,7 @@ def test_plural_source_notices_do_not_promote_an_extrapolation_primary(
         assert answer.extra["extrapolation_notices"] == [notice, list_notice]
     elif preserve_as_extrapolation_list:
         assert "extrapolation_notice" not in answer.extra
-        assert answer.extra["extrapolation_notices"] == [list_notice]
+        assert answer.extra["extrapolation_notices"] == [notice, list_notice]
     else:
         assert "extrapolation_notice" not in answer.extra
         assert answer.extra["floor_inversion_notice"] == [notice]

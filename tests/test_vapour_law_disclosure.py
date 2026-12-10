@@ -1862,12 +1862,13 @@ def test_cache_publication_paths_use_the_disclosure_chokepoint() -> None:
     liquidus = core.split("    def _melt_redox_liquidus_gate_record(", 1)[1].split(
         "    def _melt_redox_liquid_fraction_factor(", 1
     )[0]
-    # The core local cache and the core curve memo are the two reads.
-    # Both admit through accept_stored_memo before any live recompute,
-    # and the curve-memo write keeps the measured field.
-    assert liquidus.count("accept_stored_memo(") == 2
-    first_accept = liquidus.index("accept_stored_memo(")
-    second_accept = liquidus.index("accept_stored_memo(", first_accept + 1)
+    # The core local cache and curve memo use the gate wrapper, which keeps
+    # legacy rows as hits and delegates measured rows to accept_stored_memo.
+    assert liquidus.count("_accept_stored_gate_memo(") == 2
+    first_accept = liquidus.index("_accept_stored_gate_memo(")
+    second_accept = liquidus.index(
+        "_accept_stored_gate_memo(", first_accept + 1
+    )
     live_record = liquidus.index("self._freeze_gate_curve_record(")
     assert first_accept < second_accept < live_record
     memo_write = liquidus.split("memo[key] = gate_curve_memo_record(", 1)[1]
