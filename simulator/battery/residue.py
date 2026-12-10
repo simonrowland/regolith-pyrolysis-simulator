@@ -34,7 +34,12 @@ from simulator.source_ids import (
     SOSSI_SOURCE_ID as _SOSSI_SOURCE_ID,
 )
 from simulator.chemistry.kernel.capabilities import ChemistryIntent
-from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET, GAS_CONSTANT, PA_PER_BAR
+from simulator.physical_constants import (
+    CELSIUS_TO_KELVIN_OFFSET,
+    GAS_CONSTANT,
+    PA_PER_BAR,
+    STANDARD_ATMOSPHERE_PA,
+)
 from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
 
 
@@ -3400,6 +3405,90 @@ def _species_far_field_background_Pa(
     return 0.0
 
 
+def _pressure_default_basis(experiment: object, observation: object | None) -> str:
+    """Quote the printed pressure note the default is standing in for."""
+
+    located = getattr(
+        getattr(experiment, "pressure_environment", None),
+        "total_pressure_Pa",
+        None,
+    )
+    parts: list[str] = []
+    reason = getattr(getattr(located, "state", None), "reason", None)
+    note = getattr(getattr(located, "locator", None), "note", None)
+    if isinstance(reason, str) and reason.strip():
+        parts.append(f"state.reason={reason.strip()}")
+    if isinstance(note, str) and note.strip():
+        parts.append(f"locator.note={note.strip()}")
+    if observation is not None:
+        point = getattr(observation, "point_conditions", None)
+        row = point.get("total_pressure_Pa") if isinstance(point, Mapping) else None
+        row_note = getattr(getattr(row, "locator", None), "note", None)
+        if isinstance(row_note, str) and row_note.strip():
+            parts.append(f"row.locator.note={row_note.strip()}")
+    text = "; ".join(parts) if parts else "no printed total-pressure point or bound"
+    if len(text) > 240:
+        text = text[:237] + "..."
+    return text
+
+
+def _unstated_residue_pressure(
+    *,
+    regime: str,
+    assumption: str | None,
+    experiment: object,
+    observation: object | None,
+) -> tuple[float, str]:
+    """Stated total pressure when the source printed neither a point nor a bound.
+
+    Premise: d-460. An unstated total pressure is not a missing engine input.
+    The printed apparatus chooses the default. Explicit Langmuir, a vacuum
+    chamber, or printed vacuum / pump / Knudsen / in-vacuo text uses the
+    existing free-molecular default. Every other unstated total uses the
+    ambient atmosphere.
+    Relation: this number is P_total for the integrator. The species
+    far-field owner is not this function and is not set to P_total.
+    Units: 1e-6 bar * 1e5 Pa/bar = 0.1 Pa. 1 atm = 101325 Pa.
+    Limit: a printed point or upper bound is not passed here. A printed
+    pressure interval is not reduced to a point; the caller leaves it unset.
+    Sanity: the congruent scorer already prices an unprinted vacuum row at
+    0.1 Pa through ``_DEFAULT_PRESSURE_BAR``.
+    """
+
+    vacuum = regime == "free_molecular" or (
+        regime == "legacy_free_molecular"
+        and (
+            assumption is None
+            or _mass_loss_vacuum_printed(experiment, observation)
+        )
+    )
+    basis = _pressure_default_basis(experiment, observation)
+    if vacuum:
+        from simulator.diagnostic_helpers.binary_pot_battery import (
+            _DEFAULT_PRESSURE_BAR,
+        )
+
+        # 1e-6 bar * PA_PER_BAR (1e5 Pa/bar) = 0.1 Pa. Same constant the
+        # congruent scorer already uses. Not a new vacuum literal.
+        pressure = float(_DEFAULT_PRESSURE_BAR) * PA_PER_BAR
+        flag = (
+            "pressure_default_applied: reason=total_pressure_not_stated; "
+            f"default={pressure:.17g} Pa; basis={basis}; "
+            "stated_default_total_pressure: default=1e-6 bar"
+        )
+        return pressure, flag
+    pressure = float(STANDARD_ATMOSPHERE_PA)
+    flag = (
+        "pressure_default_applied: mass_loss_total_pressure_assumption: "
+        "source total pressure is unstated; "
+        f"default={pressure:.0f} Pa (1 atm); "
+        "basis=printed purge gas or DP-010 ambient-air condition; "
+        f"quote={basis}; "
+        "stated_default_total_pressure: default=101325 Pa"
+    )
+    return pressure, flag
+
+
 def _mass_loss_method_for_prediction(
     experiment: object,
     *,
@@ -3504,6 +3593,28 @@ def _mass_loss_method_for_prediction(
     )
     if pressure_is_bound:
         total_pressure_Pa = float(pressure_value.bound_value)
+    # A printed interval is stated. d-460 does not reduce it to the vacuum
+    # or ambient point, and the integrator must not fill 0.1 Pa over it.
+    if (
+        getattr(getattr(pressure_value, "kind", None), "value", None) == "interval"
+    ):
+        raise ResidueInventoryRefusal(
+            "total_pressure_not_stated",
+            "printed total-pressure interval has no ruled reduction",
+        )
+
+    def stated_pressure(
+        flags: tuple[str, ...],
+    ) -> tuple[float | None, str | None, tuple[str, ...]]:
+        if total_pressure_Pa is not None:
+            return total_pressure_Pa, None, flags
+        pressure, flag = _unstated_residue_pressure(
+            regime=regime,
+            assumption=assumption,
+            experiment=experiment,
+            observation=observation,
+        )
+        return pressure, flag, (*flags, flag)
 
     # Premise: a defaulted Langmuir method is not a printed vacuum. Oxygen
     # potential is the printed fO2, or DP-010 ambient air
@@ -3512,23 +3623,37 @@ def _mass_loss_method_for_prediction(
     # P_total. Units: 0.21 * 101325 Pa = 21278.25 Pa = 0.2127825 bar,
     # log10(pO2/bar) = log10(0.2127825). Limit: an explicit Langmuir method,
     # or any row whose printed record is vacuum, returns here and keeps the
-    # congruent preset.
+    # congruent oxygen preset. An unstated total on that return is the
+    # flagged 1e-6 bar default, not an unset pressure.
     if regime == "legacy_free_molecular" and (
         assumption is None or _mass_loss_vacuum_printed(experiment, observation)
     ):
+        vacuum_flags = (
+            (
+                "mass_loss_far_field_species_backpressure_zero_open_sweep: "
+                "ambient=H2; default=0 Pa; basis=unreacted carrier-gas sink",
+            )
+            if hydrogen_ambient
+            else ()
+        )
+        filled_pressure, pressure_assumption, vacuum_flags = stated_pressure(
+            vacuum_flags
+        )
         return _MassLossMethodDecision(
             method=method_value,
             regime=regime,
             assumption=assumption,
-            total_pressure_Pa=total_pressure_Pa,
+            total_pressure_Pa=filled_pressure,
             pressure_is_bound=pressure_is_bound,
             species_backpressure_Pa=0.0 if hydrogen_ambient else None,
-            flags=(
-                "mass_loss_far_field_species_backpressure_zero_open_sweep: "
-                "ambient=H2; default=0 Pa; basis=unreacted carrier-gas sink",
-            ) if hydrogen_ambient else (),
+            pressure_assumption=pressure_assumption,
+            flags=vacuum_flags,
         )
     if regime == "free_molecular":
+        filled_pressure, pressure_assumption, vacuum_flags = stated_pressure((
+            "mass_loss_far_field_species_backpressure_zero_open_purge: "
+            "default=0 Pa; basis=open vacuum sink",
+        ))
         return _MassLossMethodDecision(
             method=method_value,
             regime=regime,
@@ -3537,24 +3662,22 @@ def _mass_loss_method_for_prediction(
                 "method_bridge_vacuum_chamber_as_langmuir; "
                 "basis=vacuum_chamber_pyrolysis; free-molecular limit"
             ),
-            total_pressure_Pa=total_pressure_Pa,
+            total_pressure_Pa=filled_pressure,
             pressure_is_bound=pressure_is_bound,
             species_backpressure_Pa=0.0,
             carrier_pressure_Pa=0.0,
-            flags=(
-                "mass_loss_far_field_species_backpressure_zero_open_purge: "
-                "default=0 Pa; basis=open vacuum sink",
-            ),
+            pressure_assumption=pressure_assumption,
+            flags=vacuum_flags,
         )
 
     source_pressure = total_pressure_Pa
     pressure_assumption = None
     if source_pressure is None:
-        source_pressure = 101325.0
-        pressure_assumption = (
-            "mass_loss_total_pressure_assumption: source total pressure is "
-            "unstated; default=101325 Pa (1 atm); basis=printed purge gas or "
-            "DP-010 ambient-air condition"
+        source_pressure, pressure_assumption = _unstated_residue_pressure(
+            regime=regime,
+            assumption=assumption,
+            experiment=experiment,
+            observation=observation,
         )
 
     air_transport = (
@@ -3583,6 +3706,8 @@ def _mass_loss_method_for_prediction(
         "mass_loss_far_field_species_backpressure_zero_open_purge: "
         "default=0 Pa; basis=flowing open-carrier sink",
     ]
+    if pressure_assumption is not None:
+        flags.append(pressure_assumption)
     if unsupported_carrier_flag is not None:
         flags.append(unsupported_carrier_flag)
     if row_gas_used:
@@ -4200,10 +4325,10 @@ def _predict_mass_loss_fraction_after_duration(
     if pressure_assumption_flag is not None:
         provenance["pressure_assumption"] = pressure_assumption_flag
     if total_pressure_Pa is None:
-        # Only the vacuum congruent preset leaves pressure unset. Its scorer
-        # default is 1e-6 bar, and the notice names that default. A non-vacuum
-        # decision sets 101325 Pa in the method owner and must not take this
-        # vacuum default.
+        # The method owner fills an unstated total (0.1 Pa vacuum, 101325 Pa
+        # ambient) before this point. This remains the backstop for a decision
+        # that still arrived unset: only the vacuum regimes may take the
+        # scorer's 1e-6 bar default. A non-vacuum decision must not.
         if method_decision.regime not in {"legacy_free_molecular", "free_molecular"}:
             raise ResidueInventoryRefusal(
                 "total_pressure_not_stated",
