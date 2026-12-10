@@ -209,9 +209,8 @@ observations:
       reason: profile delta_fG does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped delta_fG field selected; source fields: quantity, method_class, reaction_as_printed, reference_oxide_reaction_as_printed,
-      delta_fG_function_as_printed, uncertainty_as_printed, confidence_level, standard_state_as_printed, auxiliary_data_as_printed,
-      status, schema_gap, method_class_reason, printed_uncertainty_note'
+    unavailable_reason: 'no mapped delta_fG field selected; source fields: quantity, method_class, confidence_level, status,
+      schema_gap, method_class_reason, printed_uncertainty_note'
     approximate: false
   uncertainty:
     kind: none
@@ -324,9 +323,8 @@ observations:
       reason: profile delta_fG does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped delta_fG field selected; source fields: quantity, method_class, reaction_as_printed, reference_oxide_reaction_as_printed,
-      delta_fG_function_as_printed, uncertainty_as_printed, confidence_level, standard_state_as_printed, auxiliary_data_as_printed,
-      status, schema_gap, method_class_reason, printed_uncertainty_note'
+    unavailable_reason: 'no mapped delta_fG field selected; source fields: quantity, method_class, confidence_level, status,
+      schema_gap, method_class_reason, printed_uncertainty_note'
     approximate: false
   uncertainty:
     kind: none
