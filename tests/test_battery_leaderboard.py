@@ -337,7 +337,10 @@ def test_archive_without_comparison_member_ignores_workspace_sidecar(
         "load_config_bundle",
         _empty_config_bundle,
     )
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    def empty_aliases(path: Path | None = None) -> dict[str, str]:
+        return {}
+
+    monkeypatch.setattr(migrate, "load_aliases", empty_aliases)
     monkeypatch.setattr(
         reality_panel,
         "load_reality_panel",
