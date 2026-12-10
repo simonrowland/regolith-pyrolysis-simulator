@@ -7168,6 +7168,7 @@ class EvaporationMixin:
         phase_scalar = self._record_phase_context_diagnostic(
             'evaporation_depletion', scalar_liquid_fraction=1.0)
         supply_out: dict[str, float] = {}
+        inventory_notices: list[dict[str, Any]] = []
         effective_rates = self._analytic_evaporation_depletion_rates(
             evap_flux.species_kg_hr,
             dt_hr=dt_hr,
@@ -7181,7 +7182,47 @@ class EvaporationMixin:
                 )
             ),
             supply_out=supply_out,
+            inventory_notices_out=inventory_notices,
         )
+        oxygen_notices = [
+            row for row in inventory_notices
+            if row.get('limiter') == 'oxygen'
+        ]
+        if oxygen_notices:
+            diagnostic = getattr(
+                self, '_last_evaporation_flux_diagnostic', None
+            )
+            if not isinstance(diagnostic, dict):
+                diagnostic = {}
+                self._last_evaporation_flux_diagnostic = diagnostic
+            diagnostic['analytic_evaporation_depletion_notices'] = [
+                dict(row) for row in oxygen_notices
+            ]
+            oxygen_flag = diagnostic.setdefault(
+                'oxygen_limited_vapor', {}
+            )
+            if not isinstance(oxygen_flag, dict):
+                oxygen_flag = {}
+                diagnostic['oxygen_limited_vapor'] = oxygen_flag
+            for notice in oxygen_notices:
+                demands = dict(
+                    notice.get('oxygen_demand_kg_hr_by_species') or {}
+                )
+                for species, rate_kg_hr in dict(
+                    notice.get('withheld_rates_kg_hr') or {}
+                ).items():
+                    oxygen_flag[str(species)] = {
+                        'rate_kg_hr': float(rate_kg_hr),
+                        'oxygen_demand_kg_hr': float(
+                            demands.get(species, 0.0) or 0.0
+                        ),
+                        'available_oxygen_kg': float(
+                            notice.get('available_kg', 0.0) or 0.0
+                        ),
+                        'interval_hr': float(
+                            notice.get('interval_hr', dt_hr) or dt_hr
+                        ),
+                    }
         self._overlay_depleted_wall_supply(
             supply_out,
             phase_scale=phase_scalar,
@@ -7408,17 +7449,55 @@ class EvaporationMixin:
             return effective_rates
 
         if available_o2_kg <= 1e-12:
+            withheld_rates_kg_hr = {
+                species: float(effective_rates[species])
+                for species, _draw in o2_draws
+            }
+            oxygen_demand_kg_hr_by_species = {
+                species: float(draw)
+                for species, draw in o2_draws
+            }
+            notice = {
+                'limiter': 'oxygen',
+                'species': list(sorted(withheld_rates_kg_hr)),
+                'requested_kg': total_o2_draw_kg_hr * dt_hr,
+                'available_kg': float(available_o2_kg),
+                'committed_kg': 0.0,
+                'interval_hr': dt_hr,
+                'withheld_rates_kg_hr': withheld_rates_kg_hr,
+                'oxygen_demand_kg_hr_by_species': (
+                    oxygen_demand_kg_hr_by_species
+                ),
+            }
             if inventory_notices_out is not None:
-                inventory_notices_out.append({
-                    'limiter': 'oxygen',
-                    'species': list(sorted(
-                        species for species, _draw in o2_draws
-                    )),
-                    'requested_kg': total_o2_draw_kg_hr * dt_hr,
-                    'available_kg': float(available_o2_kg),
-                    'committed_kg': 0.0,
-                    'interval_hr': dt_hr,
-                })
+                inventory_notices_out.append(notice)
+            # Premise: an oxygen-consuming product rate is predicted before
+            # the inventory transform removes it. Algebra: retain that rate
+            # and its O2 demand per species while the committed rate is zero.
+            # Units are kg product/h and kg O2/h; this record changes no
+            # debit. Limit: zero available O2 withholds the whole species.
+            if inventory_notices_out is None:
+                flux_diagnostic = getattr(
+                    self, '_last_evaporation_flux_diagnostic', None
+                )
+                if not isinstance(flux_diagnostic, dict):
+                    flux_diagnostic = {}
+                    self._last_evaporation_flux_diagnostic = flux_diagnostic
+                flagged = flux_diagnostic.setdefault(
+                    'oxygen_limited_vapor', {}
+                )
+                if not isinstance(flagged, dict):
+                    flagged = {}
+                    flux_diagnostic['oxygen_limited_vapor'] = flagged
+                for species, rate_kg_hr in withheld_rates_kg_hr.items():
+                    flagged[str(species)] = {
+                        'rate_kg_hr': rate_kg_hr,
+                        'oxygen_demand_kg_hr': (
+                            oxygen_demand_kg_hr_by_species[species]
+                        ),
+                        'available_oxygen_kg': float(available_o2_kg),
+                        'interval_hr': float(dt_hr),
+                    }
             for species, _draw in o2_draws:
                 effective_rates.pop(species, None)
                 _note(species, 0.0)
@@ -8424,17 +8503,23 @@ class EvaporationMixin:
                 flux_diagnostic = getattr(
                     self, "_last_evaporation_flux_diagnostic", None
                 )
-                if isinstance(flux_diagnostic, dict):
-                    flagged = flux_diagnostic.setdefault(
-                        "coupled_stoichiometric_leg_floor", {}
-                    )
-                    if isinstance(flagged, dict):
-                        flagged[str(species)] = {
-                            "rate_kg_hr": float(rate_kg_hr),
-                            "subfloor_legs_kg": dict(
-                                skipped.get("subfloor_legs_kg") or {}
-                            ),
-                        }
+                if not isinstance(flux_diagnostic, dict):
+                    flux_diagnostic = {}
+                    self._last_evaporation_flux_diagnostic = flux_diagnostic
+                flagged = flux_diagnostic.setdefault(
+                    "coupled_stoichiometric_leg_floor", {}
+                )
+                if not isinstance(flagged, dict):
+                    flagged = {}
+                    flux_diagnostic[
+                        "coupled_stoichiometric_leg_floor"
+                    ] = flagged
+                flagged[str(species)] = {
+                    "rate_kg_hr": float(rate_kg_hr),
+                    "subfloor_legs_kg": dict(
+                        skipped.get("subfloor_legs_kg") or {}
+                    ),
+                }
             return (0.0, None) if return_transition else 0.0
 
         diagnostic = dict(kernel_result.diagnostic or {})

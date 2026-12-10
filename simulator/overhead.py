@@ -4233,7 +4233,30 @@ class OverheadGasModel:
             # The law terms retain the raw HKL result. Denominator and O2
             # closure use the finite-inventory average, so publish both.
             for species, term in terms.items():
-                term['q_after_inventory_mol_s'] = flows.get(species, 0.0)
+                committed_flow = flows.get(species, 0.0)
+                term['q_after_inventory_mol_s'] = committed_flow
+                solved_flow = raw_flows.get(species, 0.0)
+                if solved_flow > 0.0 and committed_flow <= 0.0:
+                    record = next(
+                        record
+                        for record in records
+                        if str(record['species']) == species
+                    )
+                    molar_mass_kg_mol = float(
+                        record['molar_mass_kg_mol']
+                    )
+                    # Premise: the surface root solved a positive q, but the
+                    # inventory transform omitted it. Algebra: q*M*3600 is
+                    # the predicted product rate; preserve it beside the
+                    # committed zero. Units are mol/s, kg/mol, and s/h, so
+                    # the second field is kg/h. Limit: this typed withhold
+                    # is emitted only for positive solved q and zero commit.
+                    term['inventory_transform_withhold_rate_mol_s'] = (
+                        solved_flow
+                    )
+                    term['inventory_transform_withhold_rate_kg_hr'] = (
+                        solved_flow * molar_mass_kg_mol * 3600.0
+                    )
         oxygen_flow = max(
             0.0,
             sum(

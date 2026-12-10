@@ -135,6 +135,60 @@ def test_carrier_balance_zero_pressure_zero_flow_uses_closed_limit():
     assert math.isinf(vacuum_terms["Na"]["C_mol_s_Pa"])
 
 
+def test_carrier_transform_withhold_keeps_positive_solved_rate():
+    sim = _sio_train_sim()
+    record = {
+        "species": "SiO",
+        "r_interface": 1.0,
+        "r_melt": 0.0,
+        "r_gas": 0.0,
+        "molar_mass_kg_mol": MOLAR_MASS["SiO"] / 1000.0,
+        "p_eq_ref_Pa": 1.0,
+        "p_o2_exponent": 0.0,
+        "p_o2_ref_Pa": 1.0,
+        "nu_o2": 0.5,
+    }
+
+    flows, _oxygen_flow, terms = sim.overhead_model._carrier_flows_at_denominator(
+        [record],
+        denominator_mol_s=1.0,
+        total_pressure_Pa=10.0,
+        oxygen_partial_Pa=0.0,
+        area_m2=1.0,
+        reference_film_pressure_Pa=1.0,
+        flow_transform=lambda _raw: {},
+    )
+
+    # Premise: the carrier law solves a positive SiO q, then this inventory
+    # transform omits it. Algebra: q=K*P_eq*S/(S+K*P)>0; keep q and its
+    # equivalent q*M*3600 rate beside the committed zero. Units are mol/s
+    # and kg/h. Limit: the withhold row is emitted only for positive solved
+    # flow whose transformed commitment is zero.
+    assert flows == {}
+    term = terms["SiO"]
+    expected_q_mol_s = (
+        term["K_mol_s_Pa"]
+        * term["P_eq_Pa"]
+        * (term["C_mol_s_Pa"] * 10.0)
+        / (
+            term["C_mol_s_Pa"] * 10.0
+            + term["K_mol_s_Pa"] * 10.0
+        )
+    )
+    assert term["q_mol_s"] == pytest.approx(expected_q_mol_s)
+    assert terms["SiO"]["q_after_inventory_mol_s"] == 0.0
+    assert terms["SiO"]["inventory_transform_withhold_rate_mol_s"] == (
+        pytest.approx(terms["SiO"]["q_mol_s"])
+    )
+    assert terms["SiO"]["inventory_transform_withhold_rate_kg_hr"] == (
+        pytest.approx(
+            terms["SiO"]["q_mol_s"]
+            * record["molar_mass_kg_mol"]
+            * 3600.0
+        )
+    )
+
+
 def _sio_train_sim():
     backend = InternalAnalyticalBackend()
     backend.initialize({})
@@ -205,6 +259,69 @@ def _cro2_train_sim():
     sim.load_batch("chromia", mass_kg=1000.0)
     sim.condensation_model.condensation_temperatures_C["CrO2"] = 1800.0
     return sim
+
+
+def test_analytic_oxygen_withhold_publishes_predicted_vapour_rate():
+    sim = _cro2_train_sim()
+    sim._last_evaporation_flux_diagnostic = None
+    requested = EvaporationFlux(
+        species_kg_hr={"CrO2": 0.1},
+        total_kg_hr=0.1,
+    )
+    requested.update_totals()
+
+    depleted = sim._apply_analytic_evaporation_depletion(requested)
+
+    # Premise: CrO2 evaporation consumes overhead O2, and this simulator has
+    # no O2 in that account. Algebra: its positive pre-withhold rate has a
+    # positive O2 demand, so the committed rate is zero while the diagnostic
+    # retains the predicted kg/h. Units are kg product/h and kg O2/h. Limit:
+    # at zero O2 no part of the consuming transition is committed.
+    assert depleted.species_kg_hr == {}
+    oxygen_flag = sim._last_evaporation_flux_diagnostic[
+        "oxygen_limited_vapor"
+    ]["CrO2"]
+    assert oxygen_flag["rate_kg_hr"] > 0.0
+    assert oxygen_flag["oxygen_demand_kg_hr"] > 0.0
+    assert oxygen_flag["available_oxygen_kg"] == 0.0
+    assert sim._last_evaporation_flux_diagnostic[
+        "analytic_evaporation_depletion_notices"
+    ][0]["withheld_rates_kg_hr"]["CrO2"] == pytest.approx(
+        oxygen_flag["rate_kg_hr"]
+    )
+
+
+def test_coupled_leg_withhold_creates_missing_flux_diagnostic():
+    sim = _sio_train_sim()
+    sim._last_evaporation_flux_diagnostic = None
+    rate_kg_hr = 2.0e-12
+    sio_data = sim.vapor_pressures["oxide_vapors"]["SiO"]
+    stoich = sim._evaporation_stoich("SiO", sio_data)
+    oxygen_leg_kg = rate_kg_hr * float(stoich["O2_per_product_kg"])
+
+    credited, transition = sim._credit_evaporation_transition(
+        "SiO",
+        rate_kg_hr,
+        rate_kg_hr,
+        sio_data,
+        return_transition=True,
+    )
+
+    # Premise: product and parent legs exceed the 1e-12 kg debit floor, but
+    # the SiO oxygen coproduct does not. Algebra: 2e-12 kg/h times the
+    # stoichiometric kg O2/kg SiO is a positive <=1e-12 kg one-hour leg.
+    # Units are kg/h times kg/kg times h = kg. Limit: the provider withholds
+    # the whole transition, and the typed flag retains its predicted rate.
+    assert transition is None
+    assert credited == 0.0
+    floor_flag = sim._last_evaporation_flux_diagnostic[
+        "coupled_stoichiometric_leg_floor"
+    ]["SiO"]
+    assert floor_flag["rate_kg_hr"] == pytest.approx(rate_kg_hr)
+    assert floor_flag["subfloor_legs_kg"]["oxygen_coproduct"] == pytest.approx(
+        oxygen_leg_kg
+    )
+    assert 0.0 < oxygen_leg_kg <= 1.0e-12
 
 
 def _bypass_analytic_depletion(sim):
