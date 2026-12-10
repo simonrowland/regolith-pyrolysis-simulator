@@ -3237,8 +3237,6 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     and oxide_activity.activity <= 1e-10
                 ):
                     continue
-                if oxide_activity.warning:
-                    warnings.append(oxide_activity.warning)
                 activities[species] = oxide_activity.activity
 
                 # provenance: liquid_oxide_standard_reaction
@@ -3279,17 +3277,6 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 gamma_auth = _gamma_domain_authority(
                     parent_oxide, T_K, oxide_activity
                 )
-                if (
-                    gamma_auth is not None
-                    and gamma_auth["authority_status"] == "out_of_gamma_domain"
-                ):
-                    warnings.append(
-                        f"{species} melt-oxide gamma out of declared domain "
-                        f"gamma_domain_K=[{gamma_auth['gamma_domain_K'][0]:g}, "
-                        f"{gamma_auth['gamma_domain_K'][1]:g}] at "
-                        f"{T_K:.2f} K (regular-solution continuation "
-                        "UNCERTIFIED)"
-                    )
                 if _publishes_vapor_pressure(
                     P_eq_Pa,
                     retain_subthreshold=(
@@ -3297,6 +3284,22 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                         or retain_high_t_openimcc_carriers
                     ),
                 ):
+                    # This activity warning belongs to a pressure only when
+                    # the pressure is retained in the published vapor surface.
+                    if oxide_activity.warning:
+                        warnings.append(oxide_activity.warning)
+                    if (
+                        gamma_auth is not None
+                        and gamma_auth["authority_status"]
+                        == "out_of_gamma_domain"
+                    ):
+                        warnings.append(
+                            f"{species} melt-oxide gamma out of declared domain "
+                            f"gamma_domain_K=[{gamma_auth['gamma_domain_K'][0]:.12g}, "
+                            f"{gamma_auth['gamma_domain_K'][1]:.12g}] at "
+                            f"{T_K:.2f} K (regular-solution continuation "
+                            "UNCERTIFIED)"
+                        )
                     vapor_pressures[species] = P_eq_Pa
                     source_label = vapor_pressure_source_label(
                         "builtin_authoritative",

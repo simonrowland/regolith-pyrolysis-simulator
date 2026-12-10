@@ -90,9 +90,14 @@ def _internal_melt_activity_prediction(
     experiment = F.tabulation_experiment(
         experiment_id=experiment_id, T_K=temperature
     )
+    diluent = "MgO" if parent == "SiO2" else "SiO2"
+    composition_mol = {parent: 0.01, diluent: 0.99}
     composition = Composition(
         basis="ordered_complete_mole_inventory",
-        components=((parent, Decimal("0.01")), ("SiO2", Decimal("0.99"))),
+        components=(
+            (parent, Decimal("0.01")),
+            (diluent, Decimal("0.99")),
+        ),
         amount_basis=AmountBasis.MOLE_FRACTION,
     )
     observation = F.observation(
@@ -112,7 +117,7 @@ def _internal_melt_activity_prediction(
         lambda *_args, **_kwargs: (
             types.SimpleNamespace(
                 payload={
-                    "composition_mol": {parent: 0.01, "SiO2": 0.99}
+                    "composition_mol": composition_mol
                 }
             ),
             None,
@@ -131,9 +136,20 @@ def _internal_melt_activity_prediction(
 def test_declared_melt_bands_reach_extrapolated_notices_at_each_edge(
     monkeypatch, parent
 ) -> None:
-    low, high = MELT_OXIDE_ACTIVITY_COEFFICIENTS[parent].valid_range_K
+    coefficient = MELT_OXIDE_ACTIVITY_COEFFICIENTS[parent]
+    source_low, source_high = coefficient.valid_range_K
+    low = source_low - coefficient.printed_resolution_K / 2.0
+    high = source_high + coefficient.printed_resolution_K / 2.0
     temperatures = sorted(
-        {low, high, (low + high) / 2.0, low - 0.001, high + 0.001}
+        {
+            source_low,
+            source_high,
+            low,
+            high,
+            (low + high) / 2.0,
+            low - 0.001,
+            high + 0.001,
+        }
     )
     baseline_value = None
 
@@ -157,8 +173,11 @@ def test_declared_melt_bands_reach_extrapolated_notices_at_each_edge(
             assert prediction.authority is Authority.EXTRAPOLATED
             assert len(notices) == 1
             assert notices[0].authority is Authority.EXTRAPOLATED
-            assert notices[0].band == f"[{low:g}, {high:g}] K"
-            assert f"valid_range_K=[{low:g}, {high:g}]" in notices[0].reason
+            assert notices[0].band == f"[{low:.12g}, {high:.12g}] K"
+            assert (
+                f"valid_range_K=[{low:.12g}, {high:.12g}]"
+                in notices[0].reason
+            )
 
 
 def test_unknown_melt_activity_band_is_retained_as_extrapolated_prediction(
