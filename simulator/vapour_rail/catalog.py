@@ -1038,31 +1038,6 @@ def _primary_temperature_notice(
     return dict(notice)
 
 
-def _complete_temperature_notice(
-    notice: dict[str, Any],
-    *,
-    temperature_K: float,
-    valid_range_K: Sequence[float],
-    reason: str,
-) -> None:
-    notice.setdefault("temperature_K", float(temperature_K))
-    notice.setdefault("valid_range_K", [
-        float(valid_range_K[0]),
-        float(valid_range_K[1]),
-    ])
-    notice.setdefault("authority_level", "extrapolated")
-    notice.setdefault(
-        "certified_band",
-        {
-            "temperature_K": [
-                float(valid_range_K[0]),
-                float(valid_range_K[1]),
-            ]
-        },
-    )
-    notice.setdefault("reason", reason)
-
-
 @dataclass(frozen=True)
 class CompiledPressureEvaluator:
     """One immutable pressure path shared by evaporation and condensation.
@@ -1133,12 +1108,6 @@ class CompiledPressureEvaluator:
             )
             primary_temperature_notice = _primary_temperature_notice(
                 temperature_notice
-            )
-            _complete_temperature_notice(
-                temperature_notice,
-                temperature_K=temperature_K,
-                valid_range_K=self.valid_temperature_K,
-                reason=self.out_of_range_status,
             )
         else:
             log10_reference = self.reference_model.log10_pressure(temperature_K)
@@ -1332,16 +1301,16 @@ class CompiledPressureEvaluator:
             o2_notice or primary_temperature_notice or floor_notice
         )
 
-        # Preserve the evaluator's green scalar precedence while the plural
-        # collection carries every distinct source and evaluator notice.
+        # Preserve the evaluator's green scalar shape. The plural attribute
+        # below is reserved for an explicit plural oxygen receipt.
         extrapolation_items: list[Mapping[str, Any]] = []
         if primary_notice:
             extrapolation_items.append(primary_notice)
-        if temperature_notice:
-            # Keep the internal continuation method marker on the evaluator
-            # for the numeric proof; public carrier selection filters a
-            # marker-only mapping as non-notice metadata.
-            extrapolation_items.append(temperature_notice)
+        if (
+            primary_temperature_notice
+            and primary_temperature_notice != primary_notice
+        ):
+            extrapolation_items.append(primary_temperature_notice)
         extrapolation_items.extend(
             receipt_notices.get("extrapolation_notice") or ()
         )
@@ -1363,7 +1332,22 @@ class CompiledPressureEvaluator:
             "extrapolation_notice",
             primary_notice,
         )
-        object.__setattr__(evaluation, "extrapolation_notices", extrapolation_items)
+        raw_receipt_extrapolation = (
+            receipt.get("extrapolation_notice")
+            if isinstance(receipt, Mapping)
+            else None
+        )
+        receipt_is_plural = isinstance(raw_receipt_extrapolation, (list, tuple))
+        if isinstance(receipt, Mapping):
+            receipt_is_plural = receipt_is_plural or isinstance(
+                receipt.get("extrapolation_notices"), (list, tuple)
+            )
+        if receipt_is_plural and extrapolation_items:
+            object.__setattr__(
+                evaluation,
+                "extrapolation_notices",
+                extrapolation_items,
+            )
         # Receipt notices and evaluator notices share a key. Assigning the
         # evaluator last used to drop a distinct notice on the oxygen receipt.
         # Merge every other notice key from both carriers as well.
@@ -1484,13 +1468,6 @@ class CompiledPressureEvaluator:
             if out_of_range
             else None
         )
-        if out_of_range:
-            _complete_temperature_notice(
-                temperature_notice,
-                temperature_K=temperature,
-                valid_range_K=self.valid_temperature_K,
-                reason=self.out_of_range_status,
-            )
         reference_ln = float(reference_log10) * math.log(10.0)
         activity_term_ln = self.activity_exponent * float(activity.ln_value)
         oxygen_term_ln = 0.0
@@ -1579,11 +1556,6 @@ class CompiledPressureEvaluator:
                 pO2_bar_used=oxygen,
                 was_clamped=False,
             )
-        if out_of_range:
-            # Preserve the completed continuation disclosure separately;
-            # the shadow's extrapolation_notice remains green's one selected
-            # primary below.
-            payload["temperature_notice"] = dict(temperature_notice)
         # The reciprocal-tangent marker describes the continuation method;
         # by itself it is not a temperature notice in green's shadow path.
         primary_notice = receipt_extrapolation_notice

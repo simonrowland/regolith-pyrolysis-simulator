@@ -1684,6 +1684,13 @@ class MAGEMinDomainIdentity:
             )
         )
 
+    @property
+    def extrapolated_with_clear_projection(self) -> bool:
+        return (
+            self.silica_verdict == 'extrapolated'
+            and self.projection_threshold_verdict == 'clear'
+        )
+
     def matches(self, other: object) -> bool:
         return (
             isinstance(other, MAGEMinDomainIdentity)

@@ -850,9 +850,24 @@ def _generate_evidence(
                 if isinstance(baseline_reason, str)
                 else None
             )
+            # The baseline exception reports the runtime polynomial's support.
+            # The published notice certifies the compiled evaluator's declared
+            # range, which can be narrower than that implementation limit.
+            candidate_evaluator = (
+                candidate["compiled_species"][species_id]["fields"]["evaluator"]
+            )
+            candidate_evaluator_fields = (
+                candidate_evaluator.get("fields")
+                if isinstance(candidate_evaluator, Mapping)
+                else None
+            )
             expected_band = (
-                [float(band_match.group(1)).hex(), float(band_match.group(2)).hex()]
+                _canonical_to_evidence(
+                    candidate_evaluator_fields["valid_temperature_K"]
+                )
                 if band_match is not None
+                and isinstance(candidate_evaluator_fields, Mapping)
+                and "valid_temperature_K" in candidate_evaluator_fields
                 else None
             )
             domain_notice = _domain_notice_for_case(

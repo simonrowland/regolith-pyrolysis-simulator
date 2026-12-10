@@ -2027,6 +2027,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._c7_product_report = {}
         self._c7_aluminothermic_applied = False
         self._c7_ca_shuttle_applied = False
+        # Stage-0 may publish a curve while loading, but its authority pin is
+        # not the new batch's first simulation read.
+        self._clear_melt_redox_gate_authority_for_completed_hour(
+            int(self.melt.hour)
+        )
+        self._liquid_feo_resolved_curve_hour = None
 
     @staticmethod
     def _load_species_formula_registry() -> dict:
@@ -5417,14 +5423,24 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             return False, None, False
 
         if isinstance(pinned_authority, _MeltRedoxLiquidusFloorFallback):
+            current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
+            pinned_verdict = getattr(
+                self,
+                '_melt_redox_gate_authority_tick_verdict_identity',
+                None,
+            )
+            verdict_matches = self._melt_redox_gate_pin_verdicts_match(
+                current_verdict,
+                pinned_verdict,
+            )
             redox_state_matches = redox_state_cache_identity_matches(
                 redox_state,
                 pinned_authority.redox_state_identity,
             )
-            if redox_state_matches:
+            if verdict_matches and redox_state_matches:
                 return True, pinned_authority, False
-            # Reuse a same-hour floor fallback on the same redox identity.
-            # Preserve it until a changed identity's replacement resolves.
+            # Preserve the floor fallback until its changed identity's
+            # replacement resolves; typed refusal must leave retries possible.
             return False, None, True
 
         current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
@@ -5551,10 +5567,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             isinstance(authority, Mapping)
             and isinstance(authority.get('curve'), Mapping)
         ):
-            # A curve that cannot be stored as a reusable hour pin still
-            # supplies the domain for FeO reads during this hour.
+            # Live authority is retained in the tick pin. Only replay and
+            # memo-hit records also populate the retained-hour fast path.
             curve = authority['curve']
-            self._liquid_feo_resolved_curve_hour = current_hour
+            self._liquid_feo_resolved_curve_hour = (
+                None
+                if authority.get('disposition') == 'live'
+                else current_hour
+            )
             self._liquid_feo_resolved_curve = curve
             self._liquid_feo_resolved_curve_domain_identity = getattr(
                 self,
@@ -6516,8 +6536,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         reusable_extrapolated_magemin_identity = (
             magemin_provider
             and isinstance(domain_identity, MAGEMinDomainIdentity)
-            and domain_identity.silica_verdict == 'extrapolated'
-            and domain_identity.reusable
+            and domain_identity.extrapolated_with_clear_projection
         )
         if (
             curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED
@@ -9756,15 +9775,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._degraded_path_engagement = {}
         self._last_metal_phase_stratification_diagnostic = {}
         self._metal_phase_stratification_prior_pools_mol = {}
+        # load_batch sets melt.hour back to 0. A retained curve from the
+        # previous batch is keyed by that same hour, and the domain reads
+        # it ahead of the pin. Drop it with the pin. None is not a curve:
+        # a missing retain is "not established", not below-liquidus.
         self._melt_redox_gate_authority_this_tick = (
             _RESOLVE_MELT_REDOX_GATE_AUTHORITY
         )
         self._melt_redox_gate_authority_tick_hour = None
         self._melt_redox_gate_authority_tick_verdict_identity = None
-        # load_batch sets melt.hour back to 0. A retained curve from the
-        # previous batch is keyed by that same hour, and the domain reads
-        # it ahead of the pin. Drop it with the pin. None is not a curve:
-        # a missing retain is "not established", not below-liquidus.
         self._liquid_feo_resolved_curve_hour = None
         self._liquid_feo_resolved_curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
         self._liquid_feo_resolved_curve_domain_identity = None
