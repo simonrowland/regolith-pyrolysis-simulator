@@ -202,6 +202,9 @@ LANGMUIR_SURFACE_PO2_REASON = (
 LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED = (
     "langmuir_surface_oxygen_balance_not_closed"
 )
+LANGMUIR_SURFACE_MISSING_PO2_REFERENCE = (
+    "langmuir_surface_missing_po2_reference"
+)
 _RESIDUAL_CLOSE_MAX = 1.0e-4
 _METAL_RAILS = frozenset({"gas_fugacity", "condensed_raoult_psat"})
 
@@ -454,6 +457,8 @@ def apply_langmuir_surface_oxygen(
     provenance_by_species: Mapping[str, Mapping[str, Any]] | None = None,
     source_reaction_fO2_bar: float | None = None,
     transport_pO2_bar: float | None = None,
+    source_reaction_fO2_bar_by_species: Mapping[str, float | None] | None = None,
+    transport_pO2_bar_by_species: Mapping[str, float | None] | None = None,
     legacy_catalog: Mapping[str, Any] | None = None,
     compiled_catalog: Any | None = None,
     melt_redox_capacity_mol_per_ln_fO2: float | None = None,
@@ -488,6 +493,10 @@ def apply_langmuir_surface_oxygen(
         provenance_by_species=provenance_by_species,
         source_reaction_fO2_bar=source_reaction_fO2_bar,
         transport_pO2_bar=transport_pO2_bar,
+        source_reaction_fO2_bar_by_species=(
+            source_reaction_fO2_bar_by_species
+        ),
+        transport_pO2_bar_by_species=transport_pO2_bar_by_species,
         legacy_catalog=legacy_catalog,
         compiled_catalog=compiled_catalog,
     )
@@ -830,6 +839,8 @@ def _classify_langmuir_carriers(
     provenance_by_species: Mapping[str, Mapping[str, Any]] | None,
     source_reaction_fO2_bar: float | None,
     transport_pO2_bar: float | None,
+    source_reaction_fO2_bar_by_species: Mapping[str, float | None] | None = None,
+    transport_pO2_bar_by_species: Mapping[str, float | None] | None = None,
     legacy_catalog: Mapping[str, Any] | None,
     compiled_catalog: Any | None,
 ) -> tuple[Mapping[str, Any], list[_Carrier]]:
@@ -841,8 +852,16 @@ def _classify_langmuir_carriers(
             species=str(species),
             pressure_Pa=pressure,
             provenance=provenance.get(species) or {},
-            source_reaction_fO2_bar=source_reaction_fO2_bar,
-            transport_pO2_bar=transport_pO2_bar,
+            source_reaction_fO2_bar=(
+                source_reaction_fO2_bar_by_species.get(str(species))
+                if isinstance(source_reaction_fO2_bar_by_species, Mapping)
+                else source_reaction_fO2_bar
+            ),
+            transport_pO2_bar=(
+                transport_pO2_bar_by_species.get(str(species))
+                if isinstance(transport_pO2_bar_by_species, Mapping)
+                else transport_pO2_bar
+            ),
             row=_legacy_row(legacy, str(species)),
             compiled_catalog=compiled_catalog,
         )
@@ -1697,6 +1716,11 @@ def _solve_or_refuse(
         eval_pO2_below_physical_floor=eval_pO2_below_physical_floor,
         overhead_bounded=overhead_bounded,
         pressure_continuations=dict(continuations),
+        refusal_codes_by_species={
+            species: LANGMUIR_SURFACE_MISSING_PO2_REFERENCE
+            for species, reason in refused.items()
+            if 'missing pO2 reference' in str(reason)
+        },
         alpha_authority_status_by_species={
             species: status for species, status in alpha_authorities.items()
             if species in adjusted
@@ -1817,9 +1841,19 @@ def _refuse_unclosed_surface(
         detail=detail,
     )
     refusal_codes_by_species = {
-        species: refusal_code
-        for species in refused
-        if refusal_code is not None and species not in (extra_refused or {})
+        species: (
+            LANGMUIR_SURFACE_MISSING_PO2_REFERENCE
+            if 'missing pO2 reference' in str(reason)
+            else refusal_code
+        )
+        for species, reason in refused.items()
+        if (
+            'missing pO2 reference' in str(reason)
+            or (
+                refusal_code is not None
+                and species not in (extra_refused or {})
+            )
+        )
     }
     warning = (
         f"{LANGMUIR_SURFACE_PO2_REASON}: surface_pO2_unavailable "

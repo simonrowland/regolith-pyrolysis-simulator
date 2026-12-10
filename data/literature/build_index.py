@@ -141,9 +141,12 @@ def hunt_sort_key(hid: str):
 
 def git_tracked_set(root: Path) -> tuple[str, set[str] | None]:
     try:
-        inside = subprocess.run(["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
+        top_level = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
                                 capture_output=True, text=True, check=False)
-        if inside.returncode != 0 or inside.stdout.strip() != "true":
+        if (
+            top_level.returncode != 0
+            or Path(top_level.stdout.strip()).resolve() != root.resolve()
+        ):
             return "unknown", None
         listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=False)
     except OSError:

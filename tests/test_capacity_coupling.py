@@ -184,6 +184,15 @@ def _install_b1318_cap_zero_input(sim, zero_species):
     sim._last_vapor_pressure_diagnostic[
         "vapor_pressure_numerator_provenance"
     ] = provenance
+    transport_reader = getattr(
+        sim, "_vapor_pressure_dispatch_pO2_bar", None
+    )
+    if callable(transport_reader):
+        # This fixture supplies the already-evaluated batch snapshot; mark
+        # its transport operand as the same one used by the capacity trial
+        # so the resolver can validate its cap proof without replacing the
+        # test provenance with a second provider evaluation.
+        sim._last_vapor_pressure_diagnostic["pO2_bar"] = transport_reader()
     # With no redox buffer, the real closure has no root; the cap is below
     # the zero species' own partial pressure.
     sim._melt_redox_source_capacity_mol_per_ln_fO2 = (
@@ -192,6 +201,131 @@ def _install_b1318_cap_zero_input(sim, zero_species):
     sim._melt_headspace_composition_mbar = {
         species: pressure / 100.0
         for species, pressure in partial_pa.items()
+    }
+
+
+@pytest.mark.parametrize(
+    ("free_buffer_o2_mol", "initial_log_fO2"),
+    [(1000.0, 78.0), (0.001, 78.0), (0.0, 78.0)],
+)
+def test_d499_pressure_ceiling_moves_only_required_buffer_oxygen(
+    free_buffer_o2_mol,
+    initial_log_fO2,
+):
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    sim.melt.p_total_mbar = 0.2
+    sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = initial_log_fO2
+    sim.melt.oxygen_reservoir.reference_T_K = 1873.15
+    sim._sync_oxygen_reservoir_mirror()
+    if free_buffer_o2_mol:
+        sim.atom_ledger.load_external_mol(
+            "reservoir.fo2_buffer",
+            {"O2": free_buffer_o2_mol},
+            source="d-499 pressure-ceiling test",
+            material_origin="feedstock",
+        )
+    sim._resolved_melt_redox_gate_authority = lambda _authority: None
+    sim._fe_redox_internal_o2_capacity_mol_this_hr = 1.0
+
+    total_pressure_log = math.log10(sim.melt.p_total_mbar / 1000.0)
+    capacity = sim._melt_redox_capacity_mol_per_ln_fO2(
+        fO2_log=initial_log_fO2,
+        T_K=1873.15,
+    )
+    expected_route = min(
+        free_buffer_o2_mol,
+        capacity * (initial_log_fO2 - total_pressure_log) * math.log(10.0),
+    )
+    before_iron = {
+        species: sim.atom_ledger.mol_by_account("process.cleaned_melt").get(
+            species, 0.0
+        )
+        for species in ("FeO", "Fe2O3")
+    }
+    before_overhead_o2 = sim.atom_ledger.mol_by_account(
+        "process.overhead_gas"
+    ).get("O2", 0.0)
+
+    sim._settle_evaporative_redox_after_batch()
+
+    diagnostic = sim._last_fe_redox_respeciation_diagnostic
+    after_overhead_o2 = sim.atom_ledger.mol_by_account(
+        "process.overhead_gas"
+    ).get("O2", 0.0)
+    routed = after_overhead_o2 - before_overhead_o2
+    after_iron = {
+        species: sim.atom_ledger.mol_by_account("process.cleaned_melt").get(
+            species, 0.0
+        )
+        for species in ("FeO", "Fe2O3")
+    }
+
+    assert after_iron == before_iron
+    if expected_route >= capacity * (
+        initial_log_fO2 - total_pressure_log
+    ) * math.log(10.0):
+        assert diagnostic["type"] == "total_pressure_fo2_ceiling_applied"
+        assert diagnostic["fe_split_withheld_by_d496"] is True
+        assert diagnostic["stored_log10_fO2_before"] == initial_log_fO2
+        assert diagnostic["stored_log10_fO2_after"] <= total_pressure_log
+        assert diagnostic["log10_total_pressure_bar"] == total_pressure_log
+        assert "EXCESS_OXYGEN_TO_GAS" in diagnostic["flags"]
+        assert diagnostic["o2_routed_to_overhead_mol"] == pytest.approx(
+            expected_route
+        )
+        assert routed == pytest.approx(expected_route)
+    elif free_buffer_o2_mol == 0.0:
+        assert diagnostic["type"] == (
+            "total_pressure_ceiling_unmet_fe_split_withheld"
+        )
+        assert diagnostic["stored_log10_fO2"] == initial_log_fO2
+        assert diagnostic["log10_total_pressure_bar"] == total_pressure_log
+        assert diagnostic["reason"] == (
+            "no_free_buffer_oxygen; Fe split withheld by d-496"
+        )
+        assert routed == 0.0
+    else:
+        assert diagnostic["type"] == (
+            "total_pressure_ceiling_unmet_fe_split_withheld"
+        )
+        assert diagnostic["stored_log10_fO2_before"] == initial_log_fO2
+        assert diagnostic["stored_log10_fO2"] > total_pressure_log
+        assert diagnostic["log10_total_pressure_bar"] == total_pressure_log
+        assert "EXCESS_OXYGEN_TO_GAS" in diagnostic["flags"]
+        assert diagnostic["o2_routed_to_overhead_mol"] == pytest.approx(
+            expected_route
+        )
+        assert routed == pytest.approx(expected_route)
+
+
+def test_missing_surface_po2_reference_has_a_distinct_refusal_code():
+    from simulator.langmuir_surface_oxygen import (
+        LANGMUIR_SURFACE_MISSING_PO2_REFERENCE,
+        apply_langmuir_surface_oxygen,
+    )
+
+    compiled = SimpleNamespace(
+        species={
+            "CaO_gas": SimpleNamespace(
+                evaluator=SimpleNamespace(pO2_exponent=-0.5)
+            )
+        }
+    )
+    result = apply_langmuir_surface_oxygen(
+        {"CaO_gas": 1.0},
+        temperature_K=2173.15,
+        compiled_catalog=compiled,
+        melt_redox_capacity_mol_per_ln_fO2=0.0,
+    )
+
+    assert result.applied is True
+    assert result.refused_species == {
+        "CaO_gas": "missing pO2 reference; surface pressure omitted"
+    }
+    assert result.refusal_codes_by_species == {
+        "CaO_gas": LANGMUIR_SURFACE_MISSING_PO2_REFERENCE,
     }
 
 
@@ -209,11 +343,9 @@ def test_b1318_cap_zero_proof_uses_publisher_transport_drive(
     hkl_upper_bound,
     expected_drive_pa,
     zero,
+    monkeypatch,
 ):
-    from simulator.chemistry.kernel import ChemistryIntent
-    from simulator.langmuir_surface_oxygen import (
-        LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
-    )
+    from simulator.langmuir_surface_oxygen import LangmuirSurfaceOxygen
 
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
@@ -239,71 +371,49 @@ def test_b1318_cap_zero_proof_uses_publisher_transport_drive(
     ]["Fe"]
     provenance["P_reference_Antoine_Pa"] = 1000.0
     flux_pressures = {"Fe": 1000.0}
+    equilibrium.vapor_pressures_Pa = dict(flux_pressures)
     overhead_partials = {"Fe": 1500.0}
-    base_controls, _ = sim._evaporation_flux_control_inputs(
-        equilibrium,
-        overhead_partials_Pa=overhead_partials,
-        vapour_batch_flux_pressures_Pa=flux_pressures,
-    )
-    series = dict(base_controls["evaporation_series_resistance"])
-    series["gas_resistance_enabled"] = gas_resistance_enabled
-    base_controls["evaporation_series_resistance"] = series
-    base_controls["hkl_upper_bound_transport_species"] = (
-        ("Fe",) if hkl_upper_bound else ()
-    )
-    overlay = {
-        "selected_runtime_pa_by_species": {"Fe": 1000.0},
-        "batch_channel_states": {"Fe": "eligible"},
-        "batch_channel_refusal_codes": {
-            "Fe": LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
-        },
-        "notices": [],
-    }
-    configured_overlay = copy.deepcopy(overlay)
-    EvaporationMixin._evaporation_provider_controls_for_state(
-        sim,
-        {},
-        overhead_partials_Pa=overhead_partials,
-        overhead_pressure_pa=None,
-        flux_pressures=flux_pressures,
-        flux_overlay=configured_overlay,
-        surface_oxygen_bound=False,
-        vapor_pressure_diagnostic=sim._last_vapor_pressure_diagnostic,
-        surface=SimpleNamespace(
-            applied=True,
-            surface_pO2_bar=None,
-            refused_species={"Fe": LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED},
-            refusal_codes_by_species={
-                "Fe": LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
+    sim._last_vapor_pressure_diagnostic.update({
+        "vapor_pressures_Pa": dict(flux_pressures),
+        "pO2_bar": 1.0e-8,
+        "source_reaction_fO2_bar": 1.0e-8,
+    })
+    sim._dispatch_vapor_pressure_kernel_at_current_state = lambda **_kwargs: (
+        SimpleNamespace(
+            status="ok",
+            diagnostic={
+                "status": "ok",
+                "vapor_pressures_Pa": dict(flux_pressures),
+                "vapor_pressure_numerator_provenance": {"Fe": dict(provenance)},
+                "source_reaction_fO2_bar": 1.0e-8,
+                "pO2_bar": 1.0e-8,
             },
+            vapor_pressures_Pa=dict(flux_pressures),
         ),
-    )
-    assert configured_overlay["net_driving_force_by_species"]["Fe"][
-        "driving_force_Pa"
-    ] == expected_drive_pa
-    assert (
-        configured_overlay["batch_channel_states"]["Fe"]
-        == "zero_by_physics"
-    ) is zero
-    surface = SimpleNamespace(
-        applied=True,
-        surface_pO2_bar=None,
-        refused_species={"Fe": LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED},
-        refusal_codes_by_species={
-            "Fe": LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
-        },
+        1.0e-8,
     )
 
-    controls = EvaporationMixin._evaporation_provider_controls_for_state(
-        sim,
-        base_controls,
+    def close_at_trial(_host, publication, **_kwargs):
+        return LangmuirSurfaceOxygen(
+            pressures_Pa=dict(publication),
+            applied=False,
+            surface_pO2_bar=None,
+            relative_residual=None,
+            warning=None,
+            refused_species={},
+            persisted_pO2_bar_by_species={},
+            refusal_codes_by_species={},
+        )
+
+    monkeypatch.setattr(
+        EvaporationMixin,
+        "_closed_langmuir_pressures_for_partials",
+        close_at_trial,
+    )
+    pressures, overlay, *_ = sim._resolve_evaporation_batch_flux_state(
+        equilibrium,
+        temperature_K=1873.15,
         overhead_partials_Pa=overhead_partials,
-        overhead_pressure_pa=None,
-        flux_pressures=flux_pressures,
-        flux_overlay=overlay,
-        surface_oxygen_bound=False,
-        vapor_pressure_diagnostic=sim._last_vapor_pressure_diagnostic,
-        surface=surface,
     )
 
     evidence = overlay["net_driving_force_by_species"]["Fe"]
@@ -318,15 +428,9 @@ def test_b1318_cap_zero_proof_uses_publisher_transport_drive(
     )
     assert (overlay["batch_channel_states"]["Fe"] == "zero_by_physics") is zero
     if zero:
-        assert "Fe" not in controls["vapour_batch_flux_pressures_Pa"]
-        return
-
-    result = sim._dispatch_only(
-        ChemistryIntent.EVAPORATION_FLUX,
-        control_inputs=controls,
-    )
-    assert result.status == "ok", result.diagnostic
-    assert result.diagnostic["evaporation_flux_kg_hr"]["Fe"] > 0.0
+        assert "Fe" not in pressures
+    else:
+        assert pressures["Fe"] > 0.0
 
 
 def test_publisher_hkl_transport_selection_prefers_sidecar():
@@ -352,11 +456,8 @@ def test_publisher_hkl_transport_selection_prefers_sidecar():
     assert selected == frozenset({"Si", "Na"})
 
 
-def test_b1318_cap_zero_carrier_stays_in_peer_film():
-    from simulator.chemistry.kernel import ChemistryIntent
-    from simulator.langmuir_surface_oxygen import (
-        LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
-    )
+def test_b1318_cap_zero_carrier_stays_in_peer_film(monkeypatch):
+    from simulator.langmuir_surface_oxygen import LangmuirSurfaceOxygen
 
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
@@ -374,78 +475,66 @@ def test_b1318_cap_zero_carrier_stays_in_peer_film():
 
     partials = {"Fe": 60000.0, "SiO": 50000.0}
     flux_pressures = {"Fe": 1000.0, "SiO": 100000.0}
-    base_controls, _ = sim._evaporation_flux_control_inputs(
-        equilibrium,
-        overhead_partials_Pa=partials,
-        overhead_pressure_pa=110000.0,
-        vapour_batch_flux_pressures_Pa=flux_pressures,
+    equilibrium.vapor_pressures_Pa = dict(flux_pressures)
+    sim._last_vapor_pressure_diagnostic.update({
+        "vapor_pressures_Pa": dict(flux_pressures),
+        "pO2_bar": 1.0e-8,
+        "source_reaction_fO2_bar": 1.0e-8,
+    })
+    sim._dispatch_vapor_pressure_kernel_at_current_state = lambda **_kwargs: (
+        SimpleNamespace(
+            status="ok",
+            diagnostic={
+                "status": "ok",
+                "vapor_pressures_Pa": dict(flux_pressures),
+                "vapor_pressure_numerator_provenance": dict(
+                    sim._last_vapor_pressure_diagnostic[
+                        "vapor_pressure_numerator_provenance"
+                    ]
+                ),
+                "source_reaction_fO2_bar": 1.0e-8,
+                "pO2_bar": 1.0e-8,
+            },
+            vapor_pressures_Pa=dict(flux_pressures),
+        ),
+        1.0e-8,
     )
-    overlay = {
-        "selected_runtime_pa_by_species": {
-            "Fe": 1000.0,
-            "SiO": 100000.0,
-        },
-        "batch_channel_states": {"Fe": "eligible", "SiO": "eligible"},
-        "batch_channel_refusal_codes": {
-            "Fe": LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
-        },
-        "notices": [],
-    }
-    surface = SimpleNamespace(
-        applied=True,
-        surface_pO2_bar=None,
-        refused_species={"Fe": LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED},
-        refusal_codes_by_species={
-            "Fe": LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
-        },
-    )
-    mixed_controls = EvaporationMixin._evaporation_provider_controls_for_state(
-        sim,
-        base_controls,
-        overhead_partials_Pa=partials,
-        overhead_pressure_pa=110000.0,
-        flux_pressures=flux_pressures,
-        flux_overlay=overlay,
-        surface_oxygen_bound=False,
-        vapor_pressure_diagnostic=sim._last_vapor_pressure_diagnostic,
-        surface=surface,
-    )
+    closure_inputs = []
 
+    def close_at_trial(_host, publication, *, overhead_partials_Pa, **_kwargs):
+        closure_inputs.append((dict(publication), dict(overhead_partials_Pa)))
+        return LangmuirSurfaceOxygen(
+            pressures_Pa=dict(publication),
+            applied=False,
+            surface_pO2_bar=None,
+            relative_residual=None,
+            warning=None,
+            refused_species={},
+            persisted_pO2_bar_by_species={},
+            refusal_codes_by_species={},
+        )
+
+    monkeypatch.setattr(
+        EvaporationMixin,
+        "_closed_langmuir_pressures_for_partials",
+        close_at_trial,
+    )
+    pressures, overlay, *_ = sim._resolve_evaporation_batch_flux_state(
+        equilibrium,
+        temperature_K=1873.15,
+        overhead_partials_Pa=partials,
+    )
     assert overlay["batch_channel_states"]["Fe"] == "zero_by_physics"
     assert overlay["net_driving_force_by_species"]["Fe"][
         "driving_force_sign"
     ] == "non_positive"
-    assert mixed_controls["vapour_batch_flux_pressures_Pa"] == {
-        "SiO": 100000.0,
-    }
-    assert mixed_controls["overhead_partials_Pa"] == partials
-    assert mixed_controls["overhead_pressure_pa"] == 110000.0
-    unfiltered_request_controls = dict(mixed_controls)
-    unfiltered_request_controls["vapour_batch_flux_pressures_Pa"] = dict(
-        flux_pressures
-    )
-    mixed_result = sim._dispatch_only(
-        ChemistryIntent.EVAPORATION_FLUX,
-        control_inputs=mixed_controls,
-    )
-    unfiltered_result = sim._dispatch_only(
-        ChemistryIntent.EVAPORATION_FLUX,
-        control_inputs=unfiltered_request_controls,
-    )
-    assert mixed_result.status == unfiltered_result.status == "ok"
-    mixed_si_rate = mixed_result.diagnostic[
-        "evaporation_flux_kg_hr"
-    ]["SiO"]
-    unfiltered_si_rate = unfiltered_result.diagnostic[
-        "evaporation_flux_kg_hr"
-    ]["SiO"]
-    assert mixed_si_rate > 0.0
-    assert unfiltered_si_rate > 0.0
-    assert mixed_si_rate == pytest.approx(
-        unfiltered_si_rate,
-        rel=1e-12,
-        abs=1e-15,
-    )
+    assert len(closure_inputs) == 2
+    assert closure_inputs[0][0] == flux_pressures
+    assert closure_inputs[0][1]["Fe"] == 60000.0
+    assert closure_inputs[0][1]["SiO"] == 50000.0
+    assert closure_inputs[1][0] == {"SiO": flux_pressures["SiO"]}
+    assert set(pressures) == {"SiO"}
+    assert pressures["SiO"] == 100000.0
 
 
 def test_live_failed_root_never_publishes_unclosed_carrier(monkeypatch):
@@ -509,7 +598,9 @@ def test_live_failed_root_never_publishes_unclosed_carrier(monkeypatch):
     )
 
     flux = sim._calculate_evaporation(equilibrium)
-    final_overlay = sim._last_vapour_batch_flux_overlay
+    final_overlay = sim._last_evaporation_flux_diagnostic[
+        "vapour_batch_flux_overlay"
+    ]
 
     assert failed_roots
     assert control_builds
@@ -518,11 +609,10 @@ def test_live_failed_root_never_publishes_unclosed_carrier(monkeypatch):
     assert film["Fe"] == pytest.approx(expected_partials["Fe"])
     assert film["SiO"] == pytest.approx(50000.0)
     assert controls["overhead_pressure_pa"] == 110000.0
-    overlay = controls["vapour_batch_flux_overlay"]
     # A failed joint root has no closed Fe pressure. It is a species-local
     # refusal, never a cap-zero proof, while its surviving peer keeps flowing.
-    assert overlay["batch_channel_states"]["Fe"] == "refusal"
-    assert overlay["batch_channel_refusal_codes"]["Fe"] == (
+    assert final_overlay["batch_channel_states"]["Fe"] == "refusal"
+    assert final_overlay["batch_channel_refusal_codes"]["Fe"] == (
         "langmuir_surface_oxygen_balance_not_closed"
     )
     assert "Fe" not in controls["vapour_batch_flux_pressures_Pa"]
@@ -530,7 +620,7 @@ def test_live_failed_root_never_publishes_unclosed_carrier(monkeypatch):
         notice.get("kind") == "vapour_batch_unresolved"
         and notice.get("species") == "Fe"
         and notice.get("reason") == "langmuir_surface_oxygen_balance_not_closed"
-        for notice in overlay.get("notices", ())
+        for notice in final_overlay.get("notices", ())
         if isinstance(notice, Mapping)
     )
     assert final_overlay["batch_channel_states"]["Fe"] == "refusal"
@@ -632,13 +722,13 @@ def test_invalid_cap_zero_without_pressure_reopens_callable_carrier(
     )
 
     assert dispatches
-    assert all(
-        dispatch == {"include_diagnostic_shadows": False}
-        for dispatch in dispatches
-    )
+    assert all("observation_pO2_bar" not in dispatch for dispatch in dispatches)
     assert overlay["batch_channel_states"]["Fe"] == "eligible"
     assert pressures["Fe"] > 0.0
-    assert pressures["SiO"] == 100000.0
+    assert pressures["SiO"] == pytest.approx(
+        sim._last_vapour_carrier_snapshots["SiO"].closed_pressure_Pa
+    )
+    assert pressures["SiO"] > 0.0
     assert sim._last_vapour_batch_terminal_outcome.refusal is None
 
 
@@ -819,7 +909,7 @@ def test_batch_resolver_freezes_removed_carrier_snapshot_across_next_pass(
         snapshots = kwargs['carrier_snapshots']
         snapshots_by_pass.append((
             dict(kwargs['flux_pressures']),
-            copy.deepcopy(snapshots['Fe']),
+            snapshots['Fe'],
         ))
         return controls
 
@@ -944,7 +1034,14 @@ def test_batch_resolver_revalidates_all_cap_zero_without_positive_peer(
     assert pressures == {}
 
 
-def test_capacity_terminal_resolution_rejects_zero_proof_after_transport_change():
+@pytest.mark.parametrize(
+    ("current_cap_pa", "hkl_upper_bound"),
+    [(800.0, False), (1000.0, True)],
+)
+def test_capacity_terminal_resolution_rejects_zero_proof_after_transport_change(
+    current_cap_pa,
+    hkl_upper_bound,
+):
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
@@ -953,16 +1050,17 @@ def test_capacity_terminal_resolution_rejects_zero_proof_after_transport_change(
     sim.setpoints.setdefault("chemistry_kernel", {})[
         "evaporation_series_resistance"
     ] = {"gas_resistance_enabled": True}
-    sim.vapor_pressures["metals"]["Fe"]["gas_transport_model"] = (
-        "hkl_kinetic_upper_bound_no_chapman_enskog"
-    )
+    if hkl_upper_bound:
+        sim.vapor_pressures["metals"]["Fe"]["gas_transport_model"] = (
+            "hkl_kinetic_upper_bound_no_chapman_enskog"
+        )
     sim._last_vapor_pressure_diagnostic[
         "vapor_pressure_numerator_provenance"
     ]["Fe"]["P_reference_Antoine_Pa"] = 1000.0
     iteration_diagnostic = copy.deepcopy(sim._last_vapor_pressure_diagnostic)
     iteration_diagnostic[
         "vapor_pressure_numerator_provenance"
-    ]["Fe"]["P_reference_Antoine_Pa"] = 800.0
+    ]["Fe"]["P_reference_Antoine_Pa"] = current_cap_pa
     overlay = {
         "selected_runtime_pa_by_species": {"Fe": 1000.0},
         "batch_channel_states": {"Fe": "zero_by_physics"},
@@ -1089,19 +1187,40 @@ def test_active_set_keeps_batch_admitted_catalog_continuation_when_redispatch_om
         and isinstance(batch.channels_by_species[species_id].flux, FluxEligible)
         and isinstance(diagnostic_provenance.get(species_id), Mapping)
     )
+    peer_species = next(
+        species_id
+        for species_id in sorted(batch.flux_active_species_ids)
+        if species_id != species
+        and isinstance(
+            batch.channels_by_species[species_id].pressure, PressureValue
+        )
+        and isinstance(batch.channels_by_species[species_id].flux, FluxEligible)
+        and isinstance(diagnostic_provenance.get(species_id), Mapping)
+    )
+    sim._last_vapor_pressure_diagnostic['source_reaction_fO2_bar'] = 1.0e-9
+    sim._last_vapor_pressure_diagnostic['pO2_bar'] = 1.0e-8
     answer = batch.channels_by_species[species]
+    peer_answer = batch.channels_by_species[peer_species]
     batch_provenance = copy.deepcopy(diagnostic_provenance[species])
+    peer_batch_provenance = copy.deepcopy(
+        diagnostic_provenance[peer_species]
+    )
     assert isinstance(batch_provenance, Mapping)
+    assert isinstance(peer_batch_provenance, Mapping)
     flagged_answer = replace(
         answer,
         extra={**dict(answer.extra), "out_of_range": True},
     )
     flagged_batch = VapourBatch(
-        requested_species_ids=frozenset({species}),
-        channels_by_species={species: flagged_answer},
-        flux_active_species_ids=frozenset({species}),
+        requested_species_ids=frozenset({species, peer_species}),
+        channels_by_species={
+            species: flagged_answer,
+            peer_species: peer_answer,
+        },
+        flux_active_species_ids=frozenset({species, peer_species}),
     )
     batch_pressure = float(answer.pressure.pa)
+    peer_batch_pressure = float(peer_answer.pressure.pa)
     sim._resolve_evaporation_vapour_batch = lambda *_args, **_kwargs: flagged_batch
     monkeypatch.setattr(
         evaporation,
@@ -1112,18 +1231,26 @@ def test_active_set_keeps_batch_admitted_catalog_continuation_when_redispatch_om
         ),
     )
 
+    peer_fresh_provenance = {
+        **dict(peer_batch_provenance),
+        'probe_fresh_marker': 'peer-current-evaluation',
+    }
+
     def omit_fresh_species(**_kwargs):
         return SimpleNamespace(
             status="ok",
             diagnostic={
                 "status": "ok",
-                "vapor_pressures_Pa": {},
+                "vapor_pressures_Pa": {peer_species: peer_batch_pressure},
                 "vapor_pressure_numerator_provenance": {
                     species: {
                         **batch_provenance,
                         'probe_fresh_marker': 'must-not-pair-with-retained-price',
                     },
+                    peer_species: peer_fresh_provenance,
                 },
+                "source_reaction_fO2_bar": 1.0e-7,
+                "pO2_bar": 2.0e-7,
                 "provider_outcomes_by_species": {
                     species: {
                         "kind": "species_local_refusal",
@@ -1146,7 +1273,17 @@ def test_active_set_keeps_batch_admitted_catalog_continuation_when_redispatch_om
     def closed_catalog_pressure(_host, publication, **kwargs):
         closure_inputs.append((
             dict(publication),
-            copy.deepcopy(kwargs.get('provenance_by_species')),
+            {
+                'provenance': copy.deepcopy(
+                    kwargs.get('provenance_by_species')
+                ),
+                'source_fO2': dict(
+                    kwargs.get('source_reaction_fO2_bar_by_species') or {}
+                ),
+                'transport_pO2': dict(
+                    kwargs.get('transport_pO2_bar_by_species') or {}
+                ),
+            },
         ))
         return LangmuirSurfaceOxygen(
             pressures_Pa=dict(publication),
@@ -1171,12 +1308,29 @@ def test_active_set_keeps_batch_admitted_catalog_continuation_when_redispatch_om
     )
 
     assert overlay["catalog_continuation_flux_species"] == [species]
-    assert pressures == {species: batch_pressure}
+    assert pressures == {
+        species: batch_pressure,
+        peer_species: peer_batch_pressure,
+    }
     assert overlay["batch_channel_states"][species] == "eligible"
+    assert overlay["batch_channel_states"][peer_species] == "eligible"
     assert species not in overlay.get("batch_channel_refusal_codes", {})
-    assert closure_inputs == [
-        ({species: batch_pressure}, {species: batch_provenance}),
-    ]
+    assert len(closure_inputs) == 1
+    publication, snapshot_fields = closure_inputs[0]
+    assert publication == pressures
+    assert snapshot_fields['provenance'][species] == batch_provenance
+    assert (
+        snapshot_fields['provenance'][peer_species]
+        == peer_fresh_provenance
+    )
+    assert snapshot_fields['source_fO2'] == {
+        species: 1.0e-9,
+        peer_species: 1.0e-7,
+    }
+    assert snapshot_fields['transport_pO2'] == {
+        species: 1.0e-8,
+        peer_species: 2.0e-7,
+    }
     assert not any(
         notice.get("kind") == "vapour_batch_unresolved"
         and notice.get("species") == species
@@ -1316,7 +1470,7 @@ def test_vapor_pressure_redispatch_keeps_missing_intrinsic_fo2_absent():
     assert dispatched['control_inputs']['intrinsic_fO2_log'] is None
     assert dispatched['control_inputs']['pO2_admission'] == 'observation'
     assert dispatched['control_inputs']['pO2_bar'] == pytest.approx(0.012)
-    assert dispatched['fO2_log'] is None
+    assert 'fO2_log' not in dispatched
 
 
 @pytest.mark.parametrize(
@@ -4477,7 +4631,7 @@ def test_aux_map_missing_molar_mass_remains_fail_loud():
 
 
 @pytest.mark.parametrize("path", ["live", "capacity"])
-def test_zero_pressure_eligible_peer_reaches_real_provider_for_zero_proof(
+def test_zero_pressure_eligible_peer_avoids_flux_provider_dispatch(
     path,
     monkeypatch,
 ):
@@ -4532,15 +4686,7 @@ def test_zero_pressure_eligible_peer_reaches_real_provider_for_zero_proof(
             equilibrium,
         )
 
-    zero_pressure_calls = [
-        call for call in provider_calls if call[0].get("Fe") == 0.0
-    ]
-    assert zero_pressure_calls
-    assert all("Na" not in call[0] for call in zero_pressure_calls)
-    assert any(
-        call[1].get("zero_net_evaporation_flux", {}).get("Fe") == 0.0
-        for call in zero_pressure_calls
-    )
+    assert provider_calls == []
     assert any(
         notice.get("kind") == "vapour_batch_unresolved"
         and notice.get("species") == "Na"
@@ -5257,12 +5403,19 @@ def test_capacity_interpolation_provenance_precedes_cached_liquid_fraction(
             self.diagnostics = {}
 
     equilibrium = InterpolatedEquilibrium()
-    real_live_solve = sim._get_equilibrium
     live_solves = []
+    live_zero_liquid = SimpleNamespace(
+        liquid_fraction=0.0,
+        status="ok",
+        diagnostics={},
+        vapor_pressures_Pa={},
+        vapor_pressures_source={},
+        activity_coefficients={},
+    )
 
     def record_live_solve(**kwargs):
         live_solves.append(dict(kwargs))
-        return real_live_solve(**kwargs)
+        return live_zero_liquid
 
     monkeypatch.setattr(sim, "_get_equilibrium", record_live_solve)
     result = sim._compute_capacity_coupling_shadow_impl(equilibrium)
@@ -7930,15 +8083,8 @@ def test_aux_map_owner_returns_parentless_species_failure():
     sim = _real_capacity_sim()
     sim.vapor_pressures["metals"]["Na"].pop("parent_oxide")
 
-    aux_maps = sim._build_evaporation_aux_maps({"Na": 1.0})
-
-    assert aux_maps.unavailable_by_species == {
-        "Na": "missing_evaporation_stoichiometry",
-    }
-    molar_masses, stoich, available_oxide = aux_maps
-    assert "Na" not in molar_masses
-    assert "Na" not in stoich
-    assert "Na" not in available_oxide
+    with pytest.raises(AccountingError, match="Na.*parent_oxide"):
+        sim._build_evaporation_aux_maps({"Na": 1.0})
 
 
 def test_vapour_availability_does_not_cross_batch_identity():

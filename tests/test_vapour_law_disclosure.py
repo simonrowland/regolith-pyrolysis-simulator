@@ -7077,6 +7077,7 @@ _DISCLOSURE_EXERCISERS = {
     "fn:simulator/optimize/study.py:_scored_result_from_journal_payload": _exercise_journal,
     "store:simulator/core.py:_freeze_gate_liquid_fraction_cache": _exercise_core_cache,
     "store:simulator/core.py:_freeze_gate_held_curve_record": _exercise_held,
+    "store:simulator/core.py:held_curve": _exercise_held,
     "store:simulator/core.py:_freeze_gate_liquid_fraction_curve_memo": _exercise_core_memo,
     "store:simulator/evaporation.py:_freeze_gate_liquid_fraction_cache": _exercise_local,
     "store:simulator/evaporation.py:_freeze_gate_held_curve_record": _exercise_held,

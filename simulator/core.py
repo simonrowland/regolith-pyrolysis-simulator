@@ -3436,25 +3436,169 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             temperature_K = (
                 float(self.melt.temperature_C) + CELSIUS_TO_KELVIN_OFFSET
             )
-            liquid_temperature = self._melt_redox_temperature_shift_is_liquid(
-                temperature_K
-            )
+            log_fO2_before = self._current_melt_redox_fO2_log()
+            log10_total_pressure_bar = self._melt_redox_fO2_upper_bound_log()
             diagnostic = self._apply_fe_redox_respeciation(
                 oxygen_source=FE_REDOX_OXYGEN_SOURCE_EVAPORATIVE_METAL_LOSS,
-                fO2_log_override=self._melt_redox_fO2_upper_bound_log(),
+                fO2_log_override=log10_total_pressure_bar,
             )
-            if liquid_temperature:
-                # Saturated source oxygen cannot imply an intrinsic fO2 above
-                # the total-pressure ceiling, even when d-496 withholds the
-                # separate Fe respeciation action for missing gate authority.
-                upper_bound = self._melt_redox_fO2_upper_bound_log()
-                if reservoir.melt_intrinsic_fO2_log > upper_bound:
-                    reservoir.melt_intrinsic_fO2_log = upper_bound
-                    reservoir.reference_T_K = temperature_K
-                    self._sync_oxygen_reservoir_mirror()
             excess_o2_mol = max(0.0, float(
                 self.atom_ledger.mol_by_account(FO2_BUFFER_ACCOUNT).get(OXYGEN_SPECIES, 0.0)
             ))
+            fe_split_withheld_by_d496 = (
+                diagnostic.get('respeciation_status')
+                == 'withheld_no_admissible_liquidus_authority'
+            )
+            fe_split_withheld = fe_split_withheld_by_d496 or (
+                diagnostic.get('respeciation_status') == 'skipped_solid'
+            )
+            withheld_reason = (
+                'Fe split withheld by d-496'
+                if fe_split_withheld_by_d496
+                else 'Fe split unavailable without liquidus authority'
+            )
+            if (
+                log_fO2_before > log10_total_pressure_bar
+                and fe_split_withheld
+            ):
+                if excess_o2_mol <= OXYGEN_RESERVOIR_NOOP_MOL:
+                    ceiling_diagnostic = {
+                        'type': 'total_pressure_ceiling_unmet_fe_split_withheld',
+                        'status': 'unmet',
+                        'stored_log10_fO2': log_fO2_before,
+                        'log10_total_pressure_bar': log10_total_pressure_bar,
+                        'reason': f'no_free_buffer_oxygen; {withheld_reason}',
+                    }
+                    self._fe_redox_respeciation_diagnostics_this_hr.append(
+                        ceiling_diagnostic
+                    )
+                    self._last_fe_redox_respeciation_diagnostic = ceiling_diagnostic
+                    return
+                full_capacity = self._melt_redox_capacity_mol_per_ln_fO2(
+                    fO2_log=log_fO2_before,
+                    T_K=temperature_K,
+                )
+                if (
+                    not math.isfinite(full_capacity)
+                    or full_capacity <= OXYGEN_RESERVOIR_NOOP_MOL
+                ):
+                    self._dispatch_and_commit(
+                        ChemistryIntent.OXYGEN_RESERVOIR_EXCHANGE,
+                        control_inputs={
+                            'dn_to_headspace_mol': excess_o2_mol
+                        },
+                    )
+                    if math.isfinite(full_capacity):
+                        self._apply_oxygen_reservoir_redox_source_terms(
+                            {
+                                'redox_source:total_pressure_ceiling': (
+                                    -excess_o2_mol
+                                )
+                            },
+                            exchange_direction='total_pressure_ceiling_to_gas',
+                            temperature_K=temperature_K,
+                            melt_redox_capacity_override_mol_per_ln_fO2=0.0,
+                        )
+                    else:
+                        self._refresh_oxygen_reservoir_without_exchange(
+                            melt_intrinsic_fO2_log=log_fO2_before,
+                            reference_T_K=temperature_K,
+                            exchange_direction=(
+                                'total_pressure_ceiling_to_gas'
+                            ),
+                        )
+                    ceiling_diagnostic = {
+                        'type': 'total_pressure_ceiling_unmet_fe_split_withheld',
+                        'status': 'unmet',
+                        'stored_log10_fO2': log_fO2_before,
+                        'stored_log10_fO2_before': log_fO2_before,
+                        'log10_total_pressure_bar': log10_total_pressure_bar,
+                        'o2_routed_to_overhead_mol': excess_o2_mol,
+                        'flags': ['EXCESS_OXYGEN_TO_GAS'],
+                        'reason': (
+                            'no_resolvable_redox_capacity; '
+                            f'{withheld_reason}'
+                        ),
+                    }
+                    self._fe_redox_respeciation_diagnostics_this_hr.append(
+                        ceiling_diagnostic
+                    )
+                    self._last_fe_redox_respeciation_diagnostic = ceiling_diagnostic
+                    return
+                # The reservoir capacity is in mol O2 per ln(fO2). Route the
+                # free buffer inventory needed to bring its stored potential
+                # to the gas-phase pressure ceiling; any excess remains in
+                # the buffer account.
+                required_o2_mol = full_capacity * max(
+                    0.0,
+                    (log_fO2_before - log10_total_pressure_bar)
+                    * math.log(10.0),
+                )
+                routed_o2_mol = min(excess_o2_mol, required_o2_mol)
+                if routed_o2_mol <= OXYGEN_RESERVOIR_NOOP_MOL:
+                    ceiling_diagnostic = {
+                        'type': 'total_pressure_ceiling_unmet_fe_split_withheld',
+                        'status': 'unmet',
+                        'stored_log10_fO2': log_fO2_before,
+                        'log10_total_pressure_bar': log10_total_pressure_bar,
+                        'reason': (
+                            'no_resolvable_redox_capacity; '
+                            f'{withheld_reason}'
+                        ),
+                    }
+                    self._fe_redox_respeciation_diagnostics_this_hr.append(
+                        ceiling_diagnostic
+                    )
+                    self._last_fe_redox_respeciation_diagnostic = ceiling_diagnostic
+                    return
+                # The gas-phase ceiling is independent of liquidus authority.
+                # Route its oxygen through the normal ledger transition while
+                # leaving the unavailable Fe split untouched.
+                self._dispatch_and_commit(
+                    ChemistryIntent.OXYGEN_RESERVOIR_EXCHANGE,
+                    control_inputs={'dn_to_headspace_mol': routed_o2_mol},
+                )
+                self._apply_oxygen_reservoir_redox_source_terms(
+                    {'redox_source:total_pressure_ceiling': -routed_o2_mol},
+                    exchange_direction='total_pressure_ceiling_to_gas',
+                    temperature_K=temperature_K,
+                    melt_redox_capacity_override_mol_per_ln_fO2=full_capacity,
+                )
+                log_fO2_after = self._current_melt_redox_fO2_log()
+                if log_fO2_after > log10_total_pressure_bar + 1.0e-12:
+                    ceiling_diagnostic = {
+                        'type': 'total_pressure_ceiling_unmet_fe_split_withheld',
+                        'status': 'unmet',
+                        'stored_log10_fO2': log_fO2_after,
+                        'stored_log10_fO2_before': log_fO2_before,
+                        'log10_total_pressure_bar': log10_total_pressure_bar,
+                        'o2_routed_to_overhead_mol': routed_o2_mol,
+                        'flags': ['EXCESS_OXYGEN_TO_GAS'],
+                        'reason': (
+                            f'insufficient_free_buffer_oxygen; '
+                            f'{withheld_reason}'
+                        ),
+                    }
+                    self._fe_redox_respeciation_diagnostics_this_hr.append(
+                        ceiling_diagnostic
+                    )
+                    self._last_fe_redox_respeciation_diagnostic = ceiling_diagnostic
+                    return
+                ceiling_diagnostic = {
+                    'type': 'total_pressure_fo2_ceiling_applied',
+                    'status': 'applied',
+                    'stored_log10_fO2_before': log_fO2_before,
+                    'stored_log10_fO2_after': log_fO2_after,
+                    'log10_total_pressure_bar': log10_total_pressure_bar,
+                    'o2_routed_to_overhead_mol': routed_o2_mol,
+                    'fe_split_withheld_by_d496': fe_split_withheld_by_d496,
+                    'flags': ['EXCESS_OXYGEN_TO_GAS'],
+                }
+                self._fe_redox_respeciation_diagnostics_this_hr.append(
+                    ceiling_diagnostic
+                )
+                self._last_fe_redox_respeciation_diagnostic = ceiling_diagnostic
+                return
             if excess_o2_mol > OXYGEN_RESERVOIR_NOOP_MOL:
                 # Drain only this evaporation-owned carrier, including a
                 # solid/no-capacity or hot-band refusal. Bubbler passthrough
@@ -6853,6 +6997,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         *,
         exchange_direction: str = 'redox_source_terms',
         temperature_K: Optional[float] = None,
+        melt_redox_capacity_override_mol_per_ln_fO2: float | None = None,
         gate_authority: _MeltRedoxGateAuthority | object = (
             _RESOLVE_MELT_REDOX_GATE_AUTHORITY
         ),
@@ -6902,11 +7047,19 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
         ))
         ledger_pO2 = self._headspace_ledger_pO2_bar_from_o2_mol(head_o2_mol)
-        C_m = self._melt_redox_source_capacity_mol_per_ln_fO2(
-            fO2_log=base_fO2_log,
-            T_K=T_K,
-            gate_authority=gate_authority,
-        ) if has_cleaned_melt else 0.0
+        if melt_redox_capacity_override_mol_per_ln_fO2 is None:
+            C_m = self._melt_redox_source_capacity_mol_per_ln_fO2(
+                fO2_log=base_fO2_log,
+                T_K=T_K,
+                gate_authority=gate_authority,
+            ) if has_cleaned_melt else 0.0
+        else:
+            C_m = float(melt_redox_capacity_override_mol_per_ln_fO2)
+            if not math.isfinite(C_m) or C_m < 0.0:
+                raise AccountingError(
+                    'melt redox capacity override must be finite and non-negative; '
+                    f'got {melt_redox_capacity_override_mol_per_ln_fO2!r}'
+                )
         reservoir = self.melt.oxygen_reservoir
         existing_direction = str(getattr(reservoir, 'exchange_direction', '') or '')
         reservoir.melt_intrinsic_fO2_log = base_fO2_log
@@ -6946,7 +7099,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # Compare in mol BEFORE division: even a finite oxygen source
             # divided by a collapsing C_m can overflow. The finite Kress
             # ledger split below owns the actual uptake, not this tangent.
-            if net_o2_equiv_mol >= C_m * delta_to_bound:
+            if (
+                net_o2_equiv_mol > 0.0
+                and delta_to_bound >= 0.0
+                and net_o2_equiv_mol >= C_m * delta_to_bound
+            ):
                 applied_delta_ln = delta_to_bound
                 candidate_fO2_log = upper_bound
             else:
@@ -6973,9 +7130,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 # capacity. Stop its prediction at the gas pressure ceiling;
                 # evaporative oxygen left after the finite Fe split is moved
                 # by OXYGEN_RESERVOIR_EXCHANGE, never discarded by this clamp.
-                candidate_fO2_log = min(
-                    candidate_fO2_log, self._melt_redox_fO2_upper_bound_log(),
-                )
+                if net_o2_equiv_mol > 0.0:
+                    candidate_fO2_log = min(
+                        candidate_fO2_log,
+                        self._melt_redox_fO2_upper_bound_log(),
+                    )
                 applied_delta_ln = (
                     candidate_fO2_log - base_fO2_log
                 ) * math.log(10.0)
@@ -8459,7 +8618,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         (
             equilibrium,
             pressure_diagnostic,
-            _,
+            did_live_solve,
         ) = _solve_live_equilibrium_after_interpolated_hit(
             self, equilibrium
         )
@@ -8468,7 +8627,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             pressure_diagnostic if isinstance(pressure_diagnostic, Mapping) else {},
         )
         zero_liquid = (
-            not interpolated_provenance
+            (did_live_solve or not interpolated_provenance)
             and _zero_liquid_precedes_interpolation(equilibrium)
         )
         liquid_fraction_factor = (
@@ -8482,7 +8641,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 liquid_fraction=liquid_fraction_factor
             ) is MeltRegime.FROZEN
         )
-        if interpolated_provenance and not frozen_capacity:
+        if (
+            interpolated_provenance
+            and not frozen_capacity
+            and not zero_liquid
+        ):
             self._last_vapour_batch_selector_overlay = None
             (
                 _pressures,
@@ -11884,7 +12047,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             },
             'redox_state': redox_state,
         }
-        if not include_diagnostic_shadows:
+        dispatch_only = getattr(self, '_dispatch_only', None)
+        if (
+            not include_diagnostic_shadows
+            and getattr(dispatch_only, '__func__', None)
+            is PyrolysisSimulator._dispatch_only
+        ):
             # Keep the default dispatch signature for substituted dispatchers;
             # only shadow-suppressing callers need a dispatcher that accepts it.
             dispatch_kwargs['include_diagnostic_shadows'] = False
@@ -12043,19 +12211,25 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         dispatch_current = getattr(
             self, '_dispatch_vapor_pressure_kernel_at_current_state', None
         )
+        dispatch_kwargs = {}
+        if (
+            not include_diagnostic_shadows
+            and getattr(dispatch_current, '__func__', None)
+            is PyrolysisSimulator._dispatch_vapor_pressure_kernel_at_current_state
+        ):
+            dispatch_kwargs['include_diagnostic_shadows'] = False
+        if observation_pO2_bar is not None:
+            dispatch_kwargs['observation_pO2_bar'] = observation_pO2_bar
         if callable(dispatch_current):
             kernel_result, consumed_transport_pO2_bar = dispatch_current(
-                result,
-                include_diagnostic_shadows=include_diagnostic_shadows,
-                observation_pO2_bar=observation_pO2_bar,
+                result, **dispatch_kwargs
             )
         else:
             kernel_result, consumed_transport_pO2_bar = (
                 PyrolysisSimulator._dispatch_vapor_pressure_kernel_at_current_state(
                     self,
                     result,
-                    include_diagnostic_shadows=include_diagnostic_shadows,
-                    observation_pO2_bar=observation_pO2_bar,
+                    **dispatch_kwargs,
                 )
             )
         diagnostic = dict(kernel_result.diagnostic or {})

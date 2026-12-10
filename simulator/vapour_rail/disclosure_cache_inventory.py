@@ -239,7 +239,11 @@ def _source_assignment_line(path: str, name: str) -> int:
         if not isinstance(node, (ast.Assign, ast.AnnAssign)):
             continue
         targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-        if any(isinstance(target, ast.Name) and target.id == name for target in targets):
+        if any(
+            (isinstance(target, ast.Name) and target.id == name)
+            or (isinstance(target, ast.Attribute) and target.attr == name)
+            for target in targets
+        ):
             matches.append(node.lineno)
     if not matches:
         raise RuntimeError(f"cache inventory assignment is missing: {name}")
@@ -930,7 +934,9 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:_freeze_gate_held_curve_record': {
         "path": 'simulator/core.py',
-        "line": 1558,
+        "line": _source_assignment_line(
+            'simulator/core.py', '_freeze_gate_held_curve_record'
+        ),
         "kind": 'store',
         "name": '_freeze_gate_held_curve_record',
         "carries_disclosure": True,
@@ -970,7 +976,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:rates_cache': {
         "path": 'simulator/core.py',
-        "line": 8735,
+        "line": _source_assignment_line('simulator/core.py', 'rates_cache'),
         "kind": 'store',
         "name": 'rates_cache',
         "carries_disclosure": False,

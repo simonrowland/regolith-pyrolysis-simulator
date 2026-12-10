@@ -79,6 +79,20 @@ def _d497_case(
     return sim, floor_curve, held_composition
 
 
+def _owner_d497_curve(sim, redox_state):
+    return sim._hold_freeze_gate_provider_curve(
+        {
+            'reason': 'liquid_fraction_provider_failed',
+            'provider_diagnostic': {
+                'gate_provider_step_down': {
+                    'failed_providers': [{'provider': 'magemin'}],
+                },
+            },
+        },
+        redox_state=redox_state,
+    )
+
+
 def test_changed_magemin_identity_withholds_respeciation_but_keeps_evaporation_floor(
     monkeypatch,
 ) -> None:
@@ -173,13 +187,8 @@ def test_absolute_fo2_change_within_uncertified_window_uses_held_curve(
         current_redox_state=current,
         held_redox_state=held,
     )
-    authority = {
-        **floor_curve,
-        'verdict_identity': MAGEMinDomainIdentity(
-            'extrapolated', 'clear', (30.0, 80.0), None,
-        ),
-        'redox_state_identity': current,
-    }
+    authority = _owner_d497_curve(sim, current)
+    assert authority is not None
 
     assert sim._fe_redox_respeciation_has_liquid_authority(
         sim.melt.temperature_C + 273.15,
@@ -201,16 +210,10 @@ def test_absolute_fo2_far_change_withholds_held_curve(monkeypatch) -> None:
         current_redox_state=current,
         held_redox_state=held,
     )
-    authority = {
-        **floor_curve,
-        'verdict_identity': MAGEMinDomainIdentity(
-            'extrapolated', 'clear', (30.0, 80.0), None,
-        ),
-        'redox_state_identity': current,
-    }
+    assert _owner_d497_curve(sim, current) is None
 
     transitions_before = len(sim.atom_ledger.transitions)
-    result = sim._apply_fe_redox_respeciation(gate_authority=authority)
+    result = sim._apply_fe_redox_respeciation(gate_authority=floor_curve)
 
     assert len(sim.atom_ledger.transitions) == transitions_before
     notice = result['liquidus_authority_notice']
@@ -253,13 +256,8 @@ def test_unchanged_buffer_relative_redox_admits_silica_edge(monkeypatch) -> None
         current_redox_state=state,
         held_redox_state=state,
     )
-    authority = {
-        **floor_curve,
-        'verdict_identity': MAGEMinDomainIdentity(
-            'extrapolated', 'clear', (30.0, 80.0), None,
-        ),
-        'redox_state_identity': state,
-    }
+    authority = _owner_d497_curve(sim, state)
+    assert authority is not None
 
     assert sim._fe_redox_respeciation_has_liquid_authority(
         sim.melt.temperature_C + 273.15,
@@ -287,11 +285,9 @@ def test_d497_matches_h139_domain_identity_as_one_silica_component(
         'extrapolated', 'clear', (30.0, 80.0), None,
     )
     sim._freeze_gate_last_good_curve['magemin_domain_identity'] = held_identity
-    authority = {
-        **floor_curve,
-        'verdict_identity': current_identity,
-        'redox_state_identity': state,
-    }
+    sim._freeze_gate_current_magemin_domain_identity = current_identity
+    authority = _owner_d497_curve(sim, state)
+    assert authority is not None
 
     selected, is_liquid = sim._resolve_fe_redox_respeciation_authority(
         sim.melt.temperature_C + 273.15,
@@ -330,11 +326,7 @@ def test_d497_rejects_non_silica_domain_identity_changes(
         'silica_domain' if changed_field == 'refusal_reason' else None,
     )
     sim._freeze_gate_last_good_curve['magemin_domain_identity'] = held_identity
-    authority = {
-        **floor_curve,
-        'verdict_identity': current_identity,
-        'redox_state_identity': state,
-    }
+    sim._freeze_gate_current_magemin_domain_identity = current_identity
 
     held = sim._hold_freeze_gate_provider_curve(
         {
@@ -402,10 +394,16 @@ def test_missing_runtime_redox_identity_stays_unknown(monkeypatch) -> None:
 
 
 def test_r42_fe_authority_uses_instance_liquid_predicate(monkeypatch) -> None:
-    sim, floor_curve, _ = _d497_case(
+    sim, _floor_curve, _ = _d497_case(
         monkeypatch,
         current_sio2=28.5,
     )
+    certified_curve = {
+        'source': 'gate_liquid_fraction:magemin',
+        'solidus_T_C': 1200.0,
+        'liquidus_T_C': 1300.0,
+        'path': ((1200.0, 0.0), (1300.0, 1.0)),
+    }
     calls = []
 
     def instance_predicate(T_K, *, gate_authority):
@@ -417,10 +415,15 @@ def test_r42_fe_authority_uses_instance_liquid_predicate(monkeypatch) -> None:
         '_melt_redox_temperature_shift_is_liquid',
         instance_predicate,
     )
+    monkeypatch.setattr(
+        sim,
+        '_resolved_melt_redox_gate_authority',
+        lambda _authority: certified_curve,
+    )
 
     selected, is_liquid = sim._resolve_fe_redox_respeciation_authority(
         sim.melt.temperature_C + 273.15,
-        gate_authority=floor_curve,
+        gate_authority=None,
     )
 
     assert is_liquid is True
@@ -440,7 +443,9 @@ def test_missing_fe_gate_curve_clears_stale_regime_diagnostic() -> None:
         sim.melt.temperature_C + 273.15,
         gate_authority=None,
     )
-    assert sim._last_melt_regime_diagnostic == {}
+    notice = sim._last_melt_regime_diagnostic['liquidus_authority_notice']
+    assert notice['type'] == 'no_admissible_liquidus_authority'
+    assert notice.get('reason') != 'stale'
 
 
 def test_d497_uses_held_curve_with_flag_and_runs_respeciation(monkeypatch) -> None:
@@ -478,7 +483,9 @@ def test_d497_uses_held_curve_with_flag_and_runs_respeciation(monkeypatch) -> No
     )
     before = len(sim.atom_ledger.transitions)
 
-    result = sim._apply_fe_redox_respeciation(gate_authority=floor_curve)
+    held_curve = _owner_d497_curve(sim, current_redox_state)
+    assert held_curve is not None
+    result = sim._apply_fe_redox_respeciation(gate_authority=held_curve)
 
     assert len(owner_calls) == 1
     assert len(sim.atom_ledger.transitions) > before
@@ -558,6 +565,15 @@ def test_h139_real_gate_failure_uses_shared_d497_identity_decision(
     held_identity = sim._freeze_gate_current_magemin_domain_identity
     sim.melt.composition_wt_pct = lambda: dict(current_composition)
     assert held_identity is not None
+    sim._freeze_gate_cache_key_and_domain(
+        pressure_bar=1.0,
+        fO2_log=-2.0,
+        redox_state=current_redox,
+        provider_melt_inputs=provider_inputs(None),
+    )
+    current_identity = sim._freeze_gate_current_magemin_domain_identity
+    assert current_identity is not None
+    assert current_identity.silica_verdict == 'extrapolated'
     sim._freeze_gate_last_good_curve = {
         'provider': 'magemin',
         'realized_provider': 'magemin',
@@ -765,6 +781,7 @@ def test_melt_authority_precedence_keeps_certified_and_d497_ahead_of_d498(
     current_state = RedoxState.absolute(
         sim._current_melt_redox_fO2_log()
     )
+    sim._freeze_gate_last_good_curve['redox_state_identity'] = current_state
     held_curve = sim._hold_freeze_gate_provider_curve(
         {
             'reason': 'liquid_fraction_provider_failed',
@@ -838,4 +855,4 @@ def test_h127_absolute_redox_jump_uses_d498_at_high_temperature(
     assert notice['type'] == 'presumed_melt_above_ferric_oxide_melting'
     assert notice['temperature_C'] == 1947.0
     assert notice['rejected_candidates']
-    assert notice['held_curve_rejection'] == 'no_matching_held_curve'
+    assert notice['rejected_candidates'][0]['candidate'] == 'magemin_gate'
