@@ -249,7 +249,37 @@ def test_collapsing_ferric_capacity_routes_evaporative_o2_to_gas(monkeypatch, li
     if liquid:
         assert sim._current_melt_redox_fO2_log() <= math.log10(2e-4)
     else:
-        assert sim._current_melt_redox_fO2_log() == 78.0  # Last liquid reference.
+        # retargeted under d-502 (b-1244 declaration)
+        assert sim._current_melt_redox_fO2_log() == pytest.approx(
+            math.log10(0.2 / 1000.0), abs=1e-12,
+        )
+        ceiling = sim._last_fe_redox_respeciation_diagnostic
+        assert ceiling['type'] == 'total_pressure_fo2_ceiling_applied'
+        assert ceiling['fe2o3_reduced_mol'] > 0.0
+        assert ceiling['fe_split_o2_routed_to_overhead_mol'] == pytest.approx(
+            0.5 * ceiling['fe2o3_reduced_mol'], abs=1e-12,
+        )
+        assert ceiling['o2_routed_to_overhead_mol'] == pytest.approx(
+            ceiling['buffer_o2_routed_to_overhead_mol']
+            + ceiling['fe_split_o2_routed_to_overhead_mol'],
+            abs=1e-12,
+        )
+        notice = ceiling['liquidus_authority_notice']
+        assert notice['type'] == (
+            'total_pressure_ceiling_forced_fe_reduction_without_'
+            'liquidus_authority'
+        )
+        assert notice['reason'] == 'no admissible liquidus authority'
+        assert notice['authority'] == 'extrapolated'
+        assert notice['model'] == 'Kress91'
+        assert (
+            'Kress91 is extended in magnitude outside its liquid silicate phase'
+            in notice['phase_scope']
+        )
+        assert (
+            'conservative lower bound on reduction (hematite to magnetite)'
+            in notice['phase_scope']
+        )
     evaporation = sim.atom_ledger.transitions[transitions_before]
     emitted_o2 = _transition_account_species_mol(
         sim, evaporation, side="credits", account="reservoir.fo2_buffer", species="O2",

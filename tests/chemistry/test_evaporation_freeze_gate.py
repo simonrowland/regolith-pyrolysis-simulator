@@ -10224,6 +10224,12 @@ def test_fallback_authorized_redox_transition_is_balanced_and_provenanced(
     assert transition.reason == 'fe_redox_respeciation'
     assert diagnostic['transition_name'] == transition.name
     assert diagnostic['gate_authority']['kind'] == 'fallback'
+    presumption = diagnostic['liquidus_authority_notice']['presumption']
+    assert (
+        'calibration floor used as a liquidus presumption, not a liquidus; '
+        'between 1200 and about 1400 C the melt may be only partly molten '
+        '(t-2084 certification scope).'
+    ) == presumption
     assert all(
         lot.source == 'melt_redox_gate_authority:fallback'
         for lot in (*transition.debits, *transition.credits)

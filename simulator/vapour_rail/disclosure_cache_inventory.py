@@ -1040,7 +1040,9 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:_freeze_gate_liquid_fraction_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 7466,
+        "line": _source_assignment_line(
+            'simulator/evaporation.py', '_freeze_gate_liquid_fraction_cache'
+        ),
         "kind": 'store',
         "name": '_freeze_gate_liquid_fraction_cache',
         "carries_disclosure": True,

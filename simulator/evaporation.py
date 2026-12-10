@@ -67,6 +67,7 @@ from simulator.melt_regime import (
 from simulator.physical_constants import PA_PER_BAR, PA_PER_MBAR
 from simulator.state import (
     GAS_CONSTANT,
+    GAS_SPECIES,
     MOLAR_MASS,
     OXIDE_TO_METAL,
     PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNT_PREFIX,
@@ -2571,7 +2572,11 @@ class EvaporationMixin:
 
         melt_headspace_partials_mbar = getattr(
             self, '_melt_headspace_composition_mbar', {}) or {}
-        return float(melt_headspace_partials_mbar.get(species, 0.0)) * 100.0
+        # The persisted headspace projection is mbar; 1 mbar = 100 Pa.
+        return (
+            float(melt_headspace_partials_mbar.get(species, 0.0))
+            * PA_PER_MBAR
+        )
 
     def _langmuir_headspace_partials_Pa(
         self,
@@ -2610,11 +2615,14 @@ class EvaporationMixin:
         if not any(str(species) == "O2" for species in names):
             names.append("O2")
         partials: dict[str, float] = {}
-        from simulator.transport_constants import COLLISION_DIAMETERS_M
+        from simulator.chemistry.offgas_fo2 import BUFFER_SPECIES
 
         recognized_species = set(requested_species)
-        recognized_species.update(COLLISION_DIAMETERS_M)
-        recognized_species.add("O2")
+        # The persisted headspace is an untyped mapping, so it has no schema
+        # inventory to consult. Keep explicit zeroes only for requested
+        # carriers and the declared overhead/buffer gas species.
+        recognized_species.update(GAS_SPECIES)
+        recognized_species.update(BUFFER_SPECIES)
         explicit_species = (
             {str(species) for species in composition}
             if isinstance(composition, Mapping)
@@ -4345,7 +4353,6 @@ class EvaporationMixin:
                 )
         closed_pressures: dict[str, float] = {}
         langmuir_surface = None
-        failed_root_diagnostic = None
         initial_closure_outcome = None
         max_closure_passes = max(1, len(requested_candidates) + 1)
 
@@ -4408,7 +4415,13 @@ class EvaporationMixin:
             # The provider's observed-pO2 transport input must be strictly
             # positive. A zero trial is an explicit but unsupported transport
             # observation; its dependent channels are refused below.
-            if math.isfinite(trial_o2_partial) and trial_o2_partial > 0.0:
+            if (
+                callable(dispatch_current)
+                and math.isfinite(trial_o2_partial)
+                and trial_o2_partial > 0.0
+            ):
+                # 1 mbar = 100 Pa; 100 Pa / 1e5 Pa per bar = 0.001 bar.
+                # Treating the mbar number as bar would be a 1000x error.
                 dispatch_kwargs['observation_pO2_bar'] = (
                     trial_o2_partial / PA_PER_BAR
                 )
@@ -4496,11 +4509,6 @@ class EvaporationMixin:
                 trial_transport_pO2 = dispatch_kwargs['observation_pO2_bar']
             elif zero_trial_o2_observation:
                 trial_transport_pO2 = 0.0
-            elif _pass == 0 and 'pO2_bar' not in vapor_pressure_diagnostic:
-                # The batch snapshot did not record a transport observation.
-                # Preserve that omission on its first pass rather than
-                # manufacturing a new operand and dispatching VAPOR_PRESSURE.
-                trial_transport_pO2 = initial_transport_pO2_bar
             else:
                 transport_reader = getattr(
                     self, '_vapor_pressure_dispatch_pO2_bar', None
@@ -4513,9 +4521,15 @@ class EvaporationMixin:
                     # Reuse that evaluation instead of redispatching a
                     # provider the host does not own.
                     trial_transport_pO2 = initial_transport_pO2_bar
+            transport_operand_is_finite = (
+                isinstance(trial_transport_pO2, Real)
+                and not isinstance(trial_transport_pO2, bool)
+                and math.isfinite(float(trial_transport_pO2))
+            )
             initial_snapshot_pass = (
                 _pass == 0
                 and not zero_trial_o2_observation
+                and transport_operand_is_finite
                 and all(
                     isinstance(
                         snapshots.get(species), _VapourCarrierSnapshot
@@ -4638,6 +4652,9 @@ class EvaporationMixin:
                     and species in catalog_continuation_species
                     and previous_snapshot is not None
                     and not previous_snapshot.fresh_required
+                    and transport_operand_is_finite
+                    and previous_snapshot.transport_pO2_bar
+                    == trial_transport_pO2
                     and isinstance(previous_snapshot.pressure_Pa, Real)
                     and previous_snapshot.pressure_Pa > 0.0
                 ):
@@ -4651,6 +4668,9 @@ class EvaporationMixin:
                     not explicit_refusal
                     and previous_snapshot is not None
                     and not previous_snapshot.fresh_required
+                    and transport_operand_is_finite
+                    and previous_snapshot.transport_pO2_bar
+                    == trial_transport_pO2
                     and isinstance(previous_snapshot.pressure_Pa, Real)
                     and not isinstance(previous_snapshot.pressure_Pa, bool)
                     and math.isfinite(float(previous_snapshot.pressure_Pa))
@@ -4694,6 +4714,21 @@ class EvaporationMixin:
                     ),
                     fresh_required=True,
                 )
+            if provider_result is None and iteration_snapshots:
+                # Green closes a retained batch publication with the source
+                # fO2 that accompanied that same evaluation. When no provider
+                # call is possible, preserve that identical operand instead
+                # of turning a known source into missing evidence.
+                snapshot_source_values = [
+                    snapshot.source_reaction_fO2_bar
+                    for snapshot in iteration_snapshots.values()
+                ]
+                first_snapshot_source = snapshot_source_values[0]
+                if all(
+                    value == first_snapshot_source
+                    for value in snapshot_source_values[1:]
+                ):
+                    fresh_source_fO2 = first_snapshot_source
             if missing_provider_species:
                 states_now = flux_overlay_report.get(
                     'batch_channel_states', {}
@@ -4913,10 +4948,6 @@ class EvaporationMixin:
                 )
             }
             if closure_failures:
-                if failed_root_diagnostic is None:
-                    failed_root_diagnostic = langmuir_surface.as_diagnostic()
-                    failed_root_diagnostic['overhead_partials_Pa'] = dict(partials)
-                    failed_root_diagnostic['overhead_pressure_Pa'] = film_pressure
                 EvaporationMixin._classify_hour_vapour_availability(
                     self,
                     equilibrium,
@@ -5034,8 +5065,6 @@ class EvaporationMixin:
             diagnostic["overhead_partials_Pa"] = dict(partials)
             diagnostic["overhead_pressure_Pa"] = film_pressure
             self._last_langmuir_surface_oxygen = diagnostic
-        elif failed_root_diagnostic is not None:
-            self._last_langmuir_surface_oxygen = failed_root_diagnostic
         self._last_vapour_batch_selector_overlay = copy.deepcopy(
             selector_flux_overlay
         )

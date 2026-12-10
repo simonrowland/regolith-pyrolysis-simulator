@@ -922,6 +922,7 @@ class _TotalPressureCeilingForcedFeReductionNotice(TypedDict):
     o2_routed_to_overhead_mol: float
     model: Literal['Kress91']
     why: Literal['no_admissible_liquidus_authority']
+    phase_scope: NotRequired[str]
 
 
 class _TotalPressureFo2CeilingAppliedDiagnostic(TypedDict):
@@ -3549,6 +3550,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         'o2_routed_to_overhead_mol': buffer_o2_routed_mol,
                         'model': 'Kress91',
                         'why': 'no_admissible_liquidus_authority',
+                        'phase_scope': (
+                            'Kress91 is extended in magnitude outside its '
+                            'liquid silicate phase; for a solid this is a '
+                            'conservative lower bound on reduction '
+                            '(hematite to magnetite).'
+                        ),
                     }
                     forced_diagnostic = self._apply_fe_redox_respeciation(
                         oxygen_source=FE_REDOX_OXYGEN_SOURCE_FO2_BUFFER,
@@ -6499,9 +6506,19 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._last_melt_regime_diagnostic = {
                 'status': 'liquidus_unavailable_domain_refusal',
                 'source': getattr(curve, 'source', 'liquidus_solidus'),
-                'reason': getattr(
-                    curve, 'reason',
-                    rejected_notice.get('reason', 'no_admissible_liquidus_authority'),
+                'reason': (
+                    getattr(curve, 'reason', None)
+                    or (
+                        curve.get('gate_provider_refusal', {}).get('reason')
+                        if isinstance(curve, Mapping)
+                        and isinstance(
+                            curve.get('gate_provider_refusal'), Mapping
+                        )
+                        else None
+                    )
+                    or rejected_notice.get(
+                        'reason', 'no_admissible_liquidus_authority'
+                    )
                 ),
                 'liquidus_status': 'out_of_domain',
                 'temperature_C': temperature_C,
@@ -6509,6 +6526,85 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'liquidus_authority_notice': dict(rejected_notice),
             }
             return curve, False
+
+        def admit_kress91_floor_presumption(
+            candidate: _MeltRedoxGateAuthority,
+            *,
+            source: str,
+            reason: str,
+            liquidus_status: _MeltRedoxLiquidusStatus,
+        ) -> tuple[_MeltRedoxGateAuthority, bool] | None:
+            composition_reader = getattr(
+                getattr(self, 'melt', None), 'composition_wt_pct', None,
+            )
+            raw_composition = (
+                composition_reader()
+                if callable(composition_reader)
+                else {}
+            )
+            composition = (
+                raw_composition if isinstance(raw_composition, Mapping) else {}
+            )
+            raw_sio2 = composition.get('SiO2')
+            from engines.magemin.domain import (
+                MAGEMinDomainGate,
+                _SIO2_MAX_WT_PCT,
+                _SIO2_MIN_WT_PCT,
+            )
+            silicate_domain_valid, _domain_warnings = (
+                MAGEMinDomainGate.validate(composition)
+            )
+
+            if (
+                not silicate_domain_valid
+                or not isinstance(raw_sio2, Real)
+                or isinstance(raw_sio2, bool)
+                or not math.isfinite(float(raw_sio2))
+                or not (
+                    _SIO2_MIN_WT_PCT
+                    <= float(raw_sio2)
+                    <= _SIO2_MAX_WT_PCT
+                )
+            ):
+                return None
+            fallback = candidate
+            if not isinstance(fallback, _MeltRedoxLiquidusFloorFallback):
+                fallback = _MeltRedoxLiquidusFloorFallback(
+                    source=source,
+                    reason=reason,
+                    liquidus_status=liquidus_status,
+                    verdict_identity=getattr(
+                        self,
+                        '_freeze_gate_current_magemin_domain_identity',
+                        None,
+                    ),
+                    redox_state_identity=getattr(
+                        self, '_melt_redox_gate_runtime_redox_state', None,
+                    ),
+                )
+            notice = {
+                'type': 'kress91_floor_liquidus_presumption',
+                'status': 'flagged_extrapolation',
+                'authority': 'fallback',
+                'reason': 'in_band_silicate_kress91_floor_presumption',
+                'floor_T_C': KRESS91_LIQUID_CALIBRATION_MIN_T_C,
+                'sio2_wt_pct': float(raw_sio2),
+                'presumption': (
+                    'calibration floor used as a liquidus presumption, not '
+                    'a liquidus; between 1200 and about 1400 C the melt may '
+                    'be only partly molten (t-2084 certification scope).'
+                ),
+            }
+            is_liquid = self._melt_redox_temperature_shift_is_liquid(
+                T_K,
+                gate_authority=fallback,
+            )
+            regime_diagnostic = dict(
+                getattr(self, '_last_melt_regime_diagnostic', {}) or {}
+            )
+            regime_diagnostic['liquidus_authority_notice'] = notice
+            self._last_melt_regime_diagnostic = regime_diagnostic
+            return fallback, is_liquid
 
         if curve is None:
             notice = PyrolysisSimulator._no_admissible_liquidus_authority_notice(
@@ -6601,6 +6697,25 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 or held_curve_rejected_for_identity
             ):
                 assert isinstance(notice, Mapping)
+                if not d497_held_edge and (
+                    floor_is_out_of_domain or first_call_floor or is_floor
+                ):
+                    admitted = admit_kress91_floor_presumption(
+                        curve,
+                        source=str(
+                            curve.get('source')
+                            or _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+                        ),
+                        reason=str(
+                            gate_refusal.get('reason')
+                            if isinstance(gate_refusal, Mapping)
+                            else notice.get('message')
+                            or notice.get('reason')
+                        ),
+                        liquidus_status='out_of_domain',
+                    )
+                    if admitted is not None:
+                        return admitted
                 return no_authority_action(
                     notice,
                     [{
@@ -6615,6 +6730,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     }],
                 )
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
+            admitted = admit_kress91_floor_presumption(
+                curve,
+                source=curve.source,
+                reason=curve.reason,
+                liquidus_status=curve.liquidus_status,
+            )
+            if admitted is not None:
+                return admitted
             notice = (
                 PyrolysisSimulator._no_admissible_liquidus_authority_notice(
                     self,
@@ -8110,6 +8233,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             == 'presumed_melt_above_ferric_oxide_melting'
             else None
         )
+        d503_notice = (
+            regime_diagnostic.get('liquidus_authority_notice')
+            if isinstance(regime_diagnostic, Mapping)
+            and isinstance(
+                regime_diagnostic.get('liquidus_authority_notice'),
+                Mapping,
+            )
+            and regime_diagnostic['liquidus_authority_notice'].get('type')
+            == 'kress91_floor_liquidus_presumption'
+            else None
+        )
         if not has_liquid_authority and not forced_extrapolation:
             authority_notice = (
                 getattr(self, '_last_melt_regime_diagnostic', {}) or {}
@@ -8228,6 +8362,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         elif d498_notice is not None:
             diagnostic['liquidus_authority_notice'] = dict(d498_notice)
             diagnostic['liquidus_authority'] = 'extrapolated'
+        elif d503_notice is not None:
+            diagnostic['liquidus_authority_notice'] = dict(d503_notice)
         diagnostic['status'] = str(result.status)
         if not forced_extrapolation:
             diagnostic['gate_authority'] = (
