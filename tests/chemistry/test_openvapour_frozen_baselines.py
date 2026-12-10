@@ -84,9 +84,8 @@ def _diagnostic_blob_references(value: Any):
         if set(value) == {"sha256_ref"}:
             yield value["sha256_ref"]
             return
-        for key, item in value.items():
-            if key != "deduplicated_diagnostics":
-                yield from _diagnostic_blob_references(item)
+        for item in value.values():
+            yield from _diagnostic_blob_references(item)
     elif isinstance(value, list):
         for item in value:
             yield from _diagnostic_blob_references(item)
@@ -94,29 +93,70 @@ def _diagnostic_blob_references(value: Any):
 
 def _assert_diagnostic_blob_integrity(payload: dict[str, Any]) -> None:
     table = payload.get("deduplicated_diagnostics", {})
-    references = set(_diagnostic_blob_references(payload))
+    records = {
+        key: value for key, value in payload.items() if key != "deduplicated_diagnostics"
+    }
+    root_references = set(_diagnostic_blob_references(records))
     digests = set(table)
-    assert references <= digests, (
-        f"dangling diagnostic references: {references - digests}"
-    )
-    assert digests <= references, (
-        f"unreferenced diagnostic digests: {digests - references}"
+    assert root_references <= digests, (
+        f"dangling diagnostic references: {root_references - digests}"
     )
 
+    active: set[str] = set()
+    complete: set[str] = set()
 
-def _resolve_diagnostic_blobs(value: Any, table: dict[str, Any]) -> Any:
+    def assert_acyclic(digest: str) -> None:
+        assert digest in table, f"dangling diagnostic reference: {digest}"
+        assert digest not in active, f"diagnostic reference cycle at {digest}"
+        if digest in complete:
+            return
+        active.add(digest)
+        for nested in _diagnostic_blob_references(table[digest]):
+            assert_acyclic(nested)
+        active.remove(digest)
+        complete.add(digest)
+
+    for digest in digests:
+        assert_acyclic(digest)
+
+    reachable: set[str] = set()
+    pending = list(root_references)
+    while pending:
+        digest = pending.pop()
+        assert digest in table, f"dangling diagnostic reference: {digest}"
+        if digest in reachable:
+            continue
+        reachable.add(digest)
+        pending.extend(_diagnostic_blob_references(table[digest]))
+
+    orphans = digests - reachable
+    assert not orphans, f"unreferenced diagnostic digests: {orphans}"
+
+
+def _resolve_diagnostic_blobs(
+    value: Any,
+    table: dict[str, Any],
+    active: set[str] | None = None,
+) -> Any:
+    if active is None:
+        active = set()
     if isinstance(value, dict):
         if set(value) == {"sha256_ref"}:
             digest = value["sha256_ref"]
             assert digest in table, f"dangling diagnostic reference: {digest}"
-            return _resolve_diagnostic_blobs(table[digest], table)
+            assert digest not in active, f"diagnostic reference cycle at {digest}"
+            active.add(digest)
+            try:
+                return _resolve_diagnostic_blobs(table[digest], table, active)
+            finally:
+                active.remove(digest)
         return {
-            key: _resolve_diagnostic_blobs(item, table)
+            key: _resolve_diagnostic_blobs(item, table, active)
             for key, item in value.items()
             if key != "deduplicated_diagnostics"
         }
     if isinstance(value, list):
-        return [_resolve_diagnostic_blobs(item, table) for item in value]
+        return [_resolve_diagnostic_blobs(item, table, active) for item in value]
     return value
 
 
