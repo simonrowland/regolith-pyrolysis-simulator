@@ -20572,6 +20572,7 @@ def _langmuir_cell_prediction(
     detail: str = "",
     element: str | None = None,
     notices: tuple[Notice, ...] = (),
+    law_disclosures: tuple[Mapping[str, object], ...] = (),
     value: Decimal | None = None,
     identity: Identity | None = None,
 ) -> EnginePrediction:
@@ -20606,6 +20607,7 @@ def _langmuir_cell_prediction(
         notices=notices,
         refusal_reason=None if produced else refusal,
         refusal_detail={} if produced else payload,
+        law_disclosures=law_disclosures,
         identity=(
             identity
             if identity is not None
@@ -20652,6 +20654,11 @@ def _residue_reason_classification(
     if reason == "openimcc_not_importable":
         return (
             RefusalReason.OPENIMCC_NOT_IMPORTABLE,
+            ExecutionState.ATTEMPTED_UNAVAILABLE,
+        )
+    if reason == "law_disclosures_unknown":
+        return (
+            RefusalReason.ATTEMPTED_UNAVAILABLE,
             ExecutionState.ATTEMPTED_UNAVAILABLE,
         )
     if reason in {
@@ -21003,6 +21010,10 @@ def _langmuir_residue_prediction(
         ResidueEngineNonconvergence,
         ResidueInventoryRefusal,
     )
+    from simulator.vapour_rail.run_disclosure import (
+        accept_stored_memo,
+        parse_stored_disclosure_field,
+    )
 
     channel = ENGINE_CHANNELS[engine]
     sources = ENGINE_COEFFICIENT_SOURCES[engine]
@@ -21154,19 +21165,30 @@ def _langmuir_residue_prediction(
                     "detail": str(exc.detail or ""),
                 }
             else:
-                cached = {
-                    "composition_wt_pct": dict(result.composition_wt_pct or {}),
-                    "final_inventory_mol": dict(result.final_inventory_mol or {}),
-                    "flags": tuple(result.engine_flags),
-                    "printed_method": printed_method,
-                    "geometry_default": geometry_default,
-                    "mass_kg": format(mass_kg, "f"),
-                    "pressure_Pa": format(pressure_pa, "f"),
-                    "duration_s": (
-                        None if duration_amount is None else format(duration_amount, "f")
-                    ),
-                    "error": None,
-                }
+                law_disclosures = parse_stored_disclosure_field(
+                    result.engine_metadata.get("law_disclosures"),
+                    present="law_disclosures" in result.engine_metadata,
+                )
+                if law_disclosures is None:
+                    cached = {
+                        "error": "law_disclosures_unknown",
+                        "detail": "incomplete",
+                    }
+                else:
+                    cached = {
+                        "composition_wt_pct": dict(result.composition_wt_pct or {}),
+                        "final_inventory_mol": dict(result.final_inventory_mol or {}),
+                        "flags": tuple(result.engine_flags),
+                        "printed_method": printed_method,
+                        "geometry_default": geometry_default,
+                        "mass_kg": format(mass_kg, "f"),
+                        "pressure_Pa": format(pressure_pa, "f"),
+                        "duration_s": (
+                            None if duration_amount is None else format(duration_amount, "f")
+                        ),
+                        "law_disclosures": [dict(item) for item in law_disclosures],
+                        "error": None,
+                    }
             _residue_prediction_cache_entry(
                 cache,
                 reference.source_id or "",
@@ -21184,6 +21206,9 @@ def _langmuir_residue_prediction(
             raise ResidueInventoryRefusal(
                 str(cached["error"]), str(cached.get("detail") or "")
             )
+        law_disclosures = accept_stored_memo(cached)
+        if law_disclosures is None:
+            raise ResidueInventoryRefusal("law_disclosures_unknown", "incomplete")
         composition_wt = cached.get("composition_wt_pct")
         inventory = cached.get("final_inventory_mol")
         if not isinstance(composition_wt, Mapping) or not isinstance(inventory, Mapping):
@@ -21237,6 +21262,7 @@ def _langmuir_residue_prediction(
             refusal=RefusalReason.UNSUPPORTED,
             value=value,
             identity=filled_identity,
+            law_disclosures=tuple(law_disclosures),
             notices=_langmuir_preset_notices(
                 quantity,
                 flag_tuple,

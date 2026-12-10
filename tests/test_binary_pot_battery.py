@@ -2875,7 +2875,7 @@ def test_carrying_engine_isolated_worker_keeps_disclosures_unknown(
     response = _ok_cell(engine=engine_id, gas={}).as_payload()
     calls = {"n": 0}
 
-    def fake_call(_payload, *, timeout_s: float):
+    def fake_call(_payload, *, timeout_s: float | None = None):
         calls["n"] += 1
         return dict(response)
 
@@ -2963,7 +2963,7 @@ def test_isolated_worker_replays_child_disclosures_into_scoped_cache(
     response["law_disclosures"] = [disclosure]
     calls = {"n": 0}
 
-    def fake_call(_payload, *, timeout_s: float):
+    def fake_call(_payload, *, timeout_s: float | None = None):
         calls["n"] += 1
         return dict(response)
 
@@ -3067,7 +3067,7 @@ def test_isolated_cacheable_input_refusal_is_cached_inside_disclosure_scope(
     )
     calls = {"n": 0}
 
-    def fake_call(_payload, *, timeout_s: float):
+    def fake_call(_payload, *, timeout_s: float | None = None):
         calls["n"] += 1
         return dict(response)
 

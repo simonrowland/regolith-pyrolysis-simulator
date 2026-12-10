@@ -3283,12 +3283,13 @@ def test_preseeded_freeze_gate_memo_without_disclosure_is_reused(
     monkeypatch.setattr(
         admission,
         "write_gate_curve_memo_record",
-        lambda _self, curve, notices, **kwargs: {
+        lambda _self, curve, repair_notices=None, *, evidence=None, redox_state=None,
+        provider_outcome=None, provider_diagnostic=None: {
             "curve": dict(curve),
             "origin": _known_magemin_gate_curve_origin(),
-            "repair_notices": list(notices),
+            "repair_notices": list(repair_notices or ()),
             "disposition": "live",
-            "provider_outcome": kwargs.get("provider_outcome"),
+            "provider_outcome": provider_outcome,
         },
     )
     with disclosure_scope(inherit=False) as cold:
@@ -3687,12 +3688,13 @@ def _patch_gate_memo_live(monkeypatch) -> None:
     monkeypatch.setattr(
         admission,
         "write_gate_curve_memo_record",
-        lambda _self, curve, notices, **kwargs: {
+        lambda _self, curve, repair_notices=None, *, evidence=None, redox_state=None,
+        provider_outcome=None, provider_diagnostic=None: {
             "curve": dict(curve),
             "origin": _known_magemin_gate_curve_origin(),
-            "repair_notices": list(notices),
+            "repair_notices": list(repair_notices or ()),
             "disposition": "live",
-            "provider_outcome": kwargs.get("provider_outcome"),
+            "provider_outcome": provider_outcome,
         },
     )
 
@@ -5647,8 +5649,8 @@ def test_ordering_publishes_one_disclosure_per_rank_evaluation(monkeypatch) -> N
     rank_runtimes = []
     original_rank_metric = extract_reproduction._engine_species_rank_metric
 
-    def capture_rank_runtime(*args):
-        ranked = original_rank_metric(*args)
+    def capture_rank_runtime(*args, **kwargs):
+        ranked = original_rank_metric(*args, **kwargs)
         rank_runtimes.append(ranked[2])
         return ranked
 

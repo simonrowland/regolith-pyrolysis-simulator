@@ -2306,10 +2306,13 @@ def test_pt1_write_gate_derives_key_indexes_once(
     indexability_calls = 0
     public_distance_calls = 0
 
-    def record_derivation(candidate_key):
+    def record_derivation(candidate_key, *, include_ladder_distances=True):
         nonlocal derivations
         derivations += 1
-        return original_derive(candidate_key)
+        return original_derive(
+            candidate_key,
+            include_ladder_distances=include_ladder_distances,
+        )
 
     original_gate = rrd._gate_row_for_write
     original_bucket = rrd.canonical_physics_bucket_key_from_replay_key

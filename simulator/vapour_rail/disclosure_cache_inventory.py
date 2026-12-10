@@ -487,7 +487,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_e15_binding_log10_k': {
         "path": 'simulator/battery/score.py',
-        "line": 24663,
+        "line": 24689,
         "kind": 'lru',
         "name": '_e15_binding_log10_k',
         "carries_disclosure": False,
@@ -903,7 +903,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:_row_metadata_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 29064,
+        "line": 29090,
         "kind": 'store',
         "name": '_row_metadata_cache',
         "carries_disclosure": False,
@@ -988,14 +988,6 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "name": '_VP_PROVIDER_CACHE',
         "carries_disclosure": False,
         "how": 'Compiled provider object. Dispatch still evaluates the law, so the cached object is not a flagged pressure.',
-    },
-    'store:simulator/diagnostic_helpers/kems.py:surface_cache': {
-        "path": 'simulator/diagnostic_helpers/kems.py',
-        "line": 747,
-        "kind": 'store',
-        "name": 'surface_cache',
-        "carries_disclosure": False,
-        "how": 'Request-local KEMS surface results keyed by temperature for one comparison case; no persistent memoization.',
     },
     'store:simulator/engine_binding_admission.py:grouped_entries': {
         "path": 'simulator/engine_binding_admission.py',
@@ -1509,6 +1501,15 @@ def _extra_cache_line(
         return _classification_of(
             "attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache"
         )
+    if (
+        path == "simulator/reduced_real_determinism.py"
+        and "_PT1_CACHE_MERGE_IDENTITY_FIELDS" in stripped
+    ):
+        return (
+            "inert",
+            "PT-1 merge row identity fields used for collision checks. This tuple does not store cached results.",
+            None,
+        )
     if path == "simulator/accounting/queries.py" and stripped == "cache = {}":
         return (
             "inert",
@@ -1541,6 +1542,12 @@ def _extra_cache_line(
             "inert",
             "Local name for the list accept_stored_memo just returned. Not a store.",
             None,
+        )
+    if path == "simulator/core.py" and stripped.startswith(
+        "accepted, published_memo = _accept_stored_gate_memo("
+    ):
+        return _classification_of(
+            "store:simulator/core.py:_freeze_gate_liquid_fraction_cache"
         )
     if path == "simulator/evaporation.py" and stripped == "previous_cache = cache":
         return (

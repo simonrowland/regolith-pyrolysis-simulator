@@ -933,7 +933,7 @@ def test_declared_gate_holds_or_uses_first_call_floor_and_retries_next_hour(
     monkeypatch.setattr(
         admission,
         "binding_receipt_path",
-        lambda: tmp_path / "missing-binding-admission.json",
+        lambda _config_path=None: tmp_path / "missing-binding-admission.json",
     )
 
     sim = _sim('magemin', vapor_pressure_data, feedstocks_data, setpoints_data)

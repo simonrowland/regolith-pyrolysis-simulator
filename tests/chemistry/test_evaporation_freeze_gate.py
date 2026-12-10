@@ -7656,7 +7656,11 @@ def test_cold_magemin_version_failures_do_not_store_or_reuse_gate_memos(
     from simulator.melt_backend.magemin import MAGEMinBackend
 
     monkeypatch.setattr(magemin_module, '_MAGEMIN_ENGINE_VERSION_CACHE', {})
-    monkeypatch.setattr(engine_local_config, 'cache_version_for', lambda _: None)
+    monkeypatch.setattr(
+        engine_local_config,
+        'cache_version_for',
+        lambda _engine, *, required=False: None,
+    )
     monkeypatch.setattr(
         engine_local_config, 'warn_legacy_once', lambda *_args: None
     )

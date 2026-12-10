@@ -286,7 +286,9 @@ def test_production_liner_rebuild_uses_per_run_net_for_seeded_exports(monkeypatc
             }
         }
     }
-    monkeypatch.setattr(furnace_materials, "load_furnace_materials", lambda: catalog)
+    monkeypatch.setattr(
+        furnace_materials, "load_furnace_materials", lambda _path=None: catalog
+    )
     segment = PipeSegment(
         name="hot-wall",
         upstream_stage="stage_0",

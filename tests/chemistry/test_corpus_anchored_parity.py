@@ -2217,9 +2217,12 @@ def test_rekey_legacy_bucket_columns_keeps_layout_without_ladder_columns(
     original_derive = rrd._derive_pt1_key_indexes
     derive_calls = []
 
-    def count_derive(derived_key):
+    def count_derive(derived_key, *, include_ladder_distances=True):
         derive_calls.append(derived_key)
-        return original_derive(derived_key)
+        return original_derive(
+            derived_key,
+            include_ladder_distances=include_ladder_distances,
+        )
 
     monkeypatch.setattr(rekey, "_derive_pt1_key_indexes", count_derive)
     monkeypatch.setattr(rrd, "_derive_pt1_key_indexes", count_derive)

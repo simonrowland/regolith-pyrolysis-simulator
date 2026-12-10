@@ -635,7 +635,7 @@ def test_run_row_establishes_one_production_authority_pin(monkeypatch):
         simulator_type._clear_melt_redox_gate_authority_for_completed_hour
     )
 
-    def fail_then_recover(self):
+    def fail_then_recover(self, *, redox_state=None):
         from simulator.engine_binding_admission import write_gate_curve_memo_record
 
         nonlocal curve_calls
@@ -649,6 +649,7 @@ def test_run_row_establishes_one_production_authority_pin(monkeypatch):
             return write_gate_curve_memo_record(
                 self,
                 curve,
+                redox_state=redox_state,
                 provider_outcome="produced",
             )
         curve_calls += 1
@@ -663,6 +664,7 @@ def test_run_row_establishes_one_production_authority_pin(monkeypatch):
         return write_gate_curve_memo_record(
             self,
             curve,
+            redox_state=redox_state,
             provider_outcome="produced",
         )
 
@@ -776,7 +778,7 @@ def test_run_row_domain_identity_cases_establish_provider_pin(
         simulator_type._clear_melt_redox_gate_authority_for_completed_hour
     )
 
-    def synthetic_gate_curve(self):
+    def synthetic_gate_curve(self, *, redox_state=None):
         from simulator.engine_binding_admission import (
             GateCurveEvidence,
             write_gate_curve_memo_record,
@@ -817,6 +819,7 @@ def test_run_row_domain_identity_cases_establish_provider_pin(
                 self,
                 curve,
                 evidence=evidence,
+                redox_state=redox_state,
                 provider_outcome="produced",
             )
         curve_calls += 1
@@ -832,6 +835,7 @@ def test_run_row_domain_identity_cases_establish_provider_pin(
             self,
             curve,
             evidence=evidence,
+            redox_state=redox_state,
             provider_outcome="produced",
         )
 

@@ -57,7 +57,7 @@ def test_terminal_rump_keeps_bare_species_separate_from_oxide_normalization():
 
 
 def test_terminal_rump_does_not_swallow_formula_parser_errors(monkeypatch):
-    def unexpected_parser_error(_species):
+    def unexpected_parser_error(_species, _formula_species=None, *, name=None):
         raise RuntimeError("formula parser failed unexpectedly")
 
     monkeypatch.setattr(generator, "parse_formula", unexpected_parser_error)

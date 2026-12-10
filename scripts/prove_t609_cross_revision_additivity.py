@@ -645,7 +645,6 @@ def _run_worker(
     snapshot_path: Path,
     *,
     catalog_path: Path | None = None,
-    fit_evidence_path: Path | None = None,
 ) -> dict[str, Any]:
     command = [
         sys.executable,
@@ -658,8 +657,9 @@ def _run_worker(
     ]
     if catalog_path is not None:
         command.extend(("--worker-catalog", str(catalog_path)))
-    if fit_evidence_path is not None:
-        command.extend(("--worker-fit-evidence", str(fit_evidence_path)))
+        fit_evidence_path = catalog_path.with_name("fit-evidence-vapor_pressures.yaml")
+        if fit_evidence_path.is_file():
+            command.extend(("--worker-fit-evidence", str(fit_evidence_path)))
     _run(command, cwd=import_root)
     return json.loads(snapshot_path.read_text(encoding="utf-8"))
 
@@ -784,7 +784,6 @@ def _generate_evidence(
                 candidate_root,
                 temp_root / "candidate.json",
                 catalog_path=candidate_catalog_path,
-                fit_evidence_path=fit_evidence_path,
             )
 
     baseline_ids = set(baseline["compiled_species"])

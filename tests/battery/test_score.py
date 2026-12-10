@@ -13025,7 +13025,13 @@ def test_hashimoto_test_selection_reuses_normalized_disclosure_cache(
     calls: list[frozenset[str] | None] = []
 
     def fake_cohort(
-        experiments, _catalog, *, engine, selected_experiment_ids=None, **_kwargs
+        experiments,
+        runtime_catalog,
+        *,
+        preform_dimensions_mm,
+        engine="openimcc",
+        selected_experiment_ids=None,
+        _allow_partial_cohort_for_test=False,
     ):
         calls.append(selected_experiment_ids)
         experiment_id = experiments[0]["experiment_id"]
@@ -22230,7 +22236,7 @@ def test_magemin_typed_lifecycle_reason_survives_battery_score(
     )
     monkeypatch.setattr(
         bench_module,
-        "activity_request_for_engine",
+        "_activity_request_for_engine_with_bench",
         lambda *_args, **_kwargs: SimpleNamespace(
             payload={
                 "composition_mol": {
@@ -22399,7 +22405,7 @@ def test_magemin_bridge_runtime_error_stays_engine_defect_in_score(
     )
     monkeypatch.setattr(
         bench_module,
-        "activity_request_for_engine",
+        "_activity_request_for_engine_with_bench",
         lambda *_args, **_kwargs: SimpleNamespace(
             payload={
                 "composition_mol": {

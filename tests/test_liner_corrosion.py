@@ -2928,7 +2928,9 @@ def test_production_liner_metadata_path_reports_bounded_campaign_interval(monkey
             }
         }
     }
-    monkeypatch.setattr(furnace_materials, "load_furnace_materials", lambda: catalog)
+    monkeypatch.setattr(
+        furnace_materials, "load_furnace_materials", lambda _path=None: catalog
+    )
 
     class FixtureSampler(liner_corrosion.CurveLiquidFractionSampler):
         saturates = True
@@ -3115,7 +3117,9 @@ def test_production_anorthite_metadata_uses_literature_temperature_anchor(monkey
             }
         }
     }
-    monkeypatch.setattr(furnace_materials, "load_furnace_materials", lambda: catalog)
+    monkeypatch.setattr(
+        furnace_materials, "load_furnace_materials", lambda _path=None: catalog
+    )
 
     class SourceAnchoredSampler(liner_corrosion.CurveLiquidFractionSampler):
         flags = []

@@ -1331,7 +1331,7 @@ def test_gate_curve_memo_is_receipt_free_and_still_records_notice_once(
     monkeypatch.setattr(
         admission,
         "selected_binding_provenance",
-        lambda _identity, _sim: provenance,
+        lambda _identity, _sim, _backend=None: provenance,
     )
     sim = SimpleNamespace()
 
@@ -1371,7 +1371,7 @@ def test_gate_curve_memo_reuse_is_ineligible_without_verifiable_producer_provena
     monkeypatch.setattr(
         admission,
         "selected_binding_provenance",
-        lambda _identity, _sim: provenance,
+        lambda _identity, _sim, _backend=None: provenance,
     )
     sim = SimpleNamespace(_stage0_sulfur_input_ppm=lambda: 0.0)
 
