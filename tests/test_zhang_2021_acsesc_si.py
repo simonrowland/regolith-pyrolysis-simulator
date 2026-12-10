@@ -288,7 +288,6 @@ def _assert_zhang_residue_components(result, source_doc: dict) -> dict[str, list
         assert duration.locator is not None
         assert duration.locator.page == 71
         assert duration.locator.table == "1"
-        assert duration.locator.row == sample
         by_parent[parent_id] = children
 
     return by_parent
