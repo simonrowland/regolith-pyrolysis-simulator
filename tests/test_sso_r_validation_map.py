@@ -39,6 +39,10 @@ CONFIGURED_OWNER_PN2_ANCHORS = {
     # SiO parcel is refused, leaving a Fe-only receipt (100 wt%, no SiO2).
     "stage_3_Fe_wt_pct": 100.0,
 }
+# Regen the corrected owner carrier run on the studio. Green's configured
+# owner golden was 0.02310574860646939 kg/h; the configless fallback was
+# 0.02824157889055116 kg/h.
+OWNER_SIO_FLUX_KG_HR_REGEN = None
 # REGEN-PENDING: rederive this owner row after correcting its oxygen sources.
 # For pO2,in=1e-6 mbar and pN2=10 mbar, the 0.01 mol/s sweep supplies
 # n_O2,in=3.6e-6 mol/h. At n_SiO=1.013e-3 mol/h, SiO's transition metadata
@@ -926,40 +930,40 @@ def test_owner_pn2_anchor_reports_current_certification_state(
     assert owner["SiO_provider_pO2_bar"] == pytest.approx(
         owner_closure["predicted_pO2_bar"], rel=1.0e-9, abs=0.0
     )
-    # Premise: this owner point uses the zero-sink carrier branch, whose
-    # closed form is q=K*P_eq*S/(S+K*P) from the same solved diagnostic,
-    # with S=C*P from its escape conductance C.
-    # Algebra: K [mol/(s Pa)] * P_eq [Pa] * S [mol/s] divided by
-    # S+K*P [mol/s] gives q [mol/s]; multiplying by M(SiO) [kg/mol]
-    # and 3600 [s/h] gives kg/h. Limit: S→0 gives q→0 and S→∞ gives
-    # K*P_eq; the check applies to this positive-flow carrier recipe.
+    # Premise: a finite positive sweep throttles the open Hertz-Knudsen
+    # bound. Diagnostic K, C, P_eq, q fields come from
+    # simulator/overhead.py:2999-3024 and are carried as closed_form_terms
+    # by :4455-4462 and :4567-4573; C is S/P (:4172-4184). Algebra:
+    # finite S and positive K*P give a positive gas partial, so q>0; the
+    # finite transport resistance also keeps q below the open-HK limit K*P_eq.
+    # Units: K and C are mol/(s Pa), P_eq is Pa, and q and K*P_eq
+    # are mol/s. Limit: infinite sweep approaches the open-HK upper bound;
+    # this positive finite sweep stays strictly below it.
     owner_surface = _surface_capture(
         sso_r_owner_surface.OWNER_RECIPE_PO2_MBAR,
         source="grid",
     )
     owner_diagnostic = owner_surface["diagnostic"]
     sio_term = owner_diagnostic["closed_form_terms"]["SiO"]
-    assert sio_term["p_sink_Pa"] == 0.0
     conductance = float(sio_term["K_mol_s_Pa"])
     equilibrium_pressure = float(sio_term["P_eq_Pa"])
-    total_pressure = float(owner_diagnostic["total_pressure_Pa"])
     escape_conductance = float(sio_term["C_mol_s_Pa"])
-    total_outflow = escape_conductance * total_pressure
-    predicted_q_mol_s = (
-        conductance
-        * equilibrium_pressure
-        * total_outflow
-        / (total_outflow + conductance * total_pressure)
-    )
-    sio_molar_mass_kg_mol = resolve_species_formula(
-        "SiO", owner_surface["sim"].species_formula_registry
-    ).molar_mass_kg_per_mol()
-    predicted_flux_kg_hr = predicted_q_mol_s * sio_molar_mass_kg_mol * 3600.0
-    assert sio_term["q_mol_s"] == pytest.approx(
-        predicted_q_mol_s, rel=1.0e-12, abs=0.0
-    )
+    q_mol_s = float(sio_term["q_mol_s"])
+    assert math.isfinite(escape_conductance) and escape_conductance > 0.0
+    assert conductance > 0.0 and equilibrium_pressure > 0.0
+    assert 0.0 < q_mol_s < conductance * equilibrium_pressure
+    # The owner row selects a grid row in
+    # simulator/optimize/sso_r_owner_surface.py:96-115; its SiO flux is sourced
+    # from vapor_species at scripts/sso_r_validation_map.py:657.
+    # Premise: this magnitude is an independent corrected-studio pin. Algebra:
+    # compare owner kg/h directly at rel 1e-8; it is not reconstructed from q.
+    # Units are kg/h. Limit: green values above describe old source pins and
+    # cannot substitute for the corrected owner receipt.
+    assert OWNER_SIO_FLUX_KG_HR_REGEN is not None, "controller regen pending"
     assert owner["SiO_flux_kg_hr"] == pytest.approx(
-        predicted_flux_kg_hr, rel=1.0e-8, abs=0.0
+        OWNER_SIO_FLUX_KG_HR_REGEN,
+        rel=1.0e-8,
+        abs=0.0,
     )
     requested_pO2_assertion = assertions[
         "owner_pN2_recipe_point_requested_pO2_semantics"
