@@ -177,6 +177,14 @@ def test_neubert_phase_compositions_migrate_with_species_and_printed_conditions(
     assert len(source_rows) == 148
     assert all(row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION for row in source_rows)
     assert all(row.value.kind is ValueKind.POINT for row in source_rows)
+    assert len(result.experiments) == 37
+    for experiment in result.experiments.values():
+        mass = experiment.sample.mass_kg
+        assert mass is not None and mass.state.is_value
+        assert mass.state.value.point == Decimal("0.025")
+        assert mass.locator is not None
+        assert mass.locator.page == 2
+        assert mass.locator.section == "2.1. Sample Preparation"
 
     expected = Counter()
     raw_by_id = {}
@@ -237,9 +245,6 @@ def test_neubert_phase_compositions_migrate_with_species_and_printed_conditions(
             for formula, amount in values["composition_wt_pct"].items()
             if formula in TABLE1_COMPONENTS
         }
-        assert conditions["sample_mass_kg"].state.is_value
-        assert conditions["sample_mass_kg"].state.value == Decimal("0.025")
-        assert conditions["sample_mass_kg"].locator is not None
         assert conditions["duration_min"].state.value == Decimal(point["duration_min"])
         assert conditions["total_pressure_Pa"].state.value == expected_pressure
         assert conditions["flow_rate_cm3_min"].state.value == Decimal(point["point_conditions"]["flow_rate_cm3_min"]["state"]["value"])
