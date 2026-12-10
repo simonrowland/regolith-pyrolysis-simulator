@@ -9000,9 +9000,16 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         ) = _solve_live_equilibrium_after_interpolated_hit(
             self, equilibrium
         )
-        interpolated_provenance = _is_interpolated_vapour_equilibrium(
-            equilibrium,
-            pressure_diagnostic if isinstance(pressure_diagnostic, Mapping) else {},
+        # A forced live solve supersedes the cache hit; do not let a stale
+        # served-from diagnostic reclassify its result as interpolated.
+        interpolated_provenance = (
+            not did_live_solve
+            and _is_interpolated_vapour_equilibrium(
+                equilibrium,
+                pressure_diagnostic
+                if isinstance(pressure_diagnostic, Mapping)
+                else {},
+            )
         )
         zero_liquid = (
             not interpolated_provenance
@@ -18601,11 +18608,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 or {}
             )
-            # Preserve green's engagement record, including a model that was
-            # evaluated but produced no committed mass because its inventory
-            # or oxygen co-reactant was exhausted.
+            # This map records alpha authority on committed evaporation only.
+            # Unmeasured-alpha evaluations, including a prediction that
+            # produced no committed mass, are recorded separately by the
+            # degraded-path engagement channel.
             engaged_alpha_authority.update(
-                evap_flux.alpha_authority_status_by_species
+                {
+                    species: status
+                    for species, status in (
+                        evap_flux.alpha_authority_status_by_species.items()
+                    )
+                    if species in evap_flux.species_kg_hr
+                }
             )
             self._alpha_authority_status_by_species_engaged = dict(
                 sorted(engaged_alpha_authority.items())

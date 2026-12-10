@@ -2619,8 +2619,8 @@ class EvaporationMixin:
 
         recognized_species = set(requested_species)
         # The persisted headspace is an untyped mapping, so it has no schema
-        # inventory to consult. Keep explicit zeroes only for requested
-        # carriers and the declared overhead/buffer gas species.
+        # inventory to consult. Use the declared GAS_SPECIES and
+        # BUFFER_SPECIES plus requested carriers; O2 is already in GAS_SPECIES.
         recognized_species.update(GAS_SPECIES)
         recognized_species.update(BUFFER_SPECIES)
         explicit_species = (
@@ -4420,8 +4420,8 @@ class EvaporationMixin:
                 and math.isfinite(trial_o2_partial)
                 and trial_o2_partial > 0.0
             ):
-                # 1 mbar = 100 Pa; 100 Pa / 1e5 Pa per bar = 0.001 bar.
-                # Treating the mbar number as bar would be a 1000x error.
+                # The override is Pa while provider admission takes bar:
+                # 100 Pa / 100000 Pa per bar = 0.001 bar, not 1 bar.
                 dispatch_kwargs['observation_pO2_bar'] = (
                     trial_o2_partial / PA_PER_BAR
                 )
@@ -4516,11 +4516,11 @@ class EvaporationMixin:
                 if callable(transport_reader):
                     trial_transport_pO2 = transport_reader()
                 else:
-                    # Namespace hosts without a live transport reader still
-                    # carry the exact operand used by their batch snapshot.
-                    # Reuse that evaluation instead of redispatching a
-                    # provider the host does not own.
-                    trial_transport_pO2 = initial_transport_pO2_bar
+                    # An absent live operand cannot validate a batch
+                    # snapshot. A current provider dispatch may still resolve
+                    # its own transport input; without that, this species
+                    # follows the typed unavailable/refusal path below.
+                    trial_transport_pO2 = None
             transport_operand_is_finite = (
                 isinstance(trial_transport_pO2, Real)
                 and not isinstance(trial_transport_pO2, bool)
@@ -7350,6 +7350,21 @@ class EvaporationMixin:
         redox_state: RedoxState | None = None,
     ) -> dict[str, Any]:
         from simulator.reduced_real_determinism import _identity_gate_curve
+
+        if redox_state is None:
+            # The held-curve identity check requires the same typed redox
+            # input as the live gate dispatch; an omitted helper argument is
+            # the current melt state, not an identity-free curve.
+            runtime_redox_state = getattr(
+                self, '_melt_redox_gate_runtime_redox_state', None,
+            )
+            if isinstance(runtime_redox_state, RedoxState):
+                redox_state = runtime_redox_state
+            else:
+                current_fO2_log = self._freeze_gate_liquidus_fO2_log(
+                    float(self._current_melt_redox_fO2_log())
+                )
+                _, redox_state = normalize_redox_state(current_fO2_log)
 
         realized_provider = curve.get('gate_provider_step_down', {}).get(
             'realized_provider'

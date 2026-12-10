@@ -119,10 +119,14 @@ def scan_cache_sites(root: Path | None = None) -> dict[str, dict[str, Any]]:
     found: dict[str, dict[str, Any]] = {}
 
     def add(site_id: str, rel: str, line: int, kind: str, name: str) -> None:
-        found.setdefault(
-            site_id,
-            {"path": rel, "line": line, "kind": kind, "name": name},
-        )
+        current = found.get(site_id)
+        if current is None or line < current["line"]:
+            found[site_id] = {
+                "path": rel,
+                "line": line,
+                "kind": kind,
+                "name": name,
+            }
 
     for path in _production_python_files(repo):
         rel = str(path.relative_to(repo))

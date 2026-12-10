@@ -881,7 +881,7 @@ def test_publisher_hkl_transport_selection_prefers_sidecar():
     assert selected == frozenset({"Si", "Na"})
 
 
-def test_b1318_cap_zero_carrier_stays_in_peer_film(monkeypatch):
+def test_b1318_disabled_gas_film_does_not_prove_zero_from_partial(monkeypatch):
     from engines.builtin.evaporation_flux import (
         BuiltinEvaporationFluxProvider,
         _coerce_alpha_by_species,
@@ -937,11 +937,9 @@ def test_b1318_cap_zero_carrier_stays_in_peer_film(monkeypatch):
     assert flux_provider_calls
     provider_pressures, provider_diagnostic, _ = flux_provider_calls[-1]
     overlay = sim._last_vapour_batch_flux_overlay
-    assert overlay["batch_channel_states"]["Fe"] == "zero_by_physics"
-    assert overlay["net_driving_force_by_species"]["Fe"][
-        "driving_force_sign"
-    ] == "non_positive"
-    assert "Fe" not in provider_pressures
+    assert overlay["batch_channel_states"]["Fe"] == "eligible"
+    assert "Fe" not in overlay["net_driving_force_by_species"]
+    assert provider_pressures["Fe"] > 0.0
     assert provider_pressures["SiO"] > 0.0
     assert provider_diagnostic["evaporation_flux_kg_hr"]["SiO"] > 0.0
     assert flux.species_kg_hr["SiO"] > 0.0
@@ -1404,7 +1402,9 @@ def test_batch_resolver_freezes_removed_carrier_snapshot_across_next_pass(
         overhead_partials_Pa={'Fe': 1500.0, 'SiO': 0.0},
     )
 
-    assert len(dispatch_calls) == 2
+    # Pass 0 uses the batch snapshot. Pass 1 freshly evaluates the retained
+    # peer after Fe leaves the active set.
+    assert len(dispatch_calls) == 1
     assert closure_publications == [prices, {'SiO': prices['SiO']}]
     assert len(snapshots_by_pass) == 2
     assert snapshots_by_pass[0][1].channel_state == 'zero_by_physics'
