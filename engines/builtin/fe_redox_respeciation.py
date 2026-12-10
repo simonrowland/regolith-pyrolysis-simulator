@@ -366,6 +366,63 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                 resolve_species_formula,
             ),
         )
+        if direction == "oxidizing":
+            # 4 FeO + O2 -> 2 Fe2O3: each product Fe2O3 receives 2 Fe and
+            # 2 O atoms from FeO plus 1 O atom from 0.5 O2. All values below
+            # are mol-atoms for this exact product extent.
+            origin_credit_sources = {
+                CLEANED_MELT_ACCOUNT: {
+                    "Fe2O3": {
+                        "Fe": [{
+                            "account": CLEANED_MELT_ACCOUNT,
+                            "species": "FeO",
+                            "mol_atoms": 2.0 * applied_delta_fe2o3_mol,
+                        }],
+                        "O": [
+                            {
+                                "account": CLEANED_MELT_ACCOUNT,
+                                "species": "FeO",
+                                "mol_atoms": feo_debit_mol,
+                            },
+                            {
+                                "account": o2_account,
+                                "species": OXYGEN_SPECIES,
+                                "mol_atoms": 2.0 * o2_debit_mol,
+                            },
+                        ],
+                    },
+                },
+            }
+        else:
+            # Fe2O3 -> 2 FeO + 0.5 O2: Fe2O3 supplies all 2 Fe and all
+            # 3 O atoms, partitioned as 2 O to FeO and 1 O to overhead O2.
+            # The split is stoichiometric in mol-atoms, not an account-wide O
+            # ratio, so other overhead oxygen origins cannot enter the melt.
+            origin_credit_sources = {
+                CLEANED_MELT_ACCOUNT: {
+                    "FeO": {
+                        "Fe": [{
+                            "account": CLEANED_MELT_ACCOUNT,
+                            "species": "Fe2O3",
+                            "mol_atoms": 2.0 * fe2o3_debit_mol,
+                        }],
+                        "O": [{
+                            "account": CLEANED_MELT_ACCOUNT,
+                            "species": "Fe2O3",
+                            "mol_atoms": 2.0 * fe2o3_debit_mol,
+                        }],
+                    },
+                },
+                o2_account: {
+                    OXYGEN_SPECIES: {
+                        "O": [{
+                            "account": CLEANED_MELT_ACCOUNT,
+                            "species": "Fe2O3",
+                            "mol_atoms": fe2o3_debit_mol,
+                        }],
+                    },
+                },
+            }
         return IntentResult(
             intent=ChemistryIntent.FE_REDOX_RESPECIATION,
             status="ok",
@@ -376,5 +433,6 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
             "direction": direction,
             "o2_debit_mol": o2_debit,
             "o2_credit_mol": o2_credit,
+            "_origin_credit_sources": origin_credit_sources,
             },
         )

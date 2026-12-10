@@ -319,27 +319,38 @@ def test_partial_oxygen_withhold_publishes_pre_scale_rate(monkeypatch):
         total_kg_hr=1.0,
     )
     requested.update_totals()
+    parent_stock_kg = sim.atom_ledger.kg_by_account(
+        "process.cleaned_melt"
+    )["Cr2O3"]
+    parent_depletion_rate_per_hr = 1.0 / parent_stock_kg
+    parent_mean_rate_factor = -math.expm1(
+        -parent_depletion_rate_per_hr
+    ) / parent_depletion_rate_per_hr
 
     depleted = sim._apply_analytic_evaporation_depletion(requested)
 
     # Premise: the 1 kg/h predicted product rate needs 2 kg O2/kg product,
     # while only 1.1e-12 kg O2 is available. Algebra: the allowed product is
     # about 1.1e-12/2 = 5.5e-13 kg/h, below the 1e-12 kg/h debit floor; the
-    # typed notice must retain the pre-scale positive product rate. Units:
-    # kg O2 divided by kg O2/kg product gives kg product for one hour. The
-    # withhold reports the 1.0 kg/h pre-scale prediction, not the subfloor
-    # admitted rate. Limit: this synthetic ratio isolates the numerical floor;
-    # it does not alter any production transition or its committed inventory.
+    # Parent depletion runs first: k = 1 kg/h / 1000 kg = 1e-3 h^-1,
+    # then the one-hour mean rate is raw * (1-exp(-k))/k. Units are h^-1
+    # inside the exponential and kg/h outside. Oxygen scaling withholds this
+    # post-parent positive rate. Limit: the synthetic O2 ratio isolates the
+    # debit floor and changes no committed transition.
     assert depleted.species_kg_hr == {}
     diagnostic = sim._last_evaporation_flux_diagnostic
     oxygen_flag = diagnostic["oxygen_limited_vapor"]["CrO2"]
     notice = diagnostic["analytic_evaporation_depletion_notices"][0]
     assert oxygen_flag["available_oxygen_kg"] > 1.0e-12
-    assert oxygen_flag["rate_kg_hr"] == pytest.approx(1.0)
+    assert oxygen_flag["rate_kg_hr"] == pytest.approx(
+        parent_mean_rate_factor, rel=1.0e-12
+    )
     assert oxygen_flag["rate_kg_hr"] == pytest.approx(
         notice["withheld_rates_kg_hr"]["CrO2"]
     )
-    assert notice["withheld_rates_kg_hr"]["CrO2"] == pytest.approx(1.0)
+    assert notice["withheld_rates_kg_hr"]["CrO2"] == pytest.approx(
+        parent_mean_rate_factor, rel=1.0e-12
+    )
 
     # Premise: the direct caller uses the same positive predicted product and
     # limited O2 inventory. Algebra: allowed product remains about
@@ -2409,7 +2420,8 @@ def test_next_tick_p_bulk_uses_upstream_headspace_after_near_total_capture(
 def test_controlled_o2_na_partial_uses_carrier_molar_flow():
     sim = _gas_train_sim()
     sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
-    sim.melt.p_total_mbar = 0.2
+    sim.melt.background_gas_species = "Ar"
+    sim.melt.p_total_mbar = 0.4
     sim.melt.pO2_mbar = 0.2
     cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
     carrier_molar_flow_mol_s = 0.01
@@ -2431,8 +2443,15 @@ def test_controlled_o2_na_partial_uses_carrier_molar_flow():
         na_molar_flow_mol_s = (
             rate_kg_hr / (MOLAR_MASS["Na"] / 1000.0) / 3600.0
         )
-        expected_na_partial_Pa = 20.0 * na_molar_flow_mol_s / (
-            carrier_molar_flow_mol_s + na_molar_flow_mol_s
+        # Premise: cover has 20 Pa Ar and 20 Pa O2, so inlet O2 flow is
+        # n_sweep*pO2/pAr. Algebra: P_Na=40 Pa*n_Na/(n_sweep+nO2+n_Na).
+        # Units are mol/s in the ratio and Pa after multiplying 40 Pa.
+        # Limit: this is the one-species carrier-balance branch.
+        inlet_o2_flow_mol_s = carrier_molar_flow_mol_s * 20.0 / 20.0
+        expected_na_partial_Pa = 40.0 * na_molar_flow_mol_s / (
+            carrier_molar_flow_mol_s
+            + inlet_o2_flow_mol_s
+            + na_molar_flow_mol_s
         )
         assert state["regime"] == "carrier_balance"
         assert state["partial_pressures_Pa"].get("Na", 0.0) == pytest.approx(
@@ -4603,6 +4622,11 @@ def test_hourly_vacuum_trace_is_the_stock_not_the_command():
     sim.melt.p_total_mbar = 0.2
     sim.melt.pO2_mbar = 0.0
     sim.melt.temperature_C = 1500.0
+    headspace = dict(sim._overhead_headspace_config)
+    headspace["enabled"] = True
+    headspace["volume_m3"] = None
+    sim._configure_overhead_headspace(headspace_config=headspace)
+    sim._get_turbine_spec()
     _load_overhead_oxygen_kg(sim, 1.0e-9 * MOLAR_MASS["O2"] / 1000.0)
     oxygen_mol = sim.atom_ledger.physical_mol_by_account(
         "process.overhead_gas"
@@ -4666,6 +4690,11 @@ def test_hourly_small_stock_segment_law_is_the_stock_not_the_share():
     sim.melt.p_total_mbar = 0.2
     sim.melt.pO2_mbar = 0.0
     sim.melt.temperature_C = 1500.0
+    headspace = dict(sim._overhead_headspace_config)
+    headspace["enabled"] = True
+    headspace["volume_m3"] = None
+    sim._configure_overhead_headspace(headspace_config=headspace)
+    sim._get_turbine_spec()
     _load_overhead_oxygen_kg(sim, 1.0e-6 * MOLAR_MASS["O2"] / 1000.0)
     loaded_mol = sim.atom_ledger.physical_mol_by_account(
         "process.overhead_gas"

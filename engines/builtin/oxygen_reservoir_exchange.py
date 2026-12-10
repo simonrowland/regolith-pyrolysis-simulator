@@ -7,6 +7,7 @@ import math
 from engines.builtin._common import (
     build_atom_balance_proof,
     diagnostic_control_audit,
+    origin_credit_sources_for_identity_transfer,
     reject_wrong_intent,
     unpack_controls,
 )
@@ -105,6 +106,12 @@ class BuiltinOxygenReservoirExchangeProvider(ChemistryProvider):
             request.account_view.species_formula_registry,
             resolve_species_formula,
         )
+        source_account = next(iter(debits))
+        origin_credit_sources = origin_credit_sources_for_identity_transfer(
+            credits,
+            source_account,
+            request.account_view.species_formula_registry,
+        )
         proposal = LedgerTransitionProposal(
             debits=debits,
             credits=credits,
@@ -119,5 +126,6 @@ class BuiltinOxygenReservoirExchangeProvider(ChemistryProvider):
             diagnostic={
                 "exchange_o2_mol": dn_to_headspace_mol,
                 "exchange_direction": direction,
+                "_origin_credit_sources": origin_credit_sources,
             },
         )

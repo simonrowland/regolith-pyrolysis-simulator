@@ -4260,7 +4260,7 @@ class OverheadGasModel:
         oxygen_flow = max(
             0.0,
             sum(
-                float(record['nu_o2']) * flows[str(record['species'])]
+                float(record['nu_o2']) * flows.get(str(record['species']), 0.0)
                 for record in records
             ),
         )

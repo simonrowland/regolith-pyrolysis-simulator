@@ -15,6 +15,7 @@ from simulator.accounting.lots import allocate_pool_withdrawal
 from simulator.account_ids import (
     ALKALI_CARTRIDGE_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT,
+    OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT,
 )
 from simulator.accounting.queries import (
     TERMINAL_RUMP_REFRACTORY_OXIDES,
@@ -98,6 +99,7 @@ _ACCOUNT_TO_BIN: Mapping[str, str] = {
     "terminal.oxygen_melt_offgas_captured": "product_oxygen",
     "terminal.oxygen_melt_offgas_stored": "product_oxygen",
     "terminal.oxygen_melt_offgas_vented_to_vacuum": "offgas_vented",
+    OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT: "offgas_vented",
     "terminal.oxygen_mre_anode_stored": "product_oxygen",
     "terminal.oxygen_stage0_stored": "product_oxygen",
     "terminal.slag": "melt_retained",

@@ -65,6 +65,9 @@ M_O2 = 0.032
 M_N2 = 0.028
 T_FOR_1000_PA_PER_MOL = 1000.0 / GAS_CONSTANT
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+# Studio receipt changed this solved flux from the green 0.03392819754860723
+# kg/h; the corrected absolute value is pending controller regen.
+CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN = None
 
 
 @lru_cache(maxsize=None)
@@ -1115,8 +1118,16 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     # other committed non-phosphorus species (total minus Na, K, and Fe).
     # C0 omits PO/PO2/P2, so the pin is the full hour total. AlO on that
     # step is 5.7332281572087045e-12 kg/h and is not this gap.
+    # Premise: this pin records the sum of committed non-P vapor rates.
+    # Algebra: total flux minus P carriers remains kg/h; the prior green value
+    # was 0.03392819754860723 kg/h, while the post-balance receipt measured
+    # 0.0073333607339578135 kg/h. Units are kg/h. Limit: no absolute replacement
+    # is guessed before controller regeneration after the carrier-balance fix.
+    assert CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN is not None, (
+        "controller regen pending"
+    )
     assert pins["non_phosphorus_kg_hr"] == pytest.approx(
-        0.03392819754860723, rel=1e-12, abs=1e-12
+        CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN, rel=1e-12, abs=1e-12
     )
     assert ceiling_flux_species <= set(
         snapshot.evap_flux.alpha_authority_status_by_species
@@ -1545,23 +1556,32 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert na_collector["Mg"] > 0.0
     assert k_trap["K"] > 0.0
     offgas = sim.atom_ledger.project_account_kg("terminal.offgas")
-    # Premise: the product rate clears the 1e-12 kg/h debit floor, while
-    # its O2 coproduct uses 0.457 kg O2/kg Al2O. Algebra: oxygen_leg =
-    # rate * 0.457 kg O2/kg product * 1 h, which can remain <=1e-12 kg
-    # for product rates between 1e-12 and about 2.19e-12 kg/h. Units are
-    # kg O2 per one-hour tick. Limit: the provider books neither leg when
-    # one coupled leg is subfloor; d-460 preserves the predicted product
-    # rate in the typed flag instead of terminal offgas.
+    # Premise: Al2O can be predicted below the rate floor, or above it while
+    # its O2 leg remains below the debit floor. Algebra: oxygen_leg is
+    # rate * 0.457 kg O2/kg Al2O * 1 h; kg/h times kg/kg times h is kg.
+    # The below-threshold bucket stores rates <=1e-15 kg/h, while the coupled
+    # floor stores a positive rate above 1e-12 kg/h with its subfloor leg.
+    # Limit: either typed row is required when no Al2O transition commits.
     flux_diagnostic = getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
     al2o_floor = (
         flux_diagnostic.get("coupled_stoichiometric_leg_floor") or {}
     ).get("Al2O")
-    assert isinstance(al2o_floor, dict)
-    assert float(al2o_floor["rate_kg_hr"]) > 1.0e-12
-    oxygen_leg = float(
-        (al2o_floor.get("subfloor_legs_kg") or {}).get("oxygen_coproduct", 0.0)
-    )
-    assert 0.0 < oxygen_leg <= 1.0e-12
+    if isinstance(al2o_floor, dict):
+        assert float(al2o_floor["rate_kg_hr"]) > 1.0e-12
+        oxygen_leg = float(
+            (al2o_floor.get("subfloor_legs_kg") or {}).get(
+                "oxygen_coproduct", 0.0
+            )
+        )
+        assert 0.0 < oxygen_leg <= 1.0e-12
+    else:
+        below_threshold = (
+            flux_diagnostic.get("below_threshold_evaporation_flux") or {}
+        ).get("fluxes_kg_hr") or {}
+        assert "Al2O" in below_threshold, (
+            "positive Al2O rate must be in a typed floor bucket"
+        )
+        assert 0.0 < float(below_threshold["Al2O"]) <= 1.0e-15
     assert offgas.get("Al2O", 0.0) == 0.0
     for species in (
         "AlO",
@@ -1604,9 +1624,18 @@ def test_unscaled_c0_commits_reversible_si_condensation():
     )
     bakeout = getattr(sim, "_last_subsolidus_bakeout", None) or {}
     assert "transport_cap" not in bakeout
-    assert "condense_Si" in {
+    si_transition_reasons = {
         transition.reason for transition in sim.atom_ledger.transitions
     }
+    # Premise: condensation-route reasons name the vapor species, not the
+    # elemental product. Algebra maps Si(l) vapor to condense_Si and SiO(g)
+    # vapor to condense_SiO; both can yield silicon-bearing condensate. Units
+    # are species labels. Limit: this asserts an active Si carrier reached a
+    # condensation transition without pinning which carrier dominates.
+    assert any(
+        f"condense_{species}" in si_transition_reasons
+        for species in ("Si", "SiO")
+    )
     assert sim.melt.campaign == CampaignPhase.C0
 
 

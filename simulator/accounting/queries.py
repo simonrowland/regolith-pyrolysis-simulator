@@ -13,6 +13,7 @@ from simulator.account_ids import (
     METAL_FLOAT_LAYER_ACCOUNT,
     OXYGEN_CAPTURED_ACCOUNTS,
     OXYGEN_CISTERN_LIQUID_INVENTORY_ACCOUNT,
+    OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT,
     OXYGEN_MELT_OFFGAS_ACCOUNT,
     OXYGEN_MELT_OFFGAS_CAPTURED_ACCOUNT,
     OXYGEN_MELT_OFFGAS_VENTED_ACCOUNT,
@@ -866,6 +867,8 @@ class AccountingQueries:
         captured_kg = sum(captured_by_source.values())
         stage0_o2_vented = vented_by_source.get(
             OXYGEN_MELT_OFFGAS_VENTED_ACCOUNT, 0.0)
+        external_bubbler_vented = vented_by_source.get(
+            OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT, 0.0)
         stage0_o2_recovered = stored_by_source.get(OXYGEN_STAGE0_ACCOUNT, 0.0)
         stage0_o2_bound = self._stage0_o2_bound_into_melt_redox_kg(
             stage0_o2_vented,
@@ -885,6 +888,7 @@ class AccountingQueries:
                 OXYGEN_CISTERN_LIQUID_INVENTORY_ACCOUNT, 0.0),
             "melt_offgas_vented": vented_by_source.get(
                 OXYGEN_MELT_OFFGAS_VENTED_ACCOUNT, 0.0),
+            "external_bubbler_vented": external_bubbler_vented,
             "melt_offgas_captured": captured_by_source.get(
                 OXYGEN_MELT_OFFGAS_CAPTURED_ACCOUNT, 0.0),
             "stage0_o2_vented_with_offgas": stage0_o2_vented,

@@ -17,11 +17,11 @@ from simulator.scalar_boundary import is_declared_real_scalar
 EMPTY_KG_TOLERANCE = 1e-12
 MATERIAL_ORIGINS = frozenset({"feedstock", "reagent"})
 ATTRIBUTION_METHODS = frozenset({"tracked", "pool_ratio"})
-POOL_WITHDRAWAL_ABSOLUTE_TOLERANCE = 1.0e-18
+# Origin-pool allocation has no absolute tolerance: for available pool A
+# [mol-atoms], the only permitted overdraw is 5e-14*A, i.e. 5e-12 percent.
+# A fixed 1e-18 mol-atoms would exceed that gate for sufficiently small pools.
+POOL_WITHDRAWAL_ABSOLUTE_TOLERANCE = 0.0
 POOL_WITHDRAWAL_RELATIVE_TOLERANCE = 5.0e-14
-# Documented float eps for silent clip-with-note. Dust above the effective
-# tolerance (max(absolute, available * relative)) still refuses.
-POOL_WITHDRAWAL_FLOAT_EPS = 1.0e-18
 
 
 def _species_moles_from_kg(
@@ -118,13 +118,19 @@ def allocate_pool_withdrawal(
             raise PoolWithdrawalError(
                 f"pool withdrawal share for {origin} is non-finite"
             )
-        result[origin] = share
-    # Pool closure: sum_i(W * I_i / sum(I)) = W; the last share absorbs float dust.
+        # Cap each pro-rata share to its source stock. The cap can only trim
+        # floating residue; it cannot create origin atoms above a pool member.
+        result[origin] = min(available_by_origin[origin], max(0.0, share))
+    # Pool closure: sum_i(W * I_i / sum(I)) = W. The last share absorbs only
+    # representational residue, capped by that origin's actual available stock.
     try:
         allocated = math.fsum(result.values())
     except OverflowError as exc:
         raise PoolWithdrawalError("pool allocated total is non-finite") from exc
-    final_share = amount - allocated
+    final_share = min(
+        available_by_origin[ordered[-1]],
+        max(0.0, amount - allocated),
+    )
     if not math.isfinite(final_share):
         raise PoolWithdrawalError(
             f"pool withdrawal share for {ordered[-1]} is non-finite"

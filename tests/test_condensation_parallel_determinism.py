@@ -200,19 +200,18 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
             segment.wall_deposit_account: segment.surface_area_m2
             for segment in session.simulator.condensation_model.pipe_segments
         }
-        # Premise: commanded cover is zero, but the allowed-pressure floor is
-        # 1 Pa (simulator/overhead.py:1901). The opening flow is transitional;
-        # the closed flow is about 42 Pa and viscous. Neither selects the
-        # free-molecular branch, so duct_axial_partial_profile uses
-        # p(xi)^2=p_in^2+(p_sink^2-p_in^2)*xi, then
-        # p_local=p(xi)*(q_arriving/q_inlet) (simulator/condensation.py:9737-9792).
-        # Upstream capture lowers arriving flow and downstream local pressure,
-        # reducing J. Algebra: m_i=J_i*A_i*M*dt, so
-        # m_down/m_up=(J_down/J_up)*(4.5/4.0); downstream is lighter when
-        # J_down/J_up < 4.0/4.5 despite its larger area. Units: J is
-        # mol/(m2 s), A is m2, M is kg/mol, and dt is s, giving kg and a
-        # dimensionless ratio. Limit: the quadratic interpolation and
-        # sequential sink factor apply to this installed duct profile.
+        # Premise: commanded cover zero is floored to 1 Pa in
+        # simulator/overhead.py:1901, selecting the free-molecular route with
+        # sinks. Its axial profile is p(xi)=p_in+(p_sink-p_in)*xi, then
+        # p_local=p(xi)*(q_arriving/q_inlet) at
+        # simulator/condensation.py:9737-9745, 9786-9792. Sequential upstream
+        # capture lowers downstream arriving flow and local pressure, so the
+        # flux-density drop can outweigh the downstream 4.5/4.0 area ratio.
+        # Algebra: m_i=J_i*A_i*M*dt; hence m_down/m_up=(J_down/J_up)*(4.5/4.0),
+        # below one when J_down/J_up < 4.0/4.5. Units: J is mol/(m2 s),
+        # A is m2, M is kg/mol, and dt is s, yielding kg and a dimensionless
+        # ratio. Limit: this relation follows the installed free-molecular
+        # profile and configured sequential sinks.
         throat_m2 = session.simulator.overhead_model.initial_throat_area_m2
         assert segment_area_by_account[
             "process.wall_deposit_segment_stage_0_to_stage_1"

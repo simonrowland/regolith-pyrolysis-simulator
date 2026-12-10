@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from engines.builtin._common import (
     build_atom_balance_proof,
     diagnostic_control_audit,
+    origin_credit_sources_for_identity_transfer,
     reject_wrong_intent,
     unpack_controls,
 )
@@ -411,6 +412,37 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
                 },
             )
         debits = {PROCESS_OVERHEAD_GAS_ACCOUNT: debited_mol}
+        # Every credited non-O2 species is the same molecule removed from
+        # overhead. O2 is split into origin-resolved destinations: external
+        # vent receives the reagent-origin inlet share, while stored/vented
+        # melt O2 receives the feedstock-origin evolved share. For 0.05 mol
+        # inlet + 0.20 mol coproduct, this maps 0.10 mol reagent O and 0.40
+        # mol feedstock O to their respective credits. Units are mol-atoms;
+        # limits: inlet-only and coproduct-only map to one origin, and a
+        # zero-O2 credit has no mapping. Other O-bearing species (e.g. SiO)
+        # remain identity transfers and never enter the O2 split.
+        origin_credit_sources = origin_credit_sources_for_identity_transfer(
+            credits,
+            PROCESS_OVERHEAD_GAS_ACCOUNT,
+            registry,
+        )
+        for account, species_moles in credits.items():
+            o2_mol = float(species_moles.get(OXYGEN_SPECIES, 0.0))
+            if o2_mol <= 0.0:
+                continue
+            source_origin = (
+                "reagent"
+                if account == OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT
+                else "feedstock"
+            )
+            origin_credit_sources.setdefault(account, {}).setdefault(
+                OXYGEN_SPECIES, {}
+            )["O"] = [{
+                "account": PROCESS_OVERHEAD_GAS_ACCOUNT,
+                "species": OXYGEN_SPECIES,
+                "mol_atoms": 2.0 * o2_mol,
+                "origin": source_origin,
+            }]
         atom_proof = build_atom_balance_proof(
             debits, credits, registry, resolve_species_formula
         )
@@ -453,6 +485,7 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
                 "external_o2_vented_kg": (
                     external_o2_bled_mol * molar_mass.get(OXYGEN_SPECIES, 0.0)
                 ),
+                "_origin_credit_sources": origin_credit_sources,
                 "p_ref_Pa": controls.get("p_ref_Pa"),
                 **(
                     {

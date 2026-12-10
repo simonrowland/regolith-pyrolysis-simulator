@@ -13,6 +13,7 @@ from simulator.accounting import (
     PoolWithdrawalError,
 )
 from simulator.accounting.formulas import resolve_species_formula
+from simulator.accounting.ledger import _close_enough
 from simulator.accounting.lots import allocate_pool_withdrawal
 from simulator.accounting.yield_disposition import (
     MELT_RETAINED_SUBDISPOSITIONS,
@@ -1196,6 +1197,21 @@ def test_pool_allocator_over_withdrawal_raises_typed() -> None:
         allocate_pool_withdrawal({"feedstock": 1.0}, 1.1)
 
 
+def test_pool_allocator_has_no_absolute_overdraw_floor_for_small_pools() -> None:
+    # Premise: at 1e-12 mol O, the 5e-14 relative gate permits only 5e-26
+    # mol, while the proposed 1e-18 shortfall is 1e-6 of the pool. Units are
+    # mol O-atoms. Limit: no absolute tolerance may mask this small-pool excess.
+    with pytest.raises(PoolWithdrawalError):
+        allocate_pool_withdrawal({"feedstock": 1.0e-12}, 1.000001e-12)
+
+
+def test_ledger_relative_tolerance_has_no_one_mol_scale_floor() -> None:
+    # Premise: the values are 1e-12 and 2e-12 mol, so the residual is 1e-12;
+    # relative tolerance 1e-9 permits only 2e-21 mol and absolute allowance is
+    # zero. Units are mol. Limit: max(|a|,|b|), not max(...,1), sets the scale.
+    assert not _close_enough(1.0e-12, 2.0e-12, 0.0, 1.0e-9)
+
+
 def test_pool_allocator_clip_within_tolerance_emits_dust_note() -> None:
     notes: list = []
     allocation = allocate_pool_withdrawal(
@@ -1219,13 +1235,8 @@ def test_pool_allocator_silent_clip_mutation_proof() -> None:
     assert silent == []
 
 
-def test_origin_withdrawal_within_ledger_atom_tolerance_does_not_invent_unresolved() -> None:
-    """Float dust on full withdrawal must not mint unresolved origin atoms.
-
-    Before R2 the shortfall (amount - available) within withdrawal_tolerance
-    was padded into unresolved. After R2 the pool allocator clips to available
-    and unresolved stays empty; species still move within atom tolerance.
-    """
+def test_origin_withdrawal_uses_relative_provenance_gate_not_atom_tolerance() -> None:
+    """A physical atom tolerance cannot authorize an origin shortfall."""
     atom_tolerance_mol = 1.0e-6
     shortfall_mol_atoms = 0.5 * atom_tolerance_mol
     ledger = AtomLedger(
@@ -1244,30 +1255,28 @@ def test_origin_withdrawal_within_ledger_atom_tolerance_does_not_invent_unresolv
         material_origin="feedstock",
     )
     before_kg = sum(ledger.total_kg_by_account().values())
-
-    ledger.move(
-        "within_origin_tolerance",
-        "reservoir.fo2_buffer",
-        "terminal.offgas",
-        {
-            "O2": (
-                0.5
-                + shortfall_mol_atoms / 2.0
-            )
-            * resolve_species_formula("O2", {}).molar_mass_kg_per_mol()
-        },
+    before_origins = ledger.origin_atom_moles_by_account()
+    # Premise: the old physical allowance is 1e-6 mol O, but the provenance
+    # gate is 5e-14 * 1.0 = 5e-14 mol O. The requested 5e-7 mol O shortfall
+    # is 1e7 times that bound, so it must refuse. Units are mol O-atoms;
+    # physical mass remains unchanged because projection fails before commit.
+    with pytest.raises(OverdraftError):
+        ledger.move(
+            "origin_shortfall_beyond_relative_gate",
+            "reservoir.fo2_buffer",
+            "terminal.offgas",
+            {
+                "O2": (
+                    0.5 + shortfall_mol_atoms / 2.0
+                ) * resolve_species_formula(
+                    "O2", {}
+                ).molar_mass_kg_per_mol()
+            },
+        )
+    assert sum(ledger.total_kg_by_account().values()) == pytest.approx(
+        before_kg, rel=0.0, abs=0.0
     )
-
-    destination_origins = ledger.origin_atom_moles_by_account()["terminal.offgas"][
-        "O"
-    ]
-    destination_unattributed = ledger.unresolved_origin_atom_moles_by_account().get(
-        "terminal.offgas", {}
-    ).get("O", 0.0)
-    after_kg = sum(ledger.total_kg_by_account().values())
-    assert destination_origins["feedstock"] == pytest.approx(1.0)
-    assert destination_unattributed == pytest.approx(0.0, abs=1e-18)
-    assert after_kg == pytest.approx(before_kg, abs=1e-15)
+    assert ledger.origin_atom_moles_by_account() == before_origins
 
 
 def test_origin_shortfall_invent_mutation_proof() -> None:

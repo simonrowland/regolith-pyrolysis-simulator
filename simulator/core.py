@@ -2997,6 +2997,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         take oxygen provenance from SiO or another gas.
         """
         kernel = self._require_chem_kernel()
+        transition_meta = dict(transition_meta or {})
+        origin_credit_sources = (
+            diagnostic.get("_origin_credit_sources")
+            if isinstance(diagnostic, Mapping)
+            else None
+        )
+        if origin_credit_sources is not None:
+            transition_meta["origin_credit_sources"] = origin_credit_sources
         balances_before = self.atom_ledger.kg_by_account()
         transition = kernel.commit_batch(
             intent,
@@ -3812,58 +3820,28 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         transition: LedgerTransition,
         balances_before: Mapping[str, Mapping[str, float]],
     ) -> None:
-        external_o2_mol = self._o2_bubbler_external_o2_overhead_mol()
-        o2_molar_mass = OXYGEN_MOLAR_MASS_KG_PER_MOL
-        overhead_before_kg = float(
-            (balances_before.get('process.overhead_gas', {}) or {}).get(
-                OXYGEN_SPECIES,
-                0.0,
-            )
-            or 0.0
+        del intent, transition, balances_before
+        # The O2 species pool is molecule-specific in the ledger. Its reagent
+        # oxygen therefore is the external O2 inventory directly; dividing
+        # mol O-atoms by 2 returns mol O2. This also carries inlet origin
+        # through reservoir.fo2_buffer and back, because OXYGEN_RESERVOIR_EXCHANGE
+        # credits inherit the debited O2 source mapping.
+        reagent_o_atoms = float(
+            getattr(self.atom_ledger, "_overhead_species_o_origin_moles", {})
+            .get(OXYGEN_SPECIES, {})
+            .get("reagent", 0.0)
         )
-        overhead_before_mol = (
-            max(0.0, overhead_before_kg / o2_molar_mass)
-            if o2_molar_mass > 0.0
-            else 0.0
-        )
-        overhead_debit_mol = self._transition_species_mol(
-            transition,
-            side='debits',
-            account='process.overhead_gas',
-            species=OXYGEN_SPECIES,
-        )
-        if overhead_debit_mol > OXYGEN_RESERVOIR_NOOP_MOL:
-            external_before_mol = min(external_o2_mol, overhead_before_mol)
-            if (
-                external_before_mol > OXYGEN_RESERVOIR_NOOP_MOL
-                and overhead_before_mol > OXYGEN_RESERVOIR_NOOP_MOL
-            ):
-                consumed_external_mol = min(
-                    external_before_mol,
-                    overhead_debit_mol * external_before_mol / overhead_before_mol,
-                )
-                external_o2_mol = max(0.0, external_o2_mol - consumed_external_mol)
-
-        if intent == ChemistryIntent.OXYGEN_BUBBLER:
-            external_o2_mol += self._transition_species_mol(
-                transition,
-                side='credits',
-                account='process.overhead_gas',
-                species=OXYGEN_SPECIES,
-            )
-
         live_overhead_o2_mol = max(
             0.0,
             float(
-                self.atom_ledger.physical_mol_by_account('process.overhead_gas').get(
-                    OXYGEN_SPECIES,
-                    0.0,
-                )
+                self.atom_ledger.physical_mol_by_account(
+                    "process.overhead_gas"
+                ).get(OXYGEN_SPECIES, 0.0)
                 or 0.0
             ),
         )
         self._o2_bubbler_external_o2_in_overhead_mol = min(
-            max(0.0, external_o2_mol),
+            max(0.0, reagent_o_atoms / 2.0),
             live_overhead_o2_mol,
         )
 

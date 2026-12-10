@@ -1585,11 +1585,16 @@ class EvaporationMixin:
             if float(rate or 0.0) > 0.0
         ))
         if not species_ids:
+            from simulator.overhead import read_hour_wall_oxygen_partial_Pa
+
             self._surface_backpressure_partials_Pa = dict(cover)
             diagnostic = {
                 'partial_pressures_Pa': dict(cover),
                 'committed_flux_balance': True,
                 'balance_flux_kg_hr': {},
+                'duct_wall_pO2_Pa': read_hour_wall_oxygen_partial_Pa(
+                    self.melt
+                ),
                 'residual_Pa': 0.0,
                 'tolerance_Pa': 0.0,
                 'iterations': 0,

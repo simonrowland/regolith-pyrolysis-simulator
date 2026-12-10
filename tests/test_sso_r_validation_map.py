@@ -642,11 +642,13 @@ def test_native_fe0_vapor_adds_no_oxygen_when_other_sources_are_off(smoke_payloa
         fixed_vapour_flow_mol_s={"Fe": native_fe_mol_hr / 3600.0},
         fixed_o2_flow_mol_s=native_o2_mol_hr / 3600.0,
     )
-    # With SiO, alkali, and oxide vapours omitted, yO2 is nO2,in divided by
-    # sweep + inlet O2 + native Fe0. All flows are mol/s; the ratio is
-    # dimensionless and multiplies the fixed cover pressure.
+    # Premise: cover maps species names to their partial pressures in Pa;
+    # only its values sum to P_total. With SiO, alkali, and oxide vapours
+    # omitted, yO2=nO2,in/(n_sweep+nO2,in+n_Fe0). Units are mol/s in the
+    # dimensionless ratio, then Pa after multiplying P_total. Limit: native
+    # Fe0 is denominator flow only; Fe(l)->Fe(g) releases no O2.
     expected_o2_Pa = (
-        sum(float(value) for value in cover)
+        sum(float(value) for value in cover.values())
         * inlet_o2_mol_s
         / (
             carrier_flow_mol_s

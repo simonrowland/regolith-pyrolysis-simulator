@@ -366,6 +366,87 @@ def test_stage3_alkali_oxide_commit_uses_headspace_oxygen_only(
     assert result.diagnostic['stage3_reactive_alkali']['silica_partner'].startswith('structural')
 
 
+def test_stage3_alkali_credit_keeps_alkali_and_well_mixed_o2_origins(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data
+    )
+    # The vapor cation is feedstock-origin. Headspace O2 is a 25/75 reagent /
+    # feedstock mixture, and stage-3 consumes 0.5 of its 1.0 mol inventory.
+    # Since O2 molecules are well mixed, the 1.0 mol O entering Na2O carries
+    # 0.25 mol reagent O + 0.75 mol feedstock O; the 2 mol Na stays feedstock.
+    # Units are mol O2 and mol-atoms. Limits: stage-3 O2 is mapped pro-rata
+    # within O2 only; no SiO or other O-bearing species is in that denominator.
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas",
+        {"Na": 2.0},
+        source="stage3 alkali feedstock",
+        material_origin="feedstock",
+    )
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas",
+        {"O2": 0.25},
+        source="stage3 inlet oxygen",
+        material_origin="reagent",
+    )
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas",
+        {"O2": 0.75},
+        source="stage3 evolved oxygen",
+        material_origin="feedstock",
+    )
+    sodium_molar_mass = resolve_species_formula(
+        "Na", sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    route = _route_validation_request(
+        sim,
+        species="Na",
+        controls={
+            "condensed_kg": 2.0 * sodium_molar_mass,
+            "stage3_reactive_alkali": {
+                "uptake_mol": 2.0,
+                "oxide_species": "Na2O",
+                "oxide_product_mol": 1.0,
+                "oxygen_debit_mol": 0.5,
+            },
+        },
+    )
+    result = sim._dispatch_only(
+        ChemistryIntent.CONDENSATION_ROUTE,
+        control_inputs=route.control_inputs,
+    )
+    assert result.transition is not None
+    committed = sim._commit_proposal(
+        ChemistryIntent.CONDENSATION_ROUTE,
+        result.transition,
+        diagnostic=result.diagnostic,
+    )
+    na2o = next(
+        lot
+        for lot in committed.credits
+        if lot.account == "process.condensation_train" and "Na2O" in lot.species_kg
+    )
+    assert na2o.origin_atom_moles["feedstock"]["Na"] == pytest.approx(
+        2.0, rel=0.0, abs=1.0e-14
+    )
+    assert na2o.origin_atom_moles["reagent"]["O"] == pytest.approx(
+        0.25, rel=0.0, abs=1.0e-14
+    )
+    assert na2o.origin_atom_moles["feedstock"]["O"] == pytest.approx(
+        0.75, rel=0.0, abs=1.0e-14
+    )
+    remaining_o2_origins = sim.atom_ledger._overhead_species_o_origin_moles[
+        "O2"
+    ]
+    assert remaining_o2_origins["reagent"] == pytest.approx(
+        0.25, rel=0.0, abs=1.0e-14
+    )
+    assert remaining_o2_origins["feedstock"] == pytest.approx(
+        0.75, rel=0.0, abs=1.0e-14
+    )
+
+
 @pytest.mark.parametrize('total_mol,reactive_mol,noop', [(1.0, 4e-14, False), (1e-10, 9e-11, True)])
 def test_subfloor_reactive_oxidant_preserves_ordinary_condensation(
     total_mol, reactive_mol, noop, vapor_pressure_data, feedstocks_data, setpoints_data,
