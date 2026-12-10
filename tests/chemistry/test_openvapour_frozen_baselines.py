@@ -292,7 +292,17 @@ def test_allowed_non_ok_empty_result_retains_sentinel_source_and_warning(
 
     assert equilibrium.vapor_pressures_Pa == {"SiO": 12.5}
     assert equilibrium.vapor_pressures_source == {"SiO": "backend:sentinel"}
-    assert any("falling back to backend vapor pressures" in warning for warning in equilibrium.warnings)
+    kernel_warnings = sim._last_vapor_pressure_diagnostic[
+        "kernel_vapor_pressure_warnings"
+    ]
+    assert any(
+        "falling back to backend vapor pressures" in warning
+        for warning in kernel_warnings
+    )
+    assert not any(
+        "falling back to backend vapor pressures" in warning
+        for warning in equilibrium.warnings
+    )
 
 
 def test_provider_dispatch_freezes_fe_branch_when_intrinsic_oxygen_is_omitted(
