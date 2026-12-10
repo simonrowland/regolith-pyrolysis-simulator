@@ -4358,11 +4358,11 @@ def test_empty_measurement_removes_foreign_disclosure(publisher: str) -> None:
 
 
 def test_public_notice_copy_pickles_nested_mapping_proxy() -> None:
-    """A frozen notice is plain data in the primary and plural fields.
+    """A singleton is plain data; a plural field appears when notices stack.
 
     The gate pickled a MappingProxyType inside certified_band and inside
-    comparators. Extrapolation keeps the primary notice dict and all notices
-    in a list. The legacy digest shape is ``notice_attribute``.
+    comparators. A singleton stays under the primary key; a plural list is
+    published only after a distinct sibling arrives.
     """
 
     import copy
@@ -4390,19 +4390,17 @@ def test_public_notice_copy_pickles_nested_mapping_proxy() -> None:
     target: dict = {}
     merge_public_notice(target, "extrapolation_notice", notice)
     body = target["extrapolation_notice"]
-    published = target["extrapolation_notices"]
     assert isinstance(body, dict)
-    assert isinstance(published, list)
-    assert len(published) == 1
+    assert "extrapolation_notices" not in target
     assert body["certified_band"]["pO2_bar"] == (1e-12, 100.0)
     assert isinstance(body["certified_band"]["pO2_bar"], tuple)
     assert isinstance(body["comparators"], dict)
     assert not isinstance(body["comparators"], MappingProxyType)
-    copy.deepcopy(published)
-    pickle.dumps(published)
+    copy.deepcopy(body)
+    pickle.dumps(body)
     merge_public_notice(target, "extrapolation_notice", dict(body))
     assert isinstance(target["extrapolation_notice"], dict)
-    assert len(target["extrapolation_notices"]) == 1
+    assert "extrapolation_notices" not in target
     merge_public_notice(
         target,
         "extrapolation_notice",
@@ -4411,6 +4409,8 @@ def test_public_notice_copy_pickles_nested_mapping_proxy() -> None:
     assert isinstance(target["extrapolation_notice"], dict)
     assert target["extrapolation_notice"] == body
     assert len(target["extrapolation_notices"]) == 2
+    copy.deepcopy(target["extrapolation_notices"])
+    pickle.dumps(target["extrapolation_notices"])
     legacy = notice_attribute(target["extrapolation_notices"][:1])
     assert isinstance(legacy, dict)
     assert legacy["reason"] == "pO2_outside_evaluator_band"
@@ -4425,10 +4425,10 @@ def test_public_notice_copy_pickles_nested_mapping_proxy() -> None:
 
 
 @pytest.mark.parametrize("count", [1, 2])
-def test_extrapolation_publication_keeps_primary_and_plural_shape(
+def test_extrapolation_publication_uses_surface_plural_contracts(
     count: int,
 ) -> None:
-    """Every public surface keeps the primary notice and distinct list."""
+    """Vapour surfaces pluralize stacks; coating keeps its green shape."""
 
     from types import SimpleNamespace
 
@@ -4447,16 +4447,23 @@ def test_extrapolation_publication_keeps_primary_and_plural_shape(
     for notice in notices:
         merge_public_notice(published, key, notice)
     assert isinstance(published[key], dict)
-    assert isinstance(published["extrapolation_notices"], list)
-    assert len(published["extrapolation_notices"]) == count
+    if count == 1:
+        assert "extrapolation_notices" not in published
+    else:
+        assert isinstance(published["extrapolation_notices"], list)
+        assert len(published["extrapolation_notices"]) == count
 
     carrier = SimpleNamespace(**{key: notices[0]})
     request_extra: dict = {}
     apply_public_carrier_notices(request_extra, carrier)
     for notice in notices[1:]:
         merge_public_notice(request_extra, key, notice)
-    request_items = request_extra["extrapolation_notices"]
     assert isinstance(request_extra[key], dict)
+    if count == 1:
+        assert "extrapolation_notices" not in request_extra
+        request_items = [request_extra[key]]
+    else:
+        request_items = request_extra["extrapolation_notices"]
     assert [item["reason"] for item in request_items] == [
         item["reason"] for item in notices
     ]

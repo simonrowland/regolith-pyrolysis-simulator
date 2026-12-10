@@ -607,10 +607,10 @@ def merge_public_notice(
 ) -> None:
     """Append one disclosure onto a typed publication surface.
 
-    Extrapolation keeps its established two-field shape: the first distinct
-    notice is under ``extrapolation_notice`` and all distinct notices are in
-    ``extrapolation_notices``. Other notice keys remain list-valued so a
-    surface can preserve distinct notices from multiple carriers.
+    Extrapolation uses the singular key for one distinct notice and adds the
+    plural key only when multiple distinct notices are stacked. Other notice
+    keys remain list-valued so a surface can preserve distinct notices from
+    multiple carriers.
     """
 
     if not isinstance(notice, Mapping) or not notice:
@@ -624,7 +624,10 @@ def merge_public_notice(
         ]
         merged = _dedupe_notices((*current, notice))
         target[key] = merged[0]
-        target["extrapolation_notices"] = list(merged)
+        if len(merged) > 1:
+            target["extrapolation_notices"] = list(merged)
+        else:
+            target.pop("extrapolation_notices", None)
         return
     existing = target.get(key)
     current = list(_iter_notice_mappings(existing))
@@ -635,9 +638,9 @@ def merge_public_notice(
 def apply_public_carrier_notices(target: dict[str, Any], carrier: Any) -> None:
     """Copy every carrier notice onto ``target``.
 
-    Extrapolation uses the legacy singleton plus its plural list; other
-    notice keys retain every distinct item as a list. Exact duplicates
-    collapse.
+    Extrapolation uses a singular notice, plus a plural list when multiple
+    distinct notices are stacked. Other notice keys retain every distinct
+    item as a list. Exact duplicates collapse.
     """
 
     for key, notices in public_carrier_notices(carrier).items():

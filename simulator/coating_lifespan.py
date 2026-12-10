@@ -304,6 +304,13 @@ def _distinct_public_notices(
         for key, items in public_carrier_notices(carrier).items():
             for item in items:
                 merge_public_notice(collected, key, item)
+    extrapolation_notices = public_carrier_notices(collected).get(
+        "extrapolation_notice", ()
+    )
+    if extrapolation_notices:
+        # Green test_merge_equal_severity_carriers_preserves_source_extrapolation_notices pins singleton plurals.
+        collected.setdefault("extrapolation_notice", extrapolation_notices[0])
+        collected["extrapolation_notices"] = list(extrapolation_notices)
     return _plain_authority_mapping(collected)
 
 
