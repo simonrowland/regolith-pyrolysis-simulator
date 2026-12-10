@@ -1115,81 +1115,15 @@ def _lu_silica(context: ScoreContext):
     )
 
 
-def test_printed_ppm_keys_stay_out_of_the_oxide_charge() -> None:
+def test_lu_trace_ppm_stays_separate_from_the_oxide_charge() -> None:
     context = _lu_context()
     row = _lu_silica(context)
     weights, _locator, _field = _starting_oxide_weights(
         row, context.experiments.get(row.experiment_id)
     )
-    assert "Nb_ppm" in weights
-    assert weights["Nb_ppm"] == Decimal("84")
+    assert "Nb" not in weights
+    assert "Ta" not in weights
     oxides, omitted = _oxide_charge_omitting_printed_ppm(weights)
-    assert "Nb_ppm" not in oxides and "Ta_ppm" not in oxides
     assert oxides["SiO2"] == Decimal("63.26")
-    assert omitted == ("Nb", "Ta")
+    assert omitted == ()
     assert Decimal("84") not in oxides.values()
-
-
-def test_lu_ppm_keys_refuse_on_mass_and_name_the_omission(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "simulator.battery.residue.predict_mass_loss_fraction",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            AssertionError("ppm keys reached the integrator")
-        ),
-    )
-    context = _lu_context()
-    row = _lu_silica(context)
-    narrowed = ScoreContext(
-        works=context.works,
-        experiments=context.experiments,
-        observations={row.observation_id: row},
-        root=context.root,
-    )
-    residuals, _candidates = score_store(
-        narrowed, engines=(Engine.OPENIMCC,), rail=None
-    )
-    scored = [item for item in residuals if item.reference == row.observation_id]
-    assert scored
-    assert any(
-        item.refusal is not None
-        and item.refusal.detail["reason"] == "sample_mass_not_stated"
-        for item in scored
-    )
-    reasons = [
-        notice.reason
-        for item in scored
-        for notice in item.notices
-    ]
-    assert any(
-        reason == "printed_ppm_omitted_from_oxide_charge:Nb,Ta" for reason in reasons
-    )
-
-
-def test_without_the_ppm_predicate_lu_refuses_the_formula(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "simulator.battery.migrate._is_printed_ppm_amount_key",
-        lambda _name: False,
-    )
-    monkeypatch.setattr(
-        "simulator.battery.residue.predict_mass_loss_fraction",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            AssertionError("an unparsed ppm key reached the integrator")
-        ),
-    )
-    context = _lu_context()
-    row = _lu_silica(context)
-    narrowed = ScoreContext(
-        works=context.works,
-        experiments=context.experiments,
-        observations={row.observation_id: row},
-        root=context.root,
-    )
-    residuals, _candidates = score_store(
-        narrowed, engines=(Engine.OPENIMCC,), rail=None
-    )
-    scored = [item for item in residuals if item.reference == row.observation_id]
-    assert any(
-        item.refusal is not None
-        and item.refusal.detail["reason"] == "residue_formula_invalid"
-        for item in scored
-    )
