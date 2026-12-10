@@ -14,6 +14,8 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
+import simulator.battery.migrate as migrate_module
+import simulator.battery.score as score_module
 from simulator.battery.enums import AmountBasis, Engine, Quantity, ValueKind
 from simulator.battery.identity import Exposure
 from simulator.battery.migrate import (
@@ -940,6 +942,50 @@ def test_sample_id_with_a_space_becomes_the_residue_row_token(tmp_path: Path) ->
     assert tokens.count("HCHPM 1-1") == 1
     assert tokens.count("SC12") == 1
     assert tokens.count(None) == 1
+
+
+def test_score_sample_tokens_use_the_migration_owner(monkeypatch) -> None:
+    calls: list[object] = []
+
+    def owner(value: object) -> str:
+        calls.append(value)
+        return "owner-token"
+
+    monkeypatch.setattr(migrate_module, "_sample_start_token", owner)
+    observation = SimpleNamespace(
+        locator=Locator(page=1, note="row=HCHPM 1-1")
+    )
+    assert score_module._residue_sample_token(observation) == "owner-token"
+
+    document = {
+        "species": {
+            "SiO2": {
+                "context": [
+                    {
+                        "values": {
+                            "rows": [
+                                {
+                                    "sample": "HCHPM−1−1",
+                                    "starting_weight_g_as_printed": "5",
+                                    "locator": {"page": 1, "table": "1"},
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        }
+    }
+    monkeypatch.setattr(
+        score_module, "_literature_extract", lambda _source_id: document
+    )
+    score_module._printed_run_inputs.cache_clear()
+    try:
+        inputs = score_module._printed_run_inputs("sample-token-owner-probe")
+    finally:
+        score_module._printed_run_inputs.cache_clear()
+    assert inputs[0][0] == "owner-token"
+    assert calls == ["HCHPM 1-1", "HCHPM−1−1"]
 
 
 def test_without_the_sample_row_stamp_the_spaced_run_has_no_token(
