@@ -69,9 +69,8 @@ def test_florin_2025_isotope_series_and_isolated_migration() -> None:
     assert all("composition_wt_pct" not in pin["path"] for pin in payload["fidelity_samples"])
     for index, row in enumerate(elemental):
         expected = cu_start if index < 25 else cus_start
-        source_composition = row["composition_wt_pct"]
-        assert source_composition["amount_basis"] == "mass_percent"
-        assert source_composition["components"] == expected
+        source_composition = row["point_conditions"]["starting_composition"]
+        assert source_composition["state"]["value"] == expected
         assert "derived-unit-conversion" in source_composition["locator"]["note"]
         assert source_composition["locator"]["source_sha256"] == (
             "c994322a991551d8b3f7c452dcee592d89232f05fc034b55afdedf5116627a4e"
