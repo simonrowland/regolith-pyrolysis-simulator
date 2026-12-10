@@ -74,6 +74,7 @@ from typing import (
 
 import yaml
 
+from simulator.physical_constants import _SECONDS_PER_MINUTE
 from simulator.reference_data.hemingway_haas_robinson_1982_usgs_b1544_loader import (
     SOURCE_ID as _B1544_SOURCE_ID,
 )
@@ -5100,7 +5101,7 @@ def _convert_rate_to_kg_per_s(
         # 1 mg = 1e-6 kg and 1 min = 60 s, so 1 mg/min =
         # 1e-6/60 kg/s = 1.6667e-8 kg/s.
         return (
-            amount * Decimal("0.000001") / Decimal("60"),
+            amount * Decimal("0.000001") / Decimal(_SECONDS_PER_MINUTE),
             "mg_per_min_to_kg_per_s",
         )
     if "table2doesnotstatetherateunit" in unit:
@@ -5290,7 +5291,12 @@ _CONVERSION_META: dict[str, tuple[Decimal, str, str, str]] = {
         "m3/s",
         "L/s",
     ),
-    "min_to_s": (Decimal("60"), "t_s = t_min × 60", "s", "min"),
+    "min_to_s": (
+        Decimal(_SECONDS_PER_MINUTE),
+        "t_s = t_min × 60",
+        "s",
+        "min",
+    ),
     "h_to_s": (Decimal("3600"), "t_s = t_h × 3600", "s", "h"),
     "ks_to_s": (Decimal("1000"), "t_s = t_ks × 1000", "s", "ks"),
     "thermochemical_calorie_to_J_exact": (
@@ -5336,7 +5342,7 @@ _CONVERSION_META: dict[str, tuple[Decimal, str, str, str]] = {
         "J/mol",
     ),
     "C_per_min_to_K_per_s": (
-        Decimal("60"),
+        Decimal(_SECONDS_PER_MINUTE),
         "rate_K_s = rate_C_per_min / 60",
         "K/s",
         "C/min",
@@ -10996,7 +11002,7 @@ def _convert_printed_amount(amount: Decimal, unit: str) -> tuple[Decimal, str] |
         if normalized == "C":
             return amount + Decimal("273.15"), "celsius_to_kelvin"
         if normalized == "C/min":
-            return amount / Decimal(60), "C_per_min_to_K_per_s"
+            return amount / Decimal(_SECONDS_PER_MINUTE), "C_per_min_to_K_per_s"
         if normalized == "Torr":
             return amount * PA_PER_TORR, "Torr_to_Pa"
         if normalized == "atm":
@@ -11022,7 +11028,7 @@ def _convert_printed_amount(amount: Decimal, unit: str) -> tuple[Decimal, str] |
         if normalized == "s":
             return amount, "identity:s"
         if normalized == "min":
-            return amount * Decimal(60), "min_to_s"
+            return amount * Decimal(_SECONDS_PER_MINUTE), "min_to_s"
         if normalized == "h":
             return amount * Decimal(3600), "h_to_s"
         if normalized == "ks":
@@ -11323,7 +11329,11 @@ def _inference_for_printed_conversion(payload: Mapping[str, Any]) -> Derivation 
     if len(operands) == 3 and [unit for _, unit in operands] == ["h", "min", "s"]:
         if kind != "point":
             return None
-        total = operands[0][0] * 3600 + operands[1][0] * 60 + operands[2][0]
+        total = (
+            operands[0][0] * 3600
+            + operands[1][0] * Decimal(_SECONDS_PER_MINUTE)
+            + operands[2][0]
+        )
         if not _agrees_stored(total, stored[0]):
             return None
         return _clock_derivation(operands, locator)
@@ -33706,7 +33716,7 @@ class Migrator:
                     )
                     duration_min = _as_dec_or_none(raw_item.get("t_min"))
                     duration = (
-                        State.of(duration_min * Decimal("60"))
+                        State.of(duration_min * Decimal(_SECONDS_PER_MINUTE))
                         if duration_min is not None
                         else State.unknown(
                             "source has no located run duration for this point"

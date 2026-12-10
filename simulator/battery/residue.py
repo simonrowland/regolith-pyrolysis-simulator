@@ -39,6 +39,7 @@ from simulator.physical_constants import (
     CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT,
     PA_PER_BAR,
+    _SECONDS_PER_MINUTE,
 )
 from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
 
@@ -1960,7 +1961,7 @@ def _mass_loss_schedule_preset(
     # Algebra: t_total = Σ(15 min per step) = n × 15 min; each interval uses its listed T.
     # Unit check: n × min × 60 s/min leaves seconds.
     # Sanity value: the final VI grid has 11 holds, so t_total = 165 min = 9900 s.
-    step_duration_s = float(step_duration_min) * 60.0
+    step_duration_s = float(step_duration_min) * float(_SECONDS_PER_MINUTE)
     duration_locator_raw = method_context.get("locator", {})
     duration_locator = (
         Locator(**{
@@ -2132,7 +2133,7 @@ def _point_minute_duration(observation: object) -> tuple[float, str] | None:
         number = _printed_finite_number(located)
         if number is None:
             continue
-        return number * 60.0, f"point_conditions.{field}"
+        return number * float(_SECONDS_PER_MINUTE), f"point_conditions.{field}"
     return None
 
 
@@ -2929,7 +2930,7 @@ def _mass_loss_area_inputs(
 def _ramp_segments(start_K: float, end_K: float, rate_K_s: float) -> tuple[tuple[float, float], ...]:
     """Composite midpoint quadrature for a linear heating ramp."""
     duration = (end_K - start_K) / rate_K_s
-    steps = max(1, math.ceil(duration / 60.0))
+    steps = max(1, math.ceil(duration / float(_SECONDS_PER_MINUTE)))
     return tuple(
         (start_K + (end_K - start_K) * (index + 0.5) / steps, duration / steps)
         for index in range(steps)
@@ -3960,7 +3961,9 @@ def _predict_ozawa_forsterite(
     preheat_K = 500.0 + CELSIUS_TO_KELVIN_OFFSET
     segments = (
         (preheat_K, 3 * _SECONDS_PER_HOUR),
-        *_ramp_segments(preheat_K, temperature_K, 25.0 / 60.0),
+        *_ramp_segments(
+            preheat_K, temperature_K, 25.0 / float(_SECONDS_PER_MINUTE)
+        ),
         (temperature_K, duration),
     )
     inventory = initial
@@ -3973,7 +3976,11 @@ def _predict_ozawa_forsterite(
         extrapolated |= outside
         integrated = _hashimoto_integrate_geometry(
             inventory, channels, pressures, temperature_K=at_K,
-            duration_s=seconds, steps=min(_HASHIMOTO_N_CAP, math.ceil(seconds / 60.0)),
+            duration_s=seconds,
+            steps=min(
+                _HASHIMOTO_N_CAP,
+                math.ceil(seconds / float(_SECONDS_PER_MINUTE)),
+            ),
             geometry_policy_id="sphere_shrinking", initial_area_m2=area,
             initial_sample_mass_kg=mass,
         )
@@ -4467,7 +4474,11 @@ def _predict_mass_loss_fraction_after_duration(
         try:
             result = _hashimoto_integrate_geometry(
                 inventory, channels, pressure_model, temperature_K=at_K,
-                duration_s=seconds, steps=min(_HASHIMOTO_N_CAP, max(1, math.ceil(seconds / 60.0))),
+                duration_s=seconds,
+                steps=min(
+                    _HASHIMOTO_N_CAP,
+                    max(1, math.ceil(seconds / float(_SECONDS_PER_MINUTE))),
+                ),
                 geometry_policy_id="sphere_constant" if rectangle else "sphere_shrinking",
                 initial_area_m2=area_m2, initial_sample_mass_kg=sample_mass_kg,
                 background_pressure_Pa=_species_far_field_background_Pa(
@@ -5176,7 +5187,10 @@ def _hashimoto_run_setup(
     if not gas_channels:
         raise ResidueInventoryRefusal("hashimoto_openimcc_channels_missing")
 
-    steps = min(_HASHIMOTO_N_CAP, max(8, math.ceil(duration_s / 60.0)))
+    steps = min(
+        _HASHIMOTO_N_CAP,
+        max(8, math.ceil(duration_s / float(_SECONDS_PER_MINUTE))),
+    )
     geometry_areas = _hashimoto_geometry_areas(
         sample_mass_kg, preform_dimensions_mm
     )
@@ -6480,7 +6494,10 @@ def _predict_sossi_residue_cohort(
         )
 
         areas = _sossi_geometry_areas(sample_mass_kg)
-        steps = min(_HASHIMOTO_N_CAP, max(8, math.ceil(duration_s / 60.0)))
+        steps = min(
+            _HASHIMOTO_N_CAP,
+            max(8, math.ceil(duration_s / float(_SECONDS_PER_MINUTE))),
+        )
         geometry_predictions: dict[str, dict[str, float]] = {}
         geometry_inventory_mol: dict[str, dict[str, float]] = {}
         geometry_evaporated_mol: dict[str, dict[str, float]] = {}
@@ -6488,7 +6505,10 @@ def _predict_sossi_residue_cohort(
         geometry_refinement: dict[str, dict[str, Any]] = {}
         run_refusal: ResidueEngineNonconvergence | None = None
         for geometry in _SOSSI_GEOMETRIES:
-            steps = min(_HASHIMOTO_N_CAP, max(8, math.ceil(duration_s / 60.0)))
+            steps = min(
+                _HASHIMOTO_N_CAP,
+                max(8, math.ceil(duration_s / float(_SECONDS_PER_MINUTE))),
+            )
             previous: dict[str, float] | None = None
             accepted: dict[str, float] = {}
             tried: list[int] = []

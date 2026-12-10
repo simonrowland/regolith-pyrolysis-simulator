@@ -168,6 +168,7 @@ from simulator.physical_constants import (
     ATM_PA_DECIMAL,
     BAR_PA_DECIMAL,
     GAS_CONSTANT,
+    _SECONDS_PER_MINUTE,
     GAS_CONSTANT_DECIMAL,
     PA_PER_BAR,
 )
@@ -20839,7 +20840,6 @@ _PRINTED_DURATION_FIELD_SCALES = (
 )
 # 1 min = 60 s. These stay their own kinds. Indexing them as duration_s
 # would let _scoring_observation stamp the clock under a different name.
-_SECONDS_PER_MINUTE = Decimal(60)
 _PRINTED_MINUTE_DURATION_FIELDS = (
     "duration_min_as_published",
     "time_min",
@@ -27548,7 +27548,7 @@ def _battery_hero_deck_join_key(
     for key, multiplier in (
         ("time_s", Decimal(1)),
         ("duration_s", Decimal(1)),
-        ("time_min", Decimal(60)),
+        ("time_min", Decimal(_SECONDS_PER_MINUTE)),
     ):
         located = point_conditions.get(key)
         if (
