@@ -3172,7 +3172,7 @@ def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) 
     monkeypatch.setattr(
         checker,
         "_load_reality_panel_observation_index",
-        lambda _root: (
+        lambda root, sources=None: (
             {key: {"observation_id": key, "source_id": "janaf"}},
             {key: ("janaf",)},
         ),

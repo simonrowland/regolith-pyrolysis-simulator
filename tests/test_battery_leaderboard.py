@@ -7,11 +7,25 @@ import tarfile
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 import pytest
 
 import simulator.battery.leaderboard as leaderboard_module
 from simulator.battery.enums import MetricOperation, NoticeKind, ResidualStatus
 from simulator.battery.score import _median_rms_from_float64, compute_metric
+
+
+def _empty_config_bundle(
+    data_dir: Path | None = None,
+    *,
+    setpoints_path: Path | None = None,
+    feedstocks_path: Path | None = None,
+    vapor_pressures_path: Path | None = None,
+    foulant_thermo_path: Path | None = None,
+    materials_path: Path | None = None,
+    species_catalog_path: Path | None = None,
+) -> SimpleNamespace:
+    return SimpleNamespace(feedstocks={})
 
 
 def _residual(
@@ -322,9 +336,12 @@ def test_archive_without_comparison_member_ignores_workspace_sidecar(
     monkeypatch.setattr(
         leaderboard_module,
         "load_config_bundle",
-        lambda _root: SimpleNamespace(feedstocks={}),
+        _empty_config_bundle,
     )
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    def empty_aliases(path: Path | None = None) -> dict[str, str]:
+        return {}
+
+    monkeypatch.setattr(migrate, "load_aliases", empty_aliases)
     monkeypatch.setattr(
         reality_panel,
         "load_reality_panel",
@@ -340,10 +357,17 @@ def test_archive_without_comparison_member_ignores_workspace_sidecar(
     monkeypatch.setattr(
         reality_panel, "_independent_identity_registry", lambda *_args: frozenset()
     )
+
+    def observation_index(
+        root: Path,
+        sources: tuple[str, ...] | None = None,
+    ) -> tuple[dict[str, Any], dict[str, tuple[str, ...]]]:
+        return catalog, reality_panel._observation_source_index(catalog)
+
     monkeypatch.setattr(
         reality_panel,
         "_load_reality_panel_observation_index",
-        lambda _root: (catalog, reality_panel._observation_source_index(catalog)),
+        observation_index,
     )
 
     row = _residual(public_id, source=public_source)
@@ -435,7 +459,7 @@ def test_main_keeps_production_store_public_non_panel_row_without_resolver_stub(
     monkeypatch.setattr(
         leaderboard_module,
         "load_config_bundle",
-        lambda _root: SimpleNamespace(feedstocks={}),
+        _empty_config_bundle,
     )
     monkeypatch.setattr(
         reality_panel,
