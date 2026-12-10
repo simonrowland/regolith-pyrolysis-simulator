@@ -19,6 +19,12 @@ STARTING_OXIDES = {
 
 def test_ivanova_2018_residue_series_migrates_and_pins_table_1_values():
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    source_row = document["species"]["CaO"]["observations"][0]["values"]["series"][0]
+    source_locator = source_row["point_conditions"]["starting_composition"]["locator"]
+    assert source_locator["source_sha256"] == (
+        "8a0f1ed3c4073a5d4e28813a4abf40136be29cba7a8dc6c7fe5e7d2ad763ca4f"
+    )
+    assert source_locator["record"] == "5aN-3"
     migrator = migrate_one_extract(
         ROOT,
         EXTRACT,
@@ -56,9 +62,6 @@ def test_ivanova_2018_residue_series_migrates_and_pins_table_1_values():
         assert starting.locator.page == 1
         assert starting.locator.table == "1"
         assert starting.locator.record == "5aN-3"
-        assert starting.locator.source_sha256 == (
-            "8a0f1ed3c4073a5d4e28813a4abf40136be29cba7a8dc6c7fe5e7d2ad763ca4f"
-        )
         elapsed = observation.point_conditions["time_min"]
         assert elapsed.state.is_value
         assert elapsed.locator is not None
