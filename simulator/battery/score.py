@@ -21349,7 +21349,7 @@ def _langmuir_preset_notices(
             body = flag.split(": ", 1)[1]
             # The vacuum preset's 1e-6 bar default is not 1 atm. The ambient
             # owner's 101325 Pa flag already names that default.
-            if "101325" in body or "1 atm" in body:
+            if str(ATM_PA_DECIMAL) in body or "1 atm" in body:
                 reason = body
             else:
                 reason = (

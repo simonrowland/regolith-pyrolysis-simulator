@@ -34,7 +34,12 @@ from simulator.source_ids import (
     SOSSI_SOURCE_ID as _SOSSI_SOURCE_ID,
 )
 from simulator.chemistry.kernel.capabilities import ChemistryIntent
-from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET, GAS_CONSTANT, PA_PER_BAR
+from simulator.physical_constants import (
+    ATM_PA_DECIMAL,
+    CELSIUS_TO_KELVIN_OFFSET,
+    GAS_CONSTANT,
+    PA_PER_BAR,
+)
 from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
 
 
@@ -3269,11 +3274,11 @@ def _mass_loss_method_for_prediction(
     source_pressure = total_pressure_Pa
     pressure_assumption = None
     if source_pressure is None:
-        source_pressure = 101325.0
+        source_pressure = float(ATM_PA_DECIMAL)
         pressure_assumption = (
             "mass_loss_total_pressure_assumption: source total pressure is "
-            "unstated; default=101325 Pa (1 atm); basis=printed purge gas or "
-            "DP-010 ambient-air condition"
+            f"unstated; default={ATM_PA_DECIMAL} Pa (1 atm); basis=printed purge gas "
+            "or DP-010 ambient-air condition"
         )
 
     air_transport = (

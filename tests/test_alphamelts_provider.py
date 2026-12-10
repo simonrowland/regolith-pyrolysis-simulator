@@ -468,6 +468,54 @@ def test_out_of_domain_diagnostics_preserve_finite_composition_maps():
     }
 
 
+def test_out_of_domain_diagnostics_use_backend_composition_mapping(monkeypatch):
+    from simulator.melt_backend.alphamelts import AlphaMELTSBackend
+
+    request = _make_request(
+        ChemistryIntent.SILICATE_LIQUID,
+        composition_mol={'SiO2': 1.0},
+    )
+    composition_mol_by_account = {
+        'process.cleaned_melt': {
+            'SiO2': 1.0,
+            'CaO': 0.0,
+            'FeO': float('nan'),
+        },
+        'other': {'MgO': 0.5, 'FeO': -1.0},
+    }
+    owner_calls = []
+
+    def owner_probe(values, *, field='composition', repair_notices=None):
+        owner_calls.append(field)
+        index = len(owner_calls)
+        return {f'owner_{index}': float(index)}
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            AlphaMELTSBackend,
+            '_finite_positive_mapping',
+            staticmethod(owner_probe),
+        )
+        mutated = provider_module._out_of_domain_diagnostics(
+            request,
+            composition_wt_pct={'SiO2': 50.0},
+            composition_mol_by_account=composition_mol_by_account,
+        )['out_of_domain_crash_point']
+
+    assert owner_calls == [
+        'composition',
+        'composition',
+        'composition_mol_by_account[process.cleaned_melt]',
+        'composition_mol_by_account[other]',
+    ]
+    assert mutated['composition_wt_pct'] == {'owner_1': 1.0}
+    assert mutated['composition_mol'] == {'owner_2': 2.0}
+    assert mutated['composition_mol_by_account'] == {
+        'process.cleaned_melt': {'owner_3': 3.0},
+        'other': {'owner_4': 4.0},
+    }
+
+
 def test_domain_gate_reject_unsupported_accounts_reports_non_cleaned_melt():
     """Account-level filter mirrors AlphaMELTSBackend._unsupported_accounts."""
     reasons = AlphaMELTSDomainGate.reject_unsupported_accounts({
