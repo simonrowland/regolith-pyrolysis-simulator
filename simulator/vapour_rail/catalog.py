@@ -1491,15 +1491,13 @@ class CompiledPressureEvaluator:
         }
         from simulator.vapour_rail.instrumentation import (
             apply_public_carrier_notices,
-            explicit_singular_notice,
-            notice_attribute,
             public_carrier_notices,
         )
 
         # Shadow has no behavior authority and is not a second registration
-        # site. Extrapolation keeps the primary and plural publication fields.
+        # site. Keep green's selected notice and typed list shape.
         receipt_notices = {}
-        source_primary = None
+        receipt_extrapolation_notice = None
         has_oxygen_evaluation = bool(
             self.pO2_exponent and math.isfinite(ln_pressure)
         )
@@ -1511,11 +1509,12 @@ class CompiledPressureEvaluator:
                 if isinstance(receipt, Mapping)
                 else {}
             )
-            source_primary = explicit_singular_notice(
-                receipt,
-                "extrapolation_notice",
+            receipt_extrapolation_notice = (
+                receipt.get("extrapolation_notice")
+                if isinstance(receipt, Mapping)
+                else None
             )
-        primary_notice = source_primary or temperature_notice or None
+        primary_notice = receipt_extrapolation_notice or temperature_notice or None
         if primary_notice is None and has_oxygen_evaluation:
             primary_notice = _pO2_floor_inversion_notice(
                 species_id=self.species_id,
@@ -1525,23 +1524,11 @@ class CompiledPressureEvaluator:
                 was_clamped=False,
             )
         self_notices = public_carrier_notices(self)
-        extrapolation_items = []
-        if primary_notice is not None:
-            extrapolation_items.append(primary_notice)
-        if temperature_notice:
-            extrapolation_items.append(temperature_notice)
-        extrapolation_items.extend(
-            receipt_notices.get("extrapolation_notice") or ()
-        )
-        extrapolation_items.extend(
-            self_notices.get("extrapolation_notice") or ()
-        )
-        distinct = notice_attribute(extrapolation_items)
-        if isinstance(distinct, Mapping):
-            payload["extrapolation_notice"] = [dict(distinct)]
-        elif distinct:
+        if isinstance(primary_notice, Mapping):
+            payload["extrapolation_notice"] = [dict(primary_notice)]
+        elif primary_notice:
             payload["extrapolation_notice"] = [
-                dict(item) for item in distinct
+                dict(item) for item in primary_notice
             ]
 
         for carrier_notices in (receipt_notices, self_notices):

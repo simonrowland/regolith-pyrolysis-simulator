@@ -1519,6 +1519,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._melt_redox_gate_authority_tick_hour: int | None = None
         self._melt_redox_gate_authority_tick_verdict_identity = None
         self._liquid_feo_resolved_curve_replay_key: bytes | None = None
+        self._liquid_feo_resolved_curve_redox_state: RedoxState | None = None
         self._poisoned_hour: PoisonedHourState | None = None
         self._last_overhead_gas_equilibrium: Dict[str, Any] = {}
         self._last_vapor_pressure_diagnostic: Dict[str, Any] = {}
@@ -5555,6 +5556,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
             if authority.get('disposition') != 'replay':
                 self._liquid_feo_resolved_curve_replay_key = None
+                self._liquid_feo_resolved_curve_redox_state = None
             return curve
         return authority
 
@@ -6248,6 +6250,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         replay_key_changed = False
         retained_replay_key = None
         retained_identity = None
+        store = None
         if (
             hour is not None
             and retained_hour == hour
@@ -6274,22 +6277,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if retained_replay_key is not None and domain_identity is not None:
                 store_getter = getattr(self, '_pt0_store', None)
                 store = store_getter() if callable(store_getter) else None
-                key_reader = getattr(store, '_gate_curve_replay_keys', None)
-                if callable(key_reader):
-                    from simulator.reduced_real_determinism import (
-                        canonical_json_bytes,
-                    )
-
+                key_changed = getattr(
+                    store,
+                    '_gate_curve_replay_key_changed',
+                    None,
+                )
+                if callable(key_changed):
                     current_fO2_log = self._freeze_gate_liquidus_fO2_log(
                         float(self._current_melt_redox_fO2_log())
                     )
-                    replay_key_candidates = key_reader(
+                    replay_key_changed = key_changed(
                         self,
                         fO2_log=current_fO2_log,
-                    )
-                    replay_key_changed = not any(
-                        canonical_json_bytes(candidate) == retained_replay_key
-                        for candidate in replay_key_candidates
                     )
                 else:
                     replay_key_changed = True
@@ -6298,7 +6297,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
 
         mismatch_identity = None
-        store = None
         if retained_identity_changed:
             mismatch_identity = domain_identity
             if not isinstance(mismatch_identity, MAGEMinDomainIdentity):
@@ -6453,15 +6451,19 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 '_freeze_gate_current_magemin_domain_identity',
                 None,
             )
-            if (
-                replay_key_changed
-                and getattr(
-                    self,
-                    '_liquid_feo_resolved_curve_replay_key',
-                    None,
-                ) == retained_replay_key
-            ):
-                self._liquid_feo_resolved_curve_replay_key = None
+            if store is None:
+                store_getter = getattr(self, '_pt0_store', None)
+                store = store_getter() if callable(store_getter) else None
+            key_refresher = getattr(
+                store,
+                '_refresh_gate_curve_replay_key',
+                None,
+            )
+            if callable(key_refresher):
+                current_fO2_log = self._freeze_gate_liquidus_fO2_log(
+                    float(self._current_melt_redox_fO2_log())
+                )
+                key_refresher(self, fO2_log=current_fO2_log)
 
         if curve is _LIQUID_FEO_GATE_NOT_ESTABLISHED:
             if mismatch_identity is not None:
@@ -9709,6 +9711,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._liquid_feo_resolved_curve = _LIQUID_FEO_GATE_NOT_ESTABLISHED
         self._liquid_feo_resolved_curve_domain_identity = None
         self._liquid_feo_resolved_curve_replay_key = None
+        self._liquid_feo_resolved_curve_redox_state = None
         self._poisoned_hour = None
         label = str(feedstock.get('label', feedstock_key))
         oxidation_specs, oxidized_offgas_kg = (

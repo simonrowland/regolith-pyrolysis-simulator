@@ -2156,6 +2156,11 @@ class PT0DeterminismStore:
                 None,
             )
             sim._liquid_feo_resolved_curve_domain_identity = domain_identity
+            # Same-hour key checks must preserve a buffer descriptor carried
+            # by the replay key alongside its scalar fO2.
+            sim._liquid_feo_resolved_curve_redox_state = (
+                redox_state if domain_identity is not None else None
+            )
             if domain_identity is not None and self.replay_sequence and isinstance(
                 self.replay_sequence[-1].get("key"), Mapping
             ):
@@ -2165,6 +2170,91 @@ class PT0DeterminismStore:
             else:
                 sim._liquid_feo_resolved_curve_replay_key = None
         return payload
+
+    def _gate_curve_replay_key_changed(
+        self,
+        sim: Any,
+        *,
+        fO2_log: float,
+    ) -> bool:
+        """Compare the retained gate pin with a key rebuilt by its owner."""
+
+        retained_key = getattr(
+            sim,
+            "_liquid_feo_resolved_curve_replay_key",
+            None,
+        )
+        if (
+            retained_key is None
+            or getattr(
+                sim,
+                "_freeze_gate_current_magemin_domain_identity",
+                None,
+            ) is None
+        ):
+            return False
+        candidates = self._gate_curve_replay_key_candidates_for_pin(
+            sim,
+            fO2_log=fO2_log,
+        )
+        return not candidates or not any(
+            canonical_json_bytes(candidate) == retained_key
+            for candidate in candidates
+        )
+
+    def _refresh_gate_curve_replay_key(
+        self,
+        sim: Any,
+        *,
+        fO2_log: float,
+    ) -> None:
+        """Refresh a same-hour gate pin after its replacement is established."""
+
+        if getattr(
+            sim,
+            "_freeze_gate_current_magemin_domain_identity",
+            None,
+        ) is None:
+            sim._liquid_feo_resolved_curve_replay_key = None
+            sim._liquid_feo_resolved_curve_redox_state = None
+            return
+        candidates = self._gate_curve_replay_key_candidates_for_pin(
+            sim,
+            fO2_log=fO2_log,
+        )
+        if not candidates:
+            sim._liquid_feo_resolved_curve_replay_key = None
+            sim._liquid_feo_resolved_curve_redox_state = None
+            return
+
+        sim._liquid_feo_resolved_curve_replay_key = canonical_json_bytes(
+            candidates[0]
+        )
+
+    def _gate_curve_replay_key_candidates_for_pin(
+        self,
+        sim: Any,
+        *,
+        fO2_log: float,
+    ) -> tuple[dict[str, Any], ...]:
+        curve = getattr(sim, "_liquid_feo_resolved_curve", None)
+        role = (
+            _gate_curve_provider_role(curve)
+            if isinstance(curve, Mapping)
+            else None
+        )
+        if role is None:
+            return ()
+        return self._gate_curve_replay_keys(
+            sim,
+            fO2_log=fO2_log,
+            redox_state=getattr(
+                sim,
+                "_liquid_feo_resolved_curve_redox_state",
+                None,
+            ),
+            roles=(role,),
+        )
 
     def _gate_curve_replay_keys(
         self,

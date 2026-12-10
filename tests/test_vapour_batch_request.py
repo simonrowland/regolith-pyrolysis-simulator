@@ -1362,10 +1362,10 @@ def test_typed_shadow_keeps_oxygen_receipt_as_primary_notice(monkeypatch) -> Non
         expected_state_fingerprint="state:test",
     )
 
-    notices = result["extrapolation_notices"]
-    assert result["extrapolation_notice"] == notices[0]
+    notices = result["extrapolation_notice"]
+    assert len(notices) == 1
     assert notices[0]["reason"] == "pO2_outside_evaluator_band"
-    assert notices[1]["marker"] == "temperature-continuation"
+    assert "extrapolation_notices" not in result
 
 
 def test_request_primary_uses_explicit_floor_notice_over_plural_source() -> None:
@@ -1401,6 +1401,8 @@ def test_floor_and_temperature_notice_precedence_matches_each_path(
     import simulator.vapour_rail.catalog as catalog_module
 
     floor_notice = {"reason": "oxygen floor inversion"}
+    source_diagnostic_notice = {"reason": "source diagnostic admission"}
+    evaluator_diagnostic_notice = {"reason": "evaluator diagnostic admission"}
     expected_temperature_notice = {
         "reason": "temperature continuation",
         "temperature_K": 2200.0,
@@ -1486,6 +1488,7 @@ def test_floor_and_temperature_notice_precedence_matches_each_path(
             pressure_pa=10.0,
             out_of_range=True,
             extrapolation_notice=expected_temperature_notice,
+            diagnostic_admission_notice=evaluator_diagnostic_notice,
         )
     )
     request = refusal_closure(
@@ -1495,7 +1498,10 @@ def test_floor_and_temperature_notice_precedence_matches_each_path(
         state=VapourResolveState(
             temperature_K=2200.0,
             source_reaction_activity_provenance={
-                "K": {"floor_inversion_notice": floor_notice},
+                "K": {
+                    "floor_inversion_notice": floor_notice,
+                    "diagnostic_admission_notice": source_diagnostic_notice,
+                },
             },
         ),
         catalog_species=request_species,
@@ -1504,7 +1510,7 @@ def test_floor_and_temperature_notice_precedence_matches_each_path(
 
     observed = (
         ("main evaluator", scalar.extrapolation_notice["reason"]),
-        ("typed shadow", shadow["extrapolation_notice"]["reason"]),
+        ("typed shadow", shadow["extrapolation_notice"][0]["reason"]),
         ("request provenance", request_primary["reason"]),
     )
     expected = (
@@ -1513,6 +1519,15 @@ def test_floor_and_temperature_notice_precedence_matches_each_path(
         ("request provenance", "oxygen floor inversion"),
     )
     assert observed == expected
+    request_extra = request.answers["K"].extra
+    assert request_extra["extrapolation_notices"] == [
+        floor_notice,
+        expected_temperature_notice,
+    ]
+    assert request_extra["diagnostic_admission_notice"] == [
+        source_diagnostic_notice,
+        evaluator_diagnostic_notice,
+    ]
 
 
 def test_out_of_domain_k_at_1650c_is_flux_eligible_but_non_authoritative() -> None:

@@ -1511,12 +1511,14 @@ def refusal_closure(
                 provenance = state.source_reaction_activity_provenance.get(
                     rule.species_id, {}
                 )
-                # Carry every source and evaluator notice, but preserve the
-                # green primary order: an explicit source singular notice,
-                # then the evaluator's primary. Plural-only source notices
-                # remain in the plural collection and cannot displace it.
+                # Carry every source and evaluator notice. The request path
+                # keeps its green primary order: an explicit source notice,
+                # then the evaluator's primary. List-valued source notices
+                # stay plural and cannot displace that primary.
                 from simulator.vapour_rail.instrumentation import (
+                    apply_public_carrier_notices,
                     explicit_singular_notice,
+                    merge_public_notice,
                 )
 
                 source_notice = explicit_singular_notice(
@@ -1530,12 +1532,15 @@ def refusal_closure(
                     evaluation,
                     "extrapolation_notice",
                 )
-                if source_notice is None:
-                    source_notice = evaluation_notice
-                if isinstance(source_notice, Mapping):
-                    evaluation_extra["extrapolation_notice"] = dict(
-                        source_notice
+                primary_notice = source_notice or evaluation_notice
+                if isinstance(primary_notice, Mapping):
+                    merge_public_notice(
+                        evaluation_extra,
+                        "extrapolation_notice",
+                        primary_notice,
                     )
+                apply_public_carrier_notices(evaluation_extra, provenance)
+                apply_public_carrier_notices(evaluation_extra, evaluation)
                 if _unit_activity_note is not None:
                     from simulator.silent_zero import merge_notes_into_mapping
 

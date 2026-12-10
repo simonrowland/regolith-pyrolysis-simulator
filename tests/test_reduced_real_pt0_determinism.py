@@ -4512,6 +4512,14 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
     assert replay_sim._liquid_feo_resolved_curve_hour == int(
         replay_sim.melt.hour
     )
+    refreshed_fO2_log = replay_sim._freeze_gate_liquidus_fO2_log(
+        float(replay_sim._current_melt_redox_fO2_log())
+    )
+    assert replay_sim._liquid_feo_resolved_curve_replay_key is not None
+    assert not replay._gate_curve_replay_key_changed(
+        replay_sim,
+        fO2_log=refreshed_fO2_log,
+    )
     provider_calls.clear()
 
     # Keep the original cold live-fill check separately: remove every local
