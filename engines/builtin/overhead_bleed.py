@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from engines.builtin._common import (
     build_atom_balance_proof,
     diagnostic_control_audit,
-    origin_credit_sources_for_identity_transfer,
     reject_wrong_intent,
     unpack_controls,
 )
@@ -421,11 +420,12 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
         # limits: inlet-only and coproduct-only map to one origin, and a
         # zero-O2 credit has no mapping. Other O-bearing species (e.g. SiO)
         # remain identity transfers and never enter the O2 split.
-        origin_credit_sources = origin_credit_sources_for_identity_transfer(
-            credits,
-            PROCESS_OVERHEAD_GAS_ACCOUNT,
-            registry,
-        )
+        # The explicit O2 rows below are the only origin split in this move;
+        # unchanged non-O2 species retain their molecule origin through the
+        # ledger's exact same-species source mapping.
+        origin_credit_sources: dict[
+            str, dict[str, dict[str, list[dict[str, object]]]]
+        ] = {}
         for account, species_moles in credits.items():
             o2_mol = float(species_moles.get(OXYGEN_SPECIES, 0.0))
             if o2_mol <= 0.0:

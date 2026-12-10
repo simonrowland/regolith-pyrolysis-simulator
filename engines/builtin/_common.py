@@ -92,42 +92,6 @@ def control_float(
     return float(value)
 
 
-def origin_credit_sources_for_identity_transfer(
-    credits_mol: Mapping[str, Mapping[str, float]],
-    source_account: str,
-    registry: Mapping[str, Any],
-) -> dict[str, dict[str, dict[str, list[dict[str, Any]]]]]:
-    """Map unchanged credited species to the same debited species.
-
-    Premise: these transitions move molecules without changing their formula.
-    Algebra: n_species [mol] * nu_element [atoms/molecule] gives the exact
-    mol-atoms credited from that source species. Limits: callers must use this
-    only for identity transfers; chemical products need reaction stoichiometry.
-    """
-    from simulator.accounting.formulas import resolve_species_formula
-
-    result: dict[str, dict[str, dict[str, list[dict[str, Any]]]]] = {}
-    for target_account, species_moles in credits_mol.items():
-        account_map: dict[str, dict[str, list[dict[str, Any]]]] = {}
-        for species, raw_moles in species_moles.items():
-            amount = float(raw_moles)
-            formula = resolve_species_formula(str(species), registry)
-            element_map: dict[str, list[dict[str, Any]]] = {}
-            for element, atoms_per_molecule in formula.elements.items():
-                atom_moles = amount * float(atoms_per_molecule)
-                if atom_moles > 0.0:
-                    element_map[str(element)] = [{
-                        "account": str(source_account),
-                        "species": str(species),
-                        "mol_atoms": atom_moles,
-                    }]
-            if element_map:
-                account_map[str(species)] = element_map
-        if account_map:
-            result[str(target_account)] = account_map
-    return result
-
-
 def composition_wt_pct_from_account_view(
     view: ProviderAccountView,
     account: str,

@@ -3,7 +3,10 @@ from types import SimpleNamespace
 import pytest
 
 from simulator.accounting import AccountingQueries, AtomLedger
-from simulator.accounting.queries import FROZEN_SIO_SOURCE_VAPOR_CEILING_MOL
+from simulator.accounting.queries import (
+    FROZEN_SIO_SOURCE_VAPOR_CEILING_MOL,
+)
+from simulator.account_ids import OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT
 from simulator.diagnostics import (
     pressure_coating_pareto_diagnostic,
     wall_deposit_remobilization_by_segment_species,
@@ -122,6 +125,34 @@ def test_lab_oxygen_atom_partition_closes_with_explicit_residual():
     assert partition["closure"]["error_pct"] <= OXYGEN_CLOSURE_MAX_PCT
     assert partition["residual_unallocated_oxygen_atom_mol"] == pytest.approx(
         20.0
+    )
+
+
+def test_lab_oxygen_partition_classifies_external_vent_as_free_supplied_o2():
+    ledger = AtomLedger()
+    ledger.load_external_mol(
+        OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT,
+        {"O2": 0.25},
+        source="commanded bubbler oxygen vent",
+        material_origin="reagent",
+    )
+
+    partition = AccountingQueries(
+        SimpleNamespace(atom_ledger=ledger)
+    ).lab_oxygen_atom_partition()
+
+    # Premise: vented bubbler molecules remain free O2 and retain their
+    # externally supplied account identity. Algebra: 0.25 mol O2 carries
+    # 0.50 mol O atoms into the free analyzer bucket; units are mol. Limit:
+    # this reports free oxygen, not melt-produced vented oxygen.
+    assert partition["free_analyzer_visible"]["species_mol"]["O2"] == (
+        pytest.approx(0.25, rel=0.0, abs=1.0e-14)
+    )
+    assert partition["free_analyzer_visible"]["oxygen_atom_mol"] == (
+        pytest.approx(0.5, rel=0.0, abs=1.0e-14)
+    )
+    assert partition["residual_unallocated_oxygen_atom_mol"] == (
+        pytest.approx(0.0, rel=0.0, abs=1.0e-14)
     )
 
 

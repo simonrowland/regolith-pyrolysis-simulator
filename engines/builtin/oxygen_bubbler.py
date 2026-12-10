@@ -7,7 +7,6 @@ import math
 from engines.builtin._common import (
     build_atom_balance_proof,
     diagnostic_control_audit,
-    origin_credit_sources_for_identity_transfer,
     reject_wrong_intent,
     unpack_controls,
 )
@@ -105,13 +104,7 @@ class BuiltinOxygenBubblerProvider(ChemistryProvider):
             reason=TRANSITION_NAME,
             atom_balance_proof=atom_proof,
         )
-        origin_credit_sources = origin_credit_sources_for_identity_transfer(
-            credits,
-            RESERVOIR_FO2_BUFFER_ACCOUNT,
-            request.account_view.species_formula_registry,
-        )
         diagnostic["transition"] = TRANSITION_NAME
-        diagnostic["_origin_credit_sources"] = origin_credit_sources
         return IntentResult(
             intent=ChemistryIntent.OXYGEN_BUBBLER,
             status="ok",

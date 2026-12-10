@@ -1098,12 +1098,6 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     # M*3600. Units: K,C are mol/(s Pa), P is Pa, q is mol/s, and M*3600
     # yields kg/hr. Limit: this checks each recorded carrier against the same
     # hour's diagnostic; the aggregate non-P absolute pin remains regen-pending.
-    assert CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN is not None, (
-        "controller regen pending"
-    )
-    assert pins["non_phosphorus_kg_hr"] == pytest.approx(
-        CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN, rel=1e-12, abs=1e-12
-    )
     assert ceiling_flux_species <= set(
         snapshot.evap_flux.alpha_authority_status_by_species
     )
@@ -1126,6 +1120,10 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         "evaporation_series_resistance"
     ]
     partials = surface["partial_pressures_Pa"]
+    records = {
+        str(record["species"]): record
+        for record in sim._surface_equilibrium_species_records
+    }
     for species, term in closed_terms.items():
         conductance = float(term["K_mol_s_Pa"])
         escape = float(term["C_mol_s_Pa"])
@@ -1141,6 +1139,28 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         )
         assert float(series[species]["P_eq_Pa"]) == pytest.approx(
             equilibrium_pa, rel=1.0e-12, abs=1.0e-12
+        )
+        record = records[species]
+        reference_pa = float(record["p_o2_ref_Pa"])
+        exponent = float(record["p_o2_exponent"])
+        assert reference_pa > 0.0 and oxygen_pa > 0.0
+        second_pO2_pa = 2.0 * oxygen_pa
+        # Premise: the catalog mass-action exponent is -1/n for the
+        # pO2-dependent carrier. Algebra gives P_eq(p2)=P_eq(p_ref)*
+        # (p2/p_ref)^(-1/n); asking the same surface provider at 2*pO2
+        # independently exercises the published law. Pressures are Pa and
+        # the ratio is dimensionless. Limit: zero-exponent carriers retain
+        # their reference P_eq, and this check covers only recorded records.
+        second_provider_eq_pa = (
+            sim.overhead_model._surface_equilibrium_pressure_Pa(
+                record, second_pO2_pa
+            )
+        )
+        second_expected_eq_pa = float(record["p_eq_ref_Pa"]) * (
+            second_pO2_pa / reference_pa
+        ) ** exponent
+        assert second_provider_eq_pa == pytest.approx(
+            second_expected_eq_pa, rel=1.0e-12, abs=1.0e-12
         )
         assert conductance > 0.0 and escape > 0.0
         closed_q = (
@@ -1161,6 +1181,16 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         assert snapshot.evap_flux.species_kg_hr.get(species, 0.0) == pytest.approx(
             expected_kg_hr, rel=1.0e-9, abs=1.0e-18
         )
+    # Premise: the receipt pin is intentionally awaiting a Studio regen;
+    # independently executable per-species pressure and flux equations above
+    # still run first. Units are kg/hr. Limit: only the aggregate non-P pin is
+    # gated on the controller-supplied constant.
+    assert CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN is not None, (
+        "controller regen pending"
+    )
+    assert pins["non_phosphorus_kg_hr"] == pytest.approx(
+        CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN, rel=1e-12, abs=1e-12
+    )
     # The split adds collector and trap captures after their evaporations.
     # b1113 also condenses Ca, Cr, and Mn on cold stages. The freeze-out
     # cartridge then swings each trap deposit: solids leave the alkali

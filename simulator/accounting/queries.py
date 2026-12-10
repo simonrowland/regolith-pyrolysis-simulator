@@ -61,6 +61,9 @@ FREE_ANALYZER_OXYGEN_ACCOUNTS = (
     *OXYGEN_STORED_ACCOUNTS,
     *OXYGEN_VENTED_ACCOUNTS,
     *OXYGEN_CAPTURED_ACCOUNTS,
+    # Commanded bubbler O2 is still free gas when it leaves; its account name
+    # preserves that it was externally supplied rather than melt-produced.
+    OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT,
 )
 PLUME_PRODUCT_SIO2_SPECIES = "SiO2"
 PRODUCT_LEDGER_ACCOUNTS = (

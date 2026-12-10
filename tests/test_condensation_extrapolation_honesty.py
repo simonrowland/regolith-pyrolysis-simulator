@@ -351,7 +351,23 @@ def test_lunar_c0_24h_mass_and_oxygen_closure():
     residual = report["element_atom_drift"]["whole_run_boundary_residual_mol_atoms"].get("O", 0.0)
     assert abs(residual) / oxygen_mol * 100.0 <= 5e-12
     partition = AccountingQueries(sim).oxygen_terminal_partition_kg()
-    assert abs(partition["total"] - partition["stored"] - partition["vented"] - partition["captured"]) / max(partition["total"], 1e-300) * 100.0 <= 5e-12
+    # Premise: terminal total includes melt-produced and externally supplied
+    # O2. Algebra closes it as stored + melt-vented + captured + external
+    # vented; the relative residual remains the invariant 5e-12 percent.
+    # Units are kg O2. Limit: external vent is a separate terminal class and
+    # must not be folded into melt vent or product oxygen.
+    accounted_kg = math.fsum((
+        partition["stored"],
+        partition["vented"],
+        partition["captured"],
+        partition["external_bubbler_vented"],
+    ))
+    assert (
+        abs(partition["total"] - accounted_kg)
+        / max(partition["total"], 1.0e-300)
+        * 100.0
+        <= 5.0e-12
+    )
 
 
 def test_predict_flag_wall_certified_value_retains_bits():

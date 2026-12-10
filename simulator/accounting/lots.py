@@ -24,6 +24,68 @@ POOL_WITHDRAWAL_ABSOLUTE_TOLERANCE = 0.0
 POOL_WITHDRAWAL_RELATIVE_TOLERANCE = 5.0e-14
 
 
+def _close_largest_bucket_residue(
+    shares: Mapping[str, float],
+    total: float,
+    *,
+    upper_bounds: Mapping[str, float] | None = None,
+) -> dict[str, float]:
+    """Put only bounded floating-point closure on the largest bucket.
+
+    Premise: arithmetic shares should sum to the requested mol-atom total.
+    Algebra: residue = total - fsum(shares), and the largest bucket absorbs
+    it only when ``abs(residue) <= 5e-14*abs(total)``. Units remain mol-atoms;
+    the relative bound is 5e-12 percent with no absolute floor. Limits: an
+    empty pool, larger residue, or negative result refuses; an optional stock
+    cap clips only within that same bound, so the close cannot mint atoms.
+    """
+    target = _pool_number(total, "bucket total")
+    if target < 0.0:
+        raise PoolWithdrawalError("bucket total must be non-negative")
+    result: dict[str, float] = {}
+    for key, raw_amount in shares.items():
+        amount = _pool_number(raw_amount, f"bucket share {key}")
+        if amount < 0.0:
+            raise PoolWithdrawalError(f"negative bucket share {key}")
+        if amount > 0.0:
+            result[str(key)] = amount
+    try:
+        residue = target - math.fsum(result.values())
+    except OverflowError as exc:
+        raise PoolWithdrawalError("bucket total is non-finite") from exc
+    if not math.isfinite(residue):
+        raise PoolWithdrawalError("bucket residue is non-finite")
+    if residue == 0.0:
+        return result
+    if (
+        not result
+        or abs(residue) > abs(target) * POOL_WITHDRAWAL_RELATIVE_TOLERANCE
+    ):
+        raise PoolWithdrawalError(
+            f"bucket residue {residue:.12g} exceeds relative closure gate"
+        )
+    largest = max(result, key=lambda key: (result[key], key))
+    adjusted = result[largest] + residue
+    if adjusted < 0.0:
+        raise PoolWithdrawalError("bucket residue made the largest share negative")
+    if upper_bounds is not None:
+        cap = _pool_number(
+            upper_bounds.get(largest, 0.0), f"bucket upper bound {largest}"
+        )
+        if cap < 0.0:
+            raise PoolWithdrawalError("bucket upper bound must be non-negative")
+        if adjusted > cap:
+            # A bounded draw at the stock ceiling may leave a sub-gate
+            # unassigned residue; preserve the old no-mint cap in that case.
+            if adjusted - cap > abs(target) * POOL_WITHDRAWAL_RELATIVE_TOLERANCE:
+                raise PoolWithdrawalError(
+                    "bucket residue exceeds the largest source stock"
+                )
+            adjusted = cap
+    result[largest] = adjusted
+    return result
+
+
 def _species_moles_from_kg(
     species: str,
     kg: float,
@@ -110,51 +172,18 @@ def allocate_pool_withdrawal(
         )
     if amount <= 0.0 or available <= 0.0:
         return {}
-    ordered = sorted(available_by_origin)
-    # Premise: well-mixed withdrawal W from origin stocks I_i has shares
-    # W*I_i/sum(I). Algebra assigns every non-largest share directly and puts
-    # W - fsum(other shares) on the largest, capped at its stock. Units are
-    # mol-atoms; the residue is only floating-point closure within the 5e-14
-    # relative gate, with no absolute floor. Limit: clipping cannot mint origin
-    # atoms and an overdraw beyond that relative gate still refuses above.
-    largest = max(
-        ordered,
-        key=lambda origin: (available_by_origin[origin], origin),
-    )
-    result: dict[str, float] = {}
-    for origin in ordered:
-        if origin == largest:
-            continue
-        share = amount * (available_by_origin[origin] / available)
-        if not math.isfinite(share):
-            raise PoolWithdrawalError(
-                f"pool withdrawal share for {origin} is non-finite"
-            )
-        # Cap each pro-rata share to its source stock. The cap can only trim
-        # floating residue; it cannot create origin atoms above a pool member.
-        result[origin] = min(available_by_origin[origin], max(0.0, share))
-    # Pool closure: sum_i(W * I_i / sum(I)) = W. The largest bucket absorbs
-    # only representational residue, capped by its actual available stock.
-    try:
-        allocated = math.fsum(result.values())
-    except OverflowError as exc:
-        raise PoolWithdrawalError("pool allocated total is non-finite") from exc
-    final_share = min(
-        available_by_origin[largest],
-        max(0.0, amount - allocated),
-    )
-    if not math.isfinite(final_share):
-        raise PoolWithdrawalError(
-            f"pool withdrawal share for {largest} is non-finite"
+    shares = {
+        origin: min(
+            available_by_origin[origin],
+            max(0.0, amount * (available_by_origin[origin] / available)),
         )
-    result[largest] = final_share
-    try:
-        allocated_total = math.fsum(result.values())
-    except OverflowError as exc:
-        raise PoolWithdrawalError("pool allocated total is non-finite") from exc
-    if not math.isfinite(allocated_total):
-        raise PoolWithdrawalError("pool allocated total is non-finite")
-    return result
+        for origin in sorted(available_by_origin)
+    }
+    return _close_largest_bucket_residue(
+        shares,
+        amount,
+        upper_bounds=available_by_origin,
+    )
 
 
 def _pool_number(value: Any, label: str) -> float:

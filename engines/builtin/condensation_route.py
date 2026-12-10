@@ -71,7 +71,6 @@ from __future__ import annotations
 
 import math
 import warnings
-from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -575,24 +574,9 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             atom_balance_proof=atom_proof,
         )
         stage3_oxide = str(reaction.get("oxide_species") or "")
-        mapping_credits = credits
-        if reactive_mol > 0.0 and stage3_oxide:
-            # Exclude the reaction product from generic donor inference: this
-            # transition already records its exact alkali and O2 extents.
-            mapping_credits = {
-                account: {
-                    product: amount
-                    for product, amount in species_moles.items()
-                    if not (str(product) == stage3_oxide)
-                }
-                for account, species_moles in credits.items()
-            }
-        origin_credit_sources = self._origin_credit_source_mapping(
-            debits,
-            mapping_credits,
-            registry,
-            vapor_species=species,
-        )
+        origin_credit_sources: dict[
+            str, dict[str, dict[str, list[dict[str, Any]]]]
+        ] = {}
         if reactive_mol > 0.0 and stage3_oxide:
             oxide_formula = resolve_species_formula(stage3_oxide, registry)
             oxide_account = next(
@@ -997,115 +981,6 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             "diagnostics_by_account": diagnostics_by_account,
             "alkali_state_by_account": {},
         }
-
-    @staticmethod
-    def _origin_credit_source_mapping(
-        debits: Mapping[str, Mapping[str, float]],
-        credits: Mapping[str, Mapping[str, float]],
-        registry: Mapping[str, Any],
-        *,
-        vapor_species: str,
-    ) -> dict[str, dict[str, dict[str, list[dict[str, Any]]]]]:
-        """Map condensation credits to the reactant species supplying atoms.
-
-        Premise: ordinary condensate keeps vapor atoms and the transition's
-        debit species identify any unique wall-product donors. Algebra: product
-        mol times formula atoms/molecule gives mol-atoms. Limits: the stage-3
-        alkali reaction supplies its own explicit map at the call site; an
-        ambiguous wall donor stays unmapped and the ledger refuses mixed origin.
-        """
-        from simulator.accounting.formulas import resolve_species_formula
-
-        source_atoms: dict[tuple[str, str], dict[str, float]] = {}
-        for account, species_moles in debits.items():
-            for source_species, mol in species_moles.items():
-                formula = resolve_species_formula(str(source_species), registry)
-                source_atoms[(str(account), str(source_species))] = {
-                    str(element): float(mol) * float(coefficient)
-                    for element, coefficient in formula.elements.items()
-                    if float(mol) * float(coefficient) > 0.0
-                }
-
-        source_used: defaultdict[tuple[str, str, str], float] = defaultdict(float)
-        result: dict[str, dict[str, dict[str, list[dict[str, Any]]]]] = {}
-        def add_source(
-            rows: list[dict[str, Any]],
-            account: str,
-            source_species: str,
-            element: str,
-            amount: float,
-        ) -> bool:
-            key = (account, source_species)
-            available = float(source_atoms.get(key, {}).get(element, 0.0))
-            used_key = (account, source_species, element)
-            remainder = available - float(source_used.get(used_key, 0.0))
-            if amount <= 0.0 or remainder <= 0.0:
-                return False
-            if amount > remainder and not math.isclose(
-                amount, remainder, rel_tol=5.0e-14, abs_tol=0.0
-            ):
-                return False
-            actual = min(amount, remainder)
-            rows.append({
-                "account": account,
-                "species": source_species,
-                "mol_atoms": actual,
-            })
-            source_used[used_key] = float(source_used.get(used_key, 0.0)) + actual
-            return True
-
-        for target_account, product_moles in credits.items():
-            account_mapping: dict[str, dict[str, list[dict[str, Any]]]] = {}
-            for product_species, product_mol in product_moles.items():
-                formula = resolve_species_formula(str(product_species), registry)
-                element_mapping: dict[str, list[dict[str, Any]]] = {}
-                for element, coefficient in formula.elements.items():
-                    element = str(element)
-                    target_atoms = float(product_mol) * float(coefficient)
-                    if target_atoms <= 0.0:
-                        continue
-                    rows: list[dict[str, Any]] = []
-                    remaining = target_atoms
-                    if remaining > 0.0:
-                        preferred = ("process.overhead_gas", vapor_species)
-                        if (
-                            str(target_account) == "process.overhead_gas"
-                            and str(product_species) == "O2"
-                        ):
-                            preferred = ("process.overhead_gas", "O2")
-                        candidates = [
-                            key
-                            for key, atoms in source_atoms.items()
-                            if float(atoms.get(element, 0.0))
-                            - float(source_used.get((*key, element), 0.0))
-                            > 0.0
-                        ]
-                        if preferred in candidates:
-                            selected = [preferred]
-                        elif len(candidates) == 1:
-                            selected = candidates
-                        else:
-                            selected = []
-                        if len(selected) == 1:
-                            add_source(
-                                rows,
-                                selected[0][0],
-                                selected[0][1],
-                                element,
-                                remaining,
-                            )
-                    if rows and math.isclose(
-                        math.fsum(float(row["mol_atoms"]) for row in rows),
-                        target_atoms,
-                        rel_tol=5.0e-14,
-                        abs_tol=0.0,
-                    ):
-                        element_mapping[element] = rows
-                if element_mapping:
-                    account_mapping[str(product_species)] = element_mapping
-            if account_mapping:
-                result[str(target_account)] = account_mapping
-        return result
 
     def _wall_reaction_plan(
         self,

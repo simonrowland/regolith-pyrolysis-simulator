@@ -28,6 +28,7 @@ from simulator.accounting.lots import (
     MaterialLot,
     _species_moles_from_kg,
     allocate_pool_withdrawal,
+    _close_largest_bucket_residue,
 )
 from simulator.account_ids import (
     ALKALI_CARTRIDGE_ACCOUNT,
@@ -1043,7 +1044,7 @@ class AtomLedger:
             # full; both amounts are mol O-atoms and differ by at most the
             # 5e-14 relative gate. Zero demand never enters; partial debits
             # retain the well-mixed ratio below.
-            full_withdrawal = _origin_close_enough(demand, available)
+            full_withdrawal = _is_full_origin_withdrawal(demand, available)
             try:
                 if full_withdrawal:
                     if available <= 0.0 or not _origin_close_enough(
@@ -1155,44 +1156,27 @@ class AtomLedger:
                 for origin in MATERIAL_ORIGINS
             }
             normalized_unresolved = unresolved * scale
-            normalized_total = math.fsum(normalized.values()) + normalized_unresolved
-            residue = physical_o - normalized_total
-            if residue != 0.0:
-                # Premise: only the last floating addition can leave a residue
-                # after proportional scaling. Assign it to the largest source
-                # bucket, where the adjustment is bounded by 5e-14 of the
-                # whole species pool; no origin share can exceed that gate.
-                # Units are mol O atoms. The zero-pool limit is handled above.
-                buckets = [
-                    (amount, origin)
-                    for origin, amount in normalized.items()
-                    if amount > 0.0
-                ]
-                if normalized_unresolved > 0.0:
-                    buckets.append((normalized_unresolved, "unresolved"))
-                if abs(residue) > physical_o * 5.0e-14 or not buckets:
-                    raise OriginUnresolvedError(
-                        "overhead species oxygen reconciliation exceeds "
-                        "relative provenance gate: "
-                        f"species={species}, residue={residue:.12g} mol-atoms"
-                    )
-                _largest_amount, largest_bucket = max(
-                    buckets, key=lambda item: (item[0], item[1])
+            buckets = {
+                origin: amount
+                for origin, amount in normalized.items()
+                if amount > 0.0
+            }
+            if normalized_unresolved > 0.0:
+                buckets["unresolved"] = normalized_unresolved
+            try:
+                closed_buckets = _close_largest_bucket_residue(
+                    buckets, physical_o
                 )
-                if largest_bucket == "unresolved":
-                    normalized_unresolved += residue
-                    if normalized_unresolved < 0.0:
-                        raise OriginUnresolvedError(
-                            "overhead species oxygen reconciliation made "
-                            "unresolved provenance negative"
-                        )
-                else:
-                    normalized[largest_bucket] += residue
-                    if normalized[largest_bucket] < 0.0:
-                        raise OriginUnresolvedError(
-                            "overhead species oxygen reconciliation made "
-                            f"origin {largest_bucket!r} negative"
-                        )
+            except PoolWithdrawalError as exc:
+                raise OriginUnresolvedError(
+                    "overhead species oxygen reconciliation exceeds "
+                    f"relative provenance gate: species={species}"
+                ) from exc
+            normalized = {
+                origin: closed_buckets.get(origin, 0.0)
+                for origin in MATERIAL_ORIGINS
+            }
+            normalized_unresolved = closed_buckets.get("unresolved", 0.0)
 
             kept_origins = {
                 origin: amount
@@ -1431,7 +1415,7 @@ class AtomLedger:
                     if available <= tolerance:
                         unresolved_allocation[element] = amount
                     else:
-                        full_withdrawal = _origin_close_enough(
+                        full_withdrawal = _is_full_origin_withdrawal(
                             amount, available
                         )
                         if live_origins > 1 and not pool_ratio and not full_withdrawal:
@@ -1645,30 +1629,22 @@ class AtomLedger:
                     )
                 source_total = math.fsum(source_species.values())
                 ordered_species = sorted(source_species)
-                largest_species = max(
-                    ordered_species,
-                    key=lambda species: (source_species[species], species),
-                )
-                # Premise: this debit has one pool-level origin amount but
-                # several source species. Algebra allocates each species its
-                # source_atoms/source_total share; the largest species gets
-                # origin_amount - fsum(other shares) to close the same pool.
-                # Units remain mol-atoms. The prior relative origin gate bounds
-                # closure at 5e-14; ambiguous multi-origin donor pools refuse.
+                # Premise: this debit has pool-level origins but multiple
+                # source species. Algebra weights each species by its share of
+                # same-element atoms; the common largest-bucket helper puts
+                # only <=5e-14 relative residue on the largest species. Units
+                # remain mol-atoms; mixed-origin donor pools refuse above.
                 for origin in sorted(live_origins):
                     origin_amount = live_origins[origin]
-                    for species in ordered_species:
-                        if species == largest_species:
-                            continue
-                        # Premise: this non-overhead debit has no per-species
-                        # origin tags. Algebra assigns each origin's atoms in
-                        # proportion to the same-element source moles; the
-                        # ratio is dimensionless and results remain mol-atoms.
-                        # Limits: multiple live origins and multiple source
-                        # species refuse above instead of guessing this split.
-                        share = origin_amount * (
-                            source_species[species] / source_total
-                        )
+                    origin_shares = _close_largest_bucket_residue(
+                        {
+                            species: origin_amount
+                            * (source_species[species] / source_total)
+                            for species in ordered_species
+                        },
+                        origin_amount,
+                    )
+                    for species, share in origin_shares.items():
                         key = (account, species)
                         per_element = debit_species_origin_atoms.setdefault(
                             key, {}
@@ -1676,27 +1652,17 @@ class AtomLedger:
                         per_element[origin] = (
                             float(per_element.get(origin, 0.0)) + share
                         )
-                    final_species = largest_species
-                    final_share = origin_amount - math.fsum(
-                        source_species[species] / source_total * origin_amount
-                        for species in ordered_species
-                        if species != largest_species
-                    )
-                    key = (account, final_species)
-                    per_element = debit_species_origin_atoms.setdefault(
-                        key, {}
-                    ).setdefault(element, {})
-                    per_element[origin] = (
-                        float(per_element.get(origin, 0.0)) + final_share
-                    )
                 unresolved_amount = float(unresolved_allocation.get(element, 0.0))
                 if unresolved_amount > 0.0:
-                    for species in ordered_species:
-                        if species == largest_species:
-                            continue
-                        share = unresolved_amount * (
-                            source_species[species] / source_total
-                        )
+                    unresolved_shares = _close_largest_bucket_residue(
+                        {
+                            species: unresolved_amount
+                            * (source_species[species] / source_total)
+                            for species in ordered_species
+                        },
+                        unresolved_amount,
+                    )
+                    for species, share in unresolved_shares.items():
                         key = (account, species)
                         debit_species_unresolved_atoms.setdefault(key, {})[
                             element
@@ -1706,22 +1672,6 @@ class AtomLedger:
                             )
                             + share
                         )
-                    key = (account, largest_species)
-                    debit_species_unresolved_atoms.setdefault(key, {})[
-                        element
-                    ] = (
-                        debit_species_unresolved_atoms.get(key, {}).get(
-                            element, 0.0
-                        )
-                        + unresolved_amount
-                        - math.fsum(
-                            unresolved_amount
-                            * source_species[species]
-                            / source_total
-                            for species in ordered_species
-                            if species != largest_species
-                        )
-                    )
                 for species, species_amount in source_species.items():
                     key = (account, species)
                     debit_species_physical_atoms.setdefault(key, {})[element] = (
@@ -3357,6 +3307,11 @@ def _origin_close_enough(left: float, right: float) -> bool:
     # exact zero. This enforces 5e-12 percent without a 1-mol scale floor.
     scale = max(abs(float(left)), abs(float(right)))
     return abs(float(left) - float(right)) <= scale * 5.0e-14
+
+
+def _is_full_origin_withdrawal(requested: float, available: float) -> bool:
+    """Use one relative gate for full provenance-pool withdrawals."""
+    return _origin_close_enough(requested, available)
 
 
 def _close_enough(left: float, right: float, absolute: float, relative: float) -> bool:

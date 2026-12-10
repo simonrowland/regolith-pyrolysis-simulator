@@ -2300,8 +2300,8 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
     from simulator.thermal_train import FiniteCapacity
 
     sim = _make_sim()
-    inlet_o2_mol = 0.05
-    coproduct_o2_mol = 0.20
+    inlet_o2_mol = 2.0
+    coproduct_o2_mol = 8.0
     _seed_o2_bubbler_redox_state(sim, fO2_log=-10.0)
     _configure_o2_bubbler(
         sim,
@@ -2324,40 +2324,67 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
         sio_data,
         apply_evaporative_redox_source_terms=False,
     )
+    sim._surface_backpressure_partials_Pa = {}
+    sim._melt_headspace_composition_mbar = {"O2": 10.0}
     cold_train = SimpleNamespace(
         accumulator_enabled=True,
         relief={
             "k_relief_kg_hr_Pa": 1.0e-3,
-            "p_open_Pa": 0.0,
+            "p_open_Pa": 500.0,
             "vessel_rating_Pa": 1.0e15,
         },
     )
     monkeypatch.setattr(
         sim,
         "_cold_train_capacity_policy",
-        lambda: (FiniteCapacity(1.0e-3), cold_train),
+        lambda: (
+            FiniteCapacity(0.1 * OXYGEN_MOLAR_MASS_KG_PER_MOL),
+            cold_train,
+        ),
     )
     monkeypatch.setattr(
         "simulator.thermal_train.thermal_train_parameters_from_mapping",
-        lambda: SimpleNamespace(cavern_capacity_kg=2.0e-3),
+        lambda: SimpleNamespace(
+            cavern_capacity_kg=0.2 * OXYGEN_MOLAR_MASS_KG_PER_MOL
+        ),
     )
 
+    # Premise: a 10 mbar O2 cover must give relief a positive reference
+    # partial. Algebra: 10 mbar * 100 Pa/mbar = 1000 Pa. Units are Pa; the
+    # test exercises finite-pressure relief rather than the vacuum branch.
+    pressure_pa = sim._evaporation_bulk_partial_pressure_pa("O2")
+    assert pressure_pa == pytest.approx(1000.0, rel=0.0, abs=0.0)
     result = sim._dispatch_overhead_bleed(force_drain_all=True)
 
     assert result.transition is not None
-    diag = result.diagnostic
-    admitted = float(diag["o2_admitted_mol"])
-    accumulated = float(diag["o2_accumulated_mol"])
-    relieved = float(diag["o2_relieved_mol"])
-    feedstock_o2_debit = admitted + accumulated + relieved
-    assert admitted > 0.0
-    assert accumulated > 0.0
-    assert relieved > 0.0
-    # Premise: the 0.25 mol O2 pool is well mixed (0.05 reagent, 0.20
-    # feedstock), and train admission/cistern/relief commit only feedstock-side
-    # O2 amounts. Algebra: R_debit = F_debit*(0.05/0.20); total debit is
-    # F_debit + R_debit, and O atoms are twice the O2 molecules. Units are mol.
-    expected_reagent_o2 = feedstock_o2_debit * inlet_o2_mol / coproduct_o2_mol
+    # Premise: the 10 mol well-mixed O2 input is 2 mol reagent and 8 mol
+    # feedstock. Capacity admits 0.1 mol, the 0.2 mol empty cistern fills, and
+    # positive pressure gives relief capacity above the 7.7 mol remainder.
+    # Thus the three feedstock debits sum to 8 mol and their pro-rata reagent
+    # debit is 8*(2/8)=2 mol; O atoms are twice O2 molecules. Units are mol
+    # O2 (then mol O-atoms). Limits: inlet-only is reagent, coproduct-only is
+    # feedstock, and a zero O2 pool takes no branch.
+    expected_admitted = (
+        0.1 * OXYGEN_MOLAR_MASS_KG_PER_MOL
+        / OXYGEN_MOLAR_MASS_KG_PER_MOL
+    )
+    expected_accumulated = (
+        0.2 * OXYGEN_MOLAR_MASS_KG_PER_MOL
+        / OXYGEN_MOLAR_MASS_KG_PER_MOL
+    )
+    expected_relieved = coproduct_o2_mol - expected_admitted - expected_accumulated
+    relief_capacity_mol = (
+        1.0e-3
+        * (pressure_pa - 500.0)
+        / OXYGEN_MOLAR_MASS_KG_PER_MOL
+    )
+    assert relief_capacity_mol > expected_relieved
+    expected_feedstock_o2_debit = (
+        expected_admitted + expected_accumulated + expected_relieved
+    )
+    expected_reagent_o2_debit = (
+        expected_feedstock_o2_debit * inlet_o2_mol / coproduct_o2_mol
+    )
     transition = sim.atom_ledger.transitions[-1]
     debit = _transition_account_species_mol(
         sim,
@@ -2367,17 +2394,33 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
         species="O2",
     )
     assert debit == pytest.approx(
-        feedstock_o2_debit + expected_reagent_o2,
+        expected_feedstock_o2_debit + expected_reagent_o2_debit,
         rel=0.0,
         abs=1.0e-14,
+    )
+    o2_debit_lot = next(
+        lot for lot in transition.debits
+        if lot.account == "process.overhead_gas" and "O2" in lot.species_kg
+    )
+    assert o2_debit_lot.origin_atom_moles["reagent"]["O"] == pytest.approx(
+        2.0 * inlet_o2_mol, rel=0.0, abs=1.0e-14
+    )
+    assert o2_debit_lot.origin_atom_moles["feedstock"]["O"] == pytest.approx(
+        2.0 * coproduct_o2_mol, rel=0.0, abs=1.0e-14
     )
     external = next(
         lot for lot in transition.credits
         if lot.account == OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT
     )
-    assert external.origin_atom_moles["reagent"]["O"] == pytest.approx(
-        2.0 * expected_reagent_o2, rel=0.0, abs=1.0e-14
+    assert external.species_moles_for(sim.species_formula_registry)["O2"] == (
+        pytest.approx(inlet_o2_mol, rel=0.0, abs=1.0e-14)
     )
+    assert external.origin_atom_moles["reagent"]["O"] == pytest.approx(
+        2.0 * inlet_o2_mol, rel=0.0, abs=1.0e-14
+    )
+    assert external.origin_atom_moles.get("feedstock", {}).get(
+        "O", 0.0
+    ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
     melt_accounts = {
         "terminal.oxygen_melt_offgas_stored",
         "reservoir.oxygen_cistern_liquid_inventory",
@@ -2387,15 +2430,17 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
         lot for lot in transition.credits
         if lot.account in melt_accounts and "O2" in lot.species_kg
     ]
-    assert {lot.account for lot in feed_lots} == {
-        account for account, amount in (
-            ("terminal.oxygen_melt_offgas_stored", admitted),
-            ("reservoir.oxygen_cistern_liquid_inventory", accumulated),
-            ("terminal.oxygen_melt_offgas_vented_to_vacuum", relieved),
-        ) if amount > 0.0
+    expected_feedstock_by_account = {
+        "terminal.oxygen_melt_offgas_stored": expected_admitted,
+        "reservoir.oxygen_cistern_liquid_inventory": expected_accumulated,
+        "terminal.oxygen_melt_offgas_vented_to_vacuum": expected_relieved,
     }
+    assert {lot.account for lot in feed_lots} == set(expected_feedstock_by_account)
     for lot in feed_lots:
         o2_mol = lot.species_moles_for(sim.species_formula_registry)["O2"]
+        assert o2_mol == pytest.approx(
+            expected_feedstock_by_account[lot.account], rel=0.0, abs=1.0e-14
+        )
         assert lot.origin_atom_moles["feedstock"]["O"] == pytest.approx(
             2.0 * o2_mol, rel=0.0, abs=1.0e-14
         )
@@ -2408,9 +2453,28 @@ def test_capacity_limited_cold_train_bleed_keeps_mixed_o2_origins(
     )
     sio_mol = sio_offgas.species_moles_for(sim.species_formula_registry)["SiO"]
     assert sio_offgas.origin_atom_moles["feedstock"]["O"] == pytest.approx(
-        sio_mol, rel=0.0, abs=1.0e-14
+        2.0 * coproduct_o2_mol, rel=0.0, abs=1.0e-14
     )
+    assert sio_mol == pytest.approx(
+        2.0 * coproduct_o2_mol, rel=0.0, abs=1.0e-14
+    )
+    assert sio_offgas.origin_atom_moles.get("reagent", {}).get(
+        "O", 0.0
+    ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
     transition.validate_conservation(sim.species_formula_registry)
+    yield_report = build_yield_disposition(sim)
+    oxygen_row = next(
+        row
+        for row in yield_report["fraction_table"]["rows"]
+        if row["element"] == "O"
+    )
+    assert oxygen_row["destination_mol_atoms"]["product_oxygen"] == (
+        pytest.approx(
+            2.0 * (expected_admitted + expected_accumulated),
+            rel=0.0,
+            abs=1.0e-14,
+        )
+    )
 
 
 def test_production_bleed_keeps_mixed_o2_and_sio_credit_origins(

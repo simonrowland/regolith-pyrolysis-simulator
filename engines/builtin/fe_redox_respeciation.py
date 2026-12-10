@@ -398,10 +398,11 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
             # 3 O atoms, partitioned as 2 O to FeO and 1 O to overhead O2.
             # Premise: this reduction reverses the recorded oxidation, and
             # the Fe2O3 lot's O-origin mix records the oxidant provenance.
-            # Algebra: one of each three O atoms in Fe2O3 becomes the O2
-            # credit, so its origin split is the same 1:2-origin ratio carried
-            # by that Fe2O3 source. Units are mol O-atoms; limits: this applies
-            # to this reversible Fe2O3 pool, not unrelated overhead O2.
+            # Algebra: one of three O atoms per Fe2O3 formula enters the O2
+            # credit (the 1:2 split is stoichiometric); the ledger assigns
+            # that O2 the actual origin proportions recorded on the Fe2O3 lot.
+            # Units are mol O-atoms. Limit: this reverse mapping applies to
+            # this Fe2O3 pool, not unrelated overhead O2.
             origin_credit_sources = {
                 CLEANED_MELT_ACCOUNT: {
                     "FeO": {
