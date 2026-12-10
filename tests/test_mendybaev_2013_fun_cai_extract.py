@@ -160,6 +160,7 @@ def test_bounded_identity_conditions_stay_on_mendybaev_points(tmp_path: Path) ->
 
 
 def test_table_1_fun2_residues_migrate_to_the_fun2_experiment() -> None:
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
     migrator = Migrator(root=ROOT, index={}, aliases={})
     migrator._migrate_extract(EXTRACT)
     migrator.finalize()
@@ -171,6 +172,35 @@ def test_table_1_fun2_residues_migrate_to_the_fun2_experiment() -> None:
     assert len(fun2) == 40
     assert all(o.experiment_id.endswith("mendybaev-fun1-vacuum-evaporation") for o in fun1)
     assert all(o.experiment_id.endswith("mendybaev-fun2-vacuum-evaporation") for o in fun2)
+
+    expected_starts = {
+        "FUN1": {
+            "MgO": "53.14",
+            "Al2O3": "2.97",
+            "SiO2": "41.27",
+            "CaO": "2.36",
+        },
+        "FUN2": {
+            "MgO": "33.03",
+            "Al2O3": "15.18",
+            "SiO2": "38.39",
+            "CaO": "13.40",
+        },
+    }
+    for experiment in document["experiments"]:
+        family = "FUN1" if "fun1" in experiment["experiment_id"] else "FUN2"
+        start = experiment["sample"]["printed_composition"]
+        assert start["state"]["value"] == expected_starts[family]
+        assert start["locator"]["table"] == "1"
+        assert start["locator"]["row"] == f"{family} starting"
+    for observation in (*fun1, *fun2):
+        family = "FUN1" if observation.locator.note.startswith("row=FUN1-") else "FUN2"
+        starting = observation.point_conditions["starting_composition"]
+        assert starting.state.is_value
+        assert starting.state.value == expected_starts[family]
+        assert starting.locator.page == 5
+        assert starting.locator.published_page == 372
+        assert starting.locator.table == "1"
     fun2_10_mgo = [
         o for o in fun2
         if o.locator.note == "row=FUN2-10"
