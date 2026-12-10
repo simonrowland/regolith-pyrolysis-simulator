@@ -313,6 +313,9 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         "Y2O3": "0.02",
         "ZrO2": "0.02",
         "HfO2": "0.02",
+        "FeO": "-",
+        "SiO2": "-",
+        "ThO2": "-",
     }
 
     migrator = factories.migrate_one_extract(REPO_ROOT, EXTRACT)
