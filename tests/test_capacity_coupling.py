@@ -825,6 +825,8 @@ def test_catalog_probe_is_activity_corrected_while_flux_source_stays_pre_rg():
         seam_pa = effective_source.pressure_pa(species_id)
         assert seam_pa is not None and seam_pa > 0.0
         assert within_probe_band(species_id, float(seam_pa), probe_pa)
+        activity = answer.source_reaction_activity
+        assert activity is not None
         if species_id == "K":
             # K fit domain ends at 1600 K; this probe is at 1873.15 K → OOR.
             # t-538: OOR value is the physical 1/T-tangent continuation of the
@@ -845,12 +847,17 @@ def test_catalog_probe_is_activity_corrected_while_flux_source_stays_pre_rg():
             # Physical OOR can land near the pre-rg seam; pin the live value
             # so a future regression that re-inflates heating OOR is visible.
             assert catalog_pa == pytest.approx(0.7101916366096568, rel=1.0e-9)
+        elif species_id == "Al":
+            # At 1600 C (1873.15 K), Al's Table 2 support ends at 1773 K.
+            # Printed integer-K resolution expands that edge only to 1773.5 K,
+            # so its pressure remains in the existing probe band below.
+            assert not answer.extra.get("out_of_range", False)
+            assert within_probe_band(species_id, catalog_pa, probe_pa)
+            assert within_probe_band(species_id, catalog_pa, float(seam_pa))
         else:
             assert not answer.extra.get("out_of_range", False)
             assert within_probe_band(species_id, catalog_pa, probe_pa)
             assert within_probe_band(species_id, catalog_pa, float(seam_pa))
-        activity = answer.source_reaction_activity
-        assert activity is not None
         assert activity.provider == "BuiltinVaporPressureProvider"
         if species_id == "K":
             # b-121: OOD table gamma is status-bearing (not POINT) while the
@@ -860,6 +867,19 @@ def test_catalog_probe_is_activity_corrected_while_flux_source_stays_pre_rg():
                 is ActivityVerdictKind.STATUS_BEARING_VALUE
             )
             assert activity.reason == "out_of_gamma_domain"
+            assert answer.is_flux_active
+        elif species_id == "Al":
+            # 1873.15 K exceeds the integer-K resolved Al band
+            # [1572.5, 1773.5] K, so the produced value is status-bearing.
+            assert (
+                activity.verdict
+                is ActivityVerdictKind.STATUS_BEARING_VALUE
+            )
+            assert activity.reason == "out_of_gamma_domain"
+            assert "valid_range_K=[1572.5, 1773.5]" in (activity.detail or "")
+            assert activity.value == pytest.approx(
+                original_activities[species_id], rel=0.0, abs=0.0
+            )
             assert answer.is_flux_active
         else:
             assert activity.verdict is ActivityVerdictKind.POINT

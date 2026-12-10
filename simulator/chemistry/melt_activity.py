@@ -79,6 +79,22 @@ class MeltOxideActivityCoefficient:
     citation: str
     valid_range_K: tuple[float, float] | None = None
     anchor_T_K: float | None = None
+    printed_resolution_K: float = 1.0
+
+    @property
+    def comparison_range_K(self) -> tuple[float, float] | None:
+        """Return the printed support expanded by half its final digit."""
+        if self.valid_range_K is None:
+            return None
+        # Premise: a printed endpoint is rounded to its last displayed digit.
+        # Algebra: each endpoint therefore represents +/- resolution/2, so
+        # [lo, hi] compares as [lo-resolution/2, hi+resolution/2].
+        # Unit check: both the source endpoints and printed resolution are K.
+        # Sanity: 1600 C + 273.15 = 1873.15 K, inside [1872.5, 1873.5] K;
+        # 1874 K remains outside that band.
+        half_resolution = float(self.printed_resolution_K) / 2.0
+        low, high = self.valid_range_K
+        return (float(low) - half_resolution, float(high) + half_resolution)
 
 
 # provenance: gamma_alkali_melt_activity
@@ -105,6 +121,11 @@ class MeltOxideActivityCoefficient:
 # this coefficient type has no composition-band field. Do not combine the
 # separate MnO rows: this runtime value cites the CAS/Ohta & Suito row.
 # Table 2's CaO/MgO basicity limits are strict: 0.55 < Basicity < 0.65.
+# Its temperatures print as integer K, so the last digit gives a 1 K
+# resolution and each endpoint expands by 0.5 K for comparison. Sossi et al.
+# 2019 prints the Na2O point as 1673.15 K, so its resolution is 0.01 K and
+# its comparison band is [1673.145, 1673.155] K. These are resolution bounds,
+# not added experimental support; stored endpoints and resolution remain K.
 MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
     # t-2082 corpus screen: keep the Sossi et al. (2019) point at 1673.15 K
     # (Table 3, reaction NaO0.5(l) = Na(g) + 1/4 O2; Table 4, gamma_NaO0.5
@@ -149,8 +170,9 @@ MELT_OXIDE_ACTIVITY_COEFFICIENTS: dict[str, MeltOxideActivityCoefficient] = {
         "Sossi et al. 2019 Tables 3-4, DOI 10.1016/j.gca.2019.06.021; "
         "basis cross-check Sossi & Fegley 2018 Table 2 pp.409-410, "
         "Eq.25 p.413, DOI 10.2138/rmg.2018.84.11",
-        valid_range_K=(1673.0, 1673.0),
-        anchor_T_K=1673.0,
+        valid_range_K=(1673.15, 1673.15),
+        anchor_T_K=1673.15,
+        printed_resolution_K=0.01,
     ),
     "K2O": MeltOxideActivityCoefficient(
         "K2O",
@@ -567,7 +589,9 @@ def melt_oxide_gamma_domain_authority(
             "temperature_K": temperature,
             "gamma": resolved_gamma,
         }
-    low, high = (float(coeff.valid_range_K[0]), float(coeff.valid_range_K[1]))
+    comparison_range = coeff.comparison_range_K
+    assert comparison_range is not None
+    low, high = comparison_range
     payload: dict[str, Any] = {
         "authority_status": (
             "in_domain"
@@ -768,7 +792,8 @@ def melt_oxide_activity(
     activity_authority_status = "temperature_not_supplied"
     activity_warning = None
     if resolved_temperature_K is not None:
-        if coeff.valid_range_K is None:
+        comparison_range = coeff.comparison_range_K
+        if comparison_range is None:
             activity_authority_status = (
                 "gamma_band_unknown_status_bearing_non_authoritative"
             )
@@ -778,10 +803,7 @@ def melt_oxide_activity(
                 f"temperature_K={resolved_temperature_K:.3f} cannot_certify"
             )
         else:
-            low, high = (
-                float(coeff.valid_range_K[0]),
-                float(coeff.valid_range_K[1]),
-            )
+            low, high = comparison_range
             if low <= resolved_temperature_K <= high:
                 activity_authority_status = "in_gamma_domain"
             else:
@@ -792,7 +814,7 @@ def melt_oxide_activity(
                     "constant_gamma_extrapolated_out_of_domain: "
                     f"parent_oxide={parent} "
                     f"temperature_K={resolved_temperature_K:.3f} "
-                    f"valid_range_K=[{low:g}, {high:g}] cannot_certify"
+                    f"valid_range_K=[{low:.12g}, {high:.12g}] cannot_certify"
                 )
 
     if x_single_cation <= 0.0:
@@ -806,7 +828,7 @@ def melt_oxide_activity(
             activity_warning,
             effective_gamma=table_gamma_effective(coeff.gamma, 0.0),
             temperature_K=resolved_temperature_K,
-            valid_range_K=coeff.valid_range_K,
+            valid_range_K=coeff.comparison_range_K,
             authority_status=activity_authority_status,
         )
 
@@ -822,7 +844,7 @@ def melt_oxide_activity(
         activity_warning,
         effective_gamma=effective_gamma,
         temperature_K=resolved_temperature_K,
-        valid_range_K=coeff.valid_range_K,
+        valid_range_K=coeff.comparison_range_K,
         authority_status=activity_authority_status,
     )
 

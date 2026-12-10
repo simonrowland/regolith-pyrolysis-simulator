@@ -18010,7 +18010,7 @@ def _predict_with_engine(
                             origin=(
                                 "simulator.chemistry.melt_activity.melt_oxide_activity"
                             ),
-                            band=f"[{low:g}, {high:g}] K",
+                            band=f"[{low:.12g}, {high:.12g}] K",
                             authority=Authority.EXTRAPOLATED,
                         )
                     )

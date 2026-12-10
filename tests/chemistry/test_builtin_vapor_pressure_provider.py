@@ -1140,8 +1140,8 @@ def test_grounded_melt_activity_coefficients_match_single_cation_sources():
     assert k_coeff.anchor_T_K == pytest.approx(1500.0)
     assert "DeMaria" in k_coeff.citation
     na_coeff = MELT_OXIDE_ACTIVITY_COEFFICIENTS["Na2O"]
-    assert na_coeff.valid_range_K == (1673.0, 1673.0)
-    assert na_coeff.anchor_T_K == pytest.approx(1673.0)
+    assert na_coeff.valid_range_K == (1673.15, 1673.15)
+    assert na_coeff.anchor_T_K == pytest.approx(1673.15)
 
 
 def test_k_standard_reaction_term_reconstructs_liquid_ko05_source_rows(
@@ -2709,10 +2709,26 @@ def test_absent_metals_do_not_emit_range_warnings(vapor_pressure_data):
     assert metal_species.isdisjoint(
         result.diagnostic["ellingham_extrapolated_beyond_fit_range_K"]
     )
-    assert all(
-        not any(warning.startswith(f"{species} ") for warning in result.warnings)
-        for species in metal_species
-    )
+    published_sources = result.diagnostic["vapor_pressures_source"]
+    published_species = set(published_sources)
+    # The Si-only request can publish SiO; only unreported metals are absent.
+    absent_metal_warnings = [
+        warning
+        for species in metal_species - published_species
+        for warning in result.warnings
+        if warning.startswith(f"{species} ")
+    ]
+    assert not absent_metal_warnings, absent_metal_warnings
+    for species in metal_species & published_species:
+        has_gamma_warning = any(
+            warning.startswith(f"{species} ")
+            and "melt-oxide gamma out of declared domain" in warning
+            for warning in result.warnings
+        )
+        has_gamma_source_flag = "out_of_gamma_domain" in str(
+            published_sources[species]
+        ).split(":")
+        assert has_gamma_warning is has_gamma_source_flag
 
     present_k = provider.dispatch(
         replace(
@@ -2728,6 +2744,9 @@ def test_absent_metals_do_not_emit_range_warnings(vapor_pressure_data):
     assert any(
         warning.startswith("K ") and "extrapolated" in warning
         for warning in present_k.warnings
+    )
+    assert present_k.diagnostic["vapor_pressures_source"]["K"].endswith(
+        ":out_of_gamma_domain"
     )
 
 

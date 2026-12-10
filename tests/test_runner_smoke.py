@@ -2539,6 +2539,9 @@ def test_runner_golden_fixture_matches(scenario, runner_golden_loader):
     if scenario["name"] == "mars_basalt_C2A_12h":
         # Pin the merged d-137 envelope while keeping t-423's default carrier
         # covered. d-137 adds wall-deposit authority metadata to each row.
+        # t-2083 adds melt-oxide gamma-domain authority metadata to the rows.
+        # Only gamma_domain_K and anchor_T_K change; physical values and the
+        # flux/ledger digest pins stay unchanged.
         canonical_hours = json.dumps(
             comparable["per_hour_summary"],
             sort_keys=True,

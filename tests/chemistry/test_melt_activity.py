@@ -64,8 +64,19 @@ def test_table2_range_rows_remain_geometric_midpoints_with_source_bands() -> Non
 def test_table2_temperature_band_edges_flag_without_changing_activity(
     parent, band_K
 ) -> None:
-    low, high = band_K
-    temperatures = {low, high, (low + high) / 2.0, low - 0.001, high + 0.001}
+    source_low, source_high = band_K
+    resolution = MELT_OXIDE_ACTIVITY_COEFFICIENTS[parent].printed_resolution_K
+    low = source_low - resolution / 2.0
+    high = source_high + resolution / 2.0
+    temperatures = {
+        source_low,
+        source_high,
+        low,
+        high,
+        (low + high) / 2.0,
+        low - 0.001,
+        high + 0.001,
+    }
     previous_activity = None
     for temperature_K in sorted(temperatures):
         activity = melt_oxide_activity(
@@ -75,20 +86,20 @@ def test_table2_temperature_band_edges_flag_without_changing_activity(
             temperature_K=temperature_K,
         )
         assert activity is not None
-        assert activity.valid_range_K == band_K
+        assert activity.valid_range_K == (low, high)
         if previous_activity is None:
             previous_activity = activity.activity
         assert activity.gamma == MELT_OXIDE_ACTIVITY_COEFFICIENTS[parent].gamma
         assert activity.activity == pytest.approx(previous_activity)
         notice = activity.provenance()["gamma_domain_authority"]
-        assert notice["gamma_domain_K"] == band_K
+        assert notice["gamma_domain_K"] == (low, high)
         if low <= temperature_K <= high:
             assert notice["authority_status"] == "in_domain"
             assert activity.warning is None
         else:
             assert notice["authority_status"] == "out_of_gamma_domain"
             assert activity.warning is not None
-            assert f"valid_range_K=[{low:g}, {high:g}]" in activity.warning
+            assert f"valid_range_K=[{low:.12g}, {high:.12g}]" in activity.warning
 
 
 def test_na_and_k_remain_cited_point_anchors_with_domains() -> None:
@@ -96,8 +107,12 @@ def test_na_and_k_remain_cited_point_anchors_with_domains() -> None:
     k = MELT_OXIDE_ACTIVITY_COEFFICIENTS["K2O"]
     assert na.gamma == pytest.approx(1.0e-3)
     assert k.gamma == pytest.approx(3.5e-5)
-    assert na.valid_range_K == (1673.0, 1673.0)
+    assert na.valid_range_K == (1673.15, 1673.15)
+    assert na.printed_resolution_K == 0.01
+    assert na.comparison_range_K == pytest.approx((1673.145, 1673.155))
     assert k.valid_range_K == (1500.0, 1500.0)
+    assert k.printed_resolution_K == 1.0
+    assert k.comparison_range_K == (1499.5, 1500.5)
     assert P2O5_ACTIVITY_COEFFICIENT.valid_range_K == (1823.0, 1923.0)
 
 
@@ -119,18 +134,48 @@ def test_gamma_domain_authority_refuses_nonphysical_temperature(temperature_K):
 @pytest.mark.parametrize("gamma", [float("nan"), float("inf"), 0.0, -1.0])
 def test_gamma_domain_authority_refuses_nonphysical_gamma(gamma):
     with pytest.raises(ValueError, match="gamma must be finite and positive"):
-        melt_oxide_gamma_domain_authority("Na2O", 1673.0, gamma=gamma)
+        melt_oxide_gamma_domain_authority("Na2O", 1673.15, gamma=gamma)
 
 
 def test_gamma_domain_authority_in_domain_anchor_still_labels_na() -> None:
-    payload = melt_oxide_gamma_domain_authority("Na2O", 1673.0)
+    payload = melt_oxide_gamma_domain_authority("Na2O", 1673.15)
     assert payload is not None
     assert payload["authority_status"] == "in_domain"
     assert payload["gamma"] == pytest.approx(1.0e-3)
-    ca_payload = melt_oxide_gamma_domain_authority("CaO", 1873.0)
-    assert ca_payload is not None
-    assert ca_payload["authority_status"] == "in_domain"
-    assert ca_payload["gamma_domain_K"] == (1873.0, 1873.0)
+    assert payload["gamma_domain_K"] == pytest.approx((1673.145, 1673.155))
+    for parent in ("CaO", "MgO"):
+        payload = melt_oxide_gamma_domain_authority(parent, 1873.15)
+        assert payload is not None
+        assert payload["authority_status"] == "in_domain"
+        assert payload["gamma_domain_K"] == (1872.5, 1873.5)
+        outside = melt_oxide_gamma_domain_authority(parent, 1874.0)
+        assert outside is not None
+        assert outside["authority_status"] == "out_of_gamma_domain"
+
+
+@pytest.mark.parametrize(
+    ("parent", "temperature_K", "authority_status"),
+    (
+        ("Na2O", 1673.145, "in_domain"),
+        ("Na2O", 1673.155, "in_domain"),
+        ("Na2O", 1673.144, "out_of_gamma_domain"),
+        ("Na2O", 1673.156, "out_of_gamma_domain"),
+        ("K2O", 1499.5, "in_domain"),
+        ("K2O", 1500.5, "in_domain"),
+        ("K2O", 1499.499, "out_of_gamma_domain"),
+        ("K2O", 1500.501, "out_of_gamma_domain"),
+    ),
+)
+def test_point_band_printed_resolution_controls_domain_edges(
+    parent, temperature_K, authority_status
+):
+    payload = melt_oxide_gamma_domain_authority(parent, temperature_K)
+
+    assert payload is not None
+    assert payload["authority_status"] == authority_status
+    assert payload["gamma_domain_K"] == pytest.approx(
+        MELT_OXIDE_ACTIVITY_COEFFICIENTS[parent].comparison_range_K
+    )
 
 
 def test_undeclared_temperature_band_emits_band_unknown_and_keeps_value(
@@ -174,13 +219,13 @@ def test_na_outside_single_point_band_still_predicts_and_flags(temperature_K):
     assert activity is not None
     assert activity.gamma == pytest.approx(1.0e-3)
     assert activity.activity == pytest.approx(1.0e-5)
-    assert activity.valid_range_K == (1673.0, 1673.0)
+    assert activity.valid_range_K == pytest.approx((1673.145, 1673.155))
     assert activity.authority_status == (
         "out_of_gamma_domain_status_bearing_non_authoritative"
     )
     assert activity.warning is not None
     assert "constant_gamma_extrapolated_out_of_domain" in activity.warning
-    assert "valid_range_K=[1673, 1673]" in activity.warning
+    assert "valid_range_K=[1673.145, 1673.155]" in activity.warning
 
 
 @pytest.mark.parametrize("x_value", [-0.1, float("nan"), float("inf"), 1.5])
@@ -190,7 +235,7 @@ def test_melt_oxide_activity_refuses_degenerate_supplied_mole_fraction(x_value):
             "Na2O",
             {},
             cation_mol_fraction={"Na2O": x_value},
-            temperature_K=1673.0,
+            temperature_K=1673.15,
         )
 
 
@@ -199,7 +244,7 @@ def test_zero_supplied_mole_fraction_remains_zero_activity() -> None:
         "Na2O",
         {},
         cation_mol_fraction={"Na2O": 0.0},
-        temperature_K=1673.0,
+        temperature_K=1673.15,
     )
     assert activity is not None
     assert activity.x_single_cation == 0.0
