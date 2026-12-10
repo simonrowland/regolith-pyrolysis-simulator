@@ -460,11 +460,12 @@ def cacheable_refusal(result) -> bool:
 
 ENGINE_CHEMISTRY_VERSION = {
     "openimcc": 1,
-    "internal-analytical": 5,
+    # v6 keeps the car's v5 behavior and includes green's t-539 Mg seam.
+    "internal-analytical": 6,
     "vaporock": 1,
     "magemin": 5,
-    "alphamelts": 5,
-    "thermoengine": 5,
+    "alphamelts": 6,
+    "thermoengine": 6,
 }
 
 # Bump only when an engine change can alter predictions. Runtime identity is
@@ -491,6 +492,9 @@ ENGINE_CHEMISTRY_VERSION = {
 # magemin v5: 2026-11-19 bugs stack rebase onto physics b265; exact submitted-bulk gate and typed outcomes retained, d-447 extrapolation policy applied
 # alphamelts v5: 2026-11-19 bugs stack non-b-906 changes rebased onto physics b265
 # thermoengine v5: 2026-11-19 bugs stack non-b-906 changes rebased onto physics b265
+# internal-analytical v6: includes green t-539 Mg seam (0b7973c3b5) over the car's v5 cache identity
+# alphamelts v6: includes green t-539 Mg fallback change (0b7973c3b5) over the car's v5 cache identity
+# thermoengine v6: includes green t-539 Mg fallback change (0b7973c3b5) over the car's v5 cache identity
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]

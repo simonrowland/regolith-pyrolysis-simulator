@@ -4077,8 +4077,10 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
     actual_sha256 = hashlib.sha256(
         json.dumps(actual, sort_keys=True, allow_nan=False).encode()
     ).hexdigest()
+    # t-220 changes only /per_hour_summary[0]/mass_balance_pct here:
+    # 1.1368683772161604e-14 (green) -> 0.0 (ledger closure).
     assert actual_sha256 == (
-        "19ed3592faecc18cd5fa0b471a327cc7ca1a541ac4a88243c6121301b43565e1"
+        "b77bab3218a5085224226afcd5759ed35879248a5ab3794ac7f1e31d6cc0af28"
     )
 
 

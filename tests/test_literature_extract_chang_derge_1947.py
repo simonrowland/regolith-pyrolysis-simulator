@@ -21,6 +21,13 @@ _PURE_AT_T = {
     "1525": Decimal("0.770"),
     "1500": Decimal("0.702"),
 }
+_SIGMA_BY_T = {
+    "1600": Decimal("0.0248"),
+    "1575": Decimal("0.0355"),
+    "1550": Decimal("0.0360"),
+    "1525": Decimal("0.0365"),
+    "1500": Decimal("0.0370"),
+}
 
 
 def _temperature(observation_id: str) -> str:
@@ -160,3 +167,35 @@ def test_chang_derge_off_1600_rejects_admitted_raw_printed(monkeypatch):
     monkeypatch.setattr(migrate, "load_yaml", admit_raw_printed)
     with pytest.raises(AssertionError, match=ANCHOR):
         test_chang_derge_1947_table_14_and_excluded_figure()
+
+
+def test_chang_derge_migrated_uncertainty_sigma_pin():
+    rows = _migrated()
+    slag = _slag_rows(rows)
+    assert len(slag) == 20
+    for observation_id, row in slag.items():
+        temperature = _temperature(observation_id)
+        assert row.uncertainty.verbatim is not None, observation_id
+        assert Decimal(str(row.uncertainty.verbatim["sigma"])) == _SIGMA_BY_T[
+            temperature
+        ], observation_id
+
+
+def test_chang_derge_migrated_uncertainty_sigma_pin_rejects_mutation(monkeypatch):
+    original = migrate.load_yaml
+    changed_id = "chang_derge_1947_t14_0045_1575"
+
+    def wrong_sigma(path):
+        document = original(path)
+        if path == EXTRACT:
+            row = next(
+                row
+                for row in document["species"]["SiO2"]["observations"]
+                if row["observation_id"] == changed_id
+            )
+            row["uncertainty"]["sigma"] = "0.0354"
+        return document
+
+    monkeypatch.setattr(migrate, "load_yaml", wrong_sigma)
+    with pytest.raises(AssertionError, match=changed_id):
+        test_chang_derge_migrated_uncertainty_sigma_pin()

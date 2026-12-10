@@ -5,8 +5,8 @@ point temperature, and a reference state that matches the engine. For melt
 activity, oxygen is required when the composition or measured species holds
 a multivalent element. That oxygen is one fO2 from the row ladder, the same
 value on every engine. Other quantities follow their identity input profile.
-Pressure is not an input, and a missing required input is refused rather than
-defaulted.
+Pressure is not an activity input. Missing composition or temperature is a
+typed gap; missing fO2 follows the shared ladder and its stated default.
 """
 
 from dataclasses import replace
@@ -19,6 +19,7 @@ from simulator.battery.consumer_inputs import REQUIREMENTS, collect_consumer_inp
 from simulator.battery.enums import (
     AmountBasis,
     BenchIdentityBasis,
+    MethodToken,
     Phase,
     Quantity,
     ReferenceStateConvention,
@@ -426,13 +427,20 @@ def test_predict_with_engine_forwards_intrinsic_fo2_mode_to_activity_contract(
     seen_modes: list[Fo2Mode] = []
 
     def activity_request_for_engine(
-        _experiment, _observation, _engine, *, fo2_mode
+        _experiment,
+        _observation,
+        _engine,
+        *,
+        bench,
+        fo2_mode=Fo2Mode.SHARED_LADDER,
     ):
         seen_modes.append(fo2_mode)
         return None
 
     monkeypatch.setattr(
-        bench_module, "activity_request_for_engine", activity_request_for_engine
+        bench_module,
+        "_activity_request_for_engine_with_bench",
+        activity_request_for_engine,
     )
 
     for handles in ({}, None):
@@ -686,6 +694,69 @@ def test_iron_without_oxygen_is_a_typed_refusal():
     assert all(
         any(gap.waypoint == "oxygen_condition" for gap in item.gaps)
         for item in engine_point
+    )
+
+
+def test_non_vacuum_iron_without_oxygen_uses_flagged_ambient_default():
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_STATED_DEFAULT_FO2,
+        _payload_fo2_notice,
+        flagged_strata,
+    )
+
+    experiment, bench, observation = _case(
+        composition=_composition(("FeO", "0.2"), ("SiO2", "0.8")),
+        formula="SiO2",
+    )
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+
+    results = _melt(experiment, bench, observation)
+    comparable = [item for item in results if item.readiness.engine != "magemin"]
+
+    assert all(item.readiness.status is ReadinessStatus.READY for item in comparable)
+    assert all(item.payload is not None for item in comparable)
+    assert all(item.payload["fO2_route"] == "ambient_air_default" for item in comparable)
+    assert all(item.payload["fO2_borrowed"] is False for item in comparable)
+    for item in comparable:
+        default_flag = next(
+            flag
+            for flag in item.readiness.flags
+            if flag["flag_id"] == "fO2_log"
+        )
+        assert default_flag["authority"] == "extrapolated"
+        assert "original_reason=" in default_flag["notice"]
+        assert "default=ambient air at 1 atm" in default_flag["notice"]
+        notice = _payload_fo2_notice(Quantity.ACTIVITY, item.payload)
+        assert notice is not None
+        assert notice.kind.value == "fallback"
+        assert notice.authority.value == "extrapolated"
+        assert FLAGGED_STRATUM_STATED_DEFAULT_FO2 in flagged_strata((notice,))
+
+
+def test_pump_text_without_vacuum_bound_blocks_ambient_fO2():
+    experiment, bench, observation = _case(
+        composition=_composition(("FeO", "0.2"), ("SiO2", "0.8")),
+        formula="SiO2",
+    )
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    bench = replace(
+        bench,
+        pumping_type=f.located(
+            "mechanical vacuum pump", page=1, section="apparatus"
+        ),
+    )
+
+    results = _melt(experiment, bench, observation)
+    comparable = [item for item in results if item.readiness.engine != "magemin"]
+
+    assert all(item.payload is not None for item in comparable)
+    assert all(
+        item.payload["fO2_route"] == "intrinsic_melt_fO2"
+        for item in comparable
+    )
+    assert all(
+        item.payload["fO2_route"] != "ambient_air_default"
+        for item in comparable
     )
 
 

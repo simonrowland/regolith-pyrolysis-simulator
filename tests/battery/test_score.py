@@ -9627,6 +9627,8 @@ def test_flagged_stratum_classifiers_agree_for_each_stratum() -> None:
         FLAGGED_STRATUM_IMCC_COMPLEX_SATURATION,
         FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED,
         FLAGGED_STRATUM_APPROXIMATE_VALUE,
+        FLAGGED_STRATUM_STATED_DEFAULT_FO2,
+        FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE,
         FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION,
         FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED,
         FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
@@ -9693,6 +9695,16 @@ def test_flagged_stratum_classifiers_agree_for_each_stratum() -> None:
             NoticeKind.APPROXIMATE_VALUE,
             "approximate_printed_value",
         ),
+        (
+            FLAGGED_STRATUM_STATED_DEFAULT_FO2,
+            NoticeKind.FALLBACK,
+            "stated_default_fo2: default=ambient air",
+        ),
+        (
+            FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE,
+            NoticeKind.FALLBACK,
+            "stated_default_total_pressure: default=1 atm",
+        ),
     )
     for stratum, kind, reason in cases:
         notice = Notice(
@@ -9724,6 +9736,8 @@ def test_flagged_stratum_classifiers_pin_order_and_combined_output() -> None:
         FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED,
         FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
         FLAGGED_STRATUM_SOURCE_INTERNALLY_INCONSISTENT,
+        FLAGGED_STRATUM_STATED_DEFAULT_FO2,
+        FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE,
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
         _flagged_payload_strata,
         flagged_strata,
@@ -9743,6 +9757,8 @@ def test_flagged_stratum_classifiers_pin_order_and_combined_output() -> None:
             "composition_oxide_from_element_mass_percent: printed_oxide_sum_wt_percent=99.254073",
         ),
         (NoticeKind.SOURCE_DISAGREEMENT, "source_internally_inconsistent:probe"),
+        (NoticeKind.FALLBACK, "stated_default_fo2: default=ambient air"),
+        (NoticeKind.FALLBACK, "stated_default_total_pressure: default=1 atm"),
         (NoticeKind.IMCC_COMPLEX_SATURATION, "imcc_complex_saturation:probe"),
         (
             NoticeKind.DERIVATION_USES_COMPILATION,
@@ -9789,6 +9805,8 @@ def test_flagged_stratum_classifiers_pin_order_and_combined_output() -> None:
         FLAGGED_STRATUM_APPROXIMATE_VALUE,
         FLAGGED_STRATUM_REACTIVE_CELL_NOT_MODELLED,
         FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED,
+        FLAGGED_STRATUM_STATED_DEFAULT_FO2,
+        FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE,
     )
     payload = {
         "notices": [
@@ -22038,7 +22056,7 @@ def test_magemin_nonfinite_native_activity_is_one_typed_unavailable_prediction(
     )
     monkeypatch.setattr(
         bench_module,
-        "activity_request_for_engine",
+        "_activity_request_for_engine_with_bench",
         lambda *_args, **_kwargs: SimpleNamespace(
             payload={
                 "composition_mol": {
@@ -22131,7 +22149,7 @@ def test_magemin_native_activity_failure_keeps_typed_cause(
     )
     monkeypatch.setattr(
         bench_module,
-        "activity_request_for_engine",
+        "_activity_request_for_engine_with_bench",
         lambda *_args, **_kwargs: SimpleNamespace(
             payload={
                 "composition_mol": {
@@ -22522,7 +22540,7 @@ def test_magemin_worker_lifecycle_result_is_transport_refusal_for_activity(
     )
     monkeypatch.setattr(
         bench_module,
-        "activity_request_for_engine",
+        "_activity_request_for_engine_with_bench",
         lambda *_args, **_kwargs: SimpleNamespace(
             payload={
                 "composition_mol": {
@@ -22625,7 +22643,7 @@ def test_magemin_composition_gate_is_a_typed_out_of_domain_refusal(
     )
     monkeypatch.setattr(
         bench_module,
-        "activity_request_for_engine",
+        "_activity_request_for_engine_with_bench",
         lambda *_args, **_kwargs: SimpleNamespace(
             # Positive SiO2 beyond the calibration window is extrapolated
             # with a notice; zero silica remains a typed domain refusal.

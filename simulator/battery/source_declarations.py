@@ -32,6 +32,9 @@ class SourceRule:
 DISTIN_SOURCE_ID = "distin-1971-ferrous-silicate-melts"
 HASHIMOTO_RESIDUE_PREDICTOR = "hashimoto"
 SOSSI_RESIDUE_PREDICTOR = "sossi"
+LANGMUIR_RESIDUE_PREDICTOR = "langmuir"
+NEUMAN_2026_SOURCE_ID = "neuman-2026-levitation-k-isotopes"
+ZHANG_2021_SOURCE_ID = "zhang-2021-acsesc-si"
 MAVROGENES_SOURCE_ID = "mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas"
 KEMS_137_SOURCE_ID = "kems-137-bischof-2023"
 B677_SOURCE_ID = "pankratz-1984-usbm-b677"
@@ -112,6 +115,22 @@ SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
         "residue_component_phase": SourceRule(
             Phase.GLASS,
             "Sossi Table 2 reports residue ppm in quenched glass",
+        ),
+    },
+    NEUMAN_2026_SOURCE_ID: {
+        "residue_predictor": SourceRule(
+            LANGMUIR_RESIDUE_PREDICTOR,
+            "Neuman 2026 prints levitation runs with temperature, duration, "
+            "fused-bead starting composition, and per-bead starting mass; "
+            "residue composition uses the free-evaporation integrator",
+        ),
+    },
+    ZHANG_2021_SOURCE_ID: {
+        "residue_predictor": SourceRule(
+            LANGMUIR_RESIDUE_PREDICTOR,
+            "Zhang 2021 prints vacuum free-evaporation runs with temperature, "
+            "duration, initial-glass composition, per-run mass, and initial "
+            "exposed area; residue composition uses the free-evaporation integrator",
         ),
     },
     RYS_SOURCE_ID: {
@@ -248,6 +267,10 @@ SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {
         "nasa_cea_table_id": SourceRule(
             True,
             "NIST-JANAF observation locators name the NASA CEA comparison table",
+        ),
+        "janaf_phase_table_id": SourceRule(
+            True,
+            "NIST-JANAF observation locators bind the source phase table",
         ),
         "reaction_decimal_subscripts": SourceRule(
             True,

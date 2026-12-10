@@ -239,7 +239,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/engine_cache.py:runtime_identity': {
         "path": 'simulator/engine_cache.py',
-        "line": 1579,
+        "line": 1583,
         "kind": 'lru',
         "name": 'runtime_identity',
         "carries_disclosure": False,
@@ -247,7 +247,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score_run.py:residue_prediction_cache': {
         "path": 'simulator/battery/score_run.py',
-        "line": 435,
+        "line": 437,
         "kind": 'store',
         "name": 'residue_prediction_cache',
         "carries_disclosure": True,
@@ -255,7 +255,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:residue_prediction_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 18505,
+        "line": 19262,
         "kind": 'store',
         "name": 'residue_prediction_cache',
         "carries_disclosure": True,
@@ -263,7 +263,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/engine_cache.py:_MEMORY_CACHE': {
         "path": 'simulator/engine_cache.py',
-        "line": 746,
+        "line": 750,
         "kind": 'store',
         "name": '_MEMORY_CACHE',
         "carries_disclosure": True,
@@ -271,7 +271,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'sqlite:simulator/engine_cache.py:engine_outputs': {
         "path": 'simulator/engine_cache.py',
-        "line": 1832,
+        "line": 1836,
         "kind": 'sqlite',
         "name": 'engine_outputs',
         "carries_disclosure": True,
@@ -319,7 +319,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/compilation_tier.py:fit_evaluation_cache': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 6018,
+        "line": 6786,
         "kind": 'store',
         "name": 'fit_evaluation_cache',
         "carries_disclosure": False,
@@ -455,7 +455,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/migrate.py:_volatile_closure_component': {
         "path": 'simulator/battery/migrate.py',
-        "line": 5549,
+        "line": 5562,
         "kind": 'lru',
         "name": '_volatile_closure_component',
         "carries_disclosure": False,
@@ -463,7 +463,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/migrate.py:_janaf_melting_point': {
         "path": 'simulator/battery/migrate.py',
-        "line": 15194,
+        "line": 15207,
         "kind": 'lru',
         "name": '_janaf_melting_point',
         "carries_disclosure": False,
@@ -471,7 +471,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/migrate.py:_is_as_printed_provenance_echo_text': {
         "path": 'simulator/battery/migrate.py',
-        "line": 1012,
+        "line": 1013,
         "kind": 'lru',
         "name": '_is_as_printed_provenance_echo_text',
         "carries_disclosure": False,
@@ -479,7 +479,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_b1259_tridymite_cristobalite_offset_rows': {
         "path": 'simulator/battery/score.py',
-        "line": 4043,
+        "line": 4072,
         "kind": 'lru',
         "name": '_b1259_tridymite_cristobalite_offset_rows',
         "carries_disclosure": False,
@@ -487,7 +487,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_e15_binding_log10_k': {
         "path": 'simulator/battery/score.py',
-        "line": 22939,
+        "line": 24663,
         "kind": 'lru',
         "name": '_e15_binding_log10_k',
         "carries_disclosure": False,
@@ -495,7 +495,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_iron_saturated_feo_calibration': {
         "path": 'simulator/battery/score.py',
-        "line": 4742,
+        "line": 4771,
         "kind": 'lru',
         "name": '_iron_saturated_feo_calibration',
         "carries_disclosure": False,
@@ -503,7 +503,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_janaf_pure_solid_table_index': {
         "path": 'simulator/battery/score.py',
-        "line": 3983,
+        "line": 4012,
         "kind": 'lru',
         "name": '_janaf_pure_solid_table_index',
         "carries_disclosure": False,
@@ -511,11 +511,27 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_janaf_pure_solid_table_temperature_range': {
         "path": 'simulator/battery/score.py',
-        "line": 4016,
+        "line": 4045,
         "kind": 'lru',
         "name": '_janaf_pure_solid_table_temperature_range',
         "carries_disclosure": False,
         "how": 'Pure loader or identity digest. It never evaluates a vapour law, so a cached value cannot carry a disclosure.',
+    },
+    'lru:simulator/battery/score.py:_literature_extract': {
+        "path": 'simulator/battery/score.py',
+        "line": 20344,
+        "kind": 'lru',
+        "name": '_literature_extract',
+        "carries_disclosure": False,
+        "how": 'Keys on source_id and returns the parsed v1 extract mapping. That mapping is source text, not a vapour-law disclosure, so a hit cannot carry a notice.',
+    },
+    'lru:simulator/battery/score.py:_printed_run_inputs': {
+        "path": 'simulator/battery/score.py',
+        "line": 20417,
+        "kind": 'lru',
+        "name": '_printed_run_inputs',
+        "carries_disclosure": False,
+        "how": 'Keys on source_id. Returns the sample token, kind, SI amount and locator fields read from that extract. Those are printed inputs, not a vapour-law result.',
     },
     'lru:simulator/campaigns.py:_derived_override_field_names': {
         "path": 'simulator/campaigns.py',
@@ -823,7 +839,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:_DEST_CACHE': {
         "path": 'simulator/battery/migrate.py',
-        "line": 19654,
+        "line": 19700,
         "kind": 'store',
         "name": '_DEST_CACHE',
         "carries_disclosure": False,
@@ -831,7 +847,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:_VOCAB_CACHE': {
         "path": 'simulator/battery/migrate.py',
-        "line": 19497,
+        "line": 19543,
         "kind": 'store',
         "name": '_VOCAB_CACHE',
         "carries_disclosure": False,
@@ -839,7 +855,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:manifest_cache': {
         "path": 'simulator/battery/migrate.py',
-        "line": 36898,
+        "line": 36979,
         "kind": 'store',
         "name": 'manifest_cache',
         "carries_disclosure": False,
@@ -847,7 +863,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:equality_fallback_entries': {
         "path": 'simulator/battery/migrate.py',
-        "line": 36251,
+        "line": 36332,
         "kind": 'store',
         "name": 'equality_fallback_entries',
         "carries_disclosure": False,
@@ -855,7 +871,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:seen_entries': {
         "path": 'simulator/battery/migrate.py',
-        "line": 36250,
+        "line": 36331,
         "kind": 'store',
         "name": 'seen_entries',
         "carries_disclosure": False,
@@ -863,7 +879,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:unique_entries': {
         "path": 'simulator/battery/migrate.py',
-        "line": 36249,
+        "line": 36330,
         "kind": 'store',
         "name": 'unique_entries',
         "carries_disclosure": False,
@@ -871,7 +887,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 4647,
+        "line": 4718,
         "kind": 'store',
         "name": 'pressure_cache',
         "carries_disclosure": True,
@@ -879,7 +895,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_state_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 1593,
+        "line": 1597,
         "kind": 'store',
         "name": 'pressure_state_cache',
         "carries_disclosure": True,
@@ -887,7 +903,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:_row_metadata_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 27340,
+        "line": 29064,
         "kind": 'store',
         "name": '_row_metadata_cache',
         "carries_disclosure": False,
@@ -895,7 +911,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/validate.py:_cache': {
         "path": 'simulator/battery/validate.py',
-        "line": 2293,
+        "line": 2294,
         "kind": 'store',
         "name": '_cache',
         "carries_disclosure": False,
@@ -972,6 +988,14 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "name": '_VP_PROVIDER_CACHE',
         "carries_disclosure": False,
         "how": 'Compiled provider object. Dispatch still evaluates the law, so the cached object is not a flagged pressure.',
+    },
+    'store:simulator/diagnostic_helpers/kems.py:surface_cache': {
+        "path": 'simulator/diagnostic_helpers/kems.py',
+        "line": 747,
+        "kind": 'store',
+        "name": 'surface_cache',
+        "carries_disclosure": False,
+        "how": 'Request-local KEMS surface results keyed by temperature for one comparison case; no persistent memoization.',
     },
     'store:simulator/engine_binding_admission.py:grouped_entries': {
         "path": 'simulator/engine_binding_admission.py',
@@ -1151,7 +1175,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_b677_printed_ideal_gas_h298': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 3964,
+        "line": 4650,
         "kind": 'lru',
         "name": '_b677_printed_ideal_gas_h298',
         "carries_disclosure": False,
@@ -1159,7 +1183,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_nasa_cea_9_polynomial': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 2238,
+        "line": 2394,
         "kind": 'lru',
         "name": '_nasa_cea_9_polynomial',
         "carries_disclosure": False,
@@ -1167,7 +1191,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_nasa_cea_9_record_index': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 1659,
+        "line": 1751,
         "kind": 'lru',
         "name": '_nasa_cea_9_record_index',
         "carries_disclosure": False,
@@ -1175,7 +1199,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_nasa_cea_janaf_isomer_tables': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 1498,
+        "line": 1590,
         "kind": 'lru',
         "name": '_nasa_cea_janaf_isomer_tables',
         "carries_disclosure": False,
@@ -1183,7 +1207,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_nasa_cea_janaf_source_isomer': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 1553,
+        "line": 1645,
         "kind": 'lru',
         "name": '_nasa_cea_janaf_source_isomer',
         "carries_disclosure": False,
@@ -1223,7 +1247,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/migrate.py:_mass_percent_component_stem': {
         "path": 'simulator/battery/migrate.py',
-        "line": 995,
+        "line": 996,
         "kind": 'lru',
         "name": '_mass_percent_component_stem',
         "carries_disclosure": False,
@@ -1231,7 +1255,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_catalog_score_rows': {
         "path": 'simulator/battery/score.py',
-        "line": 15537,
+        "line": 16288,
         "kind": 'lru',
         "name": '_catalog_score_rows',
         "carries_disclosure": False,
@@ -1383,7 +1407,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/optimize/physics.py:shared_authority_cache': {
         "path": 'simulator/optimize/physics.py',
-        "line": 3117,
+        "line": 3149,
         "kind": 'store',
         "name": 'shared_authority_cache',
         "carries_disclosure": False,
@@ -1485,15 +1509,6 @@ def _extra_cache_line(
         return _classification_of(
             "attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache"
         )
-    if (
-        path == "simulator/reduced_real_determinism.py"
-        and "_PT1_CACHE_MERGE_IDENTITY_FIELDS" in stripped
-    ):
-        return (
-            "inert",
-            "PT-1 merge row identity fields used for collision checks. This tuple does not store cached results.",
-            None,
-        )
     if path == "simulator/accounting/queries.py" and stripped == "cache = {}":
         return (
             "inert",
@@ -1526,12 +1541,6 @@ def _extra_cache_line(
             "inert",
             "Local name for the list accept_stored_memo just returned. Not a store.",
             None,
-        )
-    if path == "simulator/core.py" and stripped.startswith(
-        "accepted, published_memo = _accept_stored_gate_memo("
-    ):
-        return _classification_of(
-            "store:simulator/core.py:_freeze_gate_liquid_fraction_cache"
         )
     if path == "simulator/evaporation.py" and stripped == "previous_cache = cache":
         return (

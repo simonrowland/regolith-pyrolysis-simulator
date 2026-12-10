@@ -267,6 +267,7 @@ from simulator.battery.records import (
     SourceFiles,
     SourceMethodUncertainty,
     Species,
+    StatedDefault,
     State,
     SweepGas,
     SweepGasComponent,
@@ -3700,6 +3701,17 @@ def _notice_from_plain(payload: object) -> Notice:
     assert _is_mapping(payload)
     affected = tuple(Quantity(str(q)) for q in (payload.get("affected_quantities") or ()))
     dropped = payload.get("dropped")
+    stated_default_payload = payload.get("stated_default")
+    stated_default = (
+        StatedDefault(
+            axis=str(stated_default_payload.get("axis") or ""),
+            assumed_value=str(stated_default_payload.get("assumed_value") or ""),
+            original_reason=str(stated_default_payload.get("original_reason") or ""),
+            basis=str(stated_default_payload.get("basis") or ""),
+        )
+        if _is_mapping(stated_default_payload)
+        else None
+    )
     return Notice(
         kind=NoticeKind(str(payload["kind"])),
         affected_quantities=affected,
@@ -3717,6 +3729,7 @@ def _notice_from_plain(payload: object) -> Notice:
         if payload.get("authority") is None
         else Authority(str(payload["authority"])),
         certification=payload.get("certification"),
+        stated_default=stated_default,
     )
 
 
@@ -10754,7 +10767,7 @@ def _stored_magnitudes(raw: object) -> tuple[str, list[Decimal], str | None] | N
         return None
     if isinstance(raw, (str, int, float, Decimal)):
         try:
-            return "point", [Decimal(str(raw))], None
+            return "point", [as_decimal(str(raw))], None
         except (ArithmeticError, ValueError):
             return None
     if not isinstance(raw, Mapping):
@@ -10762,14 +10775,14 @@ def _stored_magnitudes(raw: object) -> tuple[str, list[Decimal], str | None] | N
     kind = raw.get("kind")
     try:
         if kind == "point":
-            return "point", [Decimal(str(raw["point"]))], None
+            return "point", [as_decimal(str(raw["point"]))], None
         if kind == "interval":
             return "interval", [
-                Decimal(str(raw["interval_low"])),
-                Decimal(str(raw["interval_high"])),
+                as_decimal(str(raw["interval_low"])),
+                as_decimal(str(raw["interval_high"])),
             ], None
         if kind == "bound":
-            return "bound", [Decimal(str(raw["bound_value"]))], (
+            return "bound", [as_decimal(str(raw["bound_value"]))], (
                 str(raw.get("bound_operator")) if raw.get("bound_operator") else None
             )
     except (KeyError, ArithmeticError, ValueError):
@@ -10902,11 +10915,11 @@ def _published_operands(published: Mapping[str, Any]) -> list[tuple[Decimal, str
         if not low_unit or not high_unit:
             return None
         return [
-            (Decimal(str(published["low"])), str(low_unit)),
-            (Decimal(str(published["high"])), str(high_unit)),
+            (as_decimal(str(published["low"])), str(low_unit)),
+            (as_decimal(str(published["high"])), str(high_unit)),
         ]
     if published.get("value") is not None and units:
-        return [(Decimal(str(published["value"])), str(units))]
+        return [(as_decimal(str(published["value"])), str(units))]
     return None
 
 
@@ -13301,7 +13314,7 @@ def _printed_rounding_allowance(token: str | None) -> Decimal | None:
     if token is None:
         return None
     try:
-        printed = Decimal(token.strip())
+        printed = as_decimal(token.strip())
     except (InvalidOperation, ValueError):
         return None
     quantum = Decimal(1).scaleb(printed.as_tuple().exponent)
@@ -16044,7 +16057,7 @@ def _enthalpy_increment_subtype(
         if raw is None or isinstance(raw, bool):
             return None
         try:
-            value = Decimal(str(raw))
+            value = as_decimal(str(raw))
         except (ArithmeticError, TypeError, ValueError):
             return None
         return value if value.is_finite() else None
@@ -16534,6 +16547,39 @@ def _residue_component_field_sets(
                 continue
         valid.append(field)
     return tuple(valid), tuple(invalid)
+
+
+def _printed_residue_composition_series_values(
+    values: Mapping[str, Any],
+    observation_locator: object,
+    point_conditions: object,
+) -> dict[str, Any] | None:
+    """Normalize the printed residue vector to the existing per-oxide series shape."""
+
+    field = "printed_residue_oxide_wt_pct"
+    printed = values.get(field)
+    composition = printed.get("composition_wt_pct") if isinstance(printed, Mapping) else None
+    if (
+        "series" in values
+        or not isinstance(composition, Mapping)
+        or not composition
+    ):
+        return None
+
+    # These are already residue wt% cells: rename only their container/columns.
+    # Preserve text such as b.d.l. so the existing point selector refuses it,
+    # rather than turning a below-detection value into a measured zero.
+    point = {key: value for key, value in values.items() if key != field}
+    point.update({f"{oxide}_wt_pct": amount for oxide, amount in composition.items()})
+    if isinstance(point_conditions, Mapping):
+        point["point_conditions"] = point_conditions
+    if isinstance(observation_locator, Mapping):
+        point.setdefault("locator", observation_locator)
+    normalized = dict(values)
+    normalized.pop(field, None)
+    normalized["series"] = [point]
+    return normalized
+
 
 _CONDITION_RANGE_KEYS = ("T_range_K", "temperature_range_k", "temperature_range_K")
 AXIS_TEMPERATURE_K = "temperature_K"
@@ -24645,7 +24691,7 @@ def _quoted_atmosphere_values(
         and isinstance(components, Mapping)
         and components
     ):
-        total = sum(Decimal(str(value)) for value in components.values())
+        total = sum(as_decimal(str(value)) for value in components.values())
         ratio = re.fullmatch(
             r"\s*(\d+(?:\.\d+)?)(CO2|CO|H2O|H2)\s*:\s*"
             r"(\d+(?:\.\d+)?)(CO2|CO|H2O|H2)\s*",
@@ -24655,14 +24701,14 @@ def _quoted_atmosphere_values(
         if (
             total == Decimal(100)
             and ratio is not None
-            and all(Decimal(str(value)) >= 0 for value in components.values())
+            and all(as_decimal(str(value)) >= 0 for value in components.values())
         ):
             first_amount, first_species, second_amount, second_species = ratio.groups()
             first_species, second_species = first_species.upper(), second_species.upper()
             if first_species == second_species:
                 return tuple(candidates)
             active_total = sum(
-                Decimal(str(value))
+                as_decimal(str(value))
                 for formula, value in components.items()
                 if str(formula).upper() in {first_species, second_species}
             )
@@ -24673,7 +24719,7 @@ def _quoted_atmosphere_values(
                 first_species: active_total * Decimal(first_amount) / ratio_total,
                 second_species: active_total * Decimal(second_amount) / ratio_total,
                 **{
-                    str(formula).upper(): Decimal(str(value))
+                    str(formula).upper(): as_decimal(str(value))
                     for formula, value in components.items()
                     if str(formula).upper() not in {first_species, second_species}
                 },
@@ -25268,7 +25314,7 @@ def _b677_note_transitions(
         for item in notes.get("transitions") or []:
             if isinstance(item, Mapping) and item.get("temperature_K") is not None:
                 printed.append(
-                    (str(item.get("kind") or "").lower(), Decimal(str(item["temperature_K"])))
+                    (str(item.get("kind") or "").lower(), as_decimal(str(item["temperature_K"])))
                 )
     return tuple(printed)
 
@@ -25284,7 +25330,7 @@ def _b677_duplicate_temperatures(record: Mapping[str, Any]) -> tuple[Decimal, ..
         value = cells[0].get("value")
         if value is None:
             continue
-        counts[Decimal(str(value))] += 1
+        counts[as_decimal(str(value))] += 1
     return tuple(sorted(temperature for temperature, count in counts.items() if count >= 2))
 
 
@@ -25353,7 +25399,7 @@ def _b677_row_bounds(record: Mapping[str, Any]) -> tuple[Decimal, Decimal] | Non
         value = cells[0].get("value")
         if value is None:
             continue
-        temperatures.append(Decimal(str(value)))
+        temperatures.append(as_decimal(str(value)))
     if not temperatures:
         return None
     return min(temperatures), max(temperatures)
@@ -27577,8 +27623,8 @@ class Migrator:
                     if not isinstance(row, Mapping) or not row.get("sample"):
                         continue
                     try:
-                        area_mm2 = Decimal(str(row["initial_area_mm2"]))
-                        mass_mg = Decimal(str(row["initial_weight_mg"]))
+                        area_mm2 = as_decimal(str(row["initial_area_mm2"]))
+                        mass_mg = as_decimal(str(row["initial_weight_mg"]))
                     except (KeyError, ArithmeticError, ValueError):
                         continue
                     if (
@@ -28153,6 +28199,19 @@ class Migrator:
         obs_type = obs.get("type") if isinstance(obs.get("type"), str) else None
         quantity, q_reason, declared_schema_gap = sg.map_quantity(map_quantity, source_id, raw_obs_id, values, context, obs)
         q_token = quantity.value if quantity.is_value else None
+        if q_token is Quantity.RESIDUE_COMPONENT_COMPOSITION:
+            normalized_residue_values = _printed_residue_composition_series_values(
+                values, obs.get("locator"), obs.get("point_conditions")
+            )
+            if normalized_residue_values is not None:
+                values.clear()
+                values.update(normalized_residue_values)
+                composition_closure_context = values
+                if same_row_closure_components:
+                    composition_closure_context = {
+                        **values,
+                        "_migrate_closure_only_components": same_row_closure_components,
+                    }
         composition_closure_context = _feo_activity_composition_context(
             composition_closure_context,
             quantity=q_token,
@@ -32421,11 +32480,28 @@ class Migrator:
         )
         if omitted_issue is not None:
             self.result.registry_issues.append(omitted_issue)
+        residue_initial_charge_row = (
+            q_token is Quantity.RESIDUE_COMPONENT_COMPOSITION
+            and bool(_initial_charge_row_kinds(raw_item))
+        )
+        existing_identity_composition = ident_kwargs.get("composition")
+        identity_has_starting_composition = (
+            isinstance(existing_identity_composition, State)
+            and existing_identity_composition.is_value
+        )
+        may_use_residue_point_as_identity = (
+            q_token is not Quantity.RESIDUE_COMPONENT_COMPOSITION
+            or (residue_initial_charge_row and not identity_has_starting_composition)
+        )
+        # Residue composition is the measured target and belongs on the point.
+        # Only the explicitly marked initial charge can fill a missing input.
         if point_catalogue is not None:
-            ident_kwargs["composition"] = point_catalogue.state
+            if may_use_residue_point_as_identity:
+                ident_kwargs["composition"] = point_catalogue.state
             point_composition_located = point_catalogue
         elif point_composition_located is not None:
-            ident_kwargs["composition"] = point_composition_located.state
+            if may_use_residue_point_as_identity:
+                ident_kwargs["composition"] = point_composition_located.state
         elif q_token is Quantity.TRANSITION_TEMPERATURE:
             raw_point_conditions = (
                 raw_item.get("point_conditions")
@@ -32597,6 +32673,11 @@ class Migrator:
                 == INITIAL_CHARGE_ONLY_PROXY_FLAG
             )
             and not (
+                q_token_point is Quantity.RESIDUE_COMPONENT_COMPOSITION
+                and isinstance(ident_kwargs.get("composition"), State)
+                and ident_kwargs["composition"].is_value
+            )
+            and not (
                 point_mass_closure_refused
                 and q_token_point
                 in {
@@ -32613,7 +32694,7 @@ class Migrator:
                 composition_unknown_reason(point_composition_refusal)
             )
         elif (
-            ident_kwargs.get("composition") is None
+            ident_kwargs.get("composition") is None and may_use_residue_point_as_identity
         ):
             composition_refusal: list[str] = []
             initial_map = (

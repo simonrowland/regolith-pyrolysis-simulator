@@ -1274,7 +1274,9 @@ def _classify_wall_supply_interval(
       that ceiling is missing (temperature, area, molar mass, or any
       recorded transport pO2 for an oxygen-dependent law). The evidence
       names which. One unavailable interval drops the species. The
-      partial sum of the other intervals is not a supply.
+      partial sum of the other intervals is not a supply. A lower-bound
+      pressure with diagnostic alpha also lands here: the scorer has no
+      certified supply ceiling for their product.
 
     A non-positive duration is ``outside_window``. It adds no mass and
     is not a gap.
@@ -1311,6 +1313,36 @@ def _classify_wall_supply_interval(
                 _WALL_SUPPLY_PHYSICAL_ZERO,
                 evidence=evidence,
             )
+    channels = getattr(flux, "carrier_authority_by_species", None)
+    record = channels.get(species) if isinstance(channels, MappingABC) else None
+    extra = record.get("extra") if isinstance(record, MappingABC) else None
+    pressure_bound_flag = (
+        extra.get("pressure_bound_flag")
+        if isinstance(extra, MappingABC)
+        else None
+    )
+    if (
+        isinstance(pressure_bound_flag, MappingABC)
+        and pressure_bound_flag.get("direction") == "lower"
+    ):
+        # The pressure is P(a=X), while a_true=gamma*X. At fixed T and pO2,
+        # J(a_true)/J(1)=(gamma*X)^n for the Hertz-Knudsen activity factor;
+        # with n>0 and gamma*X>1, J(a_true) exceeds J(1) (Cr here has
+        # gamma*X=31.1*0.10/1.05 ~= 2.96). A diagnostic alpha ceiling cannot
+        # turn that into an upper bound. For n>=0 and gamma*X<=1, the factor
+        # is at most one, the sanity case for the activity-1 ceiling. Activity,
+        # gamma, X, and alpha are dimensionless; P is Pa, M is kg/mol, T is K,
+        # area is m^2, and the HK factor sqrt(M/(2*pi*R*T)) is
+        # kg/(m^2*Pa*s), so multiplying by P, area, and 3600 s/h gives kg/h.
+        # With no certified supply ceiling, preserve the pressure flag but
+        # withhold this interval rather than publish an unsupported upper bound.
+        return _WallSupplyInterval(
+            _WALL_SUPPLY_UNAVAILABLE,
+            evidence=(
+                "lower_bound_pressure_direction_undetermined_"
+                "no_certified_supply_ceiling"
+            ),
+        )
     return _activity_one_refused_supply_interval(
         snapshot,
         species,

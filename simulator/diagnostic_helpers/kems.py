@@ -744,6 +744,7 @@ class KEMSAdapter:
 
         records: list[ComparisonRecord] = []
         runtime_rows: list[Mapping[str, Any]] = []
+        surface_cache: dict[float, tuple[dict[str, float], dict[str, Any]]] = {}
         program = recipe["temperature_program"]
         recipe_assumed_input = recipe["provider_inputs"]["status"] == "assumed"
         transmission = recipe["cell"]["transmission_factor"]
@@ -794,22 +795,25 @@ class KEMSAdapter:
                     "law_disclosures": [],
                 }
             else:
-                cache_key = self._surface_cache_key(recipe, temperature_K)
-                cached = _read_kems_surface_cache(self._surface_cache, cache_key)
-                if cached is None:
-                    surface, runtime = self._surface(
-                        recipe,
-                        temperature_K=temperature_K,
-                    )
-                    _store_kems_surface_cache(
-                        self._surface_cache,
-                        cache_key,
-                        surface=surface,
-                        runtime=runtime,
-                    )
-                else:
-                    surface = dict(cached["surface"])
-                    runtime = dict(cached["runtime"])
+                if temperature_K not in surface_cache:
+                    cache_key = self._surface_cache_key(recipe, temperature_K)
+                    cached = _read_kems_surface_cache(self._surface_cache, cache_key)
+                    if cached is None:
+                        surface, runtime = self._surface(
+                            recipe,
+                            temperature_K=temperature_K,
+                        )
+                        _store_kems_surface_cache(
+                            self._surface_cache,
+                            cache_key,
+                            surface=surface,
+                            runtime=runtime,
+                        )
+                    else:
+                        surface = dict(cached["surface"])
+                        runtime = dict(cached["runtime"])
+                    surface_cache[temperature_K] = (surface, runtime)
+                surface, runtime = surface_cache[temperature_K]
 
             observable = selector_observable
             species = (

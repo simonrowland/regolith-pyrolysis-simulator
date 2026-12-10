@@ -38,6 +38,7 @@ from simulator.vapour_rail.catalog import (
     bound_effective_fit_evidence,
     compile_vapour_rail_catalog,
     validate_species_catalog,
+    vapor_pressure_legacy_view,
 )
 from simulator.vapour_rail.channels import CHANNEL_O2, is_dioxygen_formula
 from simulator.vapour_rail.activity import ActivityVerdictKind, SourceReactionActivity
@@ -4329,6 +4330,8 @@ def test_activity_dependent_model_requires_explicit_activity_declaration() -> No
     "mutation,match",
     [
         ("missing_exponent", "implicit a=1 is forbidden"),
+        ("null_exponent", "implicit a=1 is forbidden"),
+        ("blank_exponent", "implicit a=1 is forbidden"),
         ("missing_semantics", "activity_semantics"),
         ("unknown_model", "unsupported by catalog channel evaluation"),
         ("wrong_component", "is not a selected-reaction reactant"),
@@ -4345,6 +4348,10 @@ def test_activity_contract_identity_mutations_fail_compile(
     activity_input = species["source_reactions"][0]["activity_input"]
     if mutation == "missing_exponent":
         model.pop("activity_exponent")
+    elif mutation == "null_exponent":
+        model["activity_exponent"] = None
+    elif mutation == "blank_exponent":
+        model["activity_exponent"] = ""
     elif mutation == "missing_semantics":
         model.pop("activity_semantics")
     elif mutation == "unknown_model":
@@ -5021,3 +5028,49 @@ def test_composite_continuation_still_refuses_missing_activity():
     catalog = compile_vapour_rail_catalog(yaml.safe_load((DATA_DIR / 'vapor_pressures.yaml').read_text()))
     with pytest.raises(CatalogCompileError, match='explicit source_activity'):
         catalog.species['CrO'].evaluator.evaluate(199., pO2_bar=1.)
+
+
+def test_legacy_view_refuses_non_mapping_payload_but_allows_empty_family():
+    with pytest.raises(CatalogCompileError, match="vapour catalog root must be a mapping"):
+        vapor_pressure_legacy_view(None)
+
+    payload = _reaction_fixture()
+    payload["families"]["potassium_test_family"]["physical_properties"][
+        "species"
+    ] = {}
+    catalog = compile_vapour_rail_catalog(payload, emit_u0_request_rules=False)
+    assert catalog.species == {}
+    assert isinstance(vapor_pressure_legacy_view(payload), dict)
+
+
+@pytest.mark.parametrize("evaluator_family", ["antoine", "tabulated_equilibrium"])
+@pytest.mark.parametrize(
+    "exponent_state",
+    ["missing", "null", "blank"],
+)
+def test_source_reaction_activity_family_requires_explicit_exponent(
+    evaluator_family: str, exponent_state: str
+) -> None:
+    payload = _reaction_fixture()
+    family = payload["families"]["potassium_test_family"]
+    model = family["physical_properties"]["species"]["K"]["pressure_models"][0]
+    model["evaluator_family"] = evaluator_family
+    model["fit_target"] = evaluator_family
+    model.pop("reference_pressure_model")
+    if exponent_state == "missing":
+        model.pop("activity_exponent")
+    else:
+        model["activity_exponent"] = None if exponent_state == "null" else ""
+    if evaluator_family == "antoine":
+        model["coefficients"] = {"A": 10.0, "B": 10000.0, "C": 0.0}
+    else:
+        model["points"] = [
+            {"temperature_K": 1000.0, "pressure_Pa": 1.0},
+            {"temperature_K": 1200.0, "pressure_Pa": 100.0},
+        ]
+    # Source-reaction semantics activates the generic exponent-bearing
+    # pressure path; omission must not route it through the exponent-zero path.
+    family["code_metadata"]["source_account"] = "process.stage0_volatile_feed"
+
+    with pytest.raises(CatalogCompileError, match="implicit a=1 is forbidden"):
+        compile_vapour_rail_catalog(payload, emit_u0_request_rules=False)

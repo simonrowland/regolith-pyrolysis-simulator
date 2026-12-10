@@ -159,7 +159,22 @@ def vapour_carrier_authority_status(
     ) != (
         flux_kind == "diagnostic_upper_bound"
     ):
-        return VAPOUR_CARRIER_AUTHORITY_REFUSED
+        extra = record.get("extra")
+        pressure_bound_flag = (
+            extra.get("pressure_bound_flag")
+            if isinstance(extra, Mapping)
+            else None
+        )
+        flagged_lower_pressure_with_diagnostic_flux = (
+            pressure_kind == "value"
+            and flux_kind == "diagnostic_upper_bound"
+            and isinstance(pressure_bound_flag, Mapping)
+            and pressure_bound_flag.get("direction") == "lower"
+            and pressure_bound_flag.get("relationship")
+            == "true_value_gte_reported"
+        )
+        if not flagged_lower_pressure_with_diagnostic_flux:
+            return VAPOUR_CARRIER_AUTHORITY_REFUSED
     if (
         bool(record.get("is_refused", False))
         or pressure_kind == "refusal"
