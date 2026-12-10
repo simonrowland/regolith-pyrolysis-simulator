@@ -210,6 +210,7 @@ from simulator.battery.migrate import (
     ALPHA_GAS_SYSTEM_H2,
     HK_RATIO_ALPHA_DEFINITION,
     evaporation_alpha_family_key,
+    oxide_molar_mass,
     wt_pct_to_mole_fraction,
 )
 from simulator.battery.redox_fields import FERRIC_FRACTION_FIELDS
@@ -12330,9 +12331,22 @@ def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
         "pressure_assumption",
         "schedule_assumption",
         "area_assumption",
+        "input_field",
+        "composition_field",
+        "mass_field",
     ):
         assumption = provenance.get(key)
         if not assumption:
+            continue
+        if key in {"input_field", "composition_field", "mass_field"}:
+            notices.append(
+                Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
+                    reason=f"input_field:{assumption}",
+                    origin="score:mass_loss_assumption",
+                )
+            )
             continue
         pressure_assumption = key == "pressure_assumption"
         reason = str(assumption)
@@ -15023,6 +15037,7 @@ def _predict_mass_loss_with_residue(
     observation: Observation,
 ) -> EnginePrediction:
     from simulator.battery.residue import (
+        IsolatedOpenImccWorkerError,
         ResidueEngineNonconvergence,
         ResidueInventoryRefusal,
         _mass_loss_schedule_preset,
@@ -15130,6 +15145,31 @@ def _predict_mass_loss_with_residue(
             + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
+    except IsolatedOpenImccWorkerError as exc:
+        # One oxide outside the engine domain must refuse that row. It must
+        # not abort score_store for the residue rows scored in the same call.
+        from simulator.melt_backend.openimcc_bridge import (
+            ISOLATED_OPENIMCC_CACHEABLE_ERRORS,
+        )
+
+        reason = ISOLATED_OPENIMCC_CACHEABLE_ERRORS.get(
+            exc.error_name, exc.error_name
+        )
+        refusal, execution = _residue_reason_classification(reason)
+        return EnginePrediction(
+            engine=engine,
+            channel=channel,
+            execution=Execution(state=execution),
+            coefficient_sources=sources,
+            lineage_complete=False,
+            refusal_reason=refusal,
+            refusal_detail={
+                "reason": reason,
+                "detail": exc.detail,
+                "engine": engine.value,
+            },
+            identity=identity,
+        )
 
     alpha_assumed_contributions = json.loads(
         result.engine_metadata.get("alpha_assumed_contributions", "{}")
@@ -15163,6 +15203,8 @@ def _predict_mass_loss_with_residue(
             kind=(
                 NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
                 if flag.startswith("mass_loss_total_pressure_assumption:")
+                else NoticeKind.ENGINE_MODEL_CAVEAT
+                if flag.startswith("input_field:")
                 else NoticeKind.UNVERIFIED_APPARATUS
                 if flag.startswith((
                     "mass_loss_alpha_assumed_unity:",
@@ -15192,7 +15234,7 @@ def _predict_mass_loss_with_residue(
         )
         for flag in result.engine_flags
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
-        or flag.startswith(("alpha_extrapolated:", "mass_loss_"))
+        or flag.startswith(("alpha_extrapolated:", "mass_loss_", "input_field:"))
     ) + omission_notices(result.engine_metadata.get("below_threshold_omissions"))
     domain_notices = tuple(n for n in notices if n.kind is NoticeKind.OUT_OF_CERTIFIED_BAND)
     diagnostics = {
@@ -20705,10 +20747,12 @@ def _residue_sample_token(observation: Observation) -> str | None:
     note = None if observation.locator is None else observation.locator.note
     if not isinstance(note, str):
         return None
-    match = re.search(r"row=([^\s;]+)", note)
+    # The run token may contain spaces (Zhang thesis "HCHPM 1-1"). The note
+    # segment ends at the next ';', which is how locator extras are joined.
+    match = re.search(r"row=([^;]+)", note)
     if match is None:
         return None
-    token = _normalize_sample_token(match.group(1))
+    token = _normalize_sample_token(match.group(1).strip())
     return token or None
 
 
@@ -20758,6 +20802,18 @@ def _yaml_point_text(located: object) -> str | None:
     return None
 
 
+def _unwrap_printed_number(raw: object) -> str | None:
+    """Text of a bare number or a located point. Prose is not a number."""
+
+    if isinstance(raw, Mapping):
+        return _yaml_point_text(raw)
+    if isinstance(raw, bool) or raw is None:
+        return None
+    if isinstance(raw, (int, float, str, Decimal)):
+        return str(raw)
+    return None
+
+
 def _si_amount_text(raw: str, scale: Decimal) -> str | None:
     try:
         amount = Decimal(str(raw)) * scale
@@ -20791,19 +20847,49 @@ _PRINTED_DURATION_FIELD_SCALES = (
     ("duration_s", Decimal(1)),
     ("duration_h", _HOURS_TO_SECONDS),
 )
+# 1 min = 60 s. These stay their own kinds. Indexing them as duration_s
+# would let _scoring_observation stamp the clock under a different name.
+_SECONDS_PER_MINUTE = Decimal(60)
+_PRINTED_MINUTE_DURATION_FIELDS = (
+    "duration_min_as_published",
+    "time_min",
+    "duration_min",
+)
+# 1 mg = 1e-6 kg. The unit is in the field name. A unitless
+# sample_mass_as_printed string is not read here.
+_EXTRA_PRINTED_MASS_FIELDS = (
+    ("initial_mass_mg_as_printed", _MILLIGRAMS_TO_KG),
+)
+# Residue notices name only a field this change started reading.
+# point_conditions.starting_composition and the printed mass/duration
+# fields already on the row stay unflagged so old snapshots do not move.
+_RESIDUE_FLAGGED_INPUT_FIELDS = frozenset({
+    "identity.composition",
+    "experiment.sample.initial_composition",
+    "identity.sample_mass_kg",
+    "experiment.sample.mass_kg",
+    "initial_mass_mg_as_printed",
+    "identity.exposure.duration_s",
+    "point_conditions.time_min",
+    "point_conditions.duration_min",
+    "duration_min_as_published",
+    "time_min",
+    "duration_min",
+})
 
 
 @lru_cache(maxsize=4)
 def _printed_run_inputs(
     source_id: str,
-) -> tuple[tuple[str, str, str, tuple[tuple[str, Any], ...]], ...]:
-    """Sample token, kind, SI amount, and locator fields from the v1 extract.
+) -> tuple[tuple[str, str, str, tuple[tuple[str, Any], ...], str | None], ...]:
+    """Sample token, kind, SI amount, locator fields, and input field.
 
-    ``kind`` is ``mass_kg``, ``area_m2``, or ``duration_s``. Amounts are already
-    in those units. This index only locates printed numbers.
+    ``kind`` is ``mass_kg``, ``area_m2``, ``duration_s``, or a minute-clock
+    field whose amount is already in seconds. ``input_field`` is set only
+    for a field this index newly reads. Historical rows leave it None.
     """
 
-    rows: list[tuple[str, str, str, tuple[tuple[str, Any], ...]]] = []
+    rows: list[tuple[str, str, str, tuple[tuple[str, Any], ...], str | None]] = []
     document = _literature_extract(source_id)
 
     def add(
@@ -20812,6 +20898,7 @@ def _printed_run_inputs(
         raw: object,
         scale: Decimal,
         locator: object,
+        input_field: str | None = None,
     ) -> None:
         if sample is None or raw is None:
             return
@@ -20819,7 +20906,7 @@ def _printed_run_inputs(
         amount = _si_amount_text(str(raw), scale)
         if not token or amount is None:
             return
-        rows.append((token, kind, amount, _yaml_locator_fields(locator)))
+        rows.append((token, kind, amount, _yaml_locator_fields(locator), input_field))
 
     for block in (document.get("species") or {}).values():
         if not isinstance(block, Mapping):
@@ -20864,38 +20951,89 @@ def _printed_run_inputs(
                 locator = observation.get("locator")
                 sample = locator.get("row") if isinstance(locator, Mapping) else None
             conditions = observation.get("point_conditions")
-            if not isinstance(conditions, Mapping):
-                continue
-            for condition_name, kind, scale in (
-                *(
-                    (name, "mass_kg", scale)
-                    for name, scale in _PRINTED_MASS_FIELD_SCALES
-                ),
-                *(
-                    (name, "area_m2", scale)
-                    for name, scale in _PRINTED_AREA_FIELD_SCALES
-                ),
-                *(
-                    (name, "duration_s", scale)
-                    for name, scale in _PRINTED_DURATION_FIELD_SCALES
-                ),
-            ):
-                located = conditions.get(condition_name)
-                if not isinstance(located, Mapping):
+            if isinstance(conditions, Mapping):
+                for condition_name, kind, scale in (
+                    *(
+                        (name, "mass_kg", scale)
+                        for name, scale in _PRINTED_MASS_FIELD_SCALES
+                    ),
+                    *(
+                        (name, "area_m2", scale)
+                        for name, scale in _PRINTED_AREA_FIELD_SCALES
+                    ),
+                    *(
+                        (name, "duration_s", scale)
+                        for name, scale in _PRINTED_DURATION_FIELD_SCALES
+                    ),
+                ):
+                    located = conditions.get(condition_name)
+                    if not isinstance(located, Mapping):
+                        continue
+                    add(
+                        sample,
+                        kind,
+                        _yaml_point_text(located),
+                        scale,
+                        located.get("locator"),
+                    )
+            value_locator = observation.get("locator")
+            _index_printed_sample_fields(
+                add, sample, values, value_locator
+            )
+            for bucket in ("points", "series", "rows", "runs"):
+                items = values.get(bucket) or ()
+                if not isinstance(items, list):
                     continue
-                add(
-                    sample,
-                    kind,
-                    _yaml_point_text(located),
-                    scale,
-                    located.get("locator"),
-                )
+                for item in items:
+                    if not isinstance(item, Mapping):
+                        continue
+                    item_sample = (
+                        item.get("sample")
+                        or item.get("sample_id")
+                        or item.get("run_id")
+                        or sample
+                    )
+                    _index_printed_sample_fields(
+                        add,
+                        item_sample,
+                        item,
+                        item.get("locator") or value_locator,
+                    )
     return tuple(rows)
+
+
+def _index_printed_sample_fields(add, sample, payload, locator) -> None:
+    """Index printed minute clocks and a named milligram mass.
+
+    The tuples are read on each call so a test can remove the new field.
+    1 min = 60 s. 1 mg = 1e-6 kg.
+    """
+
+    if not isinstance(payload, Mapping):
+        return
+    for field in _PRINTED_MINUTE_DURATION_FIELDS:
+        add(
+            sample,
+            field,
+            _unwrap_printed_number(payload.get(field)),
+            _SECONDS_PER_MINUTE,
+            locator,
+            field,
+        )
+    for field, scale in _EXTRA_PRINTED_MASS_FIELDS:
+        add(
+            sample,
+            "mass_kg",
+            _unwrap_printed_number(payload.get(field)),
+            scale,
+            locator,
+            field,
+        )
 
 
 def _extract_run_amount(
     source_id: str, sample_token: str, kind: str
-) -> tuple[Decimal, Locator | None] | None:
+) -> tuple[Decimal, Locator | None, str | None] | None:
     from simulator.battery.residue import ResidueInventoryRefusal
 
     matches = [
@@ -20912,9 +21050,10 @@ def _extract_run_amount(
             f"sample {sample_token} has {len(amounts)} printed {kind} values",
         )
     amount = Decimal(next(iter(amounts)))
-    usable = amount.is_finite() and (
-        amount >= 0 if kind == "duration_s" else amount > 0
-    )
+    # A printed zero duration is a clock. A zero mass or area is not usable.
+    # Minute kinds are already scaled to seconds.
+    nonnegative = kind == "duration_s" or kind in _PRINTED_MINUTE_DURATION_FIELDS
+    usable = amount.is_finite() and (amount >= 0 if nonnegative else amount > 0)
     if not usable:
         reason = {
             "mass_kg": "sample_mass_not_stated",
@@ -20923,6 +21062,34 @@ def _extract_run_amount(
         raise ResidueInventoryRefusal(
             reason, f"printed {kind} for sample {sample_token} is not usable"
         )
+    fields = {row[4] for row in matches}
+    input_field = next(iter(fields)) if len(fields) == 1 else None
+    return amount, _locator_from_mass_fields(matches[0][3]), input_field
+
+
+def _printed_input_by_field(
+    source_id: str, sample_token: str, input_field: str
+) -> tuple[Decimal, Locator | None] | None:
+    """One named v1 field. Does not return the historical mass rows."""
+
+    from simulator.battery.residue import ResidueInventoryRefusal
+
+    matches = [
+        row
+        for row in _printed_run_inputs(source_id or "")
+        if row[0] == sample_token and row[4] == input_field
+    ]
+    if not matches:
+        return None
+    amounts = {row[2] for row in matches}
+    if len(amounts) != 1:
+        raise ResidueInventoryRefusal(
+            f"{input_field}_ambiguous",
+            f"sample {sample_token} has {len(amounts)} printed {input_field} values",
+        )
+    amount = Decimal(next(iter(amounts)))
+    if not amount.is_finite() or amount <= 0:
+        return None
     return amount, _locator_from_mass_fields(matches[0][3])
 
 
@@ -21054,6 +21221,32 @@ def _residue_reason_classification(
     return RefusalReason.UNSUPPORTED, ExecutionState.NOT_PROBED
 
 
+def _residue_input_field_notices(
+    quantity: Quantity, *fields: str | None
+) -> tuple[Notice, ...]:
+    """One caveat per newly consumed field. Historical fields are silent."""
+
+    notices: list[Notice] = []
+    seen: set[str] = set()
+    for field in fields:
+        if (
+            not field
+            or field not in _RESIDUE_FLAGGED_INPUT_FIELDS
+            or field in seen
+        ):
+            continue
+        seen.add(field)
+        notices.append(
+            Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(quantity,),
+                reason=f"input_field:{field}",
+                origin=_LANGMUIR_PRESET_ORIGIN,
+            )
+        )
+    return tuple(notices)
+
+
 def _langmuir_refusal_from_reason(
     engine: Engine,
     channel: str,
@@ -21062,6 +21255,7 @@ def _langmuir_refusal_from_reason(
     reason: str,
     detail: str = "",
     element: str | None = None,
+    notices: tuple[Notice, ...] = (),
 ) -> EnginePrediction:
     refusal, execution = _residue_reason_classification(reason)
     return _langmuir_cell_prediction(
@@ -21074,34 +21268,119 @@ def _langmuir_refusal_from_reason(
         refusal=refusal,
         detail=detail,
         element=element,
+        notices=notices,
     )
+
+
+def _weights_from_engine_composition(
+    composition: Composition,
+) -> dict[str, Decimal]:
+    """Oxide wt% from a typed composition.
+
+    mass_percent components are already wt%. A mole-like basis uses
+    w_i = 100 * n_i * M_i / sum(n_j * M_j). mole_percent is n_i in
+    percent, so that scale cancels. M_i is oxide_molar_mass, the table
+    wt_pct_to_mole_fraction uses, so the wt% map converts back to the
+    same mole fractions. composition_wt_pct is a different owner: it
+    uses oxide_molar_mass_g_mol for redox and equilibration.
+    """
+
+    from simulator.battery.residue import ResidueInventoryRefusal
+
+    if composition.amount_basis is AmountBasis.MASS_PERCENT:
+        return {str(name): amount for name, amount in composition.components}
+    if composition.amount_basis not in {
+        AmountBasis.MOLE_FRACTION,
+        AmountBasis.MOL_INVENTORY,
+        AmountBasis.MOLE_PERCENT,
+    }:
+        raise ResidueInventoryRefusal(
+            "initial_composition_basis_not_supported",
+            str(composition.amount_basis.value),
+        )
+    weighted: list[tuple[str, Decimal]] = []
+    for name, amount in composition.components:
+        weighted.append((str(name), amount * oxide_molar_mass(str(name))))
+    total = sum((mass for _name, mass in weighted), Decimal(0))
+    if total <= 0:
+        raise ResidueInventoryRefusal(
+            "initial_composition_invalid", "composition has no positive mass"
+        )
+    return {name: mass / total * Decimal(100) for name, mass in weighted}
+
+
+def _identity_oxide_weights(
+    observation: Observation,
+) -> tuple[dict[str, Decimal], Locator | None] | None:
+    """identity.composition when it is a typed composition. None if absent."""
+
+    identity = getattr(observation, "identity", None)
+    state = getattr(identity, "composition", None)
+    if state is None or not getattr(state, "is_value", False):
+        return None
+    composition = getattr(state, "value", None)
+    if not isinstance(composition, Composition):
+        return None
+    return _weights_from_engine_composition(composition), None
+
+
+def _sample_initial_oxide_weights(
+    experiment: Experiment | None,
+) -> tuple[dict[str, Decimal], Locator | None] | None:
+    """experiment.sample.initial_composition. None when that state is absent."""
+
+    sample = None if experiment is None else experiment.sample
+    located = None if sample is None else sample.initial_composition
+    state = None if located is None else located.state
+    if state is None or not state.is_value or not isinstance(state.value, Composition):
+        return None
+    return _weights_from_engine_composition(state.value), located.locator
 
 
 def _starting_oxide_weights(
     observation: Observation,
-) -> tuple[dict[str, Decimal], Locator | None]:
+    experiment: Experiment | None = None,
+) -> tuple[dict[str, Decimal], Locator | None, str]:
+    """Starting oxide wt% and the field that supplied the map.
+
+    The point's starting_composition wins, including the map the migrator
+    copied from a named printed field. A prose or unknown starting state
+    is not a number, so the typed identity or sample composition is next.
+    point_conditions.printed_composition is not a start: on a residue series
+    that field is the measured assay cell (ThO2_wt_pct and the same shape
+    for an allowlisted oxide). Reading it would score the residue as the charge.
+    """
+
     from simulator.battery.residue import ResidueInventoryRefusal
 
     located = (observation.point_conditions or {}).get("starting_composition")
     state = getattr(located, "state", None)
     value = getattr(state, "value", None) if getattr(state, "is_value", False) else None
-    if not isinstance(value, Mapping) or not value:
-        raise ResidueInventoryRefusal(
-            "initial_composition_not_stated",
-            "point_conditions.starting_composition",
-        )
-    weights: dict[str, Decimal] = {}
-    for name, amount in value.items():
-        token = str(name)
-        if token.startswith("_"):
-            continue
-        weights[token] = Decimal(str(amount))
-    if not weights:
-        raise ResidueInventoryRefusal(
-            "initial_composition_not_stated",
-            "point_conditions.starting_composition",
-        )
-    return weights, getattr(located, "locator", None)
+    if isinstance(value, Mapping) and value:
+        weights: dict[str, Decimal] = {}
+        for name, amount in value.items():
+            token = str(name)
+            if token.startswith("_"):
+                continue
+            weights[token] = Decimal(str(amount))
+        if weights:
+            return (
+                weights,
+                getattr(located, "locator", None),
+                "point_conditions.starting_composition",
+            )
+    identity_weights = _identity_oxide_weights(observation)
+    if identity_weights is not None:
+        weights, locator = identity_weights
+        return weights, locator, "identity.composition"
+    sample_weights = _sample_initial_oxide_weights(experiment)
+    if sample_weights is not None:
+        weights, locator = sample_weights
+        return weights, locator, "experiment.sample.initial_composition"
+    raise ResidueInventoryRefusal(
+        "initial_composition_not_stated",
+        "point_conditions.starting_composition",
+    )
 
 
 def _carried_elements(oxides: Mapping[str, Decimal]) -> set[str]:
@@ -21200,21 +21479,49 @@ def _observation_condition_amount(
 
 
 def _resolved_mass_kg(
-    observation: Observation, sample_token: str
-) -> tuple[Decimal, Locator | None]:
-    from simulator.battery.residue import ResidueInventoryRefusal
+    observation: Observation,
+    sample_token: str,
+    experiment: Experiment | None = None,
+) -> tuple[Decimal, Locator | None, str | None]:
+    """Starting mass in kg, its locator, and the field when that field is new.
+
+    Historical point and v1 masses return a null field so their notices
+    stay unchanged. identity.sample_mass_kg and experiment.sample.mass_kg
+    are already kilograms. initial_mass_mg_as_printed is indexed as kg.
+    """
+
+    from simulator.battery.residue import (
+        ResidueInventoryRefusal,
+        _identity_sample_mass_kg,
+        _located_point,
+    )
 
     for condition_name, scale in _PRINTED_MASS_FIELD_SCALES:
         found = _observation_condition_amount(observation, condition_name, scale)
         if found is not None and found[0] > 0:
-            return found
+            return found[0], found[1], None
+    identity_mass = _identity_sample_mass_kg(observation)
+    if identity_mass is not None:
+        return Decimal(str(identity_mass)), None, "identity.sample_mass_kg"
+    sample = None if experiment is None else experiment.sample
+    located_mass = None if sample is None else sample.mass_kg
+    sample_mass = _located_point(located_mass)
+    if sample_mass is not None and sample_mass > 0.0:
+        return (
+            Decimal(str(sample_mass)),
+            getattr(located_mass, "locator", None),
+            "experiment.sample.mass_kg",
+        )
     found = _extract_run_amount(observation.source_id or "", sample_token, "mass_kg")
     if found is None or found[0] <= 0:
         raise ResidueInventoryRefusal(
             "sample_mass_not_stated",
             f"no printed starting mass for sample {sample_token}",
         )
-    return found
+    amount, locator, input_field = found
+    if input_field not in _RESIDUE_FLAGGED_INPUT_FIELDS:
+        input_field = None
+    return amount, locator, input_field
 
 
 def _resolved_printed_area_m2(
@@ -21224,7 +21531,10 @@ def _resolved_printed_area_m2(
         found = _observation_condition_amount(observation, condition_name, scale)
         if found is not None and found[0] > 0:
             return found
-    return _extract_run_amount(observation.source_id or "", sample_token, "area_m2")
+    found = _extract_run_amount(observation.source_id or "", sample_token, "area_m2")
+    if found is None:
+        return None
+    return found[0], found[1]
 
 
 def _scoring_observation(
@@ -21238,7 +21548,7 @@ def _scoring_observation(
     found = _extract_run_amount(observation.source_id or "", sample_token, "duration_s")
     if found is None:
         return observation
-    amount, locator = found
+    amount, locator, _field = found
     return replace(
         observation,
         point_conditions={
@@ -21433,6 +21743,33 @@ def _element_oxides_lack_evaporation_channel(
     return bool(hosts) and all(oxide in not_modelled for oxide in hosts)
 
 
+_ELEMENT_PPM_KEY = re.compile(r"^([A-Z][a-z]?)_ppm$")
+
+
+def _oxide_charge_omitting_printed_ppm(
+    weights: Mapping[str, Decimal],
+) -> tuple[dict[str, Decimal], tuple[str, ...]]:
+    """Oxide wt% with printed ppm keys removed, plus the omitted names.
+
+    migrate._is_printed_ppm_amount_key is the owner of the ppm predicate.
+    The amounts are not converted: Nb_ppm 84 is not 84 wt% Nb and is not
+    an oxide formula. An element symbol is the notice name; any other
+    ppm label is named as printed.
+    """
+
+    from simulator.battery.migrate import _is_printed_ppm_amount_key
+
+    oxides: dict[str, Decimal] = {}
+    omitted: list[str] = []
+    for name, amount in weights.items():
+        if _is_printed_ppm_amount_key(name):
+            match = _ELEMENT_PPM_KEY.fullmatch(str(name).strip())
+            omitted.append(match.group(1) if match else str(name).strip())
+            continue
+        oxides[str(name)] = amount
+    return oxides, tuple(sorted(set(omitted)))
+
+
 def _langmuir_residue_prediction(
     context: ScoreContext,
     reference: Observation,
@@ -21458,6 +21795,9 @@ def _langmuir_residue_prediction(
     channel = ENGINE_CHANNELS[engine]
     sources = ENGINE_COEFFICIENT_SOURCES[engine]
     quantity = quantity_token(reference.identity) or Quantity.RESIDUE_COMPONENT_COMPOSITION
+    composition_field: str | None = None
+    mass_field: str | None = None
+    input_notices: tuple[Notice, ...] = ()
     try:
         if not isinstance(reference.identity, Identity) or reference.identity.species is None:
             raise ResidueInventoryRefusal("species_not_stated", "identity.species")
@@ -21468,7 +21808,24 @@ def _langmuir_residue_prediction(
             if subtype_state is not None and subtype_state.is_value
             else None
         )
-        weights, composition_locator = _starting_oxide_weights(reference)
+        experiment = context.experiments.get(reference.experiment_id)
+        weights, composition_locator, composition_field = _starting_oxide_weights(
+            reference, experiment
+        )
+        weights, omitted_ppm = _oxide_charge_omitting_printed_ppm(weights)
+        input_notices = _residue_input_field_notices(quantity, composition_field)
+        if omitted_ppm:
+            input_notices = input_notices + (
+                Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(quantity,),
+                    reason=(
+                        "printed_ppm_omitted_from_oxide_charge:"
+                        + ",".join(omitted_ppm)
+                    ),
+                    origin=_LANGMUIR_PRESET_ORIGIN,
+                ),
+            )
         carried = _carried_elements(weights)
         is_retention = quantity is Quantity.ELEMENT_RETENTION_RATIO
         if (
@@ -21481,6 +21838,7 @@ def _langmuir_residue_prediction(
                 reference,
                 "element_unavailable",
                 element=formula,
+                notices=input_notices,
             )
         if subtype == "oxide_wt_percent" and formula not in weights:
             return _langmuir_refusal_from_reason(
@@ -21490,6 +21848,7 @@ def _langmuir_residue_prediction(
                 reference,
                 "oxide_not_in_starting_charge",
                 element=formula,
+                notices=input_notices,
             )
         if is_retention:
             if subtype not in {"mass_retention", "concentration_retention"}:
@@ -21501,6 +21860,7 @@ def _langmuir_residue_prediction(
                     "residue_basis_unsupported",
                     detail=str(subtype),
                     element=formula,
+                    notices=input_notices,
                 )
         elif subtype not in {"oxide_wt_percent", "element_ppm_by_mass"}:
             return _langmuir_refusal_from_reason(
@@ -21511,6 +21871,7 @@ def _langmuir_residue_prediction(
                 "residue_basis_unsupported",
                 detail=str(subtype),
                 element=formula,
+                notices=input_notices,
             )
         sample_token = _residue_sample_token(reference)
         if sample_token is None:
@@ -21527,6 +21888,8 @@ def _langmuir_residue_prediction(
                         "" if temperature is None else format(temperature, "f"),
                         _condition_point_token(reference, "duration_s"),
                         _condition_point_token(reference, "duration_h"),
+                        _condition_point_token(reference, "time_min"),
+                        _condition_point_token(reference, "duration_min"),
                         "congruent" if congruent_vacuum_preset else "printed-method",
                         _condition_point_token(reference, "fO2_log"),
                         _condition_point_token(reference, "fO2_Pa"),
@@ -21540,12 +21903,16 @@ def _langmuir_residue_prediction(
             cache, reference.source_id or "", engine, selection
         )
         if cached is None:
-            experiment = context.experiments.get(reference.experiment_id)
             if experiment is None:
                 raise ResidueInventoryRefusal(
                     "experiment_not_stated", reference.experiment_id
                 )
-            mass_kg, mass_locator = _resolved_mass_kg(reference, sample_token)
+            mass_kg, mass_locator, mass_field = _resolved_mass_kg(
+                reference, sample_token, experiment
+            )
+            input_notices = _residue_input_field_notices(
+                quantity, composition_field, mass_field
+            )
             try:
                 composition = wt_pct_to_mole_fraction(weights)
             except ValueError as exc:
@@ -21620,7 +21987,7 @@ def _langmuir_residue_prediction(
                 # raises duration_missing after a schedule-only integral.
                 # Limit: a row with neither clock stores None, and the gate
                 # refuses, as the integrator does before a composition exists.
-                integrated_duration_s, _integrated_duration_source = (
+                integrated_duration_s, integrated_duration_source = (
                     _duration_seconds_with_source(scoring, scoring_row)
                 )
                 result = predict_mass_loss_fraction(
@@ -21691,6 +22058,22 @@ def _langmuir_residue_prediction(
                 ):
                     if isinstance(extra, str) and extra and extra not in flag_list:
                         flag_list.append(extra)
+                for name in (
+                    composition_field,
+                    mass_field,
+                    integrated_duration_source.split(" (", 1)[0],
+                ):
+                    if name in _RESIDUE_FLAGGED_INPUT_FIELDS:
+                        token = f"input_field:{name}"
+                        if token not in flag_list:
+                            flag_list.append(token)
+                if omitted_ppm:
+                    ppm_token = (
+                        "printed_ppm_omitted_from_oxide_charge:"
+                        + ",".join(omitted_ppm)
+                    )
+                    if ppm_token not in flag_list:
+                        flag_list.append(ppm_token)
                 cached = {
                     "composition_wt_pct": dict(result.composition_wt_pct or {}),
                     "final_inventory_mol": dict(result.final_inventory_mol or {}),
@@ -21916,6 +22299,7 @@ def _langmuir_residue_prediction(
                 and reference.identity.species is not None
                 else None
             ),
+            notices=input_notices,
         )
     except Exception as exc:
         # An unexpected failure, including nonconvergence, was attempted.
