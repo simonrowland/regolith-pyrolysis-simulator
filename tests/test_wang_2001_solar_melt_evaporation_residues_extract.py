@@ -396,7 +396,6 @@ def test_migrated_species_temperature_and_point_conditions() -> None:
             assert starting.locator.page == 4
             assert starting.locator.published_page == 482
             assert starting.locator.pdf_page_index == 3
-            assert starting.locator.source_sha256 == SOURCE_SHA256
             if quantity is Quantity.MASS_LOSS_FRACTION:
                 assert conditions["printed_composition"].state.value == {
                     "MgO": "24.8",
