@@ -9,13 +9,13 @@ scan:
   - hunt_ids column empty; --hunt-json not provided
   corpus_root: /Users/simonrowland/Repos/regolith-corpus
 counts:
-  sources: 868
-  extracts: 861
+  sources: 869
+  extracts: 862
   pdfs_present_in_worktree: 0
-  extracts_with_private_locators: 91
+  extracts_with_private_locators: 94
   pdfs_tracked_99_kems_langmuir: 0
   pdfs_without_extract: 0
-  extracts_without_pdf: 861
+  extracts_without_pdf: 862
   alias_groups_needing_resolution: 94
 gaps:
   pdfs_without_extract: []
@@ -122,6 +122,7 @@ gaps:
   - cho-suito-1994-cas-slag-activities
   - christensen-conway-kelley-1960-ri5565-aluminate-ferrite-thermal
   - christopoulou-2019-jace102-508-aam
+  - cohen-2004-open-system-chondrule-melting
   - cohen-2006-iron-silicate-reduction-isotopes
   - colson-colson-1995-chromium-dimer-lpsc
   - colson-floden-1998-lpsc-co-nickel-activity
@@ -893,6 +894,7 @@ gaps:
   - boulliung-2025-mercury-volatile-metals-magmatic
   - boulliung-wood-2022-so2-solubility-silicate-melts
   - busemann-2024-noble-gases-ryugu-bennu
+  - cohen-2004-open-system-chondrule-melting
   - cohen-2006-iron-silicate-reduction-isotopes
   - dans-loffler-1930-na-silicate-zirconia-phase-equilibria
   - day-2020-trinitite-volatility
@@ -928,6 +930,7 @@ gaps:
   - kems-032-copland-jacobson-2010
   - kems-035-sauerborn-2005
   - kems-036-sesko-2024
+  - kems-037-richter-2002
   - kems-038-matchett-2006
   - kems-040-stolyarova-2015
   - kems-041-sossi-fegley-2018
@@ -957,6 +960,7 @@ gaps:
   - prikusuma-et-al-2024-cmas-ferronickel-equilibria
   - rusiecka-2026-chlorine-data
   - rusiecka-wood-2025-chlorine-nacl-hydrous-basaltic-melts
+  - shimaoka-nakamura-1989-nipr2-252
   - shornikov-2013-potassium-silicate-thermodynamics
   - shtenberg-2020-alkaline-oxide-thermodynamic-regression
   - smales-1971-lpsc-12022
@@ -7730,6 +7734,65 @@ sources:
       error: null
       last_stage: extracted
       date: '2026-10-05'
+    commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+- source_id: cohen-2004-open-system-chondrule-melting
+  aliases: []
+  citation: Cohen, B. A., Hewins, R. H. and Alexander, C. M. O'D. (2004), 'The formation of chondrules
+    by open-system melting of nebular condensates', Geochimica et Cosmochimica Acta 68(7), 1661–1675.
+  doi: 10.1016/j.gca.2003.09.009
+  report_number: null
+  identifier: 10.1016/j.gca.2003.09.009
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: unknown
+  extracts:
+  - path: data/literature/extracts/cohen-2004-open-system-chondrule-melting.yaml
+    review_status: draft
+    rows: 1
+    locator_status: private_path
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/cohen-2004-open-system-chondrule-melting/cohen-2004-open-system-chondrule-melting.pdf
+      present: true
+      sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      matches_simulator: null
+    sidecar:
+      path: raw/cohen-2004-open-system-chondrule-melting/sidecar.yaml
+      present: true
+    text:
+      path: text/cohen-2004-open-system-chondrule-melting
+      exists: true
+      file_count: 31
+    tables:
+      path: tables/cohen-2004-open-system-chondrule-melting
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/cohen-2004-open-system-chondrule-melting.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/cohen-2004-open-system-chondrule-melting.yaml
+      present: false
+      error: null
+      last_stage: null
+      date: null
     commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
 - source_id: cohen-2006-iron-silicate-reduction-isotopes
   aliases: []
@@ -18747,7 +18810,8 @@ sources:
   extracts:
   - path: data/literature/extracts/kems-037-richter-2002.yaml
     review_status: draft
-    rows: 0
+    rows: 3
+    locator_status: private_path
   battery_datasets: []
   hunt_ids: []
   copies: []
@@ -38215,6 +38279,7 @@ sources:
   - path: data/literature/extracts/shimaoka-nakamura-1989-nipr2-252.yaml
     review_status: draft
     rows: 12
+    locator_status: private_path
   battery_datasets: []
   hunt_ids: []
   copies: []

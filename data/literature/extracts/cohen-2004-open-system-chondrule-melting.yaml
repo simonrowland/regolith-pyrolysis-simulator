@@ -1,0 +1,4608 @@
+schema_version: literature_extract.v1
+source_id: cohen-2004-open-system-chondrule-melting
+source:
+  citation: Cohen, B. A., Hewins, R. H. and Alexander, C. M. O'D. (2004), 'The formation of chondrules by open-system
+    melting of nebular condensates', Geochimica et Cosmochimica Acta 68(7), 1661–1675.
+  doi: 10.1016/j.gca.2003.09.009
+  year: 2004
+extraction:
+  method: Table 1 and Table 2 were transcribed to corpus CSVs and checked against 240 dpi (Table 1) and 300 dpi
+    (Table 2) PDF renders. CI-like prepared material (Table 1) is distinguished from the volatile-free CI reference
+    in Table 2. Method conditions were checked against the 240 dpi render of physical PDF page 2.
+  date: '2026-12-10'
+  worker: w1210resext
+  provenance_path: raw/cohen-2004-open-system-chondrule-melting/cohen-2004-open-system-chondrule-melting.pdf
+review_status: draft
+fidelity_samples:
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.composition_wt_pct.SiO2
+  value: '40.34'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: CI
+    column: SiO2
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.composition_wt_pct.Al2O3
+  value: '3.36'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: CI
+    column: Al2O3
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.composition_wt_pct.TiO2
+  value: '0.08'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: CI
+    column: TiO2
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.composition_wt_pct.FeO
+  value: '25.72'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: CI
+    column: FeO
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.composition_wt_pct.MnO
+  value: '0.28'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: CI
+    column: MnO
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.composition_wt_pct.MgO
+  value: '28.05'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: CI
+    column: MgO
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.composition_wt_pct.CaO
+  value: '2.17'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: CI
+    column: CaO
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0]
+  value:
+    sample_id: 1h
+    T_C: '1580'
+    time_h_as_published: '1'
+    initial_charge_mass_mg_as_published: '59.9'
+    final_charge_mass_mg_as_published: '44.64'
+    mass_loss_pct: '25.47'
+    liquidus_C_as_published: '1640'
+    SiO2_wt_pct: '40.19'
+    Al2O3_wt_pct: '3.35'
+    TiO2_wt_pct: '0.09'
+    FeO_wt_pct: '24.90'
+    MnO_wt_pct: '0.20'
+    MgO_wt_pct: '28.62'
+    CaO_wt_pct: '2.24'
+    point_conditions:
+      temperature_C:
+        state:
+          tag: value
+          value: '1580'
+        locator:
+          page: 2
+          published_page: 1662
+          pdf_page_index: 1
+          section: 2.1 Conditions for the Evaporation of CI Material
+          quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+          source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+          source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+          line_range: '2'
+      duration_h:
+        state:
+          tag: value
+          value: '1'
+        locator:
+          page: 4
+          published_page: 1664
+          pdf_page_index: 3
+          table: '2'
+          row: 1h
+          column: oxide wt%, liquidus, time, charge weights and mass loss
+          quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+          source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+          source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+          line_range: '3'
+    field_locators:
+      sample_id:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: run
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+      T_C:
+        page: 2
+        published_page: 1662
+        pdf_page_index: 1
+        section: 2.1 Conditions for the Evaporation of CI Material
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+        source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '2'
+      time_h_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: time_h
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+      initial_charge_mass_mg_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: weight_initial_mg
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+      final_charge_mass_mg_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: weight_final_mg
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+      mass_loss_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: mass_loss_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+      liquidus_C_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: liquidus_C
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+      SiO2_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: SiO2_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+      Al2O3_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: Al2O3_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+      TiO2_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: TiO2_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+      FeO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: FeO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+      MnO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: MnO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+      MgO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: MgO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+      CaO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 1h
+        column: CaO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+    locator:
+      page: 4
+      published_page: 1664
+      pdf_page_index: 3
+      table: '2'
+      row: 1h
+      column: oxide wt%, liquidus, time, charge weights and mass loss
+      quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+      source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+      source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      line_range: '3'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].sample_id
+  value: 1h
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].time_h_as_published
+  value: '1'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: time_h
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].initial_charge_mass_mg_as_published
+  value: '59.9'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: weight_initial_mg
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].final_charge_mass_mg_as_published
+  value: '44.64'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: weight_final_mg
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].mass_loss_pct
+  value: '25.47'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: mass_loss_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].liquidus_C_as_published
+  value: '1640'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: liquidus_C
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].SiO2_wt_pct
+  value: '40.19'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: SiO2_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].Al2O3_wt_pct
+  value: '3.35'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: Al2O3_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].TiO2_wt_pct
+  value: '0.09'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: TiO2_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].FeO_wt_pct
+  value: '24.90'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: FeO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].MnO_wt_pct
+  value: '0.20'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: MnO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].MgO_wt_pct
+  value: '28.62'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: MgO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].CaO_wt_pct
+  value: '2.24'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: CaO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].T_C
+  value: '1580'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].point_conditions.duration_h.state.value
+  value: '1'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 1h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[0].point_conditions.temperature_C.state.value
+  value: '1580'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1]
+  value:
+    sample_id: 2h
+    T_C: '1580'
+    time_h_as_published: '2'
+    initial_charge_mass_mg_as_published: '56.6'
+    final_charge_mass_mg_as_published: '39.73'
+    mass_loss_pct: '29.80'
+    liquidus_C_as_published: '1646'
+    SiO2_wt_pct: '41.68'
+    Al2O3_wt_pct: '3.64'
+    TiO2_wt_pct: '0.08'
+    FeO_wt_pct: '21.17'
+    MnO_wt_pct: '0.19'
+    MgO_wt_pct: '30.43'
+    CaO_wt_pct: '2.37'
+    point_conditions:
+      temperature_C:
+        state:
+          tag: value
+          value: '1580'
+        locator:
+          page: 2
+          published_page: 1662
+          pdf_page_index: 1
+          section: 2.1 Conditions for the Evaporation of CI Material
+          quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+          source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+          source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+          line_range: '2'
+      duration_h:
+        state:
+          tag: value
+          value: '2'
+        locator:
+          page: 4
+          published_page: 1664
+          pdf_page_index: 3
+          table: '2'
+          row: 2h
+          column: oxide wt%, liquidus, time, charge weights and mass loss
+          quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+          source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+          source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+          line_range: '4'
+    field_locators:
+      sample_id:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: run
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+      T_C:
+        page: 2
+        published_page: 1662
+        pdf_page_index: 1
+        section: 2.1 Conditions for the Evaporation of CI Material
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+        source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '2'
+      time_h_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: time_h
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+      initial_charge_mass_mg_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: weight_initial_mg
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+      final_charge_mass_mg_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: weight_final_mg
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+      mass_loss_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: mass_loss_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+      liquidus_C_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: liquidus_C
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+      SiO2_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: SiO2_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+      Al2O3_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: Al2O3_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+      TiO2_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: TiO2_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+      FeO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: FeO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+      MnO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: MnO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+      MgO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: MgO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+      CaO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 2h
+        column: CaO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '4'
+    locator:
+      page: 4
+      published_page: 1664
+      pdf_page_index: 3
+      table: '2'
+      row: 2h
+      column: oxide wt%, liquidus, time, charge weights and mass loss
+      quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+      source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+      source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      line_range: '4'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].sample_id
+  value: 2h
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].time_h_as_published
+  value: '2'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: time_h
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].initial_charge_mass_mg_as_published
+  value: '56.6'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: weight_initial_mg
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].final_charge_mass_mg_as_published
+  value: '39.73'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: weight_final_mg
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].mass_loss_pct
+  value: '29.80'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: mass_loss_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].liquidus_C_as_published
+  value: '1646'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: liquidus_C
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].SiO2_wt_pct
+  value: '41.68'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: SiO2_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].Al2O3_wt_pct
+  value: '3.64'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: Al2O3_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].TiO2_wt_pct
+  value: '0.08'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: TiO2_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].FeO_wt_pct
+  value: '21.17'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: FeO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].MnO_wt_pct
+  value: '0.19'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: MnO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].MgO_wt_pct
+  value: '30.43'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: MgO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].CaO_wt_pct
+  value: '2.37'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: CaO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].T_C
+  value: '1580'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].point_conditions.duration_h.state.value
+  value: '2'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 2h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[1].point_conditions.temperature_C.state.value
+  value: '1580'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2]
+  value:
+    sample_id: 4h
+    T_C: '1580'
+    time_h_as_published: '4'
+    initial_charge_mass_mg_as_published: '63.4'
+    final_charge_mass_mg_as_published: '38.99'
+    mass_loss_pct: '38.51'
+    liquidus_C_as_published: '1661'
+    SiO2_wt_pct: '45.49'
+    Al2O3_wt_pct: '4.16'
+    TiO2_wt_pct: '0.10'
+    FeO_wt_pct: '12.87'
+    MnO_wt_pct: '0.14'
+    MgO_wt_pct: '34.61'
+    CaO_wt_pct: '2.60'
+    point_conditions:
+      temperature_C:
+        state:
+          tag: value
+          value: '1580'
+        locator:
+          page: 2
+          published_page: 1662
+          pdf_page_index: 1
+          section: 2.1 Conditions for the Evaporation of CI Material
+          quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+          source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+          source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+          line_range: '2'
+      duration_h:
+        state:
+          tag: value
+          value: '4'
+        locator:
+          page: 4
+          published_page: 1664
+          pdf_page_index: 3
+          table: '2'
+          row: 4h
+          column: oxide wt%, liquidus, time, charge weights and mass loss
+          quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+          source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+          source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+          line_range: '5'
+    field_locators:
+      sample_id:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: run
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+      T_C:
+        page: 2
+        published_page: 1662
+        pdf_page_index: 1
+        section: 2.1 Conditions for the Evaporation of CI Material
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+        source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '2'
+      time_h_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: time_h
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+      initial_charge_mass_mg_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: weight_initial_mg
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+      final_charge_mass_mg_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: weight_final_mg
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+      mass_loss_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: mass_loss_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+      liquidus_C_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: liquidus_C
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+      SiO2_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: SiO2_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+      Al2O3_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: Al2O3_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+      TiO2_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: TiO2_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+      FeO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: FeO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+      MnO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: MnO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+      MgO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: MgO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+      CaO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 4h
+        column: CaO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '5'
+    locator:
+      page: 4
+      published_page: 1664
+      pdf_page_index: 3
+      table: '2'
+      row: 4h
+      column: oxide wt%, liquidus, time, charge weights and mass loss
+      quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+      source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+      source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      line_range: '5'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].sample_id
+  value: 4h
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].time_h_as_published
+  value: '4'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: time_h
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].initial_charge_mass_mg_as_published
+  value: '63.4'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: weight_initial_mg
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].final_charge_mass_mg_as_published
+  value: '38.99'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: weight_final_mg
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].mass_loss_pct
+  value: '38.51'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: mass_loss_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].liquidus_C_as_published
+  value: '1661'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: liquidus_C
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].SiO2_wt_pct
+  value: '45.49'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: SiO2_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].Al2O3_wt_pct
+  value: '4.16'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: Al2O3_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].TiO2_wt_pct
+  value: '0.10'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: TiO2_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].FeO_wt_pct
+  value: '12.87'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: FeO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].MnO_wt_pct
+  value: '0.14'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: MnO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].MgO_wt_pct
+  value: '34.61'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: MgO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].CaO_wt_pct
+  value: '2.60'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: CaO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].T_C
+  value: '1580'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].point_conditions.duration_h.state.value
+  value: '4'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 4h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[2].point_conditions.temperature_C.state.value
+  value: '1580'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3]
+  value:
+    sample_id: 6h
+    T_C: '1580'
+    time_h_as_published: '6'
+    initial_charge_mass_mg_as_published: '70.4'
+    final_charge_mass_mg_as_published: '38.87'
+    mass_loss_pct: '44.79'
+    liquidus_C_as_published: '1702'
+    SiO2_wt_pct: '47.25'
+    Al2O3_wt_pct: '4.63'
+    TiO2_wt_pct: '0.11'
+    FeO_wt_pct: '3.61'
+    MnO_wt_pct: '0.07'
+    MgO_wt_pct: '40.70'
+    CaO_wt_pct: '3.10'
+    point_conditions:
+      temperature_C:
+        state:
+          tag: value
+          value: '1580'
+        locator:
+          page: 2
+          published_page: 1662
+          pdf_page_index: 1
+          section: 2.1 Conditions for the Evaporation of CI Material
+          quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+          source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+          source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+          line_range: '2'
+      duration_h:
+        state:
+          tag: value
+          value: '6'
+        locator:
+          page: 4
+          published_page: 1664
+          pdf_page_index: 3
+          table: '2'
+          row: 6h
+          column: oxide wt%, liquidus, time, charge weights and mass loss
+          quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+          source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+          source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+          line_range: '6'
+    field_locators:
+      sample_id:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: run
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+      T_C:
+        page: 2
+        published_page: 1662
+        pdf_page_index: 1
+        section: 2.1 Conditions for the Evaporation of CI Material
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+        source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '2'
+      time_h_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: time_h
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+      initial_charge_mass_mg_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: weight_initial_mg
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+      final_charge_mass_mg_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: weight_final_mg
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+      mass_loss_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: mass_loss_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+      liquidus_C_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: liquidus_C
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+      SiO2_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: SiO2_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+      Al2O3_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: Al2O3_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+      TiO2_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: TiO2_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+      FeO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: FeO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+      MnO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: MnO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+      MgO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: MgO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+      CaO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 6h
+        column: CaO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '6'
+    locator:
+      page: 4
+      published_page: 1664
+      pdf_page_index: 3
+      table: '2'
+      row: 6h
+      column: oxide wt%, liquidus, time, charge weights and mass loss
+      quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+      source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+      source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      line_range: '6'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].sample_id
+  value: 6h
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].time_h_as_published
+  value: '6'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: time_h
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].initial_charge_mass_mg_as_published
+  value: '70.4'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: weight_initial_mg
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].final_charge_mass_mg_as_published
+  value: '38.87'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: weight_final_mg
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].mass_loss_pct
+  value: '44.79'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: mass_loss_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].liquidus_C_as_published
+  value: '1702'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: liquidus_C
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].SiO2_wt_pct
+  value: '47.25'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: SiO2_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].Al2O3_wt_pct
+  value: '4.63'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: Al2O3_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].TiO2_wt_pct
+  value: '0.11'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: TiO2_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].FeO_wt_pct
+  value: '3.61'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: FeO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].MnO_wt_pct
+  value: '0.07'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: MnO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].MgO_wt_pct
+  value: '40.70'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: MgO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].CaO_wt_pct
+  value: '3.10'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: CaO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].T_C
+  value: '1580'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].point_conditions.duration_h.state.value
+  value: '6'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 6h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[3].point_conditions.temperature_C.state.value
+  value: '1580'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4]
+  value:
+    sample_id: 12h
+    T_C: '1580'
+    time_h_as_published: '12'
+    initial_charge_mass_mg_as_published: '74.5'
+    final_charge_mass_mg_as_published: '31.98'
+    mass_loss_pct: '57.08'
+    liquidus_C_as_published: '1775'
+    SiO2_wt_pct: '41.76'
+    Al2O3_wt_pct: '5.96'
+    TiO2_wt_pct: '0.12'
+    FeO_wt_pct: '0.96'
+    MnO_wt_pct: '0.02'
+    MgO_wt_pct: '46.75'
+    CaO_wt_pct: '3.91'
+    point_conditions:
+      temperature_C:
+        state:
+          tag: value
+          value: '1580'
+        locator:
+          page: 2
+          published_page: 1662
+          pdf_page_index: 1
+          section: 2.1 Conditions for the Evaporation of CI Material
+          quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+          source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+          source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+          line_range: '2'
+      duration_h:
+        state:
+          tag: value
+          value: '12'
+        locator:
+          page: 4
+          published_page: 1664
+          pdf_page_index: 3
+          table: '2'
+          row: 12h
+          column: oxide wt%, liquidus, time, charge weights and mass loss
+          quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+          source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+          source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+          line_range: '7'
+    field_locators:
+      sample_id:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: run
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+      T_C:
+        page: 2
+        published_page: 1662
+        pdf_page_index: 1
+        section: 2.1 Conditions for the Evaporation of CI Material
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+        source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '2'
+      time_h_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: time_h
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+      initial_charge_mass_mg_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: weight_initial_mg
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+      final_charge_mass_mg_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: weight_final_mg
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+      mass_loss_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: mass_loss_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+      liquidus_C_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: liquidus_C
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+      SiO2_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: SiO2_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+      Al2O3_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: Al2O3_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+      TiO2_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: TiO2_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+      FeO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: FeO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+      MnO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: MnO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+      MgO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: MgO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+      CaO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 12h
+        column: CaO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '7'
+    locator:
+      page: 4
+      published_page: 1664
+      pdf_page_index: 3
+      table: '2'
+      row: 12h
+      column: oxide wt%, liquidus, time, charge weights and mass loss
+      quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+      source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+      source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      line_range: '7'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].sample_id
+  value: 12h
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].time_h_as_published
+  value: '12'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: time_h
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].initial_charge_mass_mg_as_published
+  value: '74.5'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: weight_initial_mg
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].final_charge_mass_mg_as_published
+  value: '31.98'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: weight_final_mg
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].mass_loss_pct
+  value: '57.08'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: mass_loss_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].liquidus_C_as_published
+  value: '1775'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: liquidus_C
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].SiO2_wt_pct
+  value: '41.76'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: SiO2_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].Al2O3_wt_pct
+  value: '5.96'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: Al2O3_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].TiO2_wt_pct
+  value: '0.12'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: TiO2_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].FeO_wt_pct
+  value: '0.96'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: FeO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].MnO_wt_pct
+  value: '0.02'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: MnO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].MgO_wt_pct
+  value: '46.75'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: MgO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].CaO_wt_pct
+  value: '3.91'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: CaO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].T_C
+  value: '1580'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].point_conditions.duration_h.state.value
+  value: '12'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 12h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[4].point_conditions.temperature_C.state.value
+  value: '1580'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5]
+  value:
+    sample_id: 18h
+    T_C: '1580'
+    time_h_as_published: '18'
+    initial_charge_mass_mg_as_published: '70.0'
+    final_charge_mass_mg_as_published: '23.34'
+    mass_loss_pct: '66.66'
+    liquidus_C_as_published: '1782'
+    SiO2_wt_pct: '38.66'
+    Al2O3_wt_pct: '7.67'
+    TiO2_wt_pct: '0.16'
+    FeO_wt_pct: '1.20'
+    MnO_wt_pct: '0.02'
+    MgO_wt_pct: '46.56'
+    CaO_wt_pct: '4.87'
+    point_conditions:
+      temperature_C:
+        state:
+          tag: value
+          value: '1580'
+        locator:
+          page: 2
+          published_page: 1662
+          pdf_page_index: 1
+          section: 2.1 Conditions for the Evaporation of CI Material
+          quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+          source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+          source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+          line_range: '2'
+      duration_h:
+        state:
+          tag: value
+          value: '18'
+        locator:
+          page: 4
+          published_page: 1664
+          pdf_page_index: 3
+          table: '2'
+          row: 18h
+          column: oxide wt%, liquidus, time, charge weights and mass loss
+          quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+          source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+          source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+          line_range: '8'
+    field_locators:
+      sample_id:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: run
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+      T_C:
+        page: 2
+        published_page: 1662
+        pdf_page_index: 1
+        section: 2.1 Conditions for the Evaporation of CI Material
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+        source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '2'
+      time_h_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: time_h
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+      initial_charge_mass_mg_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: weight_initial_mg
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+      final_charge_mass_mg_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: weight_final_mg
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+      mass_loss_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: mass_loss_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+      liquidus_C_as_published:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: liquidus_C
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+      SiO2_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: SiO2_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+      Al2O3_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: Al2O3_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+      TiO2_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: TiO2_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+      FeO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: FeO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+      MnO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: MnO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+      MgO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: MgO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+      CaO_wt_pct:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: 18h
+        column: CaO_wt_pct
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '8'
+    locator:
+      page: 4
+      published_page: 1664
+      pdf_page_index: 3
+      table: '2'
+      row: 18h
+      column: oxide wt%, liquidus, time, charge weights and mass loss
+      quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+      source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+      source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      line_range: '8'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].sample_id
+  value: 18h
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].time_h_as_published
+  value: '18'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: time_h
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].initial_charge_mass_mg_as_published
+  value: '70.0'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: weight_initial_mg
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].final_charge_mass_mg_as_published
+  value: '23.34'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: weight_final_mg
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].mass_loss_pct
+  value: '66.66'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: mass_loss_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].liquidus_C_as_published
+  value: '1782'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: liquidus_C
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].SiO2_wt_pct
+  value: '38.66'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: SiO2_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].Al2O3_wt_pct
+  value: '7.67'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: Al2O3_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].TiO2_wt_pct
+  value: '0.16'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: TiO2_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].FeO_wt_pct
+  value: '1.20'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: FeO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].MnO_wt_pct
+  value: '0.02'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: MnO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].MgO_wt_pct
+  value: '46.56'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: MgO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].CaO_wt_pct
+  value: '4.87'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: CaO_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].T_C
+  value: '1580'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].point_conditions.duration_h.state.value
+  value: '18'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: 18h
+    column: oxide wt%, liquidus, time, charge weights and mass loss
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.series[5].point_conditions.temperature_C.state.value
+  value: '1580'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.context[cohen_2004_table1_ci_like_starting_material].values.composition_wt_pct.SiO2
+  value: '30.69'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    table: '1'
+    row: SiO2
+    column: CI_like_material_this_study_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+    source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.context[cohen_2004_table1_ci_like_starting_material].values.composition_wt_pct.Al2O3
+  value: '2.56'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    table: '1'
+    row: Al2O3
+    column: CI_like_material_this_study_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+    source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '3'
+- path: species.Mg.context[cohen_2004_table1_ci_like_starting_material].values.composition_wt_pct.TiO2
+  value: '0.06'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    table: '1'
+    row: TiO2
+    column: CI_like_material_this_study_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+    source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '4'
+- path: species.Mg.context[cohen_2004_table1_ci_like_starting_material].values.composition_wt_pct.FeO
+  value: '18.21'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    table: '1'
+    row: FeO
+    column: CI_like_material_this_study_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+    source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '5'
+- path: species.Mg.context[cohen_2004_table1_ci_like_starting_material].values.composition_wt_pct.MnO
+  value: '0.21'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    table: '1'
+    row: MnO
+    column: CI_like_material_this_study_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+    source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '6'
+- path: species.Mg.context[cohen_2004_table1_ci_like_starting_material].values.composition_wt_pct.MgO
+  value: '21.35'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    table: '1'
+    row: MgO
+    column: CI_like_material_this_study_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+    source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '7'
+- path: species.Mg.context[cohen_2004_table1_ci_like_starting_material].values.composition_wt_pct.CaO
+  value: '1.65'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    table: '1'
+    row: CaO
+    column: CI_like_material_this_study_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+    source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '8'
+- path: species.Mg.context[cohen_2004_table1_ci_like_starting_material].values.composition_wt_pct.Na2O
+  value: '1.08'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    table: '1'
+    row: Na2O
+    column: CI_like_material_this_study_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+    source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '9'
+- path: species.Mg.context[cohen_2004_table1_ci_like_starting_material].values.composition_wt_pct.K2O
+  value: '0.14'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    table: '1'
+    row: K2O
+    column: CI_like_material_this_study_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+    source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '10'
+- path: species.Mg.context[cohen_2004_table1_ci_like_starting_material].values.composition_wt_pct.FeS
+  value: '20.27'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    table: '1'
+    row: FeS
+    column: CI_like_material_this_study_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+    source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '11'
+- path: species.Mg.context[cohen_2004_table1_ci_like_starting_material].values.composition_wt_pct.C
+  value: '3.77'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    table: '1'
+    row: C
+    column: CI_like_material_this_study_wt_pct
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+    source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '12'
+- path: species.Mg.context[cohen_2004_table1_ci_like_starting_material].values.total_wt_pct_as_printed
+  value: '100'
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    table: '1'
+    row: CI-like material in this study
+    column: Total
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+    source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '13'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].values.liquidus_C_as_published
+  value: '1633'
+  locator:
+    page: 4
+    published_page: 1664
+    pdf_page_index: 3
+    table: '2'
+    row: CI
+    column: liquidus_C
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+    source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].point_conditions.total_pressure_as_published.state.value
+  value: 1 × 10^-2 torr total (1.31 × 10^-5 atm) after H2 introduction
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].point_conditions.atmosphere.state.value
+  value: H2 introduced after the furnace reached 1 × 10^-4 torr
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+- path: species.Mg.observations[cohen_2004_table2_ci_residue_series].point_conditions.apparatus.state.value
+  value: DelTech vertical muffle-tube vacuum furnace
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+benches:
+- id: cohen-ci-deltech-furnace
+  identity:
+    basis: described_in_this_work
+  apparatus_family:
+    state:
+      tag: value
+      value: DelTech vertical muffle-tube vacuum furnace
+    locator:
+      page: 2
+      published_page: 1662
+      pdf_page_index: 1
+      section: 2.1 Conditions for the Evaporation of CI Material
+      quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+      source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+      source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      line_range: '2'
+  temperature_measurement:
+    state:
+      tag: value
+      value: S-type thermocouple calibrated against palladium melting point; estimated uncertainty ±5 °C
+    locator:
+      page: 2
+      published_page: 1662
+      pdf_page_index: 1
+      section: 2.1 Conditions for the Evaporation of CI Material
+      quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+      source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+      source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      line_range: '2'
+  pressure_measurement:
+    state:
+      tag: value
+      value: HPS TC61 turbo-pump and HPS 941 cold-cathode pressure gauge
+    locator:
+      page: 2
+      published_page: 1662
+      pdf_page_index: 1
+      section: 2.1 Conditions for the Evaporation of CI Material
+      quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+      source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+      source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      line_range: '2'
+  sample_support:
+    state:
+      tag: value
+      value: Re-wire loops electroplated with iron
+    locator:
+      page: 2
+      published_page: 1662
+      pdf_page_index: 1
+      section: 2.1 Conditions for the Evaporation of CI Material
+      quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+      source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+      source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      line_range: '2'
+experiments:
+- experiment_id: ci-like-open-system-evaporation
+  bench_id: cohen-ci-deltech-furnace
+  method: open-system evaporation under hydrogen
+  locator:
+    page: 2
+    published_page: 1662
+    pdf_page_index: 1
+    section: 2.1 Conditions for the Evaporation of CI Material
+    quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+    source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+    source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+    line_range: '2'
+  sample:
+    printed_composition:
+      state:
+        tag: value
+        value: CI-like mineral mixture with FeS and kerogen; Table 1 composition
+      locator:
+        page: 2
+        published_page: 1662
+        pdf_page_index: 1
+        table: '1'
+        row: CI-like material in this study
+        column: starting material
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+        source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '2'
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_components
+          amount_basis: mass_percent
+          components:
+          - - SiO2
+            - '30.69'
+          - - Al2O3
+            - '2.56'
+          - - TiO2
+            - '0.06'
+          - - FeO
+            - '18.21'
+          - - MnO
+            - '0.21'
+          - - MgO
+            - '21.35'
+          - - CaO
+            - '1.65'
+          - - Na2O
+            - '1.08'
+          - - K2O
+            - '0.14'
+          - - FeS
+            - '20.27'
+          - - C
+            - '3.77'
+      locator:
+        page: 2
+        published_page: 1662
+        pdf_page_index: 1
+        table: '1'
+        row: CI-like material in this study
+        column: starting material
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+        source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '2'
+  pressure_as_published:
+    state:
+      tag: value
+      value: Furnace at 1 × 10^-4 torr (1.31 × 10^-7 atm), then H2 to total 1 × 10^-2 torr (1.31 × 10^-5 atm)
+    locator:
+      page: 2
+      published_page: 1662
+      pdf_page_index: 1
+      section: 2.1 Conditions for the Evaporation of CI Material
+      quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+      source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+      source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      line_range: '2'
+  atmosphere:
+    state:
+      tag: value
+      value: H2
+    locator:
+      page: 2
+      published_page: 1662
+      pdf_page_index: 1
+      section: 2.1 Conditions for the Evaporation of CI Material
+      quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+      source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+      source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+      line_range: '2'
+  thermal_schedule:
+    duration_as_published:
+      state:
+        tag: value
+        value: 1, 2, 4, 6, 12 and 18 h
+      locator:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: heated charge rows
+        column: time_h
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '3'
+    quench_as_published:
+      state:
+        tag: value
+        value: Charges pulled from hotspot; approximately 1000 °C/s
+      locator:
+        page: 2
+        published_page: 1662
+        pdf_page_index: 1
+        section: 2.1 Conditions for the Evaporation of CI Material
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+        source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '2'
+species:
+  Mg:
+    observations:
+    - observation_id: cohen_2004_table2_ci_residue_series
+      type: composition_series
+      experiment: ci-like-open-system-evaporation
+      locator:
+        page: 4
+        published_page: 1664
+        pdf_page_index: 3
+        table: '2'
+        row: CI and six heated charges
+        column: CI starting composition and oxide wt%
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+        source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '2'
+      units: oxide wt%, h, mg and mass-loss wt% as printed
+      phase: l
+      regime: open-system melting under hydrogen at low total pressure
+      point_conditions:
+        total_pressure_as_published:
+          state:
+            tag: value
+            value: 1 × 10^-2 torr total (1.31 × 10^-5 atm) after H2 introduction
+          locator:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            section: 2.1 Conditions for the Evaporation of CI Material
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+            source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '2'
+        atmosphere:
+          state:
+            tag: value
+            value: H2 introduced after the furnace reached 1 × 10^-4 torr
+          locator:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            section: 2.1 Conditions for the Evaporation of CI Material
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+            source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '2'
+        apparatus:
+          state:
+            tag: value
+            value: DelTech vertical muffle-tube vacuum furnace
+          locator:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            section: 2.1 Conditions for the Evaporation of CI Material
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+            source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '2'
+      values:
+        quantity: residue_composition_vs_time
+        method_class: measured_direct
+        evidence_class: authors_table_from_this_work
+        composition_id: CI-like chondrule material, volatile-free reference composition
+        starting_composition_basis_as_published: The volatile-free CI reference composition is listed separately
+          from the prepared CI-like material, which includes FeS and kerogen.
+        mass_loss_reference: Mass loss relative to the initial charge mass at the initial baseline.
+        composition_wt_pct:
+          SiO2: '40.34'
+          Al2O3: '3.36'
+          TiO2: '0.08'
+          FeO: '25.72'
+          MnO: '0.28'
+          MgO: '28.05'
+          CaO: '2.17'
+        field_locators:
+          composition_wt_pct.SiO2:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: CI
+            column: SiO2
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '2'
+          composition_wt_pct.Al2O3:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: CI
+            column: Al2O3
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '2'
+          composition_wt_pct.TiO2:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: CI
+            column: TiO2
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '2'
+          composition_wt_pct.FeO:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: CI
+            column: FeO
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '2'
+          composition_wt_pct.MnO:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: CI
+            column: MnO
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '2'
+          composition_wt_pct.MgO:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: CI
+            column: MgO
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '2'
+          composition_wt_pct.CaO:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: CI
+            column: CaO
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '2'
+          liquidus_C_as_published:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: CI
+            column: liquidus_C
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '2'
+        liquidus_C_as_published: '1633'
+        series:
+        - sample_id: 1h
+          T_C: '1580'
+          time_h_as_published: '1'
+          initial_charge_mass_mg_as_published: '59.9'
+          final_charge_mass_mg_as_published: '44.64'
+          mass_loss_pct: '25.47'
+          liquidus_C_as_published: '1640'
+          SiO2_wt_pct: '40.19'
+          Al2O3_wt_pct: '3.35'
+          TiO2_wt_pct: '0.09'
+          FeO_wt_pct: '24.90'
+          MnO_wt_pct: '0.20'
+          MgO_wt_pct: '28.62'
+          CaO_wt_pct: '2.24'
+          point_conditions:
+            temperature_C:
+              state:
+                tag: value
+                value: '1580'
+              locator:
+                page: 2
+                published_page: 1662
+                pdf_page_index: 1
+                section: 2.1 Conditions for the Evaporation of CI Material
+                quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+                source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+                source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+                line_range: '2'
+            duration_h:
+              state:
+                tag: value
+                value: '1'
+              locator:
+                page: 4
+                published_page: 1664
+                pdf_page_index: 3
+                table: '2'
+                row: 1h
+                column: oxide wt%, liquidus, time, charge weights and mass loss
+                quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+                source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+                source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+                line_range: '3'
+          field_locators:
+            sample_id:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: run
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+            T_C:
+              page: 2
+              published_page: 1662
+              pdf_page_index: 1
+              section: 2.1 Conditions for the Evaporation of CI Material
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+              source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '2'
+            time_h_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: time_h
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+            initial_charge_mass_mg_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: weight_initial_mg
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+            final_charge_mass_mg_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: weight_final_mg
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+            mass_loss_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: mass_loss_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+            liquidus_C_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: liquidus_C
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+            SiO2_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: SiO2_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+            Al2O3_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: Al2O3_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+            TiO2_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: TiO2_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+            FeO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: FeO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+            MnO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: MnO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+            MgO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: MgO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+            CaO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 1h
+              column: CaO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '3'
+          locator:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: 1h
+            column: oxide wt%, liquidus, time, charge weights and mass loss
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '3'
+        - sample_id: 2h
+          T_C: '1580'
+          time_h_as_published: '2'
+          initial_charge_mass_mg_as_published: '56.6'
+          final_charge_mass_mg_as_published: '39.73'
+          mass_loss_pct: '29.80'
+          liquidus_C_as_published: '1646'
+          SiO2_wt_pct: '41.68'
+          Al2O3_wt_pct: '3.64'
+          TiO2_wt_pct: '0.08'
+          FeO_wt_pct: '21.17'
+          MnO_wt_pct: '0.19'
+          MgO_wt_pct: '30.43'
+          CaO_wt_pct: '2.37'
+          point_conditions:
+            temperature_C:
+              state:
+                tag: value
+                value: '1580'
+              locator:
+                page: 2
+                published_page: 1662
+                pdf_page_index: 1
+                section: 2.1 Conditions for the Evaporation of CI Material
+                quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+                source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+                source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+                line_range: '2'
+            duration_h:
+              state:
+                tag: value
+                value: '2'
+              locator:
+                page: 4
+                published_page: 1664
+                pdf_page_index: 3
+                table: '2'
+                row: 2h
+                column: oxide wt%, liquidus, time, charge weights and mass loss
+                quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+                source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+                source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+                line_range: '4'
+          field_locators:
+            sample_id:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: run
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+            T_C:
+              page: 2
+              published_page: 1662
+              pdf_page_index: 1
+              section: 2.1 Conditions for the Evaporation of CI Material
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+              source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '2'
+            time_h_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: time_h
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+            initial_charge_mass_mg_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: weight_initial_mg
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+            final_charge_mass_mg_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: weight_final_mg
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+            mass_loss_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: mass_loss_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+            liquidus_C_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: liquidus_C
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+            SiO2_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: SiO2_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+            Al2O3_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: Al2O3_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+            TiO2_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: TiO2_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+            FeO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: FeO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+            MnO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: MnO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+            MgO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: MgO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+            CaO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 2h
+              column: CaO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '4'
+          locator:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: 2h
+            column: oxide wt%, liquidus, time, charge weights and mass loss
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '4'
+        - sample_id: 4h
+          T_C: '1580'
+          time_h_as_published: '4'
+          initial_charge_mass_mg_as_published: '63.4'
+          final_charge_mass_mg_as_published: '38.99'
+          mass_loss_pct: '38.51'
+          liquidus_C_as_published: '1661'
+          SiO2_wt_pct: '45.49'
+          Al2O3_wt_pct: '4.16'
+          TiO2_wt_pct: '0.10'
+          FeO_wt_pct: '12.87'
+          MnO_wt_pct: '0.14'
+          MgO_wt_pct: '34.61'
+          CaO_wt_pct: '2.60'
+          point_conditions:
+            temperature_C:
+              state:
+                tag: value
+                value: '1580'
+              locator:
+                page: 2
+                published_page: 1662
+                pdf_page_index: 1
+                section: 2.1 Conditions for the Evaporation of CI Material
+                quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+                source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+                source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+                line_range: '2'
+            duration_h:
+              state:
+                tag: value
+                value: '4'
+              locator:
+                page: 4
+                published_page: 1664
+                pdf_page_index: 3
+                table: '2'
+                row: 4h
+                column: oxide wt%, liquidus, time, charge weights and mass loss
+                quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+                source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+                source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+                line_range: '5'
+          field_locators:
+            sample_id:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: run
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+            T_C:
+              page: 2
+              published_page: 1662
+              pdf_page_index: 1
+              section: 2.1 Conditions for the Evaporation of CI Material
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+              source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '2'
+            time_h_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: time_h
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+            initial_charge_mass_mg_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: weight_initial_mg
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+            final_charge_mass_mg_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: weight_final_mg
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+            mass_loss_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: mass_loss_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+            liquidus_C_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: liquidus_C
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+            SiO2_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: SiO2_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+            Al2O3_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: Al2O3_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+            TiO2_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: TiO2_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+            FeO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: FeO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+            MnO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: MnO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+            MgO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: MgO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+            CaO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 4h
+              column: CaO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '5'
+          locator:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: 4h
+            column: oxide wt%, liquidus, time, charge weights and mass loss
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '5'
+        - sample_id: 6h
+          T_C: '1580'
+          time_h_as_published: '6'
+          initial_charge_mass_mg_as_published: '70.4'
+          final_charge_mass_mg_as_published: '38.87'
+          mass_loss_pct: '44.79'
+          liquidus_C_as_published: '1702'
+          SiO2_wt_pct: '47.25'
+          Al2O3_wt_pct: '4.63'
+          TiO2_wt_pct: '0.11'
+          FeO_wt_pct: '3.61'
+          MnO_wt_pct: '0.07'
+          MgO_wt_pct: '40.70'
+          CaO_wt_pct: '3.10'
+          point_conditions:
+            temperature_C:
+              state:
+                tag: value
+                value: '1580'
+              locator:
+                page: 2
+                published_page: 1662
+                pdf_page_index: 1
+                section: 2.1 Conditions for the Evaporation of CI Material
+                quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+                source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+                source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+                line_range: '2'
+            duration_h:
+              state:
+                tag: value
+                value: '6'
+              locator:
+                page: 4
+                published_page: 1664
+                pdf_page_index: 3
+                table: '2'
+                row: 6h
+                column: oxide wt%, liquidus, time, charge weights and mass loss
+                quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+                source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+                source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+                line_range: '6'
+          field_locators:
+            sample_id:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: run
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+            T_C:
+              page: 2
+              published_page: 1662
+              pdf_page_index: 1
+              section: 2.1 Conditions for the Evaporation of CI Material
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+              source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '2'
+            time_h_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: time_h
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+            initial_charge_mass_mg_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: weight_initial_mg
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+            final_charge_mass_mg_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: weight_final_mg
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+            mass_loss_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: mass_loss_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+            liquidus_C_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: liquidus_C
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+            SiO2_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: SiO2_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+            Al2O3_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: Al2O3_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+            TiO2_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: TiO2_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+            FeO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: FeO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+            MnO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: MnO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+            MgO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: MgO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+            CaO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 6h
+              column: CaO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '6'
+          locator:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: 6h
+            column: oxide wt%, liquidus, time, charge weights and mass loss
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '6'
+        - sample_id: 12h
+          T_C: '1580'
+          time_h_as_published: '12'
+          initial_charge_mass_mg_as_published: '74.5'
+          final_charge_mass_mg_as_published: '31.98'
+          mass_loss_pct: '57.08'
+          liquidus_C_as_published: '1775'
+          SiO2_wt_pct: '41.76'
+          Al2O3_wt_pct: '5.96'
+          TiO2_wt_pct: '0.12'
+          FeO_wt_pct: '0.96'
+          MnO_wt_pct: '0.02'
+          MgO_wt_pct: '46.75'
+          CaO_wt_pct: '3.91'
+          point_conditions:
+            temperature_C:
+              state:
+                tag: value
+                value: '1580'
+              locator:
+                page: 2
+                published_page: 1662
+                pdf_page_index: 1
+                section: 2.1 Conditions for the Evaporation of CI Material
+                quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+                source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+                source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+                line_range: '2'
+            duration_h:
+              state:
+                tag: value
+                value: '12'
+              locator:
+                page: 4
+                published_page: 1664
+                pdf_page_index: 3
+                table: '2'
+                row: 12h
+                column: oxide wt%, liquidus, time, charge weights and mass loss
+                quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+                source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+                source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+                line_range: '7'
+          field_locators:
+            sample_id:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: run
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+            T_C:
+              page: 2
+              published_page: 1662
+              pdf_page_index: 1
+              section: 2.1 Conditions for the Evaporation of CI Material
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+              source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '2'
+            time_h_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: time_h
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+            initial_charge_mass_mg_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: weight_initial_mg
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+            final_charge_mass_mg_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: weight_final_mg
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+            mass_loss_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: mass_loss_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+            liquidus_C_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: liquidus_C
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+            SiO2_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: SiO2_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+            Al2O3_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: Al2O3_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+            TiO2_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: TiO2_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+            FeO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: FeO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+            MnO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: MnO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+            MgO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: MgO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+            CaO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 12h
+              column: CaO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '7'
+          locator:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: 12h
+            column: oxide wt%, liquidus, time, charge weights and mass loss
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '7'
+        - sample_id: 18h
+          T_C: '1580'
+          time_h_as_published: '18'
+          initial_charge_mass_mg_as_published: '70.0'
+          final_charge_mass_mg_as_published: '23.34'
+          mass_loss_pct: '66.66'
+          liquidus_C_as_published: '1782'
+          SiO2_wt_pct: '38.66'
+          Al2O3_wt_pct: '7.67'
+          TiO2_wt_pct: '0.16'
+          FeO_wt_pct: '1.20'
+          MnO_wt_pct: '0.02'
+          MgO_wt_pct: '46.56'
+          CaO_wt_pct: '4.87'
+          point_conditions:
+            temperature_C:
+              state:
+                tag: value
+                value: '1580'
+              locator:
+                page: 2
+                published_page: 1662
+                pdf_page_index: 1
+                section: 2.1 Conditions for the Evaporation of CI Material
+                quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+                source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+                source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+                line_range: '2'
+            duration_h:
+              state:
+                tag: value
+                value: '18'
+              locator:
+                page: 4
+                published_page: 1664
+                pdf_page_index: 3
+                table: '2'
+                row: 18h
+                column: oxide wt%, liquidus, time, charge weights and mass loss
+                quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+                source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+                source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+                line_range: '8'
+          field_locators:
+            sample_id:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: run
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+            T_C:
+              page: 2
+              published_page: 1662
+              pdf_page_index: 1
+              section: 2.1 Conditions for the Evaporation of CI Material
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/conditions.md
+              source_sha256: bb5a3a61786120fc5c670f946e5873715e1ffd43cfdceb220ec7082f71358ba0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '2'
+            time_h_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: time_h
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+            initial_charge_mass_mg_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: weight_initial_mg
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+            final_charge_mass_mg_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: weight_final_mg
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+            mass_loss_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: mass_loss_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+            liquidus_C_as_published:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: liquidus_C
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+            SiO2_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: SiO2_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+            Al2O3_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: Al2O3_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+            TiO2_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: TiO2_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+            FeO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: FeO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+            MnO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: MnO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+            MgO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: MgO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+            CaO_wt_pct:
+              page: 4
+              published_page: 1664
+              pdf_page_index: 3
+              table: '2'
+              row: 18h
+              column: CaO_wt_pct
+              quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+              source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+              source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+              line_range: '8'
+          locator:
+            page: 4
+            published_page: 1664
+            pdf_page_index: 3
+            table: '2'
+            row: 18h
+            column: oxide wt%, liquidus, time, charge weights and mass loss
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table2.csv
+            source_sha256: 1a34c47a08bc61bb2305af06444a4f1a488a96e92795e14ff4638740ba37dfe0
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '8'
+      starting_composition_observation_id: cohen_2004_table1_ci_like_starting_material
+    context:
+    - observation_id: cohen_2004_table1_ci_like_starting_material
+      type: method
+      locator:
+        page: 2
+        published_page: 1662
+        pdf_page_index: 1
+        table: '1'
+        row: CI-like material in this study
+        column: CI-like material column
+        quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+        source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+        source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+        line_range: '2'
+      units: wt% as printed
+      values:
+        quantity: starting_material_composition
+        method_class: measured_direct
+        material: CI-like material used in this study; includes weighed FeS and kerogen
+        composition_wt_pct:
+          SiO2: '30.69'
+          Al2O3: '2.56'
+          TiO2: '0.06'
+          FeO: '18.21'
+          MnO: '0.21'
+          MgO: '21.35'
+          CaO: '1.65'
+          Na2O: '1.08'
+          K2O: '0.14'
+          FeS: '20.27'
+          C: '3.77'
+        field_locators:
+          composition_wt_pct.SiO2:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            table: '1'
+            row: SiO2
+            column: CI_like_material_this_study_wt_pct
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+            source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '2'
+          composition_wt_pct.Al2O3:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            table: '1'
+            row: Al2O3
+            column: CI_like_material_this_study_wt_pct
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+            source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '3'
+          composition_wt_pct.TiO2:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            table: '1'
+            row: TiO2
+            column: CI_like_material_this_study_wt_pct
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+            source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '4'
+          composition_wt_pct.FeO:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            table: '1'
+            row: FeO
+            column: CI_like_material_this_study_wt_pct
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+            source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '5'
+          composition_wt_pct.MnO:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            table: '1'
+            row: MnO
+            column: CI_like_material_this_study_wt_pct
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+            source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '6'
+          composition_wt_pct.MgO:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            table: '1'
+            row: MgO
+            column: CI_like_material_this_study_wt_pct
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+            source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '7'
+          composition_wt_pct.CaO:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            table: '1'
+            row: CaO
+            column: CI_like_material_this_study_wt_pct
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+            source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '8'
+          composition_wt_pct.Na2O:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            table: '1'
+            row: Na2O
+            column: CI_like_material_this_study_wt_pct
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+            source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '9'
+          composition_wt_pct.K2O:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            table: '1'
+            row: K2O
+            column: CI_like_material_this_study_wt_pct
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+            source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '10'
+          composition_wt_pct.FeS:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            table: '1'
+            row: FeS
+            column: CI_like_material_this_study_wt_pct
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+            source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '11'
+          composition_wt_pct.C:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            table: '1'
+            row: C
+            column: CI_like_material_this_study_wt_pct
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+            source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '12'
+          total_wt_pct_as_printed:
+            page: 2
+            published_page: 1662
+            pdf_page_index: 1
+            table: '1'
+            row: Total
+            column: CI_like_material_this_study_wt_pct
+            quotes_path: tables/cohen-2004-open-system-chondrule-melting/table1.csv
+            source_sha256: a5d250febf7adae5090d196304e2c97ac9699f74de880950429fd89cf2d701d7
+            source_pdf_sha256: 1c1cb61fd2551427abd39f1df6a8c0c845204fe8574677e33026e935524310a8
+            line_range: '13'
+        total_wt_pct_as_printed: '100'

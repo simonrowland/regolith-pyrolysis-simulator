@@ -12,6 +12,7 @@ from simulator.battery.migrate import REPO_ROOT
 from tests.battery.factories import migrate_one_extract
 from tests.helpers.corpus_paths import regolith_corpus_root
 from tests.helpers.pdf_text import pdftotext_page_text
+from tools import validate_literature_extracts as validator
 from tools.validate_literature_extracts import check_all_fidelity_samples_match
 
 
@@ -56,19 +57,42 @@ def _assert_table2_ratios(document: dict, expected: dict, expected_pressure_atm:
         ('Na', 'yu_2003_table2_Na_remaining_ratios'),
     ):
         context = next(row for row in document['species'][species]['context'] if row['observation_id'] == observation_id)
+        assert context['type'] == 'residue_retained_fraction_series'
+        assert context['values']['quantity'] == 'residue_retained_fraction_vs_time'
+        assert context['values']['subtype'] == 'element_ratio'
+        assert context['values']['ratio_definition_as_printed'] == 'Concentrations in residues divided by initial composition.'
+        definition_locator = context['values']['ratio_definition_locator']
+        assert definition_locator['table'] == '2a'
+        assert definition_locator['row'] == '** footnote'
+        assert definition_locator['column'] == 'K/K0 and Na/Na0 definition'
+        assert definition_locator['source_sha256']
+        assert definition_locator['line_range'] == '3'
+        assert context['values']['apparatus_as_published'] == 'DelTech vertical muffle-tube vacuum furnace'
         records[species] = {row['sample_id']: row for row in context['values']['points']}
     assert set(records['K']) == set(records['Na']) == set(expected)
+    assert len(expected) == 41
+    assert sum(len(points) for points in records.values()) == 82
     for sample, (k_ratio, na_ratio, temperature, time) in expected.items():
         k_point, na_point = records['K'][sample], records['Na'][sample]
         assert k_point['K_over_K0_as_published'] == k_ratio, sample
         assert na_point['Na_over_Na0_as_published'] == na_ratio, sample
         assert k_point['T_C'] == na_point['T_C'] == temperature, sample
         assert k_point['point_conditions'] == na_point['point_conditions'], sample
+        start_id = 'yu_2003_composition_1_initial_charge' if k_point['composition_id'] == '1' else 'yu_2003_composition_2_initial_charge'
+        assert k_point['starting_composition_observation_id'] == na_point['starting_composition_observation_id'] == start_id
+        assert k_point['mass_loss_pct']['state']['tag'] == na_point['mass_loss_pct']['state']['tag'] == 'unknown'
+        assert 'No mass-loss value is printed' in k_point['mass_loss_pct']['state']['reason']
+        assert k_point['locator']['quotes_path'].endswith('/table2.csv')
+        assert k_point['locator']['line_range']
+        assert k_point['field_locators']['K_over_K0_as_published']['column'] == 'K_over_K0'
+        assert na_point['field_locators']['Na_over_Na0_as_published']['column'] == 'Na_over_Na0'
         conditions = k_point['point_conditions']
         pressure = expected_pressure_atm[sample]
         if pressure is None:
-            assert 'total_pressure_atm' not in conditions, sample
-            assert 'atmosphere' not in conditions, sample
+            assert conditions['total_pressure_atm']['state']['tag'] == 'unknown', sample
+            assert conditions['atmosphere']['state']['tag'] == 'unknown', sample
+            assert conditions['total_pressure_atm']['locator']['line_range'] == '2'
+            assert conditions['atmosphere']['locator']['line_range'] == '2'
         else:
             assert conditions['total_pressure_atm']['state']['value'] == pressure, sample
             assert conditions['atmosphere']['state']['value'] == expected_atmosphere[sample], sample
@@ -196,13 +220,15 @@ def test_yu_tables_migrate_and_keep_isotope_rows_bound_to_conditions() -> None:
         conditions = observation.point_conditions or {}
         pressure = expected_pressure_atm[sample]
         if pressure is None:
-            assert 'total_pressure_atm' not in conditions
+            assert conditions['total_pressure_atm'].state.is_unknown
+            assert conditions['total_pressure_atm'].locator.row == 'V-54'
         else:
             assert conditions['total_pressure_atm'].state.is_value, sample
             assert Decimal(str(conditions['total_pressure_atm'].state.value)) == Decimal(pressure), sample
             assert conditions['total_pressure_atm'].locator is not None, sample
         if sample == 'V-54':
-            assert 'atmosphere' not in conditions
+            assert conditions['atmosphere'].state.is_unknown
+            assert conditions['atmosphere'].locator.row == 'V-54'
         else:
             assert conditions['atmosphere'].state.is_value, sample
             assert conditions['atmosphere'].state.value == expected_atmosphere[sample], sample
@@ -231,6 +257,17 @@ def test_yu_tables_migrate_and_keep_isotope_rows_bound_to_conditions() -> None:
     assert Counter(item.identity.species.formula for item in observations) == Counter({'K': 32})
     assert 'quenched in vacuum or in air' in document['species']['K']['observations'][0]['note']
     assert check_all_fidelity_samples_match(document, label=str(EXTRACT)) == []
+    warnings = []
+    errors = validator.validate_extract_document(
+        document,
+        expected_source_id=SID,
+        pre_policy_ids=set(),
+        check_fidelity_match=True,
+        fidelity_warnings=warnings,
+        artifact_root=REPO_ROOT,
+    )
+    assert not errors
+    assert not [warning for warning in warnings if warning.kind == 'uncovered_observation']
     mutated_typed = deepcopy(document)
     mutated_typed['species']['K']['observations'][0]['values']['points'][4]['isotope_delta_isotope_delta'] = '999'
     assert any(
@@ -241,6 +278,10 @@ def test_yu_tables_migrate_and_keep_isotope_rows_bound_to_conditions() -> None:
     mutated_context['species']['K']['context'][0]['values']['points'][10]['K_over_K0_as_published'] = '0.999'
     with pytest.raises(AssertionError):
         _assert_table2_ratios(mutated_context, expected_ratios, expected_pressure_atm, expected_atmosphere)
+    assert any(
+        'value mismatch' in error
+        for error in check_all_fidelity_samples_match(mutated_context, label='mutated Yu retained fraction')
+    )
     mutated_table1 = deepcopy(document)
     mutated_table1['species']['SiO2']['context'][0]['values']['composition_wt_pct']['SiO2'] = '0'
     with pytest.raises(AssertionError):
