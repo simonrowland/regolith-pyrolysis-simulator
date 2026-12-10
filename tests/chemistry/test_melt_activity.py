@@ -89,6 +89,26 @@ def test_gamma_domain_authority_in_domain_anchor_still_labels_na() -> None:
     assert melt_oxide_gamma_domain_authority("CaO", 1873.0) is None
 
 
+@pytest.mark.parametrize("temperature_K", [1672.999, 1673.001, 2473.0])
+def test_na_outside_single_point_band_still_predicts_and_flags(temperature_K):
+    activity = melt_oxide_activity(
+        "Na2O",
+        {},
+        cation_mol_fraction={"Na2O": 0.01},
+        temperature_K=temperature_K,
+    )
+    assert activity is not None
+    assert activity.gamma == pytest.approx(1.0e-3)
+    assert activity.activity == pytest.approx(1.0e-5)
+    assert activity.valid_range_K == (1673.0, 1673.0)
+    assert activity.authority_status == (
+        "out_of_gamma_domain_status_bearing_non_authoritative"
+    )
+    assert activity.warning is not None
+    assert "constant_gamma_extrapolated_out_of_domain" in activity.warning
+    assert "valid_range_K=[1673, 1673]" in activity.warning
+
+
 @pytest.mark.parametrize("x_value", [-0.1, float("nan"), float("inf"), 1.5])
 def test_melt_oxide_activity_refuses_degenerate_supplied_mole_fraction(x_value):
     with pytest.raises(ValueError, match="must be finite and within \\[0, 1\\]"):
