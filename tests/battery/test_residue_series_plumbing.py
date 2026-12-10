@@ -956,6 +956,49 @@ def test_without_the_sample_row_stamp_the_spaced_run_has_no_token(
     assert tokens.count(None) == 2
 
 
+def test_residue_sample_token_uses_the_only_experiment_sample(monkeypatch) -> None:
+    _install_extract(
+        monkeypatch,
+        {
+            "experiments": [
+                {
+                    "experiment_id": "single-run",
+                    "sample": {"material_as_published": "basalt"},
+                }
+            ],
+            "species": {},
+        },
+    )
+    observation = _bare_observation()
+    observation.experiment_id = "plumbing-fixture::single-run"
+    observation.locator = Locator(page=1, note="Table 1")
+    assert _residue_sample_token(observation) == "plumbing-fixture::single-run"
+
+
+def test_residue_sample_token_keeps_multiple_experiment_samples_ambiguous(
+    monkeypatch,
+) -> None:
+    _install_extract(
+        monkeypatch,
+        {
+            "experiments": [
+                {
+                    "experiment_id": "multiple-runs",
+                    "samples": [
+                        {"sample_id": "run-a"},
+                        {"sample_id": "run-b"},
+                    ],
+                }
+            ],
+            "species": {},
+        },
+    )
+    observation = _bare_observation()
+    observation.experiment_id = "plumbing-fixture::multiple-runs"
+    observation.locator = Locator(page=1, note="Table 1")
+    assert _residue_sample_token(observation) is None
+
+
 def test_without_composition_id_the_run_token_does_not_join(
     monkeypatch, tmp_path: Path
 ) -> None:
