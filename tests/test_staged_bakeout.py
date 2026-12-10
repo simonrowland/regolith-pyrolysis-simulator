@@ -353,11 +353,17 @@ def test_c2a_staged_ferric_divergence_remains_diagnostic():
             f"should remain below the Kress target {target_ferric!r} when the "
             f"available gas cannot meet its O2 demand; respeciation={attempt!r}"
         )
-        assert attempt["available_o2_mol"] > 0.0
+        # ``available_o2_mol`` is the committed overhead gas offered to this
+        # same-hour Kress settlement; only that much O2 can fund the update.
+        offered_o2_mol = attempt["available_o2_mol"]
+        assert offered_o2_mol > 0.0
         assert attempt["applied_o2_mol"] == pytest.approx(
-            attempt["available_o2_mol"],
+            offered_o2_mol,
         )
         assert attempt["unfunded_o2_mol"] > 0.0
+        assert attempt["unfunded_o2_mol"] == pytest.approx(
+            attempt["required_o2_mol"] - offered_o2_mol,
+        )
         assert attempt["applied_delta_fe2o3_mol"] == pytest.approx(
             2.0 * attempt["applied_o2_mol"],
         )
