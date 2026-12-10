@@ -195,21 +195,20 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
         upstream = sum(attribution[
             "process.wall_deposit_segment_stage_0_to_stage_1"
         ].values())
-        assert 0.0 < downstream < upstream
         segment_area_by_account = {
             segment.wall_deposit_account: segment.surface_area_m2
             for segment in session.simulator.condensation_model.pipe_segments
         }
-        # Premise: this fixture omits condenser_geometry, so the plates use
-        # their defaults fe_stage1=4.0 and cr_stage2=4.5 on the unscaled
-        # pi*(0.06 m)^2 throat. The route updates flowing_rates after each
-        # segment; upstream SiO capture reduces the finite feed seen by the
-        # downstream segment, which lowers its recomputed wall partial and J.
-        # Therefore m_i = J_i*A_i*M*3600 has a smaller downstream J_i, and
-        # area alone does not imply m_down/m_up=4.5/4.0. The f52C values
-        # (0.05249 kg/h downstream, 0.06086 kg/h upstream) have this direction.
-        # The exact-zero-cover limit does not restore a constant parcel when
-        # the upstream wall has removed part of that parcel.
+        # Premise: the fixture's default areas are A_up=4.0*A_throat and
+        # A_down=4.5*A_throat, but route() removes upstream capture before
+        # recomputing the downstream SiO flux. Algebra: m_i=J_i*A_i*M*dt,
+        # so m_down/m_up=(J_down/J_up)*(4.5/4.0); the area ratio alone is
+        # not the mass ratio. The receipt's 0.05249/0.06086 kg/h masses
+        # imply J_down/J_up≈0.766 and m_down/m_up≈0.862<1. Units: J is
+        # mol/(m²·s), so J*A*M*3600 s is kg per one-hour tick; ratios are
+        # dimensionless. Limit: equal
+        # fluxes would give the area ratio only if upstream depletion were
+        # absent; zero cover still permits the upstream wall to capture.
         throat_m2 = session.simulator.overhead_model.initial_throat_area_m2
         assert segment_area_by_account[
             "process.wall_deposit_segment_stage_0_to_stage_1"
@@ -217,7 +216,7 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
         assert segment_area_by_account[
             "process.wall_deposit_segment_stage_1_to_stage_2"
         ] == pytest.approx(throat_m2 * 4.5)
-        assert downstream / upstream == pytest.approx(4.5 / 4.0)
+        assert 0.0 < downstream < upstream
 
     stage_capture_kg = sum(session.simulator.atom_ledger.kg_by_account(
         "process.condensation_train"

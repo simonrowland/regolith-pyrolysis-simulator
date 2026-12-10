@@ -1517,17 +1517,19 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert na_collector["Mg"] > 0.0
     assert k_trap["K"] > 0.0
     offgas = sim.atom_ledger.project_account_kg("terminal.offgas")
-    # Al2O's solved vapour is above 1e-12 kg/h. Its O2 coproduct is
-    # rate * 0.457 kg/kg and falls under that floor, so the transition
-    # provider withholds the whole coupled booking. The species stays
-    # on the flag, not in terminal offgas. d-460: below the coupled-leg
-    # floor, flagged, not forced onto the debit.
+    # Premise: the product rate clears the 1e-12 kg/h debit floor, while
+    # its O2 coproduct uses 0.457 kg O2/kg Al2O. Algebra: oxygen_leg =
+    # rate * 0.457 kg O2/kg product * 1 h, which can remain <=1e-12 kg
+    # for product rates between 1e-12 and about 2.19e-12 kg/h. Units are
+    # kg O2 per one-hour tick. Limit: the provider books neither leg when
+    # one coupled leg is subfloor; d-460 preserves the predicted product
+    # rate in the typed flag instead of terminal offgas.
     flux_diagnostic = getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
     al2o_floor = (
         flux_diagnostic.get("coupled_stoichiometric_leg_floor") or {}
     ).get("Al2O")
     assert isinstance(al2o_floor, dict)
-    assert float(al2o_floor["rate_kg_hr"]) > 0.0
+    assert float(al2o_floor["rate_kg_hr"]) > 1.0e-12
     oxygen_leg = float(
         (al2o_floor.get("subfloor_legs_kg") or {}).get("oxygen_coproduct", 0.0)
     )

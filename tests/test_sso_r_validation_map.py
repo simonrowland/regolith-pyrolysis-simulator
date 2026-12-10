@@ -926,7 +926,41 @@ def test_owner_pn2_anchor_reports_current_certification_state(
     assert owner["SiO_provider_pO2_bar"] == pytest.approx(
         owner_closure["predicted_pO2_bar"], rel=1.0e-9, abs=0.0
     )
-    assert owner["SiO_flux_kg_hr"] > 0.0
+    # Premise: this owner point uses the zero-sink carrier branch, whose
+    # closed form is q=K*P_eq*S/(S+K*P) from the same solved diagnostic,
+    # with S=C*P from its escape conductance C.
+    # Algebra: K [mol/(s Pa)] * P_eq [Pa] * S [mol/s] divided by
+    # S+K*P [mol/s] gives q [mol/s]; multiplying by M(SiO) [kg/mol]
+    # and 3600 [s/h] gives kg/h. Limit: S→0 gives q→0 and S→∞ gives
+    # K*P_eq; the check applies to this positive-flow carrier recipe.
+    owner_surface = _surface_capture(
+        sso_r_owner_surface.OWNER_RECIPE_PO2_MBAR,
+        source="grid",
+    )
+    owner_diagnostic = owner_surface["diagnostic"]
+    sio_term = owner_diagnostic["closed_form_terms"]["SiO"]
+    assert sio_term["p_sink_Pa"] == 0.0
+    conductance = float(sio_term["K_mol_s_Pa"])
+    equilibrium_pressure = float(sio_term["P_eq_Pa"])
+    total_pressure = float(owner_diagnostic["total_pressure_Pa"])
+    escape_conductance = float(sio_term["C_mol_s_Pa"])
+    total_outflow = escape_conductance * total_pressure
+    predicted_q_mol_s = (
+        conductance
+        * equilibrium_pressure
+        * total_outflow
+        / (total_outflow + conductance * total_pressure)
+    )
+    sio_molar_mass_kg_mol = resolve_species_formula(
+        "SiO", owner_surface["sim"].species_formula_registry
+    ).molar_mass_kg_per_mol()
+    predicted_flux_kg_hr = predicted_q_mol_s * sio_molar_mass_kg_mol * 3600.0
+    assert sio_term["q_mol_s"] == pytest.approx(
+        predicted_q_mol_s, rel=1.0e-12, abs=0.0
+    )
+    assert owner["SiO_flux_kg_hr"] == pytest.approx(
+        predicted_flux_kg_hr, rel=1.0e-8, abs=0.0
+    )
     requested_pO2_assertion = assertions[
         "owner_pN2_recipe_point_requested_pO2_semantics"
     ]

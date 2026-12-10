@@ -235,7 +235,9 @@ def test_evaporative_o2_remains_available_for_same_hour_fe_respeciation() -> Non
         return_transition=True,
     )
     assert evaporation is not None
-    sim._settle_evaporative_redox_after_batch()
+    sim._settle_evaporative_redox_after_batch(
+        same_hour_inlet_o2_mol=0.0,
+    )
 
     emitted_o2 = _transition_account_species_mol(
         sim,
@@ -305,17 +307,80 @@ def test_committed_same_hour_evaporation_o2_can_fund_fe_oxidation(
         "kress91_fe3_over_sigma_fe",
         lambda **_: target_ferric,
     )
+    # Premise: _make_sim starts with no overhead gas. The 0.05 mol below is
+    # therefore the entire prior-hour O2 pool before this test's transitions.
+    prior_overhead_o2_mol = sim.atom_ledger.mol_by_account(
+        "process.overhead_gas"
+    ).get("O2", 0.0)
+    assert prior_overhead_o2_mol == pytest.approx(0.0)
     sim.atom_ledger.load_external_mol(
         "process.overhead_gas",
-        {"O2": 1.85},
-        source="test prior O2 plus net evaporation coproduct",
+        {"O2": 0.05},
+        source="test prior-hour overhead oxygen",
         material_origin="feedstock",
     )
-    # The physical overhead pool is 0.05 prior + 2.0 co-evolved - 0.2
-    # same-hour vapour debit = 1.85 mol. All of it can fund same-hour Kress
-    # respeciation before the later bleed.
-
-    diagnostic = sim._apply_fe_redox_respeciation()
+    before_o = math.fsum(
+        sim.atom_ledger.atom_moles_by_account(account).get("O", 0.0)
+        for account in sim.atom_ledger.mol_by_account()
+    )
+    o2_molar_mass_kg_mol = OXYGEN_MOLAR_MASS_KG_PER_MOL
+    fe_data = sim.vapor_pressures["metals"]["Fe"]
+    fe_stoich = sim._evaporation_stoich("Fe", fe_data)
+    fe_rate_kg_hr = (
+        2.0 * o2_molar_mass_kg_mol
+        / float(fe_stoich["O2_per_product_kg"])
+    )
+    _fe_condensed, fe_transition = sim._credit_evaporation_transition(
+        "Fe",
+        fe_rate_kg_hr,
+        fe_rate_kg_hr,
+        fe_data,
+        return_transition=True,
+    )
+    cro2_data = sim.vapor_pressures["oxide_vapors"]["CrO2"]
+    cro2_stoich = sim._evaporation_stoich("CrO2", cro2_data)
+    cro2_rate_kg_hr = (
+        0.20 * o2_molar_mass_kg_mol
+        / abs(float(cro2_stoich["O2_per_product_kg"]))
+    )
+    _cro2_condensed, cro2_transition = sim._credit_evaporation_transition(
+        "CrO2",
+        cro2_rate_kg_hr,
+        cro2_rate_kg_hr,
+        cro2_data,
+        return_transition=True,
+    )
+    assert fe_transition is not None
+    assert cro2_transition is not None
+    # Premise: ledger transitions debit/credit the real O2 traffic in order.
+    # Algebra: 0.05 mol prior + 2.00 mol from FeO-path Fe vapour − 0.20 mol
+    # consumed by CrO2 vapour = 1.85 mol available to settle. Units are mol
+    # O2 throughout; the 1-hour transition rates use kg product/h times
+    # kg O2/kg product, and M(O2) converts those legs to mol. Limit: the
+    # settle may debit only its funded Fe2O3 demand; the later bleed sees the
+    # remaining pool, so replaying a gross coproduct subtraction must refuse.
+    assert _transition_account_species_mol(
+        sim,
+        fe_transition,
+        side="credits",
+        account="process.overhead_gas",
+        species="O2",
+    ) == pytest.approx(2.0)
+    assert _transition_account_species_mol(
+        sim,
+        cro2_transition,
+        side="debits",
+        account="process.overhead_gas",
+        species="O2",
+    ) == pytest.approx(0.20)
+    o2_before_settle = sim.atom_ledger.mol_by_account(
+        "process.overhead_gas"
+    ).get("O2", 0.0)
+    assert o2_before_settle == pytest.approx(1.85)
+    sim._settle_evaporative_redox_after_batch(
+        same_hour_inlet_o2_mol=0.0,
+    )
+    diagnostic = sim._fe_redox_respeciation_diagnostics_this_hr[-1]
 
     assert diagnostic["status"] == "ok"
     assert diagnostic["required_o2_mol"] == pytest.approx(0.04)
@@ -332,6 +397,18 @@ def test_committed_same_hour_evaporation_o2_can_fund_fe_oxidation(
         account="process.overhead_gas",
         species="O2",
     ) == pytest.approx(0.04)
+    assert sim.atom_ledger.mol_by_account("process.overhead_gas").get(
+        "O2", 0.0
+    ) == pytest.approx(1.81)
+    # Sanity: every real transition conserves oxygen atoms; the respeciation
+    # changes ledger accounts, not the closed-system total. The invariant
+    # atom balance must also remain under the unchanged global mass gate.
+    after_o = math.fsum(
+        sim.atom_ledger.atom_moles_by_account(account).get("O", 0.0)
+        for account in sim.atom_ledger.mol_by_account()
+    )
+    assert after_o == pytest.approx(before_o, rel=0.0, abs=2.0 * math.ulp(before_o))
+    assert abs(sim._make_snapshot().mass_balance_error_pct) < 5.0e-12
 
 
 def test_solid_evaporative_buffer_o2_drains_to_headspace_at_fO2_hold(
@@ -365,7 +442,9 @@ def test_solid_evaporative_buffer_o2_drains_to_headspace_at_fO2_hold(
     ).get("O2", 0.0)
     transitions_before = len(sim.atom_ledger.transitions)
 
-    sim._settle_evaporative_redox_after_batch()
+    sim._settle_evaporative_redox_after_batch(
+        same_hour_inlet_o2_mol=0.0,
+    )
 
     after_overhead_o2 = sim.atom_ledger.mol_by_account(
         "process.overhead_gas"
