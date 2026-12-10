@@ -80,6 +80,16 @@ _SIO2_MAX_WT_PCT = 80.0
 _MAJOR_OXIDE_MIN_TOTAL_WT_PCT = 95.0
 
 
+def silica_in_calibration_band(sio2_wt_pct: float) -> bool:
+    """Return whether SiO2 lies within the inclusive MAGEMin band."""
+    from simulator.scalar_boundary import is_finite
+
+    if isinstance(sio2_wt_pct, bool) or not is_finite(sio2_wt_pct):
+        return False
+    sio2 = float(sio2_wt_pct)
+    return _SIO2_MIN_WT_PCT <= sio2 <= _SIO2_MAX_WT_PCT
+
+
 class MAGEMinDomainGate:
     """Validate a melt composition against MAGEMin's 14-oxide MELTS basis.
 
@@ -200,7 +210,7 @@ class MAGEMinDomainGate:
 
         # Check 3: SiO2 in [30, 80] wt%.
         sio2 = normalized.get('SiO2', 0.0)
-        if sio2 < _SIO2_MIN_WT_PCT or sio2 > _SIO2_MAX_WT_PCT:
+        if not silica_in_calibration_band(sio2):
             silica_bounds = (_SIO2_MIN_WT_PCT, _SIO2_MAX_WT_PCT)
             calibration_band = f'[{silica_bounds[0]}, {silica_bounds[1]}]'
             certified_band = f'[{silica_bounds[0]:g}, {silica_bounds[1]:g}]'
@@ -246,7 +256,7 @@ class MAGEMinDomainGate:
         if not is_finite(raw_sio2):
             return None
         sio2 = float(raw_sio2)
-        if sio2 <= 0.0 or _SIO2_MIN_WT_PCT <= sio2 <= _SIO2_MAX_WT_PCT:
+        if sio2 <= 0.0 or silica_in_calibration_band(sio2):
             return None
         return {
             'authority': 'extrapolated',

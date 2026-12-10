@@ -6556,8 +6556,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             raw_sio2 = composition.get('SiO2')
             from engines.magemin.domain import (
                 MAGEMinDomainGate,
-                _SIO2_MAX_WT_PCT,
-                _SIO2_MIN_WT_PCT,
+                silica_in_calibration_band,
             )
             silicate_domain_valid, _domain_warnings = (
                 MAGEMinDomainGate.validate(composition)
@@ -6568,11 +6567,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 or not isinstance(raw_sio2, Real)
                 or isinstance(raw_sio2, bool)
                 or not math.isfinite(float(raw_sio2))
-                or not (
-                    _SIO2_MIN_WT_PCT
-                    <= float(raw_sio2)
-                    <= _SIO2_MAX_WT_PCT
-                )
+                or not silica_in_calibration_band(float(raw_sio2))
             ):
                 return None
             fallback = candidate

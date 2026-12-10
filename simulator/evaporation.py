@@ -4511,7 +4511,34 @@ class EvaporationMixin:
                     self, '_vapor_pressure_dispatch_pO2_bar', None
                 )
                 if callable(transport_reader):
-                    trial_transport_pO2 = transport_reader()
+                    live_transport_pO2 = transport_reader()
+                    numerical_floor_reader = getattr(
+                        self, '_oxygen_numerical_floor_bar', None
+                    )
+                    try:
+                        numerical_floor = (
+                            float(numerical_floor_reader())
+                            if callable(numerical_floor_reader)
+                            else None
+                        )
+                        live_transport_value = float(live_transport_pO2)
+                    except (TypeError, ValueError, OverflowError):
+                        numerical_floor = None
+                        live_transport_value = math.nan
+                    if (
+                        initial_transport_pO2_bar is None
+                        and numerical_floor is not None
+                        and math.isfinite(numerical_floor)
+                        and math.isfinite(live_transport_value)
+                        and live_transport_value <= numerical_floor
+                    ):
+                        # The transport reader returns its numerical guard
+                        # floor when no O2 is present. With no pO2 recorded
+                        # for the batch, that floor is not a new observation;
+                        # preserve green's direct initial-batch closure.
+                        trial_transport_pO2 = None
+                    else:
+                        trial_transport_pO2 = live_transport_pO2
                 else:
                     # An absent live operand cannot validate a batch
                     # snapshot. A current provider dispatch may still resolve
