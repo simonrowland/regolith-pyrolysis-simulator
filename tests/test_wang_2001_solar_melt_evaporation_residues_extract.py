@@ -19,6 +19,38 @@ TABLE1_SAMPLES = [
     "SC12", "SC11", "SC5", "SC13", "SC8", "SC4", "SC14", "SC1",
     "SC7", "SC2", "SC16", "SC6", "SC3", "SC15", "SC10", "SC9",
 ]
+TABLE1_STARTING_OXIDES = {
+    "MgO": "24.8",
+    "Al2O3": "2.46",
+    "SiO2": "33.8",
+    "CaO": "2.04",
+    "TiO2": "0.110",
+    "FeO": "36.7",
+}
+TABLE1_STARTING_TRACE_PPM = {
+    "La": "87.1",
+    "Ce": "82.3",
+    "Pr": "85.1",
+    "Nd": "86.4",
+    "Sm": "85.6",
+    "Eu": "86.9",
+    "Gd": "88.6",
+    "Tb": "91.3",
+    "Dy": "88.6",
+    "Ho": "86.1",
+    "Er": "90.2",
+    "Tm": "87.7",
+    "Yb": "88.4",
+    "Lu": "88.5",
+}
+SOURCE_SHA256 = "2d3ff08c92283b4449c0f199a695807b2bb6a605cd456edbc42dfc62d79fe8df"
+TABLE1_STARTING_COMPOSITION_AS_PRINTED = (
+    "Table 1 starting comp. b (actual composition calculated from reagent amounts weighed): "
+    "MgO 24.8 wt%; Al2O3 2.46 wt%; SiO2 33.8 wt%; CaO 2.04 wt%; TiO2 0.110 wt%; "
+    "FeO 36.7 wt%; ΣLn2O3 0.142 wt%; La 87.1 ppm; Ce 82.3 ppm; Pr 85.1 ppm; Nd 86.4 ppm; "
+    "Sm 85.6 ppm; Eu 86.9 ppm; Gd 88.6 ppm; Tb 91.3 ppm; Dy 88.6 ppm; Ho 86.1 ppm; "
+    "Er 90.2 ppm; Tm 87.7 ppm; Yb 88.4 ppm; Lu 88.5 ppm; WO3 is blank in the starting-comp column."
+)
 TABLE1_RENDER = """
 EM.MgO 24.4~0.3|25.3~0.4|26.1~0.5|29.7~0.2|32.6~0.1|35.2~0.1|42.7~0.1|43.2~0.1|44.9~0.1|43.0~0.1|42.7~0.1|37.2~0.1|30.8~0.2|26.7~0.2|26.0~0.1|0.001
 EM.Al2O3 2.73~0.08|2.64~0.07|2.90~0.09|3.61~0.04|3.34~0.02|4.00~0.02|5.60~0.02|6.75~0.04|6.69~0.05|8.49~0.07|8.65~0.05|13.8~0.1|17.4~0.2|20.2~0.2|22.3~0.2|53.0~0.1
@@ -184,14 +216,14 @@ def test_table2_and_table4_rendered_rows_are_bound_to_samples() -> None:
             assert point["locator"]["pdf_page_index"] == 5
             assert point["locator"]["table"] == "2"
             assert point["locator"]["row"] == sample
-            assert point["oxides_wt_pct"] == {
-                "MgO": "24.8",
-                "Al2O3": "2.46",
-                "SiO2": "33.8",
-                "CaO": "2.04",
-                "TiO2": "0.110",
-                "FeO": "36.7",
-            }
+            assert point["oxides_wt_pct"] == TABLE1_STARTING_OXIDES
+            conditions = observation["point_conditions"]
+            assert conditions["starting_composition"]["state"]["value"] == TABLE1_STARTING_OXIDES
+            assert conditions["printed_trace_composition_ppm"]["state"]["value"] == TABLE1_STARTING_TRACE_PPM
+            assert conditions["printed_composition"]["state"]["value"] == TABLE1_STARTING_COMPOSITION_AS_PRINTED
+            assert conditions["starting_composition"]["locator"]["source_sha256"] == SOURCE_SHA256
+            assert conditions["printed_trace_composition_ppm"]["locator"]["source_sha256"] == SOURCE_SHA256
+            assert conditions["printed_composition"]["locator"]["source_sha256"] == SOURCE_SHA256
 
     assert_mass_loss_grid_matches_render(extract, printed_rows)
     changed_render = deepcopy(printed_rows)
@@ -221,6 +253,69 @@ def test_table2_and_table4_rendered_rows_are_bound_to_samples() -> None:
             assert point["isotope_delta_isotope_delta"] == value, (ratio, sample)
             assert point.get("uncertainty_permil") == error, (ratio, sample)
             assert point["VF_wt_pct"] == TABLE4_EVAP[index]
+
+
+def test_table1_start_composition_maps_match_the_printed_components_and_mutate() -> None:
+    extract = yaml.safe_load(EXTRACT.read_text())
+
+    def assert_start_maps_match_source(source: dict) -> None:
+        residue_points = [
+            point
+            for species in source["species"].values()
+            for observation in species.get("observations", [])
+            if observation["values"].get("quantity")
+            in {"residue_composition_vs_time", "residue_component_composition"}
+            for point in observation["values"].get("series", [])
+        ]
+        assert len(residue_points) == 256
+        for point in residue_points:
+            conditions = point["point_conditions"]
+            starting = conditions["starting_composition"]
+            assert starting["state"]["tag"] == "value"
+            assert starting["state"]["value"] == TABLE1_STARTING_OXIDES
+            assert starting["locator"]["page"] == 4
+            assert starting["locator"]["published_page"] == 482
+            assert starting["locator"]["pdf_page_index"] == 3
+            assert starting["locator"]["source_sha256"] == SOURCE_SHA256
+            assert starting["locator"]["table"] == "1"
+            assert starting["locator"]["row"] == "Starting comp."
+            assert starting["locator"]["column"] == "b"
+            assert "oxide values are wt%" in starting["locator"]["note"]
+            trace = conditions["printed_trace_composition_ppm"]
+            assert trace["state"]["tag"] == "value"
+            assert trace["state"]["value"] == TABLE1_STARTING_TRACE_PPM
+            assert trace["locator"] == starting["locator"]
+
+        mass_loss_rows = [
+            observation
+            for observation in source["species"]["SiO2"]["observations"]
+            if observation["values"].get("quantity") == "mass_loss_fraction"
+        ]
+        assert len(mass_loss_rows) == 16
+        for observation in mass_loss_rows:
+            conditions = observation["point_conditions"]
+            assert conditions["starting_composition"]["state"]["value"] == TABLE1_STARTING_OXIDES
+            assert conditions["printed_trace_composition_ppm"]["state"]["value"] == TABLE1_STARTING_TRACE_PPM
+            assert conditions["printed_composition"]["state"]["value"] == TABLE1_STARTING_COMPOSITION_AS_PRINTED
+
+        aggregate = next(
+            row
+            for row in source["species"]["SiO2"]["context"]
+            if row["observation_id"] == "wang_2001_table1_starting_composition_aggregate_ln2o3"
+        )
+        assert aggregate["values"]["component_as_printed"] == "ΣLn2O3"
+        assert aggregate["values"]["value_as_printed"] == "0.142"
+        assert aggregate["values"]["basis_as_printed"] == "wt%"
+        assert aggregate["locator"]["source_sha256"] == SOURCE_SHA256
+        assert aggregate["locator"]["row"] == "Starting comp."
+
+    assert_start_maps_match_source(extract)
+    changed = deepcopy(extract)
+    changed["species"]["SiO2"]["observations"][0]["values"]["series"][0][
+        "point_conditions"
+    ]["starting_composition"]["state"]["value"]["MgO"] = "999"
+    with pytest.raises(AssertionError):
+        assert_start_maps_match_source(changed)
 
 
 def test_migrated_species_temperature_and_point_conditions() -> None:
@@ -263,14 +358,51 @@ def test_migrated_species_temperature_and_point_conditions() -> None:
         assert row.identity.temperature_K.value == expected_temperature, (quantity, sample, formula)
         assert row.locator.page == row.locator.pdf_page_index + 1
         conditions = row.point_conditions or {}
-        required_conditions = (
-            ("temperature_K", "time_min", "total_pressure_Pa", "printed_composition")
-            if quantity is Quantity.MASS_LOSS_FRACTION
-            else ("temperature_K", "time_min", "VF_wt_pct", "composition", "total_pressure_Pa")
-        )
+        if quantity is Quantity.MASS_LOSS_FRACTION:
+            required_conditions = (
+                "temperature_K",
+                "time_min",
+                "total_pressure_Pa",
+                "printed_composition",
+                "starting_composition",
+            )
+        elif quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION:
+            required_conditions = (
+                "temperature_K",
+                "time_min",
+                "VF_wt_pct",
+                "composition",
+                "total_pressure_Pa",
+                "starting_composition",
+            )
+        else:
+            required_conditions = (
+                "temperature_K",
+                "time_min",
+                "VF_wt_pct",
+                "composition",
+                "total_pressure_Pa",
+            )
         for name in required_conditions:
             assert name in conditions and conditions[name].locator is not None, (quantity, sample, formula, name)
         assert all(condition.locator is not None for condition in conditions.values())
+        if quantity in {Quantity.RESIDUE_COMPONENT_COMPOSITION, Quantity.MASS_LOSS_FRACTION}:
+            starting = conditions["starting_composition"]
+            assert starting.state.is_value
+            assert starting.state.value == TABLE1_STARTING_OXIDES
+            assert starting.locator.page == 4
+            assert starting.locator.published_page == 482
+            assert starting.locator.pdf_page_index == 3
+            assert starting.locator.source_sha256 == SOURCE_SHA256
+            if quantity is Quantity.MASS_LOSS_FRACTION:
+                assert conditions["printed_composition"].state.value == {
+                    "MgO": "24.8",
+                    "Al2O3": "2.46",
+                    "SiO2": "33.8",
+                    "CaO": "2.04",
+                    "TiO2": "0.11",
+                    "FeO": "36.7",
+                }
         pressure = conditions["total_pressure_Pa"]
         assert pressure.state.is_value
         assert pressure.state.value.kind is ValueKind.POINT
@@ -280,14 +412,6 @@ def test_migrated_species_temperature_and_point_conditions() -> None:
         if quantity is Quantity.MASS_LOSS_FRACTION:
             assert formula == "unknown"
             assert row.identity.species.phase.value == "l"
-            assert conditions["printed_composition"].state.value == {
-                "MgO": "24.8",
-                "Al2O3": "2.46",
-                "SiO2": "33.8",
-                "CaO": "2.04",
-                "TiO2": "0.11",
-                "FeO": "36.7",
-            }
 
     for quantity, expected in expected_by_quantity.items():
         assert actual_by_quantity[quantity] == Counter(expected)

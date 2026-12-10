@@ -37,6 +37,7 @@ fidelity_samples:
 - path: species.SiO2.observations[wang_2001_table1_electron_microprobe_residue_compositions].values.series[15].FeO_wt_pct
   value: '0.003'
   locator:
+    source_sha256: 2d3ff08c92283b4449c0f199a695807b2bb6a605cd456edbc42dfc62d79fe8df
     page: 5
     published_page: 483
     pdf_page_index: 4
@@ -46,6 +47,7 @@ fidelity_samples:
 - path: species.Ce.observations[wang_2001_table1_ce_residue_concentration].values.series[9].residue_ppm
   value: '10.3'
   locator:
+    source_sha256: 2d3ff08c92283b4449c0f199a695807b2bb6a605cd456edbc42dfc62d79fe8df
     page: 5
     published_page: 483
     pdf_page_index: 4
@@ -55,6 +57,7 @@ fidelity_samples:
 - path: species.Mg.observations[wang_2001_table4_25Mg_24Mg_relative_to_starting_material].values.series[11].isotope_delta_isotope_delta
   value: '25.3'
   locator:
+    source_sha256: 2d3ff08c92283b4449c0f199a695807b2bb6a605cd456edbc42dfc62d79fe8df
     page: 13
     published_page: 491
     pdf_page_index: 12
@@ -93,6 +96,44 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: &wang_component_start
+              state:
+                tag: value
+                value:
+                  MgO: '24.8'
+                  Al2O3: '2.46'
+                  SiO2: '33.8'
+                  CaO: '2.04'
+                  TiO2: '0.110'
+                  FeO: '36.7'
+              locator: &wang_component_start_locator
+                page: 4
+                published_page: 482
+                pdf_page_index: 3
+                source_sha256: 2d3ff08c92283b4449c0f199a695807b2bb6a605cd456edbc42dfc62d79fe8df
+                table: '1'
+                row: Starting comp.
+                column: b
+                note: Table 1 starting comp. b is the actual mixture calculated from weighed reagents; oxide values are wt%. Aggregate ΣLn2O3 0.142 wt% remains in its table context. Individual REEs are listed in the separate trace map. WO3 is blank in the starting column.
+            printed_trace_composition_ppm: &wang_trace_start_ppm
+              state:
+                tag: value
+                value:
+                  La: '87.1'
+                  Ce: '82.3'
+                  Pr: '85.1'
+                  Nd: '86.4'
+                  Sm: '85.6'
+                  Eu: '86.9'
+                  Gd: '88.6'
+                  Tb: '91.3'
+                  Dy: '88.6'
+                  Ho: '86.1'
+                  Er: '90.2'
+                  Tm: '87.7'
+                  Yb: '88.4'
+                  Lu: '88.5'
+              locator: *wang_component_start_locator
             temperature_K:
               state:
                 tag: value
@@ -175,6 +216,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -245,6 +288,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -315,6 +360,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -385,6 +432,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -455,6 +504,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -523,6 +574,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -592,6 +645,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -661,6 +716,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -730,6 +787,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -799,6 +858,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -868,6 +929,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -938,6 +1001,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1008,6 +1073,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1078,6 +1145,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1148,6 +1217,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1233,6 +1304,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1304,6 +1377,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1375,6 +1450,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1446,6 +1523,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1517,6 +1596,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1588,6 +1669,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1657,6 +1740,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1728,6 +1813,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1799,6 +1886,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1870,6 +1959,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -1941,6 +2032,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -2012,6 +2105,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -2082,6 +2177,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -2153,6 +2250,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -2224,6 +2323,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -2295,6 +2396,8 @@ species:
             note: Table 1 measured residue composition; run temperature and duration are joined to this printed
               sample ID from Table 2.
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -2366,6 +2469,22 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: &wang_starting_composition
+          state:
+            tag: value
+            value: >-
+              Table 1 starting comp. b (actual composition calculated from reagent amounts weighed): MgO 24.8 wt%; Al2O3 2.46 wt%; SiO2 33.8 wt%; CaO 2.04 wt%; TiO2 0.110 wt%; FeO 36.7 wt%; ΣLn2O3 0.142 wt%; La 87.1 ppm; Ce 82.3 ppm; Pr 85.1 ppm; Nd 86.4 ppm; Sm 85.6 ppm; Eu 86.9 ppm; Gd 88.6 ppm; Tb 91.3 ppm; Dy 88.6 ppm; Ho 86.1 ppm; Er 90.2 ppm; Tm 87.7 ppm; Yb 88.4 ppm; Lu 88.5 ppm; WO3 is blank in the starting-comp column.
+          locator: &wang_starting_composition_locator
+            page: 4
+            published_page: 482
+            pdf_page_index: 3
+            source_sha256: 2d3ff08c92283b4449c0f199a695807b2bb6a605cd456edbc42dfc62d79fe8df
+            table: '1'
+            row: Starting comp.
+            column: b
+            note: Original Table 1 starting-comp. b transcription retained alongside its typed oxide and trace maps.
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -2388,22 +2507,6 @@ species:
             table: '2'
             row: SC1
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: &wang_starting_composition
-          state:
-            tag: value
-            value: 'Table 1 starting comp. b (actual composition calculated from reagent amounts weighed): MgO 24.8
-              wt%; Al2O3 2.46 wt%; SiO2 33.8 wt%; CaO 2.04 wt%; TiO2 0.110 wt%; FeO 36.7 wt%; ΣLn2O3 0.142 wt%; La
-              87.1 ppm; Ce 82.3 ppm; Pr 85.1 ppm; Nd 86.4 ppm; Sm 85.6 ppm; Eu 86.9 ppm; Gd 88.6 ppm; Tb 91.3 ppm;
-              Dy 88.6 ppm; Ho 86.1 ppm; Er 90.2 ppm; Tm 87.7 ppm; Yb 88.4 ppm; Lu 88.5 ppm; WO3 is blank in the starting-comp
-              column.'
-          locator:
-            page: 4
-            published_page: 482
-            pdf_page_index: 3
-            table: '1'
-            row: Starting comp.
-            column: b
-            note: Table 1 starting composition calculated from reagent amounts weighed.
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2442,6 +2545,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -2464,7 +2570,6 @@ species:
             table: '2'
             row: SC2
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2502,6 +2607,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -2524,7 +2632,6 @@ species:
             table: '2'
             row: SC3
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2562,6 +2669,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -2584,7 +2694,6 @@ species:
             table: '2'
             row: SC4
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2622,6 +2731,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -2644,7 +2756,6 @@ species:
             table: '2'
             row: SC5
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2682,6 +2793,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -2704,7 +2818,6 @@ species:
             table: '2'
             row: SC6
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2742,6 +2855,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -2764,7 +2880,6 @@ species:
             table: '2'
             row: SC7
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2802,6 +2917,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -2824,7 +2942,6 @@ species:
             table: '2'
             row: SC8
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2862,6 +2979,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -2884,7 +3004,6 @@ species:
             table: '2'
             row: SC9
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2922,6 +3041,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -2944,7 +3066,6 @@ species:
             table: '2'
             row: SC10
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2982,6 +3103,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -3004,7 +3128,6 @@ species:
             table: '2'
             row: SC11
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -3042,6 +3165,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -3064,7 +3190,6 @@ species:
             table: '2'
             row: SC12
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -3102,6 +3227,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -3124,7 +3252,6 @@ species:
             table: '2'
             row: SC13
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -3162,6 +3289,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -3184,7 +3314,6 @@ species:
             table: '2'
             row: SC14
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -3222,6 +3351,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -3244,7 +3376,6 @@ species:
             table: '2'
             row: SC15
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -3282,6 +3413,9 @@ species:
       regime: langmuir_free_evaporation
       units: wt%
       point_conditions:
+        printed_composition: *wang_starting_composition
+        starting_composition: *wang_component_start
+        printed_trace_composition_ppm: *wang_trace_start_ppm
         temperature_K:
           state:
             tag: value
@@ -3304,7 +3438,6 @@ species:
             table: '2'
             row: SC16
         total_pressure_Pa: *wang_total_pressure
-        printed_composition: *wang_starting_composition
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -3331,6 +3464,23 @@ species:
             row: SC16
             note: row=SC16
     context:
+    - observation_id: wang_2001_table1_starting_composition_aggregate_ln2o3
+      type: starting_composition_analysis
+      locator:
+        page: 4
+        published_page: 482
+        pdf_page_index: 3
+        source_sha256: 2d3ff08c92283b4449c0f199a695807b2bb6a605cd456edbc42dfc62d79fe8df
+        table: '1'
+        row: Starting comp.
+        column: b
+        note: Aggregate starting rare-earth oxide value; not a single canonical component formula.
+      units: wt%
+      values:
+        quantity_as_printed: starting composition analysis
+        component_as_printed: ΣLn2O3
+        value_as_printed: '0.142'
+        basis_as_printed: wt%
     - observation_id: wang_2001_table1_ln2o3_aggregate_no_formula
       type: context
       locator:
@@ -4196,6 +4346,8 @@ species:
             row: SC12
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4253,6 +4405,8 @@ species:
             row: SC11
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4310,6 +4464,8 @@ species:
             row: SC5
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4367,6 +4523,8 @@ species:
             row: SC13
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4424,6 +4582,8 @@ species:
             row: SC8
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4481,6 +4641,8 @@ species:
             row: SC4
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4538,6 +4700,8 @@ species:
             row: SC14
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4595,6 +4759,8 @@ species:
             row: SC1
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4652,6 +4818,8 @@ species:
             row: SC7
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4709,6 +4877,8 @@ species:
             row: SC2
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4766,6 +4936,8 @@ species:
             row: SC16
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4823,6 +4995,8 @@ species:
             row: SC6
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4880,6 +5054,8 @@ species:
             row: SC3
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4937,6 +5113,8 @@ species:
             row: SC15
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -4994,6 +5172,8 @@ species:
             row: SC10
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5051,6 +5231,8 @@ species:
             row: SC9
             column: La
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5127,6 +5309,8 @@ species:
             row: SC12
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5184,6 +5368,8 @@ species:
             row: SC11
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5241,6 +5427,8 @@ species:
             row: SC5
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5298,6 +5486,8 @@ species:
             row: SC13
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5355,6 +5545,8 @@ species:
             row: SC8
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5412,6 +5604,8 @@ species:
             row: SC4
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5469,6 +5663,8 @@ species:
             row: SC14
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5526,6 +5722,8 @@ species:
             row: SC1
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5583,6 +5781,8 @@ species:
             row: SC7
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5640,6 +5840,8 @@ species:
             row: SC2
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5697,6 +5899,8 @@ species:
             row: SC16
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5754,6 +5958,8 @@ species:
             row: SC6
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5811,6 +6017,8 @@ species:
             row: SC3
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5868,6 +6076,8 @@ species:
             row: SC15
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5925,6 +6135,8 @@ species:
             row: SC10
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -5982,6 +6194,8 @@ species:
             row: SC9
             column: Ce
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6058,6 +6272,8 @@ species:
             row: SC12
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6115,6 +6331,8 @@ species:
             row: SC11
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6172,6 +6390,8 @@ species:
             row: SC5
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6229,6 +6449,8 @@ species:
             row: SC13
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6286,6 +6508,8 @@ species:
             row: SC8
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6343,6 +6567,8 @@ species:
             row: SC4
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6400,6 +6626,8 @@ species:
             row: SC14
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6457,6 +6685,8 @@ species:
             row: SC1
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6514,6 +6744,8 @@ species:
             row: SC7
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6571,6 +6803,8 @@ species:
             row: SC2
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6628,6 +6862,8 @@ species:
             row: SC16
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6685,6 +6921,8 @@ species:
             row: SC6
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6742,6 +6980,8 @@ species:
             row: SC3
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6799,6 +7039,8 @@ species:
             row: SC15
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6856,6 +7098,8 @@ species:
             row: SC10
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6913,6 +7157,8 @@ species:
             row: SC9
             column: Pr
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -6989,6 +7235,8 @@ species:
             row: SC12
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7046,6 +7294,8 @@ species:
             row: SC11
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7103,6 +7353,8 @@ species:
             row: SC5
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7160,6 +7412,8 @@ species:
             row: SC13
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7217,6 +7471,8 @@ species:
             row: SC8
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7274,6 +7530,8 @@ species:
             row: SC4
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7331,6 +7589,8 @@ species:
             row: SC14
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7388,6 +7648,8 @@ species:
             row: SC1
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7445,6 +7707,8 @@ species:
             row: SC7
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7501,6 +7765,8 @@ species:
             row: SC2
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7558,6 +7824,8 @@ species:
             row: SC16
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7615,6 +7883,8 @@ species:
             row: SC6
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7672,6 +7942,8 @@ species:
             row: SC3
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7729,6 +8001,8 @@ species:
             row: SC15
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7786,6 +8060,8 @@ species:
             row: SC10
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7843,6 +8119,8 @@ species:
             row: SC9
             column: Nd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7919,6 +8197,8 @@ species:
             row: SC12
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -7976,6 +8256,8 @@ species:
             row: SC11
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8033,6 +8315,8 @@ species:
             row: SC5
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8090,6 +8374,8 @@ species:
             row: SC13
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8147,6 +8433,8 @@ species:
             row: SC8
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8204,6 +8492,8 @@ species:
             row: SC4
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8261,6 +8551,8 @@ species:
             row: SC14
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8318,6 +8610,8 @@ species:
             row: SC1
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8375,6 +8669,8 @@ species:
             row: SC7
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8432,6 +8728,8 @@ species:
             row: SC2
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8489,6 +8787,8 @@ species:
             row: SC16
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8546,6 +8846,8 @@ species:
             row: SC6
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8603,6 +8905,8 @@ species:
             row: SC3
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8660,6 +8964,8 @@ species:
             row: SC15
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8717,6 +9023,8 @@ species:
             row: SC10
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8774,6 +9082,8 @@ species:
             row: SC9
             column: Sm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8850,6 +9160,8 @@ species:
             row: SC12
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8907,6 +9219,8 @@ species:
             row: SC11
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -8964,6 +9278,8 @@ species:
             row: SC5
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9021,6 +9337,8 @@ species:
             row: SC13
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9078,6 +9396,8 @@ species:
             row: SC8
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9135,6 +9455,8 @@ species:
             row: SC4
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9192,6 +9514,8 @@ species:
             row: SC14
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9249,6 +9573,8 @@ species:
             row: SC1
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9306,6 +9632,8 @@ species:
             row: SC7
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9363,6 +9691,8 @@ species:
             row: SC2
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9420,6 +9750,8 @@ species:
             row: SC16
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9477,6 +9809,8 @@ species:
             row: SC6
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9534,6 +9868,8 @@ species:
             row: SC3
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9591,6 +9927,8 @@ species:
             row: SC15
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9648,6 +9986,8 @@ species:
             row: SC10
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9705,6 +10045,8 @@ species:
             row: SC9
             column: Eu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9781,6 +10123,8 @@ species:
             row: SC12
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9838,6 +10182,8 @@ species:
             row: SC11
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9895,6 +10241,8 @@ species:
             row: SC5
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -9952,6 +10300,8 @@ species:
             row: SC13
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10009,6 +10359,8 @@ species:
             row: SC8
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10066,6 +10418,8 @@ species:
             row: SC4
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10122,6 +10476,8 @@ species:
             row: SC14
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10179,6 +10535,8 @@ species:
             row: SC1
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10236,6 +10594,8 @@ species:
             row: SC7
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10293,6 +10653,8 @@ species:
             row: SC2
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10350,6 +10712,8 @@ species:
             row: SC16
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10407,6 +10771,8 @@ species:
             row: SC6
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10464,6 +10830,8 @@ species:
             row: SC3
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10521,6 +10889,8 @@ species:
             row: SC15
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10578,6 +10948,8 @@ species:
             row: SC10
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10635,6 +11007,8 @@ species:
             row: SC9
             column: Gd
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10711,6 +11085,8 @@ species:
             row: SC12
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10768,6 +11144,8 @@ species:
             row: SC11
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10825,6 +11203,8 @@ species:
             row: SC5
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10882,6 +11262,8 @@ species:
             row: SC13
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10939,6 +11321,8 @@ species:
             row: SC8
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -10996,6 +11380,8 @@ species:
             row: SC4
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11053,6 +11439,8 @@ species:
             row: SC14
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11110,6 +11498,8 @@ species:
             row: SC1
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11167,6 +11557,8 @@ species:
             row: SC7
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11224,6 +11616,8 @@ species:
             row: SC2
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11281,6 +11675,8 @@ species:
             row: SC16
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11338,6 +11734,8 @@ species:
             row: SC6
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11395,6 +11793,8 @@ species:
             row: SC3
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11452,6 +11852,8 @@ species:
             row: SC15
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11509,6 +11911,8 @@ species:
             row: SC10
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11566,6 +11970,8 @@ species:
             row: SC9
             column: Tb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11642,6 +12048,8 @@ species:
             row: SC12
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11699,6 +12107,8 @@ species:
             row: SC11
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11756,6 +12166,8 @@ species:
             row: SC5
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11813,6 +12225,8 @@ species:
             row: SC13
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11870,6 +12284,8 @@ species:
             row: SC8
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11927,6 +12343,8 @@ species:
             row: SC4
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -11984,6 +12402,8 @@ species:
             row: SC14
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12041,6 +12461,8 @@ species:
             row: SC1
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12098,6 +12520,8 @@ species:
             row: SC7
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12155,6 +12579,8 @@ species:
             row: SC2
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12212,6 +12638,8 @@ species:
             row: SC16
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12269,6 +12697,8 @@ species:
             row: SC6
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12326,6 +12756,8 @@ species:
             row: SC3
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12383,6 +12815,8 @@ species:
             row: SC15
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12440,6 +12874,8 @@ species:
             row: SC10
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12497,6 +12933,8 @@ species:
             row: SC9
             column: Dy
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12573,6 +13011,8 @@ species:
             row: SC12
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12630,6 +13070,8 @@ species:
             row: SC11
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12687,6 +13129,8 @@ species:
             row: SC5
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12744,6 +13188,8 @@ species:
             row: SC13
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12801,6 +13247,8 @@ species:
             row: SC8
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12858,6 +13306,8 @@ species:
             row: SC4
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12915,6 +13365,8 @@ species:
             row: SC14
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -12972,6 +13424,8 @@ species:
             row: SC1
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13029,6 +13483,8 @@ species:
             row: SC7
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13086,6 +13542,8 @@ species:
             row: SC2
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13143,6 +13601,8 @@ species:
             row: SC16
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13200,6 +13660,8 @@ species:
             row: SC6
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13257,6 +13719,8 @@ species:
             row: SC3
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13314,6 +13778,8 @@ species:
             row: SC15
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13371,6 +13837,8 @@ species:
             row: SC10
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13428,6 +13896,8 @@ species:
             row: SC9
             column: Ho
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13504,6 +13974,8 @@ species:
             row: SC12
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13561,6 +14033,8 @@ species:
             row: SC11
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13618,6 +14092,8 @@ species:
             row: SC5
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13675,6 +14151,8 @@ species:
             row: SC13
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13732,6 +14210,8 @@ species:
             row: SC8
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13789,6 +14269,8 @@ species:
             row: SC4
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13846,6 +14328,8 @@ species:
             row: SC14
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13903,6 +14387,8 @@ species:
             row: SC1
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -13960,6 +14446,8 @@ species:
             row: SC7
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14017,6 +14505,8 @@ species:
             row: SC2
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14073,6 +14563,8 @@ species:
             row: SC16
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14130,6 +14622,8 @@ species:
             row: SC6
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14187,6 +14681,8 @@ species:
             row: SC3
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14244,6 +14740,8 @@ species:
             row: SC15
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14301,6 +14799,8 @@ species:
             row: SC10
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14358,6 +14858,8 @@ species:
             row: SC9
             column: Er
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14434,6 +14936,8 @@ species:
             row: SC12
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14491,6 +14995,8 @@ species:
             row: SC11
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14548,6 +15054,8 @@ species:
             row: SC5
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14605,6 +15113,8 @@ species:
             row: SC13
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14662,6 +15172,8 @@ species:
             row: SC8
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14719,6 +15231,8 @@ species:
             row: SC4
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14776,6 +15290,8 @@ species:
             row: SC14
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14833,6 +15349,8 @@ species:
             row: SC1
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14890,6 +15408,8 @@ species:
             row: SC7
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -14947,6 +15467,8 @@ species:
             row: SC2
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15004,6 +15526,8 @@ species:
             row: SC16
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15061,6 +15585,8 @@ species:
             row: SC6
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15118,6 +15644,8 @@ species:
             row: SC3
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15175,6 +15703,8 @@ species:
             row: SC15
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15232,6 +15762,8 @@ species:
             row: SC10
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15289,6 +15821,8 @@ species:
             row: SC9
             column: Tm
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15365,6 +15899,8 @@ species:
             row: SC12
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15422,6 +15958,8 @@ species:
             row: SC11
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15479,6 +16017,8 @@ species:
             row: SC5
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15536,6 +16076,8 @@ species:
             row: SC13
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15593,6 +16135,8 @@ species:
             row: SC8
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15650,6 +16194,8 @@ species:
             row: SC4
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15707,6 +16253,8 @@ species:
             row: SC14
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15764,6 +16312,8 @@ species:
             row: SC1
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15821,6 +16371,8 @@ species:
             row: SC7
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15878,6 +16430,8 @@ species:
             row: SC2
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15935,6 +16489,8 @@ species:
             row: SC16
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -15992,6 +16548,8 @@ species:
             row: SC6
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16049,6 +16607,8 @@ species:
             row: SC3
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16106,6 +16666,8 @@ species:
             row: SC15
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16163,6 +16725,8 @@ species:
             row: SC10
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16220,6 +16784,8 @@ species:
             row: SC9
             column: Yb
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16296,6 +16862,8 @@ species:
             row: SC12
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16353,6 +16921,8 @@ species:
             row: SC11
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16410,6 +16980,8 @@ species:
             row: SC5
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16467,6 +17039,8 @@ species:
             row: SC13
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16524,6 +17098,8 @@ species:
             row: SC8
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16581,6 +17157,8 @@ species:
             row: SC4
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16638,6 +17216,8 @@ species:
             row: SC14
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16695,6 +17275,8 @@ species:
             row: SC1
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16752,6 +17334,8 @@ species:
             row: SC7
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16809,6 +17393,8 @@ species:
             row: SC2
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16866,6 +17452,8 @@ species:
             row: SC16
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16923,6 +17511,8 @@ species:
             row: SC6
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -16980,6 +17570,8 @@ species:
             row: SC3
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -17037,6 +17629,8 @@ species:
             row: SC15
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -17094,6 +17688,8 @@ species:
             row: SC10
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
@@ -17151,6 +17747,8 @@ species:
             row: SC9
             column: Lu
           point_conditions:
+            starting_composition: *wang_component_start
+            printed_trace_composition_ppm: *wang_trace_start_ppm
             temperature_K:
               state:
                 tag: value
