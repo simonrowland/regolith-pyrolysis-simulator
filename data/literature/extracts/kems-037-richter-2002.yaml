@@ -6858,8 +6858,11 @@ species:
                 published_page: 526
                 pdf_page_index: 5
                 section: 5.3 Analytical Procedures
+                quotes_path: tables/kems-037-richter-2002/conditions.md
+                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                note: For the 1500 °C runs, §5.3 states 2 × 10^-4 bar H2.
+                line_range: '3'
+                note: For the 1500 °C BCAI runs, §5.3 identifies approximately 2 × 10^-4 bar H2; page image checked.
           locator:
             page: 5
             published_page: 525
@@ -7054,8 +7057,11 @@ species:
                 published_page: 526
                 pdf_page_index: 5
                 section: 5.3 Analytical Procedures
+                quotes_path: tables/kems-037-richter-2002/conditions.md
+                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                note: For the 1500 °C runs, §5.3 states 2 × 10^-4 bar H2.
+                line_range: '3'
+                note: For the 1500 °C BCAI runs, §5.3 identifies approximately 2 × 10^-4 bar H2; page image checked.
           locator:
             page: 5
             published_page: 525
@@ -7250,8 +7256,11 @@ species:
                 published_page: 526
                 pdf_page_index: 5
                 section: 5.3 Analytical Procedures
+                quotes_path: tables/kems-037-richter-2002/conditions.md
+                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                note: For the 1500 °C runs, §5.3 states 2 × 10^-4 bar H2.
+                line_range: '3'
+                note: For the 1500 °C BCAI runs, §5.3 identifies approximately 2 × 10^-4 bar H2; page image checked.
           locator:
             page: 5
             published_page: 525
@@ -7446,8 +7455,11 @@ species:
                 published_page: 526
                 pdf_page_index: 5
                 section: 5.3 Analytical Procedures
+                quotes_path: tables/kems-037-richter-2002/conditions.md
+                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                note: For the 1500 °C runs, §5.3 states 2 × 10^-4 bar H2.
+                line_range: '3'
+                note: For the 1500 °C BCAI runs, §5.3 identifies approximately 2 × 10^-4 bar H2; page image checked.
           locator:
             page: 5
             published_page: 525
@@ -7642,8 +7654,11 @@ species:
                 published_page: 526
                 pdf_page_index: 5
                 section: 5.3 Analytical Procedures
+                quotes_path: tables/kems-037-richter-2002/conditions.md
+                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                note: For the 1500 °C runs, §5.3 states 2 × 10^-4 bar H2.
+                line_range: '3'
+                note: For the 1500 °C BCAI runs, §5.3 identifies approximately 2 × 10^-4 bar H2; page image checked.
           locator:
             page: 5
             published_page: 525
@@ -7838,8 +7853,11 @@ species:
                 published_page: 526
                 pdf_page_index: 5
                 section: 5.3 Analytical Procedures
+                quotes_path: tables/kems-037-richter-2002/conditions.md
+                source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
                 source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
-                note: For the 1500 °C runs, §5.3 states 2 × 10^-4 bar H2.
+                line_range: '3'
+                note: For the 1500 °C BCAI runs, §5.3 identifies approximately 2 × 10^-4 bar H2; page image checked.
           locator:
             page: 5
             published_page: 525
@@ -11781,102 +11799,84 @@ fidelity_samples:
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[0].point_conditions.atmosphere.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
-  value: 'H2 + CO2'
+  value: 'H2'
   locator:
     page: 6
     published_page: 526
     pdf_page_index: 5
-    table: '1'
-    row: BCAI-ss1
-    column: atmosphere
-    section: 5.2 Experimental Procedure
+    section: 5.3 Analytical Procedures
     quotes_path: tables/kems-037-richter-2002/conditions.md
     source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
     source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
     line_range: '3'
-    note: Table 1 row BCAI-ss1 atmosphere linked to the 1 bar gas-mixing method; render checked.
+    note: For the 1500 °C BCAI runs, §5.3 identifies approximately 2 × 10^-4 bar H2; page image checked.
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[1].point_conditions.atmosphere.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
-  value: 'H2 + CO2'
+  value: 'H2'
   locator:
     page: 6
     published_page: 526
     pdf_page_index: 5
-    table: '1'
-    row: BCAI-ss2
-    column: atmosphere
-    section: 5.2 Experimental Procedure
+    section: 5.3 Analytical Procedures
     quotes_path: tables/kems-037-richter-2002/conditions.md
     source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
     source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
     line_range: '3'
-    note: Table 1 row BCAI-ss2 atmosphere linked to the 1 bar gas-mixing method; render checked.
+    note: For the 1500 °C BCAI runs, §5.3 identifies approximately 2 × 10^-4 bar H2; page image checked.
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[2].point_conditions.atmosphere.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
-  value: 'H2 + CO2'
+  value: 'H2'
   locator:
     page: 6
     published_page: 526
     pdf_page_index: 5
-    table: '1'
-    row: BCAI-s1
-    column: atmosphere
-    section: 5.2 Experimental Procedure
+    section: 5.3 Analytical Procedures
     quotes_path: tables/kems-037-richter-2002/conditions.md
     source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
     source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
     line_range: '3'
-    note: Table 1 row BCAI-s1 atmosphere linked to the 1 bar gas-mixing method; render checked.
+    note: For the 1500 °C BCAI runs, §5.3 identifies approximately 2 × 10^-4 bar H2; page image checked.
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[3].point_conditions.atmosphere.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
-  value: 'H2 + CO2'
+  value: 'H2'
   locator:
     page: 6
     published_page: 526
     pdf_page_index: 5
-    table: '1'
-    row: BCAI-s3
-    column: atmosphere
-    section: 5.2 Experimental Procedure
+    section: 5.3 Analytical Procedures
     quotes_path: tables/kems-037-richter-2002/conditions.md
     source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
     source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
     line_range: '3'
-    note: Table 1 row BCAI-s3 atmosphere linked to the 1 bar gas-mixing method; render checked.
+    note: For the 1500 °C BCAI runs, §5.3 identifies approximately 2 × 10^-4 bar H2; page image checked.
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[4].point_conditions.atmosphere.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
-  value: 'H2 + CO2'
+  value: 'H2'
   locator:
     page: 6
     published_page: 526
     pdf_page_index: 5
-    table: '1'
-    row: BCAI-m1
-    column: atmosphere
-    section: 5.2 Experimental Procedure
+    section: 5.3 Analytical Procedures
     quotes_path: tables/kems-037-richter-2002/conditions.md
     source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
     source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
     line_range: '3'
-    note: Table 1 row BCAI-m1 atmosphere linked to the 1 bar gas-mixing method; render checked.
+    note: For the 1500 °C BCAI runs, §5.3 identifies approximately 2 × 10^-4 bar H2; page image checked.
 - path: species.Mg.observations[richter_2002_table1_bcai_0_residue_series].values.series[5].point_conditions.atmosphere.state.value
   reviewed_by: w1210resext
   reviewed_on: '2026-12-10'
-  value: 'H2 + CO2'
+  value: 'H2'
   locator:
     page: 6
     published_page: 526
     pdf_page_index: 5
-    table: '1'
-    row: BCAI-m2
-    column: atmosphere
-    section: 5.2 Experimental Procedure
+    section: 5.3 Analytical Procedures
     quotes_path: tables/kems-037-richter-2002/conditions.md
     source_sha256: 5cf1659a17c15e827f8cf96eb4db3b2c55825541aa16015ddb23c2cfa194f90b
     source_pdf_sha256: c64b38eacaa46219824d76d546304aa62e866e989e4260c7188d321e3122d8ae
     line_range: '3'
-    note: Table 1 row BCAI-m2 atmosphere linked to the 1 bar gas-mixing method; render checked.
+    note: For the 1500 °C BCAI runs, §5.3 identifies approximately 2 × 10^-4 bar H2; page image checked.
