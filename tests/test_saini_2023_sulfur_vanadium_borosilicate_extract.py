@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 
 from simulator.battery.enums import PhaseRole, Quantity
+from simulator.battery.input_provenance import PRINTED_STARTING_BULK
 from simulator.battery.migrate import Migrator, wt_pct_to_mole_fraction
 
 
@@ -24,14 +25,17 @@ def test_borosilicate_measurements_are_preserved_and_redox_is_not_overstated() -
     assert all("measured" not in row for row in table_1["values"]["sulfur_containing_rows"])
     typed_vectors = {}
     typed_points = []
+    typed_observations = []
     for formula, component_species in document["species"].items():
         for observation in component_species["observations"]:
             if observation["type"] != "equilibrium_phase_composition":
                 continue
             assert observation["values"]["phase_label"] == "glass"
             assert observation["values"]["basis"] == "wt_percent"
+            assert len(observation["values"]["points"]) == 1
             for point in observation["values"]["points"]:
                 typed_points.append(point)
+                typed_observations.append((observation, point))
                 typed_vectors.setdefault(point["sample"], {})[formula] = point["value_as_published"]
 
     assert [
@@ -57,17 +61,21 @@ def test_borosilicate_measurements_are_preserved_and_redox_is_not_overstated() -
     ]
     assert len(typed_points) == 59
     assert "SO3" not in typed_vectors["0V"]
-    run_compositions = {}
+    experiments = {
+        row["experiment_id"]: row["sample"]["initial_composition"]
+        for row in document["experiments"]
+    }
+    run_compositions = {
+        sample: dict(composition["state"]["value"]["components"])
+        for sample, composition in experiments.items()
+    }
+    assert all(
+        observation["experiment"] == point["sample"]
+        for observation, point in typed_observations
+    )
     phase_assemblage_points = []
     for point in typed_points:
-        condition = point["point_conditions"]["composition"]
-        assert condition["state"]["tag"] == "value"
-        assert condition["state"]["value"]["amount_basis"] == "mass_percent"
-        assert condition["state"]["value"]["semantics"] == "nominal_as_printed"
-        assert condition["locator"]["table"] == "1"
-        run_composition = dict(condition["state"]["value"]["components"])
-        prior = run_compositions.setdefault(point["sample"], run_composition)
-        assert prior == run_composition
+        assert "composition" not in point["point_conditions"]
         assert point["point_conditions"]["fO2_Pa"]["state"] == {
             "tag": "unknown",
             "reason": "No oxygen fugacity or synthesis atmosphere is reported.",
@@ -228,6 +236,24 @@ def test_borosilicate_measurements_are_preserved_and_redox_is_not_overstated() -
         for row in migrated
     )
     assert all(row.point_conditions["composition"].state.is_value for row in migrated)
+    assert all(row.identity.composition.is_value for row in migrated)
+    assert all(
+        row.identity.composition.value.input_provenance == PRINTED_STARTING_BULK
+        for row in migrated
+    )
+    expected_inputs = {
+        sample: wt_pct_to_mole_fraction(
+            {formula: Decimal(amount) for formula, amount in composition.items()}
+        )
+        for sample, composition in run_compositions.items()
+    }
+    for row in migrated:
+        sample = _sample_from_locator(row, expected_inputs)
+        actual = row.identity.composition.value
+        expected = expected_inputs[sample]
+        assert actual.components == expected.components
+        assert actual.basis == expected.basis
+        assert actual.amount_basis == expected.amount_basis
     assert all(
         row.point_conditions["method_detail_as_printed"].state.is_value
         for row in migrated
@@ -269,6 +295,87 @@ def test_borosilicate_measurements_are_preserved_and_redox_is_not_overstated() -
     zero_v = next(
         row
         for row in migrated
-        if row.point_conditions["composition"].state.value == expected_zero_v
+        if row.point_conditions["composition"].state.value.components
+        == expected_zero_v.components
     )
-    assert zero_v.point_conditions["composition"].state.value == expected_zero_v
+    assert (
+        zero_v.point_conditions["composition"].state.value.components
+        == expected_zero_v.components
+    )
+    assert zero_v.identity.composition.value.components == expected_zero_v.components
+
+
+def _migrate_document(document, tmp_path):
+    path = tmp_path / f"{SOURCE_ID}.yaml"
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    migrator = Migrator(root=ROOT, index={}, aliases={})
+    migrator._migrate_extract(path)
+    migrator.finalize()
+    return migrator.result
+
+
+def _sample_from_locator(row, samples):
+    assert row.locator is not None
+    matching = [
+        sample for sample in samples if f"row={sample};" in (row.locator.note or "")
+    ]
+    assert len(matching) == 1
+    return matching[0]
+
+
+def _sample_row(result, sample: str):
+    return next(
+        row
+        for row in result.observations.values()
+        if row.identity.species.formula == "Na2O"
+        and row.locator is not None
+        and f"row={sample};" in (row.locator.note or "")
+    )
+
+
+def test_saini_batch_composition_joins_by_exact_glass_id(tmp_path) -> None:
+    document = yaml.safe_load(EXTRACT.read_text())
+    result = _migrate_document(document, tmp_path)
+    row = _sample_row(result, "0V")
+    expected = wt_pct_to_mole_fraction(
+        {
+            "Na2O": Decimal("28.97"),
+            "B2O3": Decimal("16.27"),
+            "SiO2": Decimal("46.81"),
+            "Al2O3": Decimal("7.94"),
+            "V2O5": Decimal("0"),
+            "SO3": Decimal("0"),
+        }
+    )
+    actual = row.identity.composition.value
+    assert actual.components == expected.components
+    assert actual.basis == expected.basis
+    assert actual.amount_basis == expected.amount_basis
+    assert actual.input_provenance == PRINTED_STARTING_BULK
+
+
+def test_saini_batch_composition_refuses_an_unmatched_glass_id(tmp_path) -> None:
+    document = yaml.safe_load(EXTRACT.read_text())
+    observation = next(
+        observation
+        for observation in document["species"]["Na2O"]["observations"]
+        if observation["values"]["points"][0]["sample"] == "0V"
+    )
+    observation["experiment"] = "unmatched-glass-id"
+    result = _migrate_document(document, tmp_path)
+    row = _sample_row(result, "0V")
+    assert row.identity.composition.is_unknown
+    assert "composition" in (row.identity.composition.reason or "")
+
+
+def test_saini_batch_composition_mutation_probe(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(
+        Migrator,
+        "_lift_extract_registries",
+        lambda self, doc, **kwargs: {},
+    )
+    document = yaml.safe_load(EXTRACT.read_text())
+    result = _migrate_document(document, tmp_path)
+    row = _sample_row(result, "0V")
+    assert row.identity.composition.is_unknown
+    assert "composition" in (row.identity.composition.reason or "")
