@@ -237,8 +237,10 @@ def _predict_sossi_ti_only_cohort(monkeypatch, *, book_missing_as_zero=False):
     original_channels = battery._openimcc_gas_channels_and_omission_notices
     selected: list[str] = []
 
-    def ti_channels(parents, gas_pack):
-        channels, omissions = original_channels(parents, gas_pack)
+    def ti_channels(parent_oxides, datapack, gas_result=None):
+        channels, omissions = original_channels(
+            parent_oxides, datapack, gas_result
+        )
         result = [row for row in channels if str(row[1][0]) == "TiO2"]
         assert result
         selected.extend(str(row[0]) for row in result)

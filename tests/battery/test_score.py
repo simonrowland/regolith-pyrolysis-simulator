@@ -6289,7 +6289,11 @@ def test_static_phase_composition_uses_typed_missing_composition_before_engine_c
     assert residual.status is ResidualStatus.REFUSED
     assert residual.refusal is not None
     assert residual.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
-    assert residual.refusal.detail == {"reason": "missing_input", "input": "composition"}
+    assert residual.refusal.detail == {
+        "reason": "missing_input",
+        "input": "composition",
+        "detail": "no usable composition is available",
+    }
     assert candidate is None
     assert residual.execution.state is ExecutionState.NOT_PROBED
     pressure_notice = next(
@@ -6506,9 +6510,26 @@ def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
         explicit_failure_experiment,
         _predict(Decimal("10"), identity),
     )
-    assert explicit_failure.numeric is None
-    assert explicit_failure.refusal is not None
-    assert explicit_failure.refusal.reason is RefusalReason.EFFUSION_REGIME_UNVERIFIED
+    # d-460: a published sub-threshold Knudsen number stays out of the
+    # certified set, and the comparison is still scored. The gate fails.
+    # Re-refusing the row is the mutation in test_w1203w1score.
+    assert explicit_failure.numeric is not None
+    assert explicit_failure.numeric.value == Decimal("1.0")
+    assert explicit_failure.refusal is None
+    assert explicit_failure.score_eligible is False
+    assert explicit_failure.status is ResidualStatus.MISMATCH
+    kn_notice = next(
+        notice
+        for notice in explicit_failure.notices
+        if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        and notice.reason.startswith("apparatus_unverified:orifice_knudsen;")
+    )
+    assert "regime unverified" in kn_notice.reason
+    assert "knudsen_number_orifice=0.1" in kn_notice.reason
+    assert "authority=extrapolated" in kn_notice.reason
+    assert _CEILING_DOES_NOT_FIX_SIGN in kn_notice.reason
+    for forbidden in _FORBIDDEN_BIAS_SENTENCES:
+        assert forbidden not in kn_notice.reason
 
 
 def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:

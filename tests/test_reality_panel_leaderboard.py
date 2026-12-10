@@ -165,7 +165,7 @@ def _use_synthetic_independent_source(
     monkeypatch.setattr(
         compilation_tier, "_load_battery_compilation_comparisons", lambda _root: ()
     )
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(migrate, "load_aliases", lambda _path=None: {})
     leaderboard_module._cached_default_panel_identity_resolver.cache_clear()
     return catalog
 
@@ -732,20 +732,20 @@ def _matrix_output(
         "queue": 0,
         "hard_issues": 0,
     }
-    monkeypatch.setattr(score_module, "load_score_context", lambda _root=None: context)
+    monkeypatch.setattr(score_module, "load_score_context", lambda _root=None, *, sources=None: context)
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
-    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None: context)
+    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None, *, sources=None: context)
     context_identity_index = _observation_source_index(context.observations)
     monkeypatch.setattr(
         pin_sidecar_cli,
         "_load_reality_panel_observation_index",
-        lambda _root: (context.observations, context_identity_index),
+        lambda _root, _sources=None: (context.observations, context_identity_index),
     )
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
     monkeypatch.setattr(scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None)
-    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root: ())
+    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root=None: ())
     monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
     monkeypatch.setattr(scorer_cli, "_attach_engine_cache_summary", lambda *_: None)
     monkeypatch.setattr(
@@ -794,7 +794,7 @@ def _matrix_output(
             score_context: ScoreContext,
             path: Path,
             *,
-            engines,
+            engines=None,
             identity_inputs=None,
             **_kwargs,
         ):
@@ -1571,7 +1571,7 @@ def test_fresh_comparison_bundle_resolves_ambiguous_independent_link(
 
     comparison = {"reference_id": comparison_id, "comparison_key": opaque_key}
     monkeypatch.setattr(migrate, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(migrate, "load_aliases", lambda _path=None: {})
     monkeypatch.setattr(
         reality_panel,
         "_load_reality_panel_observation_catalog",
@@ -1599,7 +1599,7 @@ def test_fresh_comparison_bundle_resolves_ambiguous_independent_link(
     monkeypatch.setattr(
         pins,
         "load_pins",
-        lambda: {"pin_band_records": (), "key_map": {}},
+        lambda _path=None: {"pin_band_records": (), "key_map": {}},
     )
     reality_panel._independent_identity_registry.cache_clear()
     try:
@@ -1995,13 +1995,13 @@ def test_nasa9_outcome_invariant_survives_sidecar_and_report_only(
             else RefusalReason.NOT_PROBED.value
         )
 
-    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
+    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None, *, sources=None: context)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
     monkeypatch.setattr(
         scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_args: None
     )
-    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root: ())
+    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root=None: ())
     monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
     monkeypatch.setattr(
         scorer_cli,
@@ -2184,7 +2184,7 @@ def test_engine_candidate_id_resolves_only_through_catalog_provenance(
             ),
         ),
     )
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(migrate, "load_aliases", lambda _path=None: {})
     monkeypatch.setattr(
         reality_panel, "_independent_identity_registry", lambda *_args: frozenset()
     )
@@ -2475,7 +2475,7 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     monkeypatch.setattr(
         reality_panel, "_independent_identity_registry", lambda *_args: frozenset()
     )
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(migrate, "load_aliases", lambda _path=None: {})
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(battery_score, "derive_store_stamp", lambda _root=None: stamp)
 
@@ -2496,7 +2496,7 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     monkeypatch.setattr(battery_score, "_engine_cache_summary", lambda *_a, **_k: {})
     monkeypatch.setattr(battery_score, "_replace_history_revision", lambda *_a, **_k: None)
 
-    def write_synthetic_score(_context, *, _stream, engines, **_kwargs):
+    def write_synthetic_score(_context, *, _stream=None, engines=None, **_kwargs):
         _stream.append_payload_line(
             json.dumps(
                 {
@@ -2528,7 +2528,7 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     )
 
     selected_engines = (Engine.INTERNAL_ANALYTICAL,)
-    monkeypatch.setattr(battery_score, "load_score_context", lambda _root: context)
+    monkeypatch.setattr(battery_score, "load_score_context", lambda _root=None, *, sources=None: context)
     identity_inputs_seen = []
     build_identity_inputs = battery_score._build_reality_panel_identity_inputs
 
@@ -2711,7 +2711,7 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     monkeypatch.setattr(
         checker,
         "_load_reality_panel_observation_index",
-        lambda _root: (catalog, reality_panel._observation_source_index(catalog)),
+        lambda _root, _sources=None: (catalog, reality_panel._observation_source_index(catalog)),
     )
     assert checker.main(
         [
@@ -2772,7 +2772,7 @@ def test_fresh_comparison_link_resolves_ambiguous_id_for_writers(
             provenance=None,
         ),
     }
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(migrate, "load_aliases", lambda _path=None: {})
     monkeypatch.setattr(
         reality_panel,
         "load_reality_panel",
@@ -2824,7 +2824,7 @@ def test_fresh_comparison_link_resolves_ambiguous_id_for_writers(
 
     context = ScoreContext({}, {}, catalog, root=tmp_path)
 
-    def write_synthetic_score(_context, *, _stream, engines, **_kwargs):
+    def write_synthetic_score(_context, *, _stream=None, engines=None, **_kwargs):
         _stream.append_payload_line(
             json.dumps(
                 {
@@ -2840,7 +2840,7 @@ def test_fresh_comparison_link_resolves_ambiguous_id_for_writers(
     monkeypatch.setattr(score_module, "_score_store_with_decisions", write_synthetic_score)
     monkeypatch.setattr(engine_cache, "_engine_cache_path_scope_state", lambda: None)
     monkeypatch.setattr(engine_cache, "engine_cache_counters", lambda reset=False: {})
-    monkeypatch.setattr(engine_cache, "engine_cache_runtime_identities", lambda: {})
+    monkeypatch.setattr(engine_cache, "engine_cache_runtime_identities", lambda *, reset=False: {})
     monkeypatch.setattr(
         reality_panel,
         "_independent_identity_registry",
@@ -2921,7 +2921,7 @@ def test_no_catalog_writer_excludes_sidecar_alias_for_independent_observation(
             ),
         ),
     )
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(migrate, "load_aliases", lambda _path=None: {})
     monkeypatch.setattr(
         "simulator.battery.pins.load_pins",
         lambda: {"pin_band_records": (), "key_map": {}},
@@ -2940,7 +2940,7 @@ def test_no_catalog_writer_excludes_sidecar_alias_for_independent_observation(
     monkeypatch.setattr(
         score_module,
         "derive_store_stamp",
-        lambda _root: {
+        lambda _root=None: {
             "kind": "battery_store_stamp",
             "revision": "fixture",
             "rows_in": 0,
@@ -2998,7 +2998,7 @@ def test_registry_alias_sets_independent_exposure_for_source_grouping(
             provenance=None,
         ),
     }
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {alias: independent_work})
+    monkeypatch.setattr(migrate, "load_aliases", lambda _path=None: {alias: independent_work})
     monkeypatch.setattr(
         reality_panel,
         "load_reality_panel",
@@ -3130,7 +3130,7 @@ def test_typed_candidate_is_withheld_by_headline_markdown_and_jsonl(
     monkeypatch.setattr(
         score_module,
         "derive_store_stamp",
-        lambda _root: {
+        lambda _root=None: {
             "kind": "battery_store_stamp",
             "revision": "fixture",
             "rows_in": 0,
@@ -3252,10 +3252,10 @@ def test_full_catalog_keeps_public_rows_and_resolves_ambiguous_points_in_cli(
     monkeypatch.setattr(
         leaderboard_module,
         "load_config_bundle",
-        lambda _root: SimpleNamespace(feedstocks={}),
+        lambda _root=None, **_kwargs: SimpleNamespace(feedstocks={}),
     )
     monkeypatch.setattr(migrate, "REPO_ROOT", root)
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(migrate, "load_aliases", lambda _path=None: {})
     monkeypatch.setattr(migrate, "_load_migrated_observations", load_observations)
     monkeypatch.setattr(
         compilation_tier, "_load_battery_compilation_comparisons", lambda _root: ()
@@ -3377,7 +3377,7 @@ def test_no_catalog_writer_resolves_legacy_wrapper_through_stable_ids(
     )
     from simulator.battery import compilation_tier, migrate
 
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(migrate, "load_aliases", lambda _path=None: {})
     monkeypatch.setattr(
         compilation_tier,
         "_load_compilation_comparison_rows",
@@ -3396,7 +3396,7 @@ def test_no_catalog_writer_resolves_legacy_wrapper_through_stable_ids(
     monkeypatch.setattr(
         score_module,
         "derive_store_stamp",
-        lambda _root: stamp,
+        lambda _root=None: stamp,
     )
     residual = F.residual(
         key=wrapper,
@@ -3560,7 +3560,7 @@ def test_fresh_score_entrypoint_classifies_reference_from_full_store_catalog(
         score_module, "derive_store_stamp", lambda _root=None: store_stamp
     )
 
-    def emit_residual(score_context, *, _stream, engines, **_kwargs):
+    def emit_residual(score_context, *, _stream=None, engines=None, **_kwargs):
         _stream.append(residual, candidate)
         _stream.append(unresolved_residual, None)
         _stream.finalize(context=score_context, engines=engines)
@@ -3574,7 +3574,7 @@ def test_fresh_score_entrypoint_classifies_reference_from_full_store_catalog(
     monkeypatch.setattr(engine_cache, "_engine_cache_path_scope_state", lambda: None)
     monkeypatch.setattr(engine_cache, "engine_cache_counters", lambda reset=False: {})
     monkeypatch.setattr(
-        engine_cache, "engine_cache_runtime_identities", lambda: {}
+        engine_cache, "engine_cache_runtime_identities", lambda *, reset=False: {}
     )
 
     path = tmp_path / "catalog-entrypoint.jsonl"
@@ -3916,7 +3916,7 @@ def test_committed_public_pin_keys_have_explicit_unresolved_reasons(
     monkeypatch.setattr(
         checker,
         "_load_reality_panel_observation_index",
-        lambda _root: ({}, _observation_source_index({})),
+        lambda _root, _sources=None: ({}, _observation_source_index({})),
     )
 
     residuals = tmp_path / "residuals.jsonl"
@@ -3935,12 +3935,17 @@ def test_committed_public_pin_keys_have_explicit_unresolved_reasons(
     build_resolver = checker._build_identity_resolver
 
     def capture_resolver(
-        observations, *, comparison_rows=None, identity_index=None
+        observations,
+        *,
+        comparison_rows=None,
+        identity_index=None,
+        registry_check=True,
     ):
         resolver = build_resolver(
             observations,
             comparison_rows=comparison_rows,
             identity_index=identity_index,
+            registry_check=registry_check,
         )
         resolvers.append(resolver)
         return resolver
@@ -4065,7 +4070,7 @@ def test_checker_counts_unbanded_public_pin_comparison_by_reason(
     monkeypatch.setattr(
         checker,
         "_load_reality_panel_observation_index",
-        lambda _root: (catalog, _observation_source_index(catalog)),
+        lambda _root, _sources=None: (catalog, _observation_source_index(catalog)),
     )
 
     assert checker.main(
@@ -5024,7 +5029,7 @@ def test_pin_failure_details_require_public_pin_and_live_row(
     monkeypatch.setattr(
         checker,
         "load_pins",
-        lambda _path: {"pin_band_records": (pin,), "key_map": {}},
+        lambda _path=None: {"pin_band_records": (pin,), "key_map": {}},
     )
     monkeypatch.setattr(
         checker, "_load_compilation_comparison_rows", lambda _path: (comparison,)
@@ -5032,7 +5037,7 @@ def test_pin_failure_details_require_public_pin_and_live_row(
     monkeypatch.setattr(
         checker,
         "_load_reality_panel_observation_index",
-        lambda _root: ({}, {}),
+        lambda _root, _sources=None: ({}, {}),
     )
     monkeypatch.setattr(
         checker, "_build_identity_resolver", lambda *args, **kwargs: Resolver()
@@ -5492,7 +5497,7 @@ def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
     monkeypatch.setattr(scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None)
-    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root: ())
+    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root=None: ())
     monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
     monkeypatch.setattr(scorer_cli, "_attach_engine_cache_summary", lambda *_: None)
     monkeypatch.setattr(
@@ -5514,7 +5519,7 @@ def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
     monkeypatch.setattr(
         scorer_cli, "_write_compilation_comparisons_jsonl", empty_compilation
     )
-    def score_fixture(context, *, _stream, engines, **filters):
+    def score_fixture(context, *, _stream=None, engines=None, **filters):
         selected = rows
         if filters.get("limit") is not None:
             selected = selected[: filters["limit"]]
@@ -5545,7 +5550,7 @@ def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
         battery = root / "data" / "battery"
         battery.mkdir(parents=True)
         context = ScoreContext({}, {}, {}, root=root)
-        monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
+        monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None, *, sources=None: context)
         assert scorer_cli.main(
             [
                 "--root",
@@ -5626,7 +5631,7 @@ def test_complete_engine_subset_publishes_panel_locally_and_with_studio_flag(
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
     monkeypatch.setattr(scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None)
-    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root: ())
+    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root=None: ())
     monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
     monkeypatch.setattr(scorer_cli, "_attach_engine_cache_summary", lambda *_: None)
     monkeypatch.setattr(
@@ -5644,7 +5649,7 @@ def test_complete_engine_subset_publishes_panel_locally_and_with_studio_flag(
         scorer_cli, "_write_compilation_comparisons_jsonl", empty_compilation
     )
 
-    def score_fixture(context, *, _stream, engines, **_filters):
+    def score_fixture(context, *, _stream=None, engines=None, **_filters):
         for row in rows:
             _stream.append_payload_line(
                 json.dumps(row, sort_keys=True, separators=(",", ":")).encode()
@@ -5654,7 +5659,7 @@ def test_complete_engine_subset_publishes_panel_locally_and_with_studio_flag(
     monkeypatch.setattr(score_module, "_score_store_with_decisions", score_fixture)
     monkeypatch.setattr(engine_cache, "_engine_cache_path_scope_state", lambda: None)
     monkeypatch.setattr(engine_cache, "engine_cache_counters", lambda reset=False: {})
-    monkeypatch.setattr(engine_cache, "engine_cache_runtime_identities", lambda: {})
+    monkeypatch.setattr(engine_cache, "engine_cache_runtime_identities", lambda *, reset=False: {})
     monkeypatch.setattr(scorer_cli, "_studio_host", lambda: "studio-host")
     monkeypatch.setattr(
         scorer_cli, "_run_studio", lambda *_args, **_kwargs: ("studio-host", None, None)
@@ -5673,7 +5678,7 @@ def test_complete_engine_subset_publishes_panel_locally_and_with_studio_flag(
         monkeypatch.setattr(
             scorer_cli,
             "load_score_context",
-            lambda _root: ScoreContext({}, {}, {}, root=root),
+            lambda _root=None, *, sources=None: ScoreContext({}, {}, {}, root=root),
         )
         monkeypatch.setattr(scorer_cli.socket, "gethostname", lambda: host)
         argv = [
@@ -5877,7 +5882,7 @@ def test_legacy_leaderboard_and_report_only_slices_omit_panel_without_sidecar(
     }
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
-    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root: ())
+    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root=None: ())
     monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
     monkeypatch.setattr(scorer_cli, "_attach_engine_cache_summary", lambda *_: None)
     monkeypatch.setattr(
@@ -5901,7 +5906,7 @@ def test_legacy_leaderboard_and_report_only_slices_omit_panel_without_sidecar(
         monkeypatch.setattr(
             scorer_cli,
             "load_score_context",
-            lambda _root, root=root: ScoreContext({}, {}, {}, root=root),
+            lambda _root=None, *, sources=None, root=root: ScoreContext({}, {}, {}, root=root),
         )
         assert scorer_cli.main(
             ["--root", str(root), "--report-only", "--engines", "internal-analytical"]
@@ -5961,7 +5966,7 @@ def test_recovery_before_heldout_result_omits_three_contributor_panel(
     shard.close()
     held_out_reference = str(rows[2]["reference"])
 
-    def recover_held_out_result(_context, *, _stream, **_kwargs):
+    def recover_held_out_result(_context, *, _stream=None, **_kwargs):
         _stream.append_payload_line(
             json.dumps(rows[2], sort_keys=True, separators=(",", ":")).encode(),
             sort_order=(held_out_reference, 0, 0, 0),
@@ -6025,7 +6030,7 @@ def test_recovery_before_heldout_result_omits_three_contributor_panel(
         engine_cache, "_engine_cache_path_scope_state", lambda: None
     )
     monkeypatch.setattr(engine_cache, "engine_cache_counters", lambda reset=False: {})
-    monkeypatch.setattr(engine_cache, "engine_cache_runtime_identities", lambda: {})
+    monkeypatch.setattr(engine_cache, "engine_cache_runtime_identities", lambda *, reset=False: {})
     monkeypatch.setattr(
         score_module, "derive_store_stamp", lambda _root=None: store_stamp
     )
@@ -6147,12 +6152,12 @@ def test_panel_sidecar_is_rejected_when_its_ledger_digest_does_not_match(
     context = ScoreContext({}, {}, {}, root=root)
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp_a)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp_a)
-    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
+    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None, *, sources=None: context)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp_a)
     monkeypatch.setattr(
         scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_args: None
     )
-    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root: ())
+    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root=None: ())
     monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
     monkeypatch.setattr(scorer_cli, "_attach_engine_cache_summary", lambda *_args: None)
     monkeypatch.setattr(
@@ -6730,12 +6735,12 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     }
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
-    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
+    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None, *, sources=None: context)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
     monkeypatch.setattr(
         scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None
     )
-    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root: ())
+    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root=None: ())
     monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
     monkeypatch.setattr(scorer_cli, "_attach_engine_cache_summary", lambda *_: None)
     monkeypatch.setattr(
@@ -6757,7 +6762,7 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
         empty_compilation_comparisons,
     )
 
-    def score_fixture(score_context, path, *, root, engines, **_kwargs):
+    def score_fixture(score_context, path, *, root=None, engines=None, **_kwargs):
         stream = score_module._ResidualJsonlStream(
             path,
             root=root,
@@ -7045,7 +7050,7 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
             if Decimal(token) in forbidden:
                 raise AssertionError(f"{name} disclosed a held-out value")
 
-    def score_no_panel(score_context, path, *, engines, **_kwargs):
+    def score_no_panel(score_context, path, *, engines=None, **_kwargs):
         assert _kwargs.get("catalog") is score_context.observations
         path.parent.mkdir(parents=True, exist_ok=True)
         path.with_name(path.name + ".partial").write_text(
@@ -7181,12 +7186,12 @@ def _assert_pin_catalog_excludes_independent_pin_from_both_scorer_paths(
     )
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
-    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
+    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None, *, sources=None: context)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
     monkeypatch.setattr(
         scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None
     )
-    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root: ())
+    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root=None: ())
     monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
     monkeypatch.setattr(scorer_cli, "_attach_engine_cache_summary", lambda *_: None)
     monkeypatch.setattr(
@@ -7208,7 +7213,7 @@ def _assert_pin_catalog_excludes_independent_pin_from_both_scorer_paths(
         empty_compilation_comparisons,
     )
 
-    def empty_score(score_context, path, *, engines, **_kwargs):
+    def empty_score(score_context, path, *, engines=None, **_kwargs):
         assert _kwargs.get("catalog") is score_context.observations
         path.parent.mkdir(parents=True, exist_ok=True)
         partial = path.with_name(path.name + ".partial")
@@ -7354,7 +7359,7 @@ def test_real_store_loader_withholds_held_out_pin_from_both_scorer_paths(
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
     monkeypatch.setattr(
-        scorer_cli, "load_legacy_score_rows", lambda _root: ()
+        scorer_cli, "load_legacy_score_rows", lambda _root=None: ()
     )
     monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
     monkeypatch.setattr(
@@ -7369,7 +7374,7 @@ def test_real_store_loader_withholds_held_out_pin_from_both_scorer_paths(
         scorer_cli, "_write_compilation_comparisons_jsonl", empty_comparisons
     )
 
-    def empty_score(score_context, path, *, engines, **_kwargs):
+    def empty_score(score_context, path, *, engines=None, **_kwargs):
         assert any(
             item.source_id == source
             for item in score_context.observations.values()
@@ -7457,7 +7462,7 @@ def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
     monkeypatch.setattr(
         checker,
         "_load_reality_panel_observation_index",
-        lambda _root: (observations, identity_index),
+        lambda _root, _sources=None: (observations, identity_index),
     )
     pin_key = reference
     centre = "123.456"
@@ -7539,7 +7544,7 @@ def test_most_restrictive_pin_identity_hides_heldout_key_everywhere(
     monkeypatch.setattr(
         checker,
         "_load_reality_panel_observation_index",
-        lambda _root: (observations, identity_index),
+        lambda _root, _sources=None: (observations, identity_index),
     )
     public_alias = (
         f"{public_observation_id}::delta_fG::thermochemistry::internal-analytical"
@@ -7575,12 +7580,17 @@ def test_most_restrictive_pin_identity_hides_heldout_key_everywhere(
     build_resolver = checker._build_identity_resolver
 
     def capture_resolver(
-        observations, *, comparison_rows=None, identity_index=None
+        observations,
+        *,
+        comparison_rows=None,
+        identity_index=None,
+        registry_check=True,
     ):
         resolver = build_resolver(
             observations,
             comparison_rows=comparison_rows,
             identity_index=identity_index,
+            registry_check=registry_check,
         )
         resolvers.append(resolver)
         return resolver
@@ -7717,10 +7727,10 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     )
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: store_stamp)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: store_stamp)
-    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
+    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None, *, sources=None: context)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: store_stamp)
     monkeypatch.setattr(scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None)
-    monkeypatch.setattr(scorer_cli, "load_pins", lambda _path: {
+    monkeypatch.setattr(scorer_cli, "load_pins", lambda _path=None: {
         "key_map": {},
         "pin_band_records": [heldout_pin],
     })
@@ -7738,7 +7748,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     monkeypatch.setattr(
         scorer_cli,
         "load_legacy_score_rows",
-        lambda root: ([{"key": sentinel_key}] if root.name == "report-full" else []),
+        lambda root=None: ([{"key": sentinel_key}] if root.name == "report-full" else []),
     )
 
     report_outputs = []
@@ -7975,7 +7985,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     )
     stream_refusal = compact_refusal
 
-    def fake_score(context, *, _stream, engines, **_kwargs):
+    def fake_score(context, *, _stream=None, engines=None, **_kwargs):
         for row in stream_rows:
             _stream.append_payload_line(json.dumps(row).encode("utf-8"))
         if stream_refusal is not None:
@@ -7985,7 +7995,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     monkeypatch.setattr(score_module, "_score_store_with_decisions", fake_score)
     monkeypatch.setattr(engine_cache, "_engine_cache_path_scope_state", lambda: None)
     monkeypatch.setattr(engine_cache, "engine_cache_counters", lambda reset=False: {})
-    monkeypatch.setattr(engine_cache, "engine_cache_runtime_identities", lambda: {})
+    monkeypatch.setattr(engine_cache, "engine_cache_runtime_identities", lambda *, reset=False: {})
     streamed_ledgers = []
     streamed_summaries = []
     streamed_aggregates = []
@@ -8172,13 +8182,13 @@ def test_archive_resolver_reloads_catalog_and_registry_after_store_replacement(
     monkeypatch.setattr(
         leaderboard_module,
         "load_config_bundle",
-        lambda _root: SimpleNamespace(feedstocks={}),
+        lambda _root=None, **_kwargs: SimpleNamespace(feedstocks={}),
     )
     monkeypatch.setattr(migrate, "REPO_ROOT", root)
     monkeypatch.setattr(migrate, "ALIASES_PATH", alias_path)
-    monkeypatch.setattr(migrate, "iter_observation_store_paths", lambda _path: [store_input])
+    monkeypatch.setattr(migrate, "iter_observation_store_paths", lambda _path, _pattern="*.yaml": [store_input])
 
-    def load_aliases():
+    def load_aliases(_path=None):
         if alias_path.read_text(encoding="utf-8") == "enabled":
             return {row_alias: work_id}
         return {}
@@ -8305,10 +8315,10 @@ def test_default_panel_resolver_reuses_the_comparison_bundle(
     monkeypatch.setattr(
         leaderboard_module,
         "load_config_bundle",
-        lambda _root: SimpleNamespace(feedstocks={}),
+        lambda _root=None, **_kwargs: SimpleNamespace(feedstocks={}),
     )
     monkeypatch.setattr(migrate, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(migrate, "load_aliases", lambda _path=None: {})
     monkeypatch.setattr(
         reality_panel,
         "load_reality_panel",
@@ -8627,9 +8637,9 @@ def test_archive_registry_ignores_workspace_comparison_member(
     monkeypatch.setattr(
         leaderboard_module,
         "load_config_bundle",
-        lambda _root: SimpleNamespace(feedstocks={}),
+        lambda _root=None, **_kwargs: SimpleNamespace(feedstocks={}),
     )
-    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(migrate, "load_aliases", lambda _path=None: {})
     monkeypatch.setattr(
         reality_panel,
         "load_reality_panel",

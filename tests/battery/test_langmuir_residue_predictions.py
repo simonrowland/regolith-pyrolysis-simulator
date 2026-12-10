@@ -326,7 +326,11 @@ def test_unclaimed_residue_route_removal_is_mutation_killed(
         assert residual.numeric is not None
 
     assert_routed()
-    monkeypatch.setattr(score_module, "_langmuir_residue_prediction", lambda *_args: None)
+    monkeypatch.setattr(
+        score_module,
+        "_langmuir_residue_prediction",
+        lambda context, reference, engine, cache, *, congruent_vacuum_preset=False: None,
+    )
     with pytest.raises(AssertionError):
         assert_routed()
     assert calls
@@ -852,7 +856,11 @@ def test_generic_retention_route_preserves_typed_species_refusal(
         assert residual.refusal.detail.get("reason") != "quantity_not_predicted"
 
     assert_typed_refusal()
-    monkeypatch.setattr(score_module, "_langmuir_residue_prediction", lambda *_args: None)
+    monkeypatch.setattr(
+        score_module,
+        "_langmuir_residue_prediction",
+        lambda context, reference, engine, cache, *, congruent_vacuum_preset=False: None,
+    )
     with pytest.raises(AssertionError):
         assert_typed_refusal()
 
