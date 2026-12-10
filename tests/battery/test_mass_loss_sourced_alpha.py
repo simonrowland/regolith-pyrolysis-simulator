@@ -392,7 +392,7 @@ def test_zhang_point_alpha_and_unity_default_reach_integrator_flagged(
             ("O2", (None, 0.0, 1.0)),
         ), ()),
     )
-    monkeypatch.setattr(residue, "_initial_oxide_wt_percent", lambda _: {
+    monkeypatch.setattr(residue, "_initial_oxide_wt_percent", lambda *_args, **_kwargs: {
         "Na2O": 50.0, "FeO": 50.0,
     })
     monkeypatch.setattr(residue, "_make_residue_pressure_model", lambda *_args, **_kwargs: (
@@ -798,7 +798,9 @@ def test_inventory_ceiling_is_shared_across_steps_segments_preheat_and_gases(
                 for name in gases] + [("O2", (None, 0.0, 1.0))]
     monkeypatch.setattr(binary_pot_battery, "_openimcc_gas_channels_and_omission_notices",
                         lambda *_: (channels, ()))
-    monkeypatch.setattr(residue, "_initial_oxide_wt_percent", lambda _: {"CaO": 100.0})
+    monkeypatch.setattr(
+        residue, "_initial_oxide_wt_percent", lambda *_args, **_kwargs: {"CaO": 100.0}
+    )
     monkeypatch.setattr(residue, "_mass_loss_thermal_segments", lambda *_: (
         1173.15, 120.0, ((2073.15, 120.0), (2073.15, 120.0)),
     ))
@@ -982,7 +984,7 @@ def test_stated_bulk_uncertainty_keeps_side_by_side_even_below_one_percent(
     # the interval with no sigma at all, so this fixture is MgO alone: sigma
     # is what decides comparable.
     monkeypatch.setattr(
-        residue, "_initial_oxide_wt_percent", lambda _sample: {"MgO": 100.0}
+        residue, "_initial_oxide_wt_percent", lambda *_args, **_kwargs: {"MgO": 100.0}
     )
     unstated = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
     assert unstated.value is not None, unstated.refusal_detail
