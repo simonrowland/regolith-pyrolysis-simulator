@@ -553,12 +553,17 @@ def test_magemin_timeout_kills_and_reaps_a_hung_worker(
     waiter = threading.Thread(target=call, daemon=True)
     waiter.start()
     try:
-        waiter.join(timeout=6.0)
+        # First unconstrained job wall is max(0.05, 2.0) = 2.0. This patch
+        # ignores that wall and holds the worker for 30 s, so the parent
+        # envelope fires: 2.0 + 2.0 + 1 + 0.25 + 1.1 + 0.05 = 6.4 s.
+        # The old 6.0 s join covered the 4.45 s warm-wall envelope
+        # (0.05 + 2.0 + 1 + 0.25 + 1.1 + 0.05) with 1.55 s to reap.
+        waiter.join(timeout=8.0)
         assert not waiter.is_alive(), 'MAGEMin did not bound its pool future'
         assert len(outcomes) == 1
         assert isinstance(outcomes[0], EngineWorkerTimeout)
         assert outcomes[0].phase == 'job'
-        assert outcomes[0].timeout_s == pytest.approx(4.45)
+        assert outcomes[0].timeout_s == pytest.approx(6.4)
         assert outcomes[0].diagnostic_detail
         assert outcomes[0].diagnostic_detail in str(outcomes[0])
         timeout_text = str(outcomes[0])
@@ -590,7 +595,9 @@ def test_magemin_timeout_kills_and_reaps_a_hung_worker(
                 '--db=ig',
             ):
                 assert arg in timeout_text
-        assert time.monotonic() - started_at < 5.5
+        # 6.4 s envelope plus the same 1.05 s the old 5.5 s bound left
+        # above 4.45 s.
+        assert time.monotonic() - started_at < 7.5
         assert worker.process is None
         with pytest.raises(ProcessLookupError):
             os.kill(worker_pid, 0)
@@ -648,7 +655,10 @@ def test_magemin_unmodified_worker_timeout_captures_request(tmp_path):
         timeout = outcomes[0]
         assert isinstance(timeout, EngineWorkerTimeout)
         assert timeout.worker_name == 'fake MAGEMin slot 0'
-        assert timeout.timeout_s == pytest.approx(0.05)
+        # First unconstrained job wall is max(warm, startup) = max(0.05, 2.0)
+        # = 2.0. The worker times out at that wall and records it. A later
+        # job would record the 0.05 s warm wall.
+        assert timeout.timeout_s == pytest.approx(2.0)
         assert timeout.phase == 'job'
         assert timeout.diagnostic_detail in str(timeout)
         diagnostic = json.loads(timeout.diagnostic_detail)
@@ -798,15 +808,17 @@ def test_magemin_blocked_send_timeout_reaps_and_restarts_worker_slot():
     caller.start()
     try:
         assert send_entered.wait(timeout=5.0)
-        # The MAGEMin future wait is 4.45 s for these configured budgets;
-        # the remaining margin covers the worker kill and reap joins.
-        assert caller_finished.wait(timeout=7.0), (
+        # First unconstrained job wall is max(0.05, 2.0) = 2.0, so the
+        # future wait is 2.0 + 2.0 + 1 + 0.25 + 1.1 + 0.05 = 6.4 s.
+        # The old wait was 0.05 + 2.0 + 1 + 0.25 + 1.1 + 0.05 = 4.45 s.
+        # The remaining margin covers the worker kill and reap joins.
+        assert caller_finished.wait(timeout=9.0), (
             'caller did not return after aborting the blocked send'
         )
-        assert caller_elapsed[0] < 7.0
+        assert caller_elapsed[0] < 9.0
         assert len(caller_outcomes) == 1
         assert isinstance(caller_outcomes[0], EngineWorkerTimeout)
-        assert caller_outcomes[0].timeout_s == pytest.approx(4.45)
+        assert caller_outcomes[0].timeout_s == pytest.approx(6.4)
         # The consumer publishes the send failure after the caller's abort
         # returns; this is a hang guard, not a latency assertion.
         with pytest.raises(EngineWorkerDied) as send_failure:
