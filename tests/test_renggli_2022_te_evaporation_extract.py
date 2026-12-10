@@ -19,6 +19,16 @@ def test_table1_residue_concentrations_and_conditions_migrate() -> None:
         for row in extract["species"]["Te"]["observations"]
         if row["observation_id"] == "renggli_2022_table1_residue_te"
     )
+    start_pin = next(
+        sample
+        for sample in extract["fidelity_samples"]
+        if sample.get("field") == "starting_measured_ppm"
+    )
+    assert start_pin["observation_id"] == "renggli_2022_table1_residue_te"
+    assert start_pin["locator"]["record"] == "Initial mean (±2s.d.)"
+    assert start_pin["locator"]["source_sha256"] == (
+        "b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95"
+    )
     printed_table = next(
         row["values"]["table_as_printed"]
         for row in extract["species"]["Te"]["context"]
@@ -47,9 +57,6 @@ def test_table1_residue_concentrations_and_conditions_migrate() -> None:
         assert starting.state.value == initial_ppm
         assert starting.locator is not None
         assert starting.locator.record == "Initial mean (±2s.d.)"
-        assert starting.locator.source_sha256 == (
-            "b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95"
-        )
     db05 = [o for o in observations if "row=DB05" in o.locator.note]
     assert len(db05) == 1
     observation = db05[0]
