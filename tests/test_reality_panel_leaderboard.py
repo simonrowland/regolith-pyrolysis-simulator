@@ -2924,7 +2924,7 @@ def test_no_catalog_writer_excludes_sidecar_alias_for_independent_observation(
     monkeypatch.setattr(migrate, "load_aliases", lambda _path=None: {})
     monkeypatch.setattr(
         "simulator.battery.pins.load_pins",
-        lambda: {"pin_band_records": (), "key_map": {}},
+        lambda _path=None: {"pin_band_records": (), "key_map": {}},
     )
     monkeypatch.setattr(
         compilation_tier,
