@@ -20,6 +20,7 @@ if str(REPO_ROOT) not in sys.path:
 
 GREEN_SHA = "ea3a00eb558b244780c8a8220c0163d70b818d1b"
 FIXTURE_PATH = Path(__file__).with_name("baseline.json")
+FEEDSTOCK_MASS_KG = 1000.0
 FEEDSTOCKS = (
     "lunar_mare_low_ti",
     "lunar_highland",
@@ -139,9 +140,12 @@ def _input_record(
     feedstock_key: str,
     temperature_K: float,
     oxygen: Mapping[str, float],
+    additives_kg: Mapping[str, float],
 ) -> dict[str, Any]:
     return {
         "feedstock_key": feedstock_key,
+        "feedstock_mass_kg": FEEDSTOCK_MASS_KG,
+        "feedstock_additives_kg": dict(additives_kg),
         "temperature_K": temperature_K,
         "temperature_C": temperature_K - 273.15,
         "pressure_bar": PRESSURE_BAR,
@@ -149,6 +153,31 @@ def _input_record(
         "transport_pO2_bar": oxygen["transport_pO2_bar"],
         "high_t_melt_activity_control": "not supplied",
     }
+
+
+def _build_baseline_sim(
+    feedstock_key: str,
+    vapor_pressure_data: Any,
+    feedstocks_data: Mapping[str, Any],
+    setpoints_data: Mapping[str, Any],
+) -> tuple[Any, dict[str, float]]:
+    from simulator.core import PyrolysisSimulator
+    from tests.chemistry.conftest import _build_sim
+
+    feedstock = feedstocks_data[feedstock_key]
+    required_carbon_kg = PyrolysisSimulator._carbon_reductant_required_kg(
+        feedstock,
+        FEEDSTOCK_MASS_KG,
+    )
+    additives_kg = {"C": required_carbon_kg} if required_carbon_kg > 0.0 else {}
+    sim = _build_sim(
+        feedstock_key,
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+        additives_kg=additives_kg or None,
+    )
+    return sim, additives_kg
 
 
 def _set_simulator_state(sim: Any, temperature_K: float, oxygen: Mapping[str, float]) -> None:
@@ -428,7 +457,7 @@ def collect_baselines() -> dict[str, Any]:
     """Run each real path independently and return JSON-compatible records."""
     from engines.builtin.vapor_pressure import BuiltinVaporPressureProvider
     from simulator.diagnostic_helpers.binary_pot_battery import _new_internal_analytical_core
-    from tests.chemistry.conftest import _build_sim, _load_yaml
+    from tests.chemistry.conftest import _load_yaml
 
     vapor_pressure_data = _load_yaml("vapor_pressures.yaml")
     feedstocks_data = _load_yaml("feedstocks.yaml")
@@ -440,7 +469,7 @@ def collect_baselines() -> dict[str, Any]:
     matrix_case_ids: dict[str, dict[str, str]] = {}
 
     for feedstock_key in FEEDSTOCKS:
-        sim = _build_sim(
+        sim, additives_kg = _build_baseline_sim(
             feedstock_key,
             vapor_pressure_data,
             feedstocks_data,
@@ -458,6 +487,9 @@ def collect_baselines() -> dict[str, Any]:
             "process.cleaned_melt_mol": _normalize(account_mol),
             "process.cleaned_melt_kg": _normalize(account_kg),
         }
+        compositions[feedstock_key]["feedstock_additives_kg"] = _normalize(
+            additives_kg
+        )
         provider = BuiltinVaporPressureProvider(vapor_pressure_data)
         battery_core = _new_internal_analytical_core()
         matrix_case_ids[feedstock_key] = {}
@@ -465,7 +497,12 @@ def collect_baselines() -> dict[str, Any]:
         for label, temperature_K in TEMPERATURE_CASES_K:
             case_id = _case_id(feedstock_key, label)
             matrix_case_ids[feedstock_key][label] = case_id
-            case_input = _input_record(feedstock_key, temperature_K, STANDARD_OXYGEN)
+            case_input = _input_record(
+                feedstock_key,
+                temperature_K,
+                STANDARD_OXYGEN,
+                additives_kg,
+            )
             fallback_cases[case_id] = {
                 "input": case_input,
                 **_capture_fallback_via_simulator_refresh(
@@ -498,14 +535,22 @@ def collect_baselines() -> dict[str, Any]:
             }
 
     split_case_id = _case_id("lunar_mare_low_ti", "split_oxygen_1600C")
-    mare_sim = _build_sim(
-        "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data
+    mare_sim, mare_additives_kg = _build_baseline_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
     )
     mare_sim.backend = None
     mare_account_mol = dict(
         mare_sim.atom_ledger.mol_by_account().get("process.cleaned_melt", {})
     )
-    split_input = _input_record("lunar_mare_low_ti", 1873.15, SPLIT_OXYGEN)
+    split_input = _input_record(
+        "lunar_mare_low_ti",
+        1873.15,
+        SPLIT_OXYGEN,
+        mare_additives_kg,
+    )
     fallback_cases[split_case_id] = {
         "input": split_input,
         **_capture_fallback_via_simulator_refresh(
@@ -588,7 +633,7 @@ def collect_baselines() -> dict[str, Any]:
         },
         "inputs": {
             "feedstocks": list(FEEDSTOCKS),
-            "feedstock_mass_kg": 1000.0,
+            "feedstock_mass_kg": FEEDSTOCK_MASS_KG,
             "temperature_cases_K": [
                 {"label": label, "temperature_K": temperature_K}
                 for label, temperature_K in TEMPERATURE_CASES_K
@@ -597,6 +642,10 @@ def collect_baselines() -> dict[str, Any]:
             "standard_oxygen": STANDARD_OXYGEN,
             "split_oxygen": SPLIT_OXYGEN,
             "split_oxygen_case_id": split_case_id,
+            "feedstock_additives_kg": {
+                key: value.get("feedstock_additives_kg", {})
+                for key, value in compositions.items()
+            },
             "compositions": compositions,
             "activity_exponent_inventory": {
                 "temperature_K": ACTIVITY_INVENTORY_TEMPERATURE_K,
