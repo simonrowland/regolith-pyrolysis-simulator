@@ -5520,6 +5520,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._melt_redox_gate_authority_tick_verdict_identity = (
                 verdict_identity
             )
+            return authority['curve']
         if (
             not isinstance(authority, Mapping)
             and authority is not None
@@ -5848,9 +5849,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             liquidus_provider_failures = (
                 ProviderUnavailableError,
                 LiquidusSampleError,
-                # AlphaMELTS reports a configured-but-missing optional
-                # subprocess transport as ImportError during initialization.
-                ImportError,
             ) + _liquidus_engine_exceptions()
             if (
                 isinstance(cache, dict)
@@ -5875,11 +5873,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             except EvaporationFluxRefusal:
                 raise
             except liquidus_provider_failures as exc:
-                # The optional AlphaMELTS subprocess transport reports
-                # unavailable configuration as ImportError; like the typed
-                # provider and engine failures, it retains the floor fallback.
                 # Composition-projected refusals and programming errors
-                # propagate.
+                # propagate; only typed provider or engine failures use the
+                # floor fallback.
                 reason = str(exc)
                 liquidus_status = _liquidus_status_from_freeze_gate_exception(
                     exc
@@ -6283,10 +6279,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             hour = int(self.melt.hour)
         except (TypeError, ValueError, AttributeError):
             hour = None
-        if magemin_provider:
-            current_fO2_log, current_redox_state_kwargs = (
-                self._liquid_feo_current_gate_redox_inputs()
-            )
+        redox_inputs_reader = getattr(
+            self,
+            '_liquid_feo_current_gate_redox_inputs',
+            None,
+        )
+        if callable(redox_inputs_reader):
+            current_fO2_log, current_redox_state_kwargs = redox_inputs_reader()
         else:
             current_fO2_log = None
             current_redox_state_kwargs = {}
@@ -6537,10 +6536,26 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 reason=curve.reason,
             )
         if curve is None:
-            if mismatch_identity is None:
-                return None
+            if (
+                magemin_provider
+                and getattr(domain_identity, 'silica_verdict', None)
+                == 'extrapolated'
+                and getattr(
+                    domain_identity,
+                    'projection_threshold_verdict',
+                    None,
+                ) == 'clear'
+            ):
+                return domain(
+                    below_liquidus=None,
+                    liquidus_T_C=None,
+                    solidus_T_C=None,
+                    source='none:liquidus_gate_not_established',
+                )
             return floor_or_unknown(
                 'none:liquidus_unknown_after_domain_identity_change'
+                if mismatch_identity is not None
+                else 'none:liquidus_gate_in_progress'
             )
         if isinstance(curve, Mapping) and "liquidus_T_C" not in curve:
             nested = curve.get("curve")

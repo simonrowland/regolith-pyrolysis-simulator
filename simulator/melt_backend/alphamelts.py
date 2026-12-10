@@ -1354,7 +1354,17 @@ class _MELTSBackendSupport(MeltBackend):
             if self._engine_path is not None:
                 self._mode = 'subprocess'
             elif require_subprocess:
-                raise ImportError('AlphaMELTS subprocess transport unavailable')
+                from simulator.chemistry.kernel.errors import (
+                    ProviderUnavailableError,
+                )
+
+                raise ProviderUnavailableError(
+                    'AlphaMELTS subprocess transport unavailable',
+                    status='unavailable',
+                    diagnostic={
+                        'reason': 'alphamelts_subprocess_transport_unavailable',
+                    },
+                )
 
         if self._mode is None and resolved_mode == 'python_api':
             self._initialize_petthermotools(

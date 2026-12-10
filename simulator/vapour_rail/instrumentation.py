@@ -460,15 +460,24 @@ def _copy_public_notice(notice: Mapping[str, Any]) -> dict[str, Any]:
 def _iter_notice_mappings(value: Any) -> tuple[dict[str, Any], ...]:
     """Unfold one mapping or a sequence of mappings. Strings are not sequences."""
 
+    def public_notice(notice: Any) -> dict[str, Any] | None:
+        if not isinstance(notice, Mapping) or not notice:
+            return None
+        if (
+            set(notice) == {"continuation"}
+            and notice.get("continuation") == "reciprocal_T_tangent"
+        ):
+            return None
+        return _copy_public_notice(notice)
+
     if isinstance(value, Mapping):
-        if not value:
-            return ()
-        return (_copy_public_notice(value),)
+        copied = public_notice(value)
+        return () if copied is None else (copied,)
     if isinstance(value, (list, tuple)) and not isinstance(value, (str, bytes)):
         items = [
-            _copy_public_notice(item)
+            copied
             for item in value
-            if isinstance(item, Mapping) and item
+            if (copied := public_notice(item)) is not None
         ]
         return tuple(items)
     return ()
