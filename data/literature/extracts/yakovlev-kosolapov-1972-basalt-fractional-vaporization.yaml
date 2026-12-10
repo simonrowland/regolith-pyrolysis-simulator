@@ -335,18 +335,21 @@ experiments:
         section: experimental method
         note: 400 mg sample mass; converted to kg
   pressure_environment:
+    # Conversion only: 1 Torr = 101325/760 Pa ≈ 133.322 Pa.
     total_pressure_Pa:
       state:
-        tag: unknown
-        reason: vacuum pressure not numerically stated
+        tag: value
+        value:
+          kind: point
+          point: '0.0001333223684210526315789473684'
+          approximate: true
       locator:
         source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
         source_sha256: 4f5ada789524696f754e2b4df3bd90789652d98e8f36b2086e7fddf5306673c8
         page: 1
         pdf_page_index: 0
         section: experimental method
-        note: Vacuum melting is stated, but no chamber or cell pressure is assigned to these residual
-          columns.
+        note: 'Printed chamber pressure token "~10^-6 torr" for the vacuum melts.'
     sweep_gas:
       state:
         tag: unknown
@@ -362,6 +365,24 @@ experiments:
       regime_class:
         tag: unknown
         reason: The source does not assign a supported molecular, transitional, or viscous flow regime.
+  fO2_control:
+    channel:
+      tag: unknown
+      reason: The source does not identify an oxygen-control channel.
+    oxygen_partial_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.00001333223684210526315789473684'
+          approximate: true
+      locator:
+        source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
+        source_sha256: 4f5ada789524696f754e2b4df3bd90789652d98e8f36b2086e7fddf5306673c8
+        page: 1
+        pdf_page_index: 0
+        section: experimental method
+        note: 'Printed oxygen partial pressure token "pO2 10^-7 torr".'
   method_as_published: vacuum melting
 species:
   SiO2:
