@@ -24,6 +24,7 @@ fidelity_samples:
   value: '4.03'
   note: Table III, row 1, γ TiO1.5; checked against the rendered table crop.
   locator: &id001
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -44,6 +45,7 @@ fidelity_samples:
   value: '1773'
   note: Abstract states 1773 K; checked against the rendered 300 dpi page-1 crop.
   locator: &id002
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 1
     pdf_page_index: 0
     published_page: 29
@@ -68,6 +70,7 @@ fidelity_samples:
           TiO1.5: '0.26'
           TiO2: '0.64'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 10
       pdf_page_index: 9
       published_page: 37
@@ -77,6 +80,7 @@ fidelity_samples:
       line_range: 507-515
   note: Table III, row 1; slag composition checked against the rendered table crop.
   locator: &id004
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -92,6 +96,7 @@ fidelity_samples:
       tag: value
       value: '1773'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 1
       pdf_page_index: 0
       published_page: 29
@@ -105,40 +110,11 @@ fidelity_samples:
   locator: *id002
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[morizane1999_table_iii_row_01_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '5.12'
-          Ti: '0.14'
-          Si: '1.42'
-    locator:
-      page: 10
-      pdf_page_index: 9
-      published_page: 37
-      table: III
-      row: '1'
-      column: metal composition (Wt Pct)
-      line_range: 507-515
-  note: Table III, row 1; metal composition checked against the rendered table crop.
-  locator: &id005
-    page: 10
-    pdf_page_index: 9
-    published_page: 37
-    table: III
-    row: '1'
-    column: metal composition (Wt Pct)
-    line_range: 507-515
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[morizane1999_table_iii_row_01_gamma_tio2].values.gamma
   value: '0.23'
   note: Table III, row 1, γ TiO2; checked against the rendered table crop.
   locator: &id003
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -176,6 +152,7 @@ fidelity_samples:
           TiO1.5: '0.26'
           TiO2: '0.64'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 10
       pdf_page_index: 9
       published_page: 37
@@ -193,6 +170,7 @@ fidelity_samples:
       tag: value
       value: '1773'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 1
       pdf_page_index: 0
       published_page: 29
@@ -206,33 +184,11 @@ fidelity_samples:
   locator: *id002
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[morizane1999_table_iii_row_01_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '5.12'
-          Ti: '0.14'
-          Si: '1.42'
-    locator:
-      page: 10
-      pdf_page_index: 9
-      published_page: 37
-      table: III
-      row: '1'
-      column: metal composition (Wt Pct)
-      line_range: 507-515
-  note: Table III, row 1; metal composition checked against the rendered table crop.
-  locator: *id005
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[morizane1999_table_iii_row_02_gamma_tio1_5].values.gamma
   value: '4.85'
   note: Table III, row 2, γ TiO1.5; checked against the rendered table crop.
   locator: &id006
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -253,6 +209,7 @@ fidelity_samples:
   value: '1773'
   note: Abstract states 1773 K; checked against the rendered 300 dpi page-1 crop.
   locator: &id007
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 1
     pdf_page_index: 0
     published_page: 29
@@ -277,6 +234,7 @@ fidelity_samples:
           TiO1.5: '0.55'
           TiO2: '1.52'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 10
       pdf_page_index: 9
       published_page: 37
@@ -286,6 +244,7 @@ fidelity_samples:
       line_range: 507-515
   note: Table III, row 2; slag composition checked against the rendered table crop.
   locator: &id009
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -301,6 +260,7 @@ fidelity_samples:
       tag: value
       value: '1773'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 1
       pdf_page_index: 0
       published_page: 29
@@ -314,40 +274,11 @@ fidelity_samples:
   locator: *id007
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[morizane1999_table_iii_row_02_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '4.87'
-          Ti: '0.37'
-          Si: '1.21'
-    locator:
-      page: 10
-      pdf_page_index: 9
-      published_page: 37
-      table: III
-      row: '2'
-      column: metal composition (Wt Pct)
-      line_range: 507-515
-  note: Table III, row 2; metal composition checked against the rendered table crop.
-  locator: &id010
-    page: 10
-    pdf_page_index: 9
-    published_page: 37
-    table: III
-    row: '2'
-    column: metal composition (Wt Pct)
-    line_range: 507-515
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[morizane1999_table_iii_row_02_gamma_tio2].values.gamma
   value: '0.25'
   note: Table III, row 2, γ TiO2; checked against the rendered table crop.
   locator: &id008
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -385,6 +316,7 @@ fidelity_samples:
           TiO1.5: '0.55'
           TiO2: '1.52'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 10
       pdf_page_index: 9
       published_page: 37
@@ -402,6 +334,7 @@ fidelity_samples:
       tag: value
       value: '1773'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 1
       pdf_page_index: 0
       published_page: 29
@@ -415,33 +348,11 @@ fidelity_samples:
   locator: *id007
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[morizane1999_table_iii_row_02_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '4.87'
-          Ti: '0.37'
-          Si: '1.21'
-    locator:
-      page: 10
-      pdf_page_index: 9
-      published_page: 37
-      table: III
-      row: '2'
-      column: metal composition (Wt Pct)
-      line_range: 507-515
-  note: Table III, row 2; metal composition checked against the rendered table crop.
-  locator: *id010
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[morizane1999_table_iii_row_03_gamma_tio1_5].values.gamma
   value: '5.90'
   note: Table III, row 3, γ TiO1.5; checked against the rendered table crop.
   locator: &id011
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -462,6 +373,7 @@ fidelity_samples:
   value: '1773'
   note: Abstract states 1773 K; checked against the rendered 300 dpi page-1 crop.
   locator: &id012
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 1
     pdf_page_index: 0
     published_page: 29
@@ -486,6 +398,7 @@ fidelity_samples:
           TiO1.5: '0.90'
           TiO2: '2.58'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 10
       pdf_page_index: 9
       published_page: 37
@@ -495,6 +408,7 @@ fidelity_samples:
       line_range: 507-515
   note: Table III, row 3; slag composition checked against the rendered table crop.
   locator: &id014
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -510,6 +424,7 @@ fidelity_samples:
       tag: value
       value: '1773'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 1
       pdf_page_index: 0
       published_page: 29
@@ -523,40 +438,11 @@ fidelity_samples:
   locator: *id012
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[morizane1999_table_iii_row_03_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '4.84'
-          Ti: '0.73'
-          Si: '1.64'
-    locator:
-      page: 10
-      pdf_page_index: 9
-      published_page: 37
-      table: III
-      row: '3'
-      column: metal composition (Wt Pct)
-      line_range: 507-515
-  note: Table III, row 3; metal composition checked against the rendered table crop.
-  locator: &id015
-    page: 10
-    pdf_page_index: 9
-    published_page: 37
-    table: III
-    row: '3'
-    column: metal composition (Wt Pct)
-    line_range: 507-515
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[morizane1999_table_iii_row_03_gamma_tio2].values.gamma
   value: '0.29'
   note: Table III, row 3, γ TiO2; checked against the rendered table crop.
   locator: &id013
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -594,6 +480,7 @@ fidelity_samples:
           TiO1.5: '0.90'
           TiO2: '2.58'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 10
       pdf_page_index: 9
       published_page: 37
@@ -611,6 +498,7 @@ fidelity_samples:
       tag: value
       value: '1773'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 1
       pdf_page_index: 0
       published_page: 29
@@ -624,33 +512,11 @@ fidelity_samples:
   locator: *id012
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[morizane1999_table_iii_row_03_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '4.84'
-          Ti: '0.73'
-          Si: '1.64'
-    locator:
-      page: 10
-      pdf_page_index: 9
-      published_page: 37
-      table: III
-      row: '3'
-      column: metal composition (Wt Pct)
-      line_range: 507-515
-  note: Table III, row 3; metal composition checked against the rendered table crop.
-  locator: *id015
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[morizane1999_table_iii_row_04_gamma_tio1_5].values.gamma
   value: '4.70'
   note: Table III, row 4, γ TiO1.5; checked against the rendered table crop.
   locator: &id016
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -671,6 +537,7 @@ fidelity_samples:
   value: '1773'
   note: Abstract states 1773 K; checked against the rendered 300 dpi page-1 crop.
   locator: &id017
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 1
     pdf_page_index: 0
     published_page: 29
@@ -695,6 +562,7 @@ fidelity_samples:
           TiO1.5: '1.30'
           TiO2: '4.03'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 10
       pdf_page_index: 9
       published_page: 37
@@ -704,6 +572,7 @@ fidelity_samples:
       line_range: 507-515
   note: Table III, row 4; slag composition checked against the rendered table crop.
   locator: &id019
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -719,6 +588,7 @@ fidelity_samples:
       tag: value
       value: '1773'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 1
       pdf_page_index: 0
       published_page: 29
@@ -732,40 +602,11 @@ fidelity_samples:
   locator: *id017
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[morizane1999_table_iii_row_04_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '4.91'
-          Ti: '0.84'
-          Si: '1.28'
-    locator:
-      page: 10
-      pdf_page_index: 9
-      published_page: 37
-      table: III
-      row: '4'
-      column: metal composition (Wt Pct)
-      line_range: 507-515
-  note: Table III, row 4; metal composition checked against the rendered table crop.
-  locator: &id020
-    page: 10
-    pdf_page_index: 9
-    published_page: 37
-    table: III
-    row: '4'
-    column: metal composition (Wt Pct)
-    line_range: 507-515
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[morizane1999_table_iii_row_04_gamma_tio2].values.gamma
   value: '0.21'
   note: Table III, row 4, γ TiO2; checked against the rendered table crop.
   locator: &id018
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -803,6 +644,7 @@ fidelity_samples:
           TiO1.5: '1.30'
           TiO2: '4.03'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 10
       pdf_page_index: 9
       published_page: 37
@@ -820,6 +662,7 @@ fidelity_samples:
       tag: value
       value: '1773'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 1
       pdf_page_index: 0
       published_page: 29
@@ -833,33 +676,11 @@ fidelity_samples:
   locator: *id017
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[morizane1999_table_iii_row_04_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '4.91'
-          Ti: '0.84'
-          Si: '1.28'
-    locator:
-      page: 10
-      pdf_page_index: 9
-      published_page: 37
-      table: III
-      row: '4'
-      column: metal composition (Wt Pct)
-      line_range: 507-515
-  note: Table III, row 4; metal composition checked against the rendered table crop.
-  locator: *id020
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[morizane1999_table_iii_row_05_gamma_tio1_5].values.gamma
   value: '3.42'
   note: Table III, row 5, γ TiO1.5; checked against the rendered table crop.
   locator: &id021
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -880,6 +701,7 @@ fidelity_samples:
   value: '1773'
   note: Abstract states 1773 K; checked against the rendered 300 dpi page-1 crop.
   locator: &id022
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 1
     pdf_page_index: 0
     published_page: 29
@@ -904,6 +726,7 @@ fidelity_samples:
           TiO1.5: '1.89'
           TiO2: '4.29'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 10
       pdf_page_index: 9
       published_page: 37
@@ -913,6 +736,7 @@ fidelity_samples:
       line_range: 507-515
   note: Table III, row 5; slag composition checked against the rendered table crop.
   locator: &id024
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -928,6 +752,7 @@ fidelity_samples:
       tag: value
       value: '1773'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 1
       pdf_page_index: 0
       published_page: 29
@@ -941,40 +766,11 @@ fidelity_samples:
   locator: *id022
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[morizane1999_table_iii_row_05_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '4.78'
-          Ti: '0.89'
-          Si: '1.38'
-    locator:
-      page: 10
-      pdf_page_index: 9
-      published_page: 37
-      table: III
-      row: '5'
-      column: metal composition (Wt Pct)
-      line_range: 507-515
-  note: Table III, row 5; metal composition checked against the rendered table crop.
-  locator: &id025
-    page: 10
-    pdf_page_index: 9
-    published_page: 37
-    table: III
-    row: '5'
-    column: metal composition (Wt Pct)
-    line_range: 507-515
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[morizane1999_table_iii_row_05_gamma_tio2].values.gamma
   value: '0.21'
   note: Table III, row 5, γ TiO2; checked against the rendered table crop.
   locator: &id023
+    source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
     page: 10
     pdf_page_index: 9
     published_page: 37
@@ -1012,6 +808,7 @@ fidelity_samples:
           TiO1.5: '1.89'
           TiO2: '4.29'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 10
       pdf_page_index: 9
       published_page: 37
@@ -1029,6 +826,7 @@ fidelity_samples:
       tag: value
       value: '1773'
     locator:
+      source_path: text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt
       page: 1
       pdf_page_index: 0
       published_page: 29
@@ -1040,29 +838,6 @@ fidelity_samples:
     as_printed: 1773 K
   note: Abstract states 1773 K; checked against the rendered 300 dpi page-1 crop.
   locator: *id022
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[morizane1999_table_iii_row_05_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '4.78'
-          Ti: '0.89'
-          Si: '1.38'
-    locator:
-      page: 10
-      pdf_page_index: 9
-      published_page: 37
-      table: III
-      row: '5'
-      column: metal composition (Wt Pct)
-      line_range: 507-515
-  note: Table III, row 5; metal composition checked against the rendered table crop.
-  locator: *id025
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
 species:
@@ -1122,17 +897,6 @@ species:
                 TiO1.5: '0.26'
                 TiO2: '0.64'
           locator: *id004
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '5.12'
-              Ti: '0.14'
-              Si: '1.42'
-        locator: *id005
       titanium_oxide_basis:
         state:
           tag: value
@@ -1240,17 +1004,6 @@ species:
                 TiO1.5: '0.55'
                 TiO2: '1.52'
           locator: *id009
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '4.87'
-              Ti: '0.37'
-              Si: '1.21'
-        locator: *id010
       titanium_oxide_basis:
         state:
           tag: value
@@ -1358,17 +1111,6 @@ species:
                 TiO1.5: '0.90'
                 TiO2: '2.58'
           locator: *id014
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '4.84'
-              Ti: '0.73'
-              Si: '1.64'
-        locator: *id015
       titanium_oxide_basis:
         state:
           tag: value
@@ -1476,17 +1218,6 @@ species:
                 TiO1.5: '1.30'
                 TiO2: '4.03'
           locator: *id019
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '4.91'
-              Ti: '0.84'
-              Si: '1.28'
-        locator: *id020
       titanium_oxide_basis:
         state:
           tag: value
@@ -1594,17 +1325,6 @@ species:
                 TiO1.5: '1.89'
                 TiO2: '4.29'
           locator: *id024
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '4.78'
-              Ti: '0.89'
-              Si: '1.38'
-        locator: *id025
       titanium_oxide_basis:
         state:
           tag: value
@@ -1707,17 +1427,6 @@ species:
                 TiO1.5: '0.26'
                 TiO2: '0.64'
           locator: *id004
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '5.12'
-              Ti: '0.14'
-              Si: '1.42'
-        locator: *id005
       titanium_oxide_basis:
         state:
           tag: value
@@ -1818,17 +1527,6 @@ species:
                 TiO1.5: '0.55'
                 TiO2: '1.52'
           locator: *id009
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '4.87'
-              Ti: '0.37'
-              Si: '1.21'
-        locator: *id010
       titanium_oxide_basis:
         state:
           tag: value
@@ -1929,17 +1627,6 @@ species:
                 TiO1.5: '0.90'
                 TiO2: '2.58'
           locator: *id014
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '4.84'
-              Ti: '0.73'
-              Si: '1.64'
-        locator: *id015
       titanium_oxide_basis:
         state:
           tag: value
@@ -2040,17 +1727,6 @@ species:
                 TiO1.5: '1.30'
                 TiO2: '4.03'
           locator: *id019
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '4.91'
-              Ti: '0.84'
-              Si: '1.28'
-        locator: *id020
       titanium_oxide_basis:
         state:
           tag: value
@@ -2151,17 +1827,6 @@ species:
                 TiO1.5: '1.89'
                 TiO2: '4.29'
           locator: *id024
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '4.78'
-              Ti: '0.89'
-              Si: '1.38'
-        locator: *id025
       titanium_oxide_basis:
         state:
           tag: value

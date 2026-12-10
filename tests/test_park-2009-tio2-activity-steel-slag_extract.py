@@ -20,7 +20,7 @@ SLAG_COMPONENTS = {"CaO", "Al2O3", "SiO2", "TiO2", "CaF2", "MgO"}
 def test_table1_and_figure6_pins_keep_full_caf2_composition_and_unknown_basis() -> None:
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
     observations = document["species"]["TiO2"]["observations"]
-    assert len(observations) == 12
+    assert len(observations) == 9
     assert {row["values"]["formula"] for row in observations} == {"TiO2"}
 
     first = observations[0]
@@ -61,13 +61,15 @@ def test_table1_and_figure6_pins_keep_full_caf2_composition_and_unknown_basis() 
         assert "Fe–11mass%Cr" in row["metal_phase_as_published"]["state"]["value"]
         assert row["values"]["source_tag"] == "figure_digitized"
         assert row["values"]["status"] == "estimated"
+        assert row["values"]["admission_status"] == "figure_only"
 
     contexts = {
         int(row["locator"]["figure"]): row
         for row in document["species"]["TiO2"]["context"]
+        if row["locator"].get("figure")
     }
     assert set(contexts) == {4, 5, 6}
-    expected_counts = {4: (12, 8, 4), 5: (12, 9, 3), 6: (12, 12, 0)}
+    expected_counts = {4: (12, 5, 7), 5: (12, 9, 3), 6: (12, 9, 3)}
     for figure, (point_count, unique_count, ambiguous_count) in expected_counts.items():
         context = contexts[figure]
         values = context["values"]
@@ -85,8 +87,53 @@ def test_table1_and_figure6_pins_keep_full_caf2_composition_and_unknown_basis() 
         assert all(point["locator"]["figure"] == str(figure) for point in points)
         assert all(set(point["pixel_coordinates"]) == {"x", "y"} for point in points)
         assert all(point["read_values"] for point in points)
+        assert all(point["association"].get("candidate_table1_runs") for point in ambiguous)
 
-    assert len(document["fidelity_samples"]) == 356
+    assert contexts[4]["values"]["axis_calibration"]["y"]["label_as_printed"] == "log γ_TiOx"
+    points4 = {point["point_id"]: point for point in contexts[4]["values"]["points"]}
+    ambiguous_ids = {
+        "f4_point_06", "f4_point_07", "f4_point_08",
+        "f6_light_02", "f6_light_03", "f6_light_04",
+    }
+    assert all(
+        points4[point_id]["association"]["status"] == "association_ambiguous"
+        for point_id in ambiguous_ids & set(points4)
+    )
+    assert points4["f4_point_06"]["association"]["candidate_table1_runs"] == ["18M-9", "18M-10"]
+    assert points4["f4_point_07"]["association"]["candidate_table1_runs"] == ["18M-9", "18M-10"]
+    assert points4["f4_point_08"]["association"]["candidate_table1_runs"] == ["18M-10", "10M-0"]
+    points6 = {point["point_id"]: point for point in contexts[6]["values"]["points"]}
+    assert points6["f6_light_02"]["association"]["candidate_table1_runs"] == ["18M-10", "18M-9"]
+    assert points6["f6_light_03"]["association"]["candidate_table1_runs"] == ["18M-10", "18M-9", "10M-1"]
+    assert points6["f6_light_04"]["association"]["candidate_table1_runs"] == ["18M-9", "10M-1"]
+    assert all(
+        points6[point_id]["association"]["status"] == "association_ambiguous"
+        for point_id in ambiguous_ids & set(points6)
+    )
+    scored_point_ids = {
+        row.get("figure_digitization_point_id") for row in observations
+    }
+    assert not ambiguous_ids & scored_point_ids
+
+    table_context = next(
+        row for row in document["species"]["TiO2"]["context"]
+        if row["observation_id"] == "park2009_table1_ambiguous_compositions_context"
+    )
+    table_rows = table_context["values"]["rows"]
+    assert {row["run"] for row in table_rows} == {"10M-1", "18M-9", "18M-10"}
+    assert all(set(row["components"]) == SLAG_COMPONENTS for row in table_rows)
+    assert all(row["locator"]["table"] == "1" and row["locator"]["row"] for row in table_rows)
+    assert any(
+        row["point_conditions"]["composition"]["locator"]["row"] == "10M-0"
+        for row in observations
+    )
+
+    assert len(document["fidelity_samples"]) == 335
+    assert all(
+        sample["locator"]["source_path"]
+        == "text/park-2009-tio2-activity-steel-slag/pdftotext-layout.txt"
+        for sample in document["fidelity_samples"]
+    )
     assert validator.check_all_fidelity_samples_match(document, label=SOURCE_ID) == []
     warnings = validator.fidelity_source_warnings(document, label=SOURCE_ID)
     assert not [warning for warning in warnings if warning.kind == "uncovered_observation"]
@@ -101,11 +148,13 @@ def test_isolated_migration_preserves_figure_value_temperature_and_source_compos
     migrator.finalize()
     migrated = [row for row in migrator.result.observations.values() if row.source_id == SOURCE_ID]
 
-    assert len(migrated) == 12
+    assert len(migrated) == 9
     for row in migrated:
         assert row.identity.quantity.is_value
         assert row.identity.quantity.value is Quantity.ACTIVITY_COEFFICIENT
         assert row.value.kind is ValueKind.POINT
+        assert row.admission.status.value == "admitted"
+        assert row.admission.reason == "admission_from_legacy_token:figure_only"
         assert row.identity.temperature_K.is_value
         assert row.identity.temperature_K.value == Decimal("1873")
         temperature = row.point_conditions["temperature_K"]

@@ -61,11 +61,13 @@ def test_table_iii_pins_standard_state_and_fidelity_coverage() -> None:
         assert "C/CO" in row["oxygen_potential_basis"]["state"]["value"]
         assert "Carbon-saturated iron" in row["metal_phase_as_published"]["state"]["value"]
 
-    assert len(document["fidelity_samples"]) == 60
-    assert sum(
-        ".metal_composition_as_published" in sample["path"]
-        for sample in document["fidelity_samples"]
-    ) == 10
+    samples = document["fidelity_samples"]
+    assert len(samples) == 50
+    assert all(
+        sample["locator"]["source_path"]
+        == "text/morizane-1999-tiox-blast-furnace-slags/pdftotext-layout.txt"
+        for sample in samples
+    )
     assert validator.check_all_fidelity_samples_match(document, label=SOURCE_ID) == []
     warnings = validator.fidelity_source_warnings(document, label=SOURCE_ID)
     assert not [warning for warning in warnings if warning.kind == "uncovered_observation"]

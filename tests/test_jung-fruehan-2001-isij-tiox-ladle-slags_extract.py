@@ -59,13 +59,18 @@ def test_rendered_table_pins_standard_state_and_fidelity_coverage() -> None:
         assert standard_state["state"]["value"]["endmember"]["phase"]["value"] == "cr"
         assert row["titanium_oxide_basis"]["state"]["tag"] == "value"
         treatment = row["titanium_valence_treatment"]["state"]["value"]
-        assert "Ti3+" in treatment and "Ti4+" in treatment and "Ti2+" in treatment
+        assert "Ti3+" in treatment and "Ti4+" in treatment and "TiO" in treatment and "Ti3O5" in treatment
+        assert "Ti2+" not in treatment
         assert "C/CO" in row["oxygen_potential_basis"]["state"]["value"]
         assert "Fe" in row["metal_phase_as_published"]["state"]["value"]
 
     samples = document["fidelity_samples"]
-    assert len(samples) == 228
-    assert sum(".metal_composition_as_published" in sample["path"] for sample in samples) == 38
+    assert len(samples) == 190
+    assert all(
+        sample["locator"]["source_path"]
+        == "text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt"
+        for sample in samples
+    )
     assert validator.check_all_fidelity_samples_match(document, label=SOURCE_ID) == []
     warnings = validator.fidelity_source_warnings(document, label=SOURCE_ID)
     assert not [warning for warning in warnings if warning.kind == "uncovered_observation"]

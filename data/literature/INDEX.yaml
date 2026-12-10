@@ -12,7 +12,7 @@ counts:
   sources: 871
   extracts: 864
   pdfs_present_in_worktree: 0
-  extracts_with_private_locators: 91
+  extracts_with_private_locators: 94
   pdfs_tracked_99_kems_langmuir: 0
   pdfs_without_extract: 0
   extracts_without_pdf: 864
@@ -907,6 +907,7 @@ gaps:
   - itoh-hino-banya-1998-spinel
   - jgr-p-2024-mars-sam-clay-sulfate-ega
   - jsc-a16-special-samples
+  - jung-fruehan-2001-isij-tiox-ladle-slags
   - kems-001-homma-1966
   - kems-002-ohno-1967
   - kems-003-pound-1972
@@ -947,6 +948,7 @@ gaps:
   - ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13
   - mendybaev-2021-cai-low-pressure-h2-evap
   - miao-li-yan-2023-fe-v-spinel-gibbs
+  - morizane-1999-tiox-blast-furnace-slags
   - nagabayashi-hino-banya-1989-phosphorus
   - nam-2025-cmas-vanadium-thesis
   - nasa-cea-thermo
@@ -955,6 +957,7 @@ gaps:
   - neuman-2026-levitation-k-isotopes
   - okazaki-2022-ryugu-gas-treasure-box
   - pahlevan-2026-protolunar-volatile-outflows
+  - park-2009-tio2-activity-steel-slag
   - park-2021-vanadium-thermodynamics-thesis
   - pretorius-muan-1992-chromium-oxide-activities
   - prikusuma-et-al-2024-cmas-ferronickel-equilibria
@@ -16344,6 +16347,7 @@ sources:
   - path: data/literature/extracts/jung-fruehan-2001-isij-tiox-ladle-slags.yaml
     review_status: draft
     rows: 38
+    locator_status: private_path
   battery_datasets: []
   hunt_ids: []
   copies: []
@@ -28753,6 +28757,7 @@ sources:
   - path: data/literature/extracts/morizane-1999-tiox-blast-furnace-slags.yaml
     review_status: draft
     rows: 10
+    locator_status: private_path
   battery_datasets: []
   hunt_ids: []
   copies: []
@@ -32099,7 +32104,8 @@ sources:
   extracts:
   - path: data/literature/extracts/park-2009-tio2-activity-steel-slag.yaml
     review_status: draft
-    rows: 12
+    rows: 9
+    locator_status: private_path
   battery_datasets: []
   hunt_ids: []
   copies: []

@@ -22,6 +22,7 @@ fidelity_samples:
   value: '0.39'
   note: Table 2, row 1, γ TiO1.5; checked against the rendered table crop.
   locator: &id001
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -43,6 +44,7 @@ fidelity_samples:
   value: '1873'
   note: Table 2 heading; 1 873 K checked against the rendered table crop.
   locator: &id002
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -68,6 +70,7 @@ fidelity_samples:
           TiO1.5: '1.30'
           TiO2: '0.69'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -79,6 +82,7 @@ fidelity_samples:
         from the text layer.
   note: Table 2, row 1; slag composition checked against the rendered table crop.
   locator: &id004
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -96,6 +100,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -110,44 +115,11 @@ fidelity_samples:
   locator: *id002
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table2_row_01_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '5.52'
-          Si: '0.35'
-          Ti: '0.30'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '1'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 1; metal composition checked against the rendered table crop.
-  locator: &id005
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '2'
-    row: '1'
-    column: metal composition (mass%)
-    line_range: 184-186
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table2_row_01_gamma_tio2].values.gamma
   value: '0.51'
   note: Table 2, row 1, γ TiO2; checked against the rendered table crop.
   locator: &id003
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -186,6 +158,7 @@ fidelity_samples:
           TiO1.5: '1.30'
           TiO2: '0.69'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -205,6 +178,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -219,35 +193,11 @@ fidelity_samples:
   locator: *id002
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table2_row_01_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '5.52'
-          Si: '0.35'
-          Ti: '0.30'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '1'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 1; metal composition checked against the rendered table crop.
-  locator: *id005
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table2_row_02_gamma_tio1_5].values.gamma
   value: '0.81'
   note: Table 2, row 2, γ TiO1.5; checked against the rendered table crop.
   locator: &id006
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -269,6 +219,7 @@ fidelity_samples:
   value: '1873'
   note: Table 2 heading; 1 873 K checked against the rendered table crop.
   locator: &id007
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -294,6 +245,7 @@ fidelity_samples:
           TiO1.5: '0.86'
           TiO2: '0.48'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -305,6 +257,7 @@ fidelity_samples:
         from the text layer.
   note: Table 2, row 2; slag composition checked against the rendered table crop.
   locator: &id009
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -322,6 +275,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -336,44 +290,11 @@ fidelity_samples:
   locator: *id007
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table2_row_02_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '5.88'
-          Si: '0.20'
-          Ti: '0.43'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '2'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 2; metal composition checked against the rendered table crop.
-  locator: &id010
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '2'
-    row: '2'
-    column: metal composition (mass%)
-    line_range: 184-186
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table2_row_02_gamma_tio2].values.gamma
   value: '1.11'
   note: Table 2, row 2, γ TiO2; checked against the rendered table crop.
   locator: &id008
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -412,6 +333,7 @@ fidelity_samples:
           TiO1.5: '0.86'
           TiO2: '0.48'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -431,6 +353,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -445,35 +368,11 @@ fidelity_samples:
   locator: *id007
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table2_row_02_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '5.88'
-          Si: '0.20'
-          Ti: '0.43'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '2'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 2; metal composition checked against the rendered table crop.
-  locator: *id010
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table2_row_03_gamma_tio1_5].values.gamma
   value: '1.48'
   note: Table 2, row 3, γ TiO1.5; checked against the rendered table crop.
   locator: &id011
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -495,6 +394,7 @@ fidelity_samples:
   value: '1873'
   note: Table 2 heading; 1 873 K checked against the rendered table crop.
   locator: &id012
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -520,6 +420,7 @@ fidelity_samples:
           TiO1.5: '1.06'
           TiO2: '0.37'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -531,6 +432,7 @@ fidelity_samples:
         from the text layer.
   note: Table 2, row 3; slag composition checked against the rendered table crop.
   locator: &id014
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -548,6 +450,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -562,44 +465,11 @@ fidelity_samples:
   locator: *id012
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table2_row_03_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '5.99'
-          Si: '0.35'
-          Ti: '0.61'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '3'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 3; metal composition checked against the rendered table crop.
-  locator: &id015
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '2'
-    row: '3'
-    column: metal composition (mass%)
-    line_range: 184-186
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table2_row_03_gamma_tio2].values.gamma
   value: '1.27'
   note: Table 2, row 3, γ TiO2; checked against the rendered table crop.
   locator: &id013
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -638,6 +508,7 @@ fidelity_samples:
           TiO1.5: '1.06'
           TiO2: '0.37'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -657,6 +528,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -671,35 +543,11 @@ fidelity_samples:
   locator: *id012
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table2_row_03_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '5.99'
-          Si: '0.35'
-          Ti: '0.61'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '3'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 3; metal composition checked against the rendered table crop.
-  locator: *id015
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table2_row_04_gamma_tio1_5].values.gamma
   value: '0.53'
   note: Table 2, row 4, γ TiO1.5; checked against the rendered table crop.
   locator: &id016
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -721,6 +569,7 @@ fidelity_samples:
   value: '1873'
   note: Table 2 heading; 1 873 K checked against the rendered table crop.
   locator: &id017
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -746,6 +595,7 @@ fidelity_samples:
           TiO1.5: '1.04'
           TiO2: '1.20'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -757,6 +607,7 @@ fidelity_samples:
         from the text layer.
   note: Table 2, row 4; slag composition checked against the rendered table crop.
   locator: &id019
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -774,6 +625,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -788,44 +640,11 @@ fidelity_samples:
   locator: *id017
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table2_row_04_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '5.72'
-          Si: '0.20'
-          Ti: '0.70'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '4'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 4; metal composition checked against the rendered table crop.
-  locator: &id020
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '2'
-    row: '4'
-    column: metal composition (mass%)
-    line_range: 184-186
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table2_row_04_gamma_tio2].values.gamma
   value: '1.51'
   note: Table 2, row 4, γ TiO2; checked against the rendered table crop.
   locator: &id018
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -864,6 +683,7 @@ fidelity_samples:
           TiO1.5: '1.04'
           TiO2: '1.20'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -883,6 +703,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -897,35 +718,11 @@ fidelity_samples:
   locator: *id017
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table2_row_04_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '5.72'
-          Si: '0.20'
-          Ti: '0.70'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '4'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 4; metal composition checked against the rendered table crop.
-  locator: *id020
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table2_row_05_gamma_tio1_5].values.gamma
   value: '0.62'
   note: Table 2, row 5, γ TiO1.5; checked against the rendered table crop.
   locator: &id021
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -947,6 +744,7 @@ fidelity_samples:
   value: '1873'
   note: Table 2 heading; 1 873 K checked against the rendered table crop.
   locator: &id022
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -972,6 +770,7 @@ fidelity_samples:
           TiO1.5: '0.95'
           TiO2: '1.32'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -983,6 +782,7 @@ fidelity_samples:
         from the text layer.
   note: Table 2, row 5; slag composition checked against the rendered table crop.
   locator: &id024
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1000,6 +800,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1014,44 +815,11 @@ fidelity_samples:
   locator: *id022
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table2_row_05_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.07'
-          Si: '0.32'
-          Ti: '0.91'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '5'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 5; metal composition checked against the rendered table crop.
-  locator: &id025
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '2'
-    row: '5'
-    column: metal composition (mass%)
-    line_range: 184-186
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table2_row_05_gamma_tio2].values.gamma
   value: '2.13'
   note: Table 2, row 5, γ TiO2; checked against the rendered table crop.
   locator: &id023
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1090,6 +858,7 @@ fidelity_samples:
           TiO1.5: '0.95'
           TiO2: '1.32'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1109,6 +878,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1123,35 +893,11 @@ fidelity_samples:
   locator: *id022
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table2_row_05_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.07'
-          Si: '0.32'
-          Ti: '0.91'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '5'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 5; metal composition checked against the rendered table crop.
-  locator: *id025
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table2_row_06_gamma_tio1_5].values.gamma
   value: '0.41'
   note: Table 2, row 6, γ TiO1.5; checked against the rendered table crop.
   locator: &id026
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1173,6 +919,7 @@ fidelity_samples:
   value: '1873'
   note: Table 2 heading; 1 873 K checked against the rendered table crop.
   locator: &id027
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1198,6 +945,7 @@ fidelity_samples:
           TiO1.5: '0.95'
           TiO2: '2.19'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1209,6 +957,7 @@ fidelity_samples:
         from the text layer.
   note: Table 2, row 6; slag composition checked against the rendered table crop.
   locator: &id029
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1226,6 +975,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1240,44 +990,11 @@ fidelity_samples:
   locator: *id027
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table2_row_06_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.35'
-          Si: '0.10'
-          Ti: '0.98'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '6'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 6; metal composition checked against the rendered table crop.
-  locator: &id030
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '2'
-    row: '6'
-    column: metal composition (mass%)
-    line_range: 184-186
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table2_row_06_gamma_tio2].values.gamma
   value: '2.30'
   note: Table 2, row 6, γ TiO2; checked against the rendered table crop.
   locator: &id028
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1316,6 +1033,7 @@ fidelity_samples:
           TiO1.5: '0.95'
           TiO2: '2.19'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1335,6 +1053,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1349,35 +1068,11 @@ fidelity_samples:
   locator: *id027
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table2_row_06_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.35'
-          Si: '0.10'
-          Ti: '0.98'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '6'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 6; metal composition checked against the rendered table crop.
-  locator: *id030
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table2_row_07_gamma_tio1_5].values.gamma
   value: '0.27'
   note: Table 2, row 7, γ TiO1.5; checked against the rendered table crop.
   locator: &id031
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1399,6 +1094,7 @@ fidelity_samples:
   value: '1873'
   note: Table 2 heading; 1 873 K checked against the rendered table crop.
   locator: &id032
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1424,6 +1120,7 @@ fidelity_samples:
           TiO1.5: '1.44'
           TiO2: '2.22'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1435,6 +1132,7 @@ fidelity_samples:
         from the text layer.
   note: Table 2, row 7; slag composition checked against the rendered table crop.
   locator: &id034
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1452,6 +1150,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1466,44 +1165,11 @@ fidelity_samples:
   locator: *id032
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table2_row_07_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.08'
-          Si: '0.049'
-          Ti: '0.67'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '7'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 7; metal composition checked against the rendered table crop.
-  locator: &id035
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '2'
-    row: '7'
-    column: metal composition (mass%)
-    line_range: 184-186
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table2_row_07_gamma_tio2].values.gamma
   value: '1.01'
   note: Table 2, row 7, γ TiO2; checked against the rendered table crop.
   locator: &id033
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1542,6 +1208,7 @@ fidelity_samples:
           TiO1.5: '1.44'
           TiO2: '2.22'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1561,6 +1228,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1575,35 +1243,11 @@ fidelity_samples:
   locator: *id032
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table2_row_07_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.08'
-          Si: '0.049'
-          Ti: '0.67'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '7'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 7; metal composition checked against the rendered table crop.
-  locator: *id035
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table2_row_08_gamma_tio1_5].values.gamma
   value: '0.41'
   note: Table 2, row 8, γ TiO1.5; checked against the rendered table crop.
   locator: &id036
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1625,6 +1269,7 @@ fidelity_samples:
   value: '1873'
   note: Table 2 heading; 1 873 K checked against the rendered table crop.
   locator: &id037
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1650,6 +1295,7 @@ fidelity_samples:
           TiO1.5: '0.86'
           TiO2: '1.98'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1661,6 +1307,7 @@ fidelity_samples:
         from the text layer.
   note: Table 2, row 8; slag composition checked against the rendered table crop.
   locator: &id039
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1678,6 +1325,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1692,44 +1340,11 @@ fidelity_samples:
   locator: *id037
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table2_row_08_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.91'
-          Si: '0.13'
-          Ti: '0.90'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '8'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 8; metal composition checked against the rendered table crop.
-  locator: &id040
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '2'
-    row: '8'
-    column: metal composition (mass%)
-    line_range: 184-186
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table2_row_08_gamma_tio2].values.gamma
   value: '2.32'
   note: Table 2, row 8, γ TiO2; checked against the rendered table crop.
   locator: &id038
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1768,6 +1383,7 @@ fidelity_samples:
           TiO1.5: '0.86'
           TiO2: '1.98'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1787,6 +1403,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1801,35 +1418,11 @@ fidelity_samples:
   locator: *id037
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table2_row_08_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.91'
-          Si: '0.13'
-          Ti: '0.90'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '8'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 8; metal composition checked against the rendered table crop.
-  locator: *id040
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table2_row_09_gamma_tio1_5].values.gamma
   value: '0.39'
   note: Table 2, row 9, γ TiO1.5; checked against the rendered table crop.
   locator: &id041
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1851,6 +1444,7 @@ fidelity_samples:
   value: '1873'
   note: Table 2 heading; 1 873 K checked against the rendered table crop.
   locator: &id042
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1876,6 +1470,7 @@ fidelity_samples:
           TiO1.5: '1.08'
           TiO2: '1.05'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1887,6 +1482,7 @@ fidelity_samples:
         from the text layer.
   note: Table 2, row 9; slag composition checked against the rendered table crop.
   locator: &id044
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1904,6 +1500,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -1918,44 +1515,11 @@ fidelity_samples:
   locator: *id042
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table2_row_09_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '5.59'
-          Si: '0.46'
-          Ti: '0.46'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '9'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 9; metal composition checked against the rendered table crop.
-  locator: &id045
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '2'
-    row: '9'
-    column: metal composition (mass%)
-    line_range: 184-186
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table2_row_09_gamma_tio2].values.gamma
   value: '0.94'
   note: Table 2, row 9, γ TiO2; checked against the rendered table crop.
   locator: &id043
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -1994,6 +1558,7 @@ fidelity_samples:
           TiO1.5: '1.08'
           TiO2: '1.05'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2013,6 +1578,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2027,35 +1593,11 @@ fidelity_samples:
   locator: *id042
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table2_row_09_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '5.59'
-          Si: '0.46'
-          Ti: '0.46'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '9'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 9; metal composition checked against the rendered table crop.
-  locator: *id045
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table2_row_10_gamma_tio1_5].values.gamma
   value: '0.77'
   note: Table 2, row 10, γ TiO1.5; checked against the rendered table crop.
   locator: &id046
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2077,6 +1619,7 @@ fidelity_samples:
   value: '1873'
   note: Table 2 heading; 1 873 K checked against the rendered table crop.
   locator: &id047
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2102,6 +1645,7 @@ fidelity_samples:
           TiO1.5: '1.28'
           TiO2: '1.17'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2113,6 +1657,7 @@ fidelity_samples:
         from the text layer.
   note: Table 2, row 10; slag composition checked against the rendered table crop.
   locator: &id049
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2130,6 +1675,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2144,44 +1690,11 @@ fidelity_samples:
   locator: *id047
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table2_row_10_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.01'
-          Si: '0.19'
-          Ti: '1.01'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '10'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 10; metal composition checked against the rendered table crop.
-  locator: &id050
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '2'
-    row: '10'
-    column: metal composition (mass%)
-    line_range: 184-186
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table2_row_10_gamma_tio2].values.gamma
   value: '1.73'
   note: Table 2, row 10, γ TiO2; checked against the rendered table crop.
   locator: &id048
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2220,6 +1733,7 @@ fidelity_samples:
           TiO1.5: '1.28'
           TiO2: '1.17'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2239,6 +1753,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2253,35 +1768,11 @@ fidelity_samples:
   locator: *id047
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table2_row_10_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.01'
-          Si: '0.19'
-          Ti: '1.01'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '10'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 10; metal composition checked against the rendered table crop.
-  locator: *id050
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table2_row_11_gamma_tio1_5].values.gamma
   value: '0.85'
   note: Table 2, row 11, γ TiO1.5; checked against the rendered table crop.
   locator: &id051
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2303,6 +1794,7 @@ fidelity_samples:
   value: '1873'
   note: Table 2 heading; 1 873 K checked against the rendered table crop.
   locator: &id052
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2328,6 +1820,7 @@ fidelity_samples:
           TiO1.5: '1.11'
           TiO2: '1.02'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2339,6 +1832,7 @@ fidelity_samples:
         from the text layer.
   note: Table 2, row 11; slag composition checked against the rendered table crop.
   locator: &id054
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2356,6 +1850,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2370,44 +1865,11 @@ fidelity_samples:
   locator: *id052
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table2_row_11_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.34'
-          Si: '0.54'
-          Ti: '0.96'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '11'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 11; metal composition checked against the rendered table crop.
-  locator: &id055
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '2'
-    row: '11'
-    column: metal composition (mass%)
-    line_range: 184-186
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table2_row_11_gamma_tio2].values.gamma
   value: '1.92'
   note: Table 2, row 11, γ TiO2; checked against the rendered table crop.
   locator: &id053
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2446,6 +1908,7 @@ fidelity_samples:
           TiO1.5: '1.11'
           TiO2: '1.02'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2465,6 +1928,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2479,35 +1943,11 @@ fidelity_samples:
   locator: *id052
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table2_row_11_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.34'
-          Si: '0.54'
-          Ti: '0.96'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '11'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 11; metal composition checked against the rendered table crop.
-  locator: *id055
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table2_row_12_gamma_tio1_5].values.gamma
   value: '0.73'
   note: Table 2, row 12, γ TiO1.5; checked against the rendered table crop.
   locator: &id056
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2529,6 +1969,7 @@ fidelity_samples:
   value: '1873'
   note: Table 2 heading; 1 873 K checked against the rendered table crop.
   locator: &id057
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2554,6 +1995,7 @@ fidelity_samples:
           TiO1.5: '1.12'
           TiO2: '1.30'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2565,6 +2007,7 @@ fidelity_samples:
         from the text layer.
   note: Table 2, row 12; slag composition checked against the rendered table crop.
   locator: &id059
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2582,6 +2025,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2596,44 +2040,11 @@ fidelity_samples:
   locator: *id057
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table2_row_12_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '7.02'
-          Si: '0.26'
-          Ti: '1.05'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '12'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 12; metal composition checked against the rendered table crop.
-  locator: &id060
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '2'
-    row: '12'
-    column: metal composition (mass%)
-    line_range: 184-186
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table2_row_12_gamma_tio2].values.gamma
   value: '2.09'
   note: Table 2, row 12, γ TiO2; checked against the rendered table crop.
   locator: &id058
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2672,6 +2083,7 @@ fidelity_samples:
           TiO1.5: '1.12'
           TiO2: '1.30'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2691,6 +2103,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2705,35 +2118,11 @@ fidelity_samples:
   locator: *id057
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table2_row_12_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '7.02'
-          Si: '0.26'
-          Ti: '1.05'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '2'
-      row: '12'
-      column: metal composition (mass%)
-      line_range: 184-186
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 2, row 12; metal composition checked against the rendered table crop.
-  locator: *id060
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table3_row_01_gamma_tio1_5].values.gamma
   value: '0.78'
   note: Table 3, row 1, γ TiO1.5; checked against the rendered table crop.
   locator: &id061
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2755,6 +2144,7 @@ fidelity_samples:
   value: '1873'
   note: Table 3 heading; 1 873 K checked against the rendered table crop.
   locator: &id062
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2780,6 +2170,7 @@ fidelity_samples:
           TiO1.5: '1.50'
           TiO2: '1.67'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2791,6 +2182,7 @@ fidelity_samples:
         from the text layer.
   note: Table 3, row 1; slag composition checked against the rendered table crop.
   locator: &id064
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2808,6 +2200,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2822,45 +2215,11 @@ fidelity_samples:
   locator: *id062
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table3_row_01_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.71'
-          Cr: '16.6'
-          Si: '0.52'
-          Ti: '1.25'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '1'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 1; metal composition checked against the rendered table crop.
-  locator: &id065
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '3'
-    row: '1'
-    column: metal composition (mass%)
-    line_range: 195-195
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table3_row_01_gamma_tio2].values.gamma
   value: '1.71'
   note: Table 3, row 1, γ TiO2; checked against the rendered table crop.
   locator: &id063
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2899,6 +2258,7 @@ fidelity_samples:
           TiO1.5: '1.50'
           TiO2: '1.67'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2918,6 +2278,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -2932,36 +2293,11 @@ fidelity_samples:
   locator: *id062
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table3_row_01_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.71'
-          Cr: '16.6'
-          Si: '0.52'
-          Ti: '1.25'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '1'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 1; metal composition checked against the rendered table crop.
-  locator: *id065
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table3_row_02_gamma_tio1_5].values.gamma
   value: '0.45'
   note: Table 3, row 2, γ TiO1.5; checked against the rendered table crop.
   locator: &id066
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -2983,6 +2319,7 @@ fidelity_samples:
   value: '1873'
   note: Table 3 heading; 1 873 K checked against the rendered table crop.
   locator: &id067
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3008,6 +2345,7 @@ fidelity_samples:
           TiO1.5: '1.53'
           TiO2: '2.66'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3019,6 +2357,7 @@ fidelity_samples:
         from the text layer.
   note: Table 3, row 2; slag composition checked against the rendered table crop.
   locator: &id069
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3036,6 +2375,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3050,45 +2390,11 @@ fidelity_samples:
   locator: *id067
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table3_row_02_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.92'
-          Cr: '17.0'
-          Si: '0.36'
-          Ti: '0.74'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '2'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 2; metal composition checked against the rendered table crop.
-  locator: &id070
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '3'
-    row: '2'
-    column: metal composition (mass%)
-    line_range: 195-195
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table3_row_02_gamma_tio2].values.gamma
   value: '0.64'
   note: Table 3, row 2, γ TiO2; checked against the rendered table crop.
   locator: &id068
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3127,6 +2433,7 @@ fidelity_samples:
           TiO1.5: '1.53'
           TiO2: '2.66'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3146,6 +2453,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3160,36 +2468,11 @@ fidelity_samples:
   locator: *id067
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table3_row_02_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.92'
-          Cr: '17.0'
-          Si: '0.36'
-          Ti: '0.74'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '2'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 2; metal composition checked against the rendered table crop.
-  locator: *id070
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table3_row_03_gamma_tio1_5].values.gamma
   value: '1.37'
   note: Table 3, row 3, γ TiO1.5; checked against the rendered table crop.
   locator: &id071
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3211,6 +2494,7 @@ fidelity_samples:
   value: '1873'
   note: Table 3 heading; 1 873 K checked against the rendered table crop.
   locator: &id072
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3236,6 +2520,7 @@ fidelity_samples:
           TiO1.5: '1.73'
           TiO2: '1.68'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3247,6 +2532,7 @@ fidelity_samples:
         from the text layer.
   note: Table 3, row 3; slag composition checked against the rendered table crop.
   locator: &id074
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3264,6 +2550,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3278,45 +2565,11 @@ fidelity_samples:
   locator: *id072
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table3_row_03_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '7.03'
-          Cr: '17.2'
-          Si: '0.30'
-          Ti: '2.50'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '3'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 3; metal composition checked against the rendered table crop.
-  locator: &id075
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '3'
-    row: '3'
-    column: metal composition (mass%)
-    line_range: 195-195
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table3_row_03_gamma_tio2].values.gamma
   value: '3.48'
   note: Table 3, row 3, γ TiO2; checked against the rendered table crop.
   locator: &id073
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3355,6 +2608,7 @@ fidelity_samples:
           TiO1.5: '1.73'
           TiO2: '1.68'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3374,6 +2628,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3388,36 +2643,11 @@ fidelity_samples:
   locator: *id072
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table3_row_03_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '7.03'
-          Cr: '17.2'
-          Si: '0.30'
-          Ti: '2.50'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '3'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 3; metal composition checked against the rendered table crop.
-  locator: *id075
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table3_row_04_gamma_tio1_5].values.gamma
   value: '0.77'
   note: Table 3, row 4, γ TiO1.5; checked against the rendered table crop.
   locator: &id076
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3439,6 +2669,7 @@ fidelity_samples:
   value: '1873'
   note: Table 3 heading; 1 873 K checked against the rendered table crop.
   locator: &id077
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3464,6 +2695,7 @@ fidelity_samples:
           TiO1.5: '1.41'
           TiO2: '3.33'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3475,6 +2707,7 @@ fidelity_samples:
         from the text layer.
   note: Table 3, row 4; slag composition checked against the rendered table crop.
   locator: &id079
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3492,6 +2725,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3506,45 +2740,11 @@ fidelity_samples:
   locator: *id077
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table3_row_04_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.73'
-          Cr: '16.7'
-          Si: '0.42'
-          Ti: '1.18'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '4'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 4; metal composition checked against the rendered table crop.
-  locator: &id080
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '3'
-    row: '4'
-    column: metal composition (mass%)
-    line_range: 195-195
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table3_row_04_gamma_tio2].values.gamma
   value: '0.80'
   note: Table 3, row 4, γ TiO2; checked against the rendered table crop.
   locator: &id078
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3583,6 +2783,7 @@ fidelity_samples:
           TiO1.5: '1.41'
           TiO2: '3.33'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3602,6 +2803,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3616,36 +2818,11 @@ fidelity_samples:
   locator: *id077
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table3_row_04_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.73'
-          Cr: '16.7'
-          Si: '0.42'
-          Ti: '1.18'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '4'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 4; metal composition checked against the rendered table crop.
-  locator: *id080
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table3_row_05_gamma_tio1_5].values.gamma
   value: '0.39'
   note: Table 3, row 5, γ TiO1.5; checked against the rendered table crop.
   locator: &id081
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3667,6 +2844,7 @@ fidelity_samples:
   value: '1873'
   note: Table 3 heading; 1 873 K checked against the rendered table crop.
   locator: &id082
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3692,6 +2870,7 @@ fidelity_samples:
           TiO1.5: '2.37'
           TiO2: '2.96'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3703,6 +2882,7 @@ fidelity_samples:
         from the text layer.
   note: Table 3, row 5; slag composition checked against the rendered table crop.
   locator: &id084
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3720,6 +2900,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3734,45 +2915,11 @@ fidelity_samples:
   locator: *id082
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table3_row_05_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.86'
-          Cr: '16.5'
-          Si: '0.14'
-          Ti: '1.00'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '5'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 5; metal composition checked against the rendered table crop.
-  locator: &id085
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '3'
-    row: '5'
-    column: metal composition (mass%)
-    line_range: 195-195
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table3_row_05_gamma_tio2].values.gamma
   value: '0.77'
   note: Table 3, row 5, γ TiO2; checked against the rendered table crop.
   locator: &id083
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3811,6 +2958,7 @@ fidelity_samples:
           TiO1.5: '2.37'
           TiO2: '2.96'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3830,6 +2978,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3844,36 +2993,11 @@ fidelity_samples:
   locator: *id082
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table3_row_05_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.86'
-          Cr: '16.5'
-          Si: '0.14'
-          Ti: '1.00'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '5'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 5; metal composition checked against the rendered table crop.
-  locator: *id085
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table3_row_06_gamma_tio1_5].values.gamma
   value: '0.47'
   note: Table 3, row 6, γ TiO1.5; checked against the rendered table crop.
   locator: &id086
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3895,6 +3019,7 @@ fidelity_samples:
   value: '1873'
   note: Table 3 heading; 1 873 K checked against the rendered table crop.
   locator: &id087
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3920,6 +3045,7 @@ fidelity_samples:
           TiO1.5: '3.48'
           TiO2: '1.41'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3931,6 +3057,7 @@ fidelity_samples:
         from the text layer.
   note: Table 3, row 6; slag composition checked against the rendered table crop.
   locator: &id089
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -3948,6 +3075,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -3962,45 +3090,11 @@ fidelity_samples:
   locator: *id087
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table3_row_06_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.81'
-          Cr: '17.0'
-          Si: '0.64'
-          Ti: '1.81'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '6'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 6; metal composition checked against the rendered table crop.
-  locator: &id090
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '3'
-    row: '6'
-    column: metal composition (mass%)
-    line_range: 195-195
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table3_row_06_gamma_tio2].values.gamma
   value: '2.85'
   note: Table 3, row 6, γ TiO2; checked against the rendered table crop.
   locator: &id088
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -4039,6 +3133,7 @@ fidelity_samples:
           TiO1.5: '3.48'
           TiO2: '1.41'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -4058,6 +3153,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -4072,36 +3168,11 @@ fidelity_samples:
   locator: *id087
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table3_row_06_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.81'
-          Cr: '17.0'
-          Si: '0.64'
-          Ti: '1.81'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '6'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 6; metal composition checked against the rendered table crop.
-  locator: *id090
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO1_5.observations[jung2001_table3_row_07_gamma_tio1_5].values.gamma
   value: '0.42'
   note: Table 3, row 7, γ TiO1.5; checked against the rendered table crop.
   locator: &id091
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -4123,6 +3194,7 @@ fidelity_samples:
   value: '1873'
   note: Table 3 heading; 1 873 K checked against the rendered table crop.
   locator: &id092
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -4148,6 +3220,7 @@ fidelity_samples:
           TiO1.5: '3.93'
           TiO2: '6.47'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -4159,6 +3232,7 @@ fidelity_samples:
         from the text layer.
   note: Table 3, row 7; slag composition checked against the rendered table crop.
   locator: &id094
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -4176,6 +3250,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -4190,45 +3265,11 @@ fidelity_samples:
   locator: *id092
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
-- path: species.TiO1_5.observations[jung2001_table3_row_07_gamma_tio1_5].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.92'
-          Cr: '16.1'
-          Si: '0.32'
-          Ti: '1.96'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '7'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 7; metal composition checked against the rendered table crop.
-  locator: &id095
-    page: 3
-    pdf_page_index: 2
-    published_page: 1449
-    table: '3'
-    row: '7'
-    column: metal composition (mass%)
-    line_range: 195-195
-    note: Metal values are transcribed from the rendered table crop; numeric table cells are absent from
-      the text layer.
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
 - path: species.TiO2.observations[jung2001_table3_row_07_gamma_tio2].values.gamma
   value: '0.63'
   note: Table 3, row 7, γ TiO2; checked against the rendered table crop.
   locator: &id093
+    source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
     page: 3
     pdf_page_index: 2
     published_page: 1449
@@ -4267,6 +3308,7 @@ fidelity_samples:
           TiO1.5: '3.93'
           TiO2: '6.47'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -4286,6 +3328,7 @@ fidelity_samples:
       tag: value
       value: '1873'
     locator:
+      source_path: text/jung-fruehan-2001-isij-tiox-ladle-slags/pdftotext-layout.txt
       page: 3
       pdf_page_index: 2
       published_page: 1449
@@ -4298,32 +3341,6 @@ fidelity_samples:
     as_printed: 1873 K
   note: Table 3 heading; temperature condition checked against the rendered table crop.
   locator: *id092
-  reviewed_by: w1210tiext
-  reviewed_on: '2026-12-10'
-- path: species.TiO2.observations[jung2001_table3_row_07_gamma_tio2].metal_composition_as_published
-  value:
-    state:
-      tag: value
-      value:
-        basis: metal_mass_percent_as_published
-        amount_basis: mass_percent
-        components:
-          C: '6.92'
-          Cr: '16.1'
-          Si: '0.32'
-          Ti: '1.96'
-    locator:
-      page: 3
-      pdf_page_index: 2
-      published_page: 1449
-      table: '3'
-      row: '7'
-      column: metal composition (mass%)
-      line_range: 195-195
-      note: Metal values are transcribed from the rendered table crop; numeric table cells are absent
-        from the text layer.
-  note: Table 3, row 7; metal composition checked against the rendered table crop.
-  locator: *id095
   reviewed_by: w1210tiext
   reviewed_on: '2026-12-10'
 species:
@@ -4381,17 +3398,6 @@ species:
                 TiO1.5: '1.30'
                 TiO2: '0.69'
           locator: *id004
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '5.52'
-              Si: '0.35'
-              Ti: '0.30'
-        locator: *id005
       titanium_oxide_basis:
         state:
           tag: value
@@ -4409,8 +3415,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -4499,17 +3504,6 @@ species:
                 TiO1.5: '0.86'
                 TiO2: '0.48'
           locator: *id009
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '5.88'
-              Si: '0.20'
-              Ti: '0.43'
-        locator: *id010
       titanium_oxide_basis:
         state:
           tag: value
@@ -4527,8 +3521,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -4617,17 +3610,6 @@ species:
                 TiO1.5: '1.06'
                 TiO2: '0.37'
           locator: *id014
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '5.99'
-              Si: '0.35'
-              Ti: '0.61'
-        locator: *id015
       titanium_oxide_basis:
         state:
           tag: value
@@ -4645,8 +3627,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -4735,17 +3716,6 @@ species:
                 TiO1.5: '1.04'
                 TiO2: '1.20'
           locator: *id019
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '5.72'
-              Si: '0.20'
-              Ti: '0.70'
-        locator: *id020
       titanium_oxide_basis:
         state:
           tag: value
@@ -4763,8 +3733,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -4853,17 +3822,6 @@ species:
                 TiO1.5: '0.95'
                 TiO2: '1.32'
           locator: *id024
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.07'
-              Si: '0.32'
-              Ti: '0.91'
-        locator: *id025
       titanium_oxide_basis:
         state:
           tag: value
@@ -4881,8 +3839,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -4971,17 +3928,6 @@ species:
                 TiO1.5: '0.95'
                 TiO2: '2.19'
           locator: *id029
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.35'
-              Si: '0.10'
-              Ti: '0.98'
-        locator: *id030
       titanium_oxide_basis:
         state:
           tag: value
@@ -4999,8 +3945,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -5089,17 +4034,6 @@ species:
                 TiO1.5: '1.44'
                 TiO2: '2.22'
           locator: *id034
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.08'
-              Si: '0.049'
-              Ti: '0.67'
-        locator: *id035
       titanium_oxide_basis:
         state:
           tag: value
@@ -5117,8 +4051,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -5207,17 +4140,6 @@ species:
                 TiO1.5: '0.86'
                 TiO2: '1.98'
           locator: *id039
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.91'
-              Si: '0.13'
-              Ti: '0.90'
-        locator: *id040
       titanium_oxide_basis:
         state:
           tag: value
@@ -5235,8 +4157,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -5325,17 +4246,6 @@ species:
                 TiO1.5: '1.08'
                 TiO2: '1.05'
           locator: *id044
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '5.59'
-              Si: '0.46'
-              Ti: '0.46'
-        locator: *id045
       titanium_oxide_basis:
         state:
           tag: value
@@ -5353,8 +4263,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -5443,17 +4352,6 @@ species:
                 TiO1.5: '1.28'
                 TiO2: '1.17'
           locator: *id049
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.01'
-              Si: '0.19'
-              Ti: '1.01'
-        locator: *id050
       titanium_oxide_basis:
         state:
           tag: value
@@ -5471,8 +4369,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -5561,17 +4458,6 @@ species:
                 TiO1.5: '1.11'
                 TiO2: '1.02'
           locator: *id054
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.34'
-              Si: '0.54'
-              Ti: '0.96'
-        locator: *id055
       titanium_oxide_basis:
         state:
           tag: value
@@ -5589,8 +4475,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -5679,17 +4564,6 @@ species:
                 TiO1.5: '1.12'
                 TiO2: '1.30'
           locator: *id059
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '7.02'
-              Si: '0.26'
-              Ti: '1.05'
-        locator: *id060
       titanium_oxide_basis:
         state:
           tag: value
@@ -5707,8 +4581,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -5797,18 +4670,6 @@ species:
                 TiO1.5: '1.50'
                 TiO2: '1.67'
           locator: *id064
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.71'
-              Cr: '16.6'
-              Si: '0.52'
-              Ti: '1.25'
-        locator: *id065
       titanium_oxide_basis:
         state:
           tag: value
@@ -5826,8 +4687,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -5916,18 +4776,6 @@ species:
                 TiO1.5: '1.53'
                 TiO2: '2.66'
           locator: *id069
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.92'
-              Cr: '17.0'
-              Si: '0.36'
-              Ti: '0.74'
-        locator: *id070
       titanium_oxide_basis:
         state:
           tag: value
@@ -5945,8 +4793,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -6035,18 +4882,6 @@ species:
                 TiO1.5: '1.73'
                 TiO2: '1.68'
           locator: *id074
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '7.03'
-              Cr: '17.2'
-              Si: '0.30'
-              Ti: '2.50'
-        locator: *id075
       titanium_oxide_basis:
         state:
           tag: value
@@ -6064,8 +4899,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -6154,18 +4988,6 @@ species:
                 TiO1.5: '1.41'
                 TiO2: '3.33'
           locator: *id079
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.73'
-              Cr: '16.7'
-              Si: '0.42'
-              Ti: '1.18'
-        locator: *id080
       titanium_oxide_basis:
         state:
           tag: value
@@ -6183,8 +5005,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -6273,18 +5094,6 @@ species:
                 TiO1.5: '2.37'
                 TiO2: '2.96'
           locator: *id084
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.86'
-              Cr: '16.5'
-              Si: '0.14'
-              Ti: '1.00'
-        locator: *id085
       titanium_oxide_basis:
         state:
           tag: value
@@ -6302,8 +5111,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -6392,18 +5200,6 @@ species:
                 TiO1.5: '3.48'
                 TiO2: '1.41'
           locator: *id089
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.81'
-              Cr: '17.0'
-              Si: '0.64'
-              Ti: '1.81'
-        locator: *id090
       titanium_oxide_basis:
         state:
           tag: value
@@ -6421,8 +5217,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -6511,18 +5306,6 @@ species:
                 TiO1.5: '3.93'
                 TiO2: '6.47'
           locator: *id094
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.92'
-              Cr: '16.1'
-              Si: '0.32'
-              Ti: '1.96'
-        locator: *id095
       titanium_oxide_basis:
         state:
           tag: value
@@ -6540,8 +5323,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -6632,17 +5414,6 @@ species:
                 TiO1.5: '1.30'
                 TiO2: '0.69'
           locator: *id004
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '5.52'
-              Si: '0.35'
-              Ti: '0.30'
-        locator: *id005
       titanium_oxide_basis:
         state:
           tag: value
@@ -6660,8 +5431,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -6750,17 +5520,6 @@ species:
                 TiO1.5: '0.86'
                 TiO2: '0.48'
           locator: *id009
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '5.88'
-              Si: '0.20'
-              Ti: '0.43'
-        locator: *id010
       titanium_oxide_basis:
         state:
           tag: value
@@ -6778,8 +5537,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -6868,17 +5626,6 @@ species:
                 TiO1.5: '1.06'
                 TiO2: '0.37'
           locator: *id014
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '5.99'
-              Si: '0.35'
-              Ti: '0.61'
-        locator: *id015
       titanium_oxide_basis:
         state:
           tag: value
@@ -6896,8 +5643,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -6986,17 +5732,6 @@ species:
                 TiO1.5: '1.04'
                 TiO2: '1.20'
           locator: *id019
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '5.72'
-              Si: '0.20'
-              Ti: '0.70'
-        locator: *id020
       titanium_oxide_basis:
         state:
           tag: value
@@ -7014,8 +5749,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -7104,17 +5838,6 @@ species:
                 TiO1.5: '0.95'
                 TiO2: '1.32'
           locator: *id024
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.07'
-              Si: '0.32'
-              Ti: '0.91'
-        locator: *id025
       titanium_oxide_basis:
         state:
           tag: value
@@ -7132,8 +5855,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -7222,17 +5944,6 @@ species:
                 TiO1.5: '0.95'
                 TiO2: '2.19'
           locator: *id029
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.35'
-              Si: '0.10'
-              Ti: '0.98'
-        locator: *id030
       titanium_oxide_basis:
         state:
           tag: value
@@ -7250,8 +5961,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -7340,17 +6050,6 @@ species:
                 TiO1.5: '1.44'
                 TiO2: '2.22'
           locator: *id034
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.08'
-              Si: '0.049'
-              Ti: '0.67'
-        locator: *id035
       titanium_oxide_basis:
         state:
           tag: value
@@ -7368,8 +6067,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -7458,17 +6156,6 @@ species:
                 TiO1.5: '0.86'
                 TiO2: '1.98'
           locator: *id039
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.91'
-              Si: '0.13'
-              Ti: '0.90'
-        locator: *id040
       titanium_oxide_basis:
         state:
           tag: value
@@ -7486,8 +6173,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -7576,17 +6262,6 @@ species:
                 TiO1.5: '1.08'
                 TiO2: '1.05'
           locator: *id044
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '5.59'
-              Si: '0.46'
-              Ti: '0.46'
-        locator: *id045
       titanium_oxide_basis:
         state:
           tag: value
@@ -7604,8 +6279,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -7694,17 +6368,6 @@ species:
                 TiO1.5: '1.28'
                 TiO2: '1.17'
           locator: *id049
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.01'
-              Si: '0.19'
-              Ti: '1.01'
-        locator: *id050
       titanium_oxide_basis:
         state:
           tag: value
@@ -7722,8 +6385,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -7812,17 +6474,6 @@ species:
                 TiO1.5: '1.11'
                 TiO2: '1.02'
           locator: *id054
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.34'
-              Si: '0.54'
-              Ti: '0.96'
-        locator: *id055
       titanium_oxide_basis:
         state:
           tag: value
@@ -7840,8 +6491,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -7930,17 +6580,6 @@ species:
                 TiO1.5: '1.12'
                 TiO2: '1.30'
           locator: *id059
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '7.02'
-              Si: '0.26'
-              Ti: '1.05'
-        locator: *id060
       titanium_oxide_basis:
         state:
           tag: value
@@ -7958,8 +6597,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -8048,18 +6686,6 @@ species:
                 TiO1.5: '1.50'
                 TiO2: '1.67'
           locator: *id064
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.71'
-              Cr: '16.6'
-              Si: '0.52'
-              Ti: '1.25'
-        locator: *id065
       titanium_oxide_basis:
         state:
           tag: value
@@ -8077,8 +6703,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -8167,18 +6792,6 @@ species:
                 TiO1.5: '1.53'
                 TiO2: '2.66'
           locator: *id069
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.92'
-              Cr: '17.0'
-              Si: '0.36'
-              Ti: '0.74'
-        locator: *id070
       titanium_oxide_basis:
         state:
           tag: value
@@ -8196,8 +6809,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -8286,18 +6898,6 @@ species:
                 TiO1.5: '1.73'
                 TiO2: '1.68'
           locator: *id074
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '7.03'
-              Cr: '17.2'
-              Si: '0.30'
-              Ti: '2.50'
-        locator: *id075
       titanium_oxide_basis:
         state:
           tag: value
@@ -8315,8 +6915,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -8405,18 +7004,6 @@ species:
                 TiO1.5: '1.41'
                 TiO2: '3.33'
           locator: *id079
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.73'
-              Cr: '16.7'
-              Si: '0.42'
-              Ti: '1.18'
-        locator: *id080
       titanium_oxide_basis:
         state:
           tag: value
@@ -8434,8 +7021,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -8524,18 +7110,6 @@ species:
                 TiO1.5: '2.37'
                 TiO2: '2.96'
           locator: *id084
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.86'
-              Cr: '16.5'
-              Si: '0.14'
-              Ti: '1.00'
-        locator: *id085
       titanium_oxide_basis:
         state:
           tag: value
@@ -8553,8 +7127,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -8643,18 +7216,6 @@ species:
                 TiO1.5: '3.48'
                 TiO2: '1.41'
           locator: *id089
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.81'
-              Cr: '17.0'
-              Si: '0.64'
-              Ti: '1.81'
-        locator: *id090
       titanium_oxide_basis:
         state:
           tag: value
@@ -8672,8 +7233,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
@@ -8762,18 +7322,6 @@ species:
                 TiO1.5: '3.93'
                 TiO2: '6.47'
           locator: *id094
-      metal_composition_as_published:
-        state:
-          tag: value
-          value:
-            basis: metal_mass_percent_as_published
-            amount_basis: mass_percent
-            components:
-              C: '6.92'
-              Cr: '16.1'
-              Si: '0.32'
-              Ti: '1.96'
-        locator: *id095
       titanium_oxide_basis:
         state:
           tag: value
@@ -8791,8 +7339,7 @@ species:
         state:
           tag: value
           value: Ti3+ was measured by titration; Ti4+ was total Ti minus Ti3+. All reduced Ti was assumed
-            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable; the reported Ti3+ may
-            include a small Ti2+ contribution.
+            to be Ti3+ because TiO and Ti3O5 thermodynamic data were unavailable.
         locator:
           page: 2
           pdf_page_index: 1
