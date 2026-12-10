@@ -5696,12 +5696,7 @@ _SAMPLE_START_LOOKUP_KEYS = ("sample", "sample_id", "run_id", "composition_id")
 
 
 def _sample_start_token(value: object) -> str | None:
-    """Normalize a printed sample token the same way the scorer does.
-
-    score._normalize_sample_token is the same replacement. This copy stays
-    here because score imports migrate at module level, so migrate cannot
-    import score.
-    """
+    """Normalize a printed sample token shared by extraction and scoring."""
 
     if not isinstance(value, str):
         return None

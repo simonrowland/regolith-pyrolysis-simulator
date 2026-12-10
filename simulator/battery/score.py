@@ -47,6 +47,7 @@ import yaml
 from simulator.chemistry.formula_text import fold_subscript_digits
 from simulator.battery.decimal_tokens import decimal_token as _dec_token
 from simulator.battery.oxygen_identity import log10_fo2_to_pa
+import simulator.battery.migrate as _migrate
 from simulator.supervised_process_pool import (
     supervised_process_map,
 )
@@ -20733,16 +20734,6 @@ _LANGMUIR_LOCATOR_FIELDS = (
 _LANGMUIR_PRESET_ORIGIN = "langmuir-residue-preset"
 
 
-def _normalize_sample_token(text: str) -> str:
-    return (
-        str(text)
-        .replace("\u2013", "-")
-        .replace("\u2014", "-")
-        .replace("\u2212", "-")
-        .strip()
-    )
-
-
 def _residue_sample_token(observation: Observation) -> str | None:
     note = None if observation.locator is None else observation.locator.note
     if not isinstance(note, str):
@@ -20752,8 +20743,7 @@ def _residue_sample_token(observation: Observation) -> str | None:
     match = re.search(r"row=([^;]+)", note)
     if match is None:
         return None
-    token = _normalize_sample_token(match.group(1).strip())
-    return token or None
+    return _migrate._sample_start_token(match.group(1))
 
 
 def _condition_point_token(observation: Observation, field: str) -> str:
@@ -20902,7 +20892,7 @@ def _printed_run_inputs(
     ) -> None:
         if sample is None or raw is None:
             return
-        token = _normalize_sample_token(str(sample))
+        token = _migrate._sample_start_token(str(sample))
         amount = _si_amount_text(str(raw), scale)
         if not token or amount is None:
             return
@@ -21011,23 +21001,23 @@ def _index_printed_sample_fields(add, sample, payload, locator) -> None:
 
     if not isinstance(payload, Mapping):
         return
-    for field in _PRINTED_MINUTE_DURATION_FIELDS:
+    for field_name in _PRINTED_MINUTE_DURATION_FIELDS:
         add(
             sample,
-            field,
-            _unwrap_printed_number(payload.get(field)),
+            field_name,
+            _unwrap_printed_number(payload.get(field_name)),
             _SECONDS_PER_MINUTE,
             locator,
-            field,
+            field_name,
         )
-    for field, scale in _EXTRA_PRINTED_MASS_FIELDS:
+    for field_name, scale in _EXTRA_PRINTED_MASS_FIELDS:
         add(
             sample,
             "mass_kg",
-            _unwrap_printed_number(payload.get(field)),
+            _unwrap_printed_number(payload.get(field_name)),
             scale,
             locator,
-            field,
+            field_name,
         )
 
 
@@ -21228,19 +21218,19 @@ def _residue_input_field_notices(
 
     notices: list[Notice] = []
     seen: set[str] = set()
-    for field in fields:
+    for field_name in fields:
         if (
-            not field
-            or field not in _RESIDUE_FLAGGED_INPUT_FIELDS
-            or field in seen
+            not field_name
+            or field_name not in _RESIDUE_FLAGGED_INPUT_FIELDS
+            or field_name in seen
         ):
             continue
-        seen.add(field)
+        seen.add(field_name)
         notices.append(
             Notice(
                 kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                 affected_quantities=(quantity,),
-                reason=f"input_field:{field}",
+                reason=f"input_field:{field_name}",
                 origin=_LANGMUIR_PRESET_ORIGIN,
             )
         )
