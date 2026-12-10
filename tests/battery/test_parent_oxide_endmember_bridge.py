@@ -3,15 +3,17 @@
 Na2O, MgO, FeO, CaO, K2O, and Cr2O3 close when the solve reports
 pure-endmember μ°. The carrier and every engine cofactor use those
 engine μ°. The parent standard state is JANAF ΔfG plus the element
-reference term, on the same apparent-G convention. K2O adds the cited
-fusion estimate because it has no liquid JANAF table. These tests call
-the production owner. The unit limit supplies engine μ° that are not
-the JANAF ΔfG of the carrier.
+reference term, on the same apparent-G convention. K2O has no liquid
+JANAF table: its parent μ° is the cited NASA thermo.inp K2O(L)
+polynomial, not JANAF K-012 plus fusion. These tests call the
+production owner. The unit limit supplies engine μ° that are not the
+JANAF ΔfG of the carrier.
 """
 
 from __future__ import annotations
 
 import math
+import re
 import warnings
 from dataclasses import replace
 from decimal import Decimal
@@ -86,13 +88,24 @@ _PARENT_REFERENCE_COUNTS = {
 
 
 def _parent_apparent_J(route, temperature: Decimal) -> Decimal:
-    """JANAF parent liquid on the apparent-G convention, J/mol.
+    """Parent apparent G in J/mol, on the route's cited standard.
 
-    Independent of ``apparent_gibbs_from_janaf_formation_kJ_mol``: the
-    element counts above are written out, and g_ref is the production
-    enthalpy/entropy chord.
+    JANAF liquids are independent of
+    ``apparent_gibbs_from_janaf_formation_kJ_mol``: the element counts
+    above are written out, and g_ref is the production enthalpy/entropy
+    chord. K2O calls the NASA K2O(L) owner rather than copying the
+    polynomial.
     """
 
+    if route.parent_standard == "nasa_glenn_k2o_liquid":
+        from simulator.reference_data.janaf import (
+            _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol,
+        )
+
+        return (
+            _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(temperature)
+            * Decimal("1000")
+        )
     total = _formation_gibbs_energy_kj_per_mol_at(route.parent_table, temperature)
     for element, count in _PARENT_REFERENCE_COUNTS[route.parent]:
         table_id = ELEMENT_REFERENCE_TABLES[element]
@@ -106,19 +119,6 @@ def _parent_apparent_J(route, temperature: Decimal) -> Decimal:
             float(enthalpy), float(entropy), float(temperature),
         )))
         total += count * reference
-    if route.parent_standard == "crystal_plus_cited_fusion":
-        # The fusion owner, not a second copy of ΔH*(1 − T/Tm).
-        from simulator.reference_data.janaf import (
-            _FUSION_ENTHALPY_ESTIMATES,
-            _janaf_fusion_gibbs_kJ_per_mol,
-        )
-
-        estimate = _FUSION_ENTHALPY_ESTIMATES[route.parent]
-        total += _janaf_fusion_gibbs_kJ_per_mol(
-            estimate.delta_h_fus_J_per_mol / Decimal(1000),
-            temperature,
-            estimate.melting_K,
-        )
     return total * Decimal("1000")
 
 
@@ -276,6 +276,9 @@ def test_pure_endmember_limit_is_unit_activity():
         assert result.notice.startswith(f"{PARENT_OXIDE_ENDMEMBER_BRIDGE};")
         assert route.reaction in result.notice
         assert route.parent_table in result.notice
+        assert result.parent_table == route.parent_table
+        assert result.carrier == route.carrier
+        assert result.parent_standard == route.parent_standard
         assert "Berman/MELTS" in result.notice
         assert "elements at 298.15 K" in result.notice
         assert "1 bar" in result.notice
@@ -301,8 +304,10 @@ def test_pure_endmember_limit_is_unit_activity():
         ),
     )
     assert k2o is not None
-    assert "k2o_liquid=crystal_plus_cited_fusion" in k2o.notice
+    assert "k2o_liquid=nasa_thermo_inp_K2O(L)" in k2o.notice
+    assert "crystal_plus_cited_fusion" not in k2o.notice
     assert "JANAF K-012 liquid" not in k2o.notice
+    assert "mu0_K2O_kJ_mol=" in k2o.notice
     chromia = parent_oxide_janaf_endmember_bridge(
         "Cr2O3",
         quantity="activity",
@@ -735,8 +740,11 @@ def test_mutation_wrong_feo_coefficient_breaks_the_limit(monkeypatch):
         endmember_activities=activities,
         engine_standard_gibbs_J_mol=mu0,
     )
-    value = None if result is None else result.value
-    assert value is None or value != pytest.approx(1.0, rel=1e-4)
+    assert result is not None and result.refusal == ""
+    assert result.value is not None
+    assert result.value != pytest.approx(1.0, rel=1e-4), (
+        f"nu_oxide 2→1 must leave the pure-FeO limit; got {result.value}"
+    )
 
 
 def test_mutation_dropping_alumina_breaks_the_k2o_limit(monkeypatch):
@@ -758,8 +766,12 @@ def test_mutation_dropping_alumina_breaks_the_k2o_limit(monkeypatch):
         endmember_activities=activities,
         engine_standard_gibbs_J_mol=mu0,
     )
-    value = None if result is None else result.value
-    assert value is None or value != pytest.approx(1.0, rel=1e-4)
+    assert result is not None and result.refusal == ""
+    assert result.value is not None
+    assert result.value != pytest.approx(1.0, rel=1e-4), (
+        "dropping the Al2O3 cofactor must leave the pure-K2O limit; "
+        f"got {result.value}"
+    )
 
 
 def test_mutation_dropping_mgo_breaks_the_cr2o3_limit(monkeypatch):
@@ -778,8 +790,12 @@ def test_mutation_dropping_mgo_breaks_the_cr2o3_limit(monkeypatch):
         endmember_activities=activities,
         engine_standard_gibbs_J_mol=mu0,
     )
-    value = None if result is None else result.value
-    assert value is None or value != pytest.approx(1.0, rel=1e-4)
+    assert result is not None and result.refusal == ""
+    assert result.value is not None
+    assert result.value != pytest.approx(1.0, rel=1e-4), (
+        "dropping the MgO cofactor must leave the pure-Cr2O3 limit; "
+        f"got {result.value}"
+    )
 
 
 def test_mutation_janaf_carrier_frame_is_not_the_unit_limit(monkeypatch):
@@ -870,6 +886,9 @@ def test_feo_bridge_notice_is_already_the_janaf_standard():
             "parent_mu0=JANAF Fe-019 liquid"
         ),
         origin="test",
+        source="Fe-019",
+        destination="Fe2SiO4",
+        band="janaf_liquid",
         authority=Authority.BRIDGE,
     )
     prediction = EnginePrediction(
@@ -883,6 +902,13 @@ def test_feo_bridge_notice_is_already_the_janaf_standard():
     canonical, refusal = _canonicalize_feo_activity_prediction(prediction)
     assert refusal is None
     assert canonical is prediction
+    prose_only = replace(
+        prediction,
+        notices=(replace(notice, source=None, destination=None, band=None),),
+    )
+    _canonical, prose_refusal = _canonicalize_feo_activity_prediction(prose_only)
+    assert prose_refusal is not None
+    assert prose_refusal.detail["reason"] == "feo_activity_standard_not_declared"
     bare = replace(prediction, notices=())
     _canonical, bare_refusal = _canonicalize_feo_activity_prediction(bare)
     assert bare_refusal is not None
@@ -897,11 +923,48 @@ def test_feo_bridge_notice_is_already_the_janaf_standard():
 # Studio dex of the primary, prediction over the compared point. Cr2O3 has
 # no pin: every census activity row is Fe-free or has no composition, and
 # other_redox_without_iron_couple_refusal fires before the bridge.
+# K2O is not in this map. The old +1.769 dex mixed a 9 kJ parent-μ°
+# error with the comparison to Oeltjen. That total is not the pin.
+# The two terms below are. A parent-μ° change moves reference_dex and
+# leaves activity_ratio_dex. Do not retune either term to the measurement.
 _PRIMARY_DEX = {
     "FeO": 0.5201000312150635,
     "CaO": 0.36018748076839396,
-    "K2O": 1.7690257166257741,
 }
+# Studio split at the cited NASA parent. activity_ratio_dex is
+# ln(a_KAlSiO4 / (a_Al2O3^½ · a_SiO2)) / (ν ln 10). reference_dex is
+# Δ / (ν R T ln 10). residual_dex is their sum minus log10(measured).
+# s1 is 9.7 mol% K2O and s2 is 5.5 mol%. Zeroing s1 would take +55 kJ/mol
+# on the parent and zeroing s2 would take +75 kJ/mol, so the residual is
+# not one μ° offset. A dropped ½ on Al2O3 would move the s1 activity-ratio
+# term by +1.675 dex; the pinned term is +0.070.
+_K2O_DECOMPOSED_DEX = {
+    "oeltjen-1999-coal-slag-thermochemistry::oeltjen_1999_fig621_s1_p01": (
+        "0.07018536593076985048661426063",
+        "-10.93463151754842114272479749",
+        1.5202538318710048,
+    ),
+    "oeltjen-1999-coal-slag-thermochemistry::oeltjen_1999_fig621_s2_p01": (
+        "-0.6174530474970913312041597405",
+        "-11.25407168592971592777793944",
+        2.139875245391906,
+    ),
+}
+_K2O_SPLIT_IDS = frozenset({
+    "oeltjen-1999-coal-slag-thermochemistry::oeltjen_1999_fig621_s1_p01",
+    "oeltjen-1999-coal-slag-thermochemistry::oeltjen_1999_fig621_s2_p01",
+})
+# Kume 10–12: the engine raises ThermoEngineNonFiniteField. The scorer
+# stores that class's backend_status_reason on engine_reason. 1823 K is
+# outside the commissioning band, so qualification relabels the cell
+# refusal to gate_refused_in_adapter. nonfinite_engine_value is the
+# scorer token for a magnitude that is already non-finite; these rows
+# never return one.
+_KUME_NONFINITE_IDS = frozenset({
+    "kume-2000-cao-activities::kume_2000_table1_sample_10",
+    "kume-2000-cao-activities::kume_2000_table1_sample_11",
+    "kume-2000-cao-activities::kume_2000_table1_sample_12",
+})
 _PARENT_SAMPLE_ROWS = {
     "FeO": (
         "gaillard-2003-hydrous-silicic-melt-activity::"
@@ -925,10 +988,13 @@ _PARENT_SAMPLE_ROWS = {
         "kume-2000-cao-activities::kume_2000_table1_sample_2",
         "kume-2000-cao-activities::kume_2000_table1_sample_3",
     ),
-    "K2O": tuple(
-        "oeltjen-1999-coal-slag-thermochemistry::"
-        f"oeltjen_1999_fig621_s1_p0{index}"
-        for index in range(1, 7)
+    "K2O": (
+        *(
+            "oeltjen-1999-coal-slag-thermochemistry::"
+            f"oeltjen_1999_fig621_s1_p0{index}"
+            for index in range(1, 7)
+        ),
+        "oeltjen-1999-coal-slag-thermochemistry::oeltjen_1999_fig621_s2_p01",
     ),
     "Cr2O3": (
         "wang-2009-cr-slag-kems-original::"
@@ -951,6 +1017,111 @@ _PARENT_SAMPLE_ROWS = {
         "::T=2035:h=843ad91080de",
     ),
 }
+
+
+def _notice_decimal(notice: str, name: str) -> Decimal:
+    match = re.search(rf"(?:^|; ){re.escape(name)}=([-+0-9.eE]+)", notice)
+    assert match is not None, f"missing {name} in {notice}"
+    return Decimal(match.group(1))
+
+
+def _k2o_term_table(prediction) -> tuple[str, Decimal, Decimal]:
+    """Split ln a(K2O) into the activity-ratio term and the Δ/(νRT) term.
+
+    Premise: KAlSiO4(l) = ½ K2O(l) + ½ Al2O3(l) + SiO2(l), so
+    ln a = ln(a_KAlSiO4 / (a_Al2O3^½ · a_SiO2)) / ν + Δ / (ν R T)
+    with ν = 1/2 and
+    Δ = μ°_KAlSiO4 − ½ μ°_Al2O3 − μ°_SiO2 − ν μ°_K2O.
+    Each cofactor activity and its μ° are the engine liquid endmember
+    of that name, so they share a reference state. μ°_K2O is the NASA
+    K2O(L) polynomial, not an engine endmember. Units: engine μ° and Δ
+    are J/mol, the printed parent μ° is kJ/mol, R is J/(mol·K), and
+    both ln terms are dimensionless. A rebuilt exp(ln a) that misses
+    the printed activity means a term was dropped.
+    """
+
+    from simulator.reference_data.janaf import (
+        _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol,
+    )
+
+    bridge_notice = next(
+        notice for notice in prediction.notices
+        if notice.reason.startswith(f"{PARENT_OXIDE_ENDMEMBER_BRIDGE};")
+    )
+    notice = bridge_notice.reason
+    assert bridge_notice.source == "K2O(L)", bridge_notice
+    assert bridge_notice.destination == "KAlSiO4", bridge_notice
+    assert bridge_notice.band == "nasa_glenn_k2o_liquid", bridge_notice
+    temperature = _notice_decimal(notice, "T_K")
+    mu_carrier = _notice_decimal(notice, "mu0_KAlSiO4_J_mol")
+    mu_al = _notice_decimal(notice, "mu0_Al2O3_J_mol")
+    mu_si = _notice_decimal(notice, "mu0_SiO2_J_mol")
+    mu_parent_kJ = _notice_decimal(notice, "mu0_K2O_kJ_mol")
+    a_carrier = _notice_decimal(notice, "a_KAlSiO4")
+    a_al = _notice_decimal(notice, "a_Al2O3")
+    a_si = _notice_decimal(notice, "a_SiO2")
+    a_parent = _notice_decimal(notice, "a_K2O")
+    nasa = _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(temperature)
+    assert mu_parent_kJ == nasa, (mu_parent_kJ, nasa)
+    nu = Decimal("0.5")
+    nu_al = Decimal("0.5")
+    ratio_ln = (a_carrier.ln() - nu_al * a_al.ln() - a_si.ln()) / nu
+    delta_J = mu_carrier - nu_al * mu_al - mu_si - nu * mu_parent_kJ * Decimal(1000)
+    reference_ln = delta_J / (nu * GAS_CONSTANT_DECIMAL * temperature)
+    ln_a = ratio_ln + reference_ln
+    rebuilt = ln_a.exp()
+    assert float(rebuilt) == pytest.approx(float(a_parent), rel=1e-8), (
+        f"rebuilt={rebuilt} printed={a_parent} notice={notice}"
+    )
+    ln10 = Decimal(10).ln()
+    ratio_dex = ratio_ln / ln10
+    reference_dex = reference_ln / ln10
+    table = (
+        f"T_K={temperature}; "
+        f"mu0_KAlSiO4_J_mol={mu_carrier}; "
+        f"mu0_Al2O3_J_mol={mu_al}; "
+        f"mu0_SiO2_J_mol={mu_si}; "
+        f"mu0_K2O_kJ_mol={mu_parent_kJ}; "
+        f"a_KAlSiO4={a_carrier}; a_Al2O3={a_al}; a_SiO2={a_si}; "
+        f"a_K2O={a_parent}; nu=0.5; "
+        f"activity_ratio_ln={ratio_ln}; "
+        f"activity_ratio_dex={ratio_dex}; "
+        f"delta_J={delta_J}; "
+        f"reference_ln={reference_ln}; "
+        f"reference_dex={reference_dex}; "
+        f"ln_a={ln_a}; a_dex={ln_a / ln10}; "
+        "frames: a_Al2O3 with mu0_Al2O3, a_SiO2 with mu0_SiO2, and "
+        "a_KAlSiO4 with mu0_KAlSiO4 are each one engine liquid "
+        "endmember; mu0_K2O is NASA thermo.inp K2O(L)"
+    )
+    return table, ratio_dex, reference_dex
+
+
+def test_k2o_liquid_polynomial_matches_the_published_coefficients():
+    """Cited K2O(L) H−TS, not JANAF K-012 plus ΔH(1−T/Tm)."""
+
+    from simulator.reference_data.janaf import (
+        _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol,
+    )
+
+    temperature = Decimal("1889.11")
+    a3 = Decimal("1.202716696E+01")
+    b1 = Decimal("-4.389860860E+04")
+    b2 = Decimal("-5.443771306E+01")
+    gas_r = Decimal("8.314510")
+    g_over_r = a3 * temperature + b1 - temperature * (
+        a3 * temperature.ln() + b2
+    )
+    expect = g_over_r * gas_r / Decimal(1000)
+    got = _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(temperature)
+    assert got == expect
+    assert got == Decimal("-746.1482987445892448839157615")
+    _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(Decimal("1013"))
+    _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(Decimal("6000"))
+    with pytest.raises(ValueError, match="outside that interval"):
+        _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(Decimal("1012.9"))
+    with pytest.raises(ValueError, match="outside that interval"):
+        _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(Decimal("6000.1"))
 
 
 def test_new_parent_rows_score_on_thermoengine(migrated_rows):
@@ -978,6 +1149,16 @@ def test_new_parent_rows_score_on_thermoengine(migrated_rows):
                 experiment=experiments[observation.experiment_id],
                 isolated=True,
             )
+            if observation_id in _KUME_NONFINITE_IDS:
+                detail = prediction.refusal_detail or {}
+                engine_reason = str(detail.get("engine_reason") or "")
+                assert prediction.value is None, (
+                    observation_id, prediction.value, detail,
+                )
+                assert detail.get("refusal_reason") == "gate_refused_in_adapter", detail
+                assert engine_reason.startswith("thermoengine_nonfinite_field:"), detail
+                assert "Liquid GibbsFreeEnergy is not finite" in engine_reason, detail
+                continue
             measured = compared.value.point
             if prediction.value is None or measured is None:
                 warnings.warn(
@@ -994,6 +1175,11 @@ def test_new_parent_rows_score_on_thermoengine(migrated_rows):
                         prediction.notices
                     )
                     continue
+                if observation_id in _K2O_SPLIT_IDS:
+                    raise AssertionError(
+                        f"{observation_id} refused before the K2O split: "
+                        f"{prediction.refusal_detail}"
+                    )
                 if index == 0:
                     raise AssertionError(
                         f"{parent} primary row refused: {prediction.refusal_detail}"
@@ -1007,9 +1193,34 @@ def test_new_parent_rows_score_on_thermoengine(migrated_rows):
                 UserWarning,
                 stacklevel=1,
             )
+            if observation_id in _K2O_SPLIT_IDS:
+                table, ratio_dex, reference_dex = _k2o_term_table(prediction)
+                pinned_ratio, pinned_reference, pinned_residual = (
+                    _K2O_DECOMPOSED_DEX[observation_id]
+                )
+                # String equality, not a rounded total: a parent-μ° change
+                # rewrites reference_dex and must fail here.
+                assert str(ratio_dex) == pinned_ratio, (observation_id, ratio_dex)
+                assert str(reference_dex) == pinned_reference, (
+                    observation_id, reference_dex,
+                )
+                assert dex == pytest.approx(pinned_residual, abs=1e-12)
+                measured_dex = Decimal(str(measured)).ln() / Decimal(10).ln()
+                combined = float(ratio_dex + reference_dex - measured_dex)
+                assert dex == pytest.approx(combined, abs=1e-9), (
+                    observation_id, dex, combined,
+                )
+                warnings.warn(
+                    f"K2O decomposition {observation_id} residual_dex={dex} "
+                    f"measured={measured} {table} "
+                    "NOT_IMAGE_CHECKED",
+                    UserWarning,
+                    stacklevel=1,
+                )
             if index != 0:
                 continue
-            assert dex == pytest.approx(_PRIMARY_DEX[parent], abs=1e-6)
+            if parent in _PRIMARY_DEX:
+                assert dex == pytest.approx(_PRIMARY_DEX[parent], abs=1e-6)
             assert PARENT_OXIDE_ENDMEMBER_BRIDGE in flagged_strata(
                 prediction.notices
             )
@@ -1021,6 +1232,12 @@ def test_new_parent_rows_score_on_thermoengine(migrated_rows):
             )
             if parent == "FeO":
                 assert any("Fe-019" in reason and "Fe2SiO4" in reason for reason in reasons)
+                bridge_notices = [
+                    notice for notice in prediction.notices
+                    if notice.source == "Fe-019" and notice.destination == "Fe2SiO4"
+                ]
+                assert bridge_notices
+                assert bridge_notices[0].band == "janaf_liquid"
                 canonical, refusal = _canonicalize_feo_activity_prediction(
                     prediction,
                 )
@@ -1031,8 +1248,11 @@ def test_new_parent_rows_score_on_thermoengine(migrated_rows):
                 assert any("Ca-028" in reason and "CaSiO3" in reason for reason in reasons)
             elif parent == "K2O":
                 assert any(
-                    "k2o_liquid=crystal_plus_cited_fusion" in reason
+                    "k2o_liquid=nasa_thermo_inp_K2O(L)" in reason
                     for reason in reasons
+                )
+                assert not any(
+                    "crystal_plus_cited_fusion" in reason for reason in reasons
                 )
                 assert not any("JANAF K-012 liquid" in reason for reason in reasons)
             elif parent == "Cr2O3":

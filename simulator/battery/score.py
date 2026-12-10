@@ -850,17 +850,19 @@ def _canonicalize_feo_activity_prediction(
     ):
         return prediction, None
 
-    # The Fe2SiO4 bridge already returns a(FeO) on JANAF Fe-019. That
-    # notice is the standard. Any other thermoengine or alphamelts FeO
-    # activity still has no declared offset and refuses below.
+    # The Fe2SiO4 bridge already returns a(FeO) on JANAF Fe-019.
+    # source is the parent table, destination is the carrier, and band
+    # is the parent standard. A mention of those names in the reason
+    # prose is not this standard. Any other thermoengine or alphamelts
+    # FeO activity still has no declared offset and refuses below.
     from engines.alphamelts.domain import PARENT_OXIDE_ENDMEMBER_BRIDGE
 
     for notice in prediction.notices:
-        reason = notice.reason
         if (
-            reason.startswith(f"{PARENT_OXIDE_ENDMEMBER_BRIDGE};")
-            and "Fe-019" in reason
-            and "Fe2SiO4" in reason
+            notice.reason.startswith(f"{PARENT_OXIDE_ENDMEMBER_BRIDGE};")
+            and notice.source == "Fe-019"
+            and notice.destination == "Fe2SiO4"
+            and notice.band == "janaf_liquid"
         ):
             return prediction, None
 
@@ -18587,22 +18589,10 @@ def _predict_with_engine(
                             affected_quantities=(Quantity.ACTIVITY,),
                             reason=bridge.notice,
                             origin=observation.observation_id,
+                            source=bridge.parent_table,
+                            destination=bridge.carrier,
+                            band=bridge.parent_standard,
                             authority=Authority.BRIDGE,
-                            band=(
-                                (
-                                    "engine pure-liquid-endmember apparent Gibbs "
-                                    "(Berman/MELTS, elements at 298.15 K); "
-                                    "crystal apparent G plus cited fusion, "
-                                    "not a JANAF liquid table"
-                                )
-                                if "crystal_plus_cited_fusion" in bridge.notice
-                                else (
-                                    "engine pure-liquid-endmember apparent Gibbs "
-                                    "(Berman/MELTS, elements at 298.15 K); "
-                                    "JANAF parent liquid ΔfG plus element "
-                                    "reference g_ref"
-                                )
-                            ),
                         ),
                     ),
                 )

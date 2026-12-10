@@ -756,8 +756,8 @@ class ParentOxideJanafBridge:
     the landed notice. Extra oxides live in ``cofactors``. SiO2, when it is
     in the reaction, is one of those cofactors with ``source='engine'``.
     ``parent_standard`` is ``janaf_liquid`` when ``parent_table`` is the
-    liquid ΔfG, or ``crystal_plus_cited_fusion`` when the liquid is the
-    crystal table plus the cited fusion estimate.
+    liquid ΔfG, or ``nasa_glenn_k2o_liquid`` when the liquid is the cited
+    NASA thermo.inp K2O(L) polynomial.
     """
 
     parent: str
@@ -822,21 +822,22 @@ PARENT_OXIDE_JANAF_BRIDGES: dict[str, ParentOxideJanafBridge] = {
         reaction='CaSiO3(l) = CaO(l) + SiO2(l)',
         cofactors=(ParentOxideCofactor('SiO2', 1, 'engine'),),
     ),
-    # 1/2 K2O + 1/2 Al2O3 + SiO2 = KAlSiO4. K2O has no liquid JANAF table.
+    # 1/2 K2O + 1/2 Al2O3 + SiO2 = KAlSiO4. K2O has no liquid JANAF
+    # table. Parent μ° is NASA thermo.inp K2O(L), not K-012 plus fusion.
     'K2O': ParentOxideJanafBridge(
         parent='K2O',
         carrier='KAlSiO4',
         nu_oxide=_HALF,
         nu_silica=1,
         carrier_table='',
-        parent_table='K-012',
+        parent_table='K2O(L)',
         silica_table='O-038',
         reaction='KAlSiO4(l) = 1/2 K2O(l) + 1/2 Al2O3(l) + SiO2(l)',
         cofactors=(
             ParentOxideCofactor('Al2O3', _HALF, 'engine'),
             ParentOxideCofactor('SiO2', 1, 'engine'),
         ),
-        parent_standard='crystal_plus_cited_fusion',
+        parent_standard='nasa_glenn_k2o_liquid',
     ),
     # MgO + Cr2O3 = MgCr2O4. a(MgO) is the Mg2SiO4 route, not an endmember.
     'Cr2O3': ParentOxideJanafBridge(
@@ -855,11 +856,19 @@ PARENT_OXIDE_JANAF_BRIDGES: dict[str, ParentOxideJanafBridge] = {
 
 @dataclass(frozen=True)
 class ParentOxideBridgeResult:
-    """One bridge decision. ``notice`` is empty unless ``value`` is set."""
+    """One bridge decision. ``notice`` is empty unless ``value`` is set.
+
+    ``parent_table``, ``carrier``, and ``parent_standard`` are the
+    standard the activity is already on. Callers read these fields.
+    They do not search the notice prose for a table id or a carrier.
+    """
 
     value: float | None
     refusal: str
     notice: str
+    parent_table: str = ''
+    carrier: str = ''
+    parent_standard: str = ''
 
 
 def parent_oxide_endmember_bridge_admits(
@@ -990,14 +999,33 @@ def _feo_basis_clause(
 def _bridge_parent_apparent_kJ(route: ParentOxideJanafBridge, temperature: Decimal):
     """Parent μ° in kJ/mol on the apparent-G convention, plus its notice.
 
-    ``janaf_liquid`` is ΔfG(parent_table) + Σ n_el g_ref. K2O has no
-    liquid JANAF table: add the cited fusion Gibbs energy from
-    ``_janaf_fusion_gibbs_kJ_per_mol`` to the crystal apparent G. That
-    is the same fusion owner the solid-to-liquid measurement conversion
-    uses. A temperature outside the printed table is the helper's
-    exception; this function does not extrapolate.
+    ``janaf_liquid`` is ΔfG(parent_table) + Σ n_el g_ref.
+    ``nasa_glenn_k2o_liquid`` is the cited NASA thermo.inp K2O(L)
+    polynomial (H−TS). That G is already apparent: b1 sets
+    H(298.15) = ΔfH(298.15). Adding JANAF K-012 plus ΔH(1−T/Tm)
+    uses the JANAF crystal heat capacity and is not this polynomial.
+    A temperature outside the cited source is the helper's exception.
+    This function does not extrapolate.
     """
 
+    if route.parent_standard == 'nasa_glenn_k2o_liquid':
+        from simulator.reference_data.janaf import (
+            _K2O_LIQUID_NASA_CITATION,
+            _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol,
+        )
+
+        g_app = _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(temperature)
+        clause = (
+            'parent_mu0=NASA thermo.inp K2O(L) apparent G = H-T*S; '
+            'k2o_liquid=nasa_thermo_inp_K2O(L); '
+            'not JANAF K-012 crystal plus fusion; '
+            'not a JANAF liquid table; '
+            f'{_K2O_LIQUID_NASA_CITATION}; '
+            'apparent-G convention, 1 bar; g_ref is not added again'
+        )
+        return g_app, clause
+    if route.parent_standard != 'janaf_liquid':
+        raise ValueError(f'unknown parent_standard {route.parent_standard}')
     from simulator.melt_backend.pure_phase_janaf_score import (
         ELEMENT_REFERENCE_TABLES,
         apparent_gibbs_from_janaf_formation_kJ_mol,
@@ -1011,32 +1039,9 @@ def _bridge_parent_apparent_kJ(route: ParentOxideJanafBridge, temperature: Decim
         f'{name}:{ELEMENT_REFERENCE_TABLES[name]}'
         for name in sorted(janaf_apparent_element_counts(route.parent))
     )
-    if route.parent_standard == 'janaf_liquid':
-        clause = (
-            f'parent_mu0=JANAF {route.parent_table} liquid ΔfG plus element '
-            f'reference g_ref ({element_tables}), apparent-G convention, 1 bar'
-        )
-        return g_app, clause
-    if route.parent_standard != 'crystal_plus_cited_fusion':
-        raise ValueError(f'unknown parent_standard {route.parent_standard}')
-    from simulator.reference_data.janaf import (
-        _FUSION_ENTHALPY_ESTIMATES,
-        _janaf_fusion_gibbs_kJ_per_mol,
-    )
-
-    estimate = _FUSION_ENTHALPY_ESTIMATES[route.parent]
-    g_app = g_app + _janaf_fusion_gibbs_kJ_per_mol(
-        estimate.delta_h_fus_J_per_mol / Decimal(1000),
-        temperature,
-        estimate.melting_K,
-    )
     clause = (
-        f'parent_mu0=JANAF {route.parent_table} crystal apparent G plus '
-        f'cited fusion dG_fus=dH_fus*(1-T/Tm); dCp_fus=neglected; '
-        f'{route.parent.casefold()}_liquid=crystal_plus_cited_fusion; '
-        f'not a JANAF liquid table; {estimate.citation}; '
-        f'element reference g_ref ({element_tables}), apparent-G '
-        f'convention, 1 bar'
+        f'parent_mu0=JANAF {route.parent_table} liquid ΔfG plus element '
+        f'reference g_ref ({element_tables}), apparent-G convention, 1 bar'
     )
     return g_app, clause
 
@@ -1100,8 +1105,8 @@ def parent_oxide_janaf_endmember_bridge(
     activities are unchanged. An engine cofactor takes both ``a_j`` and
     ``μ°_j`` from the solve. A bridge cofactor (Cr2O3's MgO) takes
     ``a_j`` from this function and ``μ°_j`` from that parent's apparent
-    Gibbs energy, not from an engine endmember. K2O's ``G_app`` is the
-    K-012 crystal apparent G plus the cited fusion ``ΔG``. FeO is the
+    Gibbs energy, not from an engine endmember. K2O's ``G_app`` is NASA
+    thermo.inp K2O(L) (H−TS), not K-012 plus fusion. FeO is the
     Fe2+ activity from Fe2SiO4; Fe2O3 is not a term. A measured label
     that is not stoichiometric FeO is flagged and still scored as that
     Fe2+ activity.
@@ -1227,12 +1232,20 @@ def parent_oxide_janaf_endmember_bridge(
         JanafParseError, KeyError, ValueError, InvalidOperation,
         OverflowError, ArithmeticError,
     ) as exc:
+        if route.parent_standard == 'nasa_glenn_k2o_liquid':
+            standard_name = (
+                f'NASA thermo.inp {route.parent_table} apparent Gibbs energy'
+            )
+        else:
+            standard_name = (
+                f'JANAF apparent Gibbs energy for {route.parent}(l) '
+                f'({route.parent_table})'
+            )
         return ParentOxideBridgeResult(
             None,
             (
                 f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}:{parent}: '
-                f'JANAF apparent Gibbs energy for {route.parent}(l) '
-                f'({route.parent_table}) is not usable at '
+                f'{standard_name} is not usable at '
                 f'{temperature} K ({exc}); no extrapolation and '
                 f'no a({parent}) was invented'
             ),
@@ -1424,12 +1437,20 @@ def parent_oxide_janaf_endmember_bridge(
         )
         parts.append(f'T_K={temperature}')
         parts.append(f'mu0_{route.carrier}_J_mol={mu_carrier_J}')
+        parts.append(f'mu0_{parent}_kJ_mol={g_app_parent_kJ}')
         parts.append(f'a_{route.carrier}={carrier_activity}')
         if basis:
             parts.append(basis)
         parts.append(f'a_{parent}={value}')
         notice = '; '.join(parts)
-    return ParentOxideBridgeResult(value, '', notice)
+    return ParentOxideBridgeResult(
+        value,
+        '',
+        notice,
+        parent_table=route.parent_table,
+        carrier=route.carrier,
+        parent_standard=route.parent_standard,
+    )
 
 
 def _is_non_oxide_species_name(name: object) -> bool:

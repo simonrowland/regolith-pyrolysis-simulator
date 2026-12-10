@@ -1875,7 +1875,9 @@ def _cited_fusion_enthalpy_J_per_mol(
 
 # K2O(a) and K2O(L) in NASA Glenn thermo.inp share every Cp coefficient
 # (a3 = 12.02716696, the rest zero), so dCp_fus is 0 in that fit and
-# dH_fus/R is b1(L) - b1(a). The bridge still records dCp_fus as neglected.
+# dH_fus/R is b1(L) - b1(a). This enthalpy is the solid-to-liquid
+# measurement conversion only. Liquid K2O parent μ° is the K2O(L)
+# polynomial itself, not this ΔH added to JANAF K-012.
 _K2O_FUSION_ENTHALPY_J_PER_MOL = (
     Decimal("-4.389860860E+04") - Decimal("-4.714594370E+04")
 ) * NASA_CEA_R_J_MOL_K
@@ -1941,6 +1943,71 @@ _FUSION_ENTHALPY_ESTIMATES: Mapping[str, _FusionEnthalpyEstimate] = {
         ),
     ),
 }
+
+
+# NASA/TP-2002-211556 thermo.inp K2O(L), NG-1599. New-format exponents
+# -2, -1, 0, 1, 2, 3, 4. Only a3, b1, and b2 are nonzero. The interval
+# is the card's interval. R is the NASA CEA gas constant the fit used.
+_K2O_LIQUID_NASA_T_MIN_K = Decimal("1013")
+_K2O_LIQUID_NASA_T_MAX_K = Decimal("6000")
+_K2O_LIQUID_NASA_A3 = Decimal("1.202716696E+01")
+_K2O_LIQUID_NASA_B1 = Decimal("-4.389860860E+04")
+_K2O_LIQUID_NASA_B2 = Decimal("-5.443771306E+01")
+_K2O_LIQUID_NASA_CITATION = (
+    "Gurvich 1982 pt1 p377 pt2 p406, carried by McBride, Zehe and "
+    "Gordon, NASA/TP-2002-211556 thermo.inp K2O(L); "
+    "interval 1013-6000 K; apparent G = H-T*S with R=8.314510 J/(mol K)"
+)
+
+
+def _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(temperature_K: Decimal) -> Decimal:
+    """Apparent Gibbs energy of liquid K2O from the cited K2O(L) polynomial.
+
+    Premise: the cited liquid standard is NASA thermo.inp K2O(L), not
+    JANAF K-012 plus ΔH_fus(1−T/Tm). K2O(L) and K2O(a) share Cp, so that
+    fusion correction recovers the NASA liquid only when the crystal
+    curve is the NASA crystal. JANAF K-012 has a different Cp, and the
+    gap is about 9 kJ/mol at 1889 K.
+
+    Algebra. New-format exponents (−2,−1,0,1,2,3,4) with only a3, b1,
+    and b2 nonzero: Cp/R = a3, H/R = a3·T + b1, S/R = a3·ln T + b2,
+    G = H − T·S = R·(a3·T + b1 − T·(a3·ln T + b2)). b1 is the
+    integration constant that makes H(298.15) = ΔfH(298.15). S is
+    absolute. Elements are referenced at 298.15 K, which is the
+    apparent-G frame. Do not add Σ n_el·g_ref on top of this G.
+
+    Units. The coefficients are the published H/R and S/R numbers. R is
+    ``NASA_CEA_R_J_MOL_K`` (8.314510 J/(mol·K)), the R of this fit, not
+    the R in the bridge exponent. T is kelvin. The return value is
+    kJ/mol.
+
+    Sanity. At 1889.11 K, G = −746.148 kJ/mol and Cp = a3·R = 100
+    J/(mol·K). At 1013 K the liquid and K2O(a) polynomials meet, so
+    ΔG_fus(Tm) = 0 inside the NASA fit. Outside 1013–6000 K this
+    raises. It does not extrapolate.
+    """
+
+    if not isinstance(temperature_K, Decimal):
+        raise ValueError(
+            "K2O(L) temperature must be Decimal kelvin, "
+            f"got {type(temperature_K).__name__}"
+        )
+    if (
+        temperature_K < _K2O_LIQUID_NASA_T_MIN_K
+        or temperature_K > _K2O_LIQUID_NASA_T_MAX_K
+    ):
+        raise ValueError(
+            "NASA thermo.inp K2O(L) is tabulated from "
+            f"{_K2O_LIQUID_NASA_T_MIN_K} K to {_K2O_LIQUID_NASA_T_MAX_K} K; "
+            f"{temperature_K} K is outside that interval"
+        )
+    ln_t = temperature_K.ln()
+    g_over_r = (
+        _K2O_LIQUID_NASA_A3 * temperature_K
+        + _K2O_LIQUID_NASA_B1
+        - temperature_K * (_K2O_LIQUID_NASA_A3 * ln_t + _K2O_LIQUID_NASA_B2)
+    )
+    return g_over_r * NASA_CEA_R_J_MOL_K / Decimal(1000)
 
 
 @dataclass(frozen=True)
