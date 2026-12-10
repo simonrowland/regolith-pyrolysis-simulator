@@ -15,12 +15,12 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 
 ## Counts
 
-- Sources: 870
-- Extracts (`literature_extract.v1`): 863
+- Sources: 871
+- Extracts (`literature_extract.v1`): 864
 - PDFs present in this worktree: 0
 - Tracked PDFs in `docs/references/pdfs/99-kems-langmuir/`: 0
 - PDFs with no extract: 0
-- Extracts with no PDF: 863
+- Extracts with no PDF: 864
 - Alias groups needing owner/controller resolution: 94
 - Extracts with private/non-public row locators: 91
 
@@ -549,6 +549,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 | `pak-ito-fruehan-1989-isij-na2o-activity-cao-slags` | Pak J.J., Ito K., and Fruehan R.J. (1989). Activities of Na2O in CaO-based Slags Used for Dephosphorization of Steel. ISIJ International 29(4):318–323. |  | ABSENT, `` | `raw/pak-ito-fruehan-1989-isij-na2o-activity-cao-slags/pak-ito-fruehan-1989-isij-na2o-activity-cao-slags.pdf` (present, ff5586a6); `text/pak-ito-fruehan-1989-isij-na2o-activity-cao-slags/` (22 files, exists); `tables/pak-ito-fruehan-1989-isij-na2o-activity-cao-slags/` (0 files, ABSENT) | `data/literature/extracts/pak-ito-fruehan-1989-isij-na2o-activity-cao-slags.yaml` (46 rows, draft) | `ledger/pak-ito-fruehan-1989-isij-na2o-activity-cao-slags.yaml`: — (—) |
 | `panda-2019-ten-oxide-thermodynamics` | Panda, S. K. (2019), Coupled Experimental and Thermodynamic Modeling of Al2O3-CaO-FeO-Fe2O3-MgO-MnO-Mn2O3-SiO2-Ti2O3-TiO2 System, PhD thesis, McGill University, Montreal. |  | ABSENT, `` | `raw/panda-2019-ten-oxide-thermodynamics/panda-2019-ten-oxide-thermodynamics.pdf` (present, 3532197f); `text/panda-2019-ten-oxide-thermodynamics/` (467 files, exists); `tables/panda-2019-ten-oxide-thermodynamics/` (0 files, ABSENT) | `data/literature/extracts/panda-2019-ten-oxide-thermodynamics.yaml` (2 rows, draft) | `ledger/panda-2019-ten-oxide-thermodynamics.yaml`: — (—) |
 | `pankratz-1968-ri7201-sodium-calcium-silicates` | Pankratz, L. B. (1968), High-Temperature Heat Contents and Entropies of Four Crystalline Sodium-Calcium Silicates, U.S. Bureau of Mines Report of Investigations 7201. |  | ABSENT, `` | `raw/pankratz-1968-ri7201-sodium-calcium-silicates/pankratz-1968-ri7201-sodium-calcium-silicates.pdf` (present, f1b774aa); `text/pankratz-1968-ri7201-sodium-calcium-silicates/` (17 files, exists); `tables/pankratz-1968-ri7201-sodium-calcium-silicates/` (0 files, ABSENT) | `data/literature/extracts/pankratz-1968-ri7201-sodium-calcium-silicates.yaml` (83 rows, draft) | `ledger/pankratz-1968-ri7201-sodium-calcium-silicates.yaml`: — (—) |
+| `park-2009-tio2-activity-steel-slag` | Joo Hyun Park, Sang-Beom Lee, Dong Sik Kim, and Jong Jin Pak (2009). Thermodynamics of Titanium Oxide in CaO–SiO2–Al2O3–MgOsatd–CaF2 Slag Equilibrated with Fe–11mass%Cr Melt. ISIJ International, 49(3), 337–342. |  | ABSENT, `` | `raw/park-2009-tio2-activity-steel-slag/park-2009-tio2-activity-steel-slag.pdf` (present, 1462212f); `text/park-2009-tio2-activity-steel-slag/` (19 files, exists); `tables/park-2009-tio2-activity-steel-slag/` (0 files, ABSENT) | `data/literature/extracts/park-2009-tio2-activity-steel-slag.yaml` (12 rows, draft) | `ledger/park-2009-tio2-activity-steel-slag.yaml`: — (—) |
 | `park-2021-vanadium-thermodynamics-thesis` | Park, Donghwi (2021). Investigation of thermodynamic properties of vanadium oxide in CaO-SiO2-VOx slag system. Master's thesis, Korea University, February 2021. | 10.23186/korea.000000235645.11009.0001158 | ABSENT, `` | `raw/park-2021-vanadium-thermodynamics-thesis/park-2021-vanadium-thermodynamics-thesis.pdf` (present, fd1130b7); `text/park-2021-vanadium-thermodynamics-thesis/` (103 files, exists); `tables/park-2021-vanadium-thermodynamics-thesis/` (0 files, ABSENT) | `data/literature/extracts/park-2021-vanadium-thermodynamics-thesis.yaml` (14 rows, draft, private_path) | `ledger/park-2021-vanadium-thermodynamics-thesis.yaml`: — (—) |
 | `park-min-2004-carbide-capacity-fluoride-soda-slags` | Park, J.-H., and Min, D.-J. (2004), “Carbide Capacity of CaO–SiO2–CaF2(–Na2O) Slags at 1 773 K,” ISIJ International 44(2):223–228. DOI: 10.2355/isijinternational.44.223. | 10.2355/isijinternational.44.223 | ABSENT, `` | `raw/park-min-2004-carbide-capacity-fluoride-soda-slags/park-min-2004-carbide-capacity-fluoride-soda-slags.pdf` (present, 7d78be8c); `text/park-min-2004-carbide-capacity-fluoride-soda-slags/` (1 files, exists); `tables/park-min-2004-carbide-capacity-fluoride-soda-slags/` (0 files, ABSENT) | `data/literature/extracts/park-min-2004-carbide-capacity-fluoride-soda-slags.yaml` (111 rows, draft) | `ledger/park-min-2004-carbide-capacity-fluoride-soda-slags.yaml`: — (—) |
 | `park-morita-2025-vanadium-activity` | Park, D. and Morita, K. (2025 online; 2026 issue). Investigation of the Thermodynamic Properties of Vanadium Oxides in the CaO–VOx–Al2O3–SiO2 Slag at 1873 K. Metallurgical and Materials Transactions B 57B, 869–879. | 10.1007/s11663-025-03892-2 | ABSENT, `` | `raw/park-morita-2025-vanadium-activity/park-morita-2025-vanadium-activity.pdf` (present, b4e07902); `text/park-morita-2025-vanadium-activity/` (1 files, exists); `tables/park-morita-2025-vanadium-activity/` (0 files, ABSENT) | `data/literature/extracts/park-morita-2025-vanadium-activity.yaml` (56 rows, draft) | `ledger/park-morita-2025-vanadium-activity.yaml`: — (—) |
@@ -1422,6 +1423,7 @@ Canonical `source_id` is the extract filename stem. Preset ids are aliases, neve
 - `pak-ito-fruehan-1989-isij-na2o-activity-cao-slags`
 - `panda-2019-ten-oxide-thermodynamics`
 - `pankratz-1968-ri7201-sodium-calcium-silicates`
+- `park-2009-tio2-activity-steel-slag`
 - `park-2021-vanadium-thermodynamics-thesis`
 - `park-min-2004-carbide-capacity-fluoride-soda-slags`
 - `park-morita-2025-vanadium-activity`

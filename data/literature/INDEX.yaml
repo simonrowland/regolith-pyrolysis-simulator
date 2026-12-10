@@ -9,13 +9,13 @@ scan:
   - hunt_ids column empty; --hunt-json not provided
   corpus_root: /Users/simonrowland/Repos/regolith-corpus
 counts:
-  sources: 870
-  extracts: 863
+  sources: 871
+  extracts: 864
   pdfs_present_in_worktree: 0
   extracts_with_private_locators: 91
   pdfs_tracked_99_kems_langmuir: 0
   pdfs_without_extract: 0
-  extracts_without_pdf: 863
+  extracts_without_pdf: 864
   alias_groups_needing_resolution: 94
 gaps:
   pdfs_without_extract: []
@@ -537,6 +537,7 @@ gaps:
   - pak-ito-fruehan-1989-isij-na2o-activity-cao-slags
   - panda-2019-ten-oxide-thermodynamics
   - pankratz-1968-ri7201-sodium-calcium-silicates
+  - park-2009-tio2-activity-steel-slag
   - park-2021-vanadium-thermodynamics-thesis
   - park-min-2004-carbide-capacity-fluoride-soda-slags
   - park-morita-2025-vanadium-activity
@@ -32073,6 +32074,65 @@ sources:
       last_stage: null
       date: null
     commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+- source_id: park-2009-tio2-activity-steel-slag
+  aliases: []
+  citation: Joo Hyun Park, Sang-Beom Lee, Dong Sik Kim, and Jong Jin Pak (2009). Thermodynamics of Titanium
+    Oxide in CaO–SiO2–Al2O3–MgOsatd–CaF2 Slag Equilibrated with Fe–11mass%Cr Melt. ISIJ International,
+    49(3), 337–342.
+  doi: null
+  report_number: null
+  identifier: null
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: unknown
+  extracts:
+  - path: data/literature/extracts/park-2009-tio2-activity-steel-slag.yaml
+    review_status: draft
+    rows: 12
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/park-2009-tio2-activity-steel-slag/park-2009-tio2-activity-steel-slag.pdf
+      present: true
+      sha256: 1462212f2916367a62e5451a399dde173106fea6371b7b8e0df29302a9999aa8
+      matches_simulator: null
+    sidecar:
+      path: raw/park-2009-tio2-activity-steel-slag/sidecar.yaml
+      present: true
+    text:
+      path: text/park-2009-tio2-activity-steel-slag
+      exists: true
+      file_count: 19
+    tables:
+      path: tables/park-2009-tio2-activity-steel-slag
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/park-2009-tio2-activity-steel-slag.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/park-2009-tio2-activity-steel-slag.yaml
+      present: false
+      error: null
+      last_stage: null
+      date: null
+    commit: 56ef8ea09a2033e346ec0d7d5ead934f22e6de13
 - source_id: park-2021-vanadium-thermodynamics-thesis
   aliases: []
   citation: Park, Donghwi (2021). Investigation of thermodynamic properties of vanadium oxide in CaO-SiO2-VOx
