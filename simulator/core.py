@@ -3421,7 +3421,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         return reservoir
 
-    def _settle_evaporative_redox_after_batch(self) -> None:
+    def _settle_evaporative_redox_after_batch(
+        self,
+        *,
+        same_hour_inlet_o2_mol: float,
+    ) -> None:
         # Parent/shared-O2 caps reserve inventory for the whole carrier batch.
         # Only after every carrier commits may Fe re-speciation consume FeO.
         reservoir = self.melt.oxygen_reservoir
@@ -3475,9 +3479,23 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 self._surface_backpressure_pO2_bar(),
                 floor_bar=self._vacuum_floor_bar(),
             )
-            self._apply_fe_redox_respeciation(
+            overhead_o2_before_mol = max(0.0, float(
+                self.atom_ledger.mol_by_account(
+                    'process.overhead_gas'
+                ).get(OXYGEN_SPECIES, 0.0) or 0.0
+            ))
+            diagnostic = self._apply_fe_redox_respeciation(
                 fO2_log_override=math.log10(surface_pO2_bar),
             )
+            if diagnostic:
+                diagnostic['same_hour_inlet_o2_mol'] = same_hour_inlet_o2_mol
+                diagnostic['committed_overhead_o2_before_respeciation_mol'] = (
+                    overhead_o2_before_mol
+                )
+                self._last_fe_redox_respeciation_diagnostic.update(diagnostic)
+                self._fe_redox_respeciation_diagnostics_this_hr[-1].update(
+                    diagnostic
+                )
 
     @staticmethod
     def _o2_equivalent_residual_is_roundoff(
@@ -16820,7 +16838,69 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # remainder the snapshot copies.
         note_pre_evaporation_melt_oxide_kg(self)
         self._update_melt_composition(evap_flux)
-        self._settle_evaporative_redox_after_batch()
+        # Book the commanded inlet before solving the committed surface
+        # vector, so wall stock, Kress pO2, and the redox debit see one gas
+        # inventory. The N2 sweep feed is n_O2,in = n_sweep * pO2,in /
+        # pN2,in; the pressure ratio is dimensionless and mol/s * 3600 s/h
+        # gives mol for this one-hour step. Sanity: 0.01 mol/s with a 1/10
+        # inlet pressure ratio contributes 3.6 mol O2/h.
+        surface_diag = dict(
+            getattr(self, '_surface_backpressure_diagnostic', {}) or {}
+        )
+        carrier_flow, _defaulted = self.overhead_model._resolve_surface_carrier_flow(
+            self.melt,
+            surface_diag.get('carrier_molar_flow_mol_s'),
+        )
+        carrier_flow = max(0.0, float(carrier_flow or 0.0))
+        same_hour_inlet_o2_mol = 0.0
+        if carrier_flow > 0.0:
+            cover = self.overhead_model.surface_cover_partials_Pa(self.melt)
+            carrier_gas = str(
+                surface_diag.get('carrier_gas')
+                or self._resolve_condensation_carrier_gas()
+            )
+            same_hour_inlet_o2_mol = (
+                self.overhead_model._surface_inlet_oxygen_flow_mol_s(
+                    cover, carrier_flow, carrier_gas,
+                )
+                * 3600.0
+            )
+            if same_hour_inlet_o2_mol > 0.0:
+                self.atom_ledger.load_external_mol(
+                    'process.overhead_gas',
+                    {OXYGEN_SPECIES: same_hour_inlet_o2_mol},
+                    source='same-hour carrier inlet oxygen',
+                    material_origin='reagent',
+                )
+        # Re-solve on the producer-committed pipe-inlet flux before Kress reads
+        # pO2. A pre-route solve can match this flux exactly yet still use the
+        # old overhead O2 stock; producer credits and condensation debits have
+        # now changed that stock. Transition stoichiometry supplies O2 to both
+        # this balance and process.overhead_gas, with the inlet already booked.
+        surface_partials_Pa = self._surface_backpressure_vector_for_flux(
+            inlet_flux
+        )
+        self._surface_backpressure_partials_Pa = dict(surface_partials_Pa)
+        self._stamp_surface_equilibrium_on_flux_diagnostic(
+            self._surface_backpressure_partials_Pa,
+            list(getattr(self, '_surface_equilibrium_species_records', ()) or ()),
+        )
+        self._surface_backpressure_diagnostic = {
+            **dict(self._surface_backpressure_diagnostic or {}),
+            'committed_flux_balance': True,
+            'balance_flux_kg_hr': dict(
+                self._surface_backpressure_source_flux(evap_flux).species_kg_hr
+            ),
+            'partial_pressures_Pa': dict(surface_partials_Pa),
+        }
+        self._melt_headspace_composition_mbar = {
+            species: pressure / 100.0
+            for species, pressure in surface_partials_Pa.items()
+            if pressure > 0.0
+        }
+        self._settle_evaporative_redox_after_batch(
+            same_hour_inlet_o2_mol=same_hour_inlet_o2_mol,
+        )
 
         # --- 7. Overhead gas (with cold-train capacity feedback) ---   [LOOP-2]
         # Equipment sizing also supplies the runtime pipe/throat geometry used
@@ -16885,54 +16965,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             transport_inlet_flux=inlet_flux,
             effective_transport_capacity=effective_transport_capacity,
         )
-        committed_species = tuple(
-            species
-            for species, rate in inlet_flux.species_kg_hr.items()
-            if float(rate or 0.0) > 0.0
-        )
-        if not committed_species:
-            surface_partials_Pa = (
-                self.overhead_model.surface_cover_partials_Pa(self.melt)
-            )
-        elif capacity_result is not None:
-            # The capacity shadow closes staged inventory; physical readers
-            # receive the balance of the committed flux after that solve.
-            surface_partials_Pa = self._surface_backpressure_vector_for_flux(
-                inlet_flux
-            )
-        else:
-            # Reuse the finite-capacity solution only when it closes the
-            # committed inlet rates; C0 can scale or add gas after that solve.
-            surface_partials_Pa = (
-                self._surface_backpressure_vector_for_committed_flux(
-                    inlet_flux
-                )
-            )
-        self._surface_backpressure_partials_Pa = dict(surface_partials_Pa)
-        # The closed solve stamps P_eq at its own oxygen. Readers of this
-        # hour use the partial vector just stored, so the series row has
-        # to be rewritten from that same oxygen.
-        self._stamp_surface_equilibrium_on_flux_diagnostic(
-            self._surface_backpressure_partials_Pa,
-            list(getattr(self, '_surface_equilibrium_species_records', ()) or ()),
-        )
-        # snapshot.evap_flux is this melt-debit flux, not the
-        # solid-augmented inlet. Stamp its source balance even when the
-        # capacity shadow wrote the diagnostic before bakeout or the pipe
-        # cap changed the rates.
-        self._surface_backpressure_diagnostic = {
-            **dict(self._surface_backpressure_diagnostic or {}),
-            'committed_flux_balance': True,
-            'balance_flux_kg_hr': dict(
-                self._surface_backpressure_source_flux(evap_flux).species_kg_hr
-            ),
-            'partial_pressures_Pa': dict(surface_partials_Pa),
-        }
-        self._melt_headspace_composition_mbar = {
-            species: pressure / 100.0
-            for species, pressure in surface_partials_Pa.items()
-            if pressure > 0.0
-        }
+        # The committed surface vector was published before redox settlement
+        # and the bleed, so Kress and transport refresh share the same value.
         if finite_headspace_enabled:
             # The next-hour transport refresh consumes the exact partial vector
             # committed above, including the jointly solved oxygen coproduct.

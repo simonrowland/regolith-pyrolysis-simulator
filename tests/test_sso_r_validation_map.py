@@ -39,9 +39,13 @@ CONFIGURED_OWNER_PN2_ANCHORS = {
     # SiO parcel is refused, leaving a Fe-only receipt (100 wt%, no SiO2).
     "stage_3_Fe_wt_pct": 100.0,
 }
-# REGEN-PENDING: the old owner pins were pO2=1e-9 bar and SiO=0.0279267607515389
-# kg/h. Corrected same-hour oxygen dilution should raise the owner SiO flux
-# (controller estimate: roughly 12x); the controller will regenerate goldens.
+# REGEN-PENDING: rederive this owner row after correcting its oxygen sources.
+# For pO2,in=1e-6 mbar and pN2=10 mbar, the 0.01 mol/s sweep supplies
+# n_O2,in=3.6e-6 mol/h. At n_SiO=1.013e-3 mol/h, SiO's transition metadata
+# adds 0.5*n_SiO=5.07e-4 mol/h O2. With about 38.1 mol/h total flow and
+# 10.000001 mbar cover, pO2,surface is about 1.3402e-7 bar, not 1e-9 bar.
+# The controller will regenerate the owner and dependent goldens from the
+# corrected self-consistent flux; no SiO magnitude is assumed here.
 # Configless fallback, not canonical. Used when the consumed curve did not
 # come from the gate liquid-fraction path.
 CONFIGLESS_FALLBACK_NOT_CANONICAL = {

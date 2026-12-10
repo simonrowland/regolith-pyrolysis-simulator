@@ -257,7 +257,16 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                 # vapour debit = 1.85 available mol; a 0.04 mol demand leaves
                 # 1.81 mol before the later bleed, with no double count.
                 available_o2_mol = ledger_overhead_o2_mol
-                applied_delta_fe2o3_mol = delta_fe2o3_mol
+                # 4 FeO + O2 -> 2 Fe2O3: each Fe2O3 needs 2 mol FeO
+                # and 0.5 mol O2, so the funded increment is the lesser of
+                # the Kress target, available FeO / 2, and 2 * available O2.
+                # Units are mol Fe2O3 throughout. Sanity: 0.01 mol O2 funds
+                # at most 0.02 mol Fe2O3, leaving the Kress remainder flagged.
+                applied_delta_fe2o3_mol = min(
+                    delta_fe2o3_mol,
+                    0.5 * feo_mol,
+                    2.0 * available_o2_mol,
+                )
             feo_debit_mol = 2.0 * applied_delta_fe2o3_mol
             o2_debit_mol = 0.5 * applied_delta_fe2o3_mol
             if (

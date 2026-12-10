@@ -344,11 +344,24 @@ def test_c2a_staged_ferric_divergence_remains_diagnostic():
         )
         actual_ferric = 2.0 * fe2o3_mol / (feo_mol + 2.0 * fe2o3_mol)
         liquid_hours.append(snapshot.hour)
-        assert actual_ferric == pytest.approx(target_ferric, abs=1e-12), (
-            f"hour={snapshot.hour}, ledger ferric fraction "
-            f"{actual_ferric!r} did not match Kress target {target_ferric!r}; "
+        assert attempt["respeciation_status"] == "partial", (
+            f"hour={snapshot.hour}, expected oxygen-limited Kress settlement; "
             f"respeciation={attempt!r}"
         )
+        assert actual_ferric < target_ferric, (
+            f"hour={snapshot.hour}, ledger ferric fraction {actual_ferric!r} "
+            f"should remain below the Kress target {target_ferric!r} when the "
+            f"available gas cannot meet its O2 demand; respeciation={attempt!r}"
+        )
+        assert attempt["available_o2_mol"] > 0.0
+        assert attempt["applied_o2_mol"] == pytest.approx(
+            attempt["available_o2_mol"],
+        )
+        assert attempt["unfunded_o2_mol"] > 0.0
+        assert attempt["applied_delta_fe2o3_mol"] == pytest.approx(
+            2.0 * attempt["applied_o2_mol"],
+        )
+        assert attempt.get("residual_attribution")
 
     assert liquid_hours, "staged C2A run must include liquid respeciation rows"
     assert _max_mass_balance_pct(sim) <= MASS_BALANCE_MAX_PCT

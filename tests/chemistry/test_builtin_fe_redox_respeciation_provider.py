@@ -150,6 +150,34 @@ def test_committed_evaporation_coproduct_o2_can_fund_fe_oxidation(
     assert result.diagnostic["applied_o2_mol"] <= 10.0
 
 
+def test_overhead_oxygen_partially_funds_the_kress_target(
+    formula_registry,
+):
+    result = BuiltinFeRedoxRespeciationProvider().dispatch(
+        _request(
+            formula_registry,
+            {
+                "process.cleaned_melt": {"FeO": 10.0, "SiO2": 20.0},
+                "process.overhead_gas": {"O2": 1.0e-6},
+            },
+            fO2_log=-3.0,
+        )
+    )
+
+    assert result.status == "ok"
+    assert result.transition is not None
+    assert result.diagnostic["respeciation_status"] == "partial"
+    assert result.diagnostic["available_o2_mol"] == pytest.approx(1.0e-6)
+    assert result.diagnostic["applied_o2_mol"] == pytest.approx(1.0e-6)
+    assert result.diagnostic["unfunded_o2_mol"] > 0.0
+    assert result.transition.credits["process.cleaned_melt"]["Fe2O3"] == pytest.approx(
+        2.0 * result.diagnostic["applied_o2_mol"],
+    )
+    assert result.transition.debits["process.overhead_gas"]["O2"] == pytest.approx(
+        result.diagnostic["applied_o2_mol"],
+    )
+
+
 def test_respeciation_provider_refuses_below_authoritative_temperature_band(
     formula_registry,
 ):
