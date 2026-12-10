@@ -1,3 +1,5 @@
+import os as _inv_os
+_inv_os.environ["REGOLITH_ORIGIN_INVARIANT"] = "1"
 from __future__ import annotations
 
 import importlib.util as _importlib_util
