@@ -247,19 +247,19 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                         or 0.0
                     ),
                 )
-                # The pre-batch caller runs before evaporation, so its ledger
-                # can spend only previously committed overhead O2. The
-                # post-batch settle runs after this hour's inlet and producer
-                # credits and vapour debits, so its ledger holds the net
-                # balance: prior O2 + inlet + coproduct - vapour consumption.
-                # Either call funds 4 FeO + O2 -> 2 Fe2O3 from its current
-                # ledger once; do not add or subtract a gross producer again.
-                # The later bleed sees only what the settle leaves behind.
+                # The pre-batch caller may spend prior committed overhead O2.
+                # If it spends none, the post-batch ledger is prior O2 + inlet
+                # + same-hour coproduct - vapour consumption; if it spent from
+                # that pool, the settle sees only the remainder plus inlet and
+                # same-hour net vapour traffic. Each molecule funds
+                # 4 FeO + O2 -> 2 Fe2O3 once, and the later bleed sees only
+                # what the settle leaves behind.
                 # Same-hour closure is an approximation: Dalton pO2 counts all
                 # co-evolved O2 before respeciation absorbs it, so time-averaged
                 # pO2 is lower; O2-limited oxidation changes only the flagged
                 # unfunded Kress remainder, not the applied amount.
-                # Units: mol O2. Sanity: 0.05 prior + 2.00 coproduct - 0.20
+                # Units: mol O2. Sanity when pre-batch spent none of the prior
+                # pool: 0.05 prior + 2.00 coproduct - 0.20
                 # vapour debit = 1.85 available mol; a 0.04 mol demand leaves
                 # 1.81 mol before the later bleed, with no double count.
                 available_o2_mol = ledger_overhead_o2_mol
