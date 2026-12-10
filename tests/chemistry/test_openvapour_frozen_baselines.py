@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -19,6 +20,7 @@ from tests.fixtures.openvapour.generate import (
     FEEDSTOCKS,
     FIXTURE_PATH,
     TEMPERATURE_CASES_K,
+    _canonical_json,
     _generation_revision,
     collect_baselines,
 )
@@ -245,6 +247,53 @@ def test_deduplicated_diagnostic_references_have_no_dangling_or_orphan_entries(
     _assert_diagnostic_blob_integrity(expected)
 
 
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        pytest.param(
+            {
+                "observations": {"record": {"sha256_ref": "missing"}},
+                "deduplicated_diagnostics": {},
+            },
+            "dangling",
+            id="dangling-reference",
+        ),
+        pytest.param(
+            {
+                "observations": {},
+                "deduplicated_diagnostics": {"orphan": {"value": 1}},
+            },
+            "unreferenced",
+            id="orphan-entry",
+        ),
+        pytest.param(
+            {
+                "observations": {},
+                "deduplicated_diagnostics": {
+                    "cycle-a": {"sha256_ref": "cycle-b"},
+                    "cycle-b": {"sha256_ref": "cycle-a"},
+                },
+            },
+            "cycle",
+            id="unreachable-cycle",
+        ),
+    ],
+)
+def test_diagnostic_blob_integrity_rejects_invalid_reference_graphs(
+    payload: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(AssertionError, match=message):
+        _assert_diagnostic_blob_integrity(payload)
+
+
+def test_diagnostic_blob_table_keys_hash_canonical_entries(frozen_observations) -> None:
+    expected, actual = frozen_observations
+    for payload in (expected, actual):
+        for digest, entry in payload.get("deduplicated_diagnostics", {}).items():
+            canonical = _canonical_json(entry).encode("utf-8")
+            assert digest == hashlib.sha256(canonical).hexdigest()
+
+
 def test_battery_point_path_freezes_its_own_green_observations(frozen_observations) -> None:
     expected, actual = frozen_observations
     assert set(expected["battery_cases"]) == set(actual["battery_cases"])
@@ -264,14 +313,19 @@ def test_battery_point_path_freezes_its_own_green_observations(frozen_observatio
     )
 
 
+@pytest.mark.parametrize(
+    "pressure_field",
+    ("vapor_pressures_Pa", "backend_vapor_pressures_Pa"),
+)
 def test_pascal_pressure_keys_do_not_use_the_non_pressure_tolerance(
-    frozen_observations,
+    frozen_observations, pressure_field: str
 ) -> None:
     expected, actual = frozen_observations
     _assert_frozen(actual["float_comparison"], expected["float_comparison"])
-    pressure = actual["battery_cases"][
+    pressure = actual["fallback_cases"][
         "ci_carbonaceous_chondrite|out_of_band"
-    ]["result"]["pressures_Pa"]["Si3"]
+    ]["refresh_diagnostic"]["vapor_pressures_Pa"]["Si3"]
+    # Reuse the real tiny pressure so each field spelling exercises the Pa floor.
     non_pressure_floor = actual["float_comparison"][
         "absolute_non_pressure_floor"
     ]
@@ -279,8 +333,8 @@ def test_pascal_pressure_keys_do_not_use_the_non_pressure_tolerance(
     assert math.isclose(pressure, 0.0, rel_tol=1e-12, abs_tol=non_pressure_floor)
     with pytest.raises(AssertionError):
         _assert_frozen(
-            {"pressures_Pa": {"Si3": pressure}},
-            {"pressures_Pa": {"Si3": 0.0}},
+            {pressure_field: {"Si3": pressure}},
+            {pressure_field: {"Si3": 0.0}},
         )
 
 
