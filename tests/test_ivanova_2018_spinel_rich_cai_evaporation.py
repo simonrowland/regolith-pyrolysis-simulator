@@ -55,7 +55,7 @@ def test_ivanova_2018_residue_series_migrates_and_pins_table_1_values():
         assert starting.locator is not None
         assert starting.locator.page == 1
         assert starting.locator.table == "1"
-        assert starting.locator.row == "5aN-3"
+        assert starting.locator.record == "5aN-3"
         assert starting.locator.source_sha256 == (
             "8a0f1ed3c4073a5d4e28813a4abf40136be29cba7a8dc6c7fe5e7d2ad763ca4f"
         )
