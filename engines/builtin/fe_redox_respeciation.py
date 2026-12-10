@@ -46,6 +46,14 @@ NOOP_MOL = 1.0e-12
 TRANSITION_NAME = "fe_redox_respeciation"
 
 
+def _composition_view_diagnostic(comp_wt: dict) -> dict[str, object]:
+    totals = {str(oxide): float(value) for oxide, value in comp_wt.items()}
+    return {
+        'composition_view_totals_wt_pct': totals,
+        'composition_view_total_wt_pct': sum(totals.values()),
+    }
+
+
 class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
     """Authoritative ``FE_REDOX_RESPECIATION`` provider."""
 
@@ -121,6 +129,78 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
             "temperature_band_authoritative": bool(temperature_band.get("authoritative")),
             "flags": ["OUT_OF_CERTIFIED_BAND"] if temperature_band.get("extrapolation") else [],
         }
+        accounts = request.account_view.accounts
+        cleaned_melt = dict(accounts.get(CLEANED_MELT_ACCOUNT, {}) or {})
+        feo_mol = max(0.0, float(cleaned_melt.get("FeO", 0.0) or 0.0))
+        fe2o3_mol = max(0.0, float(cleaned_melt.get("Fe2O3", 0.0) or 0.0))
+        total_fe_mol = feo_mol + 2.0 * fe2o3_mol
+        current_ferric = (
+            2.0 * fe2o3_mol / total_fe_mol
+            if total_fe_mol > NOOP_MOL
+            else 0.0
+        )
+        comp_wt = None
+        mol_fractions = None
+        composition_view_diagnostic: dict[str, object] = {}
+        if fe2o3_mol > NOOP_MOL:
+            # d-501 is an inventory/basis consistency check, independent of
+            # whether the current temperature authorizes a redox split.
+            comp_wt = composition_wt_pct_from_account_view(
+                request.account_view,
+                CLEANED_MELT_ACCOUNT,
+            )
+            mol_fractions = melt_mol_fractions_for_kress91(comp_wt)
+            composition_view_diagnostic = _composition_view_diagnostic(
+                comp_wt
+            )
+            if not mol_fractions:
+                return IntentResult(
+                    intent=ChemistryIntent.FE_REDOX_RESPECIATION,
+                    status='refused',
+                    transition=None,
+                    control_audit=control_audit,
+                    diagnostic={
+                        **band_diagnostic,
+                        **composition_view_diagnostic,
+                        'respeciation_status': 'refused',
+                        'direction': 'none',
+                        'reason': (
+                            'fe_redox_kress91_basis_inconsistent_with_ferric_inventory'
+                        ),
+                        'current_ferric_fraction': current_ferric,
+                        'target_ferric_fraction': 0.0,
+                        'n_FeO': feo_mol,
+                        'n_Fe2O3': fe2o3_mol,
+                        'o2_account': o2_account,
+                        'oxygen_source': oxygen_source,
+                        'internal_o2_capacity_mol': internal_o2_capacity_mol,
+                    },
+                )
+        if total_fe_mol <= NOOP_MOL or (
+            bool(controls.get('reducing_only'))
+            and fe2o3_mol <= NOOP_MOL
+        ):
+            # A reducing-only ceiling check with no ferric inventory is a
+            # no-atom bookkeeping action; it needs no Kress91 temperature
+            # authority because no Fe split is proposed.
+            return IntentResult(
+                intent=ChemistryIntent.FE_REDOX_RESPECIATION,
+                status="ok",
+                transition=None,
+                control_audit=control_audit,
+                diagnostic={
+                    **band_diagnostic,
+                    "respeciation_status": "no_oxidized_iron",
+                    "direction": "none",
+                    "current_ferric_fraction": 0.0,
+                    "target_ferric_fraction": 0.0,
+                    "n_FeO": feo_mol,
+                    "n_Fe2O3": fe2o3_mol,
+                    "o2_account": o2_account,
+                    "oxygen_source": oxygen_source,
+                    "internal_o2_capacity_mol": internal_o2_capacity_mol,
+                },
+            )
         if not bool(temperature_band.get("authoritative")) and (
             temperature_band.get("case") != "1630C_2100C_extrapolation_experimentally_confirmed"
         ):
@@ -139,28 +219,17 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                 },
             )
 
-        accounts = request.account_view.accounts
-        cleaned_melt = dict(accounts.get(CLEANED_MELT_ACCOUNT, {}) or {})
-        feo_mol = max(0.0, float(cleaned_melt.get("FeO", 0.0) or 0.0))
-        fe2o3_mol = max(0.0, float(cleaned_melt.get("Fe2O3", 0.0) or 0.0))
-        total_fe_mol = feo_mol + 2.0 * fe2o3_mol
-        if total_fe_mol <= NOOP_MOL:
-            return IntentResult(
-                intent=ChemistryIntent.FE_REDOX_RESPECIATION,
-                status="ok",
-                transition=None,
-                control_audit=control_audit,
-                diagnostic={
-                    **band_diagnostic,
-                    "respeciation_status": "no_oxidized_iron",
-                    "direction": "none",
-                    "current_ferric_fraction": 0.0,
-                    "target_ferric_fraction": 0.0,
-                    "o2_account": o2_account,
-                    "oxygen_source": oxygen_source,
-                },
+        if comp_wt is None:
+            comp_wt = composition_wt_pct_from_account_view(
+                request.account_view,
+                CLEANED_MELT_ACCOUNT,
             )
-        if bool(controls.get('reducing_only')) and fe2o3_mol <= NOOP_MOL:
+        if mol_fractions is None:
+            mol_fractions = melt_mol_fractions_for_kress91(comp_wt)
+        if not mol_fractions:
+            composition_view_diagnostic = _composition_view_diagnostic(
+                comp_wt
+            )
             return IntentResult(
                 intent=ChemistryIntent.FE_REDOX_RESPECIATION,
                 status='ok',
@@ -172,77 +241,11 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                     'direction': 'none',
                     'current_ferric_fraction': 0.0,
                     'target_ferric_fraction': 0.0,
-                    'current_feo_mol': feo_mol,
-                    'current_fe2o3_mol': fe2o3_mol,
+                    'n_FeO': feo_mol,
+                    'n_Fe2O3': fe2o3_mol,
+                    **composition_view_diagnostic,
                     'o2_account': o2_account,
                     'oxygen_source': oxygen_source,
-                    'internal_o2_capacity_mol': internal_o2_capacity_mol,
-                },
-            )
-
-        comp_wt = composition_wt_pct_from_account_view(
-            request.account_view,
-            CLEANED_MELT_ACCOUNT,
-        )
-        mol_fractions = melt_mol_fractions_for_kress91(comp_wt)
-        if not mol_fractions:
-            composition_view_totals_wt_pct = {
-                str(oxide): float(value)
-                for oxide, value in comp_wt.items()
-            }
-            if bool(controls.get('reducing_only')) and fe2o3_mol > NOOP_MOL:
-                return IntentResult(
-                    intent=ChemistryIntent.FE_REDOX_RESPECIATION,
-                    status='refused',
-                    transition=None,
-                    control_audit=control_audit,
-                    diagnostic={
-                        **band_diagnostic,
-                        'respeciation_status': 'refused',
-                        'direction': 'none',
-                        'reason': (
-                            'fe_redox_kress91_basis_inconsistent_with_ferric_inventory'
-                        ),
-                        'current_ferric_fraction': (
-                            2.0 * fe2o3_mol / total_fe_mol
-                        ),
-                        'target_ferric_fraction': 0.0,
-                        'n_FeO': feo_mol,
-                        'n_Fe2O3': fe2o3_mol,
-                        'composition_view_totals_wt_pct': (
-                            composition_view_totals_wt_pct
-                        ),
-                        'composition_view_total_wt_pct': sum(
-                            composition_view_totals_wt_pct.values()
-                        ),
-                        'o2_account': o2_account,
-                        'oxygen_source': oxygen_source,
-                        'internal_o2_capacity_mol': internal_o2_capacity_mol,
-                    },
-                )
-            return IntentResult(
-                intent=ChemistryIntent.FE_REDOX_RESPECIATION,
-                status="ok",
-                transition=None,
-                control_audit=control_audit,
-                diagnostic={
-                    **band_diagnostic,
-                    "respeciation_status": "no_kress91_basis",
-                    "direction": "none",
-                    "current_ferric_fraction": (
-                        2.0 * fe2o3_mol / total_fe_mol
-                    ),
-                    "target_ferric_fraction": 0.0,
-                    "n_FeO": feo_mol,
-                    "n_Fe2O3": fe2o3_mol,
-                    "composition_view_totals_wt_pct": (
-                        composition_view_totals_wt_pct
-                    ),
-                    "composition_view_total_wt_pct": sum(
-                        composition_view_totals_wt_pct.values()
-                    ),
-                    "o2_account": o2_account,
-                    "oxygen_source": oxygen_source,
                 },
             )
 
@@ -258,7 +261,6 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                 ),
             ),
         )
-        current_ferric = 2.0 * fe2o3_mol / total_fe_mol
         target_fe2o3_mol = 0.5 * target_ferric * total_fe_mol
         delta_fe2o3_mol = target_fe2o3_mol - fe2o3_mol
         if (

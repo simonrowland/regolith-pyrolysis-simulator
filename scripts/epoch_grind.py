@@ -1972,7 +1972,7 @@ def _run_prepared_job(
         try:
             assert_strict_vapor_result_store(
                 prepared.out_dir / "cache.sqlite",
-                _decode_result_payload,
+                decode_result_payload=_decode_result_payload,
                 context=f"{prepared.job.id}:cache.sqlite",
                 strict_vapor_gate=prepared.strict_vapor_gate,
             )

@@ -238,6 +238,8 @@ def _source_assignment_line(path: str, name: str) -> int:
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, (ast.Assign, ast.AnnAssign)):
             continue
+        if not _is_store_value(node.value):
+            continue
         targets = node.targets if isinstance(node, ast.Assign) else [node.target]
         if any(
             (isinstance(target, ast.Name) and target.id == name)

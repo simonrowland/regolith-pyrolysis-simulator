@@ -5691,16 +5691,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._melt_redox_gate_authority_tick_verdict_identity = None
             return False, None, False
 
-        current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
-        pinned_verdict = getattr(
-            self,
-            '_melt_redox_gate_authority_tick_verdict_identity',
-            None,
-        )
-        verdict_matches = self._melt_redox_gate_pin_verdicts_match(
-            current_verdict,
-            pinned_verdict,
-        )
         if isinstance(pinned_authority, Mapping):
             from simulator.engine_binding_admission import (
                 gate_curve_memo_origin_matches,
@@ -5721,7 +5711,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 redox_state,
                 pinned_authority.redox_state_identity,
             )
-        if verdict_matches and authority_is_reusable:
+        # The authority decision is pinned for this hour. Rechecking the
+        # evolving composition's MAGEMin domain verdict here can dispatch a
+        # second curve in the same tick and replace the original decision.
+        # Provider configuration and redox identity still govern reuse.
+        if authority_is_reusable:
             return True, pinned_authority, False
 
         self._melt_redox_gate_authority_this_tick = (
@@ -6101,6 +6095,32 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if isinstance(memo, dict):
                 memo.pop(key, None)
             raise
+        environment_retries = normalized_curve.get('environment_retries')
+        transient_retry = getattr(
+            self, '_melt_redox_gate_environment_retry_this_hour', None
+        )
+        if (
+            not isinstance(environment_retries, Mapping)
+            and isinstance(transient_retry, Mapping)
+            and transient_retry.get('hour') == int(self.melt.hour)
+            and transient_retry.get('key') == key
+            and isinstance(transient_retry.get('notice'), Mapping)
+        ):
+            # Keep the retry notice on repeat reads of this hour's same curve;
+            # gate_curve_memo_record strips it before any cache or store write.
+            environment_retries = dict(transient_retry['notice'])
+            normalized_curve['environment_retries'] = environment_retries
+        if isinstance(environment_retries, Mapping):
+            self._melt_redox_gate_environment_retry_this_hour = {
+                'hour': int(self.melt.hour),
+                'key': key,
+                'notice': dict(environment_retries),
+            }
+        elif isinstance(transient_retry, Mapping) and (
+            transient_retry.get('hour') != int(self.melt.hour)
+            or transient_retry.get('key') != key
+        ):
+            self._melt_redox_gate_environment_retry_this_hour = None
         solidus_T_C = normalized_curve['solidus_T_C']
         liquidus_T_C = normalized_curve['liquidus_T_C']
         normalized_record = gate_curve_memo_record(
@@ -6615,9 +6635,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         ),
     ) -> bool:
         """Apply d-496's no-authority action only to Fe respeciation."""
-        _curve, is_liquid = self._resolve_fe_redox_respeciation_authority(
-            T_K,
-            gate_authority=gate_authority,
+        _curve, is_liquid = (
+            PyrolysisSimulator._resolve_fe_redox_respeciation_authority(
+                self,
+                T_K,
+                gate_authority=gate_authority,
+            )
         )
         return is_liquid
 
@@ -7986,6 +8009,61 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             not has_liquid_authority
             and isinstance(forced_extrapolation_notice, Mapping)
         )
+        if not has_liquid_authority and not forced_extrapolation:
+            ledger = getattr(self, 'atom_ledger', None)
+            if ledger is None and callable(
+                getattr(self, '_dispatch_and_commit', None)
+            ):
+                raise AccountingError(
+                    'debit-capable Fe redox host is missing atom_ledger'
+                )
+            if ledger is not None:
+                # d-501 makes ferric iron with no Kress91 composition basis a
+                # terminal inconsistency even when d-496 withholds the split.
+                # Let the provider distinguish ferric inventory from no
+                # oxidized iron, and discard any otherwise-valid reducing
+                # proposal because this path has no authority to move iron.
+                basis_result = self._dispatch_only(
+                    ChemistryIntent.FE_REDOX_RESPECIATION,
+                    control_inputs={
+                        'source': 'd-501 ferric-basis validation',
+                        'o2_account': (
+                            FO2_BUFFER_ACCOUNT
+                            if oxygen_source in {
+                                FE_REDOX_OXYGEN_SOURCE_EVAPORATIVE_METAL_LOSS,
+                                FE_REDOX_OXYGEN_SOURCE_FO2_BUFFER,
+                            }
+                            else 'process.overhead_gas'
+                        ),
+                        'oxygen_source': oxygen_source,
+                        'internal_o2_capacity_mol': buffer_capacity_mol,
+                        'reducing_only': True,
+                    },
+                    fO2_log=self._current_melt_redox_fO2_log(),
+                )
+                basis_diagnostic = dict(basis_result.diagnostic or {})
+                if (
+                    str(basis_result.status) == 'refused'
+                    and basis_diagnostic.get('reason')
+                    == 'fe_redox_kress91_basis_inconsistent_with_ferric_inventory'
+                ):
+                    self._last_fe_redox_respeciation_diagnostic = (
+                        basis_diagnostic
+                    )
+                    self._fe_redox_respeciation_diagnostics_this_hr = list(
+                        getattr(
+                            self,
+                            '_fe_redox_respeciation_diagnostics_this_hr',
+                            [],
+                        ) or []
+                    )
+                    self._fe_redox_respeciation_diagnostics_this_hr.append(
+                        dict(basis_diagnostic)
+                    )
+                    raise EvaporationFluxRefusal(
+                        'fe_redox_kress91_basis_inconsistent_with_ferric_inventory',
+                        basis_diagnostic,
+                    )
         regime_diagnostic = getattr(
             self,
             '_last_melt_regime_diagnostic',
@@ -8136,7 +8214,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             diagnostic['gate_authority'] = (
                 self._melt_redox_gate_authority_provenance(gate_authority)
             )
-        if forced_extrapolation and str(result.status) == 'refused':
+        refusal_reason = str(diagnostic.get('reason') or '')
+        if str(result.status) == 'refused' and (
+            forced_extrapolation
+            or refusal_reason
+            == 'fe_redox_kress91_basis_inconsistent_with_ferric_inventory'
+        ):
             reason = str(
                 diagnostic.get('reason')
                 or 'fe_redox_forced_reduction_refused'
@@ -8150,7 +8233,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 dict(diagnostic)
             )
             raise EvaporationFluxRefusal(reason, diagnostic)
-        proposal = result.transition
+        proposal = getattr(result, 'transition', None)
         if proposal is None:
             self._chem_no_op_dispatch_count += 1
         else:

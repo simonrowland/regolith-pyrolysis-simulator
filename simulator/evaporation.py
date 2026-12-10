@@ -2577,7 +2577,7 @@ class EvaporationMixin:
         self,
         species_ids: Mapping[str, Any] | Any,
     ) -> dict[str, float]:
-        """Every stored non-negative headspace partial the film may sum, in Pa.
+        """Every positive stored headspace partial the film may sum, in Pa.
 
         The persisted composition is the vector. ``species_ids`` (the
         vapor map) is not an allowlist: a carrier absent from it, such
@@ -2608,11 +2608,6 @@ class EvaporationMixin:
         if not any(str(species) == "O2" for species in names):
             names.append("O2")
         partials: dict[str, float] = {}
-        explicit_species = (
-            {str(species) for species in composition}
-            if isinstance(composition, Mapping)
-            else set()
-        )
         seen: set[str] = set()
         for species in names:
             label = str(species)
@@ -2623,9 +2618,7 @@ class EvaporationMixin:
                 value = float(reader(species))
             except (TypeError, ValueError):
                 continue
-            if math.isfinite(value) and (
-                value > 0.0 or (label in explicit_species and value == 0.0)
-            ):
+            if math.isfinite(value) and value > 0.0:
                 partials[label] = value
         return partials
 
@@ -4394,25 +4387,67 @@ class EvaporationMixin:
             iteration_transport_pO2 = initial_transport_pO2_bar
             zero_observation_refusals: dict[str, dict[str, Any]] = {}
             if zero_trial_o2_observation:
-                for species in active_species:
-                    snapshot = snapshots.get(species)
-                    provenance = (
-                        snapshot.provenance
-                        if isinstance(snapshot, _VapourCarrierSnapshot)
-                        and isinstance(snapshot.provenance, Mapping)
-                        else {}
-                    )
-                    try:
-                        exponent = float(
-                            provenance.get('pO2_exponent', 0.0) or 0.0
+                from simulator.langmuir_surface_oxygen import (
+                    _classify_langmuir_carriers,
+                )
+
+                classification_pressures = {
+                    species: (
+                        snapshot.pressure_Pa
+                        if isinstance(
+                            (snapshot := snapshots.get(species)),
+                            _VapourCarrierSnapshot,
                         )
-                    except (TypeError, ValueError, OverflowError):
-                        exponent = math.nan
+                        and isinstance(snapshot.pressure_Pa, Real)
+                        and snapshot.pressure_Pa > 0.0
+                        else 1.0
+                    )
+                    for species in active_species
+                }
+                _legacy, classified_carriers = _classify_langmuir_carriers(
+                    classification_pressures,
+                    provenance_by_species={
+                        species: (
+                            snapshot.provenance
+                            if isinstance(
+                                (snapshot := snapshots.get(species)),
+                                _VapourCarrierSnapshot,
+                            )
+                            and isinstance(snapshot.provenance, Mapping)
+                            else {}
+                        )
+                        for species in active_species
+                    },
+                    source_reaction_fO2_bar=(
+                        vapor_pressure_diagnostic.get(
+                            'source_reaction_fO2_bar'
+                        )
+                    ),
+                    transport_pO2_bar=initial_transport_pO2_bar,
+                    source_reaction_fO2_bar_by_species={
+                        species: (
+                            snapshot.source_reaction_fO2_bar
+                            if isinstance(
+                                (snapshot := snapshots.get(species)),
+                                _VapourCarrierSnapshot,
+                            )
+                            else None
+                        )
+                        for species in active_species
+                    },
+                    legacy_catalog=getattr(self, 'vapor_pressures', None),
+                    compiled_catalog=getattr(self, 'vapour_rail_catalog', None),
+                )
+                carriers_by_species = {
+                    carrier.species: carrier
+                    for carrier in classified_carriers
+                }
+                for species in active_species:
+                    carrier = carriers_by_species.get(species)
                     if (
-                        provenance.get('oxygen_fugacity_channel')
-                        != 'transport_headspace'
-                        or not math.isfinite(exponent)
-                        or exponent == 0.0
+                        carrier is not None
+                        and carrier.reaction_exponent is not None
+                        and not carrier.transport_channel
                     ):
                         continue
                     zero_observation_refusals[species] = {
@@ -4450,11 +4485,8 @@ class EvaporationMixin:
                     )
                     and snapshots[species].pressure_Pa is not None
                     and not snapshots[species].fresh_required
-                    and (
-                        overhead_partials_Pa is None
-                        or snapshots[species].transport_pO2_bar
-                        == trial_transport_pO2
-                    )
+                    and snapshots[species].transport_pO2_bar
+                    == trial_transport_pO2
                     for species in active_species
                 )
             )
@@ -4716,8 +4748,11 @@ class EvaporationMixin:
                 for species, pressure in iteration_publication.items()
                 if species in active_species
             }
+            film_input = dict(partials)
+            for species in current_publication:
+                film_input.setdefault(species, 0.0)
             partials, film_pressure = EvaporationMixin._langmuir_film(
-                self, partials, zero_species=current_publication
+                self, film_input
             )
             self._langmuir_flux_closure_context = {
                 'publication_Pa': dict(current_publication),
@@ -4955,7 +4990,7 @@ class EvaporationMixin:
                     carrier_snapshots=snapshots,
                 )
             )
-        if langmuir_surface is not None and langmuir_surface.applied:
+        if langmuir_surface is not None:
             diagnostic = langmuir_surface.as_diagnostic()
             diagnostic["overhead_partials_Pa"] = dict(partials)
             diagnostic["overhead_pressure_Pa"] = film_pressure
@@ -6191,7 +6226,9 @@ class EvaporationMixin:
         )
         control_inputs, molar_masses_kg_mol = control_result
         control_vapor_pressures = dict(
-            control_inputs[CONTROL_FLUX_PRESSURES_KEY] or {}
+            control_inputs.get(
+                CONTROL_FLUX_PRESSURES_KEY, vapor_pressures
+            ) or {}
         )
         control_inputs[CONTROL_FLUX_PRESSURES_KEY] = dict(
             control_vapor_pressures
