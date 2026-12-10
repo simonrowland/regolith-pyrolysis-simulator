@@ -23,6 +23,7 @@ from simulator.account_ids import (
     ALKALI_CARTRIDGE_SOLID_RESIDUE_ACCOUNT,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_CLASS,
     ALKALI_CARTRIDGE_SOLID_RESIDUE_LABEL,
+    OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT,
 )
 from simulator.accounting.queries import (
     AccountingQueries,
@@ -60,6 +61,37 @@ def _config(**overrides) -> SimSessionConfig:
     }
     values.update(overrides)
     return SimSessionConfig(**values)
+
+
+def test_external_bubbler_vent_is_counted_once_and_excluded_from_product_o2():
+    sim = SimSession().start(_config(campaign="C0")).simulator
+    external_o2_mol = 10.0
+    sim.atom_ledger.load_external_mol(
+        OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT,
+        {"O2": external_o2_mol},
+        source="externally supplied O2 vent",
+        material_origin="reagent",
+    )
+
+    story = build_product_story(sim)
+
+    # Premise: external inlet O2 is an escaped reagent stream, not melt-derived
+    # product. Algebra: 10 mol O2 * 32 g/mol = 0.32 kg; the explicit external
+    # account is appended once because OXYGEN_VENTED_ACCOUNTS contains only
+    # melt offgas. Units are kg. Limit: this report partition does not alter
+    # the yield ledger's separate non-product offgas_vented classification.
+    assert story["escaped_to_vacuum"]["species_kg"]["O2"] == pytest.approx(
+        0.32, rel=0.0, abs=1.0e-12
+    )
+    assert story["oxygen"]["class_total_kg"] == pytest.approx(
+        0.0, rel=0.0, abs=1.0e-12
+    )
+    partition = AccountingQueries(sim).oxygen_terminal_partition_kg()
+    assert partition["external_bubbler_vented"] == pytest.approx(
+        0.32, rel=0.0, abs=1.0e-12
+    )
+    assert partition["vented"] == pytest.approx(0.0, rel=0.0, abs=1.0e-12)
+    assert partition["total"] == pytest.approx(0.32, rel=0.0, abs=1.0e-12)
 
 
 # ---------------------------------------------------------------------------

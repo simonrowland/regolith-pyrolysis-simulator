@@ -104,23 +104,27 @@ def partition_melt_oxygen(
     cistern_fill_kg: float = 0.0,
     cavern_capacity_kg: float = 0.0,
 ) -> OxygenShadowPartition:
-    # Ordinary bleed preserves the HEAD provenance split. Admission acts on
-    # its melt-origin share. Relief is an additional debit from the full
-    # post-admission melt-origin inventory, independent of ordinary bleed.
-    # Unit check: (kg/hr)*hr/(kg/mol) and
-    # (kg/(hr Pa))*Pa*hr/(kg/mol) both reduce to mol. Sanity anchors: with no
-    # external holdup and ample capacity, all bled O2 is admitted; with zero
-    # admission and closed relief, all melt-origin bled O2 remains held.
+    # O2 molecules leave a well-mixed headspace, so destinations on the
+    # feedstock side determine the committed feedstock share; the accompanying
+    # inlet share is then sized from the same O2 pool ratio. If F is feedstock
+    # O2 and R is reagent O2, a feedstock debit M implies total debit
+    # M*(F+R)/F and reagent debit M*R/F. Units are mol O2; the fractions are
+    # dimensionless. With 10 mol total (8 feedstock, 2 reagent), a 0.1 mol
+    # capacity admission therefore debits 0.125 mol total, including 0.025
+    # reagent mol. Inlet-only pools debit the requested bleed entirely as
+    # reagent; coproduct-only pools debit only feedstock; zero O2 debits zero.
     external_holdup = min(
         max(0.0, external_o2_holdup_mol), max(0.0, overhead_o2_mol)
     )
-    external = (
-        min(bled_o2_mol, bled_o2_mol * external_holdup / overhead_o2_mol)
-        if bled_o2_mol > 0.0 and overhead_o2_mol > 0.0
+    melt_inventory = max(0.0, overhead_o2_mol - external_holdup)
+    melt_bled = (
+        min(
+            melt_inventory,
+            max(0.0, bled_o2_mol) * melt_inventory / overhead_o2_mol,
+        )
+        if overhead_o2_mol > 0.0
         else 0.0
     )
-    melt_inventory = max(0.0, overhead_o2_mol - external_holdup)
-    melt_bled = min(melt_inventory, max(0.0, bled_o2_mol - external))
     admitted = min(
         melt_bled,
         capacity.value_kg_hr * dt_hr / molar_mass_kg_mol,
@@ -142,6 +146,14 @@ def partition_melt_oxygen(
     )
     relieved = min(remainder, max(0.0, relief_law_mol))
     held = max(0.0, remainder - relieved)
+    feedstock_debit = admitted + accumulated + relieved
+    if melt_inventory > 0.0:
+        external = min(
+            external_holdup,
+            feedstock_debit * external_holdup / melt_inventory,
+        )
+    else:
+        external = min(external_holdup, max(0.0, bled_o2_mol))
     return OxygenShadowPartition(
         external, admitted, accumulated, relieved, held
     )

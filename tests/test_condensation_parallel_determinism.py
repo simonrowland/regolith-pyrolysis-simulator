@@ -200,18 +200,29 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
             segment.wall_deposit_account: segment.surface_area_m2
             for segment in session.simulator.condensation_model.pipe_segments
         }
-        # Premise: commanded cover zero is floored to 1 Pa in
-        # simulator/overhead.py:1901, selecting the free-molecular route with
-        # sinks. Its axial profile is p(xi)=p_in+(p_sink-p_in)*xi, then
-        # p_local=p(xi)*(q_arriving/q_inlet) at
+        # Premise: commanded zero cover is floored to 1 Pa by
+        # simulator/overhead.py:1901, then this forced duct route sends
+        # 1 kg/hr SiO at 1700 C through the 0.12 m, 1 m Ar line. The
+        # fixed-flux solve classifies Kn at its trial total pressure;
+        # q=1 kg/hr /(44.084 g/mol * 3600 s/hr) is
+        # 6.31e-3 mol/s. At T=1973 K, the Poiseuille base
+        # S(P)=pi*(d/2)^4*P/(8*mu*L), C=S/(RT), and a small 900 C SiO
+        # sink give q=C(P)*(P-p_sink) a trial P about 35 Pa. The code's
+        # transitional Beskok factor is about 1.05 at that trial, shifting P
+        # only a few percent. The Ar hard-sphere mean-free path is
+        # 0.0489/P[Pa] m, so Kn=lambda/d is about 0.012: transitional
+        # (0.01 <= Kn < 10), not free molecular.
+        # Algebra: this route's viscous/transitional profile uses
+        # p(xi)^2=p_in^2+(p_sink^2-p_in^2)*xi; only Kn>=10 uses a linear p
+        # profile. It then applies p_local=p(xi)*(q_arriving/q_inlet) at
         # simulator/condensation.py:9737-9745, 9786-9792. Sequential upstream
         # capture lowers downstream arriving flow and local pressure, so the
         # flux-density drop can outweigh the downstream 4.5/4.0 area ratio.
         # Algebra: m_i=J_i*A_i*M*dt; hence m_down/m_up=(J_down/J_up)*(4.5/4.0),
         # below one when J_down/J_up < 4.0/4.5. Units: J is mol/(m2 s),
         # A is m2, M is kg/mol, and dt is s, yielding kg and a dimensionless
-        # ratio. Limit: this relation follows the installed free-molecular
-        # profile and configured sequential sinks.
+        # ratio. Limit: the approximate regime derivation applies to this
+        # forced flux and Ar line; the ratio remains pinned for controller regen.
         throat_m2 = session.simulator.overhead_model.initial_throat_area_m2
         assert segment_area_by_account[
             "process.wall_deposit_segment_stage_0_to_stage_1"

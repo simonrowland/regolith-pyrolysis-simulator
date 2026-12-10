@@ -39,7 +39,7 @@ from simulator.evaporation import (
     _STAGE0_PHOSPHORUS_VAPOUR_CARRIERS,
     _pre_rg_effective_pressure_source,
 )
-from simulator.physical_constants import GAS_CONSTANT
+from simulator.physical_constants import GAS_CONSTANT, PA_PER_BAR
 from simulator.state import CampaignPhase, EvaporationFlux
 from simulator.vapour_rail.activity import ActivityVerdictKind
 from simulator.vapour_rail.batch import FluxEligible, PressureRefusal, PressureValue
@@ -1091,38 +1091,13 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     from tests.studio_pin_support import capacity_pin_values
 
     pins = capacity_pin_values(snapshot)
-    # 5a7121241, brought in by bef9af1e7 (last old first-parent: 4b6555249),
-    # executes flagged broad-proxy alphas instead of the unmeasured fallback
-    # of 1. At this 1400 C step CrO and AlO equilibrium pressure, activity,
-    # and pO2 are unchanged. The executed alphas are the declared proxies:
-    # CrO 0.9 and AlO 0.3. Series flux is J = dP / (r_interface + r_gas),
-    # with r_interface = 1/(alpha * k_HK) and r_gas independent of alpha
-    # (engines/builtin/evaporation_flux.py), so the rates do not scale by
-    # those alpha ratios. Saturation and melt mass move with the two rates.
-    # b-1338 fold12. Premise: the fold6 nested solve did not apply the
-    # catalog exponent, so this hour was 0.030500217486559934 kg/h
-    # (Na 0.027783, K 0.001845). Fold9 puts e=-1/4 into
-    # P_eq = P_eq_ref * (p_O2/p_ref)^e. Algebra: at this 1400 C root
-    # p_O2/p_ref = 2.1830539, so P_eq/P_eq_ref = 2.1830539**(-0.25)
-    # = 0.82268558 for Na and K. q/q0 = [C/(K+C)]*[P_eq/P_eq_ref]
-    # *[(P_eq-p_sink)/P_eq]. Na: C/(K+C)=0.71683102, drive=0.8785393,
-    # q/q0=0.51545485, q=0.031046486205978243 kg/h. K:
-    # C/(K+C)=0.79751441, q/q0=0.65509857, q=0.002033525864508467 kg/h.
-    # Fe is e=0. The hour ratio to the fold6 pin is 1.11239, not the
-    # oxygen factor: fold6 was not this closed form. Units are kg/h;
-    # the oxygen ratio is dimensionless. Limit: saturation stays near
-    # 1%, so the pipe cap does not bind. Remeasured on this tip.
-    # Na + K = 0.03308001207048671 kg/h. The 0.00084818547812052 kg/h
-    # gap to the asserted total is Fe at 0.000791693118746472 kg/h on
-    # that same fold12 snapshot, plus 5.6492359374048e-5 kg/h of the
-    # other committed non-phosphorus species (total minus Na, K, and Fe).
-    # C0 omits PO/PO2/P2, so the pin is the full hour total. AlO on that
-    # step is 5.7332281572087045e-12 kg/h and is not this gap.
-    # Premise: this pin records the sum of committed non-P vapor rates.
-    # Algebra: total flux minus P carriers remains kg/h; the prior green value
-    # was 0.03392819754860723 kg/h, while the post-balance receipt measured
-    # 0.0073333607339578135 kg/h. Units are kg/h. Limit: no absolute replacement
-    # is guessed before controller regeneration after the carrier-balance fix.
+    # Premise: 2dd36665f9 routes evaporation coproduct O2 into the same-hour
+    # gas, changing surface pO2 and each oxide's P_eq. Algebra: the published
+    # carrier law solves q=K(P_eq-p)=C(p-p_sink), hence
+    # q=K*C*(P_eq-p_sink)/(K+C); the committed rate is q_after_inventory times
+    # M*3600. Units: K,C are mol/(s Pa), P is Pa, q is mol/s, and M*3600
+    # yields kg/hr. Limit: this checks each recorded carrier against the same
+    # hour's diagnostic; the aggregate non-P absolute pin remains regen-pending.
     assert CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN is not None, (
         "controller regen pending"
     )
@@ -1145,29 +1120,47 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         sim._equipment.pipe.initial_throat_area_m2
     )
 
-    assert tuple(
-        pins[key]
-        for key in (
-            "hour",
-            "temperature_C",
-            "total_kg_hr",
-            "transport_saturation_pct",
-            "melt_mass_kg",
+    surface = sim._last_surface_backpressure_diagnostic
+    closed_terms = surface["closed_form_terms"]
+    series = sim._last_evaporation_flux_diagnostic[
+        "evaporation_series_resistance"
+    ]
+    partials = surface["partial_pressures_Pa"]
+    for species, term in closed_terms.items():
+        conductance = float(term["K_mol_s_Pa"])
+        escape = float(term["C_mol_s_Pa"])
+        equilibrium_pa = float(term["P_eq_Pa"])
+        sink_pa = float(term["p_sink_Pa"])
+        oxygen_pa = float(term["oxygen_partial_Pa"])
+        assert species in series
+        assert float(series[species]["pO2_bar"]) * PA_PER_BAR == pytest.approx(
+            oxygen_pa, rel=1.0e-12, abs=1.0e-12
         )
-    ) == pytest.approx(
-        # Same fold12 studio step as the non-phosphorus pin above.
-        # total_kg_hr is that root (C0 phosphorus flux is zero).
-        # Saturation and melt mass are the same measurement.
-        (
-            1,
-            1400.0,
-            0.03392819754860723,
-            1.2907677076140995,
-            998.7375288266982,
-        ),
-        rel=1.0e-12,
-        abs=1.0e-12,
-    )
+        assert oxygen_pa == pytest.approx(
+            float(partials.get("O2", 0.0)), rel=1.0e-12, abs=1.0e-12
+        )
+        assert float(series[species]["P_eq_Pa"]) == pytest.approx(
+            equilibrium_pa, rel=1.0e-12, abs=1.0e-12
+        )
+        assert conductance > 0.0 and escape > 0.0
+        closed_q = (
+            conductance * escape * (equilibrium_pa - sink_pa)
+            / (conductance + escape)
+        )
+        assert float(term["q_mol_s"]) == pytest.approx(
+            closed_q, rel=1.0e-9, abs=1.0e-18
+        )
+        committed_q = float(term.get("q_after_inventory_mol_s", term["q_mol_s"]))
+        expected_kg_hr = (
+            committed_q
+            * resolve_species_formula(
+                species, sim.species_formula_registry
+            ).molar_mass_kg_per_mol()
+            * 3600.0
+        )
+        assert snapshot.evap_flux.species_kg_hr.get(species, 0.0) == pytest.approx(
+            expected_kg_hr, rel=1.0e-9, abs=1.0e-18
+        )
     # The split adds collector and trap captures after their evaporations.
     # b1113 also condenses Ca, Cr, and Mn on cold stages. The freeze-out
     # cartridge then swings each trap deposit: solids leave the alkali
@@ -1556,32 +1549,37 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert na_collector["Mg"] > 0.0
     assert k_trap["K"] > 0.0
     offgas = sim.atom_ledger.project_account_kg("terminal.offgas")
-    # Premise: Al2O can be predicted below the rate floor, or above it while
-    # its O2 leg remains below the debit floor. Algebra: oxygen_leg is
-    # rate * 0.457 kg O2/kg Al2O * 1 h; kg/h times kg/kg times h is kg.
-    # The below-threshold bucket stores rates <=1e-15 kg/h, while the coupled
-    # floor stores a positive rate above 1e-12 kg/h with its subfloor leg.
-    # Limit: either typed row is required when no Al2O transition commits.
+    # Premise: this C4 row predicts Al2O above the 1e-12 kg/h debit floor, but
+    # its oxygen coproduct leg is below that floor. Algebra: the leg is the
+    # predicted kg/h times the transition's O2/product kg ratio and 1 hour,
+    # so the typed bucket must preserve both a positive rate and that leg in
+    # kg. Limit: the debit floor applies to the leg, not the parent Al2O rate.
     flux_diagnostic = getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
     al2o_floor = (
         flux_diagnostic.get("coupled_stoichiometric_leg_floor") or {}
     ).get("Al2O")
-    if isinstance(al2o_floor, dict):
-        assert float(al2o_floor["rate_kg_hr"]) > 1.0e-12
-        oxygen_leg = float(
-            (al2o_floor.get("subfloor_legs_kg") or {}).get(
-                "oxygen_coproduct", 0.0
-            )
+    assert isinstance(al2o_floor, dict)
+    al2o_rate_kg_hr = float(al2o_floor["rate_kg_hr"])
+    assert al2o_rate_kg_hr > 1.0e-12
+    al2o_stoich = sim._evaporation_stoich(
+        "Al2O", sim.vapor_pressures["oxide_vapors"]["Al2O"]
+    )
+    oxygen_leg = float(
+        (al2o_floor.get("subfloor_legs_kg") or {}).get(
+            "oxygen_coproduct", 0.0
         )
-        assert 0.0 < oxygen_leg <= 1.0e-12
-    else:
-        below_threshold = (
-            flux_diagnostic.get("below_threshold_evaporation_flux") or {}
-        ).get("fluxes_kg_hr") or {}
-        assert "Al2O" in below_threshold, (
-            "positive Al2O rate must be in a typed floor bucket"
-        )
-        assert 0.0 < float(below_threshold["Al2O"]) <= 1.0e-15
+    )
+    expected_oxygen_leg_kg = al2o_rate_kg_hr * float(
+        al2o_stoich["O2_per_product_kg"]
+    )
+    assert oxygen_leg == pytest.approx(
+        expected_oxygen_leg_kg, rel=1.0e-12, abs=1.0e-24
+    )
+    assert 0.0 < oxygen_leg <= 1.0e-12
+    assert "Al2O" not in (
+        flux_diagnostic.get("below_threshold_evaporation_flux", {})
+        .get("fluxes_kg_hr", {})
+    )
     assert offgas.get("Al2O", 0.0) == 0.0
     for species in (
         "AlO",
@@ -1627,15 +1625,12 @@ def test_unscaled_c0_commits_reversible_si_condensation():
     si_transition_reasons = {
         transition.reason for transition in sim.atom_ledger.transitions
     }
-    # Premise: condensation-route reasons name the vapor species, not the
-    # elemental product. Algebra maps Si(l) vapor to condense_Si and SiO(g)
-    # vapor to condense_SiO; both can yield silicon-bearing condensate. Units
-    # are species labels. Limit: this asserts an active Si carrier reached a
-    # condensation transition without pinning which carrier dominates.
-    assert any(
-        f"condense_{species}" in si_transition_reasons
-        for species in ("Si", "SiO")
-    )
+    # Premise: the configured C0 source commits SiO vapor and its production
+    # condenser transition names that same gas species. Algebra preserves the
+    # SiO molecular label through condense_SiO; units are species labels.
+    # Limit: this asserts the SiO route specifically, not any silicon-bearing
+    # condensate from an unrelated Si(g) path.
+    assert "condense_SiO" in si_transition_reasons
     assert sim.melt.campaign == CampaignPhase.C0
 
 

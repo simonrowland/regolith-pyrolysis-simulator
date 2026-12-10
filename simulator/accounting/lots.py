@@ -110,9 +110,21 @@ def allocate_pool_withdrawal(
         )
     if amount <= 0.0 or available <= 0.0:
         return {}
-    result: dict[str, float] = {}
     ordered = sorted(available_by_origin)
-    for origin in ordered[:-1]:
+    # Premise: well-mixed withdrawal W from origin stocks I_i has shares
+    # W*I_i/sum(I). Algebra assigns every non-largest share directly and puts
+    # W - fsum(other shares) on the largest, capped at its stock. Units are
+    # mol-atoms; the residue is only floating-point closure within the 5e-14
+    # relative gate, with no absolute floor. Limit: clipping cannot mint origin
+    # atoms and an overdraw beyond that relative gate still refuses above.
+    largest = max(
+        ordered,
+        key=lambda origin: (available_by_origin[origin], origin),
+    )
+    result: dict[str, float] = {}
+    for origin in ordered:
+        if origin == largest:
+            continue
         share = amount * (available_by_origin[origin] / available)
         if not math.isfinite(share):
             raise PoolWithdrawalError(
@@ -121,21 +133,21 @@ def allocate_pool_withdrawal(
         # Cap each pro-rata share to its source stock. The cap can only trim
         # floating residue; it cannot create origin atoms above a pool member.
         result[origin] = min(available_by_origin[origin], max(0.0, share))
-    # Pool closure: sum_i(W * I_i / sum(I)) = W. The last share absorbs only
-    # representational residue, capped by that origin's actual available stock.
+    # Pool closure: sum_i(W * I_i / sum(I)) = W. The largest bucket absorbs
+    # only representational residue, capped by its actual available stock.
     try:
         allocated = math.fsum(result.values())
     except OverflowError as exc:
         raise PoolWithdrawalError("pool allocated total is non-finite") from exc
     final_share = min(
-        available_by_origin[ordered[-1]],
+        available_by_origin[largest],
         max(0.0, amount - allocated),
     )
     if not math.isfinite(final_share):
         raise PoolWithdrawalError(
-            f"pool withdrawal share for {ordered[-1]} is non-finite"
+            f"pool withdrawal share for {largest} is non-finite"
         )
-    result[ordered[-1]] = final_share
+    result[largest] = final_share
     try:
         allocated_total = math.fsum(result.values())
     except OverflowError as exc:

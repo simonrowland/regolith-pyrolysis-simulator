@@ -504,9 +504,6 @@ def run_row(
     # coproduct. An open-loop provider call reports the requested cover only
     # and cannot establish live parity.
     evap_flux = sim._calculate_surface_closed_evaporation(equilibrium)
-    vapor_pressure_diagnostic = dict(
-        getattr(sim, "_last_vapor_pressure_diagnostic", {}) or {}
-    )
     evaporation_diagnostic = dict(
         getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
     )
@@ -541,9 +538,6 @@ def run_row(
     melt_mol = sim.atom_ledger.mol_by_account("process.cleaned_melt")
     drain_mol = sim.atom_ledger.mol_by_account("terminal.drain_tap_material")
     vapor_species = dict(summary.get("vapor_species_kg_hr", {}) or {})
-    vapor_pressures_Pa = dict(
-        vapor_pressure_diagnostic.get("vapor_pressures_Pa") or {}
-    )
     evaporation_flux_kg_hr = dict(
         evaporation_diagnostic.get("evaporation_flux_kg_hr") or {}
     )
@@ -655,7 +649,7 @@ def run_row(
         "ferric_divergence_material": material_divergence,
         "Fe_vapor_kg_hr": _positive(vapor_species.get("Fe")),
         "SiO_flux_kg_hr": _positive(vapor_species.get("SiO")),
-        "SiO_vapor_pressure_Pa": _positive(vapor_pressures_Pa.get("SiO")),
+        "SiO_vapor_pressure_Pa": _positive(sio_series.get("P_eq_Pa")),
         "SiO_P_reference_Antoine_Pa": _positive(
             sio_series.get("P_reference_Antoine_Pa")
         ),
@@ -743,9 +737,6 @@ def run_owner_live_step_probe(
         or 0.0
     )
     snapshot = sim.step()
-    vapor_pressure_diagnostic = dict(
-        getattr(sim, "_last_vapor_pressure_diagnostic", {}) or {}
-    )
     evaporation_diagnostic = dict(
         getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
     )
@@ -821,9 +812,7 @@ def run_owner_live_step_probe(
         "recipe_pN2_mbar": float(snapshot.c2a_staged_gas.get("pN2_mbar", 0.0)),
         "SiO_provider_pO2_bar": _positive(sio_series.get("pO2_bar")),
         "SiO_flux_kg_hr": _positive(snapshot.evap_flux.species_kg_hr.get("SiO", 0.0)),
-        "SiO_vapor_pressure_Pa": _positive(
-            dict(vapor_pressure_diagnostic.get("vapor_pressures_Pa") or {}).get("SiO")
-        ),
+        "SiO_vapor_pressure_Pa": _positive(sio_series.get("P_eq_Pa")),
         "post_tick_overhead_o2_mol": overhead_o2_mol,
         "native_split_o2_mol": native_o2_mol,
         "native_split_observed": bool(native_splits),

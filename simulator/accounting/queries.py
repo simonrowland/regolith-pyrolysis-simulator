@@ -858,6 +858,9 @@ class AccountingQueries:
             account: _ledger_o2_kg(self.ledger, account)
             for account in OXYGEN_VENTED_ACCOUNTS
         }
+        external_bubbler_vented = _ledger_o2_kg(
+            self.ledger, OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT
+        )
         captured_by_source = {
             account: _ledger_o2_kg(self.ledger, account)
             for account in OXYGEN_CAPTURED_ACCOUNTS
@@ -867,8 +870,6 @@ class AccountingQueries:
         captured_kg = sum(captured_by_source.values())
         stage0_o2_vented = vented_by_source.get(
             OXYGEN_MELT_OFFGAS_VENTED_ACCOUNT, 0.0)
-        external_bubbler_vented = vented_by_source.get(
-            OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT, 0.0)
         stage0_o2_recovered = stored_by_source.get(OXYGEN_STAGE0_ACCOUNT, 0.0)
         stage0_o2_bound = self._stage0_o2_bound_into_melt_redox_kg(
             stage0_o2_vented,
@@ -878,7 +879,9 @@ class AccountingQueries:
             "stored": stored_kg,
             "vented": vented_kg,
             "captured": captured_kg,
-            "total": stored_kg + vented_kg + captured_kg,
+            # Inlet O2 vent is reported in its own non-product key and once in
+            # the terminal total; ``vented`` remains melt-derived O2 only.
+            "total": stored_kg + vented_kg + captured_kg + external_bubbler_vented,
             "stage0_stored": stage0_o2_recovered,
             "melt_offgas_stored": stored_by_source.get(
                 OXYGEN_MELT_OFFGAS_ACCOUNT, 0.0),
@@ -907,6 +910,7 @@ class AccountingQueries:
                 *OXYGEN_STORED_ACCOUNTS,
                 *OXYGEN_VENTED_ACCOUNTS,
                 *OXYGEN_CAPTURED_ACCOUNTS,
+                OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT,
             )
         )
         for transition in getattr(self.ledger, "transitions", ()):

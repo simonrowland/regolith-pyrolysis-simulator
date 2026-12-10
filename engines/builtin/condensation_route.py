@@ -71,6 +71,7 @@ from __future__ import annotations
 
 import math
 import warnings
+from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -573,13 +574,57 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             reason=f"condense_{species}",
             atom_balance_proof=atom_proof,
         )
+        stage3_oxide = str(reaction.get("oxide_species") or "")
+        mapping_credits = credits
+        if reactive_mol > 0.0 and stage3_oxide:
+            # Exclude the reaction product from generic donor inference: this
+            # transition already records its exact alkali and O2 extents.
+            mapping_credits = {
+                account: {
+                    product: amount
+                    for product, amount in species_moles.items()
+                    if not (str(product) == stage3_oxide)
+                }
+                for account, species_moles in credits.items()
+            }
         origin_credit_sources = self._origin_credit_source_mapping(
             debits,
-            credits,
+            mapping_credits,
             registry,
             vapor_species=species,
-            stage3_reactive_alkali=reaction if reactive_mol > 0.0 else None,
         )
+        if reactive_mol > 0.0 and stage3_oxide:
+            oxide_formula = resolve_species_formula(stage3_oxide, registry)
+            oxide_account = next(
+                (
+                    account
+                    for account, species_moles in credits.items()
+                    if stage3_oxide in species_moles
+                ),
+                None,
+            )
+            if oxide_account is not None:
+                element_sources = {}
+                for element, coefficient in oxide_formula.elements.items():
+                    source_species = (
+                        "O2" if str(element) == "O" else species
+                    )
+                    # Stage-3 stoichiometry is 4 M + O2 -> 2 M2O. For each
+                    # element, oxide-product mol times formula atoms per
+                    # molecule gives that many mol-atoms from the named Na/K
+                    # or O2 debit; units are mol oxide * atoms/oxide. This
+                    # explicit reaction map excludes non-reactive vapor O;
+                    # source species and extents are fixed by this reaction.
+                    source_atoms = oxide_mol * float(coefficient)
+                    if source_atoms > 0.0:
+                        element_sources[str(element)] = [{
+                            "account": "process.overhead_gas",
+                            "species": source_species,
+                            "mol_atoms": source_atoms,
+                        }]
+                origin_credit_sources.setdefault(oxide_account, {})[
+                    stage3_oxide
+                ] = element_sources
 
         product_kg_by_account = self._species_kg_by_account(
             wall_plan["product_mol_by_account"],
@@ -960,16 +1005,14 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         registry: Mapping[str, Any],
         *,
         vapor_species: str,
-        stage3_reactive_alkali: Mapping[str, Any] | None,
     ) -> dict[str, dict[str, dict[str, list[dict[str, Any]]]]]:
         """Map condensation credits to the reactant species supplying atoms.
 
-        Premise: ordinary condensate keeps vapor atoms, while stage-3 Na2O or
-        K2O uses alkali vapor for its cation and overhead O2 for oxygen.
-        Algebra: product mol times formula atoms/molecule gives mol-atoms;
-        reaction extents bound each source contribution. Limits: wall products
-        with multiple possible donors stay unmapped and the ledger refuses them
-        if their origins differ, rather than assigning an account-wide blend.
+        Premise: ordinary condensate keeps vapor atoms and the transition's
+        debit species identify any unique wall-product donors. Algebra: product
+        mol times formula atoms/molecule gives mol-atoms. Limits: the stage-3
+        alkali reaction supplies its own explicit map at the call site; an
+        ambiguous wall donor stays unmapped and the ledger refuses mixed origin.
         """
         from simulator.accounting.formulas import resolve_species_formula
 
@@ -985,12 +1028,6 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
 
         source_used: defaultdict[tuple[str, str, str], float] = defaultdict(float)
         result: dict[str, dict[str, dict[str, list[dict[str, Any]]]]] = {}
-        stage3 = dict(stage3_reactive_alkali or {})
-        oxide_species = str(stage3.get("oxide_species") or "")
-        stage3_product_mol = max(
-            0.0, float(stage3.get("oxide_product_mol", 0.0) or 0.0)
-        )
-
         def add_source(
             rows: list[dict[str, Any]],
             account: str,
@@ -1029,28 +1066,6 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                         continue
                     rows: list[dict[str, Any]] = []
                     remaining = target_atoms
-                    if (
-                        str(product_species) == oxide_species
-                        and stage3_product_mol > 0.0
-                    ):
-                        stage3_atoms = min(
-                            remaining,
-                            stage3_product_mol * float(coefficient),
-                        )
-                        source_species = (
-                            vapor_species if element in {"Na", "K"}
-                            else "O2" if element == "O"
-                            else ""
-                        )
-                        if source_species and add_source(
-                            rows,
-                            "process.overhead_gas",
-                            source_species,
-                            element,
-                            stage3_atoms,
-                        ):
-                            remaining -= stage3_atoms
-
                     if remaining > 0.0:
                         preferred = ("process.overhead_gas", vapor_species)
                         if (

@@ -1280,11 +1280,18 @@ def test_origin_withdrawal_uses_relative_provenance_gate_not_atom_tolerance() ->
 
 
 def test_origin_shortfall_invent_mutation_proof() -> None:
-    """Mutation proof: padding shortfall into unresolved would be visible."""
+    """Physical atom tolerance cannot pad an intentionally mutated debit.
+
+    This buffer withdrawal is a test-only shortfall mutation, not a production
+    headspace overdraw; the typed refusal proves the origin gate is stricter.
+    """
     atom_tolerance_mol = 1.0e-6
     shortfall_mol_atoms = 0.5 * atom_tolerance_mol
-    # Counterfactual pre-R2: minting shortfall would yield this unattributed.
-    assert shortfall_mol_atoms > 0.0
+    # The requested O debit is 1.0000005 mol-atoms against 1.0 available.
+    # Its 5e-7 shortfall is 1e7 times the 5e-14 relative origin gate, even
+    # though it fits the wider 1e-6 physical atom tolerance; provenance must
+    # refuse without changing the buffer. Units are mol O-atoms.
+    assert shortfall_mol_atoms == pytest.approx(5.0e-7, rel=0.0, abs=0.0)
     ledger = AtomLedger(
         account_policies=(
             AccountPolicy.reservoir(
@@ -1300,24 +1307,23 @@ def test_origin_shortfall_invent_mutation_proof() -> None:
         source="feedstock oxygen buffer",
         material_origin="feedstock",
     )
-    ledger.move(
-        "within_origin_tolerance_mutation",
-        "reservoir.fo2_buffer",
-        "terminal.offgas",
-        {
-            "O2": (
-                0.5
-                + shortfall_mol_atoms / 2.0
-            )
-            * resolve_species_formula("O2", {}).molar_mass_kg_per_mol()
-        },
-    )
-    live_unattributed = ledger.unresolved_origin_atom_moles_by_account().get(
-        "terminal.offgas", {}
-    ).get("O", 0.0)
-    mutant_unattributed = live_unattributed + shortfall_mol_atoms
-    assert live_unattributed == pytest.approx(0.0, abs=1e-18)
-    assert mutant_unattributed == pytest.approx(shortfall_mol_atoms)
+    before_kg = ledger.total_kg_by_account()
+    before_origins = ledger.origin_atom_moles_by_account()
+    with pytest.raises(OverdraftError):
+        ledger.move(
+            "within_origin_tolerance_mutation",
+            "reservoir.fo2_buffer",
+            "terminal.offgas",
+            {
+                "O2": (
+                    0.5 + shortfall_mol_atoms / 2.0
+                ) * resolve_species_formula(
+                    "O2", {}
+                ).molar_mass_kg_per_mol()
+            },
+        )
+    assert ledger.total_kg_by_account() == before_kg
+    assert ledger.origin_atom_moles_by_account() == before_origins
 
 
 
