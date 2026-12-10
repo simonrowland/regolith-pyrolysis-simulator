@@ -24,29 +24,6 @@ fidelity_samples:
     pdf_page_index: 5
     table: '1'
     row: DB05
-- species: Te
-  observable: rate_series
-  observation_id: renggli_2022_table1_residue_te
-  field: starting_measured_ppm
-  value: '6839'
-  locator: &renggli_initial_mean_locator
-    source_sha256: b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95
-    page: 6
-    published_page: 40
-    pdf_page_index: 5
-    table: '1'
-    record: Initial mean (±2s.d.)
-    column: Te concentration (µg/g)
-- path: species.Te.context[renggli_2022_table1_all_printed_cells].values.starting_material_assays.DB02.measured_ppm
-  value: '7589'
-  locator:
-    source_sha256: b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95
-    page: 6
-    published_page: 40
-    pdf_page_index: 5
-    table: '1'
-    row: DB02 Glass powder
-    column: Te concentration (µg/g)
 experiments:
 - experiment_id: renggli-te-evaporation-series
   method: gas_mixing_evaporation
@@ -95,11 +72,6 @@ species:
           Table values are in the series; uncertainties are retained there. The source-defined isotope ratios, fTe
           and log(fTe) are preserved in sibling context because no compatible source-field token exists in this
           extract.
-        starting_measured_ppm: &renggli_initial_mean_ppm '6839'
-        starting_measured_ppm_uncertainty:
-          value: '1041'
-          units: µg/g (±2s.d.)
-          locator: *renggli_initial_mean_locator
         starting_basis_note: Table 1 defines fTe using the initial mean for glass powder and chips; DB02 is the stock-powder assay and is retained separately in the Table 1 context.
         series:
         - run_id: DB05
@@ -115,6 +87,18 @@ species:
             table: '1'
             row: DB05
           point_conditions:
+            starting_component_ppm: &renggli_starting_component_ppm
+              state:
+                tag: value
+                value: '6839'
+              locator: &renggli_initial_mean_locator
+                source_sha256: b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95
+                page: 6
+                published_page: 40
+                pdf_page_index: 5
+                table: '1'
+                record: Initial mean (±2s.d.)
+                column: Te concentration (µg/g)
             log_fO2_nominal:
               state:
                 tag: value
@@ -138,6 +122,7 @@ species:
             table: '1'
             row: DB06
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -161,6 +146,7 @@ species:
             table: '1'
             row: DB07
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -184,6 +170,7 @@ species:
             table: '1'
             row: DB08
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -207,6 +194,7 @@ species:
             table: '1'
             row: DB09
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -230,6 +218,7 @@ species:
             table: '1'
             row: DB10
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -253,6 +242,7 @@ species:
             table: '1'
             row: DB11
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -276,6 +266,7 @@ species:
             table: '1'
             row: DB12
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -299,6 +290,7 @@ species:
             table: '1'
             row: CO08
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -322,6 +314,7 @@ species:
             table: '1'
             row: CO09
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -345,6 +338,7 @@ species:
             table: '1'
             row: DB13
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -368,6 +362,7 @@ species:
             table: '1'
             row: CO10
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -391,6 +386,7 @@ species:
             table: '1'
             row: CO11
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -414,6 +410,7 @@ species:
             table: '1'
             row: CO12
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -437,6 +434,7 @@ species:
             table: '1'
             row: DB14
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -460,6 +458,7 @@ species:
             table: '1'
             row: DB15
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -483,6 +482,7 @@ species:
             table: '1'
             row: CR02
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -506,6 +506,7 @@ species:
             table: '1'
             row: CO02
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -529,6 +530,7 @@ species:
             table: '1'
             row: CO03
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -552,6 +554,7 @@ species:
             table: '1'
             row: CO04
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -575,6 +578,7 @@ species:
             table: '1'
             row: CO05
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -598,6 +602,7 @@ species:
             table: '1'
             row: CO06
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -621,6 +626,7 @@ species:
             table: '1'
             row: CO07
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -644,6 +650,7 @@ species:
             table: '1'
             row: CR03
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -667,6 +674,7 @@ species:
             table: '1'
             row: CR04
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -690,6 +698,7 @@ species:
             table: '1'
             row: CR05
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -713,6 +722,7 @@ species:
             table: '1'
             row: DB20
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -736,6 +746,7 @@ species:
             table: '1'
             row: CR06
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -759,6 +770,7 @@ species:
             table: '1'
             row: CR07
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -782,6 +794,7 @@ species:
             table: '1'
             row: CR08
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -805,6 +818,7 @@ species:
             table: '1'
             row: CR09
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -828,6 +842,7 @@ species:
             table: '1'
             row: DB22
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -851,6 +866,7 @@ species:
             table: '1'
             row: CR10
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -874,6 +890,7 @@ species:
             table: '1'
             row: DB23
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -897,6 +914,7 @@ species:
             table: '1'
             row: CR11
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -920,6 +938,7 @@ species:
             table: '1'
             row: DB24
           point_conditions:
+            starting_component_ppm: *renggli_starting_component_ppm
             log_fO2_nominal:
               state:
                 tag: value
@@ -961,7 +980,7 @@ species:
               column: Te concentration (µg/g)
           initial_mean:
             material: glass powder and glass chips
-            measured_ppm: *renggli_initial_mean_ppm
+            measured_ppm: '6839'
             two_sigma_ppm: '1041'
             locator: *renggli_initial_mean_locator
         table_as_printed: "Table 1\nExperimental conditions and results. In the text and figures we report the results\
