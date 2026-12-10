@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
+import importlib.metadata
 import json
 import math
 import os
@@ -18,6 +18,8 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+
+from tests.chemistry.support import _build_sim, _load_yaml
 
 GREEN_SHA = "ea3a00eb558b244780c8a8220c0163d70b818d1b"
 FIXTURE_PATH = Path(__file__).with_name("baseline.json")
@@ -87,19 +89,6 @@ def _diagnostic_for(result: Any) -> dict[str, Any]:
     return merged
 
 
-_NOTICE_DETAIL_KEYS = frozenset(
-    {"code", "kind", "type", "status", "authority", "authority_level"}
-)
-_HIGH_T_SEAM_KEYS = (
-    "below_cap_activity",
-    "below_cap_activity_basis",
-    "openimcc_activity",
-    "selected_activity",
-    "selected_activity_basis",
-    "authority_exclusion",
-)
-
-
 def _canonical_json(value: Any) -> str:
     return json.dumps(
         _normalize(value),
@@ -118,6 +107,10 @@ def _provenance_sha256_by_species(value: Any) -> dict[str, str]:
     }
 
 
+# A changed provenance digest with numeric values still inside tolerance means
+# "regenerate and review"; it does not alone establish a behaviour change.
+
+
 def _authority_level_by_species(value: Any) -> dict[str, str]:
     if not isinstance(value, Mapping):
         return {}
@@ -134,129 +127,7 @@ def _authority_level_by_species(value: Any) -> dict[str, str]:
     return levels
 
 
-def _compact_notice_flags(value: Any) -> Any:
-    if isinstance(value, Mapping):
-        if _NOTICE_DETAIL_KEYS.intersection(value):
-            compact = {
-                key: _normalize(value[key])
-                for key in sorted(_NOTICE_DETAIL_KEYS.intersection(value))
-            }
-            reason = value.get("reason")
-            if (
-                "code" not in compact
-                and isinstance(reason, str)
-                and len(reason) <= 96
-                and " " not in reason
-            ):
-                compact["code"] = reason
-            return compact
-        return {
-            str(key): _compact_notice_flags(item)
-            for key, item in sorted(value.items(), key=lambda pair: str(pair[0]))
-        }
-    if isinstance(value, (list, tuple, set, frozenset)):
-        return [_compact_notice_flags(item) for item in sorted(value, key=repr)]
-    if isinstance(value, str):
-        return value[:180]
-    if isinstance(value, bool) or value is None:
-        return _normalize(value)
-    if isinstance(value, (int, float)):
-        return "typed:numeric_notice_detail"
-    return _normalize(value)
-
-
-def _compact_omissions(value: Any) -> dict[str, str]:
-    if not isinstance(value, Mapping):
-        return {}
-    omissions: dict[str, str] = {}
-    for species, details in sorted(value.items(), key=lambda item: str(item[0])):
-        if isinstance(details, Mapping):
-            field = details.get("field", "typed:field_not_reported")
-            pressure_rail = details.get("pressure_rail", "typed:pressure_rail_not_reported")
-            omissions[str(species)] = (
-                "below_reporting_threshold:"
-                f"field={str(field)[:80]}:pressure_rail={str(pressure_rail)[:80]}"
-            )
-        elif isinstance(details, str):
-            omissions[str(species)] = f"omitted:{details[:160]}"
-        else:
-            omissions[str(species)] = "omitted:typed:reason_not_reported"
-    return omissions
-
-
-def _compact_high_t_activity(value: Any) -> dict[str, Any]:
-    if not isinstance(value, Mapping):
-        return {}
-    summary = {
-        key: _normalize(value[key])
-        for key in (
-            "schema",
-            "requested",
-            "temperature_K",
-            "vaporock_cap_K",
-            "above_vaporock_cap",
-            "fallback",
-            "provider",
-            "openimcc_envelope_status",
-            "openimcc_extrapolated",
-        )
-        if key in value
-    }
-    seam = value.get("seam")
-    if isinstance(seam, Mapping):
-        seam_summary: dict[str, Any] = {}
-        for parent, record in sorted(seam.items(), key=lambda pair: str(pair[0])):
-            if not isinstance(record, Mapping):
-                continue
-            details = {}
-            for key in _HIGH_T_SEAM_KEYS:
-                if key not in record:
-                    continue
-                details[key] = (
-                    _compact_notice_flags(record[key])
-                    if key == "authority_exclusion"
-                    else _normalize(record[key])
-                )
-            seam_summary[str(parent)] = details
-        summary["seam"] = seam_summary
-    for key in ("openimcc_flags", "openimcc_notices", "notices"):
-        if key in value:
-            summary[key] = _compact_notice_flags(value[key])
-    return summary
-
-
-def _compact_refresh_diagnostic(value: Any) -> dict[str, Any]:
-    if not isinstance(value, Mapping):
-        return {"outcome": "typed:refresh_diagnostic_not_reported"}
-    compact: dict[str, Any] = {}
-    for key, item in sorted(value.items(), key=lambda pair: str(pair[0])):
-        key_text = str(key)
-        lowered = key_text.lower()
-        if key_text == "high_t_melt_activity" or "provenance" in lowered:
-            continue
-        if key_text in {
-            "pO2_bar",
-            "intrinsic_fO2_log",
-            "source_reaction_fO2_bar",
-            "source_reaction_fO2_log10",
-            "source_reaction_activity_pressure_bar",
-            "melt_dissociation_pO2_clamped_to_physical_envelope",
-            "vapor_pressure_zero_reason",
-        }:
-            compact[key_text] = _normalize(item)
-        elif any(
-            token in lowered
-            for token in ("openimcc", "authority", "notice", "flag", "extrapolat")
-        ):
-            compact[key_text] = _compact_notice_flags(item)
-    return compact
-
-
-def _snapshot(
-    result: Any,
-    *,
-    include_high_t_activity: bool = True,
-) -> dict[str, Any]:
+def _snapshot(result: Any) -> dict[str, Any]:
     diagnostic = _diagnostic_for(result)
     pressures = getattr(result, "vapor_pressures_Pa", None)
     if pressures is None:
@@ -272,9 +143,10 @@ def _snapshot(
         warnings = [warnings]
     if isinstance(warnings, (set, frozenset)):
         warnings = sorted(warnings, key=str)
-    provenance = diagnostic.get("vapor_pressure_numerator_provenance")
-    if not isinstance(provenance, Mapping) or not provenance:
-        provenance = diagnostic.get("activity_provenance", {})
+    numerator_provenance = diagnostic.get(
+        "vapor_pressure_numerator_provenance", {}
+    )
+    activity_provenance = diagnostic.get("activity_provenance", {})
     notices_flags = {
         key: value
         for key, value in diagnostic.items()
@@ -292,26 +164,51 @@ def _snapshot(
             )
         )
     }
-    snapshot = {
+    composition_projection = diagnostic.get("composition_projection_classification")
+    if composition_projection is None:
+        composition_projection = (
+            "typed:composition_projection_classification_not_reported"
+        )
+    high_t_activity = diagnostic.get("high_t_melt_activity")
+    if high_t_activity is None:
+        high_t_activity = "typed:high_t_melt_activity_not_reported"
+    return {
         "status": _normalize(getattr(result, "status", diagnostic.get("status", "unknown"))),
         "pressures_Pa": _normalize(pressures or {}),
         "activities": _normalize(activities or {}),
-        "omissions": _compact_omissions(
-            diagnostic.get("below_reporting_threshold_omissions", {})
+        "omissions": _normalize(
+            diagnostic.get("below_reporting_threshold_omissions", {}) or {}
         ),
-        "warnings": _normalize(
-            sorted([str(warning)[:180] for warning in warnings], key=str)
-        ),
-        "notice_flags": _compact_notice_flags(notices_flags),
+        "warnings": _normalize(sorted([str(warning) for warning in warnings], key=str)),
+        "notice_flags": _normalize(notices_flags),
         "sources": _normalize(sources or {}),
-        "source_authority_level_by_species": _authority_level_by_species(provenance),
-        "provenance_sha256_by_species": _provenance_sha256_by_species(provenance),
+        "source_authority_level_by_species": _authority_level_by_species(
+            numerator_provenance or activity_provenance
+        ),
+        "vapor_pressure_numerator_provenance_sha256_by_species": (
+            _provenance_sha256_by_species(numerator_provenance)
+        ),
+        "activity_provenance_sha256_by_species": (
+            _provenance_sha256_by_species(activity_provenance)
+        ),
+        "composition_projection_classification": _normalize(composition_projection),
+        "high_t_melt_activity": _normalize(high_t_activity),
     }
-    if include_high_t_activity:
-        snapshot["high_t_melt_activity"] = _compact_high_t_activity(
-            diagnostic.get("high_t_melt_activity")
-        )
-    return snapshot
+
+
+def _refresh_diagnostic_snapshot(value: Any) -> Any:
+    if not isinstance(value, Mapping):
+        return "typed:refresh_diagnostic_not_reported"
+    diagnostic = dict(value)
+    for field_name in (
+        "vapor_pressure_numerator_provenance",
+        "activity_provenance",
+    ):
+        if field_name in diagnostic:
+            diagnostic[f"{field_name}_sha256_by_species"] = (
+                _provenance_sha256_by_species(diagnostic.pop(field_name))
+            )
+    return _normalize(diagnostic)
 
 
 def _typed_exception(exc: BaseException) -> str:
@@ -344,7 +241,6 @@ def _build_baseline_sim(
     setpoints_data: Mapping[str, Any],
 ) -> tuple[Any, dict[str, float]]:
     from simulator.core import PyrolysisSimulator
-    from tests.chemistry.conftest import _build_sim
 
     feedstock = feedstocks_data[feedstock_key]
     required_carbon_kg = PyrolysisSimulator._carbon_reductant_required_kg(
@@ -401,6 +297,56 @@ def _provider_request(
     )
 
 
+def _capture_fe_omitted_oxygen_observation(
+    provider: Any,
+    species_formula_registry: Mapping[str, Any],
+) -> dict[str, Any]:
+    from simulator.chemistry.kernel import ChemistryIntent, IntentRequest
+    from simulator.chemistry.kernel.dto import ProviderAccountView
+
+    composition_mol = {
+        "SiO2": 5.0,
+        "MgO": 1.0,
+        "CaO": 1.0,
+        "Al2O3": 1.0,
+        "FeO": 1.0,
+        "Fe2O3": 0.5,
+    }
+    request = IntentRequest(
+        intent=ChemistryIntent.VAPOR_PRESSURE,
+        account_view=ProviderAccountView(
+            accounts={"process.cleaned_melt": composition_mol},
+            species_formula_registry=species_formula_registry,
+        ),
+        temperature_C=1500.0,
+        pressure_bar=1e-6,
+        fO2_log=-4.0,
+        control_inputs={"pO2_bar": 1e-9},
+    )
+    result = provider.dispatch(request)
+    diagnostic = _diagnostic_for(result)
+    numerator_provenance = diagnostic.get(
+        "vapor_pressure_numerator_provenance", {}
+    )
+    return {
+        "input": {
+            "composition_mol": composition_mol,
+            "temperature_C": 1500.0,
+            "pressure_bar": 1e-6,
+            "fO2_log": -4.0,
+            "control_inputs": {"pO2_bar": 1e-9},
+            "intrinsic_fO2_log": "omitted",
+        },
+        "result": _snapshot(result),
+        "Fe_provenance": _normalize(
+            numerator_provenance.get(
+                "Fe",
+                "typed:Fe_vapor_pressure_provenance_not_reported",
+            )
+        ),
+    }
+
+
 def _capture_fallback_via_simulator_refresh(
     sim: Any,
     *,
@@ -419,7 +365,7 @@ def _capture_fallback_via_simulator_refresh(
     sim._refresh_vapor_pressures_from_kernel = capture_then_refresh
     try:
         result = sim._get_equilibrium(run_post_equilibrium_sulfsat=False)
-        refreshed = _snapshot(result, include_high_t_activity=False)
+        refreshed = _snapshot(result)
         outcome = "completed"
     except Exception as exc:  # Record typed provider/openimcc outcomes.
         refreshed = {"outcome": _typed_exception(exc)}
@@ -428,11 +374,16 @@ def _capture_fallback_via_simulator_refresh(
         del sim._refresh_vapor_pressures_from_kernel
 
     diagnostic = _normalize(getattr(sim, "_last_vapor_pressure_diagnostic", {}))
+    if isinstance(diagnostic, dict):
+        diagnostic.setdefault(
+            "high_t_melt_activity",
+            "typed:high_t_melt_activity_not_reported",
+        )
     return {
         "fallback": captured.get("fallback", {"outcome": "fallback_not_reached"}),
         "simulator_refresh": refreshed,
         "entrypoint_outcome": outcome,
-        "refresh_diagnostic": _compact_refresh_diagnostic(diagnostic),
+        "refresh_diagnostic": _refresh_diagnostic_snapshot(diagnostic),
     }
 
 
@@ -459,7 +410,7 @@ def _capture_provider(
 
 
 def _capture_battery_point(
-    core: Any,
+    backend: Any,
     *,
     composition_kg: Mapping[str, float],
     temperature_K: float,
@@ -468,12 +419,72 @@ def _capture_battery_point(
     from simulator.diagnostic_helpers.binary_pot_battery import (
         PO2_COMMANDED,
         Po2Request,
+    )
+
+    dispatches: list[None] = []
+    core = backend._core
+    original_dispatch = core._dispatch_only
+
+    def capture_dispatch(*args: Any, **kwargs: Any) -> Any:
+        dispatches.append(None)
+        return original_dispatch(*args, **kwargs)
+
+    core._dispatch_only = capture_dispatch
+    try:
+        result = backend.equilibrate(
+            temperature_C=temperature_K - 273.15,
+            composition_kg=composition_kg,
+            fO2_log=oxygen["intrinsic_fO2_log"],
+            pressure_bar=PRESSURE_BAR,
+            po2_request=Po2Request(
+                mode=PO2_COMMANDED,
+                po2_bar=oxygen["transport_pO2_bar"],
+            ),
+        )
+    except Exception as exc:
+        return {"outcome": _typed_exception(exc)}
+    finally:
+        del core._dispatch_only
+    snapshot = _snapshot(result)
+    diagnostics = getattr(result, "diagnostics", {}) or {}
+    internal_provenance = diagnostics.get("internal_analytical_provenance", {})
+    reservoir = backend._core.melt.oxygen_reservoir
+    snapshot["oxygen_channel_observation"] = {
+        "requested_intrinsic_fO2_log": oxygen["intrinsic_fO2_log"],
+        "requested_transport_pO2_bar": oxygen["transport_pO2_bar"],
+        "evaluated_intrinsic_fO2_log": _normalize(
+            reservoir.melt_intrinsic_fO2_log
+        ),
+        "evaluated_transport_pO2_bar": _normalize(
+            reservoir.headspace_transport_pO2_bar
+        ),
+        "oxygen_condition_source": _normalize(
+            internal_provenance.get("oxygen_condition_source", "typed:not_reported")
+        ),
+    }
+    snapshot["vapor_pressure_dispatch"] = {
+        "count": len(dispatches),
+        "outcome": "dispatched" if dispatches else "typed:dispatch_not_reached",
+    }
+    return snapshot
+
+
+def _capture_cleaned_melt_ag_refusal(
+    composition_kg: Mapping[str, float],
+    *,
+    temperature_K: float,
+    oxygen: Mapping[str, float],
+) -> dict[str, Any]:
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        PO2_COMMANDED,
+        Po2Request,
         _internal_analytical_vapor_pressure_adapter,
+        _new_internal_analytical_core,
     )
 
     try:
         result = _internal_analytical_vapor_pressure_adapter(
-            core=core,
+            core=_new_internal_analytical_core(),
             temperature_C=temperature_K - 273.15,
             pressure_bar=PRESSURE_BAR,
             composition_kg=composition_kg,
@@ -487,6 +498,21 @@ def _capture_battery_point(
     except Exception as exc:
         return {"outcome": _typed_exception(exc)}
     return _snapshot(result)
+
+
+def _battery_oxide_composition_kg(
+    feedstock: Mapping[str, Any],
+) -> dict[str, float]:
+    from simulator.chemistry.melt_activity import MELT_OXIDE_CATIONS_PER_FORMULA
+
+    composition_wt_pct = feedstock.get("composition_wt_pct", {})
+    if not isinstance(composition_wt_pct, Mapping):
+        return {}
+    return {
+        str(oxide): float(wt_pct) * FEEDSTOCK_MASS_KG / 100.0
+        for oxide, wt_pct in composition_wt_pct.items()
+        if oxide in MELT_OXIDE_CATIONS_PER_FORMULA and float(wt_pct) > 0.0
+    }
 
 
 def _case_id(feedstock_key: str, label: str) -> str:
@@ -515,7 +541,7 @@ def _activity_inventory_sample(
     if pressure is None:
         omission = omissions.get(species_id) if isinstance(omissions, Mapping) else None
         pressure = (
-            f"omitted:{json.dumps(_compact_notice_flags(omission), sort_keys=True)}"
+            f"omitted:{json.dumps(_normalize(omission), sort_keys=True)}"
             if omission is not None
             else "omitted:no_pressure_record"
         )
@@ -584,6 +610,24 @@ def _capture_fallback_inventory_sample(
         del ledger.project_account_mol
         sim.melt.composition_kg = old_composition_kg
         sim.melt.total_mass_kg = old_total_mass_kg
+
+
+def _provider_hot_train_gate(catalog: Any, species_id: str) -> dict[str, Any]:
+    from simulator.vapour_rail.catalog import HotTrainInapplicable
+
+    try:
+        catalog.assert_hot_train_applicable(
+            species_id,
+            process_phase="hot_train",
+        )
+    except HotTrainInapplicable as exc:
+        return {
+            "outcome": "refused",
+            "type": type(exc).__name__,
+            "refusal_code": exc.refusal_code,
+            "detail": exc.refusal_detail,
+        }
+    return {"outcome": "allowed"}
 
 
 def _collect_activity_exponent_inventory(
@@ -656,23 +700,6 @@ def _collect_activity_exponent_inventory(
                     _activity_inventory_sample(fallback_result, species_id, parent_moles)
                 )
 
-            compiled_species = catalog.species.get(species_id) if catalog is not None else None
-            compiled_evaluator = (
-                None if compiled_species is None else compiled_species.evaluator
-            )
-            provider_path = (
-                "compiled evaluator applies q/nu once"
-                if compiled_evaluator is not None
-                else "legacy equivalent_parent_activity(nu) then **nu (cancels to linear)"
-            )
-            compatibility_projection = family.get("code_metadata", {}).get(
-                "compatibility_projection"
-            )
-            fallback_path = (
-                "legacy equivalent_parent_activity(nu) then **nu (cancels to linear)"
-                if compatibility_projection == "oxide_vapors"
-                else "legacy source-reaction evaluator applies its declared activity power"
-            )
             records.append(
                 {
                     "row_id": species_id,
@@ -681,20 +708,22 @@ def _collect_activity_exponent_inventory(
                     "declared_activity_exponent": exponent,
                     "paths": {
                         "fallback": {
-                            "evaluation_path": fallback_path,
                             "samples": path_samples["fallback"],
                             "effective_exponent": _effective_activity_exponent(
                                 path_samples["fallback"]
                             ),
                         },
                         "provider": {
-                            "evaluation_path": provider_path,
                             "samples": path_samples["provider"],
                             "effective_exponent": _effective_activity_exponent(
                                 path_samples["provider"]
                             ),
                         },
                     },
+                    "provider_hot_train_gate": _provider_hot_train_gate(
+                        catalog,
+                        species_id,
+                    ),
                     "temperature_K": ACTIVITY_INVENTORY_TEMPERATURE_K,
                 }
             )
@@ -705,7 +734,10 @@ def _species_observation(snapshot: Mapping[str, Any], species_id: str) -> dict[s
     pressures = snapshot.get("pressures_Pa", {})
     activities = snapshot.get("activities", {})
     sources = snapshot.get("sources", {})
-    provenance = snapshot.get("provenance_sha256_by_species", {})
+    numerator_provenance = snapshot.get(
+        "vapor_pressure_numerator_provenance_sha256_by_species", {}
+    )
+    activity_provenance = snapshot.get("activity_provenance_sha256_by_species", {})
     pressure = pressures.get(species_id)
     if pressure is None:
         pressure = f"omitted:{json.dumps(snapshot.get('omissions', {}).get(species_id, 'no_pressure_record'), sort_keys=True)}"
@@ -713,7 +745,14 @@ def _species_observation(snapshot: Mapping[str, Any], species_id: str) -> dict[s
         "pressure_Pa": pressure,
         "activity": activities.get(species_id, "typed:activity_not_reported"),
         "source": sources.get(species_id, "typed:source_not_reported"),
-        "provenance": provenance.get(species_id, "typed:provenance_not_reported"),
+        "vapor_pressure_numerator_provenance": numerator_provenance.get(
+            species_id,
+            "typed:vapor_pressure_numerator_provenance_not_reported",
+        ),
+        "activity_provenance": activity_provenance.get(
+            species_id,
+            "typed:activity_provenance_not_reported",
+        ),
     }
 
 
@@ -725,18 +764,123 @@ def _pressure_maps_differ(left: Any, right: Any) -> bool | str:
     return any(left[key] != right[key] for key in left)
 
 
-def _openimcc_package_status() -> str:
+def _openimcc_identity() -> dict[str, Any]:
     try:
-        return "available" if importlib.util.find_spec("openimcc") else "unavailable:module_not_found"
-    except (ImportError, ModuleNotFoundError, ValueError) as exc:
-        return f"unavailable:{type(exc).__name__}:{exc}"
+        distribution_version = importlib.metadata.version("openimcc")
+    except importlib.metadata.PackageNotFoundError:
+        distribution_version = "typed:distribution_not_installed"
+
+    try:
+        from simulator.diagnostic_helpers.binary_pot_battery import (
+            _OpenImccBatteryBackend,
+        )
+
+        backend_identity = _OpenImccBatteryBackend("openimcc")._identity
+    except Exception as exc:  # Capture optional-package absence as a typed result.
+        backend_identity = f"typed:{type(exc).__name__}"
+    return {
+        "distribution_version": distribution_version,
+        "battery_bridge_identity": _normalize(backend_identity),
+    }
+
+
+def _generation_revision() -> str:
+    result = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
+        capture_output=True,
+        check=False,
+        text=True,
+    )
+    if result.returncode == 0 and result.stdout.strip():
+        return result.stdout.strip()
+    return "typed:git_revision_unavailable"
+
+
+def _repeated_blob_counts(payload: Any, field_name: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+
+    def visit(value: Any) -> None:
+        if isinstance(value, Mapping):
+            for key, item in value.items():
+                if key == field_name and isinstance(item, Mapping):
+                    encoded = _canonical_json(item)
+                    if len(encoded.encode("utf-8")) > 1024:
+                        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+                        counts[digest] = counts.get(digest, 0) + 1
+                visit(item)
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                visit(item)
+
+    visit(payload)
+    return counts
+
+
+def _replace_repeated_blobs(
+    payload: Any,
+    *,
+    field_name: str,
+    counts: Mapping[str, int],
+    blob_table: dict[str, Any],
+) -> Any:
+    if isinstance(payload, Mapping):
+        normalized: dict[str, Any] = {}
+        for key, item in sorted(payload.items(), key=lambda pair: str(pair[0])):
+            value = _replace_repeated_blobs(
+                item,
+                field_name=field_name,
+                counts=counts,
+                blob_table=blob_table,
+            )
+            if key == field_name and isinstance(value, Mapping):
+                encoded = _canonical_json(value)
+                if len(encoded.encode("utf-8")) > 1024:
+                    digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+                    if counts.get(digest, 0) > 1:
+                        blob_table[digest] = _normalize(value)
+                        value = {"sha256_ref": digest}
+            normalized[str(key)] = value
+        return normalized
+    if isinstance(payload, (list, tuple)):
+        return [
+            _replace_repeated_blobs(
+                item,
+                field_name=field_name,
+                counts=counts,
+                blob_table=blob_table,
+            )
+            for item in payload
+        ]
+    return _normalize(payload)
+
+
+def _deduplicate_diagnostic_blobs(payload: Mapping[str, Any]) -> dict[str, Any]:
+    blob_table: dict[str, Any] = {}
+    result: Any = payload
+    for field_name in (
+        "composition_projection_classification",
+        "high_t_melt_activity",
+    ):
+        counts = _repeated_blob_counts(result, field_name)
+        result = _replace_repeated_blobs(
+            result,
+            field_name=field_name,
+            counts=counts,
+            blob_table=blob_table,
+        )
+    if blob_table:
+        result["deduplicated_diagnostics"] = {
+            digest: blob_table[digest] for digest in sorted(blob_table)
+        }
+    return result
 
 
 def collect_baselines() -> dict[str, Any]:
     """Run each real path independently and return JSON-compatible records."""
     from engines.builtin.vapor_pressure import BuiltinVaporPressureProvider
-    from simulator.diagnostic_helpers.binary_pot_battery import _new_internal_analytical_core
-    from tests.chemistry.conftest import _load_yaml
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        _InternalAnalyticalBatteryBackend,
+    )
 
     vapor_pressure_data = _load_yaml("vapor_pressures.yaml")
     feedstocks_data = _load_yaml("feedstocks.yaml")
@@ -745,6 +889,8 @@ def collect_baselines() -> dict[str, Any]:
     provider_cases: dict[str, Any] = {}
     battery_cases: dict[str, Any] = {}
     compositions: dict[str, Any] = {}
+    battery_compositions: dict[str, dict[str, float]] = {}
+    battery_backends: dict[str, Any] = {}
     matrix_case_ids: dict[str, dict[str, str]] = {}
 
     for feedstock_key in FEEDSTOCKS:
@@ -769,8 +915,16 @@ def collect_baselines() -> dict[str, Any]:
         compositions[feedstock_key]["feedstock_additives_kg"] = _normalize(
             additives_kg
         )
+        battery_composition_kg = _battery_oxide_composition_kg(
+            feedstocks_data[feedstock_key]
+        )
+        battery_compositions[feedstock_key] = battery_composition_kg
+        compositions[feedstock_key]["battery_oxide_composition_kg"] = _normalize(
+            battery_composition_kg
+        )
         provider = BuiltinVaporPressureProvider(vapor_pressure_data)
-        battery_core = _new_internal_analytical_core()
+        battery_backend = _InternalAnalyticalBatteryBackend()
+        battery_backends[feedstock_key] = battery_backend
         matrix_case_ids[feedstock_key] = {}
 
         for label, temperature_K in TEMPERATURE_CASES_K:
@@ -789,9 +943,6 @@ def collect_baselines() -> dict[str, Any]:
                     temperature_K=temperature_K,
                     oxygen=STANDARD_OXYGEN,
                 ),
-                "high_t_activity_ref": (
-                    f"provider_cases.{case_id}.result.high_t_melt_activity"
-                ),
             }
             provider_cases[case_id] = {
                 "input": case_input,
@@ -806,11 +957,16 @@ def collect_baselines() -> dict[str, Any]:
             battery_cases[case_id] = {
                 "input": {
                     **case_input,
-                    "oxygen_contract": "battery point adapter uses commanded pO2 for intrinsic and transport oxygen",
+                    "battery_composition_source": (
+                        "data/feedstocks.yaml composition_wt_pct"
+                    ),
+                    "battery_composition_kg": _normalize(
+                        battery_composition_kg
+                    ),
                 },
                 "result": _capture_battery_point(
-                    battery_core,
-                    composition_kg=account_kg,
+                    battery_backend,
+                    composition_kg=battery_composition_kg,
                     temperature_K=temperature_K,
                     oxygen=STANDARD_OXYGEN,
                 ),
@@ -827,9 +983,7 @@ def collect_baselines() -> dict[str, Any]:
     mare_account_mol = dict(
         mare_sim.atom_ledger.mol_by_account().get("process.cleaned_melt", {})
     )
-    mare_account_kg = dict(
-        mare_sim.atom_ledger.kg_by_account().get("process.cleaned_melt", {})
-    )
+    mare_battery_composition_kg = battery_compositions["lunar_mare_low_ti"]
     split_input = _input_record(
         "lunar_mare_low_ti",
         1873.15,
@@ -842,9 +996,6 @@ def collect_baselines() -> dict[str, Any]:
             mare_sim,
             temperature_K=1873.15,
             oxygen=SPLIT_OXYGEN,
-        ),
-        "high_t_activity_ref": (
-            f"provider_cases.{split_case_id}.result.high_t_melt_activity"
         ),
     }
     provider_cases[split_case_id] = {
@@ -860,13 +1011,35 @@ def collect_baselines() -> dict[str, Any]:
     battery_cases[split_case_id] = {
         "input": {
             **split_input,
-            "oxygen_contract": "battery point adapter uses commanded pO2 for intrinsic and transport oxygen",
+            "battery_composition_source": (
+                "data/feedstocks.yaml composition_wt_pct"
+            ),
+            "battery_composition_kg": _normalize(
+                mare_battery_composition_kg
+            ),
         },
         "result": _capture_battery_point(
-            _new_internal_analytical_core(),
-            composition_kg=mare_account_kg,
+            battery_backends["lunar_mare_low_ti"],
+            composition_kg=mare_battery_composition_kg,
             temperature_K=1873.15,
             oxygen=SPLIT_OXYGEN,
+        ),
+    }
+    fe_omitted_oxygen_observation = _capture_fe_omitted_oxygen_observation(
+        BuiltinVaporPressureProvider(vapor_pressure_data),
+        mare_sim.species_formula_registry,
+    )
+    cleaned_melt_ag_refusal = {
+        "label": "cleaned-melt inventory with trace Ag refused by the battery adapter",
+        "feedstock_key": "lunar_mare_low_ti",
+        "temperature_K": 1873.15,
+        "composition_kg": _normalize(
+            mare_sim.atom_ledger.kg_by_account().get("process.cleaned_melt", {})
+        ),
+        "result": _capture_cleaned_melt_ag_refusal(
+            mare_sim.atom_ledger.kg_by_account().get("process.cleaned_melt", {}),
+            temperature_K=1873.15,
+            oxygen=STANDARD_OXYGEN,
         ),
     }
 
@@ -907,34 +1080,35 @@ def collect_baselines() -> dict[str, Any]:
         comparison = divergence
     refresh_diagnostic = hot_case.get("refresh_diagnostic", {})
     hot_provider_result = provider_cases[hot_case_id]["result"]
-    high_t_selection = hot_provider_result.get("high_t_melt_activity", {})
-    openimcc_outcome: dict[str, Any] = {
-        "package_status": _openimcc_package_status(),
-        "selection_record": (
-            f"provider_cases.{hot_case_id}.result.high_t_melt_activity"
-            if isinstance(high_t_selection, Mapping) and high_t_selection
-            else "typed:openimcc_selection_not_reported"
+    openimcc_identity = _openimcc_identity()
+    openimcc_outcome = {
+        "installed_identity": openimcc_identity,
+        "furnace_default_selection": hot_case["fallback"].get(
+            "high_t_melt_activity", "typed:high_t_melt_activity_not_reported"
         ),
-        "refresh_selection_diagnostic": "see selection_record",
+        "simulator_refresh_selection": refresh_diagnostic.get(
+            "high_t_melt_activity", "typed:high_t_melt_activity_not_reported"
+        ),
+        "provider_dispatch_selection": hot_provider_result.get(
+            "high_t_melt_activity", "typed:high_t_melt_activity_not_reported"
+        ),
     }
-    if isinstance(refresh_diagnostic, Mapping) and refresh_diagnostic.get("outcome"):
-        openimcc_outcome["refresh_selection_diagnostic"] = _normalize(
-            refresh_diagnostic["outcome"]
-        )
-    if hot_case.get("entrypoint_outcome") == "exception":
-        openimcc_outcome["refresh_selection_diagnostic"] = hot_case[
-            "simulator_refresh"
-        ].get("outcome")
 
-    return {
+    return _deduplicate_diagnostic_blobs({
         "green_sha": GREEN_SHA,
+        "generation": {
+            "revision": _generation_revision(),
+            "openimcc_identity": openimcc_identity,
+        },
         "float_comparison": {
             "relative_tolerance": 1e-12,
             "absolute_pressure_floor_Pa": 1e-30,
             "absolute_non_pressure_floor": 1e-15,
         },
-        "provenance_representation": "sha256 of canonical JSON, one digest per species",
-        "warning_representation": "first 180 characters of each warning; duplicates retained",
+        "provenance_representation": (
+            "separate sha256 digests per species for each provenance surface present"
+        ),
+        "warning_representation": "complete warning strings; duplicates retained",
         "inputs": {
             "feedstocks": list(FEEDSTOCKS),
             "feedstock_mass_kg": FEEDSTOCK_MASS_KG,
@@ -957,11 +1131,12 @@ def collect_baselines() -> dict[str, Any]:
                 "changed_parent_oxide_amount": "first amount and one half of first amount",
             },
             "high_t_activity_control": "not supplied; production default selection",
-            "openimcc_package_status": _openimcc_package_status(),
         },
         "fallback_cases": fallback_cases,
         "provider_cases": provider_cases,
         "battery_cases": battery_cases,
+        "battery_cleaned_melt_ag_refusal": cleaned_melt_ag_refusal,
+        "fe_omitted_oxygen_observation": fe_omitted_oxygen_observation,
         "activity_exponent_inventory": _collect_activity_exponent_inventory(
             vapor_pressure_data,
             feedstocks_data,
@@ -975,7 +1150,7 @@ def collect_baselines() -> dict[str, Any]:
             "comparison": comparison,
             "openimcc_outcome": openimcc_outcome,
         },
-    }
+    })
 
 
 def _species_map_snapshot(snapshot: Any) -> Any:
@@ -987,8 +1162,11 @@ def _species_map_snapshot(snapshot: Any) -> Any:
             "source_authority_level_by_species": snapshot.get(
                 "source_authority_level_by_species", {}
             ),
-            "provenance_sha256_by_species": snapshot.get(
-                "provenance_sha256_by_species", {}
+            "vapor_pressure_numerator_provenance_sha256_by_species": snapshot.get(
+                "vapor_pressure_numerator_provenance_sha256_by_species", {}
+            ),
+            "activity_provenance_sha256_by_species": snapshot.get(
+                "activity_provenance_sha256_by_species", {}
             ),
             "warnings": snapshot.get("warnings", []),
             "notice_flags": snapshot.get("notice_flags", {}),
