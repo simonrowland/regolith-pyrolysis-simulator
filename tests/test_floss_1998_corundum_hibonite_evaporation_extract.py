@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 from simulator.battery.enums import EvidenceClass, Quantity, UncertaintyKind
+from simulator.battery.migrate import wt_pct_to_mole_fraction
 from tests.battery import factories
 from tools.validate_literature_extracts import validate_extract_document
 
@@ -467,18 +468,21 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         identity = observation.identity
         if "_ca6_" in observation.observation_id:
             assert conditions["composition"].state.is_value
-            starting = conditions["starting_composition"]
-            assert starting.state.is_value
+            experiment = result.experiments[observation.experiment_id]
+            starting = experiment.sample.initial_composition
+            assert starting is not None and starting.state.is_value
             assert starting.locator is not None
-            assert starting.state.value == {
-                "Al2O3": Decimal("89.26"),
-                "CaO": Decimal("8.35"),
-                "TiO2": Decimal("1.59"),
-                "MgO": Decimal("0.80"),
-                "Y2O3": Decimal("0.02"),
-                "ZrO2": Decimal("0.02"),
-                "HfO2": Decimal("0.02"),
-            }
+            assert starting.state.value.components == wt_pct_to_mole_fraction(
+                {
+                    "Al2O3": Decimal("89.26"),
+                    "CaO": Decimal("8.35"),
+                    "TiO2": Decimal("1.59"),
+                    "MgO": Decimal("0.80"),
+                    "ZrO2": Decimal("0.02"),
+                }
+            ).components
+            assert starting.locator.page == 2
+            assert starting.locator.table == "2"
         else:
             assert identity.composition.is_unknown
         for axis in (identity.total_pressure_Pa, identity.fO2_Pa):
@@ -490,22 +494,29 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         assert experiment.pressure_environment.total_pressure_Pa.state.tag.value == "unknown"
         assert experiment.pressure_environment.total_pressure_Pa.state.value is None
 
+    work_id = result.aliases[document["source_id"]]
+    sample_ids_by_experiment_id = {
+        f"{work_id}::experiment::{source_experiment['experiment_id']}": (
+            source_experiment["sample"]["sample_id"]
+        )
+        for source_experiment in document["experiments"]
+    }
     natural_runs = {
-        experiment.sample.sample_id: experiment
-        for experiment in result.experiments.values()
-        if experiment.sample.sample_id.startswith("MH-")
+        experiment_id: result.experiments[experiment_id]
+        for experiment_id, sample_id in sample_ids_by_experiment_id.items()
+        if sample_id.startswith("MH-")
     }
     assert len(natural_runs) == 13
     for observation in result.observations.values():
         experiment = result.experiments[observation.experiment_id]
-        if experiment.sample.sample_id in natural_runs:
+        if observation.experiment_id in natural_runs:
             mass = experiment.sample.mass_kg
             assert mass is not None and mass.state.is_value
             assert mass.state.value.interval_low == Decimal("0.000063")
             assert mass.state.value.interval_high == Decimal("0.000086")
             assert mass.locator is not None
-            assert mass.locator.source_sha256 == (
-                "95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0"
+            assert mass.locator.source_path == (
+                f"corpus/{document['source']['corpus_asset']}"
             )
 
     for experiment in result.experiments.values():
@@ -514,14 +525,14 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         assert duration.state.value.interval_low == Decimal("60")
         assert duration.state.value.interval_high == Decimal("7200")
         assert duration.locator is not None
-        assert duration.locator.source_sha256 == (
-            "95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0"
+        assert duration.locator.source_path == (
+            f"corpus/{document['source']['corpus_asset']}"
         )
 
     synthetic_sample_ids = {"CA6-1", "CA6-2", "CA6-4", "RTE-12", "RTE-13"}
-    for experiment in result.experiments.values():
-        if experiment.sample.sample_id in synthetic_sample_ids:
-            mass = experiment.sample.mass_kg
+    for experiment_id, sample_id in sample_ids_by_experiment_id.items():
+        if sample_id in synthetic_sample_ids:
+            mass = result.experiments[experiment_id].sample.mass_kg
             assert mass is not None and mass.state.is_unknown
             assert mass.locator is not None
 
