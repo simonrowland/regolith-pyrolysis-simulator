@@ -2577,7 +2577,7 @@ class EvaporationMixin:
         self,
         species_ids: Mapping[str, Any] | Any,
     ) -> dict[str, float]:
-        """Every positive stored headspace partial the film may sum, in Pa.
+        """Every positive partial and explicitly stored zero, in Pa.
 
         The persisted composition is the vector. ``species_ids`` (the
         vapor map) is not an allowlist: a carrier absent from it, such
@@ -2608,6 +2608,11 @@ class EvaporationMixin:
         if not any(str(species) == "O2" for species in names):
             names.append("O2")
         partials: dict[str, float] = {}
+        explicit_species = (
+            {str(species) for species in composition}
+            if isinstance(composition, Mapping)
+            else set()
+        )
         seen: set[str] = set()
         for species in names:
             label = str(species)
@@ -2618,8 +2623,21 @@ class EvaporationMixin:
                 value = float(reader(species))
             except (TypeError, ValueError):
                 continue
-            if math.isfinite(value) and value > 0.0:
+            if math.isfinite(value) and (
+                value > 0.0 or (label in explicit_species and value == 0.0)
+            ):
                 partials[label] = value
+        return partials
+
+    @staticmethod
+    def _langmuir_partials_with_zero_species(
+        partials_Pa: Mapping[str, float] | None,
+        zero_species: Iterable[str],
+    ) -> dict[str, float]:
+        """Add zero-bulk carriers in one place for every film caller."""
+        partials = dict(partials_Pa or {})
+        for species in zero_species:
+            partials.setdefault(str(species), 0.0)
         return partials
 
     def _langmuir_film(
@@ -2649,8 +2667,9 @@ class EvaporationMixin:
                 continue
             if math.isfinite(number) and number >= 0.0:
                 cleaned[str(species)] = number
-        for species in zero_species:
-            cleaned.setdefault(str(species), 0.0)
+        cleaned = EvaporationMixin._langmuir_partials_with_zero_species(
+            cleaned, zero_species
+        )
         reader = getattr(self, "_evaporation_overhead_total_pressure_Pa", None)
         if callable(reader):
             pressure = float(reader(cleaned))
@@ -4657,6 +4676,19 @@ class EvaporationMixin:
                     ),
                     fresh_required=True,
                 )
+            if provider_result is None and iteration_snapshots:
+                # When no fresh result exists, use the retained source operand
+                # only if all carried pressures agree on that same value.
+                snapshot_source_values = [
+                    snapshot.source_reaction_fO2_bar
+                    for snapshot in iteration_snapshots.values()
+                ]
+                first_snapshot_source = snapshot_source_values[0]
+                if all(
+                    value == first_snapshot_source
+                    for value in snapshot_source_values[1:]
+                ):
+                    fresh_source_fO2 = first_snapshot_source
             if missing_provider_species:
                 states_now = flux_overlay_report.get(
                     'batch_channel_states', {}
@@ -4748,9 +4780,11 @@ class EvaporationMixin:
                 for species, pressure in iteration_publication.items()
                 if species in active_species
             }
-            film_input = dict(partials)
-            for species in current_publication:
-                film_input.setdefault(species, 0.0)
+            film_input = (
+                EvaporationMixin._langmuir_partials_with_zero_species(
+                    partials, current_publication
+                )
+            )
             partials, film_pressure = EvaporationMixin._langmuir_film(
                 self, film_input
             )
@@ -4990,7 +5024,7 @@ class EvaporationMixin:
                     carrier_snapshots=snapshots,
                 )
             )
-        if langmuir_surface is not None:
+        if langmuir_surface is not None and langmuir_surface.applied:
             diagnostic = langmuir_surface.as_diagnostic()
             diagnostic["overhead_partials_Pa"] = dict(partials)
             diagnostic["overhead_pressure_Pa"] = film_pressure

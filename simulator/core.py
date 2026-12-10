@@ -5711,11 +5711,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 redox_state,
                 pinned_authority.redox_state_identity,
             )
-        # The authority decision is pinned for this hour. Rechecking the
-        # evolving composition's MAGEMin domain verdict here can dispatch a
-        # second curve in the same tick and replace the original decision.
-        # Provider configuration and redox identity still govern reuse.
-        if authority_is_reusable:
+        current_verdict, _ = self._melt_redox_gate_current_pin_verdict()
+        pinned_verdict = getattr(
+            self,
+            '_melt_redox_gate_authority_tick_verdict_identity',
+            None,
+        )
+        verdict_matches = self._melt_redox_gate_pin_verdicts_match(
+            current_verdict,
+            pinned_verdict,
+        )
+        if verdict_matches and authority_is_reusable:
             return True, pinned_authority, False
 
         self._melt_redox_gate_authority_this_tick = (
@@ -7953,6 +7959,32 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             > OXYGEN_RESERVOIR_NOOP_MOL
         )
 
+    def _raise_fe_redox_respeciation_refusal(
+        self,
+        diagnostic: Mapping[str, Any],
+        *,
+        status: Any,
+        forced_extrapolation: bool = False,
+    ) -> None:
+        reason = str(diagnostic.get('reason') or '')
+        if str(status) != 'refused' or not (
+            forced_extrapolation
+            or reason
+            == 'fe_redox_kress91_basis_inconsistent_with_ferric_inventory'
+        ):
+            return
+        diagnostic = dict(diagnostic)
+        reason = reason or 'fe_redox_forced_reduction_refused'
+        self._last_fe_redox_respeciation_diagnostic = diagnostic
+        self._fe_redox_respeciation_diagnostics_this_hr = list(
+            getattr(self, '_fe_redox_respeciation_diagnostics_this_hr', [])
+            or []
+        )
+        self._fe_redox_respeciation_diagnostics_this_hr.append(
+            dict(diagnostic)
+        )
+        raise EvaporationFluxRefusal(reason, diagnostic)
+
     def _apply_fe_redox_respeciation(
         self,
         *,
@@ -8042,28 +8074,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     fO2_log=self._current_melt_redox_fO2_log(),
                 )
                 basis_diagnostic = dict(basis_result.diagnostic or {})
-                if (
-                    str(basis_result.status) == 'refused'
-                    and basis_diagnostic.get('reason')
-                    == 'fe_redox_kress91_basis_inconsistent_with_ferric_inventory'
-                ):
-                    self._last_fe_redox_respeciation_diagnostic = (
-                        basis_diagnostic
-                    )
-                    self._fe_redox_respeciation_diagnostics_this_hr = list(
-                        getattr(
-                            self,
-                            '_fe_redox_respeciation_diagnostics_this_hr',
-                            [],
-                        ) or []
-                    )
-                    self._fe_redox_respeciation_diagnostics_this_hr.append(
-                        dict(basis_diagnostic)
-                    )
-                    raise EvaporationFluxRefusal(
-                        'fe_redox_kress91_basis_inconsistent_with_ferric_inventory',
-                        basis_diagnostic,
-                    )
+                self._raise_fe_redox_respeciation_refusal(
+                    basis_diagnostic,
+                    status=basis_result.status,
+                )
         regime_diagnostic = getattr(
             self,
             '_last_melt_regime_diagnostic',
@@ -8214,25 +8228,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             diagnostic['gate_authority'] = (
                 self._melt_redox_gate_authority_provenance(gate_authority)
             )
-        refusal_reason = str(diagnostic.get('reason') or '')
-        if str(result.status) == 'refused' and (
-            forced_extrapolation
-            or refusal_reason
-            == 'fe_redox_kress91_basis_inconsistent_with_ferric_inventory'
-        ):
-            reason = str(
-                diagnostic.get('reason')
-                or 'fe_redox_forced_reduction_refused'
-            )
-            self._last_fe_redox_respeciation_diagnostic = diagnostic
-            self._fe_redox_respeciation_diagnostics_this_hr = list(
-                getattr(self, '_fe_redox_respeciation_diagnostics_this_hr', [])
-                or []
-            )
-            self._fe_redox_respeciation_diagnostics_this_hr.append(
-                dict(diagnostic)
-            )
-            raise EvaporationFluxRefusal(reason, diagnostic)
+        self._raise_fe_redox_respeciation_refusal(
+            diagnostic,
+            status=result.status,
+            forced_extrapolation=forced_extrapolation,
+        )
         proposal = getattr(result, 'transition', None)
         if proposal is None:
             self._chem_no_op_dispatch_count += 1

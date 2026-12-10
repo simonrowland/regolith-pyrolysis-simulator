@@ -168,7 +168,6 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                             'fe_redox_kress91_basis_inconsistent_with_ferric_inventory'
                         ),
                         'current_ferric_fraction': current_ferric,
-                        'target_ferric_fraction': 0.0,
                         'n_FeO': feo_mol,
                         'n_Fe2O3': fe2o3_mol,
                         'o2_account': o2_account,
@@ -193,7 +192,6 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                     "respeciation_status": "no_oxidized_iron",
                     "direction": "none",
                     "current_ferric_fraction": 0.0,
-                    "target_ferric_fraction": 0.0,
                     "n_FeO": feo_mol,
                     "n_Fe2O3": fe2o3_mol,
                     "o2_account": o2_account,
@@ -240,7 +238,6 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                     'respeciation_status': 'no_oxidized_iron',
                     'direction': 'none',
                     'current_ferric_fraction': 0.0,
-                    'target_ferric_fraction': 0.0,
                     'n_FeO': feo_mol,
                     'n_Fe2O3': fe2o3_mol,
                     **composition_view_diagnostic,

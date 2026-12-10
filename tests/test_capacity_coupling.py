@@ -29,6 +29,7 @@ from simulator.capacity_coupling import (
     partition_melt_oxygen,
     solve_capacity_shadow,
 )
+from simulator.chemistry.langmuir_knudsen import GAS_CONSTANT_J_MOL_K
 from simulator.condensation_routing import (
     K_TRAP_STAGE_KEY,
     NA_COLLECTOR_STAGE_KEY,
@@ -86,6 +87,20 @@ def _real_capacity_sim():
         _load_yaml("feedstocks.yaml"),
         _load_yaml("setpoints.yaml"),
     )
+
+
+def test_persisted_headspace_keeps_explicit_zero_but_not_missing_o2():
+    host = SimpleNamespace(
+        _melt_headspace_composition_mbar={"O2": 0.0},
+        _evaporation_bulk_partial_pressure_pa=lambda _species: 0.0,
+    )
+
+    assert EvaporationMixin._langmuir_headspace_partials_Pa(host, {}) == {
+        "O2": 0.0
+    }
+
+    host._melt_headspace_composition_mbar = {}
+    assert EvaporationMixin._langmuir_headspace_partials_Pa(host, {}) == {}
 
 
 @pytest.mark.parametrize("path", ["live", "capacity"])
@@ -473,7 +488,7 @@ def test_d501_ferric_free_reducing_only_provider_is_no_atom_action():
         intent=ChemistryIntent.FE_REDOX_RESPECIATION,
         account_view=ProviderAccountView(
             accounts={
-                "process.cleaned_melt": {"FeO": 0.0, "Fe2O3": 0.0},
+                "process.cleaned_melt": {"FeO": 1.0, "Fe2O3": 0.0},
                 "process.overhead_gas": {},
                 "reservoir.fo2_buffer": {},
             },
@@ -490,8 +505,58 @@ def test_d501_ferric_free_reducing_only_provider_is_no_atom_action():
     assert result.status == "ok"
     assert result.transition is None
     assert result.diagnostic["respeciation_status"] == "no_oxidized_iron"
-    assert result.diagnostic["n_FeO"] == 0.0
+    assert result.diagnostic["n_FeO"] == 1.0
     assert result.diagnostic["n_Fe2O3"] == 0.0
+    assert "target_ferric_fraction" not in result.diagnostic
+
+
+def test_d501_ferric_free_empty_kress_basis_has_no_synthetic_target(
+    monkeypatch,
+):
+    import engines.builtin.fe_redox_respeciation as fe_redox_provider
+    from engines.builtin.fe_redox_respeciation import (
+        BuiltinFeRedoxRespeciationProvider,
+    )
+    from simulator.chemistry.kernel import (
+        ChemistryIntent,
+        IntentRequest,
+        ProviderAccountView,
+    )
+
+    sim = _real_capacity_sim()
+    monkeypatch.setattr(
+        fe_redox_provider,
+        "composition_wt_pct_from_account_view",
+        lambda *_args, **_kwargs: {},
+    )
+    monkeypatch.setattr(
+        fe_redox_provider,
+        "melt_mol_fractions_for_kress91",
+        lambda _composition: {},
+    )
+    request = IntentRequest(
+        intent=ChemistryIntent.FE_REDOX_RESPECIATION,
+        account_view=ProviderAccountView(
+            accounts={
+                "process.cleaned_melt": {"FeO": 1.0, "Fe2O3": 0.0},
+                "process.overhead_gas": {},
+                "reservoir.fo2_buffer": {},
+            },
+            species_formula_registry=sim.species_formula_registry,
+        ),
+        temperature_C=1400.0,
+        pressure_bar=2.0e-4,
+        fO2_log=-1.0,
+        control_inputs={"source": "test"},
+    )
+
+    result = BuiltinFeRedoxRespeciationProvider().dispatch(request)
+
+    assert result.status == "ok"
+    assert result.transition is None
+    assert result.diagnostic["respeciation_status"] == "no_oxidized_iron"
+    assert result.diagnostic["composition_view_totals_wt_pct"] == {}
+    assert "target_ferric_fraction" not in result.diagnostic
 
 
 def test_d500_matches_green_collapsing_ferric_capacity_fixture():
@@ -653,6 +718,24 @@ def test_surface_floor_gate_prefers_in_band_source_fO2():
     # A present source fO2 is the intrinsic melt operand; a lower carrier
     # reference does not replace it in the floor decision.
     assert result.eval_pO2_below_physical_floor is False
+
+
+def test_surface_floor_gate_uses_in_band_source_over_carrier_floor():
+    from simulator.langmuir_surface_oxygen import apply_langmuir_surface_oxygen
+
+    sim = _real_capacity_sim()
+    result = apply_langmuir_surface_oxygen(
+        {"Ca": 1.0},
+        temperature_K=1873.15,
+        legacy_catalog=sim.vapor_pressures,
+        compiled_catalog=sim.vapour_rail_catalog,
+        source_reaction_fO2_bar=1.0e-6,
+        source_reaction_fO2_bar_by_species={"Ca": 1.0e-30},
+        melt_redox_capacity_mol_per_ln_fO2=1.0,
+    )
+
+    assert result.eval_pO2_below_physical_floor is False
+    assert result.applied is False
 
 
 @pytest.mark.parametrize(
@@ -870,7 +953,8 @@ def test_b1318_cap_zero_carrier_stays_in_peer_film(monkeypatch):
         max(0.0, equilibrium.vapor_pressures_Pa["SiO"] - partials["SiO"])
         * alpha
         * math.sqrt(
-            molar_mass / (2.0 * math.pi * GAS_CONSTANT * 1873.15)
+            molar_mass
+            / (2.0 * math.pi * GAS_CONSTANT_J_MOL_K * 1873.15)
         )
         * sim.melt.melt_surface_area_m2
         * 3600.0
