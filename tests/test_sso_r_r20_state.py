@@ -406,7 +406,7 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     sim = session.simulator
     hot_hours = set()
     c6_releases = []
-    c6_solid_refusal_seen = False
+    c6_o2_unavailable_refusal_seen = False
     initial_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -442,21 +442,27 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                         # Fe2O3 -> 2 FeO + 1/2 O2; mol O2 = mol Fe2O3 / 2.
                         assert o2 == pytest.approx(ferric_debit / 2.0, abs=1e-12)
             for diagnostic in sim._fe_redox_respeciation_diagnostics_this_hr:
-                if diagnostic.get("reason") == "fe_redox_respeciation_not_liquid":
-                    c6_solid_refusal_seen = True
+                if (
+                    diagnostic.get("reason")
+                    == "fe_redox_respeciation_o2_unavailable"
+                    and float(diagnostic.get("available_o2_mol", 0.0)) == 0.0
+                    and float(diagnostic.get("unfunded_o2_mol", 0.0)) > 0.0
+                ):
+                    c6_o2_unavailable_refusal_seen = True
         transition_count = len(sim.atom_ledger.transitions)
     assert sim.is_complete()
     assert hot_hours == {167, 168}
-    # The d-019/t-1567 diagnosis found that the old Kress floor treated a
-    # 0.14 wt% SiO2 solid residue as liquid. The MAGEMin silica-domain gate
-    # correctly refuses that extrapolation, so C6 leaves Fe2O3 unreduced and
-    # releases no respeciation O2.
+    # C6's Kress target may request more ferric iron, but it can only oxidize
+    # FeO with committed overhead O2. Native Fe0 evaporation is Fe(l)->Fe(g)
+    # and releases none; the Na shuttle's oxygen is already in Na2O. The
+    # studio trace at h244 had 0 mol available against 131.376 mol required,
+    # so the unfunded respeciation is refused and cannot release O2.
     from tests.chemistry.test_condensation_green_pins import (
         deterministic_gate_payload,
     )
 
     deterministic_gate_payload(sim)
-    assert c6_solid_refusal_seen
+    assert c6_o2_unavailable_refusal_seen
     assert not c6_releases
     final_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
