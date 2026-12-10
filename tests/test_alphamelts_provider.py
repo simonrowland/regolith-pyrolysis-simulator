@@ -438,6 +438,36 @@ def test_domain_gate_rejects_empty_composition():
     assert any('empty composition' in w for w in warnings)
 
 
+def test_out_of_domain_diagnostics_preserve_finite_composition_maps():
+    request = _make_request(
+        ChemistryIntent.SILICATE_LIQUID,
+        composition_mol={'SiO2': 1.0},
+    )
+    composition_mol_by_account = {
+        'process.cleaned_melt': {
+            'SiO2': 1.0,
+            'CaO': 0.0,
+            'FeO': float('nan'),
+        },
+        'other': {'MgO': 0.5, 'FeO': -1.0},
+    }
+    ordinary = provider_module._out_of_domain_diagnostics(
+        request,
+        composition_wt_pct={
+            'SiO2': 50.0,
+            'CaO': 0.0,
+            'FeO': float('inf'),
+        },
+        composition_mol_by_account=composition_mol_by_account,
+    )['out_of_domain_crash_point']
+    assert ordinary['composition_wt_pct'] == {'SiO2': 50.0}
+    assert ordinary['composition_mol'] == {'SiO2': 1.0}
+    assert ordinary['composition_mol_by_account'] == {
+        'process.cleaned_melt': {'SiO2': 1.0},
+        'other': {'MgO': 0.5},
+    }
+
+
 def test_domain_gate_reject_unsupported_accounts_reports_non_cleaned_melt():
     """Account-level filter mirrors AlphaMELTSBackend._unsupported_accounts."""
     reasons = AlphaMELTSDomainGate.reject_unsupported_accounts({
