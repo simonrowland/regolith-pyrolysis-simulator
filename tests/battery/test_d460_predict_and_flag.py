@@ -1,8 +1,8 @@
 """d-460: unstated pressure and sample mass are predicted and flagged.
 
 The owners are residue._unstated_residue_pressure (via the method
-decision) and score._resolved_mass_kg. These tests call those functions.
-They do not run the integrator.
+decision) and score._resolved_mass_kg. The Nagahara test also scores
+the migrated extract so the receipt can report match / mismatch / no_band.
 """
 
 from __future__ import annotations
@@ -193,8 +193,15 @@ def test_wide_endpoint_band_stays_comparable(monkeypatch) -> None:
 
     assert_wide()
 
-    def old_relative_width_gate(point, low, high, *, unit):
-        del point, low, high, unit
+    def old_relative_width_gate(
+        point,
+        low,
+        high,
+        *,
+        unit,
+        basis="sample_mass_default_from_printed_range_endpoints",
+    ):
+        del point, low, high, unit, basis
         return {"comparable": False, "lower": 1.0, "upper": 50.0, "point": 10.0}
 
     monkeypatch.setattr(
@@ -282,24 +289,42 @@ def test_printed_pressure_wins_over_the_default() -> None:
     )
 
 
-def test_printed_pressure_interval_is_not_reduced() -> None:
+def test_printed_pressure_interval_uses_the_geometric_mean(monkeypatch) -> None:
+    # 0.001 Pa to 0.01 Pa. sqrt(1e-5) Pa is the log midpoint.
+    # The arithmetic mean is 0.0055 Pa and is not that midpoint.
+    low = Decimal("0.001")
+    high = Decimal("0.01")
     experiment = _experiment(MethodToken.LANGMUIR_FREE_EVAPORATION)
     experiment.pressure_environment.total_pressure_Pa = Located(
         State.of(
-            Value(
-                ValueKind.INTERVAL,
-                interval_low=Decimal("0.001"),
-                interval_high=Decimal("0.01"),
-            )
+            Value(ValueKind.INTERVAL, interval_low=low, interval_high=high)
         ),
         _locator("printed range"),
     )
 
-    with pytest.raises(ResidueInventoryRefusal) as raised:
-        _mass_loss_method_for_prediction(experiment)
+    def assert_geometric() -> None:
+        decision = _mass_loss_method_for_prediction(experiment)
+        # Independent of the production helper: sqrt(low * high).
+        assert decision.total_pressure_Pa == float((low * high).sqrt())
+        assert decision.pressure_endpoint_low_Pa == float(low)
+        assert decision.pressure_endpoint_high_Pa == float(high)
+        published = "\n".join(
+            (decision.pressure_assumption or "", *decision.flags)
+        )
+        assert "pressure_default_from_printed_range:" in published
+        assert "pressure_default_applied:" not in published
+        assert decision.total_pressure_Pa != float((low + high) / 2)
 
-    assert raised.value.reason == "total_pressure_not_stated"
-    assert "no ruled reduction" in str(raised.value.detail)
+    assert_geometric()
+
+    def arithmetic(low_pa: Decimal, high_pa: Decimal) -> Decimal:
+        return (low_pa + high_pa) / 2
+
+    monkeypatch.setattr(
+        "simulator.battery.residue._geometric_mean_pressure_pa", arithmetic
+    )
+    with pytest.raises(AssertionError):
+        assert_geometric()
 
 
 def test_noncongruent_route_records_the_owner_pressure(monkeypatch) -> None:
@@ -347,6 +372,12 @@ def test_flags_reach_the_scored_notice_strata() -> None:
             "sample_mass_default_from_printed_range: "
             "low_kg=0.000005; high_kg=0.000070",
             "sample_mass_default_from_printed_typical: mass_kg=0.000015; quote=~15 mg",
+            "pressure_default_from_printed_range: low_Pa=0.001; high_Pa=0.01; "
+            "geometric_mean_Pa=0.003162277660168379; "
+            "stated_default_total_pressure: geometric_mean of the printed interval",
+            "pressure_regime_unmapped: regime=not_a_real_regime; "
+            "predicted=101325 Pa; "
+            "stated_default_total_pressure: default=101325 Pa",
         ),
         "unknown",
         geometry_default=False,
@@ -355,6 +386,16 @@ def test_flags_reach_the_scored_notice_strata() -> None:
     assert any(
         notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
         and notice.reason.startswith("pressure_default_applied:")
+        for notice in notices
+    )
+    assert any(
+        notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+        and notice.reason.startswith("pressure_default_from_printed_range:")
+        for notice in notices
+    )
+    assert any(
+        notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+        and "regime=not_a_real_regime" in notice.reason
         for notice in notices
     )
     mass_notices = [
@@ -523,3 +564,379 @@ def test_owner_vacuum_and_ambient_numbers_are_the_existing_constants() -> None:
     assert ambient == pytest.approx(101325.0)
     assert "default=101325 Pa" in ambient_flag
     assert "stated_default_total_pressure:" in ambient_flag
+
+
+def test_printed_vacuum_regime_selects_the_vacuum_default() -> None:
+    # Nagahara's method is unknown and its experiment regime is
+    # vacuum_chamber_pyrolysis. That regime is the vacuum default, 0.1 Pa,
+    # on the free-molecular return. It is not the ambient 101325 Pa fill.
+    experiment = _experiment(None)
+    experiment.regime = "vacuum_chamber_pyrolysis"
+
+    decision = _mass_loss_method_for_prediction(experiment)
+
+    assert decision.regime == "free_molecular"
+    assert decision.total_pressure_Pa == pytest.approx(0.1)
+    assert decision.carrier_pressure_Pa == 0.0
+    assert decision.species_backpressure_Pa == 0.0
+    assert decision.buffered_fO2_log is None
+    assert decision.pressure_assumption is not None
+    assert decision.pressure_assumption.startswith("pressure_default_applied:")
+    assert "experiment_regime=vacuum_chamber_pyrolysis" in decision.pressure_assumption
+    assert "1e-6 bar" in decision.pressure_assumption
+
+
+def test_unmapped_regime_is_ambient_and_named() -> None:
+    experiment = _experiment(MethodToken.LANGMUIR_FREE_EVAPORATION)
+    experiment.regime = "not_a_real_regime"
+
+    decision = _mass_loss_method_for_prediction(experiment)
+
+    assert decision.total_pressure_Pa == pytest.approx(101325.0)
+    published = "\n".join(
+        (decision.pressure_assumption or "", *decision.flags)
+    )
+    assert "pressure_regime_unmapped:" in published
+    assert "regime=not_a_real_regime" in published
+    assert "pressure_default_applied:" not in published
+    assert decision.buffered_fO2_log is not None
+
+
+def test_quench_regime_stays_ambient() -> None:
+    experiment = _experiment(MethodToken.QUENCH_EQUILIBRATION)
+    experiment.regime = "quench_equilibration"
+
+    decision = _mass_loss_method_for_prediction(experiment)
+
+    assert decision.total_pressure_Pa == pytest.approx(101325.0)
+    assert decision.regime != "free_molecular"
+    published = "\n".join(
+        (decision.pressure_assumption or "", *decision.flags)
+    )
+    assert "experiment_regime=quench_equilibration" in published
+    assert "default=101325 Pa" in published
+
+
+def test_flowing_gas_regime_is_one_atmosphere_of_that_gas(monkeypatch) -> None:
+    import simulator.battery.residue as residue
+
+    monkeypatch.setitem(
+        residue._EXPERIMENT_REGIME_PRESSURE,
+        "argon_flow_fixture",
+        residue._ExperimentRegimePressure("flowing-gas", "Ar"),
+    )
+    experiment = _experiment(None)
+    experiment.regime = "argon_flow_fixture"
+
+    decision = _mass_loss_method_for_prediction(experiment)
+
+    assert decision.regime == "gas_film"
+    assert decision.total_pressure_Pa == pytest.approx(101325.0)
+    assert decision.carrier_gas == "Ar"
+    assert decision.carrier_pressure_Pa == pytest.approx(101325.0)
+    published = "\n".join(
+        (decision.pressure_assumption or "", decision.assumption or "", *decision.flags)
+    )
+    assert "1 atm of Ar" in published
+    assert "printed_flowing_gas=Ar" in published
+
+
+def test_extract_regimes_are_the_owner_table() -> None:
+    """A new experiment regime fails here until the owner table maps it."""
+
+    import subprocess
+    from pathlib import Path
+
+    import yaml
+
+    from simulator.battery.residue import _EXPERIMENT_REGIME_PRESSURE
+
+    root = Path(__file__).resolve().parents[2]
+    files = subprocess.check_output(
+        ["git", "ls-files", "data/literature/extracts"],
+        cwd=root,
+        text=True,
+    ).splitlines()
+    try:
+        from yaml import CSafeLoader as loader
+    except ImportError:
+        from yaml import SafeLoader as loader
+    found: set[str] = set()
+    for rel in files:
+        if not rel.endswith((".yaml", ".yml")):
+            continue
+        path = root / rel
+        try:
+            document = yaml.load(path.read_text(encoding="utf-8"), Loader=loader)
+        except yaml.YAMLError:
+            if "/audits/" in f"/{rel}":
+                continue
+            raise
+        if not isinstance(document, dict):
+            continue
+        raw = document.get("experiments")
+        items: list[dict] = []
+        if isinstance(raw, dict):
+            for key, value in raw.items():
+                if isinstance(value, dict):
+                    item = dict(value)
+                    item.setdefault("experiment_id", key)
+                    items.append(item)
+        elif isinstance(raw, list):
+            items = [item for item in raw if isinstance(item, dict)]
+        for item in items:
+            regime = item.get("regime")
+            if isinstance(regime, str) and regime.strip():
+                found.add(regime.strip())
+
+    assert found
+    assert found == set(_EXPERIMENT_REGIME_PRESSURE)
+
+
+def test_printed_pressure_range_prices_both_endpoints(monkeypatch) -> None:
+    from dataclasses import replace
+    from pathlib import Path
+
+    import simulator.battery.residue as residue
+    import simulator.battery.score as score
+    from simulator.battery.migrate import Migrator
+    from simulator.battery.score import ScoreContext
+
+    root = Path(__file__).resolve().parents[2]
+    extract = (
+        root
+        / "data/literature/extracts/nagahara-1996-mgo-sio2-isothermal-evaporation.yaml"
+    )
+    migrator = Migrator(root)
+    migrator._migrate_extract(extract)
+    migrator.finalize()
+    result = migrator.result
+    context = ScoreContext(
+        works=result.works,
+        experiments=result.experiments,
+        observations=result.observations,
+        root=root,
+    )
+    row = next(
+        item
+        for item in context.observations.values()
+        if item.identity.quantity.is_value
+        and item.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and item.identity.species is not None
+        and item.identity.subtype is not None
+        and item.identity.subtype.is_value
+        and item.identity.subtype.value == "oxide_wt_percent"
+    )
+    formula = row.identity.species.formula
+    experiment = context.experiments[row.experiment_id]
+    low = Decimal("0.001")
+    high = Decimal("0.01")
+    replaced = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.of(
+                    Value(ValueKind.INTERVAL, interval_low=low, interval_high=high)
+                ),
+                experiment.pressure_environment.total_pressure_Pa.locator,
+            ),
+        ),
+    )
+    context = replace(
+        context,
+        experiments={**context.experiments, replaced.experiment_id: replaced},
+    )
+    seen: list[object] = []
+
+    def predict(_engine, scoring, **_kwargs):
+        value = scoring.pressure_environment.total_pressure_Pa.state.value
+        if value.kind is ValueKind.POINT:
+            seen.append(value.point)
+        else:
+            seen.append((value.interval_low, value.interval_high))
+        wt = {0: 40.0, 1: 30.0, 2: 55.0}[len(seen) - 1]
+        return SimpleNamespace(
+            composition_wt_pct={formula: wt},
+            final_inventory_mol={formula: 1.0},
+            engine_flags=(),
+            engine_metadata=None,
+        )
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict)
+    prediction = score._langmuir_residue_prediction(
+        context, row, Engine.OPENIMCC, {}
+    )
+
+    assert seen[0] == (low, high)
+    assert float(seen[1]) == pytest.approx(float(low))
+    assert float(seen[2]) == pytest.approx(float(high))
+    assert len(seen) == 3
+    band = prediction.refusal_detail["residue_interval"]
+    assert band["comparable"] is True
+    assert band["point"] == 40.0
+    assert band["lower"] == 30.0
+    assert band["upper"] == 55.0
+    assert band["basis"] == "pressure_default_from_printed_range_endpoints"
+    assert any(
+        notice.reason.startswith("pressure_default_from_printed_range:")
+        for notice in prediction.notices
+    )
+
+
+def test_richter_2002_mass_interval_is_the_geometric_mean() -> None:
+    from pathlib import Path
+
+    from simulator.battery.migrate import Migrator
+
+    root = Path(__file__).resolve().parents[2]
+    migrator = Migrator(root)
+    migrator._migrate_extract(root / "data/literature/extracts/kems-037-richter-2002.yaml")
+    migrator.finalize()
+    result = migrator.result
+    low = Decimal("0.000005")
+    high = Decimal("0.000070")
+    residue_rows = [
+        row
+        for row in result.observations.values()
+        if row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    ]
+    assert residue_rows == []
+    seen = 0
+    for local_id in ("b-133-evaporation", "b-113-evaporation", "bcai-evaporation"):
+        suffix = f"::experiment::{local_id}"
+        matches = [
+            experiment
+            for experiment in result.experiments.values()
+            if str(experiment.experiment_id).endswith(suffix)
+        ]
+        assert len(matches) == 1
+        resolved = _resolved_mass_kg(
+            SimpleNamespace(point_conditions={}, identity=None, source_id=""),
+            "row",
+            matches[0],
+        )
+        assert resolved.amount == (low * high).sqrt()
+        assert resolved.endpoint_low_kg == low
+        assert resolved.endpoint_high_kg == high
+        assert resolved.flag is not None
+        assert resolved.flag.startswith("sample_mass_default_from_printed_range:")
+        seen += 1
+    assert seen == 3
+
+
+def test_nagahara_prices_the_vacuum_default() -> None:
+    """Nagahara residue rows. NOT IMAGE-CHECKED.
+
+    The printed regime is vacuum_chamber_pyrolysis and the mass text is
+    ~15 mg. The owner prices 0.1 Pa and that mass. OpenIMCC statuses are
+    warned so the receipt can report match / mismatch / no_band. A vacuum
+    free-molecular trajectory can consume the charge; that refusal is the
+    residual, and it is not an ambient price.
+    """
+
+    import warnings
+    from collections import Counter
+    from pathlib import Path
+
+    from simulator.battery.enums import Rail
+    from simulator.battery.migrate import Migrator
+    from simulator.battery.score import ScoreContext, score_store
+
+    root = Path(__file__).resolve().parents[2]
+    extract = (
+        root
+        / "data/literature/extracts/nagahara-1996-mgo-sio2-isothermal-evaporation.yaml"
+    )
+    local_ids = {
+        "sio2-60-wt-pct-start",
+        "sio2-62-wt-pct-start",
+        "sio2-64-wt-pct-start",
+        "sio2-68-wt-pct-start",
+    }
+    migrator = Migrator(root)
+    migrator._migrate_extract(extract)
+    migrator.finalize()
+    result = migrator.result
+    experiments = []
+    for local_id in local_ids:
+        suffix = f"::experiment::{local_id}"
+        matches = [
+            experiment
+            for experiment in result.experiments.values()
+            if str(experiment.experiment_id).endswith(suffix)
+        ]
+        assert len(matches) == 1
+        experiment = matches[0]
+        assert experiment.regime == "vacuum_chamber_pyrolysis"
+        decision = _mass_loss_method_for_prediction(experiment)
+        assert decision.total_pressure_Pa == pytest.approx(0.1)
+        published = decision.pressure_assumption or ""
+        assert published.startswith("pressure_default_applied:")
+        assert "experiment_regime=vacuum_chamber_pyrolysis" in published
+        assert "1e-6 bar" in published
+        assert "default=101325 Pa" not in published
+        experiments.append(experiment)
+    rows = [
+        row
+        for row in result.observations.values()
+        if any(
+            str(row.experiment_id).endswith(f"::experiment::{local_id}")
+            for local_id in local_ids
+        )
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    ]
+    assert rows
+    for experiment in experiments:
+        sample_rows = [
+            row for row in rows if row.experiment_id == experiment.experiment_id
+        ]
+        assert sample_rows
+        resolved = _resolved_mass_kg(sample_rows[0], "nagahara", experiment)
+        assert resolved.amount == Decimal("15") * Decimal("1e-6")
+        assert resolved.flag is not None
+        assert resolved.flag.startswith("sample_mass_default_from_printed_typical:")
+        assert "~15 mg" in resolved.flag
+    context = ScoreContext(
+        works=result.works,
+        experiments=result.experiments,
+        observations={row.observation_id: row for row in rows},
+        root=root,
+    )
+    residuals, _candidates = score_store(
+        context,
+        engines=(Engine.OPENIMCC,),
+        rail=Rail.RESIDUE_COMPOSITION,
+    )
+    counts: Counter[str] = Counter()
+    produced = 0
+    refused: Counter[str] = Counter()
+    assert residuals
+    for residual in residuals:
+        counts[residual.status.value] += 1
+        if residual.numeric is None:
+            detail = {} if residual.refusal is None else residual.refusal.detail
+            engine_reason = str(detail.get("reason") or "")
+            if not engine_reason and residual.refusal is not None:
+                enum = getattr(residual.refusal.reason, "value", residual.refusal.reason)
+                primary = detail.get("primary_check") or ""
+                engine_reason = f"gate:{enum}:{primary}"
+            refused[engine_reason] += 1
+            continue
+        produced += 1
+        notices = " ".join(notice.reason for notice in residual.notices)
+        assert "sample_mass_default_from_printed_typical:" in notices
+        assert "pressure_default_applied:" in notices
+        assert "experiment_regime=vacuum_chamber_pyrolysis" in notices
+        assert "1e-6 bar" in notices
+        assert "default=101325 Pa" not in notices
+    warnings.warn(
+        "D460-NAGAHARA "
+        f"match={counts['match']} mismatch={counts['mismatch']} "
+        f"no_band={counts['no_band']} numeric={produced} "
+        f"refused={dict(refused)}",
+        stacklevel=1,
+    )
+    assert counts["match"] + counts["mismatch"] + counts["no_band"] == produced

@@ -421,9 +421,9 @@ def test_identity_sample_mass_unblocks_the_residue_mass_gate() -> None:
     observation = _bare_observation(
         sample_mass_kg=State.of(Decimal("0.001")),
     )
-    amount, _locator, field = _resolved_mass_kg(observation, "SC12")
-    assert amount == Decimal("0.001")
-    assert field == "identity.sample_mass_kg"
+    resolved = _resolved_mass_kg(observation, "SC12")
+    assert resolved.amount == Decimal("0.001")
+    assert resolved.field == "identity.sample_mass_kg"
 
 
 def test_without_the_identity_mass_read_the_residue_mass_is_unstated(
@@ -466,9 +466,9 @@ def test_initial_mass_mg_is_indexed_as_kilograms(monkeypatch) -> None:
     assert found is not None
     assert found[0] == Decimal("182.7") * Decimal("1e-6")
     assert found[2] == "initial_mass_mg_as_printed"
-    amount, _locator, field = _resolved_mass_kg(_bare_observation(), "SC12")
-    assert amount == found[0]
-    assert field == "initial_mass_mg_as_printed"
+    resolved = _resolved_mass_kg(_bare_observation(), "SC12")
+    assert resolved.amount == found[0]
+    assert resolved.field == "initial_mass_mg_as_printed"
 
 
 def test_removing_the_milligram_field_refuses_the_mass(monkeypatch) -> None:

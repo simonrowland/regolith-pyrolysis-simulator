@@ -1821,6 +1821,11 @@ class Experiment:
     fe_metal_saturated: Located[bool] | None = None
     method_inherited_from: bool | None = None
     quoted_from: QuotedFrom | None = None
+    # Printed experiment regime (`regime:` beside method on the extract).
+    # Not pressure_environment.regime, which is molecular / transitional /
+    # viscous. Absent when the extract does not declare one. to_plain omits
+    # None, so experiments without the key stay wire-identical.
+    regime: str | None = None
 
     def __post_init__(self) -> None:
         if not self.experiment_id:
