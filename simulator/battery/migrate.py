@@ -15204,7 +15204,7 @@ def _stable_condensed_phase_at_temperature(
     *,
     source_context: Mapping[str, Any] | None,
 ) -> State[Phase]:
-    """Apply d-460 to an unprinted phase using this source's or JANAF's Tm."""
+    """Choose the source-reported phase or the shared stable-phase default."""
 
     melting_points = (source_context or {}).get("melting_points_by_formula", {})
     candidates = melting_points.get(formula, ()) if isinstance(melting_points, Mapping) else ()
@@ -15225,14 +15225,42 @@ def _stable_condensed_phase_at_temperature(
     if len(distinct) == 1:
         melting_point_K, citation = next(iter(distinct.items()))
     elif not distinct:
-        janaf = _janaf_melting_point(formula)
-        if janaf is None:
-            reason = (
-                "d-460 stated default: phase not printed; stable condensed phase "
-                f"at T unresolved because melting_point_K is missing for {formula}"
+        from simulator.reference_data.janaf import (
+            _ACCEPTED_MELTING_K,
+            _FUSION_ENTHALPY_ESTIMATES,
+            janaf_fusion_energy,
+        )
+
+        if formula in _ACCEPTED_MELTING_K:
+            try:
+                fusion = janaf_fusion_energy(
+                    formula, _ACCEPTED_MELTING_K[formula]
+                )
+            except ValueError as exc:
+                reason = (
+                    "d-460 stated default: phase not printed; stable condensed "
+                    f"phase at T unresolved because JANAF Gibbs crossing is "
+                    f"unavailable for {formula}: {exc}"
+                )
+                return State.unknown(reason)
+            melting_point_K = fusion.melting_temperature_K
+            citation = (
+                f"NIST-JANAF Gibbs crossing for {fusion.crystal_table}/"
+                f"{fusion.liquid_table}"
             )
-            return State.unknown(reason)
-        melting_point_K, citation = janaf
+        elif formula in _FUSION_ENTHALPY_ESTIMATES:
+            estimate = _FUSION_ENTHALPY_ESTIMATES[formula]
+            melting_point_K = estimate.melting_K
+            citation = estimate.citation
+        else:
+            janaf = _janaf_melting_point(formula)
+            if janaf is None:
+                reason = (
+                    "d-460 stated default: phase not printed; stable condensed phase "
+                    f"at T unresolved because melting_point_K is missing for {formula}"
+                )
+                return State.unknown(reason)
+            melting_point_K, citation = janaf
     else:
         reason = (
             "d-460 stated default: phase not printed; stable condensed phase "

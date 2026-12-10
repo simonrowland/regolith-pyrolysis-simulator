@@ -17,6 +17,7 @@ import pytest
 
 import simulator.battery.consumer_inputs as consumer_inputs_module
 import simulator.battery.generators.bench as bench_generator
+import simulator.battery.migrate as migrate_module
 from simulator.battery.consumer_inputs import REQUIREMENTS, collect_consumer_inputs
 from simulator.battery.enums import (
     AmountBasis,
@@ -972,6 +973,65 @@ def test_unprinted_kems_oxide_reference_uses_stable_phase_default_and_flag():
     assert prediction.execution.state is ExecutionState.PRODUCED
 
 
+@pytest.mark.parametrize(
+    ("formula", "temperature_K", "expected_phase"),
+    (
+        ("SiO2", "1873.15", Phase.CR),
+        ("SiO2", "2200", Phase.L),
+        ("CaO", "1873.15", Phase.CR),
+        ("MgO", "1873.15", Phase.CR),
+        ("Al2O3", "1873.15", Phase.CR),
+        ("Na2O", "1873.15", Phase.L),
+    ),
+    ids=("silica-solid", "silica-liquid", "cao", "mgo", "alumina", "soda"),
+)
+def test_unprinted_reference_phase_uses_the_shared_stability_decision(
+    formula, temperature_K, expected_phase
+):
+    experiment, bench, observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        known_reference=False,
+        formula=formula,
+        temperature=Value.point_of(Decimal(temperature_K)),
+    )
+
+    resolution = collect_consumer_inputs(
+        experiment, bench, observation
+    ).reference_state
+
+    assert resolution.authority is WaypointAuthority.EXTRAPOLATED
+    assert resolution.state is not None
+    assert resolution.state.endmember.phase.value is expected_phase
+
+
+def test_mutation_probe_janaf_o037_transition_does_not_set_silica_default(
+    monkeypatch,
+):
+    original = migrate_module._janaf_melting_point
+
+    def quartz_table_transition(formula):
+        if formula == "SiO2":
+            return Decimal("1696"), "NIST-JANAF O-037: 1696 II <-> LIQUID"
+        return original(formula)
+
+    monkeypatch.setattr(
+        migrate_module, "_janaf_melting_point", quartz_table_transition
+    )
+    experiment, bench, observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        known_reference=False,
+        formula="SiO2",
+        temperature=Value.point_of(Decimal("1873.15")),
+    )
+
+    resolution = collect_consumer_inputs(
+        experiment, bench, observation
+    ).reference_state
+
+    assert resolution.state is not None
+    assert resolution.state.endmember.phase.value is Phase.CR
+
+
 def test_unprinted_compound_oxide_reference_uses_the_same_janaf_default():
     experiment, bench, observation = _case(
         composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
@@ -1038,6 +1098,8 @@ def test_real_printed_reference_melt_is_not_defaulted_to_a_pure_oxide():
     experiment = migrator.result.experiments[observation.experiment_id]
     bench = _bench_for_migrated_observation(migrator, experiment, observation)
     results = _melt(experiment, bench, observation)
+    assert observation.identity.reference_state.is_unknown
+    assert "reference melt" in observation.identity.reference_state.reason
     assert all(item.payload is None for item in results)
     assert results[0].readiness.gaps[0].reason is GapReason.REFERENCE_STATE_MISMATCH
     assert not _has_reference_state_default(results)

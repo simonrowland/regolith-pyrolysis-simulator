@@ -60,6 +60,22 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         for species in doc["species"].values()
         for row in species.get("observations", [])
     }
+    for observation_id in (
+        "inoue_suito_1982_na2o_activity_haller_1250",
+        "inoue_suito_1982_na2o_activity_haller_1350",
+    ):
+        standard_state = source_rows[observation_id]["standard_state"]
+        locator = standard_state["locator"]
+        assert standard_state["state"]["tag"] == "unknown"
+        assert "Na2O·2SiO2 glass-melt liquid standard state" in standard_state["note"]
+        assert locator["page"] == 2
+        assert locator["published_page"] == 515
+        assert locator["pdf_page_index"] == 1
+        assert locator["section"] == "III. Results and Discussion"
+        assert locator["paragraph"] == (
+            "Activities of Na2O (Sanders and Haller measurement)"
+        )
+        assert "equation" not in locator
     table1_final_rows = {
         sample_id: source_rows[f"inoue_suito_1982_t1_sample_{sample_id}_metal_S_metal_s_wt"]
         for sample_id in table1_final_s
@@ -288,11 +304,15 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         assert row["values"]["temperature_as_printed"] == expected["temperature"]
         assert row["values"]["standard_state_as_printed"] == expected["standard_state"]
         assert row["values"]["reference_list_entry_as_printed"] == expected["citation"]
-        assert row["standard_state"] == (
-            "liquid Na2O"
-            if expected["standard_state"]["state"] == "value"
-            else "not printed"
-        )
+        if expected["composition"] == "Na2O·2SiO2":
+            assert row["standard_state"]["state"]["tag"] == "unknown"
+            assert "reference melt" in row["standard_state"]["state"]["reason"]
+        else:
+            assert row["standard_state"] == (
+                "liquid Na2O"
+                if expected["standard_state"]["state"] == "value"
+                else "not printed"
+            )
         composition = row["point_conditions"]["composition"]
         composition_value = composition["state"]["value"]
         assert composition_value["basis"] == derived_basis
@@ -400,7 +420,10 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
             Decimal(expected["T_C"]) + Decimal("273.15")
         )
         reference_state = plain["identity"]["reference_state"]
-        if expected["standard_state"]["state"] == "value":
+        if expected["composition"] == "Na2O·2SiO2":
+            assert reference_state["tag"] == "unknown"
+            assert "reference melt" in reference_state["reason"]
+        elif expected["standard_state"]["state"] == "value":
             assert reference_state["tag"] == "value"
             assert reference_state["value"]["convention"] == "raoultian_pure_endmember"
             assert reference_state["value"]["endmember"]["formula"] == "Na2O"
@@ -435,20 +458,40 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
         )
         readiness = to_plain(request.readiness)
         assert not any(gap["waypoint"] == "normalized_composition" for gap in readiness["gaps"])
-        if expected["standard_state"]["state"] == "value":
+        if expected["composition"] == "Na2O·2SiO2":
+            assert readiness["status"] == "not_applicable"
+            assert readiness["gaps"] == [
+                {
+                    "waypoint": "reference_state",
+                    "reason": "reference_state_mismatch",
+                    "missing": ["identity.reference_state"],
+                }
+            ]
+        elif expected["species"] == "SiO2" and expected["standard_state"]["state"] == "unknown":
+            assert readiness["status"] == "not_applicable"
+            assert readiness["gaps"] == [
+                {
+                    "waypoint": "reference_state",
+                    "reason": "reference_state_mismatch",
+                    "missing": [
+                        "raoultian_pure_endmember:cr:SiO2:SiO2; fusion bridge requires a printed standard-state reference",
+                        "raoultian_pure_liquid_oxide_parent",
+                    ],
+                }
+            ]
+        elif expected["standard_state"]["state"] == "value":
             assert readiness["status"] == "ready"
             assert request.payload["composition_mol"] == {
                 name: float(value) for name, value in composition_map["components"].items()
             }
         else:
-            assert readiness["status"] == "not_applicable"
-            assert readiness["gaps"] == [
-                {
-                    "waypoint": "reference_state",
-                    "reason": "missing_evidence",
-                    "missing": ["identity.reference_state"],
-                }
-            ]
+            assert readiness["status"] == "ready", (
+                f"{observation_id}: {readiness}"
+            )
+            assert any(
+                flag.get("flag_id") == "reference_state_default"
+                for flag in request.readiness.flags
+            )
     table1 = by_id["inoue_suito_1982_t1_sample_15_metal_S_metal_s_wt"]
     table2 = next(row for key, row in by_id.items() if key.startswith("inoue_suito_1982_t2_sample_98_metal_Si_observed"))
     table3 = next(row for key, row in by_id.items() if key.startswith("inoue_suito_1982_t3_sample_102_metal_S_metal_s_wt"))
