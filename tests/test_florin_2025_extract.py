@@ -45,7 +45,14 @@ def test_florin_2025_isotope_series_and_isolated_migration() -> None:
         row
         for row in payload["species"]["Cu"]["context"]
         if row["observation_id"] == "florin_2025_table_1_starting_glass_composition"
-    )["values"]["rows"]
+    )
+    table1_locator = table1["locator"]
+    table1 = table1["values"]["rows"]
+    assert table1_locator["source_sha256"] == (
+        "c994322a991551d8b3f7c452dcee592d89232f05fc034b55afdedf5116627a4e"
+    )
+    assert table1_locator["page"] == 3
+    assert table1_locator["table"] == "1"
     cu_start = {
         "SiO2": "43.8",
         "Al2O3": "13.51",

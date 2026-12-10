@@ -13,15 +13,6 @@ fidelity_samples:
 - path: species.Cu.observations[florin_2025_table_3_cu_isotope_delta_erm633].values.points[0].isotope_delta_delta65CuERM633_permil
   value: 0.39
   locator: {page: 6, pdf_page_index: 5, published_page: 136, table: '3', note: 'Cu12.1 δ65Cu value manually checked against 600 dpi table render'}
-- path: species.Cu.context[florin_2025_table_1_starting_glass_composition].values.rows[5].Cu_series_mean
-  value: 21740
-  locator: {source_sha256: c994322a991551d8b3f7c452dcee592d89232f05fc034b55afdedf5116627a4e, page: 3, pdf_page_index: 2, published_page: 133, table: '1', row: 'CuO', column: 'Cu series mean'}
-- path: species.Cu.context[florin_2025_table_1_starting_glass_composition].values.rows[5].CuS_series_mean
-  value: 9221
-  locator: {source_sha256: c994322a991551d8b3f7c452dcee592d89232f05fc034b55afdedf5116627a4e, page: 3, pdf_page_index: 2, published_page: 133, table: '1', row: 'CuO', column: 'CuS series mean'}
-- path: species.Cu.context[florin_2025_table_1_starting_glass_composition].values.rows[6].CuS_series_mean
-  value: 4890
-  locator: {source_sha256: c994322a991551d8b3f7c452dcee592d89232f05fc034b55afdedf5116627a4e, page: 3, pdf_page_index: 2, published_page: 133, table: '1', row: 'S', column: 'CuS series mean'}
 species:
   Cu:
     observations:
