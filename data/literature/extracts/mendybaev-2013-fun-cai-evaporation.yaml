@@ -16,11 +16,15 @@ fidelity_samples:
 - path: species.SiO2.observations[mendybaev_2013_table1_fun1_residue_composition_series].values.series[0].MgO_wt_pct
   value: '50.01'
   locator:
+    source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+    source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
     page: 5
     published_page: 372
     pdf_page_index: 4
     table: '1'
     row: FUN1-3
+    column: MgO, wt%
+    note: Table 1 row FUN1-3 MgO; checked against the 300 dpi page render.
 experiments:
 - experiment_id: mendybaev-fun1-vacuum-evaporation
   method: vacuum_evaporation
@@ -157,6 +161,20 @@ species:
             table: '1'
             row: FUN1-3
           point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_3
+              state:
+                tag: value
+                value: "0.0000161"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-3
+                column: Initial weight, g
+                note: Printed initial weight 0.0161 g in Table 1; converted to 0.0000161 kg.
             total_pressure_Pa: *id001
           MgO_wt_pct: '50.01'
           sigma: '0.31'
@@ -171,6 +189,7 @@ species:
             table: '1'
             row: FUN1-3
           point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_3
             total_pressure_Pa: *id001
           Al2O3_wt_pct: '4.04'
           sigma: '0.21'
@@ -185,6 +204,7 @@ species:
             table: '1'
             row: FUN1-3
           point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_3
             total_pressure_Pa: *id001
           SiO2_wt_pct: '42.99'
           sigma: '0.11'
@@ -199,6 +219,7 @@ species:
             table: '1'
             row: FUN1-3
           point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_3
             total_pressure_Pa: *id001
           CaO_wt_pct: '2.96'
           sigma: '0.15'
@@ -213,6 +234,20 @@ species:
             table: '1'
             row: FUN1-12
           point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_12
+              state:
+                tag: value
+                value: "0.0000214"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-12
+                column: Initial weight, g
+                note: Printed initial weight 0.0214 g in Table 1; converted to 0.0000214 kg.
             total_pressure_Pa: *id001
           MgO_wt_pct: '50.73'
           sigma: '0.45'
@@ -227,6 +262,7 @@ species:
             table: '1'
             row: FUN1-12
           point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_12
             total_pressure_Pa: *id001
           Al2O3_wt_pct: '4.19'
           sigma: '0.27'
@@ -241,6 +277,7 @@ species:
             table: '1'
             row: FUN1-12
           point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_12
             total_pressure_Pa: *id001
           SiO2_wt_pct: '42.05'
           sigma: '0.09'
@@ -255,11 +292,27 @@ species:
             table: '1'
             row: FUN1-12
           point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_12
             total_pressure_Pa: *id001
           CaO_wt_pct: '3.03'
           sigma: '0.22'
         - run_id: FUN1-15
           sample: FUN1-15
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_15
+              state:
+                tag: value
+                value: "0.0000258"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-15
+                column: Initial weight, g
+                note: Printed initial weight 0.0258 g in Table 1; converted to 0.0000258 kg.
           T_C: '1900'
           t_min: '5'
           locator:
@@ -272,6 +325,8 @@ species:
           sigma: '0.15'
         - run_id: FUN1-15
           sample: FUN1-15
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_15
           T_C: '1900'
           t_min: '5'
           locator:
@@ -284,6 +339,8 @@ species:
           sigma: '0.08'
         - run_id: FUN1-15
           sample: FUN1-15
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_15
           T_C: '1900'
           t_min: '5'
           locator:
@@ -296,6 +353,8 @@ species:
           sigma: '0.06'
         - run_id: FUN1-15
           sample: FUN1-15
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_15
           T_C: '1900'
           t_min: '5'
           locator:
@@ -308,6 +367,21 @@ species:
           sigma: '0.06'
         - run_id: FUN1-13
           sample: FUN1-13
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_13
+              state:
+                tag: value
+                value: "0.0000286"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-13
+                column: Initial weight, g
+                note: Printed initial weight 0.0286 g in Table 1; converted to 0.0000286 kg.
           T_C: '1900'
           t_min: '10'
           locator:
@@ -320,6 +394,8 @@ species:
           sigma: '0.32'
         - run_id: FUN1-13
           sample: FUN1-13
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_13
           T_C: '1900'
           t_min: '10'
           locator:
@@ -332,6 +408,8 @@ species:
           sigma: '0.15'
         - run_id: FUN1-13
           sample: FUN1-13
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_13
           T_C: '1900'
           t_min: '10'
           locator:
@@ -344,6 +422,8 @@ species:
           sigma: '0.08'
         - run_id: FUN1-13
           sample: FUN1-13
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_13
           T_C: '1900'
           t_min: '10'
           locator:
@@ -356,6 +436,21 @@ species:
           sigma: '0.14'
         - run_id: FUN1-1
           sample: FUN1-1
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_1
+              state:
+                tag: value
+                value: "0.0000103"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-1
+                column: Initial weight, g
+                note: Printed initial weight 0.0103 g in Table 1; converted to 0.0000103 kg.
           T_C: '1900'
           t_min: '15'
           locator:
@@ -368,6 +463,8 @@ species:
           sigma: '0.22'
         - run_id: FUN1-1
           sample: FUN1-1
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_1
           T_C: '1900'
           t_min: '15'
           locator:
@@ -380,6 +477,8 @@ species:
           sigma: '0.18'
         - run_id: FUN1-1
           sample: FUN1-1
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_1
           T_C: '1900'
           t_min: '15'
           locator:
@@ -392,6 +491,8 @@ species:
           sigma: '0.17'
         - run_id: FUN1-1
           sample: FUN1-1
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_1
           T_C: '1900'
           t_min: '15'
           locator:
@@ -404,6 +505,21 @@ species:
           sigma: '0.11'
         - run_id: FUN1-10
           sample: FUN1-10
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_10
+              state:
+                tag: value
+                value: "0.0000214"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-10
+                column: Initial weight, g
+                note: Printed initial weight 0.0214 g in Table 1; converted to 0.0000214 kg.
           T_C: '1900'
           t_min: '15'
           locator:
@@ -416,6 +532,8 @@ species:
           sigma: '0.32'
         - run_id: FUN1-10
           sample: FUN1-10
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_10
           T_C: '1900'
           t_min: '15'
           locator:
@@ -428,6 +546,8 @@ species:
           sigma: '0.17'
         - run_id: FUN1-10
           sample: FUN1-10
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_10
           T_C: '1900'
           t_min: '15'
           locator:
@@ -440,6 +560,8 @@ species:
           sigma: '0.11'
         - run_id: FUN1-10
           sample: FUN1-10
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_10
           T_C: '1900'
           t_min: '15'
           locator:
@@ -452,6 +574,21 @@ species:
           sigma: '0.16'
         - run_id: FUN1-5
           sample: FUN1-5
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_5
+              state:
+                tag: value
+                value: "0.0000180"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-5
+                column: Initial weight, g
+                note: Printed initial weight 0.0180 g in Table 1; converted to 0.0000180 kg.
           T_C: '1900'
           t_min: '20'
           locator:
@@ -464,6 +601,8 @@ species:
           sigma: '0.19'
         - run_id: FUN1-5
           sample: FUN1-5
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_5
           T_C: '1900'
           t_min: '20'
           locator:
@@ -476,6 +615,8 @@ species:
           sigma: '0.09'
         - run_id: FUN1-5
           sample: FUN1-5
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_5
           T_C: '1900'
           t_min: '20'
           locator:
@@ -488,6 +629,8 @@ species:
           sigma: '0.09'
         - run_id: FUN1-5
           sample: FUN1-5
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_5
           T_C: '1900'
           t_min: '20'
           locator:
@@ -500,6 +643,21 @@ species:
           sigma: '0.13'
         - run_id: FUN1-11
           sample: FUN1-11
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_11
+              state:
+                tag: value
+                value: "0.0000300"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-11
+                column: Initial weight, g
+                note: Printed initial weight 0.0300 g in Table 1; converted to 0.0000300 kg.
           T_C: '1900'
           t_min: '25'
           locator:
@@ -512,6 +670,8 @@ species:
           sigma: '0.26'
         - run_id: FUN1-11
           sample: FUN1-11
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_11
           T_C: '1900'
           t_min: '25'
           locator:
@@ -524,6 +684,8 @@ species:
           sigma: '0.19'
         - run_id: FUN1-11
           sample: FUN1-11
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_11
           T_C: '1900'
           t_min: '25'
           locator:
@@ -536,6 +698,8 @@ species:
           sigma: '0.08'
         - run_id: FUN1-11
           sample: FUN1-11
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_11
           T_C: '1900'
           t_min: '25'
           locator:
@@ -548,6 +712,21 @@ species:
           sigma: '0.12'
         - run_id: FUN1-16
           sample: FUN1-16
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_16
+              state:
+                tag: value
+                value: "0.0000238"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-16
+                column: Initial weight, g
+                note: Printed initial weight 0.0238 g in Table 1; converted to 0.0000238 kg.
           T_C: '1900'
           t_min: '25'
           locator:
@@ -560,6 +739,8 @@ species:
           sigma: '0.65'
         - run_id: FUN1-16
           sample: FUN1-16
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_16
           T_C: '1900'
           t_min: '25'
           locator:
@@ -572,6 +753,8 @@ species:
           sigma: '0.39'
         - run_id: FUN1-16
           sample: FUN1-16
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_16
           T_C: '1900'
           t_min: '25'
           locator:
@@ -584,6 +767,8 @@ species:
           sigma: '0.07'
         - run_id: FUN1-16
           sample: FUN1-16
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_16
           T_C: '1900'
           t_min: '25'
           locator:
@@ -596,6 +781,21 @@ species:
           sigma: '0.31'
         - run_id: FUN1-4
           sample: FUN1-4
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_4
+              state:
+                tag: value
+                value: "0.0000278"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-4
+                column: Initial weight, g
+                note: Printed initial weight 0.0278 g in Table 1; converted to 0.0000278 kg.
           T_C: '1900'
           t_min: '30'
           locator:
@@ -608,6 +808,8 @@ species:
           sigma: '0.37'
         - run_id: FUN1-4
           sample: FUN1-4
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_4
           T_C: '1900'
           t_min: '30'
           locator:
@@ -620,6 +822,8 @@ species:
           sigma: '0.20'
         - run_id: FUN1-4
           sample: FUN1-4
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_4
           T_C: '1900'
           t_min: '30'
           locator:
@@ -632,6 +836,8 @@ species:
           sigma: '0.15'
         - run_id: FUN1-4
           sample: FUN1-4
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_4
           T_C: '1900'
           t_min: '30'
           locator:
@@ -644,6 +850,21 @@ species:
           sigma: '0.30'
         - run_id: FUN1-14
           sample: FUN1-14
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_14
+              state:
+                tag: value
+                value: "0.0000290"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-14
+                column: Initial weight, g
+                note: Printed initial weight 0.0290 g in Table 1; converted to 0.0000290 kg.
           T_C: '1900'
           t_min: '30'
           locator:
@@ -656,6 +877,8 @@ species:
           sigma: '0.19'
         - run_id: FUN1-14
           sample: FUN1-14
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_14
           T_C: '1900'
           t_min: '30'
           locator:
@@ -668,6 +891,8 @@ species:
           sigma: '0.12'
         - run_id: FUN1-14
           sample: FUN1-14
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_14
           T_C: '1900'
           t_min: '30'
           locator:
@@ -680,6 +905,8 @@ species:
           sigma: '0.07'
         - run_id: FUN1-14
           sample: FUN1-14
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_14
           T_C: '1900'
           t_min: '30'
           locator:
@@ -692,6 +919,21 @@ species:
           sigma: '0.11'
         - run_id: FUN1-9
           sample: FUN1-9
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_9
+              state:
+                tag: value
+                value: "0.0000377"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-9
+                column: Initial weight, g
+                note: Printed initial weight 0.0377 g in Table 1; converted to 0.0000377 kg.
           T_C: '1900'
           t_min: '35'
           locator:
@@ -704,6 +946,8 @@ species:
           sigma: '1.00'
         - run_id: FUN1-9
           sample: FUN1-9
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_9
           T_C: '1900'
           t_min: '35'
           locator:
@@ -716,6 +960,8 @@ species:
           sigma: '0.68'
         - run_id: FUN1-9
           sample: FUN1-9
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_9
           T_C: '1900'
           t_min: '35'
           locator:
@@ -728,6 +974,8 @@ species:
           sigma: '0.19'
         - run_id: FUN1-9
           sample: FUN1-9
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_9
           T_C: '1900'
           t_min: '35'
           locator:
@@ -740,6 +988,21 @@ species:
           sigma: '0.50'
         - run_id: FUN1-17
           sample: FUN1-17
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_17
+              state:
+                tag: value
+                value: "0.0000278"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-17
+                column: Initial weight, g
+                note: Printed initial weight 0.0278 g in Table 1; converted to 0.0000278 kg.
           T_C: '1900'
           t_min: '35'
           locator:
@@ -752,6 +1015,8 @@ species:
           sigma: '0.16'
         - run_id: FUN1-17
           sample: FUN1-17
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_17
           T_C: '1900'
           t_min: '35'
           locator:
@@ -764,6 +1029,8 @@ species:
           sigma: '0.11'
         - run_id: FUN1-17
           sample: FUN1-17
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_17
           T_C: '1900'
           t_min: '35'
           locator:
@@ -776,6 +1043,8 @@ species:
           sigma: '0.11'
         - run_id: FUN1-17
           sample: FUN1-17
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_17
           T_C: '1900'
           t_min: '35'
           locator:
@@ -788,6 +1057,21 @@ species:
           sigma: '0.12'
         - run_id: FUN1-18
           sample: FUN1-18
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun1_18
+              state:
+                tag: value
+                value: "0.0000312"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN1-18
+                column: Initial weight, g
+                note: Printed initial weight 0.0312 g in Table 1; converted to 0.0000312 kg.
           T_C: '1900'
           t_min: '40'
           locator:
@@ -800,6 +1084,8 @@ species:
           sigma: '0.23'
         - run_id: FUN1-18
           sample: FUN1-18
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_18
           T_C: '1900'
           t_min: '40'
           locator:
@@ -812,6 +1098,8 @@ species:
           sigma: '0.17'
         - run_id: FUN1-18
           sample: FUN1-18
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_18
           T_C: '1900'
           t_min: '40'
           locator:
@@ -824,6 +1112,8 @@ species:
           sigma: '0.11'
         - run_id: FUN1-18
           sample: FUN1-18
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun1_18
           T_C: '1900'
           t_min: '40'
           locator:
@@ -866,6 +1156,21 @@ species:
         series:
         - run_id: FUN2-4
           sample: FUN2-4
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun2_4
+              state:
+                tag: value
+                value: "0.0000334"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN2-4
+                column: Initial weight, g
+                note: Printed initial weight 0.0334 g in Table 1; converted to 0.0000334 kg.
           T_C: '1900'
           t_min: '0'
           locator:
@@ -878,6 +1183,8 @@ species:
           sigma: '0.24'
         - run_id: FUN2-4
           sample: FUN2-4
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_4
           T_C: '1900'
           t_min: '0'
           locator:
@@ -890,6 +1197,8 @@ species:
           sigma: '0.15'
         - run_id: FUN2-4
           sample: FUN2-4
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_4
           T_C: '1900'
           t_min: '0'
           locator:
@@ -902,6 +1211,8 @@ species:
           sigma: '0.08'
         - run_id: FUN2-4
           sample: FUN2-4
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_4
           T_C: '1900'
           t_min: '0'
           locator:
@@ -914,6 +1225,21 @@ species:
           sigma: '0.15'
         - run_id: FUN2-5
           sample: FUN2-5
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun2_5
+              state:
+                tag: value
+                value: "0.0000315"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN2-5
+                column: Initial weight, g
+                note: Printed initial weight 0.0315 g in Table 1; converted to 0.0000315 kg.
           T_C: '1900'
           t_min: '10'
           locator:
@@ -926,6 +1252,8 @@ species:
           sigma: '0.29'
         - run_id: FUN2-5
           sample: FUN2-5
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_5
           T_C: '1900'
           t_min: '10'
           locator:
@@ -938,6 +1266,8 @@ species:
           sigma: '0.25'
         - run_id: FUN2-5
           sample: FUN2-5
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_5
           T_C: '1900'
           t_min: '10'
           locator:
@@ -950,6 +1280,8 @@ species:
           sigma: '0.19'
         - run_id: FUN2-5
           sample: FUN2-5
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_5
           T_C: '1900'
           t_min: '10'
           locator:
@@ -962,6 +1294,21 @@ species:
           sigma: '0.22'
         - run_id: FUN2-1
           sample: FUN2-1
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun2_1
+              state:
+                tag: value
+                value: "0.0000619"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN2-1
+                column: Initial weight, g
+                note: Printed initial weight 0.0619 g in Table 1; converted to 0.0000619 kg.
           T_C: '1900'
           t_min: '20'
           locator:
@@ -974,6 +1321,8 @@ species:
           sigma: '0.14'
         - run_id: FUN2-1
           sample: FUN2-1
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_1
           T_C: '1900'
           t_min: '20'
           locator:
@@ -986,6 +1335,8 @@ species:
           sigma: '0.11'
         - run_id: FUN2-1
           sample: FUN2-1
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_1
           T_C: '1900'
           t_min: '20'
           locator:
@@ -998,6 +1349,8 @@ species:
           sigma: '0.10'
         - run_id: FUN2-1
           sample: FUN2-1
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_1
           T_C: '1900'
           t_min: '20'
           locator:
@@ -1010,6 +1363,21 @@ species:
           sigma: '0.08'
         - run_id: FUN2-2
           sample: FUN2-2
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun2_2
+              state:
+                tag: value
+                value: "0.0000455"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN2-2
+                column: Initial weight, g
+                note: Printed initial weight 0.0455 g in Table 1; converted to 0.0000455 kg.
           T_C: '1900'
           t_min: '20'
           locator:
@@ -1022,6 +1390,8 @@ species:
           sigma: '0.10'
         - run_id: FUN2-2
           sample: FUN2-2
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_2
           T_C: '1900'
           t_min: '20'
           locator:
@@ -1034,6 +1404,8 @@ species:
           sigma: '0.11'
         - run_id: FUN2-2
           sample: FUN2-2
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_2
           T_C: '1900'
           t_min: '20'
           locator:
@@ -1046,6 +1418,8 @@ species:
           sigma: '0.11'
         - run_id: FUN2-2
           sample: FUN2-2
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_2
           T_C: '1900'
           t_min: '20'
           locator:
@@ -1058,6 +1432,21 @@ species:
           sigma: '0.09'
         - run_id: FUN2-3
           sample: FUN2-3
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun2_3
+              state:
+                tag: value
+                value: "0.0000372"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN2-3
+                column: Initial weight, g
+                note: Printed initial weight 0.0372 g in Table 1; converted to 0.0000372 kg.
           T_C: '1900'
           t_min: '25'
           locator:
@@ -1070,6 +1459,8 @@ species:
           sigma: '0.14'
         - run_id: FUN2-3
           sample: FUN2-3
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_3
           T_C: '1900'
           t_min: '25'
           locator:
@@ -1082,6 +1473,8 @@ species:
           sigma: '0.17'
         - run_id: FUN2-3
           sample: FUN2-3
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_3
           T_C: '1900'
           t_min: '25'
           locator:
@@ -1094,6 +1487,8 @@ species:
           sigma: '0.13'
         - run_id: FUN2-3
           sample: FUN2-3
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_3
           T_C: '1900'
           t_min: '25'
           locator:
@@ -1106,6 +1501,21 @@ species:
           sigma: '0.22'
         - run_id: FUN2-8
           sample: FUN2-8
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun2_8
+              state:
+                tag: value
+                value: "0.0000309"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN2-8
+                column: Initial weight, g
+                note: Printed initial weight 0.0309 g in Table 1; converted to 0.0000309 kg.
           T_C: '1900'
           t_min: '30'
           locator:
@@ -1118,6 +1528,8 @@ species:
           sigma: '0.03'
         - run_id: FUN2-8
           sample: FUN2-8
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_8
           T_C: '1900'
           t_min: '30'
           locator:
@@ -1130,6 +1542,8 @@ species:
           sigma: '0.04'
         - run_id: FUN2-8
           sample: FUN2-8
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_8
           T_C: '1900'
           t_min: '30'
           locator:
@@ -1142,6 +1556,8 @@ species:
           sigma: '0.04'
         - run_id: FUN2-8
           sample: FUN2-8
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_8
           T_C: '1900'
           t_min: '30'
           locator:
@@ -1154,6 +1570,21 @@ species:
           sigma: '0.06'
         - run_id: FUN2-7
           sample: FUN2-7
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun2_7
+              state:
+                tag: value
+                value: "0.0000418"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN2-7
+                column: Initial weight, g
+                note: Printed initial weight 0.0418 g in Table 1; converted to 0.0000418 kg.
           T_C: '1900'
           t_min: '35'
           locator:
@@ -1166,6 +1597,8 @@ species:
           sigma: '0.06'
         - run_id: FUN2-7
           sample: FUN2-7
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_7
           T_C: '1900'
           t_min: '35'
           locator:
@@ -1178,6 +1611,8 @@ species:
           sigma: '0.06'
         - run_id: FUN2-7
           sample: FUN2-7
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_7
           T_C: '1900'
           t_min: '35'
           locator:
@@ -1190,6 +1625,8 @@ species:
           sigma: '0.05'
         - run_id: FUN2-7
           sample: FUN2-7
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_7
           T_C: '1900'
           t_min: '35'
           locator:
@@ -1202,6 +1639,21 @@ species:
           sigma: '0.08'
         - run_id: FUN2-6
           sample: FUN2-6
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun2_6
+              state:
+                tag: value
+                value: "0.0000419"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN2-6
+                column: Initial weight, g
+                note: Printed initial weight 0.0419 g in Table 1; converted to 0.0000419 kg.
           T_C: '1900'
           t_min: '40'
           locator:
@@ -1214,6 +1666,8 @@ species:
           sigma: '0.12'
         - run_id: FUN2-6
           sample: FUN2-6
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_6
           T_C: '1900'
           t_min: '40'
           locator:
@@ -1226,6 +1680,8 @@ species:
           sigma: '0.20'
         - run_id: FUN2-6
           sample: FUN2-6
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_6
           T_C: '1900'
           t_min: '40'
           locator:
@@ -1238,6 +1694,8 @@ species:
           sigma: '0.19'
         - run_id: FUN2-6
           sample: FUN2-6
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_6
           T_C: '1900'
           t_min: '40'
           locator:
@@ -1250,6 +1708,21 @@ species:
           sigma: '0.16'
         - run_id: FUN2-9
           sample: FUN2-9
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun2_9
+              state:
+                tag: value
+                value: "0.0000559"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN2-9
+                column: Initial weight, g
+                note: Printed initial weight 0.0559 g in Table 1; converted to 0.0000559 kg.
           T_C: '1900'
           t_min: '50'
           locator:
@@ -1262,6 +1735,8 @@ species:
           sigma: '0.02'
         - run_id: FUN2-9
           sample: FUN2-9
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_9
           T_C: '1900'
           t_min: '50'
           locator:
@@ -1274,6 +1749,8 @@ species:
           sigma: '0.05'
         - run_id: FUN2-9
           sample: FUN2-9
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_9
           T_C: '1900'
           t_min: '50'
           locator:
@@ -1286,6 +1763,8 @@ species:
           sigma: '0.05'
         - run_id: FUN2-9
           sample: FUN2-9
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_9
           T_C: '1900'
           t_min: '50'
           locator:
@@ -1298,6 +1777,21 @@ species:
           sigma: '0.07'
         - run_id: FUN2-10
           sample: FUN2-10
+          point_conditions:
+            sample_mass_kg: &mendy_mass_fun2_10
+              state:
+                tag: value
+                value: "0.0000514"
+              locator:
+                source_path: corpus/raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
+                source_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
+                page: 5
+                pdf_page_index: 4
+                published_page: 372
+                table: '1'
+                row: FUN2-10
+                column: Initial weight, g
+                note: Printed initial weight 0.0514 g in Table 1; converted to 0.0000514 kg.
           T_C: '1900'
           t_min: '55'
           locator:
@@ -1311,6 +1805,8 @@ species:
 
         - run_id: FUN2-10
           sample: FUN2-10
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_10
           T_C: '1900'
           t_min: '55'
           locator:
@@ -1324,6 +1820,8 @@ species:
 
         - run_id: FUN2-10
           sample: FUN2-10
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_10
           T_C: '1900'
           t_min: '55'
           locator:
@@ -1337,6 +1835,8 @@ species:
 
         - run_id: FUN2-10
           sample: FUN2-10
+          point_conditions:
+            sample_mass_kg: *mendy_mass_fun2_10
           T_C: '1900'
           t_min: '55'
           locator:

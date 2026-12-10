@@ -11,6 +11,33 @@ from simulator.battery.migrate import Migrator
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = ROOT / "data/literature/extracts/mendybaev-2013-fun-cai-evaporation.yaml"
+SOURCE_SHA256 = "10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46"
+TABLE1_INITIAL_MASS_KG = {
+    "FUN1-3": Decimal("0.0000161"),
+    "FUN1-12": Decimal("0.0000214"),
+    "FUN1-15": Decimal("0.0000258"),
+    "FUN1-13": Decimal("0.0000286"),
+    "FUN1-1": Decimal("0.0000103"),
+    "FUN1-10": Decimal("0.0000214"),
+    "FUN1-5": Decimal("0.0000180"),
+    "FUN1-11": Decimal("0.0000300"),
+    "FUN1-16": Decimal("0.0000238"),
+    "FUN1-4": Decimal("0.0000278"),
+    "FUN1-14": Decimal("0.0000290"),
+    "FUN1-9": Decimal("0.0000377"),
+    "FUN1-17": Decimal("0.0000278"),
+    "FUN1-18": Decimal("0.0000312"),
+    "FUN2-4": Decimal("0.0000334"),
+    "FUN2-5": Decimal("0.0000315"),
+    "FUN2-1": Decimal("0.0000619"),
+    "FUN2-2": Decimal("0.0000455"),
+    "FUN2-3": Decimal("0.0000372"),
+    "FUN2-8": Decimal("0.0000309"),
+    "FUN2-7": Decimal("0.0000418"),
+    "FUN2-6": Decimal("0.0000419"),
+    "FUN2-9": Decimal("0.0000559"),
+    "FUN2-10": Decimal("0.0000514"),
+}
 
 
 def test_table_1_fun1_3_residue_composition_and_conditions_migrate() -> None:
@@ -41,15 +68,51 @@ def test_table_1_fun1_3_residue_composition_and_conditions_migrate() -> None:
     assert not migrator.result.validation.hard_issues
 
 
+def test_table_1_initial_weights_migrate_to_each_residue_row() -> None:
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    pin = document["fidelity_samples"][0]
+    assert pin["value"] == "50.01"
+    assert pin["locator"]["source_sha256"] == SOURCE_SHA256
+    assert pin["locator"]["row"] == "FUN1-3"
+    assert pin["locator"]["column"] == "MgO, wt%"
+
+    source_masses = []
+    for container in document["species"].values():
+        for raw in container.get("observations") or ():
+            for point in raw["values"].get("series") or ():
+                sample = point["sample"]
+                mass = point["point_conditions"]["sample_mass_kg"]
+                assert sample in TABLE1_INITIAL_MASS_KG
+                assert Decimal(mass["state"]["value"]) == TABLE1_INITIAL_MASS_KG[sample]
+                locator = mass["locator"]
+                assert locator["source_sha256"] == SOURCE_SHA256
+                assert locator["page"] == 5
+                assert locator["pdf_page_index"] == 4
+                assert locator["published_page"] == 372
+                assert locator["table"] == "1"
+                assert locator["row"] == sample
+                assert locator["column"] == "Initial weight, g"
+                source_masses.append(sample)
+    assert len(source_masses) == 96
+    assert set(source_masses) == set(TABLE1_INITIAL_MASS_KG)
+    assert all(source_masses.count(sample) == 4 for sample in TABLE1_INITIAL_MASS_KG)
+
+    migrator = Migrator(root=ROOT, index={}, aliases={})
+    migrator._migrate_extract(EXTRACT)
+    migrator.finalize()
+    observations = tuple(migrator.result.observations.values())
+    assert len(observations) == 96
+    for observation in observations:
+        sample = observation.locator.note.removeprefix("row=")
+        mass = observation.point_conditions["sample_mass_kg"]
+        assert mass.state.is_value
+        assert mass.state.value == TABLE1_INITIAL_MASS_KG[sample]
+        assert mass.locator is not None
+
+
 def test_bounded_identity_conditions_stay_on_mendybaev_points(tmp_path: Path) -> None:
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
-    row = next(
-        observation
-        for observation in document["species"]["SiO2"]["observations"]
-        if observation["observation_id"]
-        == "mendybaev_2013_table1_fun1_residue_composition_series"
-    )
-    row["point_conditions"]["sample_mass_kg"] = {
+    mass_override = {
         "state": {
             "tag": "value",
             "value": {
@@ -60,6 +123,14 @@ def test_bounded_identity_conditions_stay_on_mendybaev_points(tmp_path: Path) ->
         },
         "locator": {"table": "1", "row": "FUN1-3"},
     }
+    overridden = 0
+    for container in document["species"].values():
+        for observation in container.get("observations") or ():
+            for point in observation["values"].get("series") or ():
+                if point.get("sample") == "FUN1-3":
+                    point["point_conditions"]["sample_mass_kg"] = mass_override
+                    overridden += 1
+    assert overridden == 4
     extract = tmp_path / EXTRACT.name
     extract.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
 
