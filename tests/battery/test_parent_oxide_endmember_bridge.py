@@ -24,6 +24,8 @@ from engines.alphamelts.domain import (
     MELTS_PARENT_OXIDE_NOT_ENDMEMBER,
     PARENT_OXIDE_ENDMEMBER_BRIDGE,
     PARENT_OXIDE_JANAF_BRIDGES,
+    _bridge_parent_apparent_kJ,
+    _k2o_liquid_nasa_segment,
     melts_endmember_to_parent_oxide_activity,
     parent_oxide_janaf_endmember_bridge,
 )
@@ -37,6 +39,7 @@ from simulator.battery.score import (
 )
 from simulator.melt_backend.pure_phase_janaf_score import (
     ELEMENT_REFERENCE_TABLES,
+    apparent_gibbs_from_janaf_formation_kJ_mol,
     element_reference_g_kJ_mol,
 )
 from simulator.physical_constants import GAS_CONSTANT_DECIMAL
@@ -93,19 +96,13 @@ def _parent_apparent_J(route, temperature: Decimal) -> Decimal:
     JANAF liquids are independent of
     ``apparent_gibbs_from_janaf_formation_kJ_mol``: the element counts
     above are written out, and g_ref is the production enthalpy/entropy
-    chord. K2O calls the NASA K2O(L) owner rather than copying the
-    polynomial.
+    chord. K2O calls ``_bridge_parent_apparent_kJ``, which calls
+    ``Nasa9Segment.evaluate_ratios`` on NG-1599.
     """
 
     if route.parent_standard == "nasa_glenn_k2o_liquid":
-        from simulator.reference_data.janaf import (
-            _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol,
-        )
-
-        return (
-            _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(temperature)
-            * Decimal("1000")
-        )
+        g_kJ, _clause = _bridge_parent_apparent_kJ(route, temperature)
+        return g_kJ * Decimal("1000")
     total = _formation_gibbs_energy_kj_per_mol_at(route.parent_table, temperature)
     for element, count in _PARENT_REFERENCE_COUNTS[route.parent]:
         table_id = ELEMENT_REFERENCE_TABLES[element]
@@ -281,6 +278,10 @@ def test_pure_endmember_limit_is_unit_activity():
         assert result.parent_standard == route.parent_standard
         assert "Berman/MELTS" in result.notice
         assert "elements at 298.15 K" in result.notice
+        if parent == "K2O":
+            assert "flagged_offset=not_applied" in result.notice
+        else:
+            assert "flagged_offset" not in result.notice
         assert "1 bar" in result.notice
         assert "authority=bridge" in result.notice
         assert "standard_state=JANAF liquid formation Gibbs" not in result.notice
@@ -305,8 +306,12 @@ def test_pure_endmember_limit_is_unit_activity():
     )
     assert k2o is not None
     assert "k2o_liquid=nasa_thermo_inp_K2O(L)" in k2o.notice
+    assert "Nasa9Segment.evaluate_ratios" in k2o.notice
+    assert "flagged_offset=not_applied" in k2o.notice
+    assert "flagged_comparator=Oeltjen_1999_p58_QUAS" in k2o.notice
     assert "crystal_plus_cited_fusion" not in k2o.notice
     assert "JANAF K-012 liquid" not in k2o.notice
+    assert "b1 sets H(298.15)" not in k2o.notice
     assert "mu0_K2O_kJ_mol=" in k2o.notice
     chromia = parent_oxide_janaf_endmember_bridge(
         "Cr2O3",
@@ -934,19 +939,20 @@ _PRIMARY_DEX = {
 # Studio split at the cited NASA parent. activity_ratio_dex is
 # ln(a_KAlSiO4 / (a_Al2O3^½ · a_SiO2)) / (ν ln 10). reference_dex is
 # Δ / (ν R T ln 10). residual_dex is their sum minus log10(measured).
-# s1 is 9.7 mol% K2O and s2 is 5.5 mol%. Zeroing s1 would take +55 kJ/mol
-# on the parent and zeroing s2 would take +75 kJ/mol, so the residual is
-# not one μ° offset. A dropped ½ on Al2O3 would move the s1 activity-ratio
-# term by +1.675 dex; the pinned term is +0.070.
+# Comparator: Oeltjen 1999 p.58, QUAS nearly ×3 (sample 1) and about
+# ×10 (sample 2) above KEMS. The excess over that band is the flagged
+# half-lever offset and is not applied. reference_dex is the float
+# evaluate_ratios parent G. A dropped ½ on Al2O3 would move the s1
+# activity-ratio term by +1.675 dex; the pinned term is +0.070.
 _K2O_DECOMPOSED_DEX = {
     "oeltjen-1999-coal-slag-thermochemistry::oeltjen_1999_fig621_s1_p01": (
         "0.07018536593076985048661426063",
-        "-10.93463151754842114272479749",
+        "-10.93463151754841961877298598",
         1.5202538318710048,
     ),
     "oeltjen-1999-coal-slag-thermochemistry::oeltjen_1999_fig621_s2_p01": (
         "-0.6174530474970913312041597405",
-        "-11.25407168592971592777793944",
+        "-11.25407168592971417654380854",
         2.139875245391906,
     ),
 }
@@ -1033,16 +1039,13 @@ def _k2o_term_table(prediction) -> tuple[str, Decimal, Decimal]:
     with ν = 1/2 and
     Δ = μ°_KAlSiO4 − ½ μ°_Al2O3 − μ°_SiO2 − ν μ°_K2O.
     Each cofactor activity and its μ° are the engine liquid endmember
-    of that name, so they share a reference state. μ°_K2O is the NASA
-    K2O(L) polynomial, not an engine endmember. Units: engine μ° and Δ
-    are J/mol, the printed parent μ° is kJ/mol, R is J/(mol·K), and
-    both ln terms are dimensionless. A rebuilt exp(ln a) that misses
-    the printed activity means a term was dropped.
+    of that name, so they share a reference state. μ°_K2O is
+    ``Nasa9Segment.evaluate_ratios`` on NG-1599, not an engine
+    endmember. Units: engine μ° and Δ are J/mol, the printed parent μ°
+    is kJ/mol, R is J/(mol·K), and both ln terms are dimensionless. A
+    rebuilt exp(ln a) that misses the printed activity means a term was
+    dropped. The flagged QUAS excess is not a term in this rebuild.
     """
-
-    from simulator.reference_data.janaf import (
-        _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol,
-    )
 
     bridge_notice = next(
         notice for notice in prediction.notices
@@ -1061,8 +1064,12 @@ def _k2o_term_table(prediction) -> tuple[str, Decimal, Decimal]:
     a_al = _notice_decimal(notice, "a_Al2O3")
     a_si = _notice_decimal(notice, "a_SiO2")
     a_parent = _notice_decimal(notice, "a_K2O")
-    nasa = _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(temperature)
+    nasa, _clause = _bridge_parent_apparent_kJ(
+        PARENT_OXIDE_JANAF_BRIDGES["K2O"], temperature,
+    )
     assert mu_parent_kJ == nasa, (mu_parent_kJ, nasa)
+    assert "flagged_offset=not_applied" in notice
+    assert "never_retune=true" in notice
     nu = Decimal("0.5")
     nu_al = Decimal("0.5")
     ratio_ln = (a_carrier.ln() - nu_al * a_al.ln() - a_si.ln()) / nu
@@ -1097,14 +1104,13 @@ def _k2o_term_table(prediction) -> tuple[str, Decimal, Decimal]:
     return table, ratio_dex, reference_dex
 
 
-def test_k2o_liquid_polynomial_matches_the_published_coefficients():
-    """Cited K2O(L) H−TS, not JANAF K-012 plus ΔH(1−T/Tm)."""
+def _published_k2o_liquid_g_kJ(temperature: Decimal) -> Decimal:
+    """Independent H−TS from the three published K2O(L) strings.
 
-    from simulator.reference_data.janaf import (
-        _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol,
-    )
+    This is the check, not a second owner. The bridge calls
+    ``Nasa9Segment.evaluate_ratios``.
+    """
 
-    temperature = Decimal("1889.11")
     a3 = Decimal("1.202716696E+01")
     b1 = Decimal("-4.389860860E+04")
     b2 = Decimal("-5.443771306E+01")
@@ -1112,16 +1118,209 @@ def test_k2o_liquid_polynomial_matches_the_published_coefficients():
     g_over_r = a3 * temperature + b1 - temperature * (
         a3 * temperature.ln() + b2
     )
-    expect = g_over_r * gas_r / Decimal(1000)
-    got = _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(temperature)
-    assert got == expect
-    assert got == Decimal("-746.1482987445892448839157615")
-    _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(Decimal("1013"))
-    _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(Decimal("6000"))
-    with pytest.raises(ValueError, match="outside that interval"):
-        _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(Decimal("1012.9"))
-    with pytest.raises(ValueError, match="outside that interval"):
-        _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(Decimal("6000.1"))
+    return g_over_r * gas_r / Decimal(1000)
+
+
+def test_k2o_liquid_polynomial_matches_the_published_coefficients():
+    """NG-1599 via evaluate_ratios. Valid range is 1013 K through 6000 K.
+
+    b1 does not make H(298.15) equal the header ΔfH on the liquid
+    segment. 298.15 K is outside the card and is not scored.
+    """
+
+    from simulator.physical_constants import NASA_CEA_R_J_MOL_K
+    from simulator.reference_data.nasa_glenn import (
+        COMPILATION_ROOT,
+        load_record_document,
+    )
+
+    route = PARENT_OXIDE_JANAF_BRIDGES["K2O"]
+    segment = _k2o_liquid_nasa_segment()
+    assert segment.T_min_K == 1013.0
+    assert segment.T_max_K == 6000.0
+    document = load_record_document(COMPILATION_ROOT / "records" / "NG-1599.json")
+    header = document["delta_f_H_298_15"]["value"]
+    assert header == -361700.0
+    for temperature in (Decimal("1889.11"), Decimal("1841.65")):
+        _cp, _h, _s, g_over_rt = segment.evaluate_ratios(float(temperature))
+        g_float = (
+            g_over_rt * float(NASA_CEA_R_J_MOL_K) * float(temperature) / 1000.0
+        )
+        expect = _published_k2o_liquid_g_kJ(temperature)
+        assert abs(Decimal(str(g_float)) - expect) < Decimal("1e-12")
+        got, clause = _bridge_parent_apparent_kJ(route, temperature)
+        assert got == Decimal(str(g_float))
+        assert "flagged_offset=not_applied" in clause
+        assert "valid_K=1013-6000" in clause
+        assert "b1 sets H(298.15)" not in clause
+    _bridge_parent_apparent_kJ(route, Decimal("1013"))
+    _bridge_parent_apparent_kJ(route, Decimal("6000"))
+    for outside in (Decimal("298.15"), Decimal("1012.9"), Decimal("6000.1")):
+        with pytest.raises(ValueError, match="outside that interval"):
+            _bridge_parent_apparent_kJ(route, outside)
+    _cp, h_over_rt, _s, _g = segment.evaluate_ratios(298.15)
+    enthalpy = h_over_rt * float(NASA_CEA_R_J_MOL_K) * 298.15
+    assert enthalpy == pytest.approx(-335180.420203, abs=1e-3)
+    assert abs(enthalpy - header) > 20000.0
+
+
+def test_alumina_cofactor_is_only_on_the_k2o_bridge():
+    """Na2O, MgO, FeO, and CaO use SiO2 only. Al2O3 is the K2O route."""
+
+    for parent, route in PARENT_OXIDE_JANAF_BRIDGES.items():
+        oxides = tuple(cofactor.oxide for cofactor in route.cofactors)
+        if parent == "K2O":
+            assert oxides == ("Al2O3", "SiO2")
+            assert route.parent_standard == "nasa_glenn_k2o_liquid"
+        elif parent == "Cr2O3":
+            assert oxides == ("MgO",)
+            assert route.parent_standard == "janaf_liquid"
+        else:
+            assert oxides == ("SiO2",)
+            assert route.parent_standard == "janaf_liquid"
+
+
+def test_kalsilite_has_no_independent_liquid_apparent_g():
+    """No liquid KAlSiO4 apparent G on the element reference is in the repo.
+
+    Robie and Waldbaum 1968 kaliophilite is a 298.15 K crystal table.
+    Kelley and King 1961 is KAlSiO4(c) heat capacity at 298.15 K.
+    The Berman liquid integral is the engine μ°, not a second standard.
+    IMCC sf04 stores a complex-formation A, B fit, not that apparent G.
+    """
+
+    import json
+
+    from simulator.reference_data.janaf import _FUSION_TABLES
+
+    assert "KAlSiO4" not in _FUSION_TABLES
+    assert "K2O" not in _FUSION_TABLES
+    robie = json.loads(
+        (
+            REPO_ROOT
+            / "data/literature/compilations/robie-waldbaum-1968-usgs-b1259"
+            / "records/b1259-298k-0317-kaliophilite.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert robie["formula"] == "KAlSiO4"
+    assert robie["table_kind"] == "properties_298k"
+    kelley = json.loads(
+        (
+            REPO_ROOT
+            / "data/literature/compilations/kelley-king-1961-usbm-b592"
+            / "records/table-006-0897.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert "KAlSiO4" in kelley["formula"]
+    assert "298.15" in kelley["caption_raw"]
+    imcc = json.loads(
+        (REPO_ROOT / "data/melt_activity/imcc/imcc-sf04-ext-v1.json").read_text(
+            encoding="utf-8",
+        )
+    )
+    rows = imcc["rows"] if isinstance(imcc, dict) else imcc
+    kalsilite = next(row for row in rows if row.get("complex") == "KAlSiO4")
+    assert kalsilite["A"] == 0.97
+    assert kalsilite["B"] == 8675
+    assert "apparent_g" not in kalsilite
+    assert "mu0" not in kalsilite
+
+
+def _k2o_reference_dex(mu_carrier, mu_al, mu_si, mu_parent_kJ, temperature):
+    nu = Decimal("0.5")
+    delta_J = mu_carrier - nu * mu_al - mu_si - nu * mu_parent_kJ * Decimal(1000)
+    return delta_J / (nu * GAS_CONSTANT_DECIMAL * temperature) / Decimal(10).ln()
+
+
+def _flagged_quas_excess_kJ(residual_dex, quas_dex, temperature: Decimal) -> Decimal:
+    """kJ/mol on the half-coefficient lever that would remove this excess.
+
+    Not applied. Comparator is Oeltjen 1999 p.58: sample 1 nearly ×3,
+    sample 2 about ×10.
+    """
+
+    excess_dex = Decimal(str(residual_dex)) - quas_dex
+    return (
+        excess_dex
+        * GAS_CONSTANT_DECIMAL
+        * temperature
+        * Decimal(10).ln()
+        / Decimal(1000)
+    )
+
+
+def _assert_k2o_frame_substitution(notice: str, measured, ratio_dex, dex, observation_id):
+    """Swap each cofactor μ° for an independent liquid apparent G.
+
+    Al2O3 comparator is JANAF Al-100, the metastable liquid: both scored
+    temperatures are below the 2327 K melting point (Al-096 crystal,
+    Al-100 liquid). SiO2 comparator is JANAF O-038. The solid on that
+    route is high cristobalite O-035, fusion 1996±5 K, and both scored
+    temperatures are below that too. KAlSiO4 has no independent liquid
+    apparent G, so it is not substituted.
+    """
+
+    temperature = _notice_decimal(notice, "T_K")
+    mu_carrier = _notice_decimal(notice, "mu0_KAlSiO4_J_mol")
+    mu_al = _notice_decimal(notice, "mu0_Al2O3_J_mol")
+    mu_si = _notice_decimal(notice, "mu0_SiO2_J_mol")
+    mu_parent_kJ = _notice_decimal(notice, "mu0_K2O_kJ_mol")
+    ln10 = Decimal(10).ln()
+    if observation_id.endswith("s1_p01"):
+        quas = Decimal(3).ln() / ln10
+        excess_name = "flagged_excess_s1_p01_kJ_mol"
+        point_temperature = Decimal("1889.11")
+    else:
+        quas = Decimal(1)
+        excess_name = "flagged_excess_s2_p01_kJ_mol"
+        point_temperature = Decimal("1841.65")
+    assert temperature == point_temperature
+    pinned_residual = _K2O_DECOMPOSED_DEX[observation_id][2]
+    expected_excess = _flagged_quas_excess_kJ(
+        pinned_residual, quas, point_temperature,
+    )
+    assert _notice_decimal(notice, excess_name) == expected_excess
+    live_excess = _flagged_quas_excess_kJ(dex, quas, temperature)
+    assert abs(live_excess - expected_excess) < Decimal("1e-6")
+    assert "flagged_comparator=Oeltjen_1999_p58_QUAS" in notice
+    assert "flagged_species=mu0_Al2O3_or_mu0_K2O" in notice
+    measured_dex = Decimal(str(measured)).ln() / ln10
+    substitutions = (
+        ("Al2O3", "Al-100", "Al-096", mu_al, "Al2O3"),
+        ("SiO2", "O-038", "O-035", mu_si, "SiO2"),
+    )
+    for label, liquid_id, crystal_id, engine_J, formula in substitutions:
+        liquid_J = apparent_gibbs_from_janaf_formation_kJ_mol(
+            formula, float(temperature), formation_table_id=liquid_id,
+        ) * Decimal(1000)
+        crystal_J = apparent_gibbs_from_janaf_formation_kJ_mol(
+            formula, float(temperature), formation_table_id=crystal_id,
+        ) * Decimal(1000)
+        gap_kJ = (engine_J - liquid_J) / Decimal(1000)
+        fusion_kJ = (liquid_J - crystal_J) / Decimal(1000)
+        if label == "Al2O3":
+            replaced_al, replaced_si = liquid_J, mu_si
+        else:
+            replaced_al, replaced_si = mu_al, liquid_J
+        replaced_dex = _k2o_reference_dex(
+            mu_carrier, replaced_al, replaced_si, mu_parent_kJ, temperature,
+        )
+        residual = ratio_dex + replaced_dex - measured_dex
+        warnings.warn(
+            f"K2O frame {observation_id} {label} "
+            f"comparator=Oeltjen_1999_p58_QUAS "
+            f"engine_kJ={engine_J / Decimal(1000)} "
+            f"janaf_liquid_{liquid_id}_kJ={liquid_J / Decimal(1000)} "
+            f"delta_engine_minus_liquid_kJ={gap_kJ} "
+            f"janaf_crystal_{crystal_id}_kJ={crystal_J / Decimal(1000)} "
+            f"liquid_minus_crystal_kJ={fusion_kJ} "
+            f"substituted_residual_dex={residual} quas_dex={quas} "
+            "KAlSiO4_independent_liquid=none NOT_IMAGE_CHECKED",
+            UserWarning,
+            stacklevel=2,
+        )
+        assert abs(gap_kJ) < Decimal("5")
+        assert residual - quas > Decimal("0.9")
 
 
 def test_new_parent_rows_score_on_thermoengine(migrated_rows):
@@ -1213,9 +1412,22 @@ def test_new_parent_rows_score_on_thermoengine(migrated_rows):
                 warnings.warn(
                     f"K2O decomposition {observation_id} residual_dex={dex} "
                     f"measured={measured} {table} "
+                    "comparator=Oeltjen_1999_p58_QUAS "
                     "NOT_IMAGE_CHECKED",
                     UserWarning,
                     stacklevel=1,
+                )
+                _assert_k2o_frame_substitution(
+                    next(
+                        notice.reason for notice in prediction.notices
+                        if notice.reason.startswith(
+                            f"{PARENT_OXIDE_ENDMEMBER_BRIDGE};"
+                        )
+                    ),
+                    measured,
+                    ratio_dex,
+                    dex,
+                    observation_id,
                 )
             if index != 0:
                 continue
@@ -1249,6 +1461,8 @@ def test_new_parent_rows_score_on_thermoengine(migrated_rows):
             elif parent == "K2O":
                 assert any(
                     "k2o_liquid=nasa_thermo_inp_K2O(L)" in reason
+                    and "flagged_offset=not_applied" in reason
+                    and "flagged_comparator=Oeltjen_1999_p58_QUAS" in reason
                     for reason in reasons
                 )
                 assert not any(

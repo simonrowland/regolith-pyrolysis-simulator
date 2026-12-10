@@ -996,34 +996,154 @@ def _feo_basis_clause(
     )
 
 
+# Oeltjen 1999 p.58: QUAS sits nearly ×3 above KEMS for sample 1 and
+# about ×10 above for sample 2. The scored bridge residuals
+# (1.5202538318710048 dex at s1 p01, 1889.11 K; 2.139875245391906 dex
+# at s2 p01, 1841.65 K) exceed that band by the amounts below on the
+# shared half-coefficient lever, ∂dex/∂μ°(Al2O3) = ∂dex/∂μ°(K2O)
+# = −1/(R T ln 10), R = GAS_CONSTANT. excess_kJ = (residual − quas)
+# * R * T * ln(10) / 1000, with quas = log10(3) and log10(10). JANAF
+# Al-100 and O-038 differ from the engine μ° by about +1.2 and −0.06
+# kJ/mol, and KAlSiO4 has no independent liquid apparent G here. These
+# two values are named and not subtracted. Do not retune.
+_K2O_FLAGGED_EXCESS_S1_P01_KJ = Decimal('37.72650982784437319241310445')
+_K2O_FLAGGED_EXCESS_S2_P01_KJ = Decimal('40.18965640961800625313569164')
+_K2O_LIQUID_NASA_CITATION = (
+    'Gurvich 1982 pt1 p377 pt2 p406, carried by McBride, Zehe and '
+    'Gordon, NASA/TP-2002-211556 thermo.inp K2O(L) NG-1599; '
+    'interval 1013-6000 K; apparent G = (G/(RT))*R*T '
+    'with R=8.314510 J/(mol K)'
+)
+
+
+def _published_record_float(node: object, what: str) -> float:
+    if isinstance(node, Mapping) and 'value' in node:
+        node = node['value']
+    try:
+        number = float(node)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f'NG-1599 {what} is not a float') from exc
+    return number
+
+
+def _k2o_liquid_nasa_segment():
+    """The published K2O(L) interval as one Nasa9Segment.
+
+    Coefficients are the NG-1599 record. This does not evaluate G.
+    ``Nasa9Segment.evaluate_ratios`` is the only evaluator.
+    """
+
+    from simulator.reference_data.nasa_glenn import (
+        COMPILATION_ROOT,
+        load_record_document,
+    )
+    from simulator.vapour_rail.nasa_cea import Nasa9Segment
+
+    path = COMPILATION_ROOT / 'records' / 'NG-1599.json'
+    document = load_record_document(path)
+    if document.get('name_as_published') != 'K2O(L)':
+        raise ValueError(f'{path.name} is not K2O(L)')
+    intervals = document.get('intervals')
+    if not isinstance(intervals, list) or len(intervals) != 1:
+        raise ValueError(f'{path.name} does not have one K2O(L) interval')
+    interval = intervals[0]
+    coefficients = interval.get('a_coefficients')
+    if not isinstance(coefficients, list) or len(coefficients) != 7:
+        raise ValueError('NG-1599 is missing 7 a-coefficients')
+    return Nasa9Segment(
+        _published_record_float(interval.get('T_min_K'), 'T_min_K'),
+        _published_record_float(interval.get('T_max_K'), 'T_max_K'),
+        tuple(
+            _published_record_float(coefficient, 'a')
+            for coefficient in coefficients
+        ),
+        _published_record_float(interval.get('b1'), 'b1'),
+        _published_record_float(interval.get('b2'), 'b2'),
+    )
+
+
+def _k2o_liquid_parent_clause() -> str:
+    """K2O notice text. The flagged excess is not applied to the activity."""
+
+    return (
+        'parent_mu0=NASA thermo.inp K2O(L) apparent G = H-T*S '
+        'via Nasa9Segment.evaluate_ratios; '
+        'k2o_liquid=nasa_thermo_inp_K2O(L); '
+        'record=NG-1599; '
+        'valid_K=1013-6000; '
+        'not JANAF K-012 crystal plus fusion; '
+        'not a JANAF liquid table; '
+        'b1_does_not_set_H298_to_header_delta_f_H=true; '
+        'header_delta_f_H_J_mol=-361700; '
+        'liquid_segment_not_valid_at_298.15_K=true; '
+        f'{_K2O_LIQUID_NASA_CITATION}; '
+        'apparent-G convention, 1 bar; g_ref is not added again; '
+        'flagged_offset=not_applied; '
+        'flagged_species=mu0_Al2O3_or_mu0_K2O; '
+        'flagged_lever=half_coefficient; '
+        'flagged_comparator=Oeltjen_1999_p58_QUAS; '
+        'quas_s1_factor=3; '
+        'quas_s2_factor=10; '
+        'flagged_excess_s1_p01_kJ_mol='
+        f'+{format(_K2O_FLAGGED_EXCESS_S1_P01_KJ, "f")}; '
+        'flagged_excess_s2_p01_kJ_mol='
+        f'+{format(_K2O_FLAGGED_EXCESS_S2_P01_KJ, "f")}; '
+        'never_retune=true'
+    )
+
+
 def _bridge_parent_apparent_kJ(route: ParentOxideJanafBridge, temperature: Decimal):
     """Parent μ° in kJ/mol on the apparent-G convention, plus its notice.
 
     ``janaf_liquid`` is ΔfG(parent_table) + Σ n_el g_ref.
-    ``nasa_glenn_k2o_liquid`` is the cited NASA thermo.inp K2O(L)
-    polynomial (H−TS). That G is already apparent: b1 sets
-    H(298.15) = ΔfH(298.15). Adding JANAF K-012 plus ΔH(1−T/Tm)
-    uses the JANAF crystal heat capacity and is not this polynomial.
-    A temperature outside the cited source is the helper's exception.
-    This function does not extrapolate.
+    ``nasa_glenn_k2o_liquid`` is NASA thermo.inp K2O(L), record NG-1599,
+    evaluated by ``Nasa9Segment.evaluate_ratios``. Apparent G is
+    (G/(R T)) · R · T with the NASA CEA R, 8.314510 J/(mol·K). That G
+    is already apparent. Do not add g_ref.
+
+    Premise. The card has one interval, 1013 K through 6000 K, and only
+    a3, b1, and b2 are nonzero. ``evaluate_ratios`` does not test that
+    interval, so this function does, and it does not extrapolate.
+
+    Algebra. G/(R T) comes from ``evaluate_ratios``. For this card that
+    is a3·T + b1 − T·(a3·ln T + b2), times R, then divided by 1000.
+    The return is ``Decimal(str(that float))`` so the notice and the
+    bridge share one value.
+
+    Units. T is kelvin. The return is kJ/mol.
+
+    Sanity. At 1889.11 K, G is −746.148 kJ/mol. The liquid segment is
+    not valid at 298.15 K: the header ΔfH is −361700 J/mol, and the
+    same coefficients at 298.15 K give H ≈ −335180 J/mol, so b1 does
+    not make H(298.15) = ΔfH(298.15). Below 1013 K or above 6000 K
+    this raises. JANAF K-012 plus ΔH(1−T/Tm) is a different Cp and is
+    not this polynomial.
+
+    The K2O clause names the Oeltjen p.58 QUAS excess. It is not
+    subtracted from G or from the activity.
     """
 
     if route.parent_standard == 'nasa_glenn_k2o_liquid':
-        from simulator.reference_data.janaf import (
-            _K2O_LIQUID_NASA_CITATION,
-            _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol,
-        )
+        from simulator.physical_constants import NASA_CEA_R_J_MOL_K
+        from simulator.vapour_rail.nasa_cea import NasaCeaSegmentError
 
-        g_app = _k2o_liquid_nasa_apparent_gibbs_kJ_per_mol(temperature)
-        clause = (
-            'parent_mu0=NASA thermo.inp K2O(L) apparent G = H-T*S; '
-            'k2o_liquid=nasa_thermo_inp_K2O(L); '
-            'not JANAF K-012 crystal plus fusion; '
-            'not a JANAF liquid table; '
-            f'{_K2O_LIQUID_NASA_CITATION}; '
-            'apparent-G convention, 1 bar; g_ref is not added again'
-        )
-        return g_app, clause
+        try:
+            segment = _k2o_liquid_nasa_segment()
+        except (KeyError, TypeError, ValueError, NasaCeaSegmentError) as exc:
+            raise ValueError(
+                f'NASA thermo.inp K2O(L) NG-1599 is not usable ({exc})'
+            ) from exc
+        t_min = Decimal(str(segment.T_min_K))
+        t_max = Decimal(str(segment.T_max_K))
+        if temperature < t_min or temperature > t_max:
+            raise ValueError(
+                'NASA thermo.inp K2O(L) is tabulated from '
+                f'{t_min} K to {t_max} K; '
+                f'{temperature} K is outside that interval'
+            )
+        _cp_r, _h_rt, _s_r, g_over_rt = segment.evaluate_ratios(float(temperature))
+        g_kJ = g_over_rt * float(NASA_CEA_R_J_MOL_K) * float(temperature) / 1000.0
+        return Decimal(str(g_kJ)), _k2o_liquid_parent_clause()
     if route.parent_standard != 'janaf_liquid':
         raise ValueError(f'unknown parent_standard {route.parent_standard}')
     from simulator.melt_backend.pure_phase_janaf_score import (
@@ -1106,10 +1226,15 @@ def parent_oxide_janaf_endmember_bridge(
     ``μ°_j`` from the solve. A bridge cofactor (Cr2O3's MgO) takes
     ``a_j`` from this function and ``μ°_j`` from that parent's apparent
     Gibbs energy, not from an engine endmember. K2O's ``G_app`` is NASA
-    thermo.inp K2O(L) (H−TS), not K-012 plus fusion. FeO is the
-    Fe2+ activity from Fe2SiO4; Fe2O3 is not a term. A measured label
-    that is not stoichiometric FeO is flagged and still scored as that
-    Fe2+ activity.
+    thermo.inp K2O(L) via ``Nasa9Segment.evaluate_ratios`` (record
+    NG-1599, valid from 1013 K through 6000 K), not K-012 plus fusion.
+    b1 on that liquid segment does not set H(298.15) = ΔfH(298.15).
+    The excess of the scored K2O residual over Oeltjen's printed QUAS
+    band is named on the notice and is not applied. Na2O, MgO, FeO,
+    and CaO use only an SiO2 cofactor. FeO is the Fe2+ activity from
+    Fe2SiO4; Fe2O3 is not a term. A measured label that is not
+    stoichiometric FeO is flagged and still scored as that Fe2+
+    activity.
 
     Units. Engine μ° and ``R T`` are J/mol. ``G_app`` is kJ/mol and is
     multiplied by 1000 before the subtraction. ``R`` is J/(mol·K) and T
