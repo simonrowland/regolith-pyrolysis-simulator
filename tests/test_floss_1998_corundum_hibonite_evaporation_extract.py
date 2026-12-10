@@ -270,12 +270,35 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         ["CaO", "8.35"],
         ["TiO2", "1.59"],
         ["MgO", "0.80"],
+        ["Y2O3", "0.02"],
         ["ZrO2", "0.02"],
+        ["HfO2", "0.02"],
     ]
     omitted_note = ca6_start["locator"]["note"]
-    assert "REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt%" in omitted_note
-    assert "total 0.32 wt%" in omitted_note
+    assert "aggregate REE2O3 0.28 wt%" in omitted_note
+    assert "not a canonical component formula" in omitted_note
     assert "without wt% renormalization" in omitted_note
+    assert ca6_start["locator"]["page"] == 2
+    assert ca6_start["locator"]["pdf_page_index"] == 1
+    assert ca6_start["locator"]["source_sha256"] == (
+        "95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0"
+    )
+    ca6_printed = ca6_experiment["sample"]["printed_composition"]
+    assert ca6_printed["state"]["value"]["components"] == [
+        ["Al2O3", "89.26"],
+        ["CaO", "8.35"],
+        ["TiO2", "1.59"],
+        ["MgO", "0.80"],
+        ["REE2O3", "0.28"],
+        ["Y2O3", "0.02"],
+        ["ZrO2", "0.02"],
+        ["HfO2", "0.02"],
+    ]
+    assert ca6_printed["locator"]["page"] == 2
+    assert ca6_printed["locator"]["pdf_page_index"] == 1
+    assert ca6_printed["locator"]["source_sha256"] == (
+        "95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0"
+    )
     table2_ca6 = {
         row["values"]["oxide_as_printed"]: row["values"]["synthetic_CA6_as_printed"]
         for row in document["species"]["unknown"]["context"]
@@ -449,6 +472,41 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         assert experiment.pressure_environment.total_pressure_Pa.state.tag.value == "unknown"
         assert experiment.pressure_environment.total_pressure_Pa.state.value is None
 
+    natural_runs = {
+        experiment.sample.sample_id: experiment
+        for experiment in result.experiments.values()
+        if experiment.sample.sample_id.startswith("MH-")
+    }
+    assert len(natural_runs) == 13
+    for observation in result.observations.values():
+        experiment = result.experiments[observation.experiment_id]
+        if experiment.sample.sample_id in natural_runs:
+            mass = experiment.sample.mass_kg
+            assert mass is not None and mass.state.is_value
+            assert mass.state.value.interval_low == Decimal("0.000063")
+            assert mass.state.value.interval_high == Decimal("0.000086")
+            assert mass.locator is not None
+            assert mass.locator.source_sha256 == (
+                "95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0"
+            )
+
+    for experiment in result.experiments.values():
+        duration = experiment.thermal_schedule.total_duration_s
+        assert duration is not None and duration.state.is_value
+        assert duration.state.value.interval_low == Decimal("60")
+        assert duration.state.value.interval_high == Decimal("7200")
+        assert duration.locator is not None
+        assert duration.locator.source_sha256 == (
+            "95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0"
+        )
+
+    synthetic_sample_ids = {"CA6-1", "CA6-2", "CA6-4", "RTE-12", "RTE-13"}
+    for experiment in result.experiments.values():
+        if experiment.sample.sample_id in synthetic_sample_ids:
+            mass = experiment.sample.mass_kg
+            assert mass is not None and mass.state.is_unknown
+            assert mass.locator is not None
+
     ca6_identity = _migrated_observation(
         result, "floss_1998_p010_t06_r28_c03_ca6_1_hf"
     ).identity.composition
@@ -459,7 +517,9 @@ def test_floss_1998_render_pins_conditions_and_run_count() -> None:
         "CaO": Decimal("8.35"),
         "TiO2": Decimal("1.59"),
         "MgO": Decimal("0.80"),
+        "Y2O3": Decimal("0.02"),
         "ZrO2": Decimal("0.02"),
+        "HfO2": Decimal("0.02"),
     }
 
 
@@ -540,10 +600,56 @@ def test_floss_initial_composition_and_duration_source_pins() -> None:
     assert len(document["experiments"]) == 18
     for experiment in document["experiments"]:
         duration = experiment["thermal_schedule"]["total_duration_s"]
-        assert duration["state"] == {"tag": "unknown", "reason": "not_published"}
+        assert duration["state"] == {
+            "tag": "value",
+            "value": {
+                "kind": "interval",
+                "interval_low": "60",
+                "interval_high": "7200",
+            },
+        }
+        assert duration["locator"]["page"] == 1
+        assert duration["locator"]["pdf_page_index"] == 0
+        assert duration["locator"]["source_sha256"] == (
+            "95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0"
+        )
         assert experiment["thermal_schedule"]["duration_range_min_as_printed"] == (
             "between 1 and 120 min across runs; not assigned per run"
         )
+    natural_runs = [
+        experiment
+        for experiment in document["experiments"]
+        if experiment["sample"]["sample_id"].startswith("MH-")
+    ]
+    assert len(natural_runs) == 13
+    for experiment in natural_runs:
+        mass = experiment["sample"]["mass_kg"]
+        assert mass["state"]["value"] == {
+            "kind": "interval",
+            "interval_low": "0.000063",
+            "interval_high": "0.000086",
+        }
+        assert mass["locator"]["page"] == 1
+        assert mass["locator"]["pdf_page_index"] == 0
+        assert mass["locator"]["source_sha256"] == (
+            "95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0"
+        )
+    synthetic_runs = [
+        experiment
+        for experiment in document["experiments"]
+        if experiment["sample"]["sample_id"].startswith(("CA6-", "RTE-"))
+    ]
+    assert len(synthetic_runs) == 5
+    assert all(
+        experiment["sample"]["mass_kg"]["state"]
+        == {"tag": "unknown", "reason": "not_published"}
+        for experiment in synthetic_runs
+    )
+    assert all(
+        experiment["sample"]["mass_kg"]["locator"]["source_sha256"]
+        == "95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0"
+        for experiment in synthetic_runs
+    )
     rtes = {
         experiment["sample"]["sample_id"]: experiment["sample"]["initial_composition"]
         for experiment in document["experiments"]

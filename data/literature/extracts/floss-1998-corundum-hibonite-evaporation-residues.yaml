@@ -30,6 +30,21 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-1
+    mass_kg: &floss_natural_hibonite_mass
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: '0.000063'
+          interval_high: '0.000086'
+      locator:
+        source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+        source_sha256: 95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0
+        page: 1
+        pdf_page_index: 0
+        published_page: 191
+        section: Experimental and Analytical Procedures
+        note: Natural fragments are printed as between 63 and 86 mg; no exact mass is assigned to an individual run.
     initial_composition: &id002
       state:
         tag: unknown
@@ -100,22 +115,21 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
+    total_duration_s: &floss_printed_duration_range
       state:
-        tag: unknown
-        reason: not_published
+        tag: value
+        value:
+          kind: interval
+          interval_low: '60'
+          interval_high: '7200'
       locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-1
-        column: Sample
-        table_row_number: 4
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+        source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+        source_sha256: 95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0
+        page: 1
+        pdf_page_index: 0
+        published_page: 191
+        section: Experimental and Analytical Procedures
+        note: Printed 1–120 min hold-time range applies across runs; no exact per-run hold duration is assigned.
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -145,6 +159,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-2
+    mass_kg: *floss_natural_hibonite_mass
     initial_composition: &id004
       state:
         tag: unknown
@@ -215,22 +230,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-2
-        column: Sample
-        table_row_number: 5
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -260,6 +260,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-5
+    mass_kg: *floss_natural_hibonite_mass
     initial_composition: &id006
       state:
         tag: unknown
@@ -330,22 +331,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-5
-        column: Sample
-        table_row_number: 6
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -375,6 +361,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-9
+    mass_kg: *floss_natural_hibonite_mass
     initial_composition: &id008
       state:
         tag: unknown
@@ -445,22 +432,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-9
-        column: Sample
-        table_row_number: 7
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -490,6 +462,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-3
+    mass_kg: *floss_natural_hibonite_mass
     initial_composition: &id010
       state:
         tag: unknown
@@ -560,22 +533,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-3
-        column: Sample
-        table_row_number: 8
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -605,6 +563,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-10
+    mass_kg: *floss_natural_hibonite_mass
     initial_composition: &id012
       state:
         tag: unknown
@@ -675,22 +634,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-10
-        column: Sample
-        table_row_number: 9
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -720,6 +664,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-6
+    mass_kg: *floss_natural_hibonite_mass
     initial_composition: &id014
       state:
         tag: unknown
@@ -790,22 +735,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-6
-        column: Sample
-        table_row_number: 10
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -835,6 +765,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-8
+    mass_kg: *floss_natural_hibonite_mass
     initial_composition: &id016
       state:
         tag: unknown
@@ -905,22 +836,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-8
-        column: Sample
-        table_row_number: 11
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -950,6 +866,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-7
+    mass_kg: *floss_natural_hibonite_mass
     initial_composition: &id018
       state:
         tag: unknown
@@ -1020,22 +937,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-7
-        column: Sample
-        table_row_number: 12
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -1065,6 +967,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-12
+    mass_kg: *floss_natural_hibonite_mass
     initial_composition: &id020
       state:
         tag: unknown
@@ -1135,22 +1038,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-12
-        column: Sample
-        table_row_number: 13
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -1180,6 +1068,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-16
+    mass_kg: *floss_natural_hibonite_mass
     initial_composition: &id022
       state:
         tag: unknown
@@ -1250,22 +1139,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-16
-        column: Sample
-        table_row_number: 14
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -1295,6 +1169,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-15
+    mass_kg: *floss_natural_hibonite_mass
     initial_composition: &id024
       state:
         tag: unknown
@@ -1365,22 +1240,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-15
-        column: Sample
-        table_row_number: 15
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -1410,6 +1270,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: MH-14
+    mass_kg: *floss_natural_hibonite_mass
     initial_composition: &id026
       state:
         tag: unknown
@@ -1480,22 +1341,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: MH-14
-        column: Sample
-        table_row_number: 16
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -1525,6 +1371,18 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: CA6-1
+    mass_kg: &floss_synthetic_mass_unknown
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+        source_sha256: 95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0
+        page: 1
+        pdf_page_index: 0
+        published_page: 191
+        section: Experimental and Analytical Procedures
+        note: Synthetic samples were weighed, but the paper gives no per-run charge mass.
     initial_composition: &id028
       state:
         tag: value
@@ -1540,37 +1398,53 @@ experiments:
             - '1.59'
           - - MgO
             - '0.80'
+          - - Y2O3
+            - '0.02'
           - - ZrO2
             - '0.02'
+          - - HfO2
+            - '0.02'
       locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+        source_sha256: 95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0
         page: 2
         pdf_page_index: 1
         published_page: 192
         table: '2'
-        row: CA6-1
-        column: starting composition
-        note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition
-          map: REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained
-          exactly as printed, without wt% renormalization.'
+        column: Synthetic CA6
+        note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula and is retained in printed_composition. Supported oxide values are retained as printed without wt% renormalization.
     printed_composition:
       state:
         tag: value
         value:
           basis: printed_oxides
           amount_basis: mass_percent
-          components: *id661
+          components: &floss_ca6_printed_components
+          - - Al2O3
+            - '89.26'
+          - - CaO
+            - '8.35'
+          - - TiO2
+            - '1.59'
+          - - MgO
+            - '0.80'
+          - - REE2O3
+            - '0.28'
+          - - Y2O3
+            - '0.02'
+          - - ZrO2
+            - '0.02'
+          - - HfO2
+            - '0.02'
       locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+        source_sha256: 95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0
         page: 2
         pdf_page_index: 1
         published_page: 192
         table: '2'
-        row: CA6-1
-        column: starting composition
-        note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition
-          map: REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained
-          exactly as printed, without wt% renormalization.'
+        column: Synthetic CA6
+        note: Table 2 synthetic CA6 column; all eight numeric oxide values are retained as printed in wt%, including aggregate REE2O3. Dashes and total are not components.
     starting_composition_note: Synthetic CA6 unique starting oxide analysis from Table 2.
     sample_mass_as_printed: No exact per-run charge mass is reported.
   pressure_environment:
@@ -1611,22 +1485,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: CA6-1
-        column: Sample
-        table_row_number: 19
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -1656,6 +1515,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: CA6-2
+    mass_kg: *floss_synthetic_mass_unknown
     initial_composition: &id030
       state:
         tag: value
@@ -1664,34 +1524,30 @@ experiments:
           amount_basis: mass_percent
           components: *id661
       locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+        source_sha256: 95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0
         page: 2
         pdf_page_index: 1
         published_page: 192
         table: '2'
-        row: CA6-2
-        column: starting composition
-        note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition
-          map: REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained
-          exactly as printed, without wt% renormalization.'
+        column: Synthetic CA6
+        note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula and is retained in printed_composition. Supported oxide values are retained as printed without wt% renormalization.
     printed_composition:
       state:
         tag: value
         value:
           basis: printed_oxides
           amount_basis: mass_percent
-          components: *id661
+          components: *floss_ca6_printed_components
       locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+        source_sha256: 95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0
         page: 2
         pdf_page_index: 1
         published_page: 192
         table: '2'
-        row: CA6-2
-        column: starting composition
-        note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition
-          map: REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained
-          exactly as printed, without wt% renormalization.'
+        column: Synthetic CA6
+        note: Table 2 synthetic CA6 column; all eight numeric oxide values are retained as printed in wt%, including aggregate REE2O3. Dashes and total are not components.
     starting_composition_note: Synthetic CA6 unique starting oxide analysis from Table 2.
     sample_mass_as_printed: No exact per-run charge mass is reported.
   pressure_environment:
@@ -1732,22 +1588,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: CA6-2
-        column: Sample
-        table_row_number: 20
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -1777,6 +1618,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: CA6-4
+    mass_kg: *floss_synthetic_mass_unknown
     initial_composition: &id032
       state:
         tag: value
@@ -1785,34 +1627,30 @@ experiments:
           amount_basis: mass_percent
           components: *id661
       locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+        source_sha256: 95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0
         page: 2
         pdf_page_index: 1
         published_page: 192
         table: '2'
-        row: CA6-4
-        column: starting composition
-        note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition
-          map: REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained
-          exactly as printed, without wt% renormalization.'
+        column: Synthetic CA6
+        note: Table 2 starting composition analysis; aggregate REE2O3 0.28 wt% is not a canonical component formula and is retained in printed_composition. Supported oxide values are retained as printed without wt% renormalization.
     printed_composition:
       state:
         tag: value
         value:
           basis: printed_oxides
           amount_basis: mass_percent
-          components: *id661
+          components: *floss_ca6_printed_components
       locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        source_path: corpus/raw/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues.pdf
+        source_sha256: 95b2fcfb9c4aa4bd1a001f0e86994506a0a20f3d22c222867abbb49dc3b29fd0
         page: 2
         pdf_page_index: 1
         published_page: 192
         table: '2'
-        row: CA6-4
-        column: starting composition
-        note: 'Table 2 starting composition analysis.; printed trace dopants not representable in the composition
-          map: REE2O3 0.28 wt%, Y2O3 0.02 wt%, HfO2 0.02 wt% (total 0.32 wt%); supported oxide values are retained
-          exactly as printed, without wt% renormalization.'
+        column: Synthetic CA6
+        note: Table 2 synthetic CA6 column; all eight numeric oxide values are retained as printed in wt%, including aggregate REE2O3. Dashes and total are not components.
     starting_composition_note: Synthetic CA6 unique starting oxide analysis from Table 2.
     sample_mass_as_printed: No exact per-run charge mass is reported.
   pressure_environment:
@@ -1853,22 +1691,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: CA6-4
-        column: Sample
-        table_row_number: 21
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -1898,6 +1721,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: RTE-12
+    mass_kg: *floss_synthetic_mass_unknown
     initial_composition: &id034
       state:
         tag: unknown
@@ -1968,22 +1792,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: RTE-12
-        column: Sample
-        table_row_number: 22
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
@@ -2013,6 +1822,7 @@ experiments:
     note: Table 1 run identity; temperature and mass loss are printed in the same row.
   sample:
     sample_id: RTE-13
+    mass_kg: *floss_synthetic_mass_unknown
     initial_composition: &id036
       state:
         tag: unknown
@@ -2083,22 +1893,7 @@ experiments:
         tag: unknown
         reason: No flow regime is stated.
   thermal_schedule:
-    total_duration_s:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
-        page: 2
-        pdf_page_index: 1
-        published_page: 192
-        table: '1'
-        row: RTE-13
-        column: Sample
-        table_row_number: 23
-        table_column_number: 1
-        note: Table 1 run identity; temperature and mass loss are printed in the same row.; The procedure gives
-          a 1 to 120 min range across runs but does not assign a per-run duration.
+    total_duration_s: *floss_printed_duration_range
     duration_range_min_as_printed: between 1 and 120 min across runs; not assigned per run
     heating_rate_C_min_as_printed: '100'
     cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed time.
