@@ -165,7 +165,7 @@ def _parsed_spectators(reason: str) -> dict[str, float]:
 def _charge_wt_percent(row, oxide: str) -> float:
     from simulator.battery.score import _starting_oxide_weights
 
-    weights, _locator = _starting_oxide_weights(row)
+    weights, _locator, _field = _starting_oxide_weights(row)
     total = sum(weights.values(), Decimal(0))
     return float(weights[oxide] / total * Decimal(100))
 
@@ -665,7 +665,7 @@ def test_no_channel_oxide_in_the_charge_is_refused(
 
     context = load_score_context(sources=(NEUMAN_SOURCE,))
     source_row = context.observations[NEUMAN_CAO]
-    weights, _locator = score_module._starting_oxide_weights(source_row)
+    weights, _locator, _field = score_module._starting_oxide_weights(source_row)
     assert "CaO" in weights
     if cell == "oxide_wt_percent":
         reference = source_row
@@ -917,10 +917,12 @@ def test_retention_mapping_uses_printed_basis_and_mutation_kills_flip(
         context,
         observations={**context.observations, source_row.observation_id: reference},
     )
-    weights, _locator = score_module._starting_oxide_weights(reference)
+    weights, _locator, _field = score_module._starting_oxide_weights(reference)
     sample_token = score_module._residue_sample_token(reference)
     assert sample_token is not None
-    mass_kg, _mass_locator = score_module._resolved_mass_kg(reference, sample_token)
+    mass_kg, _mass_locator, _mass_field = score_module._resolved_mass_kg(
+        reference, sample_token
+    )
     initial = residue._mass_loss_initial_inventory_mol(
         {str(name): float(amount) for name, amount in weights.items()},
         float(mass_kg),
@@ -1106,7 +1108,7 @@ def test_integrator_output_moves_the_production_residual(
     # and not the zero-time printed residue (SiO2 48.89, Na2O 1.9).
     # Mole fractions go through the owner's Decimal objects. Re-typing 16.0
     # changes the last digit of the conversion.
-    weights, _locator = _starting_oxide_weights(silica_call[2]["observation"])
+    weights, _locator, _field = _starting_oxide_weights(silica_call[2]["observation"])
     printed_glass = {
         "Na2O": Decimal("2.27"),
         "MgO": Decimal("7.09"),
