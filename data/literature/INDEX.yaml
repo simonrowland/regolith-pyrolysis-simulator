@@ -9,13 +9,13 @@ scan:
   - hunt_ids column empty; --hunt-json not provided
   corpus_root: /Users/simonrowland/Repos/regolith-corpus
 counts:
-  sources: 868
-  extracts: 861
+  sources: 870
+  extracts: 863
   pdfs_present_in_worktree: 0
   extracts_with_private_locators: 91
   pdfs_tracked_99_kems_langmuir: 0
   pdfs_without_extract: 0
-  extracts_without_pdf: 861
+  extracts_without_pdf: 863
   alias_groups_needing_resolution: 94
 gaps:
   pdfs_without_extract: []
@@ -267,6 +267,7 @@ gaps:
   - jsc-lunar-catalog-12023
   - jugo-2010-sulfur-xanes
   - jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation
+  - jung-fruehan-2001-isij-tiox-ladle-slags
   - kale-srikanth-2000-sodium-ferrite-gibbs
   - kambayashi-kato-1984-mgo-sio2-1973k
   - kang-2007-sio2-activity-cas-low-silica
@@ -480,6 +481,7 @@ gaps:
   - morita-1999-chromium-oxide-activity
   - morita-2000-sio2-activity-si-alloys
   - morita-sano-2004-cr-oxide-activity-cao-sio2
+  - morizane-1999-tiox-blast-furnace-slags
   - morris-2006-gusev-mossbauer
   - morris-2006-meridiani-mossbauer
   - muan-1959-manganese-silica-air
@@ -16316,6 +16318,64 @@ sources:
       last_stage: null
       date: null
     commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+- source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  aliases: []
+  citation: Sung-Mo Jung and R. J. Fruehan (2001). Thermodynamics of Titanium Oxide in Ladle Slags. ISIJ
+    International, 41(12), 1447–1453.
+  doi: null
+  report_number: null
+  identifier: null
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: unknown
+  extracts:
+  - path: data/literature/extracts/jung-fruehan-2001-isij-tiox-ladle-slags.yaml
+    review_status: draft
+    rows: 38
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/jung-fruehan-2001-isij-tiox-ladle-slags/jung-fruehan-2001-isij-tiox-ladle-slags.pdf
+      present: true
+      sha256: 76483929b69eb62dc50aeedcdb4093535e54fdbe9760e03116ff0f14d287e7d6
+      matches_simulator: null
+    sidecar:
+      path: raw/jung-fruehan-2001-isij-tiox-ladle-slags/sidecar.yaml
+      present: true
+    text:
+      path: text/jung-fruehan-2001-isij-tiox-ladle-slags
+      exists: true
+      file_count: 53
+    tables:
+      path: tables/jung-fruehan-2001-isij-tiox-ladle-slags
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/jung-fruehan-2001-isij-tiox-ladle-slags.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/jung-fruehan-2001-isij-tiox-ladle-slags.yaml
+      present: false
+      error: null
+      last_stage: null
+      date: null
+    commit: 56ef8ea09a2033e346ec0d7d5ead934f22e6de13
 - source_id: kale-srikanth-2000-sodium-ferrite-gibbs
   aliases: []
   citation: Kale, G. M. and Srikanth, S. (1999). Electrochemical Determination of the Gibbs Energy of
@@ -28667,6 +28727,64 @@ sources:
       last_stage: null
       date: null
     commit: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+- source_id: morizane-1999-tiox-blast-furnace-slags
+  aliases: []
+  citation: Y. Morizane, B. Ozturk, and R. J. Fruehan (1999). Thermodynamics of TiOx in Blast Furnace-Type
+    Slags. Metallurgical and Materials Transactions B, 30B, 29–42.
+  doi: null
+  report_number: null
+  identifier: null
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: unknown
+  extracts:
+  - path: data/literature/extracts/morizane-1999-tiox-blast-furnace-slags.yaml
+    review_status: draft
+    rows: 10
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/morizane-1999-tiox-blast-furnace-slags/morizane-1999-tiox-blast-furnace-slags.pdf
+      present: true
+      sha256: bf0a6bec87fbbb3a757e003ec5d5128d29705da3c80a94bb1c21225a38bb2095
+      matches_simulator: null
+    sidecar:
+      path: raw/morizane-1999-tiox-blast-furnace-slags/sidecar.yaml
+      present: true
+    text:
+      path: text/morizane-1999-tiox-blast-furnace-slags
+      exists: true
+      file_count: 33
+    tables:
+      path: tables/morizane-1999-tiox-blast-furnace-slags
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/morizane-1999-tiox-blast-furnace-slags.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/morizane-1999-tiox-blast-furnace-slags.yaml
+      present: false
+      error: null
+      last_stage: null
+      date: null
+    commit: 56ef8ea09a2033e346ec0d7d5ead934f22e6de13
 - source_id: morris-2006-gusev-mossbauer
   aliases: []
   citation: 'Morris, R. V., et al. (2006), ‘Mössbauer mineralogy of rock, soil, and dust at Gusev crater,
