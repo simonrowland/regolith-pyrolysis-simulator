@@ -11,6 +11,17 @@ def test_value_field_locators_are_provenance_not_measured_leaves() -> None:
     observation = {
         "values": {
             "MgO_wt_pct": "28.05",
+            "series": [
+                {
+                    "MgO_wt_pct": "28.62",
+                    "locator": {
+                        "page": 4,
+                        "table": "1",
+                        "row": "sample-1",
+                        "line_range": "3",
+                    },
+                }
+            ],
             "field_locators": {
                 "MgO_wt_pct": {
                     "page": 4,
@@ -25,7 +36,8 @@ def test_value_field_locators_are_provenance_not_measured_leaves() -> None:
     }
 
     assert validator._scored_measured_leaves(observation) == [
-        ("values", "MgO_wt_pct")
+        ("values", "MgO_wt_pct"),
+        ("values", "series", 0, "MgO_wt_pct"),
     ]
 
 
