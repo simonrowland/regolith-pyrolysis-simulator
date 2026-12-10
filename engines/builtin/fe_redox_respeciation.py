@@ -253,6 +253,10 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                 # net of same-hour vapour debits. That gas is physically at
                 # the melt surface and can fund 4 FeO + O2 -> 2 Fe2O3;
                 # subtracting it would strand a real oxidant outside Kress.
+                # Same-hour closure is an approximation: Dalton pO2 counts all
+                # co-evolved O2 before respeciation absorbs it, so time-averaged
+                # pO2 is lower; O2-limited oxidation changes only the flagged
+                # unfunded Kress remainder, not the applied amount.
                 # Units: mol O2. Sanity: 0.05 prior + 2.00 coproduct - 0.20
                 # vapour debit = 1.85 available mol; a 0.04 mol demand leaves
                 # 1.81 mol before the later bleed, with no double count.
