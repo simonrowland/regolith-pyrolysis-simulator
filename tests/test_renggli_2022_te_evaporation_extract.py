@@ -46,7 +46,7 @@ def test_table1_residue_concentrations_and_conditions_migrate() -> None:
         starting = row.point_conditions["starting_component_ppm"]
         assert starting.state.value == initial_ppm
         assert starting.locator is not None
-        assert starting.locator.row == "Initial mean (±2s.d.)"
+        assert starting.locator.record == "Initial mean (±2s.d.)"
         assert starting.locator.source_sha256 == (
             "b15a8cf51e77c30e53474c4f888623547bd591aa177b555f4141969f6ef52e95"
         )
