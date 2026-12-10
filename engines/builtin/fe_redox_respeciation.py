@@ -247,12 +247,14 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                         or 0.0
                     ),
                 )
-                # Producers commit the full evaporation batch before this
-                # respeciation, while the overhead bleed runs afterward. The
-                # ledger therefore holds prior O2 plus same-hour coproduct,
-                # net of same-hour vapour debits. That gas is physically at
-                # the melt surface and can fund 4 FeO + O2 -> 2 Fe2O3;
-                # subtracting it would strand a real oxidant outside Kress.
+                # The pre-batch caller runs before evaporation, so its ledger
+                # can spend only previously committed overhead O2. The
+                # post-batch settle runs after this hour's inlet and producer
+                # credits and vapour debits, so its ledger holds the net
+                # balance: prior O2 + inlet + coproduct - vapour consumption.
+                # Either call funds 4 FeO + O2 -> 2 Fe2O3 from its current
+                # ledger once; do not add or subtract a gross producer again.
+                # The later bleed sees only what the settle leaves behind.
                 # Same-hour closure is an approximation: Dalton pO2 counts all
                 # co-evolved O2 before respeciation absorbs it, so time-averaged
                 # pO2 is lower; O2-limited oxidation changes only the flagged
