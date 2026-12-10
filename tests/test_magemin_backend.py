@@ -996,13 +996,19 @@ def test_magemin_runtime_pool_uses_right_sized_warm_timeout(monkeypatch, request
         'MgO': 40.0,
     })
     assert backend._call_magemin(projection, 1200.0, 1.0, -8.0)
+    # The first pool job launches the binary. Its wall is the startup
+    # budget, max(15, 30) = 30, and the parent envelope is
+    # 30 + 30 + 1 + 0.25 + 1.1 + 0.05 = 62.4 s.
+    assert submitted['timeout_s'] == pytest.approx(30.0)
+    assert submitted['request']['call_timeout_s'] == pytest.approx(30.5)
+    assert submitted['result_timeout_s'] == pytest.approx(62.4)
+    assert backend._call_magemin(projection, 1200.0, 1.0, -8.0)
+    # Later jobs stay on the warm wall: 15 + 30 + 1 + 0.25 + 1.1 + 0.05 = 47.4 s.
     assert submitted['timeout_s'] == pytest.approx(MAGEMIN_WARM_CALL_TIMEOUT_S)
     assert submitted['request']['call_timeout_s'] == pytest.approx(
         MAGEMIN_WARM_CALL_TIMEOUT_S + 0.5
     )
-    assert submitted['result_timeout_s'] == pytest.approx(
-        47.4
-    )
+    assert submitted['result_timeout_s'] == pytest.approx(47.4)
     assert backend._call_magemin(
         projection,
         1200.0,
@@ -1016,8 +1022,13 @@ def test_magemin_runtime_pool_uses_right_sized_warm_timeout(monkeypatch, request
 @pytest.mark.parametrize(
     ('completion_s', 'should_timeout'),
     [
-        pytest.param(45.97, False, id='legal-spawn-startup-solve'),
-        pytest.param(47.45, True, id='one-poll-tick-past-envelope'),
+        # First job wall is the 30 s startup budget, not the 15 s warm wall.
+        # Legal: 0.99 + 29.99 + 29.99 = 60.97, under the 62.4 s envelope
+        # (30 + 30 + 1 + 0.25 + 1.1 + 0.05) by the same 1.43 s watchdog margin
+        # the old 45.97 vs 47.4 pair used. One poll tick past that envelope
+        # is 62.45.
+        pytest.param(60.97, False, id='legal-spawn-startup-solve'),
+        pytest.param(62.45, True, id='one-poll-tick-past-envelope'),
     ],
 )
 def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
@@ -1069,7 +1080,7 @@ def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
                 pressure_bar=1.0,
                 fO2_log=-8.0,
             )
-        assert caught.value.timeout_s == pytest.approx(47.4)
+        assert caught.value.timeout_s == pytest.approx(62.4)
         assert pool.future.cancelled
         assert pool.abort_detail is not None
     else:
@@ -1079,9 +1090,9 @@ def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
             pressure_bar=1.0,
             fO2_log=-8.0,
         ) == {'phases': {'liq': {'mass_kg': 1.0}}}
-        assert completion_s == pytest.approx(0.99 + 29.99 + 14.99)
+        assert completion_s == pytest.approx(0.99 + 29.99 + 29.99)
 
-    assert pool.future.timeout_s == pytest.approx(47.4)
+    assert pool.future.timeout_s == pytest.approx(62.4)
 
 
 @pytest.mark.parametrize(
