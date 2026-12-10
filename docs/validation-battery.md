@@ -132,6 +132,21 @@ The rails are the `Rail` enum in `simulator/battery/enums.py`; `rail_for_quantit
 A quantity outside every rail, such as an ion-intensity ratio, is counted under a typed
 no-headline-rail reason rather than borrowed onto a neighbouring rail.
 
+### Pyrolysis yield capability gaps
+
+| Quantity | Required observable |
+|---|---|
+| `mass_loss_fraction` | Initial-mass-normalized integrated evaporation. Ozawa vacuum forsterite uses solid JANAF equilibrium and Richter CAI runs use the located thermal schedule. The residue trajectory includes the retained-mass complement. |
+| `mass_loss_fraction_vs_T` | A time-resolved thermal-analysis trajectory with the measured temperature ramp, atmosphere, and decomposition mechanism. Temperature alone does not determine accumulated loss. |
+| `yield_fraction` | A predictor for the named product and denominator. Retained residue, released volatile, and reduction-product yields require different projections. |
+| `o2_yield` | Integrated molecular oxygen delivered to the specified outlet on the printed charge basis. An equilibrium oxygen pressure is insufficient. |
+| `evolved_gas_yield` | Species-resolved release from the starting phases over the instrument schedule, normalized per initial kilogram. Priorities are hydrated phases and carbon-bearing reservoirs for Murchison, dehydration and sulfate decomposition for Mars SAM, and the source-specific release path for Robinot. Sulfur oxide reporting conventions also need a mapping from the detected gas mixture to the reported equivalent. |
+
+The Stage 0 sulfate diagnostic estimates equilibrium decomposition extent for
+a named anhydrous carrier. SAM's bulk sulfur abundance does not specify the
+reactive carrier inventory or its ramp-dependent release. The diagnostic
+cannot yet predict those species-resolved yields.
+
 ## Engines
 
 The scored set is `SCORE_ENGINE_SET` in `simulator/battery/score.py`:

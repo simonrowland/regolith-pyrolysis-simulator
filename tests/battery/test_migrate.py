@@ -15816,11 +15816,11 @@ def test_initial_charge_proxy_classifies_invalid_inputs_across_all_containers(
     assert all(row.status is ResidualStatus.REFUSED for row in refused)
     assert all(row.numeric is None for row in refused)
     if path == "yield_series":
-        # The declared method gets past METHOD_UNKNOWN; this fixture intentionally
-        # leaves Langmuir geometry unstated, so that is the first scoring refusal.
+        # The area default gets past the apparatus gate. These fixtures still
+        # have no usable initial composition, so the engine-input refusal wins.
         assert all(
             row.refusal is not None
-            and row.refusal.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+            and row.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
             for row in refused
         )
     else:

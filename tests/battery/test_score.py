@@ -5742,16 +5742,10 @@ def test_static_equilibrium_pressure_sums_valid_reported_components() -> None:
 @pytest.mark.parametrize(
     ("quantity", "formula", "sample_phase", "phase_role"),
     (
-        (
-            Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
-            "SiO2",
-            Phase.L,
-            PhaseRole.SLAG,
-        ),
         (Quantity.ACTIVITY, "Mn", Phase.L, PhaseRole.METAL),
         (Quantity.ACTIVITY, "Cr2O3", Phase.CR, None),
     ),
-    ids=("phase-composition", "metal-activity", "crystalline-oxide-activity"),
+    ids=("metal-activity", "crystalline-oxide-activity"),
 )
 def test_static_equilibrium_non_slag_melt_rows_refuse_before_predictor(
     quantity: Quantity,
@@ -5804,6 +5798,782 @@ def test_static_equilibrium_non_slag_melt_rows_refuse_before_predictor(
     assert residual.refusal.detail["reason"] == (
         "static_equilibrium_method_is_vapour_rail_only"
     )
+
+
+@pytest.mark.parametrize(
+    ("quantity", "formula", "phase_role", "counter_role", "expected_rail"),
+    (
+        (
+            Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+            "SiO2",
+            PhaseRole.SLAG,
+            None,
+            Rail.MELT_ACTIVITY,
+        ),
+        (
+            Quantity.DISTRIBUTION_RATIO,
+            "Mn",
+            PhaseRole.SLAG,
+            PhaseRole.METAL,
+            Rail.REDOX,
+        ),
+    ),
+    ids=("phase-composition", "slag-metal-partition-ratio"),
+)
+def test_static_phase_assemblage_rows_reach_predictor(
+    quantity: Quantity,
+    formula: str,
+    phase_role: PhaseRole,
+    counter_role: PhaseRole | None,
+    expected_rail: Rail,
+) -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    identity = replace(
+        F.activity_identity(formula=formula),
+        quantity=quantity,
+        subtype=(
+            State.of("wt_percent")
+            if quantity is Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+            else State.not_applicable("distribution ratio")
+        ),
+        phase_role=State.of(phase_role),
+        counter_phase_role=(
+            State.not_applicable("not a ratio")
+            if counter_role is None
+            else State.of(counter_role)
+        ),
+    )
+    reference = F.observation(
+        f"static-phase-row-{quantity.value}-{formula}",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        source_id="static-source",
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.5"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+        predict=predict,
+    )
+
+    assert residual.rail is expected_rail
+    assert calls == [Engine.MAGEMIN]
+
+
+def test_static_total_pressure_default_is_excluded_from_measured_headline_and_mutation_bites(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    experiment = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.unknown("source does not print total pressure")
+            ),
+            sweep_gas=Located(State.unknown("source does not state a sweep gas")),
+        ),
+    )
+    # The phase-composition profile rejects valued activity axes, and an
+    # unknown required fO2 is not a comparable identity. Printed pO2 keeps
+    # the unprinted total pressure as the default under test.
+    identity = replace(
+        F.activity_identity(formula="SiO2"),
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        subtype=State.of("wt_percent"),
+        phase_role=State.of(PhaseRole.SLAG),
+        counter_phase_role=State.not_applicable("not a ratio"),
+        per=State.not_applicable("phase composition has no per basis"),
+        reference_state=State.not_applicable(
+            "phase composition has no activity reference"
+        ),
+        fO2_Pa=State.of(Decimal("1e-8")),
+        total_pressure_Pa=State.unknown("source does not print total pressure"),
+    )
+    reference = F.observation(
+        "static-total-pressure-default",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="work-1",
+    )
+    context = _context(F.work(), experiment, reference, review="reviewed")
+
+    def compile():
+        return compile_residual(
+            reference,
+            Engine.INTERNAL_ANALYTICAL,
+            context=context,
+            predict=lambda _engine, observation, **_kwargs: _predict(
+                Decimal("0.5"), observation.identity
+            ),
+        )[0]
+
+    residual = compile()
+    assert score_mod.flagged_strata(residual.notices) == (
+        score_mod.FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND,
+    )
+    _assert_flagged_residual_is_excluded_from_measured_headline(
+        residual, context, Engine.INTERNAL_ANALYTICAL
+    )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_mod,
+            "_static_total_pressure_stratum_notice",
+            lambda quantity, *, reason, band: score_mod._assumption_notice(
+                quantity, reason
+            ),
+        )
+        unstratified = compile()
+        assert score_mod.flagged_strata(unstratified.notices) == ()
+        headline = next(
+            row
+            for row in score_mod.headline_rows(
+                (unstratified,),
+                context=context,
+                engines=(Engine.INTERNAL_ANALYTICAL,),
+            )
+            if row["rail"] == Rail.MELT_ACTIVITY.value
+        )
+        assert headline["n"] == 1
+        with pytest.raises(AssertionError):
+            _assert_flagged_residual_is_excluded_from_measured_headline(
+                unstratified, context, Engine.INTERNAL_ANALYTICAL
+            )
+
+
+def test_printed_vacuum_static_notice_matches_phase_call_pressure() -> None:
+    """A printed vacuum uses the phase owner's 1 bar default, not an omission."""
+
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    experiment = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.unknown(
+                    "source mentions vacuum but prints no numeric total pressure"
+                )
+            ),
+            sweep_gas=Located(State.unknown("source does not state a sweep gas")),
+        ),
+    )
+    identity = replace(
+        F.activity_identity(formula="SiO2"),
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        subtype=State.of("wt_percent"),
+        phase_role=State.of(PhaseRole.SLAG),
+        counter_phase_role=State.not_applicable("not a ratio"),
+        per=State.not_applicable("phase composition has no per basis"),
+        reference_state=State.not_applicable(
+            "phase composition has no activity reference"
+        ),
+        # A valued fO2 is a printed oxygen pressure and never reaches the
+        # vacuum arm. Leave oxygen unknown so the printed vacuum text is
+        # the atmosphere classification under test.
+        fO2_Pa=State.unknown("source does not print oxygen pressure"),
+        total_pressure_Pa=State.unknown("source does not print total pressure"),
+    )
+    reference = F.observation(
+        "static-printed-vacuum-pressure",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="work-1",
+    )
+    context = _context(F.work(), experiment, reference, review="reviewed")
+    seen: list[object] = []
+
+    def predict(_engine, observation, **_kwargs):
+        seen.append(observation.identity.total_pressure_Pa)
+        return _predict(Decimal("0.5"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=context,
+        predict=predict,
+    )
+
+    assert seen
+    call_pressure = seen[0]
+    assert call_pressure is not None and call_pressure.is_value
+    assert call_pressure.value == BAR_PA_DECIMAL
+    reasons = [notice.reason for notice in residual.notices]
+    assert any(
+        "stated_default_total_pressure:" in reason
+        and "condensed-phase default" in reason
+        and "1 bar = 100000 Pa" in reason
+        for reason in reasons
+    )
+    assert not any(
+        "ambient total-pressure default is omitted" in reason for reason in reasons
+    )
+    assert not any(
+        notice.band == "static_total_pressure_unquantified_vacuum"
+        for notice in residual.notices
+    )
+    assert score_mod.flagged_strata(residual.notices) == (
+        score_mod.FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE,
+    )
+
+
+@pytest.mark.parametrize(
+    ("quantity", "formula", "reason"),
+    (
+        (
+            Quantity.ACTIVITY_COEFFICIENT,
+            "Cr",
+            "Eq. 24 is a regression over multiple chromium mole fractions below 10^-2.",
+        ),
+        (
+            Quantity.ACTIVITY,
+            "Cr2O3",
+            "Eq. 26 is reduced across multiple Cu-Cr alloy compositions.",
+        ),
+        (
+            Quantity.ACTIVITY,
+            "Cr2O3",
+            "Eq. 27 is reduced across multiple Cu-Cr alloy compositions.",
+        ),
+    ),
+    ids=(
+        "coefficient-regression",
+        "solid-activity-fit-eq26",
+        "solid-activity-fit-eq27",
+    ),
+)
+def test_static_activity_fit_across_compositions_is_not_an_observable(
+    quantity: Quantity, formula: str, reason: str
+) -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    identity = replace(
+        F.activity_identity(formula=formula),
+        quantity=quantity,
+        species=Species(formula, Phase.CR if formula == "Cr2O3" else Phase.L),
+        phase_role=(
+            State.of(PhaseRole.METAL)
+            if quantity is Quantity.ACTIVITY_COEFFICIENT
+            else None
+        ),
+        composition=State.unknown(reason),
+    )
+    reference = F.observation(
+        f"static-fit-{quantity.value}-{formula}",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        source_id="static-source",
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.5"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+        predict=predict,
+    )
+
+    assert calls == []
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.UNSUPPORTED
+    assert residual.refusal.detail["reason"] == "not_an_observable"
+
+
+def test_static_metal_activity_without_inputs_names_missing_inputs() -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    identity = replace(
+        F.activity_identity(formula="Mn"),
+        species=Species("Mn", Phase.L),
+        phase_role=State.of(PhaseRole.METAL),
+        temperature_K=State.unknown("temperature not printed"),
+        composition=State.unknown("alloy composition not printed"),
+        reference_state=State.unknown("activity reference state not stated"),
+    )
+    reference = F.observation(
+        "static-metal-activity-missing-inputs",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        source_id="static-source",
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.5"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+        predict=predict,
+    )
+
+    assert calls == []
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
+    assert residual.refusal.detail == {
+        "reason": "missing_input",
+        "quantity": "activity",
+        "phase_role": "metal",
+        "inputs": ["temperature_K", "composition", "reference_state"],
+    }
+
+
+def test_static_phase_composition_uses_typed_missing_composition_before_engine_call() -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    experiment = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(
+                State.unknown("source does not print total pressure")
+            ),
+            sweep_gas=Located(State.unknown("source does not state a sweep gas")),
+        ),
+    )
+    identity = replace(
+        F.activity_identity(formula="SiO2"),
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        composition=State.unknown("no usable composition is available"),
+        subtype=State.of("wt_percent"),
+        phase_role=State.of(PhaseRole.SLAG),
+        counter_phase_role=State.not_applicable("not a ratio"),
+        fO2_Pa=State.unknown("only an oxygen-potential range is printed"),
+        total_pressure_Pa=State.unknown("source does not print total pressure"),
+    )
+    reference = F.observation(
+        "static-phase-composition-missing-fo2",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        source_id="static-source",
+    )
+
+    residual, candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+    )
+
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
+    assert residual.refusal.detail == {"reason": "missing_input", "input": "composition"}
+    assert candidate is None
+    assert residual.execution.state is ExecutionState.NOT_PROBED
+    pressure_notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+    )
+    assert "default=1 atm (101325 Pa" in pressure_notice.reason
+    assert "flag=static_total_pressure_default" in pressure_notice.reason
+    assert reference.identity.total_pressure_Pa.is_unknown
+
+
+def test_static_phase_target_in_prediction_input_is_typed_and_guard_mutation_bites(
+    monkeypatch,
+) -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    composition = Composition(
+        basis="printed_phase_composition",
+        amount_basis=AmountBasis.MASS_PERCENT,
+        components=(
+            ("Na2O", Decimal("53.6")),
+            ("SiO2", Decimal("37.78")),
+            ("MgO", Decimal("6.28")),
+        ),
+    )
+    identity = replace(
+        F.activity_identity(formula="SiO2"),
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        composition=State.of(composition),
+        subtype=State.of("wt_percent"),
+        phase_role=State.of(PhaseRole.SLAG),
+        counter_phase_role=State.not_applicable("not a ratio"),
+    )
+    reference = replace(
+        F.observation(
+            "static-phase-own-target-in-input",
+            experiment.experiment_id,
+            identity,
+            Decimal("37.78"),
+            source_id="static-source",
+        ),
+        locator=F.loc(
+            page=6,
+            table="1",
+            note="row_label=15; column_header=slag SiO2, wt%; printed_cell=37.78",
+        ),
+        point_conditions={
+            "composition": Located(
+                State.of(composition),
+                locator=F.loc(
+                    page=6,
+                    table="1",
+                    note="row_label=15; column_header=final slag oxide composition, wt%",
+                ),
+            )
+        },
+    )
+    context = ScoreContext(
+        works={},
+        experiments={experiment.experiment_id: experiment},
+        observations={reference.observation_id: reference},
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("37.78"), observation.identity)
+
+    def assert_target_leakage_refusal(residual) -> None:
+        assert residual.status is ResidualStatus.REFUSED
+        assert residual.refusal is not None
+        assert residual.refusal.reason is RefusalReason.INPUT_COMPOSITION_IS_SCORED_PHASE_ANALYSIS
+        assert residual.refusal.detail == {
+            "category": "invalid_input",
+            "reason": "target_in_prediction_input",
+            "formula": "SiO2",
+            "input_amount": "37.78",
+            "observed_amount": "37.78",
+        }
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=context,
+        predict=predict,
+    )
+    assert_target_leakage_refusal(residual)
+    assert calls == []
+
+    # Removing the owner guard restores the circular score; this assertion
+    # proves the contract check fails if the production decision disappears.
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_mod,
+            "_static_target_in_prediction_input_detail",
+            lambda *_args, **_kwargs: None,
+        )
+        mutated, _candidate = compile_residual(
+            reference,
+            Engine.MAGEMIN,
+            context=context,
+            predict=predict,
+        )
+        with pytest.raises(AssertionError):
+            assert_target_leakage_refusal(mutated)
+
+
+def test_unverified_knudsen_pressure_is_scored_as_a_flagged_lower_bound(
+    monkeypatch,
+) -> None:
+    experiment = F.kems_experiment("unverified-regime-lower-bound", kn=None)
+    identity = _partial_identity()
+    reference = F.observation(
+        "unverified-regime-pressure-reading",
+        experiment.experiment_id,
+        identity,
+        Decimal("1"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+    )
+    # No same-point in-cell pressure context verifies the molecular-flow regime.
+    reference = replace(
+        reference,
+        point_conditions=None,
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim="0.10 dex",
+            value=Decimal("0.10"),
+            basis="log10_dex",
+        ),
+    )
+
+    def compile_at(candidate: Decimal):
+        return _compile(reference, experiment, _predict(candidate, identity))[0]
+
+    above = compile_at(Decimal("10"))
+    below = compile_at(Decimal("0.1"))
+    within_uncertainty = compile_at(Decimal("0.8"))
+
+    notice = next(
+        notice
+        for notice in above.notices
+        if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        and notice.reason.startswith(
+            "apparatus_unverified:in_cell_partial_pressure_sum;"
+        )
+    )
+    assert notice.reason.startswith(
+        "apparatus_unverified:in_cell_partial_pressure_sum; original_reason="
+    )
+    assert (
+        "; default=engine-native input path on the unchanged row; "
+        "flag=regime_unverified: source claims molecular-flow Knudsen effusion; "
+        "regime_default=authors' molecular-flow Knudsen claim; regime_limit="
+    ) in notice.reason
+    assert above.numeric is not None
+    assert above.numeric.value == Decimal("0")
+    assert above.status is not ResidualStatus.MISMATCH
+    assert below.numeric is not None
+    assert below.numeric.value == Decimal("-1.0")
+    assert below.status is ResidualStatus.MISMATCH
+
+    original_notice_builder = score_mod._flagged_stratum_notices
+
+    def without_regime_notice_token(*args, **kwargs):
+        notices = original_notice_builder(*args, **kwargs)
+        return tuple(
+            replace(
+                notice,
+                reason=notice.reason.replace(
+                    "flag=regime_unverified:", "flag=regime_label_changed:"
+                ),
+            )
+            if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+            else notice
+            for notice in notices
+        )
+
+    monkeypatch.setattr(
+        score_mod, "_flagged_stratum_notices", without_regime_notice_token
+    )
+    without_text_marker = compile_at(Decimal("10"))
+    assert without_text_marker.numeric is not None
+    assert without_text_marker.numeric.value == Decimal("0")
+
+    assert within_uncertainty.numeric is not None
+    assert abs(within_uncertainty.numeric.value) < Decimal("0.10")
+    assert within_uncertainty.status is ResidualStatus.MATCH
+
+    verified_experiment = F.kems_experiment("verified-regime-two-sided", kn=20)
+    verified_reference = replace(
+        reference,
+        observation_id="verified-regime-pressure-reading",
+        experiment_id=verified_experiment.experiment_id,
+    )
+    two_sided, _ = _compile(
+        verified_reference,
+        verified_experiment,
+        _predict(Decimal("10"), identity),
+    )
+    assert two_sided.numeric is not None
+    assert two_sided.numeric.value == Decimal("1.0")
+    assert two_sided.status is ResidualStatus.MISMATCH
+
+    explicit_failure_experiment = F.kems_experiment(
+        "explicit-regime-failure", kn=Decimal("0.1")
+    )
+    explicit_failure_reference = replace(
+        reference,
+        observation_id="explicit-regime-failure-reading",
+        experiment_id=explicit_failure_experiment.experiment_id,
+    )
+    explicit_failure, _ = _compile(
+        explicit_failure_reference,
+        explicit_failure_experiment,
+        _predict(Decimal("10"), identity),
+    )
+    assert explicit_failure.numeric is None
+    assert explicit_failure.refusal is not None
+    assert explicit_failure.refusal.reason is RefusalReason.EFFUSION_REGIME_UNVERIFIED
+
+
+def test_inoue_sulfur_static_phase_uses_flagged_c_co_point(monkeypatch) -> None:
+    from simulator.battery.fo2_ladder import (
+        _declared_static_co_pressure,
+        resolve_row_fo2,
+    )
+    from simulator.melt_backend.base import EquilibriumResult
+    from simulator.battery.source_declarations import SOURCE_DECLARATIONS, SourceRule
+    from simulator.source_ids import INOUE_SUITO_SULFUR_SOURCE_ID
+
+    temperature = Decimal("1523.15")
+    experiment = F.tabulation_experiment(
+        method=MethodToken.STATIC_EQUILIBRIUM,
+        T_K=temperature,
+    )
+    identity = replace(
+        F.activity_identity(formula="SiO2", T_K=temperature),
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        subtype=State.of("wt_percent"),
+        phase_role=State.of(PhaseRole.SLAG),
+        counter_phase_role=State.not_applicable("not a ratio"),
+        fO2_Pa=State.unknown("mixed potential; C-CO dominant per p. 518"),
+        total_pressure_Pa=State.unknown("P_CO=1 atm is stated on p. 518"),
+    )
+    reference = F.observation(
+        "inoue-sulfur-static-phase-row",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        source_id=INOUE_SUITO_SULFUR_SOURCE_ID,
+    )
+    resolved = resolve_row_fo2(
+        experiment,
+        None,
+        reference,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+    assert resolved is not None
+    assert resolved.route == "graphite_c_co_buffer"
+    assert resolved.notice is not None
+    assert "fo2_mixed_c_co_si_sio2_potential_c_co_dominant" in resolved.notice
+    assert "PDF p. 5, right-column paragraph and Eq. 14" in resolved.notice
+    located_co = _declared_static_co_pressure(
+        experiment, reference, Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+    )
+    assert located_co is not None and located_co.locator is not None
+    assert located_co.locator.page == 5
+    assert located_co.locator.published_page == 518
+    assert located_co.locator.equation == "14"
+    with monkeypatch.context() as source_rule_change:
+        source_rule_change.setitem(
+            SOURCE_DECLARATIONS[INOUE_SUITO_SULFUR_SOURCE_ID],
+            "static_co_partial_pressure_Pa",
+            SourceRule(Decimal("50662.5"), "test pressure override"),
+        )
+        changed_pressure = resolve_row_fo2(
+            experiment,
+            None,
+            reference,
+            quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        )
+        assert changed_pressure is not None
+        assert changed_pressure.route == resolved.route
+        assert changed_pressure.log10_fO2_bar != resolved.log10_fO2_bar
+        overridden_co = _declared_static_co_pressure(
+            experiment, reference, Quantity.EQUILIBRIUM_PHASE_COMPOSITION
+        )
+        assert overridden_co is not None
+        assert overridden_co.locator is None
+        assert changed_pressure.notice is None or (
+            "fo2_mixed_c_co_si_sio2_potential_c_co_dominant"
+            not in changed_pressure.notice
+        )
+
+    calls: list[dict[str, object]] = []
+
+    def hook(engine, **kwargs):
+        calls.append({"engine": engine, **kwargs})
+        return EquilibriumResult(
+            liquid_fraction=1.0,
+            phase_compositions={"slag": {"SiO2": 0.5}},
+        )
+
+    monkeypatch.setattr(score_mod, "_equilibrate_phase_assemblage", hook)
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+    )
+
+    assert len(calls) == 1
+    assert calls[0]["fO2_log"] == resolved.log10_fO2_bar
+    assert calls[0]["pressure_bar"] == 1.01325
+    assert any(
+        "fo2_mixed_c_co_si_sio2_potential_c_co_dominant" in notice.reason
+        for notice in residual.notices
+    )
+    pressure_notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+    )
+    assert "P_CO=1 atm" in pressure_notice.reason
+    assert "static_total_pressure_from_buffer_statement" in pressure_notice.reason
+    assert reference.identity.fO2_Pa.is_unknown
+    assert reference.identity.total_pressure_Pa.is_unknown
+    assert experiment.fO2_control is None
+
+    from simulator.battery import fo2_ladder
+    from types import SimpleNamespace
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            fo2_ladder,
+            "oxygen_condition",
+            lambda *_args, **_kwargs: SimpleNamespace(routes=()),
+        )
+        mutated = resolve_row_fo2(
+            experiment,
+            None,
+            reference,
+            quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        )
+        # This mutation removes the C-CO source condition. The production
+        # assertion above must fail under it rather than silently using a
+        # different fO2 route.
+        with pytest.raises(AssertionError):
+            assert (
+                mutated is not None
+                and mutated.route == "graphite_c_co_buffer"
+                and mutated.notice is not None
+                and "fo2_mixed_c_co_si_sio2_potential_c_co_dominant"
+                in mutated.notice
+            )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            fo2_ladder,
+            "_declared_static_co_pressure",
+            lambda *_args, **_kwargs: None,
+        )
+        mutated_residual, _candidate = compile_residual(
+            reference,
+            Engine.MAGEMIN,
+            context=ScoreContext(
+                works={},
+                experiments={experiment.experiment_id: experiment},
+                observations={reference.observation_id: reference},
+            ),
+        )
+        with pytest.raises(AssertionError):
+            assert any(
+                "static_total_pressure_from_buffer_statement" in notice.reason
+                for notice in mutated_residual.notices
+            )
 
 
 def test_rein_chipman_slag_silica_activity_reaches_predictor() -> None:
@@ -8102,9 +8872,14 @@ def test_unverified_kems_value_scores_flagged_without_printed_in_cell_pressures(
         "original_reason=incomplete printed species coverage; pressure sum is only a lower bound"
         in notice.reason
     )
-    assert "authority=extrapolated" in notice.reason
+    assert notice.reason.count("original_reason=") == 1
     pressure_limit = pressure_check.detail["pressure_limit_Pa"]
-    assert f"regime_limit={pressure_limit} Pa" in notice.reason
+    assert (
+        "; authority=extrapolated; default=engine-native input path on the unchanged row; "
+        "flag=regime_unverified: source claims molecular-flow Knudsen effusion; "
+        "regime_default=authors' molecular-flow Knudsen claim; "
+        f"regime_limit={pressure_limit} Pa"
+    ) in notice.reason
     assert notice.authority is Authority.EXTRAPOLATED
     assert notice.band == (
         f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
@@ -12946,6 +13721,8 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
             provenance = {
                 "experiment_id": experiment_id,
                 "engine": engine,
+                "temperature_K": 1973.15,
+                "duration_s": 48.0,
                 "oxygen_model": f"own oxygen balance: {engine}",
                 "surface_pO2_balance_floor": (
                     {
@@ -12983,6 +13760,21 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
                         alpha_arm="alpha_common_unity_sensitivity",
                         primary_geometry_policy_id="sphere_shrinking",
                         primary_oxide_wt_pct=values,
+                        trajectory=(
+                            residue.ResidueTrajectoryPoint(
+                                elapsed_s=48.0,
+                                temperature_K=1973.15,
+                                residue_mol={
+                                    "FeO": float(index + 10),
+                                    "MgO": 20.0,
+                                    "SiO2": 30.0,
+                                    "CaO": 4.0,
+                                    "Al2O3": 5.0,
+                                },
+                                evaporated_mol={},
+                                buffer_oxygen_exchange_mol=0.0,
+                            ),
+                        ),
                         sensitivity_band_wt_pct={name: (value - 1.0, value + 1.0) for name, value in values.items()},
                         provenance=provenance,
                     ),
@@ -12991,6 +13783,21 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
                         alpha_arm="alpha_runtime_catalog",
                         primary_geometry_policy_id="sphere_shrinking",
                         primary_oxide_wt_pct={**values, "FeO": values["FeO"] + 100.0},
+                        trajectory=(
+                            residue.ResidueTrajectoryPoint(
+                                elapsed_s=48.0,
+                                temperature_K=1973.15,
+                                residue_mol={
+                                    "FeO": float(index + 10),
+                                    "MgO": 20.0,
+                                    "SiO2": 30.0,
+                                    "CaO": 4.0,
+                                    "Al2O3": 5.0,
+                                },
+                                evaporated_mol={},
+                                buffer_oxygen_exchange_mol=0.0,
+                            ),
+                        ),
                         geometry_oxide_wt_pct={"sphere_shrinking": values},
                         sensitivity_band_wt_pct={name: (value - 2.0, value + 2.0) for name, value in values.items()},
                         provenance={"engine": engine, "alpha_arm": "alpha_runtime_catalog"},
@@ -13011,6 +13818,9 @@ def test_hashimoto_scoring_projects_by_experiment_and_carries_residue_flags(
         assert first_prediction.version is None
         assert "code_revision" not in first_prediction.refusal_detail
         assert first_prediction.value != second_prediction.value
+        assert first_prediction.refusal_detail["scored_trajectory_point"][
+            "elapsed_s"
+        ] == pytest.approx(48.0)
         assert first_prediction.refusal_detail["experiment_id"] == first.experiment_id
         assert first_prediction.refusal_detail["consumed_row"]["observation_id"] == first.observation_id
         assert first_prediction.refusal_detail["production_alpha_arm"]["alpha_arm"] == "alpha_runtime_catalog"

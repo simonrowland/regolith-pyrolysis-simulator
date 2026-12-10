@@ -96,7 +96,7 @@ from simulator.battery.source_declarations import (
     compilation_formation_basis_reason,
     compilation_formation_pressure,
 )
-from simulator.source_ids import SOSSI_FEGLEY_SOURCE_ID
+from simulator.source_ids import RICHTER_CAI_SOURCE_ID, SOSSI_FEGLEY_SOURCE_ID
 from simulator.battery.oxygen_identity import (
     _AIR_O2_MOLE_FRACTION,
     _ATM_BAR,
@@ -2147,6 +2147,7 @@ class _MassPercentClosureResult:
     dropped_mass: Decimal = Decimal("0")
     printed_analysis_total: Decimal | None = None
     unclosed_printed_oxide_total: Decimal | None = None
+    capability_gap_components: tuple[tuple[str, Decimal], ...] = ()
 
     def __iter__(self) -> Iterator[Composition | _CompositionRefusal | None]:
         # Preserve the established two-value unpacking at validation callers.
@@ -3083,7 +3084,7 @@ def _composition_from_plain(
         )
     pairs = tuple(
         (str(key), as_decimal(value))
-        for key, value in components
+        for key, value in (components.items() if _is_mapping(components) else components)
         if not _is_as_printed_provenance_echo(key)
     )
     if amount_basis is AmountBasis.MASS_PERCENT:
@@ -5448,6 +5449,10 @@ _COMPOSITION_COMPONENTS_RETAINED_BY_DEFAULT = tuple(
     for name in _COMPOSITION_COMPONENTS
     if name not in _COMPOSITION_COMPONENTS_REQUIRING_ENGINE_LISTING
 )
+# MAGEMin's oxide input cannot represent sodium sulfide. Keep its printed amount
+# out of the oxide vector, but carry it as a capability gap instead of treating
+# it as an unknown component that invalidates the supported oxides.
+_MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS = frozenset({"Na2S"})
 
 
 def _is_engine_oxide_component(name: str) -> bool:
@@ -6156,6 +6161,23 @@ def _mass_percent_composition_derivation(
         )
     dropped = dict(closure_result.dropped_components)
     dropped_mass = closure_result.dropped_mass
+    capability_gaps = dict(closure_result.capability_gap_components)
+    if derivation is not None and capability_gaps:
+        details = ", ".join(
+            f"{name}={amount} wt%" for name, amount in capability_gaps.items()
+        )
+        derivation = replace(
+            derivation,
+            inputs=tuple(
+                dict.fromkeys(
+                    (
+                        *derivation.inputs,
+                        "engine_capability_gap: printed component(s) omitted "
+                        f"from oxide input without zeroing: {details}",
+                    )
+                )
+            ),
+        )
     if (
         dropped
         and dropped_mass <= _MASS_PERCENT_MAXIMUM_DROPPED_UNKNOWN
@@ -7357,9 +7379,9 @@ def _wt_percent_conversion_or_refusal(
             else ()
         )
 
-        # Collect invalid-cell diagnostics from every closure contributor before
-        # evaluating the new closure checks; the final decision gives these
-        # Green-era refusals priority over class (b) closure refusals.
+        # Collect duplicate-key diagnostics from every closure contributor
+        # before evaluating the new closure checks; the final decision gives
+        # these Green-era refusals priority over class (b) closure refusals.
         diagnostics: list[tuple[str, str]] = []
         component_maps: list[Mapping[str, Any]] = []
         for component_map in (wt, *declared_maps):
@@ -7396,20 +7418,23 @@ def _wt_percent_conversion_or_refusal(
                 name, _has_mass_suffix = _mass_percent_component_key(
                     str(raw_name)
                 )
+                if _classify_composition_cell(raw_amount)[0] != "blank":
+                    continue
                 if (
-                    _classify_composition_cell(raw_amount)[0] == "blank"
-                    and not (
-                        _volatile_closure_component(name) is not None
-                        and name != "S"
-                    )
+                    _volatile_closure_component(name) is not None
+                    and name != "S"
                 ):
-                    diagnostics.append(
-                        (
-                            _GREEN_READ_OXIDE_MAP,
-                            "mass-percent composition contains invalid component cells",
-                        )
+                    continue
+                # Na2S is an engine capability gap. An em-dash sulfide on a
+                # closed oxide pair is not an invalid oxide cell.
+                if name in _MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS:
+                    continue
+                diagnostics.append(
+                    (
+                        _GREEN_READ_OXIDE_MAP,
+                        "mass-percent composition contains invalid component cells",
                     )
-
+                )
         try:
             oxide_wt = _oxide_mass_percent_components(
                 wt,
@@ -7571,7 +7596,16 @@ def _wt_percent_conversion_or_refusal(
                 )
             )
 
-        closure_wt = {**admitted_wt, **volatile_wt}
+        capability_gap_components = {
+            name: amount
+            for name, amount in dropped.items()
+            if name in _MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS
+        }
+        closure_wt = {
+            **admitted_wt,
+            **volatile_wt,
+            **capability_gap_components,
+        }
         for name, amount in closure_only_wt.items():
             if name not in closure_wt:
                 closure_wt[name] = amount
@@ -7611,9 +7645,18 @@ def _wt_percent_conversion_or_refusal(
             "mass-percent composition contains a negative or non-finite amount"
         ):
             diagnostics.append((_M1_ONLY_CLOSURE_CONTRIBUTOR, closure_error))
-        if dropped_mass > _MASS_PERCENT_MAXIMUM_DROPPED_UNKNOWN:
+        unhandled_dropped = {
+            name: amount
+            for name, amount in dropped.items()
+            if name not in _MASS_PERCENT_ENGINE_CAPABILITY_GAP_COMPONENTS
+        }
+        unhandled_dropped_mass = sum(
+            (abs(amount) for amount in unhandled_dropped.values()), Decimal("0")
+        )
+        if unhandled_dropped_mass > _MASS_PERCENT_MAXIMUM_DROPPED_UNKNOWN:
             details = ", ".join(
-                f"{name}={amount} wt%" for name, amount in dropped.items()
+                f"{name}={amount} wt%"
+                for name, amount in unhandled_dropped.items()
             )
             green_rejected_unsupported = any(
                 dropped_sources.get(name) == _GREEN_READ_OXIDE_MAP
@@ -7622,7 +7665,7 @@ def _wt_percent_conversion_or_refusal(
                 and name not in ATOMIC_WEIGHTS_G_PER_MOL
                 and _volatile_closure_component(name) is None
                 and _kume_formula_unit_oxide(name) is None
-                for name, amount in dropped.items()
+                for name, amount in unhandled_dropped.items()
             )
             diagnostics.append(
                 (
@@ -7730,6 +7773,7 @@ def _wt_percent_conversion_or_refusal(
             dropped_mass=dropped_mass,
             printed_analysis_total=printed_analysis_total,
             unclosed_printed_oxide_total=unclosed_printed_oxide_total,
+            capability_gap_components=tuple(capability_gap_components.items()),
         )
     except (ArithmeticError, ValueError) as exc:
         return _MassPercentClosureResult(
@@ -8014,7 +8058,7 @@ def _mass_percent_composition_located(
 
 
 def _total_iron_reported_as_feo_notice(
-    wt: Mapping[str, Decimal] | None,
+    wt: Mapping[str, object] | None,
     quantity: Quantity | None,
     origin: str,
 ) -> Notice | None:
@@ -9298,6 +9342,9 @@ _OPEN_SYSTEM_METHOD_TOKENS = frozenset(
     }
 )
 _OPEN_SYSTEM_STARTING_BULK_BAND = "open_system_starting_bulk"
+_SLAG_ONLY_STARTING_BULK_BAND = "slag_only_starting_bulk_metal_ratio_unprinted"
+_SLAG_ONLY_STARTING_BULK_CONTEXT = "table_context=initial metal and slag columns"
+_NA_LOSS_RATE_COLUMN = "column_header=ΔNa/(Na_init·t)"
 # The printed locator note, not the source id. "normalized to 100% anhydrous"
 # means the charge was hydrous and the stored vector has no H2O.
 _ANHYDROUS_NORMALIZATION_NOTE = "normalized to 100% anhydrous"
@@ -9345,6 +9392,21 @@ def _open_system_starting_bulk_causes(experiment: Experiment) -> tuple[str, ...]
     for needle, label in _OPEN_SYSTEM_PRINTED_CAUSES:
         if needle in text:
             causes.append(label)
+    characterization = experiment.sample.characterization
+    characterization_locator = (
+        characterization.locator if characterization is not None else None
+    )
+    if (
+        characterization_locator is not None
+        and _NA_LOSS_RATE_COLUMN in (characterization_locator.note or "")
+    ):
+        if characterization.state.is_value:
+            causes.append("source-located Na loss rate; evaporation not modelled")
+        elif characterization.state.is_unknown:
+            causes.append(
+                "source-located Na loss rate; dash in printed Na-loss column; "
+                "default=no evaporation correction"
+            )
     if re.search(r"\bflux\b", text):
         causes.append("flux")
     initial = experiment.sample.initial_composition
@@ -9386,22 +9448,6 @@ def _is_printed_phase_mass_stamp(state: object) -> bool:
     )
 
 
-def _keeps_existing_composition(state: object) -> bool:
-    """A composition already usable as itself is not replaced.
-
-    Missing, unknown, and the mass-percent printed-phase stamp are not
-    usable engine inputs. Any other value stays as the row stated it.
-    A printed unknown on the row is refused earlier, by
-    ``_row_printed_composition_unknown``.
-    """
-
-    if not isinstance(state, State) or not state.is_value:
-        return False
-    if _is_printed_phase_mass_stamp(state):
-        return False
-    return True
-
-
 def _row_printed_composition_unknown(
     point_conditions: Mapping[str, Located[Any]] | None,
 ) -> bool:
@@ -9410,7 +9456,9 @@ def _row_printed_composition_unknown(
     That is a printed blank, with a reason. It is this row's statement.
     An experiment-level, group-level, or neighbouring starting bulk must
     not fill it. A missing key is not this refusal: the starting bulk may
-    still be this row's printed start.
+    still be this row's printed start. A mass-percent conversion refusal is
+    generated from the row's analyzed phase map, not a printed blank; the
+    equilibrium starting bulk replaces that analysis as engine input.
     """
 
     conditions = point_conditions or {}
@@ -9421,6 +9469,10 @@ def _row_printed_composition_unknown(
             and isinstance(located.state, State)
             and located.state.is_unknown
         ):
+            if (located.state.reason or "").startswith(
+                "mass-percent composition is not usable:"
+            ):
+                continue
             return True
     return False
 
@@ -9788,6 +9840,10 @@ def _apply_equilibrium_starting_bulk(
     initial = experiment.sample.initial_composition
     if initial is None:
         return point_conditions, []
+    if initial.state.is_value and isinstance(initial.state.value, Mapping):
+        initial = _owner_initial_from_printed(initial)
+        if initial is None:
+            return point_conditions, []
     mass_percent_refusal = (
         initial.state.is_unknown
         and (initial.state.reason or "").startswith(
@@ -9797,55 +9853,78 @@ def _apply_equilibrium_starting_bulk(
     if mass_percent_refusal:
         if _row_printed_composition_unknown(point_conditions):
             return point_conditions, []
-        if _keeps_existing_composition(ident_kwargs.get("composition")):
-            return point_conditions, []
         ident_kwargs["composition"] = initial.state
-        existing_point = (point_conditions or {}).get("composition")
-        if not (
-            isinstance(existing_point, Located)
-            and _keeps_existing_composition(existing_point.state)
+        point_conditions = {
+            **(point_conditions or {}),
+            "composition": initial,
+        }
+    else:
+        if (
+            not initial.state.is_value
+            or not isinstance(initial.state.value, Composition)
+            or initial.state.value.amount_basis
+            not in {AmountBasis.MOLE_FRACTION, AmountBasis.MOL_INVENTORY}
         ):
-            point_conditions = {
-                **(point_conditions or {}),
-                "composition": initial,
-            }
-        return point_conditions, []
-    if (
-        not initial.state.is_value
-        or not isinstance(initial.state.value, Composition)
-        or initial.state.value.amount_basis
-        not in {AmountBasis.MOLE_FRACTION, AmountBasis.MOL_INVENTORY}
-    ):
-        return point_conditions, []
-    composition = initial.state.value
-    if only_basis is not None and composition.basis != only_basis:
-        return point_conditions, []
-        return point_conditions, []
-    if _row_printed_composition_unknown(point_conditions):
-        return point_conditions, []
-    if _keeps_existing_composition(ident_kwargs.get("composition")):
-        return point_conditions, []
-    composition_for_row = composition
-    if not is_proxy_composition_flag(composition.proxy_flag):
-        composition_for_row = composition_with_provenance(
-            composition, PRINTED_STARTING_BULK
+            return point_conditions, []
+        composition = initial.state.value
+        if only_basis is not None and composition.basis != only_basis:
+            return point_conditions, []
+        if _row_printed_composition_unknown(point_conditions):
+            return point_conditions, []
+        composition_for_row = composition
+        if not is_proxy_composition_flag(composition.proxy_flag):
+            composition_for_row = composition_with_provenance(
+                composition, PRINTED_STARTING_BULK
+            )
+        located = Located(
+            State.of(composition_for_row),
+            locator=initial.locator,
+            inference=initial.inference,
         )
-    located = Located(
-        State.of(composition_for_row),
-        locator=initial.locator,
-        inference=initial.inference,
-    )
-    ident_kwargs["composition"] = located.state
-    existing_point = (point_conditions or {}).get("composition")
-    if not (
-        isinstance(existing_point, Located)
-        and _keeps_existing_composition(existing_point.state)
-    ):
+        ident_kwargs["composition"] = located.state
         point_conditions = {
             **(point_conditions or {}),
             "composition": initial,
         }
     notices: list[Notice] = []
+    if initial.inference is not None:
+        capability_gap = next(
+            (
+                item
+                for item in initial.inference.inputs
+                if item.startswith("engine_capability_gap: ")
+            ),
+            None,
+        )
+        if capability_gap is not None:
+            notices.append(
+                Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(quantity,),
+                    reason=capability_gap,
+                    origin=origin,
+                )
+            )
+    starting_note = (
+        initial.locator.note.casefold()
+        if initial.locator is not None and initial.locator.note is not None
+        else ""
+    )
+    if _SLAG_ONLY_STARTING_BULK_CONTEXT in starting_note:
+        notices.append(
+            Notice(
+                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                affected_quantities=(quantity,),
+                reason=(
+                    "slag_only_starting_bulk_metal_ratio_unprinted: the engine uses "
+                    "the printed starting slag vector; no metal/slag mass ratio is "
+                    "reported and no correction is modelled"
+                ),
+                origin=origin,
+                band=_SLAG_ONLY_STARTING_BULK_BAND,
+                authority=Authority.BRIDGE,
+            )
+        )
     printed = experiment.sample.printed_composition
     printed_values = (
         printed.state.value
@@ -10041,7 +10120,12 @@ def _initial_charge_only_composition_proxy(
         # occupy identity while the point carries the refusal.
         reason = refusal_reasons[0] if refusal_reasons else None
         reason = reason or composition_unknown_reason()
-        invalid = Located(State.unknown(reason), locator=locator)
+        invalid = Located(
+            State.unknown(reason),
+            point_composition.locator
+            if isinstance(point_composition, Located) and point_composition.locator
+            else locator,
+        )
         conditions["composition"] = invalid
         return (
             replace(identity, composition=invalid.state),
@@ -10148,6 +10232,13 @@ def _initial_charge_only_composition_proxy(
                 conditions["composition"] = unknown
                 return replace(identity, composition=unknown.state), conditions, list(notices)
 
+    if composition is None:
+        located = conditions.get("composition")
+        if isinstance(located, Located) and located.state.is_value:
+            candidate = located.state.value
+            if isinstance(candidate, Composition):
+                composition = candidate
+                composition_locator = located.locator or locator
     printed = conditions.get("printed_composition")
     if (
         composition is None
@@ -10166,13 +10257,6 @@ def _initial_charge_only_composition_proxy(
                 composition_locator = initial.locator or locator
         if composition is None:
             refusal_reasons.append("printed initial charge is not a usable composition proxy")
-    if composition is None:
-        located = conditions.get("composition")
-        if isinstance(located, Located) and located.state.is_value:
-            candidate = located.state.value
-            if isinstance(candidate, Composition):
-                composition = candidate
-                composition_locator = located.locator or locator
     if composition is None and identity.composition is not None:
         if identity.composition.is_value and isinstance(
             identity.composition.value, Composition
@@ -10199,10 +10283,29 @@ def _initial_charge_only_composition_proxy(
         proxy_flag=INITIAL_CHARGE_ONLY_PROXY_FLAG,
         input_provenance=PRINTED_STARTING_BULK,
     )
+    starting_products = (
+        point_composition_context.get("starting_products_as_printed")
+        if isinstance(point_composition_context, Mapping)
+        else None
+    )
+    unreported_iron_addition = (
+        isinstance(starting_products, str)
+        and (
+            re.search(r"\+\s*Fe(?:2O3)?(?:\s|$)", starting_products)
+            is not None
+        )
+    )
     located_proxy = Located(State.of(composition), locator=composition_locator)
     conditions["composition"] = located_proxy
     updated_identity = replace(identity, composition=State.of(composition))
     if quantity is not None:
+        proxy_notice = INITIAL_CHARGE_ONLY_PROXY_NOTICE
+        if unreported_iron_addition:
+            proxy_notice += (
+                "; default: added Fe/Fe2O3 mass omitted from the input composition "
+                f"because Table 4 lists {starting_products!r} and the source does "
+                "not print its amount"
+            )
         updated_notices.append(
             Notice(
                 kind=NoticeKind.SOURCE_DISAGREEMENT,
@@ -10210,11 +10313,33 @@ def _initial_charge_only_composition_proxy(
                 reason=(
                     f"{SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX} "
                     f"composition_role={INITIAL_CHARGE_ONLY_PROXY_FLAG}: "
-                    f"{INITIAL_CHARGE_ONLY_PROXY_NOTICE}"
+                    f"{proxy_notice}"
                 ),
                 origin=origin,
             )
         )
+        if unreported_iron_addition:
+            iron_components = point_oxide_map or point_declared_component_map
+            if iron_components is None and isinstance(
+                point_composition_context, Mapping
+            ):
+                raw_point_conditions = point_composition_context.get(
+                    "point_conditions"
+                )
+                if isinstance(raw_point_conditions, Mapping):
+                    iron_components = _printed_composition_map(
+                        raw_point_conditions.get("composition")
+                    )
+            iron_notice = _total_iron_reported_as_feo_notice(
+                iron_components,
+                quantity,
+                origin,
+            )
+            if iron_notice is not None and not any(
+                notice.kind is NoticeKind.TOTAL_IRON_REPORTED_AS_FEO
+                for notice in updated_notices
+            ):
+                updated_notices.append(iron_notice)
     return updated_identity, conditions, updated_notices
 
 
@@ -19462,8 +19587,14 @@ def select_declared_source(
             unused_ancillary=unused,
             field_name=name,
         )
+    diagnostic_fields = [
+        str(name)
+        for name in payload
+        if not _is_as_printed_provenance_echo(name)
+    ]
     return _unavailable_selection(
-        f"no mapped {q_token.value} field selected; source fields: " + ", ".join(payload),
+        f"no mapped {q_token.value} field selected; source fields: "
+        + ", ".join(diagnostic_fields),
         condition_ranges=condition_ranges,
         unused_ancillary=unused,
     )
@@ -22189,7 +22320,7 @@ def _gate8_notice_from_calibration(
     )
     reason = (
         f"buffer_relative_fO2_converted: buffer={buffer}; "
-        f"offset_as_printed={offset_as_printed}; calibration={calibration_id}; "
+        f"printed offset={offset_as_printed}; calibration={calibration_id}; "
         f"T={temperature_K} K; authority={authority}; "
         f"calibration_range={lo:g}–{hi:g} K; band={band_text}; "
         f"band_basis={band_basis}; "
@@ -22966,7 +23097,7 @@ def _decision_for_buffer(
         parts.append("pressure_coefficient_spread=yes")
     if request.unmatched_calibration:
         parts.append(f"unmatched_calibration={request.unmatched_calibration}")
-    parts.append(f"buffer_as_printed={request.buffer_as_printed}")
+    parts.append(f"printed buffer={request.buffer_as_printed}")
     if evaluation.region is not None:
         parts.append(f"region={evaluation.region}")
     parts.extend(_edge_offset_text(item) for item in evaluation.edge_offsets)
@@ -27578,7 +27709,7 @@ class Migrator:
     @staticmethod
     def _richter_table1_sample_inputs(doc: Mapping[str, Any]) -> Mapping[str, Any]:
         """Lift Richter Table 1's run-specific mass and starting area to experiments."""
-        if doc.get("source_id") != "kems-010-richter-2007":
+        if doc.get("source_id") != RICHTER_CAI_SOURCE_ID:
             return doc
         samples: dict[str, tuple[Decimal, Decimal, Mapping[str, Any]]] = {}
         species = doc.get("species") or {}
@@ -32586,7 +32717,8 @@ class Migrator:
                     "melt_reference_pairing",
                 }
             } or None
-        # Only closure-rule refusals suppress green's identity write.
+        # Closure refusals and missing-major initial-charge children suppress
+        # Green's identity overwrite.
         point_mass_closure_refused = any(
             refusal.closure_refusal
             for refusal in point_composition_refusal_classifications
@@ -32657,11 +32789,6 @@ class Migrator:
             )
             and not (
                 preserve_initial_charge_identity
-                and isinstance(ident_kwargs.get("composition"), State)
-                and ident_kwargs["composition"].is_value
-                and isinstance(ident_kwargs["composition"].value, Composition)
-                and ident_kwargs["composition"].value.proxy_flag
-                == INITIAL_CHARGE_ONLY_PROXY_FLAG
             )
             and not (
                 q_token_point is Quantity.RESIDUE_COMPONENT_COMPOSITION
