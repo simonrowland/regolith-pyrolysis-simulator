@@ -5984,10 +5984,14 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   +    4 Richter starting-material table cells (t-2067)
 #   = 13323.
 #   + 1922 (2026-12-10, w1209b289): Saini 2023 printed-pages locators moved to the corpus, digest-pinned; source-blind only when the corpus is unmounted.
-#   = 15245 on the accepted b289 tree. The merged-tree validator key-set probe
-#   measured 15859 total: 614 additions (228 Jung, 60 Morizane, 326 Park),
-#   no removed baseline keys, and no source ids outside those three.
-_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 15859
+#   = 15245 on the accepted b289 tree.
+#   + 2010 coverage-batch additions from the production validator key-set diff:
+#     Cohen 126, Gibson-Hubbard 1973 42, Richter 227, Nagahara 59, Neuman 5,
+#     Shimaoka 181, Ulyanov-Nazarov 11, Ulyanov-Yakovlev 488,
+#     Yakovlev-Kosolapov 32, Yakovlev-Parfenova 289, and Yu 550.
+#   = 17869 total, with no removed baseline keys. The Morizane/Park
+#   controller locator tip changed no source-blind keys.
+_UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 17869
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -6189,18 +6193,8 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     ambiguous_ids = unmounted["ambiguous_observation_id"]
     missing_ids = unmounted["missing_observation_id"]
     non_finite = unmounted["non_finite_evidence"]
-    # Exact unmounted census, not a ceiling. Without the corpus mounted, every pin
-    # whose locator opens corpus text counts as source-blind. Validator derivation:
-    #   124 barin-1995 + 7 reservoir = 131
-    #   + 1199 + 58 + 612 CMAS pins = 2000
-    #   + 7773 Jang + 1092 Pretorius + 576 Gaillard + 820 Mathieu + 558 Lopatin
-    #   = 12819
-    #   + 500 Lester Table 2-1 = 13319
-    #   + 4 Richter starting-material cells = 13323.
-    #   + 1922 (2026-12-10, w1209b289): Saini 2023 printed-pages locators moved to the corpus, digest-pinned; source-blind only when the corpus is unmounted.
-    #   = 15245 on the accepted b289 tree. The merged-tree validator key-set probe
-    #   measured 15859 total: 614 additions (228 Jung, 60 Morizane, 326 Park),
-    #   no removed baseline keys, and no source ids outside those three.
+    # The measured unmounted total and its source key-set derivation are pinned
+    # beside _UNMOUNTED_SOURCE_BLIND_PINS_COUNT above.
     assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_COUNT
     assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)

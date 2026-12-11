@@ -21713,6 +21713,26 @@ def _mass_interval_kg(
     return low, high
 
 
+def _approximate_point_mass_kg(
+    located: object, scale: Decimal
+) -> tuple[Decimal, Locator | None] | None:
+    state = getattr(located, "state", None)
+    if state is None or not getattr(state, "is_value", False):
+        return None
+    value = getattr(state, "value", None)
+    if (
+        not isinstance(value, Value)
+        or value.kind is not ValueKind.POINT
+        or value.point is None
+        or not value.approximate
+    ):
+        return None
+    amount = value.point * scale
+    if not amount.is_finite() or amount <= 0:
+        return None
+    return amount, getattr(located, "locator", None)
+
+
 def _locator_pin(locator: object) -> str:
     note = getattr(locator, "note", None)
     page = getattr(locator, "page", None)
@@ -21725,6 +21745,14 @@ def _locator_pin(locator: object) -> str:
             text = text[:157] + "..."
         parts.append(f"note={text}")
     return ", ".join(parts) if parts else "locator-absent"
+
+
+def _approximate_mass_point_flag(amount: Decimal, locator: object) -> str:
+    return (
+        "sample_mass_default_from_approximate_printed_point: "
+        f"mass_kg={amount}; basis=approximate printed point; "
+        f"pin={_locator_pin(locator)}"
+    )
 
 
 def _typical_mass_from_texts(
@@ -22023,13 +22051,33 @@ def _resolved_mass_kg(
         _located_point,
     )
 
+    approximate_condition_mass = None
+    conditions = observation.point_conditions or {}
     for condition_name, scale in _PRINTED_MASS_FIELD_SCALES:
+        candidate = conditions.get(condition_name)
+        approximate = _approximate_point_mass_kg(candidate, scale)
+        if approximate is not None:
+            if approximate_condition_mass is None:
+                approximate_condition_mass = approximate
+            continue
         found = _observation_condition_amount(observation, condition_name, scale)
         if found is not None and found[0] > 0:
             return _ResolvedMassKg(found[0], found[1], None)
+    if approximate_condition_mass is not None:
+        amount, locator = approximate_condition_mass
+        return _ResolvedMassKg(
+            amount, locator, None, _approximate_mass_point_flag(amount, locator)
+        )
     sample = None if experiment is None else getattr(experiment, "sample", None)
     located_mass = None if sample is None else getattr(sample, "mass_kg", None)
-    sample_mass = _located_point(located_mass)
+    sample_approximate_mass = _approximate_point_mass_kg(
+        located_mass, Decimal(1)
+    )
+    sample_mass = (
+        None
+        if sample_approximate_mass is not None
+        else _located_point(located_mass)
+    )
     if sample_mass is not None and sample_mass > 0.0:
         return _ResolvedMassKg(
             Decimal(str(sample_mass)),
@@ -22093,15 +22141,20 @@ def _resolved_mass_kg(
             None,
             flag,
         )
-    identity_mass = _identity_sample_mass_kg(observation)
-    if identity_mass is not None:
+    if sample_approximate_mass is not None:
+        amount, locator = sample_approximate_mass
         return _ResolvedMassKg(
-            Decimal(str(identity_mass)), None, "identity.sample_mass_kg"
+            amount, locator, None, _approximate_mass_point_flag(amount, locator)
         )
     if sample is not None:
         derived = _geometry_mass_kg(sample)
         if derived is not None:
             return derived
+    identity_mass = _identity_sample_mass_kg(observation)
+    if identity_mass is not None:
+        return _ResolvedMassKg(
+            Decimal(str(identity_mass)), None, "identity.sample_mass_kg"
+        )
     raise ResidueInventoryRefusal(
         "sample_mass_not_stated",
         f"no printed starting mass for sample {sample_token}",
@@ -22197,6 +22250,10 @@ def _sample_mass_stated_default(flag: str) -> StatedDefault:
     # reason when no mass information was printed.
     if flag.startswith("sample_mass_default_from_printed_range:"):
         original_reason = "sample_mass_default_from_printed_range"
+    elif flag.startswith(
+        "sample_mass_default_from_approximate_printed_point:"
+    ):
+        original_reason = "sample_mass_approximate_printed_point"
     else:
         original_reason = "sample_mass_not_stated"
     return StatedDefault(

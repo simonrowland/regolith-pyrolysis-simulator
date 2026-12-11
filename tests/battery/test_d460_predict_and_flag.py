@@ -129,7 +129,33 @@ def test_experiment_mass_precedence_is_mutation_killed(monkeypatch) -> None:
         assert resolved.flag is not None
         assert resolved.flag.startswith("sample_mass_default_from_printed_range:")
 
+    def assert_printed_geometry_wins() -> None:
+        from simulator.battery.residue import _HASHIMOTO_DENSITY_KG_M3
+
+        volume = Decimal("0.000001")
+        geometry_experiment = SimpleNamespace(
+            sample=SimpleNamespace(
+                mass_kg=None,
+                volume_m3=Located(
+                    State.of(Value(ValueKind.POINT, point=volume)),
+                    _locator("1 cm3"),
+                ),
+                form=None,
+            )
+        )
+        resolved = score._resolved_mass_kg(
+            observation, "row", geometry_experiment
+        )
+        assert resolved.amount == volume * Decimal(
+            str(_HASHIMOTO_DENSITY_KG_M3)
+        )
+        assert resolved.flag is not None
+        assert resolved.flag.startswith(
+            "sample_mass_default_from_printed_geometry:"
+        )
+
     assert_printed_range_wins()
+    assert_printed_geometry_wins()
     original = score._resolved_mass_kg
 
     def old_identity_first(observation, sample_token, experiment=None):
@@ -145,6 +171,8 @@ def test_experiment_mass_precedence_is_mutation_killed(monkeypatch) -> None:
     monkeypatch.setattr(score, "_resolved_mass_kg", old_identity_first)
     with pytest.raises(AssertionError):
         assert_printed_range_wins()
+    with pytest.raises(AssertionError):
+        assert_printed_geometry_wins()
 
 
 def test_geometric_mean_is_mutation_killed(monkeypatch) -> None:
@@ -191,6 +219,39 @@ def test_printed_typical_mass_is_derived_and_flagged() -> None:
     assert "~15 mg" in resolved.flag
     assert "Approximately 15 mg" in resolved.flag
     assert resolved.endpoint_low_kg is None
+
+
+def test_approximate_mass_points_stay_flagged_before_identity() -> None:
+    approximate_mass = Value(
+        ValueKind.POINT,
+        point=Decimal("0.000015"),
+        approximate=True,
+    )
+    observation = _observation()
+    observation.identity.sample_mass_kg = State.of(Decimal("0.001"))
+    experiment = _sample_mass(approximate_mass, "Printed about 15 mg per charge.")
+
+    resolved_sample_mass = _resolved_mass_kg(observation, "row", experiment)
+
+    assert resolved_sample_mass.amount == Decimal("0.000015")
+    assert resolved_sample_mass.flag is not None
+    assert resolved_sample_mass.flag.startswith(
+        "sample_mass_default_from_printed_typical:"
+    )
+    assert "about 15 mg" in resolved_sample_mass.flag
+
+    observation.point_conditions = {
+        "sample_mass_kg": Located(
+            State.of(approximate_mass), _locator("approximately 15 mg")
+        )
+    }
+    resolved_condition_mass = _resolved_mass_kg(observation, "row")
+
+    assert resolved_condition_mass.amount == Decimal("0.000015")
+    assert resolved_condition_mass.flag is not None
+    assert resolved_condition_mass.flag.startswith(
+        "sample_mass_default_from_approximate_printed_point:"
+    )
 
 
 def test_printed_volume_derives_mass_from_the_sphere_density() -> None:
@@ -478,6 +539,8 @@ def test_flags_reach_the_scored_notice_strata() -> None:
             "sample_mass_default_from_printed_range: "
             "low_kg=0.000005; high_kg=0.000070",
             "sample_mass_default_from_printed_typical: mass_kg=0.000015; quote=~15 mg",
+            "sample_mass_default_from_approximate_printed_point: "
+            "mass_kg=0.000015; basis=approximate printed point",
             "pressure_default_from_printed_range: low_Pa=0.001; high_Pa=0.01; "
             "geometric_mean_Pa=0.003162277660168379; "
             "stated_default_total_pressure: geometric_mean of the printed interval",
@@ -510,7 +573,7 @@ def test_flags_reach_the_scored_notice_strata() -> None:
         if notice.kind is NoticeKind.STATED_DEFAULT
         and notice.reason.startswith("sample_mass_default_")
     ]
-    assert len(mass_notices) == 2
+    assert len(mass_notices) == 3
     assert all(
         notice.stated_default is not None
         and notice.stated_default.axis == "sample_mass_kg"
@@ -533,6 +596,18 @@ def test_flags_reach_the_scored_notice_strata() -> None:
     )
     assert typical_notice.stated_default is not None
     assert typical_notice.stated_default.original_reason == "sample_mass_not_stated"
+    approximate_notice = next(
+        notice
+        for notice in mass_notices
+        if notice.reason.startswith(
+            "sample_mass_default_from_approximate_printed_point:"
+        )
+    )
+    assert approximate_notice.stated_default is not None
+    assert (
+        approximate_notice.stated_default.original_reason
+        == "sample_mass_approximate_printed_point"
+    )
     strata = flagged_strata(notices)
     assert FLAGGED_STRATUM_STATED_DEFAULT_TOTAL_PRESSURE in strata
     assert FLAGGED_STRATUM_STATED_DEFAULT in strata
@@ -1142,7 +1217,7 @@ def test_nagahara_prices_the_vacuum_default() -> None:
         assert resolved.amount == Decimal("15") * Decimal("1e-6")
         assert resolved.flag is not None
         assert resolved.flag.startswith("sample_mass_default_from_printed_typical:")
-        assert "~15 mg" in resolved.flag
+        assert "about 15 mg" in resolved.flag
     context = ScoreContext(
         works=result.works,
         experiments=result.experiments,
