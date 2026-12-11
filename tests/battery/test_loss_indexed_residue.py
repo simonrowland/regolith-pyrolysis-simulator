@@ -828,11 +828,54 @@ def test_unsupported_component_stays_on_the_analysed_total(monkeypatch):
     assert notices[0].reason == flag
 
 
-def test_ferric_blocker_still_refuses_after_the_omission(monkeypatch):
-    """P2O5 is removed. Fe2O3 is not folded, so the ferric refusal returns."""
+def test_residue_engine_input_folds_ferric_through_the_owner(monkeypatch):
+    """P2O5 stays omitted. Fe2O3 is folded by the melt-rail owner.
+
+    The caller's inventory is not rewritten. Once ferric iron is no longer
+    a blocker, MnO is the spectator it already was.
+    """
 
     import simulator.battery.residue as residue
 
+    flags: set[str] = set()
+    seen, model = _openimcc_pressure_model(monkeypatch, flags)
+    inventory = {
+        "SiO2": 1.0,
+        "FeO": 0.1,
+        "Fe2O3": 0.2,
+        "P2O5": 0.01,
+        "MnO": 0.01,
+    }
+    before = dict(inventory)
+    model(dict(inventory), -10.0)
+    assert inventory == before
+    assert seen[-1]["SiO2"] == 1.0
+    assert seen[-1]["FeO"] == pytest.approx(0.5)
+    assert "Fe2O3" not in seen[-1]
+    assert "P2O5" not in seen[-1]
+    assert "MnO" not in seen[-1]
+    assert any(item.startswith("residue_spectator:") for item in flags)
+    assert any(
+        item.startswith("unsupported_component_omitted") for item in flags
+    )
+    notices = tuple(getattr(model, "ferric_fold_notices", ()))
+    assert any(row.get("code") == "openimcc_fe2o3_fold" for row in notices)
+    assert any(
+        row.get("code") == "openimcc_ferric_component_collapsed" for row in notices
+    )
+    assert any(row.get("message") == "ferric component collapsed until d-072" for row in notices)
+
+
+def test_bypassing_the_ferric_fold_returns_the_refusal(monkeypatch):
+    """A bypass of fold_ferric_to_feot sends raw Fe2O3 and the refusal returns."""
+
+    import simulator.battery.residue as residue
+    from simulator.melt_backend import openimcc_bridge
+
+    def passthrough(composition_mol):
+        return composition_mol, ()
+
+    monkeypatch.setattr(openimcc_bridge, "fold_ferric_to_feot", passthrough)
     flags: set[str] = set()
     seen, model = _openimcc_pressure_model(monkeypatch, flags)
     inventory = {"SiO2": 1.0, "Fe2O3": 0.2, "P2O5": 0.01, "MnO": 0.01}
@@ -847,6 +890,7 @@ def test_ferric_blocker_still_refuses_after_the_omission(monkeypatch):
     assert any(
         item.startswith("unsupported_component_omitted") for item in flags
     )
+    assert tuple(getattr(model, "ferric_fold_notices", ())) == ()
 
 
 def test_phosphate_with_manganese_holds_the_spectator(monkeypatch):

@@ -1630,6 +1630,7 @@ def _make_residue_pressure_model(
 
         from simulator.diagnostic_helpers.binary_pot_battery import (
             _ENGINE_OUTER_TIMEOUT_S,
+            _carried_ferric_fold_notice,
         )
         from simulator.melt_backend import openimcc_bridge
         from simulator.melt_backend.openimcc_bridge import (
@@ -1643,6 +1644,7 @@ def _make_residue_pressure_model(
         # in-domain moles have moved, do not mint a second wt% flag.
         frozen_spectator_flag: list[str] = []
         frozen_omission_flag: list[str] = []
+        frozen_ferric_fold_notices: list[dict[str, object]] = []
 
         def pressure_model(
             inventory: Mapping[str, float], log10_pO2_bar: float
@@ -1655,10 +1657,42 @@ def _make_residue_pressure_model(
                 current_composition = {
                     oxide: amount for oxide, amount in key if amount > 0.0
                 }
+                # Vacuum free evaporation, 2000 °C, total P ~1e-3 Pa.
+                # Holzheid IW (feo_iw_log10_fO2_bar) at 2273.15 K is
+                # -5.989 log10(fO2/bar). pO2 cannot exceed the total, so
+                # log10(fO2/bar) <= -8, which is IW-2.01. Kress91
+                # (kress91_fe3_over_sigma_fe, Ulyanov charge, that T and
+                # 1e-8 bar) gives Fe3+/ΣFe = 1.50e-2 at the ceiling and
+                # 2.50e-3 at 1e-4 of the total. 2000 °C is the REF-053
+                # confirmed extrapolation band, not the 1200–1630 °C
+                # calibration band. Equilibrium ferric iron is negligible
+                # next to the printed Fe3+/ΣFe, so FeOt is the engine input.
+                # fold_ferric_to_feot owns the mole fold. Do not retype it.
+                #
+                # Fe2O3 -> 2 FeO + 1/2 O2 releases M(O)/M(Fe2O3) =
+                # 15.999/159.687 = 0.10019 of the Fe2O3 mass. That oxygen
+                # is part of the measured mass loss at t>0. It is not added
+                # to the integrator: the printed loss anchor is the clock.
+                # Ulyanov prints 5.59 wt% Fe2O3, so the release is 0.560 wt%
+                # of that printed number (0.558 wt% of the 100.32 oxide sum).
+                # That is under the figure-read half-width of 1.5 mass-loss
+                # points, so the anchor is not moved. Yakovlev prints 15.35
+                # wt% Fe2O3 and no FeO, so the release is 1.538 wt% (1.533
+                # wt% of the 100.34 oxide sum), over 1.5. That series prints
+                # no loss, and its time route has no anchor to move.
+                folded_composition, fold_notices = (
+                    openimcc_bridge.fold_ferric_to_feot(current_composition)
+                )
+                if fold_notices and not frozen_ferric_fold_notices:
+                    frozen_ferric_fold_notices.extend(
+                        _carried_ferric_fold_notice(row) for row in fold_notices
+                    )
                 # Same object when every positive oxide is in the parent basis,
                 # so an in-domain charge keeps today's cache key and floats.
+                # The fold runs first. A ferrous charge is still that object.
+                # A raw Fe2O3 left by a bypass of the fold is still the blocker.
                 engine_composition, spectators, omitted = (
-                    _partition_openimcc_residue_composition(current_composition)
+                    _partition_openimcc_residue_composition(folded_composition)
                 )
                 if omitted:
                     # The starting omitted wt% is the disclosed fraction.
@@ -1697,8 +1731,9 @@ def _make_residue_pressure_model(
                 except ImccNonconvergenceError as exc:
                     raise ResidueEngineNonconvergence("openimcc", str(exc)) from exc
                 except IsolatedOpenImccWorkerError as exc:
-                    # S and P2O5 are omitted before this call. A ferric
-                    # charge, an unknown component, or a pack that still
+                    # S and P2O5 are omitted before this call. Ferric iron
+                    # is folded onto FeOt before the partition. A bypass of
+                    # that fold, an unknown component, or a pack that still
                     # names extension parents is outside the call. The
                     # bridge already names that refusal. Leaving the worker
                     # error uncaught aborts the whole score instead of the row.
@@ -1745,6 +1780,7 @@ def _make_residue_pressure_model(
                 for species, _reaction in gas_channels
             }
 
+        pressure_model.ferric_fold_notices = frozen_ferric_fold_notices
         return pressure_model
 
     if engine == "internal-analytical":
@@ -3932,6 +3968,7 @@ def predict_knudsen_residue_composition(
             diagnostic = {"refusal": getattr(exc, "reason", str(exc))}
         _append_omission_notices(notices, pressure_callbacks)
         _attach_unsupported_component_notices(notices, flags)
+        _attach_ferric_fold_notices(notices, pressure_callbacks)
         formula_oxygen_atoms_mol = math.fsum(
             amount * _formula_terms(oxide)[0].get("O", 0.0)
             for oxide, amount in primary.residue_mol.items()
@@ -3965,6 +4002,7 @@ def predict_knudsen_residue_composition(
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
         _append_omission_notices(notices, pressure_callbacks)
         _attach_unsupported_component_notices(notices, flags)
+        _attach_ferric_fold_notices(notices, pressure_callbacks)
         exc.provenance = provenance
         exc.notices = tuple(notices)
         raise
@@ -7834,9 +7872,12 @@ def _predict_sossi_residue_cohort(
 
 
 # OpenIMCC can be called on a charge that also carries Cr2O3 and MnO.
-# Those two are the only oxides held out of the activity call. Na2O, K2O,
-# Rb2O and Fe2O3 are not held: alkalis are the evaporating species, and
-# positive Fe2O3 is the kernel's ferric refusal. Do not fold Fe2O3 onto FeO.
+# Those two are the only oxides held out of the activity call. Na2O, K2O
+# and Rb2O are not held: alkalis are the evaporating species, and Rb2O
+# has no activity. The pressure model folds positive Fe2O3 onto FeOt
+# through fold_ferric_to_feot before this partition. A bypass of that
+# fold leaves Fe2O3 here, and the original mapping is returned so the
+# kernel's ferric refusal still fires.
 #
 # Derivation, Neuman fused-bead cation fractions at 2073.15 K and IW-1,
 # catalog liquid-oxide Antoine, Raoultian activity:
@@ -7857,9 +7898,8 @@ _NEGLIGIBLE_OPENIMCC_SPECTATORS = frozenset({"Cr2O3", "MnO"})
 RESIDUE_SPECTATOR_FLAG_PREFIX = "residue_spectator:"
 # openimcc.model._SP_EXTENSION_PARENTS for the core pack. evaluate()
 # raises ImccSPComponentRequiresExtensionError when either name is
-# nonzero and the pack has no extension parents. Fe2O3 is not here:
-# this path does not fold it onto FeO, and a positive ferric amount
-# remains that kernel refusal. This is not
+# nonzero and the pack has no extension parents. Fe2O3 is not here.
+# The pressure model folds it before this partition. This is not
 # `_without_unpriced_analytical_channels`: that helper drops unpriced
 # gas names and keeps the parent in the activity call.
 _OPENIMCC_CORE_PACK_UNREPRESENTABLE = frozenset({"S", "P2O5"})
@@ -8029,6 +8069,33 @@ def _attach_unsupported_component_notices(
         )
         if notice not in notices:
             notices.append(notice)
+
+
+def _attach_ferric_fold_notices(
+    notices: list[Any], callbacks: Mapping[Any, Any]
+) -> None:
+    """Copy the fold owner's carried notices onto the score row.
+
+    ``_carried_ferric_fold_notice`` already set kind and reason. The
+    knudsen row publishes ``notices``. kind ``openimcc_notice`` is the
+    same ENGINE_MODEL_CAVEAT ``cell_notices`` uses for that kind.
+    """
+
+    from simulator.battery.enums import NoticeKind, Quantity
+    from simulator.battery.records import Notice
+
+    for callback in callbacks.values():
+        for row in getattr(callback, "ferric_fold_notices", ()) or ():
+            if not isinstance(row, Mapping):
+                continue
+            notice = Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                reason=str(row.get("reason") or row.get("code") or "openimcc_notice"),
+                origin="openimcc residue composition",
+            )
+            if notice not in notices:
+                notices.append(notice)
 
 
 def _format_residue_spectator_flag(
