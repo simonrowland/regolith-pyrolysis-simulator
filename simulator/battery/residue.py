@@ -2462,44 +2462,21 @@ def _composition_oxide_wt_percent(composition: object) -> dict[str, float] | Non
     return weights
 
 
-def _sample_printed_oxide_wt_percent(sample: object) -> dict[str, float] | None:
-    located = getattr(sample, "printed_composition", None)
-    state = None if located is None else getattr(located, "state", None)
-    if state is None or not getattr(state, "is_value", False):
-        return None
-    return _numeric_oxide_wt_map(getattr(state, "value", None))
-
-
 def _point_start_oxide_wt_percent(
     observation: object | None,
 ) -> tuple[dict[str, float], str] | None:
     point_conditions = getattr(observation, "point_conditions", None)
     if not isinstance(point_conditions, Mapping):
         return None
-    for field in ("starting_composition", "printed_composition"):
-        located = point_conditions.get(field)
-        state = None if located is None else getattr(located, "state", None)
-        if state is None or not getattr(state, "is_value", False):
-            continue
-        weights = _numeric_oxide_wt_map(getattr(state, "value", None))
-        if weights is not None:
-            return weights, f"point_conditions.{field}"
-    return None
-
-
-def _identity_yield_oxide_wt_percent(observation: object | None) -> dict[str, float] | None:
-    identity = getattr(observation, "identity", None)
-    state = getattr(identity, "composition", None)
+    field = "starting_composition"
+    located = point_conditions.get(field)
+    state = None if located is None else getattr(located, "state", None)
     if state is None or not getattr(state, "is_value", False):
         return None
-    weights = _composition_oxide_wt_percent(getattr(state, "value", None))
-    if weights is None:
-        raw_basis = getattr(getattr(state, "value", None), "amount_basis", "")
-        amount_basis = str(getattr(raw_basis, "value", raw_basis))
-        raise ResidueInventoryRefusal(
-            "initial_composition_basis_not_supported", amount_basis
-        )
-    return weights
+    weights = _numeric_oxide_wt_map(getattr(state, "value", None))
+    if weights is not None:
+        return weights, f"point_conditions.{field}"
+    return None
 
 
 def _initial_oxide_wt_percent(
@@ -2507,12 +2484,12 @@ def _initial_oxide_wt_percent(
 ) -> dict[str, float]:
     """Starting oxide wt% for the yield integrator.
 
-    sample.initial_composition remains first. A missing or unknown sample
-    composition is not a zero: the printed sample map, the point map, and
-    identity.composition are the same charge when they are numeric. A prose
-    string is not parsed. The returned dict's ``field`` attribute names the
-    source. Callers that replace this function with a plain dict supply no
-    field, and no new notice is emitted.
+    Only sample.initial_composition or a located point-condition start has a
+    starting role. A sample's untyped printed map and an observation's identity
+    composition may describe the final residue, so neither establishes the
+    initial charge. The returned dict's ``field`` attribute names the source.
+    Callers that replace this function with a plain dict supply no field, and
+    no new notice is emitted.
     """
 
     initial = getattr(sample, "initial_composition", None)
@@ -2532,16 +2509,10 @@ def _initial_oxide_wt_percent(
                 "initial_composition_basis_not_supported", amount_basis
             )
         return _tag_oxide_weights(weights, "sample.initial_composition")
-    printed = _sample_printed_oxide_wt_percent(sample)
-    if printed is not None:
-        return _tag_oxide_weights(printed, "sample.printed_composition")
     point = _point_start_oxide_wt_percent(observation)
     if point is not None:
         weights, field = point
         return _tag_oxide_weights(weights, field)
-    identity = _identity_yield_oxide_wt_percent(observation)
-    if identity is not None:
-        return _tag_oxide_weights(identity, "identity.composition")
     raise ResidueInventoryRefusal(
         "initial_composition_not_stated", "sample.initial_composition"
     )
