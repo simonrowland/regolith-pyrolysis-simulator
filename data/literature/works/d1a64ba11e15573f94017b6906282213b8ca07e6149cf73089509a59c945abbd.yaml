@@ -1,0 +1,74 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd
+  citation: Sung-Mo Jung and R. J. Fruehan (2001). Thermodynamics of Titanium Oxide in Ladle Slags. ISIJ International, 41(12),
+    1447–1453.
+  source_ids:
+  - jung-fruehan-2001-isij-tiox-ladle-slags
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
+    files:
+    - asset_id: pdf:jung-fruehan-2001-isij-tiox-ladle-slags
+      role: pdf
+      path: raw/jung-fruehan-2001-isij-tiox-ladle-slags/jung-fruehan-2001-isij-tiox-ladle-slags.pdf
+      sha256:
+        tag: value
+        value: 76483929b69eb62dc50aeedcdb4093535e54fdbe9760e03116ff0f14d287e7d6
+    - asset_id: pdftotext:jung-fruehan-2001-isij-tiox-ladle-slags
+      role: pdftotext
+      path: text/jung-fruehan-2001-isij-tiox-ladle-slags
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+      role: table_csv
+      path: tables/jung-fruehan-2001-isij-tiox-ladle-slags
+      sha256:
+        tag: unknown
+        reason: INDEX does not give table sha256
+    - asset_id: unknown:jung-fruehan-2001-isij-tiox-ladle-slags
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+experiments:
+- experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  kind: literature
+  method:
+    tag: unknown
+    reason: source does not state method
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 3-3
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=1; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt

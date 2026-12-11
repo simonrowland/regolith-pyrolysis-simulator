@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 32345ccd66a90a4b3772166b3c6ccecf505c9f18
+      value: 0bdaa5bc16f11fe733cc7d797eb55480578d4997
     files:
     - asset_id: pdf:inoue-suito-1982-na-silicate-sulfur-partitions
       role: pdf
@@ -36,7 +36,81 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.5000829818950314111242698259'
+          - - SiO2
+            - '0.4999170181049685888757301741'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=100; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '50.8'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=100; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=100; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '49.23'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=100; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=100; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '50.8'
+          SiO2: '49.23'
+          Na2S: —
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=100; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 1.59
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=100; column_header=ΔNa/(Na_init·t); printed_cell=1.59
   conditions:
     temperature_C:
       state:
@@ -78,7 +152,81 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.5988038416973602098606566192'
+          - - SiO2
+            - '0.4011961583026397901393433807'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=101; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '60.6'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=101; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=101; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '39.36'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=101; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=101; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '60.6'
+          SiO2: '39.36'
+          Na2S: —
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=101; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 6.01
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=101; column_header=ΔNa/(Na_init·t); printed_cell=6.01
   conditions:
     temperature_C:
       state:
@@ -120,7 +268,81 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2550792758400855619734858554'
+          - - SiO2
+            - '0.7449207241599144380265141444'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=105; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '26.1'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=105; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=105; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '73.89'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=105; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=105; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '26.1'
+          SiO2: '73.89'
+          Na2S: —
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=105; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 1.63
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=105; column_header=ΔNa/(Na_init·t); printed_cell=1.63
   conditions:
     temperature_C:
       state:
@@ -162,7 +384,81 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.4045373135495071778036880261'
+          - - SiO2
+            - '0.5954626864504928221963119741'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=106; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '41.2'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=106; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=106; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '58.79'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=106; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=106; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '41.2'
+          SiO2: '58.79'
+          Na2S: —
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=106; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 2.73
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=106; column_header=ΔNa/(Na_init·t); printed_cell=2.73
   conditions:
     temperature_C:
       state:
@@ -204,7 +500,81 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.5000829818950314111242698259'
+          - - SiO2
+            - '0.4999170181049685888757301741'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=107; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '50.8'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=107; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=107; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '49.23'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=107; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=107; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '50.8'
+          SiO2: '49.23'
+          Na2S: —
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=107; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 5.11
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=107; column_header=ΔNa/(Na_init·t); printed_cell=5.11
   conditions:
     temperature_C:
       state:
@@ -246,7 +616,81 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.5988038416973602098606566192'
+          - - SiO2
+            - '0.4011961583026397901393433807'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=108; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '60.6'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=108; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=108; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '39.36'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=108; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=108; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '60.6'
+          SiO2: '39.36'
+          Na2S: —
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=108; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 11.7
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=108; column_header=ΔNa/(Na_init·t); printed_cell=11.7
   conditions:
     temperature_C:
       state:
@@ -288,7 +732,81 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.5924019845260053485699260592'
+          - - SiO2
+            - '0.4075980154739946514300739409'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=15; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '60'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=15; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=15; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '40.02'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=15; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=15; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '60.0'
+          SiO2: '40.02'
+          Na2S: —
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=15; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 2.73×10^-3
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=15; column_header=ΔNa/(Na_init·t); printed_cell=2.73×10^-3
   conditions:
     temperature_C:
       state:
@@ -330,7 +848,89 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2724002420289576275203620066'
+          - - SiO2
+            - '0.7275997579710423724796379937'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=151; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        - 'omitted trace components: Na2S'
+        - 'engine_capability_gap: printed component(s) omitted from oxide input without zeroing: Na2S=2.04 wt%'
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '27.3'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=151; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=151; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '70.69'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=151; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=151; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '27.3'
+          - - SiO2
+            - '70.69'
+          - - Na2S
+            - '2.04'
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=151; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = .55
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=151; column_header=ΔNa/(Na_init·t); printed_cell=.55
   conditions:
     temperature_C:
       state:
@@ -372,7 +972,89 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.3916384479474898444947189109'
+          - - SiO2
+            - '0.608361552052510155505281089'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=152; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        - 'omitted trace components: Na2S'
+        - 'engine_capability_gap: printed component(s) omitted from oxide input without zeroing: Na2S=1.76 wt%'
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '39.2'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=152; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=152; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '59.03'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=152; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=152; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '39.2'
+          - - SiO2
+            - '59.03'
+          - - Na2S
+            - '1.76'
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=152; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = .18
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=152; column_header=ΔNa/(Na_init·t); printed_cell=.18
   conditions:
     temperature_C:
       state:
@@ -414,7 +1096,89 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2724002420289576275203620066'
+          - - SiO2
+            - '0.7275997579710423724796379937'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=153; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        - 'omitted trace components: Na2S'
+        - 'engine_capability_gap: printed component(s) omitted from oxide input without zeroing: Na2S=2.04 wt%'
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '27.3'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=153; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=153; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '70.69'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=153; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=153; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '27.3'
+          - - SiO2
+            - '70.69'
+          - - Na2S
+            - '2.04'
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=153; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = .99
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=153; column_header=ΔNa/(Na_init·t); printed_cell=.99
   conditions:
     temperature_C:
       state:
@@ -456,7 +1220,89 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.3916384479474898444947189109'
+          - - SiO2
+            - '0.608361552052510155505281089'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=154; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        - 'omitted trace components: Na2S'
+        - 'engine_capability_gap: printed component(s) omitted from oxide input without zeroing: Na2S=1.76 wt%'
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '39.2'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=154; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=154; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '59.03'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=154; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=154; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '39.2'
+          - - SiO2
+            - '59.03'
+          - - Na2S
+            - '1.76'
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=154; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = .58
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=154; column_header=ΔNa/(Na_init·t); printed_cell=.58
   conditions:
     temperature_C:
       state:
@@ -498,7 +1344,89 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.5507237145782638674986682734'
+          - - SiO2
+            - '0.4492762854217361325013317267'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=16; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        - 'omitted trace components: Na2S'
+        - 'engine_capability_gap: printed component(s) omitted from oxide input without zeroing: Na2S=2.18 wt%'
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '54.6'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=16; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=16; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '43.18'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=16; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=16; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '54.6'
+          - - SiO2
+            - '43.18'
+          - - Na2S
+            - '2.18'
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=16; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 1.18
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=16; column_header=ΔNa/(Na_init·t); printed_cell=1.18
   conditions:
     temperature_C:
       state:
@@ -540,7 +1468,89 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.4907067053176266344020684642'
+          - - SiO2
+            - '0.5092932946823733655979315358'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=19; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        - 'omitted trace components: Na2S'
+        - 'engine_capability_gap: printed component(s) omitted from oxide input without zeroing: Na2S=1.86 wt%'
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '48.9'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=19; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=19; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '49.2'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=19; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=19; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '48.9'
+          - - SiO2
+            - '49.20'
+          - - Na2S
+            - '1.86'
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=19; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 1.98
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=19; column_header=ΔNa/(Na_init·t); printed_cell=1.98
   conditions:
     temperature_C:
       state:
@@ -582,7 +1592,81 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.4962348481994803795793787143'
+          - - SiO2
+            - '0.5037651518005196204206212854'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=20; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '50.4'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=20; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=20; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '49.6'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=20; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=20; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '50.4'
+          SiO2: '49.60'
+          Na2S: —
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=20; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 2.34
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=20; column_header=ΔNa/(Na_init·t); printed_cell=2.34
   conditions:
     temperature_C:
       state:
@@ -624,7 +1708,89 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.3916384479474898444947189109'
+          - - SiO2
+            - '0.608361552052510155505281089'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=22; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        - 'omitted trace components: Na2S'
+        - 'engine_capability_gap: printed component(s) omitted from oxide input without zeroing: Na2S=1.76 wt%'
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '39.2'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=22; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=22; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '59.03'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=22; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=22; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '39.2'
+          - - SiO2
+            - '59.03'
+          - - Na2S
+            - '1.76'
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=22; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = .54
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=22; column_header=ΔNa/(Na_init·t); printed_cell=.54
   conditions:
     temperature_C:
       state:
@@ -666,7 +1832,81 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.3996469379762007686973623231'
+          - - SiO2
+            - '0.6003530620237992313026376766'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=24; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '40.7'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=24; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=24; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '59.27'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=24; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=24; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '40.7'
+          SiO2: '59.27'
+          Na2S: —
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=24; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = .56
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=24; column_header=ΔNa/(Na_init·t); printed_cell=.56
   conditions:
     temperature_C:
       state:
@@ -708,7 +1948,89 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2724002420289576275203620066'
+          - - SiO2
+            - '0.7275997579710423724796379937'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=28; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        - 'omitted trace components: Na2S'
+        - 'engine_capability_gap: printed component(s) omitted from oxide input without zeroing: Na2S=2.04 wt%'
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '27.3'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=28; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=28; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '70.69'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=28; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=28; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          amount_basis: mass_percent
+          components:
+          - - Na2O
+            - '27.3'
+          - - SiO2
+            - '70.69'
+          - - Na2S
+            - '2.04'
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=28; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = .17
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=28; column_header=ΔNa/(Na_init·t); printed_cell=.17
   conditions:
     temperature_C:
       state:
@@ -750,7 +2072,81 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2550792758400855619734858554'
+          - - SiO2
+            - '0.7449207241599144380265141444'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=29; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '26.1'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=29; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=29; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '73.89'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=29; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=29; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '26.1'
+          SiO2: '73.89'
+          Na2S: —
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=29; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = .26
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=29; column_header=ΔNa/(Na_init·t); printed_cell=.26
   conditions:
     temperature_C:
       state:
@@ -792,7 +2188,81 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2550792758400855619734858554'
+          - - SiO2
+            - '0.7449207241599144380265141444'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=98; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '26.1'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=98; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=98; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '73.89'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=98; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=98; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '26.1'
+          SiO2: '73.89'
+          Na2S: —
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=98; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: unknown
+        reason: dash in printed Na-loss column; no numeric rate
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=98; column_header=ΔNa/(Na_init·t); printed_cell=—
   conditions:
     temperature_C:
       state:
@@ -834,7 +2304,81 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.4045373135495071778036880261'
+          - - SiO2
+            - '0.5954626864504928221963119741'
+          amount_basis: mole_fraction
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=99; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '41.2'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=99; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=99; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '58.79'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=99; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 5
+              table: '1'
+              note: row_label=99; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '41.2'
+          SiO2: '58.79'
+          Na2S: —
+      locator:
+        page: 5
+        table: '1'
+        note: row_label=99; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 1.23
+      locator:
+        page: 6
+        table: '1'
+        note: row_label=99; column_header=ΔNa/(Na_init·t); printed_cell=1.23
   conditions:
     temperature_C:
       state:
@@ -1121,7 +2665,99 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.4117931991648597852077186206'
+          - - SiO2
+            - '0.4983671035199847637698026479'
+          - - CaO
+            - '0.08983969731515545102247873157'
+          amount_basis: mole_fraction
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=102; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '42.2'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=102; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=102; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '49.51'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=102; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=102; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '8.33'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=102; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=102; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '42.2'
+          SiO2: '49.51'
+          CaO: '8.33'
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=102; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 1.52×10^-3
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=102; column_header=ΔNa/(Na_init·t); printed_cell=1.52×10^-3
   conditions:
     temperature_C:
       state:
@@ -1163,7 +2799,99 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.3364008438615986686695176917'
+          - - SiO2
+            - '0.5125204439745707577705855876'
+          - - CaO
+            - '0.1510787121638305735598967209'
+          amount_basis: mole_fraction
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=103; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '34.7'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=103; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=103; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '51.25'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=103; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=103; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '14.1'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=103; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=103; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '34.7'
+          SiO2: '51.25'
+          CaO: '14.1'
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=103; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: unknown
+        reason: dash in printed Na-loss column; no numeric rate
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=103; column_header=ΔNa/(Na_init·t); printed_cell=—
   conditions:
     temperature_C:
       state:
@@ -1205,7 +2933,99 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.2746155436118964966571267644'
+          - - SiO2
+            - '0.5618705230178426732347622324'
+          - - CaO
+            - '0.1635139333702608301081110035'
+          amount_basis: mole_fraction
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=104; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '28.4'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=104; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=104; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '56.33'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=104; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=104; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '15.3'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=104; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=104; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '28.4'
+          SiO2: '56.33'
+          CaO: '15.3'
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=104; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: unknown
+        reason: dash in printed Na-loss column; no numeric rate
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=104; column_header=ΔNa/(Na_init·t); printed_cell=—
   conditions:
     temperature_C:
       state:
@@ -1247,7 +3067,99 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.5199829762064742738271403328'
+          - - SiO2
+            - '0.4086667392911430686996709428'
+          - - CaO
+            - '0.07135028450238265747318872438'
+          amount_basis: mole_fraction
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=155; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '53'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=155; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=155; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '40.38'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=155; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=155; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '6.58'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=155; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=155; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '53.0'
+          SiO2: '40.38'
+          CaO: '6.58'
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=155; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 4.28
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=155; column_header=ΔNa/(Na_init·t); printed_cell=4.28
   conditions:
     temperature_C:
       state:
@@ -1289,7 +3201,99 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.4631845536688112288519027874'
+          - - SiO2
+            - '0.4074857481100377162102311596'
+          - - CaO
+            - '0.1293296982211510549378660529'
+          amount_basis: mole_fraction
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=156; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '47.5'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=156; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=156; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '40.51'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=156; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=156; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '12'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=156; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=156; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '47.5'
+          SiO2: '40.51'
+          CaO: '12.0'
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=156; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 2.46
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=156; column_header=ΔNa/(Na_init·t); printed_cell=2.46
   conditions:
     temperature_C:
       state:
@@ -1331,7 +3335,99 @@ experiments:
   method:
     tag: value
     value: static_equilibrium
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - Na2O
+            - '0.4059529020232263573807663665'
+          - - SiO2
+            - '0.4023695618981773110465449047'
+          - - CaO
+            - '0.1916775360785963315726887287'
+          amount_basis: mole_fraction
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=157; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '41.9'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=157; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=157; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '40.26'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=157; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=157; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '17.9'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=157; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 7
+              table: '3'
+              note: row_label=157; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          Na2O: '41.9'
+          SiO2: '40.26'
+          CaO: '17.9'
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=157; column_header=initial slag composition, wt%; table_context=initial metal and slag columns
+    characterization:
+      state:
+        tag: value
+        value: ΔNa/(Na_init·t) = 2.38
+      locator:
+        page: 7
+        table: '3'
+        note: row_label=157; column_header=ΔNa/(Na_init·t); printed_cell=2.38
   conditions:
     temperature_C:
       state:

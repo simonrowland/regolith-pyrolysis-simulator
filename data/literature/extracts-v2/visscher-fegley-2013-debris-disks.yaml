@@ -409,8 +409,8 @@ observations:
       reason: profile evolved_gas_yield does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped evolved_gas_yield field selected; source fields: quantity, method_class, generator, value_as_printed,
-      transition_statement_as_printed, transition_locator, lower_temperature_dominant_species, lower_temperature_regime, transition_temperature_K_as_printed'
+    unavailable_reason: 'no mapped evolved_gas_yield field selected; source fields: quantity, method_class, generator, transition_locator,
+      lower_temperature_dominant_species, lower_temperature_regime'
     approximate: false
   uncertainty:
     kind: printed
@@ -519,8 +519,8 @@ observations:
       reason: profile evolved_gas_yield does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped evolved_gas_yield field selected; source fields: quantity, method_class, generator, value_as_printed,
-      value_locator, dominant_with_lower_temperature_volatile_species, composition_sensitivity'
+    unavailable_reason: 'no mapped evolved_gas_yield field selected; source fields: quantity, method_class, generator, value_locator,
+      dominant_with_lower_temperature_volatile_species, composition_sensitivity'
     approximate: false
   uncertainty:
     kind: printed

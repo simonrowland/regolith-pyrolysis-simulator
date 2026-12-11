@@ -207,7 +207,7 @@ observations:
   value:
     kind: unavailable
     unavailable_reason: 'no mapped transition_temperature field selected; source fields: method_class, generator, quantity,
-      melting_temperature_as_printed, semantics, disagreement'
+      semantics, disagreement'
     approximate: false
   uncertainty:
     kind: none
@@ -573,8 +573,8 @@ observations:
   value:
     kind: unavailable
     unavailable_reason: 'no mapped p_sat field selected; source fields: method_class, generator, quantity, pressure_expression,
-      concentration_expression, P_boil_Pa, T_boil_K, DeltaH_options_J_per_mol, DeltaH_used_J_per_mol, reference_pressure_as_printed,
-      DeltaH_from_reference_point_J_per_mol, reference_point_semantics, R_gas_J_per_mol_K'
+      concentration_expression, P_boil_Pa, T_boil_K, DeltaH_options_J_per_mol, DeltaH_used_J_per_mol, DeltaH_from_reference_point_J_per_mol,
+      reference_point_semantics, R_gas_J_per_mol_K'
     approximate: false
   uncertainty:
     kind: none
