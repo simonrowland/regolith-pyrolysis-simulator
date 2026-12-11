@@ -1005,6 +1005,19 @@ def test_score_sample_tokens_use_the_migration_owner(monkeypatch) -> None:
     assert calls == ["HCHPM 1-1", "HCHPM−1−1"]
 
 
+def test_sample_token_normalization_behavior_is_pinned() -> None:
+    printed = " HCHPM−1—1 "
+    expected = "HCHPM-1-1"
+
+    assert migrate_module._sample_start_token(printed) == expected
+    observation = SimpleNamespace(
+        locator=Locator(page=1, note=f"row={printed}")
+    )
+    assert score_module._residue_sample_token(observation) == expected
+    assert migrate_module._sample_start_token("") is None
+    assert migrate_module._sample_start_token(None) is None
+
+
 def test_without_the_sample_row_stamp_the_spaced_run_has_no_token(
     monkeypatch, tmp_path: Path
 ) -> None:
