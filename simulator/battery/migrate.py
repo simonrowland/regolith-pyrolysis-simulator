@@ -24327,6 +24327,25 @@ def _walk_printed_oxygen(
         name = str(key)
         if skip_tables and name in _OXYGEN_TABLE_KEYS:
             continue
+        if name == "fO2_control" and isinstance(value, Mapping):
+            raw_pressure = value.get("oxygen_partial_pressure_Pa")
+            if isinstance(raw_pressure, Mapping):
+                try:
+                    located_pressure = _located_from_plain(
+                        raw_pressure, _value_or_point_from_plain
+                    )
+                except (ArithmeticError, TypeError, ValueError):
+                    located_pressure = None
+                if located_pressure is not None and located_pressure.state.is_value:
+                    pressure = located_pressure.state.value
+                    if (
+                        isinstance(pressure, Value)
+                        and pressure.kind is ValueKind.POINT
+                        and pressure.point is not None
+                    ):
+                        pressures.append(
+                            (pressure.point, located_pressure, "Pa")
+                        )
         if name == "point_conditions" and isinstance(value, Mapping):
             condition = value.get("fO2_log")
             if condition is not None:
@@ -28575,11 +28594,20 @@ class Migrator:
             if isinstance(experiment_conditions, Mapping)
             else None
         )
-        experiment_oxygen_fallback = (
-            {"point_conditions": {"fO2_log": experiment_log_f_o2}}
-            if experiment_log_f_o2 is not None
+        experiment_fO2_control = (
+            experiment_source_row.get("fO2_control")
+            if isinstance(experiment_source_row, Mapping)
             else None
         )
+        experiment_oxygen_fallback: dict[str, object] | None = {}
+        if experiment_log_f_o2 is not None:
+            experiment_oxygen_fallback["point_conditions"] = {
+                "fO2_log": experiment_log_f_o2
+            }
+        if isinstance(experiment_fO2_control, Mapping):
+            experiment_oxygen_fallback["fO2_control"] = experiment_fO2_control
+        if not experiment_oxygen_fallback:
+            experiment_oxygen_fallback = None
         obs_type = obs.get("type") if isinstance(obs.get("type"), str) else None
         quantity, q_reason, declared_schema_gap = sg.map_quantity(map_quantity, source_id, raw_obs_id, values, context, obs)
         q_token = quantity.value if quantity.is_value else None

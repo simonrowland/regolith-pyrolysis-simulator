@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
@@ -11,7 +12,8 @@ import pytest
 import yaml
 
 import simulator.battery.migrate as battery_migrate
-from simulator.battery.enums import Engine, Rail, ValueKind
+from simulator.battery.enums import Engine, Quantity, Rail, ValueKind
+from simulator.battery.records import ThermalSchedule
 from simulator.battery.score import ScoreContext, score_store
 from tests.battery.factories import migrate_one_extract
 from tests.helpers.corpus_paths import regolith_corpus_root
@@ -53,6 +55,50 @@ def _assert_yk_pressure_conversion(experiment: dict) -> None:
         assert locator["page"] == 1
         assert locator["pdf_page_index"] == 0
         assert locator["section"] == "experimental method"
+
+
+def _migrate_yk():
+    migrator = migrate_one_extract(ROOT, EXTRACT, index={}, aliases={})
+    migrator.finalize()
+    result = migrator.result
+    assert result.validation is not None
+    assert result.validation.hard_issues == ()
+    return result
+
+
+def _assert_yk_identity_oxygen(result) -> None:
+    experiment = next(
+        item
+        for item in result.experiments.values()
+        if item.experiment_id.endswith("basalt-fractional-vaporization")
+    )
+    assert experiment.fO2_control is not None
+    expected = experiment.fO2_control.oxygen_partial_pressure_Pa
+    assert expected is not None and expected.state.is_value
+    assert expected.state.value.kind is ValueKind.POINT
+    rows = [
+        row
+        for row in result.observations.values()
+        if row.experiment_id == experiment.experiment_id
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    ]
+    assert len(rows) == 17
+    for row in rows:
+        identity_oxygen = row.identity.fO2_Pa
+        assert identity_oxygen is not None and identity_oxygen.is_value
+        assert identity_oxygen.value == expected.state.value.point
+        condition = (row.point_conditions or {}).get("fO2_Pa")
+        assert condition is not None and condition.state.is_value
+        assert condition.state.value.kind is ValueKind.POINT
+        assert condition.state.value.point == expected.state.value.point
+    schedule = experiment.thermal_schedule
+    assert isinstance(schedule, ThermalSchedule)
+    duration = schedule.total_duration_s
+    assert duration is not None and duration.state.is_value
+    assert duration.state.value.kind is ValueKind.INTERVAL
+    assert duration.state.value.interval_low == Decimal(180)
+    assert duration.state.value.interval_high == Decimal(6000)
 
 
 def test_yk_pressure_values_recompute_and_pin_printed_tokens() -> None:
@@ -100,11 +146,7 @@ def test_yk_recompute_rejects_a_rounded_torr_conversion(monkeypatch) -> None:
 
 
 def test_yk_builtin_probe_clears_pressure_refusal() -> None:
-    migrator = migrate_one_extract(ROOT, EXTRACT, index={}, aliases={})
-    migrator.finalize()
-    result = migrator.result
-    assert result.validation is not None
-    assert result.validation.hard_issues == ()
+    result = _migrate_yk()
 
     experiment = next(
         item
@@ -159,3 +201,120 @@ def test_yk_builtin_probe_clears_pressure_refusal() -> None:
         UserWarning,
         stacklevel=1,
     )
+
+
+def test_yk_experiment_oxygen_pressure_maps_to_every_residue_identity() -> None:
+    _assert_yk_identity_oxygen(_migrate_yk())
+
+
+def test_yk_oxygen_mapping_mutation_is_killed(monkeypatch) -> None:
+    original = battery_migrate._walk_printed_oxygen
+
+    def ignore_experiment_control(
+        obj, fallback, logs, pressures, rejected_logs, *, skip_tables, depth=0
+    ):
+        if isinstance(obj, dict) and "fO2_control" in obj:
+            obj = {key: value for key, value in obj.items() if key != "fO2_control"}
+        return original(
+            obj,
+            fallback,
+            logs,
+            pressures,
+            rejected_logs,
+            skip_tables=skip_tables,
+            depth=depth,
+        )
+
+    monkeypatch.setattr(
+        battery_migrate, "_walk_printed_oxygen", ignore_experiment_control
+    )
+    with pytest.raises(AssertionError):
+        _assert_yk_identity_oxygen(_migrate_yk())
+
+
+def test_experiment_oxygen_pressure_sweep_has_no_unmapped_row_identities() -> None:
+    from simulator.battery.migrate import Migrator
+
+    point_experiments: list[tuple[Path, str]] = []
+    for path in sorted((ROOT / "data/literature/extracts").glob("*.yaml")):
+        raw_text = path.read_text(encoding="utf-8")
+        if "oxygen_partial_pressure_Pa:" not in raw_text:
+            continue
+        document = yaml.safe_load(raw_text)
+        if not isinstance(document, Mapping):
+            continue
+        experiments = document.get("experiments") or ()
+        if isinstance(experiments, Mapping):
+            experiments = [
+                dict(value, experiment_id=key)
+                for key, value in experiments.items()
+                if isinstance(value, Mapping)
+            ]
+        for raw_experiment in experiments:
+            if not isinstance(raw_experiment, Mapping):
+                continue
+            control = raw_experiment.get("fO2_control")
+            pressure = (
+                control.get("oxygen_partial_pressure_Pa")
+                if isinstance(control, Mapping)
+                else None
+            )
+            state = (
+                pressure.get("state")
+                if isinstance(pressure, Mapping)
+                else None
+            )
+            value = state.get("value") if isinstance(state, Mapping) else None
+            if isinstance(value, Mapping):
+                if value.get("kind") != "point":
+                    continue
+                value = value.get("point")
+            if (
+                not isinstance(state, Mapping)
+                or state.get("tag") != "value"
+                or value in (None, "")
+            ):
+                continue
+            experiment_id = raw_experiment.get("experiment_id") or raw_experiment.get(
+                "id"
+            )
+            if isinstance(experiment_id, str):
+                point_experiments.append((path, experiment_id))
+
+    unmapped: list[str] = []
+    for path, raw_experiment_id in point_experiments:
+        migrator = Migrator(ROOT)
+        migrator._migrate_extract(path)
+        migrator.finalize()
+        experiments = [
+            item
+            for item in migrator.result.experiments.values()
+            if item.experiment_id == raw_experiment_id
+            or item.experiment_id.endswith(f"::{raw_experiment_id}")
+        ]
+        if len(experiments) != 1:
+            continue
+        experiment = experiments[0]
+        rows = [
+            row
+            for row in migrator.result.observations.values()
+            if row.experiment_id == experiment.experiment_id
+        ]
+        missing = [
+            row.observation_id
+            for row in rows
+            if row.identity.fO2_Pa is None or row.identity.fO2_Pa.is_unknown
+        ]
+        if missing:
+            unmapped.append(
+                f"{path.stem}::{raw_experiment_id} rows={','.join(missing)}"
+            )
+
+    warnings.warn(
+        "EXPERIMENT_P_O2_SWEEP="
+        f"point_controls={len(point_experiments)};"
+        f"unmapped={unmapped or 'none'}",
+        UserWarning,
+        stacklevel=1,
+    )
+    assert not unmapped

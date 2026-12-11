@@ -6,7 +6,7 @@ source:
   year: 1972
 extraction:
   method: Table 1 transcribed from the page-image-checked corpus table artifact; decimal commas canonicalized
-    only for numeric fields.
+    only for numeric fields. The page-image-checked method paragraph gives the series duration as 3–100 min.
   date: '2026-12-10'
   worker: w1210tsnew
 review_status: draft
@@ -314,6 +314,23 @@ experiments:
     tag: unknown
     reason: The source description does not establish a supported exact method token.
   regime: vacuum_chamber_pyrolysis
+  thermal_schedule:
+    total_duration_s:
+      state:
+        tag: value
+        value:
+          kind: interval
+          interval_low: 180
+          interval_high: 6000
+      locator:
+        source_path: raw/yakovlev-kosolapov-1972-basalt-fractional-vaporization/yakovlev-kosolapov-1972-basalt-fractional-vaporization.pdf
+        source_sha256: c3e87323c235eda45526678b74af8728a85b0fcc1ab8e2a3dd01d26409622891
+        page: 1
+        pdf_page_index: 0
+        published_page: 970
+        section: experimental method
+        line_range: 22-24
+        note: 'Printed series duration 3–100 min; converted to seconds as 3 × 60 = 180 s and 100 × 60 = 6000 s. The interval is not assigned to either residual-glass row.'
   locator:
     source_path: tables/yakovlev-kosolapov-1972-basalt-fractional-vaporization/transcription.md
     source_sha256: 4f5ada789524696f754e2b4df3bd90789652d98e8f36b2086e7fddf5306673c8
