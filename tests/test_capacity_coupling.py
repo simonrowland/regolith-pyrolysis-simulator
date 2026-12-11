@@ -1518,23 +1518,85 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
 
 
 @pytest.mark.parametrize(
-    ('recorded', 'stamp_pressure_bar', 'expected_pressure_bar'),
-    [(True, 0.050, 0.050), (True, None, None)],
+    ('stamp_pressure_bar', 'expected_pressure_bar'),
+    [(0.050, 0.050), (None, None)],
     ids=('refresh-evaluation', 'recorded-absence'),
 )
 def test_interval_transport_without_closure_uses_only_recorded_refresh(
-    recorded, stamp_pressure_bar, expected_pressure_bar
+    monkeypatch, stamp_pressure_bar, expected_pressure_bar
 ):
-    from simulator.evaporation import attach_evaluated_transport_pO2
-
-    host = SimpleNamespace(
-        _evaluated_transport_pO2_bar=stamp_pressure_bar,
-        _evaluated_transport_pO2_recorded=recorded,
-        _vapour_closure_transport_pO2_recorded=False,
+    import simulator.evaporation as evaporation
+    from simulator.evaporation import (
+        attach_evaluated_transport_pO2,
+        remember_evaluated_transport_pO2,
     )
+
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    equilibrium = copy.deepcopy(sim._get_equilibrium())
+    sim._last_vapor_pressure_diagnostic = {}
+    remember_evaluated_transport_pO2(sim, stamp_pressure_bar)
+
+    species = {'Fe'}
+    batch = SimpleNamespace(
+        requested_species_ids=frozenset(species),
+        channels_by_species={},
+    )
+    overlay = {
+        'selected_runtime_pa_by_species': {},
+        'batch_channel_states': {'Fe': 'upper_bound'},
+        'batch_channel_refusal_codes': {},
+        'net_driving_force_by_species': {},
+        'notices': [],
+    }
+    monkeypatch.setattr(
+        sim,
+        '_resolve_evaporation_vapour_batch',
+        lambda *_args, **_kwargs: batch,
+    )
+    monkeypatch.setattr(
+        evaporation,
+        'flux_pressures_from_batch',
+        lambda *_args, **_kwargs: ({'Fe': 100.0}, copy.deepcopy(overlay)),
+    )
+    monkeypatch.setattr(
+        evaporation, 'compare_live_shadow_to_batch_flux', lambda **_kwargs: {}
+    )
+    monkeypatch.setattr(
+        EvaporationMixin,
+        '_classify_hour_vapour_availability',
+        lambda *_args, **_kwargs: {},
+    )
+    monkeypatch.setattr(
+        sim,
+        '_langmuir_melt_redox_capacity_mol_per_ln_fO2',
+        lambda **_kwargs: None,
+    )
+    provider_calls = []
+
+    def unexpected_provider_call(**kwargs):
+        provider_calls.append(kwargs)
+        raise AssertionError('typed upper-bound channel must not be evaluated')
+
+    monkeypatch.setattr(
+        sim,
+        '_dispatch_vapor_pressure_kernel_at_current_state',
+        unexpected_provider_call,
+    )
+    sim._resolve_evaporation_batch_flux_state(
+        equilibrium,
+        temperature_K=equilibrium.temperature_C + 273.15,
+    )
+
+    # Fe is a typed upper-bound non-debit, so the real resolver starts with
+    # no active carriers and evaluates no closure response. The independently
+    # set refresh evidence (0.050 bar or recorded absence) remains in force.
+    assert provider_calls == []
+    assert getattr(sim, '_vapour_closure_transport_pO2_recorded', False) is False
     flux = SimpleNamespace()
 
-    attach_evaluated_transport_pO2(flux, host)
+    attach_evaluated_transport_pO2(flux, sim)
 
     assert flux.evaluated_transport_pO2 == {
         'pressure_bar': expected_pressure_bar,
@@ -1554,6 +1616,7 @@ def test_interval_transport_without_closure_uses_only_recorded_refresh(
         'mixed-cap-zero-proof',
         'mixed-publication-different-operand',
         'single-evaluation',
+        'single-evaluation-out-of-domain',
     ),
 )
 def test_batch_resolver_publishes_coherent_evaluation_for_closure(
@@ -1664,11 +1727,17 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         diagnostic = {
             'status': (
                 'out_of_domain'
-                if response_index == 2
-                and publication_case in {
-                    'mixed-out-of-domain',
-                    'mixed-out-of-domain-complete',
-                }
+                if (
+                    response_index == 0
+                    and publication_case == 'single-evaluation-out-of-domain'
+                )
+                or (
+                    response_index == 2
+                    and publication_case in {
+                        'mixed-out-of-domain',
+                        'mixed-out-of-domain-complete',
+                    }
+                )
                 else 'ok'
             ),
             'vapor_pressures_Pa': dict(prices),
@@ -1711,7 +1780,10 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
     def classify_channels(_sim, flux_overlay, _surface, *, final_pressures, **_kwargs):
         nonlocal classify_calls
         classify_calls += 1
-        if classify_calls == 1 and publication_case != 'single-evaluation':
+        if classify_calls == 1 and publication_case not in {
+            'single-evaluation',
+            'single-evaluation-out-of-domain',
+        }:
             if publication_case == 'mixed-cap-zero-proof':
                 flux_overlay['batch_channel_states']['Fe'] = 'zero_by_physics'
                 flux_overlay['net_driving_force_by_species']['Fe'] = {
@@ -1752,6 +1824,24 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             sim._last_vapor_pressure_diagnostic
             == initial_equilibrium_diagnostic
         )
+        return
+
+    if publication_case == 'single-evaluation-out-of-domain':
+        expected_prices = provider_prices[0]
+        expected_sources = {
+            name: 'fresh-provider' for name in expected_prices
+        }
+        assert len(provider_calls) == 1
+        assert equilibrium.vapor_pressures_Pa == expected_prices
+        assert equilibrium.vapor_pressures_source == expected_sources
+        assert sim._last_vapor_pressure_diagnostic['status'] == 'out_of_domain'
+        assert sim._last_vapor_pressure_diagnostic['flags'] == {
+            'calibration': 'extrapolated'
+        }
+        assert sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa'] == (
+            expected_prices
+        )
+        assert sim._evaluated_transport_pO2_bar == pytest.approx(0.025)
         return
 
     # Closure uses both evaluations, so it asks for one coherent final

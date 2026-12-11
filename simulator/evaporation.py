@@ -4774,6 +4774,12 @@ class EvaporationMixin:
                     evaluation_diagnostic['vapor_pressures_Pa'] = dict(
                         fresh_pressures
                     )
+                    evaluation_flags = (
+                        evaluation_diagnostic.get('flags')
+                        or getattr(provider_result, 'flags', None)
+                    )
+                    if evaluation_flags:
+                        evaluation_diagnostic['flags'] = evaluation_flags
                     response_sources = evaluation_diagnostic.get(
                         'vapor_pressures_source'
                     )
@@ -5318,7 +5324,10 @@ class EvaporationMixin:
                         evaluation_consumed_pO2_bar,
                         evaluation_status,
                     ) = provider_evaluations[evaluation_id]
-                    if evaluation_status == 'ok':
+                    if evaluation_status == 'ok' or (
+                        evaluation_status == 'out_of_domain'
+                        and evaluation_diagnostic.get('flags')
+                    ):
                         evaluation_diagnostic = dict(evaluation_diagnostic)
                         evaluation_diagnostic['status'] = evaluation_status
                         vapor_pressure_diagnostic = (
@@ -5442,7 +5451,7 @@ class EvaporationMixin:
                     # The previously published map remains intact, but its
                     # operand can no longer certify it after mixed closure.
                     remember_evaluated_transport_pO2(self, None)
-        if not capacity_solve and converged:
+        if not capacity_solve and closure_succeeded:
             self._vapour_closure_transport_pO2_bar = (
                 closure_transport_pO2_bar if closure_evaluation_ids else None
             )
