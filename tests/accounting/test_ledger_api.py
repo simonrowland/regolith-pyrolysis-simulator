@@ -338,7 +338,10 @@ def test_small_cleaned_melt_debit_maps_shuttle_origins_without_cancellation():
         credits=(
             ledger.credit_mol(
                 "process.overhead_gas",
-                {"Na2": na_mol, "O2": o2_mol},
+                # 1 Na2O molecule yields 1 Na2 molecule and 1/2 O2 molecule;
+                # Na2's atom count supplies the 2W Na atoms. Using 2W here
+                # would double the molecule count and break Na conservation.
+                {"Na2": parent_draw_mol, "O2": o2_mol},
                 meta={
                     "origin_credit_sources": {
                         "process.overhead_gas": {
@@ -433,6 +436,93 @@ def test_cleaned_melt_pool_closes_one_ulp_before_small_debit():
     assert ledger._origin_atom_moles[account]["O"]["feedstock"] > 0.0
     assert ledger._origin_atom_moles[account]["O"]["reagent"] > 0.0
     assert ledger._unresolved_origin_atom_moles[account]["O"] > 0.0
+
+
+def test_near_full_single_origin_account_debit_keeps_physical_cr_dust():
+    ledger = AtomLedger()
+    account = "process.overhead_gas"
+    species = "CrO3"
+    ledger.load_external_mol(
+        account,
+        {species: 1.0},
+        source="feedstock chromia vapor",
+        material_origin="feedstock",
+    )
+    # Model the one-ULP projection residue that the K2 evaporation receipt
+    # left after its Cr-bearing vapor drain. The physical species book has 1
+    # mol while its account-level origin projection is one ULP lower. Since
+    # the debit is meant to clear the projected amount, it must first be
+    # re-anchored to physical stock; then the one-ULP underdraw retains the
+    # same feedstock dust. Units are mol Cr atoms and mol CrO3; the shared
+    # 5e-14 same-commit gate covers this projection-only discrepancy.
+    projected_mol = math.nextafter(1.0, 0.0)
+    ledger._origin_atom_moles[account]["Cr"]["feedstock"] = projected_mol
+    ledger.apply(LedgerTransition(
+        name="near_full_overhead_cr_debit",
+        debits=(ledger.debit_mol(account, {species: projected_mol}),),
+        credits=(ledger.credit_mol("terminal.offgas", {species: projected_mol}),),
+    ))
+
+    physical_remaining = ledger.mol_by_account(account)[species]
+    feedstock_remaining = ledger.origin_atom_moles_by_account()[account][
+        "Cr"
+    ]["feedstock"]
+    # Premise: 1 - nextafter(1, 0) is a positive one-ULP remainder. The
+    # account projection must retain it rather than classify an underdraw as
+    # a full drain. Units are mol; exact subtraction is representable here.
+    expected_remaining = 1.0 - projected_mol
+    assert expected_remaining > 0.0
+    assert physical_remaining == pytest.approx(
+        expected_remaining, rel=0.0, abs=0.0
+    )
+    assert feedstock_remaining == pytest.approx(
+        expected_remaining, rel=0.0, abs=0.0
+    )
+
+
+def test_full_cr_vapour_debit_preserves_other_species_dust_origins():
+    ledger = AtomLedger()
+    account = "process.overhead_gas"
+    main_cr_mol = 1.0e6
+    dust_cr_mol = 5.0e-11
+    # INPUTS put CrO3 and a much smaller CrO in the same account. Their Cr
+    # atom sum rounds to main_cr_mol, but the CrO species remains positive
+    # after the CrO3 vapor is fully condensed. Both inputs have one origin, so
+    # the residue can be retained without invoking mixed-pool attribution.
+    # Units are mol species.
+    ledger.load_external_mol(
+        account,
+        {"CrO3": main_cr_mol},
+        source="feedstock CrO3 vapor",
+        material_origin="feedstock",
+    )
+    ledger.load_external_mol(
+        account,
+        {"CrO": dust_cr_mol},
+        source="feedstock CrO vapor dust",
+        material_origin="feedstock",
+    )
+    ledger.apply(LedgerTransition(
+        name="condense_Cr",
+        debits=(ledger.debit_mol(account, {"CrO3": main_cr_mol}),),
+        credits=(ledger.credit_mol("terminal.offgas", {"CrO3": main_cr_mol}),),
+    ))
+
+    remaining = ledger.mol_by_account()[account]
+    remaining_origins = ledger.origin_atom_moles_by_account()[account]["Cr"]
+    # Premise: account-level fsum loses a 5e-11 mol CrO remainder beside
+    # 1e6 mol CrO3, while species-wise subtraction preserves it. Algebra
+    # reapportions the residue by the pre-debit feedstock:reagent ratio
+    # (1e6:5e-11), then closes it onto the largest bucket. Units are mol
+    # Cr-atoms. Limit: this is a positive species remainder; true full drains
+    # still clear all origin buckets.
+    assert remaining == {"CrO": pytest.approx(dust_cr_mol)}
+    assert remaining_origins == {
+        "feedstock": pytest.approx(dust_cr_mol, rel=1.0e-15, abs=0.0)
+    }
+    assert math.fsum(remaining_origins.values()) == pytest.approx(
+        dust_cr_mol, rel=0.0, abs=0.0
+    )
 
 
 def test_near_full_mixed_overhead_na2_debit_keeps_origin_shares_in_species_book():

@@ -7499,15 +7499,18 @@ class EvaporationMixin:
             if not isinstance(parent_depletion, dict):
                 parent_depletion = {}
                 flux_diagnostic['parent_oxide_depletion'] = parent_depletion
+            group_species = sorted(str(entry['species']) for entry in entries)
             for entry in entries:
                 parent_depletion[str(entry['species'])] = {
                     'parent_oxide': str(parent_oxide),
+                    'raw_rate_kg_hr': float(entry['raw_rate_kg_hr']),
                     'available_parent_kg': float(available_parent_kg),
                     'total_parent_draw_kg_hr': float(
                         total_parent_draw_kg_hr
                     ),
                     'k_hr': float(k_hr),
                     'interval_hr': float(dt_hr),
+                    'group_species': group_species,
                 }
             depletion_fraction = -math.expm1(-k_hr * dt_hr)
             depletion_fraction = max(

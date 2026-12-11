@@ -2663,6 +2663,113 @@ def test_sio_wall_credit_sources_are_mapped_by_reaction_leg(
     )
 
 
+def test_booked_condensation_uses_reaction_moles_for_debit_and_origin_map(
+    vapor_pressure_data, feedstocks_data, setpoints_data
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    species = "Na2O_gas"
+    product = "Na2O"
+    molar_mass = resolve_species_formula(
+        species, sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    # INPUTS reproduce the owner receipt: the accumulated kg capture implies
+    # 1.8397632447777838 mol, while the reaction leg recorded 1.839763244778057
+    # mol. The reaction leg is the molecule-native booking used to make the
+    # credit; using its same extent for the debit prevents a kg subtraction
+    # followed by division from creating a provenance overdraft. Units are
+    # mol and kg/mol; this specifically covers a booked wall reaction.
+    debited_mass_extent_mol = 1.8397632447777838e-11
+    booked_reaction_mol = 1.839763244778057e-11
+    booking = {
+        "baffle_products_mol": {},
+        "wall_products_mol_by_account": {
+            "process.wall_deposit": {product: booked_reaction_mol},
+        },
+        "reaction_legs": [{
+            "surface": "wall",
+            "account": "process.wall_deposit",
+            "reaction_id": "congruent",
+            "vapour_mol": booked_reaction_mol,
+            "products_mol": {product: booked_reaction_mol},
+            "oxygen_debit_mol": 0.0,
+            "oxygen_credit_mol": 0.0,
+        }],
+    }
+    result = BuiltinCondensationRouteProvider().dispatch(IntentRequest(
+        intent=ChemistryIntent.CONDENSATION_ROUTE,
+        account_view=ProviderAccountView(
+            accounts={
+                "process.overhead_gas": {species: 1.0},
+                "process.condensation_train": {},
+                "process.wall_deposit": {},
+                "terminal.chromium_condensed_oxide_stored": {},
+            },
+            species_formula_registry=sim.species_formula_registry,
+        ),
+        temperature_C=1100.0,
+        pressure_bar=1e-6,
+        control_inputs={
+            "species": species,
+            "condensed_kg": debited_mass_extent_mol * molar_mass,
+            "sp_data": {},
+            "wall_deposit_fraction": 1.0,
+            "wall_deposit_account_fractions": {
+                "process.wall_deposit": 1.0,
+            },
+            "wall_temperature_K": 1100.0,
+            "wall_deposit_account_temperatures_K": {
+                "process.wall_deposit": 1100.0,
+            },
+            "wall_reaction_booking": booking,
+        },
+    ))
+
+    assert result.status == "ok"
+    assert result.transition is not None
+    proposal = result.transition
+    assert proposal.debits["process.overhead_gas"][species] == pytest.approx(
+        booked_reaction_mol, rel=0.0, abs=0.0
+    )
+    assert proposal.credits["process.wall_deposit"][product] == pytest.approx(
+        booked_reaction_mol, rel=0.0, abs=0.0
+    )
+
+    ledger = AtomLedger(registry=sim.species_formula_registry)
+    for origin in ("feedstock", "reagent"):
+        ledger.load_external_mol(
+            "process.overhead_gas",
+            {species: 1.0},
+            source=f"{origin} Na2O gas",
+            material_origin=origin,
+        )
+    origin_meta = {
+        "origin_credit_sources": result.diagnostic["_origin_credit_sources"]
+    }
+    applied = ledger.apply(LedgerTransition(
+        name="condense_Na2O_gas",
+        debits=tuple(
+            ledger.debit_mol(account, molecules)
+            for account, molecules in proposal.debits.items()
+        ),
+        credits=tuple(
+            ledger.credit_mol(account, molecules, meta=origin_meta)
+            for account, molecules in proposal.credits.items()
+        ),
+    ))
+    wall_credit = next(
+        lot for lot in applied.credits if lot.account == "process.wall_deposit"
+    )
+    # Each of the two input origins supplies one mole Na atoms per mole Na2O;
+    # the congruent product has the same Na stoichiometry and must inherit the
+    # exact debit share. Units are mol-atoms; the test exercises both origins.
+    for origin in ("feedstock", "reagent"):
+        assert wall_credit.origin_atom_moles[origin]["Na"] == pytest.approx(
+            booked_reaction_mol, rel=5.0e-14, abs=0.0
+        )
+
+
 def test_provider_cro_wall_plan_uses_its_declared_free_reaction(
     vapor_pressure_data, feedstocks_data, setpoints_data
 ):

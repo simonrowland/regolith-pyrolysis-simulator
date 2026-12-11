@@ -294,24 +294,60 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                         control_audit=control_audit,
                         diagnostic={'credited_condensed_kg': 0.0,
                                     'reason_skipped': 'coupled reactive parcel below numerical floor'})
-        # Derive both surfaces from one parent-molecule extent. Dividing the
-        # independently rounded baffle and wall kg shares can make their sum
-        # exceed the SiO debit by an ulp; the wall gets its kg-derived share
-        # and the baffle receives the exact mol remainder. Units are kg /
-        # (kg/mol) = mol vapor. The deferred reactive parcel was removed from
-        # current_condensed_kg and baffle_condensed_kg together, while the wall
-        # share remains the portion assigned by wall_fraction.
-        current_condensed_mol = (
-            canonical_full_stock_mol
-            if canonical_full_stock_mol is not None
-            and current_condensed_kg == overhead_species_kg
-            else current_condensed_kg / vapor_molar_mass
-        )
-        wall_deposit_mol = max(0.0, wall_deposit_kg / vapor_molar_mass)
-        baffle_condensed_mol = max(
-            0.0, current_condensed_mol - wall_deposit_mol
-        )
+        # Derive both surfaces from one parent-molecule extent.
         booking = controls.get("wall_reaction_booking")
+        booked_wall_vapour_parts: list[float] = []
+        booked_baffle_vapour_parts: list[float] = []
+        if isinstance(booking, Mapping):
+            for leg in booking.get("reaction_legs") or ():
+                if not isinstance(leg, Mapping):
+                    continue
+                vapour_mol = max(0.0, float(leg.get("vapour_mol") or 0.0))
+                if str(leg.get("surface") or "") == "wall":
+                    booked_wall_vapour_parts.append(vapour_mol)
+                else:
+                    booked_baffle_vapour_parts.append(vapour_mol)
+        booked_wall_vapour_mol = math.fsum(booked_wall_vapour_parts)
+        booked_baffle_vapour_mol = math.fsum(booked_baffle_vapour_parts)
+
+        # Premise: reaction_legs retain the exact vapor-molecule extents used
+        # to book products, while the enclosing route later reconstructs the
+        # same capture as rate_kg_hr - remaining_kg_hr. That subtraction can
+        # lose low bits before kg/M is applied. Algebra debits each booked
+        # leg at its recorded mol extent, then adds only the unbooked mass
+        # residual divided by M; wall and baffle sums therefore use the same
+        # molecules as their origin maps. Units are mol vapor. Limit: routes
+        # without reaction bookings continue to derive extent from kg/M.
+        wall_deposit_mol = (
+            booked_wall_vapour_mol
+            + max(
+                0.0,
+                wall_deposit_kg
+                - booked_wall_vapour_mol * vapor_molar_mass,
+            ) / vapor_molar_mass
+        )
+        baffle_condensed_mol = (
+            booked_baffle_vapour_mol
+            + max(
+                0.0,
+                baffle_condensed_kg
+                - booked_baffle_vapour_mol * vapor_molar_mass,
+            ) / vapor_molar_mass
+        )
+        current_condensed_mol = math.fsum((
+            wall_deposit_mol,
+            baffle_condensed_mol,
+        ))
+        if (
+            canonical_full_stock_mol is not None
+            and current_condensed_kg == overhead_species_kg
+            and booked_wall_vapour_mol == 0.0
+            and booked_baffle_vapour_mol == 0.0
+        ):
+            current_condensed_mol = canonical_full_stock_mol
+            baffle_condensed_mol = max(
+                0.0, current_condensed_mol - wall_deposit_mol
+            )
         if isinstance(booking, Mapping):
             # The route already assigned the captured extent to the winning
             # reaction. These mols replace the static product map for this

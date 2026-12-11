@@ -2112,6 +2112,8 @@ class AtomLedger:
                         ),
                     )
                     available = math.fsum(account_origins.values()) + account_unresolved
+                    account_pool_before: dict[str, float] = {}
+                    account_remainder_buckets: dict[str, float] | None = None
                     # Origin availability has its own 5e-14 relative gate.
                     # Physical balance tolerances may be much larger, but
                     # using them here could attribute atoms the pool lacks.
@@ -2144,77 +2146,168 @@ class AtomLedger:
                                 (account, element), 0.0
                             )
                         )
-                        physical_before = 0.0
-                        if pool_ratio:
-                            account_physical = (
-                                _signed_atom_moles_from_species_mol(
-                                    self._balances.get(account, {}),
-                                    self.registry,
+                        account_physical = _signed_atom_moles_from_species_mol(
+                            self._balances.get(account, {}),
+                            self.registry,
+                        )
+                        prior_debits = math.fsum(
+                            float(elements.get(element, 0.0))
+                            for (source_account, _source_species), elements
+                            in debit_species_physical_atoms.items()
+                            if source_account == account
+                        )
+                        physical_before = float(
+                            account_physical.get(element, 0.0)
+                        ) - prior_debits
+                        if physical_before < 0.0:
+                            if _origin_close_enough(
+                                physical_before, 0.0, gross_scale=gross_scale
+                            ):
+                                physical_before = 0.0
+                            else:
+                                raise OverdraftError(
+                                    f"account {account!r} overdrawn for {element}: "
+                                    f"physical remainder={physical_before:.17g} "
+                                    "mol-atoms"
                                 )
+                        if not _origin_close_enough(
+                            available,
+                            physical_before,
+                            gross_scale=gross_scale,
+                        ):
+                            raise OriginUnresolvedError(
+                                "account origin book is out of sync before debit: "
+                                f"transition={transition.name!r}, "
+                                f"account={account}, element={element}, "
+                                f"physical={physical_before!r}, "
+                                f"tracked={available!r}, "
+                                f"gross_element_atoms={gross_scale!r}"
                             )
-                            prior_debits = math.fsum(
-                                float(elements.get(element, 0.0))
-                                for (source_account, _source_species), elements
-                                in debit_species_physical_atoms.items()
-                                if source_account == account
-                            )
-                            physical_before = float(
-                                account_physical.get(element, 0.0)
-                            ) - prior_debits
-                            if physical_before > 0.0:
-                                if not _origin_close_enough(
-                                    available,
-                                    physical_before,
-                                    gross_scale=gross_scale,
-                                ):
-                                    raise OriginUnresolvedError(
-                                        "mixed-pool origin book is out of sync "
-                                        f"before debit: transition={transition.name!r}, "
-                                        f"account={account}, element={element}, "
-                                        f"physical={physical_before!r}, "
-                                        f"tracked={available!r}, "
-                                        f"gross_element_atoms={gross_scale!r}"
-                                    )
-                                # Normalize only within the existing gross
-                                # relative gate. The pool is physically
-                                # well-mixed, so this preserves its current
-                                # input proportions on the canonical stock.
-                                input_buckets = {
-                                    **{
-                                        origin: float(
-                                            account_origins.get(origin, 0.0)
-                                        ) * physical_before / available
-                                        for origin in MATERIAL_ORIGINS
-                                    },
-                                    "unresolved": (
-                                        account_unresolved
-                                        * physical_before / available
-                                    ),
-                                }
-                                input_buckets = _close_largest_bucket_residue(
-                                    input_buckets, physical_before
-                                )
-                                account_origins.clear()
-                                account_origins.update({
-                                    origin: float(input_buckets.get(origin, 0.0))
+                        # Premise: a valid account-level book can differ from
+                        # physical stock by same-commit rounding, even when a
+                        # single-origin withdrawal bypasses pool_ratio. Algebra
+                        # scales every origin by physical_before / available,
+                        # then closes its residue on the largest bucket. Units
+                        # are mol-atoms; this prevents a full debit from erasing
+                        # provenance while species stock dust remains. Limit:
+                        # only the shared 5e-14 account-element gate permits
+                        # re-anchoring; larger divergence refuses.
+                        if available > 0.0:
+                            input_buckets = {
+                                **{
+                                    origin: float(
+                                        account_origins.get(origin, 0.0)
+                                    ) * physical_before / available
                                     for origin in MATERIAL_ORIGINS
-                                    if float(input_buckets.get(origin, 0.0)) > 0.0
-                                })
-                                available = physical_before
-                                account_unresolved = float(
-                                    input_buckets.get("unresolved", 0.0)
+                                },
+                                "unresolved": (
+                                    account_unresolved
+                                    * physical_before / available
+                                ),
+                            }
+                            input_buckets = _close_largest_bucket_residue(
+                                input_buckets, physical_before
+                            )
+                            account_origins.clear()
+                            account_origins.update({
+                                origin: float(input_buckets.get(origin, 0.0))
+                                for origin in MATERIAL_ORIGINS
+                                if float(input_buckets.get(origin, 0.0)) > 0.0
+                            })
+                            available = physical_before
+                            account_unresolved = float(
+                                input_buckets.get("unresolved", 0.0)
+                            )
+                            if account_unresolved > 0.0:
+                                unresolved_balances.setdefault(account, {})[
+                                    element
+                                ] = account_unresolved
+                            else:
+                                unresolved_balances.get(account, {}).pop(
+                                    element, None
                                 )
-                                if account_unresolved > 0.0:
-                                    unresolved_balances.setdefault(account, {})[
-                                        element
-                                    ] = account_unresolved
-                                else:
-                                    unresolved_balances.get(account, {}).pop(
-                                        element, None
+                            account_pool_before = {
+                                **{
+                                    origin: float(
+                                        account_origins.get(origin, 0.0)
                                     )
+                                    for origin in MATERIAL_ORIGINS
+                                },
+                                "unresolved": account_unresolved,
+                            }
                         full_withdrawal = _is_full_origin_withdrawal(
                             amount, available, gross_scale=gross_scale
                         )
+                        if (
+                            full_withdrawal
+                            and account_pool_before
+                            and not self.account_policy(account).allows_negative
+                        ):
+                            # Premise: fsum can round a small sibling-species
+                            # remainder away, making a full account withdrawal
+                            # appear to empty its origin book (for example
+                            # 1e6 mol CrO3 plus 5e-11 mol CrO). Algebra subtracts
+                            # this and prior debit atoms per stored species,
+                            # then restores the positive remainder using the
+                            # pre-debit origin shares. Units are mol-atoms.
+                            # Limit: only full withdrawals from bounded
+                            # accounts need this recovery; partial withdrawals
+                            # retain the allocator's already-computed shares.
+                            remainder_parts: list[float] = []
+                            for stored_species, stored_mol in self._balances.get(
+                                account, {}
+                            ).items():
+                                coefficient = float(
+                                    resolve_species_formula(
+                                        stored_species, self.registry
+                                    ).elements.get(element, 0.0)
+                                )
+                                if coefficient <= 0.0:
+                                    continue
+                                prior_species_debit = float(
+                                    debit_species_physical_atoms.get(
+                                        (account, stored_species), {}
+                                    ).get(element, 0.0)
+                                )
+                                current_species_debit = float(
+                                    species_atoms_by_element.get(
+                                        element, {}
+                                    ).get(stored_species, 0.0)
+                                )
+                                removed_mol = (
+                                    prior_species_debit + current_species_debit
+                                ) / coefficient
+                                remaining_mol = max(
+                                    0.0, float(stored_mol) - removed_mol
+                                )
+                                if remaining_mol > 0.0:
+                                    remainder_parts.append(
+                                        remaining_mol * coefficient
+                                    )
+                            physical_remainder = math.fsum(remainder_parts)
+                            if physical_remainder > 0.0 and available > 0.0:
+                                if live_origins > 1 and not pool_ratio:
+                                    raise OriginUnresolvedError(
+                                        "partial withdrawal from mixed-origin "
+                                        f"{account}.{element} requires an "
+                                        "explicitly amalgamated pool"
+                                    )
+                                account_remainder_buckets = (
+                                    _close_largest_bucket_residue(
+                                        {
+                                            bucket: pool_amount
+                                            * physical_remainder / available
+                                            for bucket, pool_amount
+                                            in account_pool_before.items()
+                                        },
+                                        physical_remainder,
+                                        upper_bounds=account_pool_before,
+                                        reference_total=max(
+                                            abs(amount), abs(available)
+                                        ),
+                                    )
+                                )
+                                full_withdrawal = False
                         if live_origins > 1 and not pool_ratio and not full_withdrawal:
                             raise OriginUnresolvedError(
                                 f"partial withdrawal from mixed-origin "
@@ -2379,6 +2472,23 @@ class AtomLedger:
                         0.0,
                     )
                     debit_unresolved_totals[element] += unresolved_debit
+                if account_remainder_buckets is not None:
+                    for origin in MATERIAL_ORIGINS:
+                        _set_origin_balance(
+                            origin_balances,
+                            account,
+                            element,
+                            origin,
+                            float(account_remainder_buckets.get(origin, 0.0)),
+                            0.0,
+                        )
+                    _set_element_balance(
+                        unresolved_balances,
+                        account,
+                        element,
+                        float(account_remainder_buckets.get("unresolved", 0.0)),
+                        0.0,
+                    )
                 _clean_origin_method_if_empty(
                     origin_methods,
                     origin_balances,
