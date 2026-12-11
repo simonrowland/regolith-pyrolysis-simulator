@@ -139,7 +139,24 @@ _BACKEND_WIRE_TOKEN_FIELDS = frozenset({
     'requested_backend',
 })
 _draft_validation_slots = threading.BoundedSemaphore(1)
-_registered_start_handler = None
+
+
+def _unregistered_start_handler(
+    data,
+    *,
+    sid: str | None = None,
+    ledger_client_id: str | None = None,
+    command_mode: bool = False,
+    draft_mode: bool = False,
+    replace_sid: str | None = None,
+    single_run_context: Mapping[str, object] | None = None,
+):
+    """Keep the registered handler's signature stable before app setup."""
+
+    raise RuntimeError('run command handler is unavailable')
+
+
+_registered_start_handler = _unregistered_start_handler
 _registered_socketio = None
 SIMULATION_TICK_PAYLOAD_VERSION = 4
 _O2_KG_PER_MOL = MOLAR_MASS['O2'] / 1000.0
@@ -1763,7 +1780,7 @@ def submit_run_command(
                 return {**existing_result, 'idempotent_replay': True}
             _make_idempotency_capacity()
         handler = _registered_start_handler
-        if handler is None:
+        if handler is _unregistered_start_handler:
             raise RuntimeError('run command handler is unavailable')
         with _simulations_guard:
             previous_sid = next(
@@ -1932,7 +1949,7 @@ def validate_run_draft(
         request_payload
     )
     handler = _registered_start_handler
-    if handler is None:
+    if handler is _unregistered_start_handler:
         raise RuntimeError('run command handler is unavailable')
     if not _draft_validation_slots.acquire(blocking=False):
         raise RunCommandError(
