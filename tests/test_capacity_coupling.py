@@ -68,7 +68,6 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 # Studio receipt changed this solved flux from the green 0.03392819754860723
 # kg/h; the corrected absolute value is pending controller regen.
 CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN = None
-AL2O_COMMITTED_RATE_KG_HR_REGEN = None
 
 
 @lru_cache(maxsize=None)
@@ -1082,14 +1081,23 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     )
 
     deterministic_gate_payload(sim)
-    # The first C0 step uses d-252's 1 mbar Ar cover and 200 C/h ramp. This
-    # assertion covers the analytical upper-bound roster below; TiO is not a
-    # member of that roster, and this step publishes no TiO row in the typed
-    # below-threshold bucket. A missing row therefore carries no rate claim.
+    # The first C0 step uses d-252's 1 mbar Ar cover and 200 C/h ramp. TiO is
+    # omitted from the analytical upper-bound roster only because its raw
+    # Langmuir rate is below the 1e-12 kg/h transition floor; the raw diagnostic
+    # is checked directly below, so absence from a committed roster is not
+    # treated as a zero flux.
     ceiling_flux_species = {"Ca", "CaO_gas", "TiO2_gas"}
     from tests.studio_pin_support import capacity_pin_values
 
     pins = capacity_pin_values(snapshot)
+    raw_tio_kg_hr = float(
+        sim._last_evaporation_flux_diagnostic["evaporation_flux_kg_hr"]["TiO"]
+    )
+    # Premise: the ledger commits only parent-bearing rates above the 1e-12
+    # kg/h floor. Algebra compares this step's pre-inventory raw TiO rate
+    # directly with that floor. Units are kg/h. Limit: this proves only the
+    # first C0 step and does not claim a positive committed TiO transition.
+    assert 0.0 < raw_tio_kg_hr <= 1.0e-12
     # Premise: 2dd36665f9 routes evaporation coproduct O2 into the same-hour
     # gas, changing surface pO2 and each oxide's P_eq. Algebra: the published
     # carrier law solves q=K(P_eq-p)=C(p-p_sink), hence
@@ -1123,27 +1131,44 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         str(record["species"]): record
         for record in sim._surface_equilibrium_species_records
     }
+    published_oxygen_pa = float(partials.get("O2", 0.0))
     for species, term in closed_terms.items():
         conductance = float(term["K_mol_s_Pa"])
         escape = float(term["C_mol_s_Pa"])
         equilibrium_pa = float(term["P_eq_Pa"])
         sink_pa = float(term["p_sink_Pa"])
-        oxygen_pa = float(term["oxygen_partial_Pa"])
         assert species in series
+        # Premise: closed_form_terms retain the inner solve operands, while a
+        # depletion-coupled commit republishes the actual surface vector on
+        # the series row. Algebra compares that row to the published O2
+        # partial, not to the pre-depletion solve's pO2. Units are Pa (series
+        # stores bar). Limit: both vectors coincide when inventory depletion
+        # does not change the solved flow.
         assert float(series[species]["pO2_bar"]) * PA_PER_BAR == pytest.approx(
-            oxygen_pa, rel=1.0e-12, abs=1.0e-12
-        )
-        assert oxygen_pa == pytest.approx(
-            float(partials.get("O2", 0.0)), rel=1.0e-12, abs=1.0e-12
-        )
-        assert float(series[species]["P_eq_Pa"]) == pytest.approx(
-            equilibrium_pa, rel=1.0e-12, abs=1.0e-12
+            published_oxygen_pa, rel=1.0e-12, abs=1.0e-12
         )
         record = records[species]
         reference_pa = float(record["p_o2_ref_Pa"])
         exponent = float(record["p_o2_exponent"])
-        assert reference_pa > 0.0 and oxygen_pa > 0.0
-        second_pO2_pa = 2.0 * oxygen_pa
+        assert reference_pa > 0.0 and published_oxygen_pa > 0.0
+        published_provider_eq_pa = (
+            sim.overhead_model._surface_equilibrium_pressure_Pa(
+                record, published_oxygen_pa
+            )
+        )
+        assert float(series[species]["P_eq_Pa"]) == pytest.approx(
+            published_provider_eq_pa, rel=1.0e-12, abs=1.0e-12
+        )
+        inner_oxygen_pa = float(term["oxygen_partial_Pa"])
+        inner_provider_eq_pa = (
+            sim.overhead_model._surface_equilibrium_pressure_Pa(
+                record, inner_oxygen_pa
+            )
+        )
+        assert equilibrium_pa == pytest.approx(
+            inner_provider_eq_pa, rel=1.0e-12, abs=1.0e-12
+        )
+        second_pO2_pa = 2.0 * published_oxygen_pa
         # Premise: the catalog mass-action exponent is -1/n for the
         # pO2-dependent carrier. Algebra gives P_eq(p2)=P_eq(p_ref)*
         # (p2/p_ref)^(-1/n); asking the same surface provider at 2*pO2
@@ -1161,6 +1186,9 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         assert second_provider_eq_pa == pytest.approx(
             second_expected_eq_pa, rel=1.0e-12, abs=1.0e-12
         )
+        # The closed-form q identity uses its own inner-solve oxygen and P_eq
+        # fields below; these are intentionally distinct from the published
+        # post-depletion partials when finite inventory changes the flux.
         assert conductance > 0.0 and escape > 0.0
         closed_q = (
             conductance * escape * (equilibrium_pa - sink_pa)
@@ -1667,16 +1695,29 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         "TiO2_gas",
     ):
         assert offgas.get(species, 0.0) > 0.0, species
-    # Premise: this receipt's accepted Al2O rate differs from the raw flux and
-    # this test has no independent equation for that admission. Algebra pins
-    # the committed transition kg/h directly. Units are kg/h. Limit: the None
-    # guard fails closed until controller regen; oxygen and route identities
-    # above remain independently derived and execute before this pin.
-    assert AL2O_COMMITTED_RATE_KG_HR_REGEN is not None, (
-        "controller regen pending"
+    # Premise: every Al2O product molecule draws only from its Al2O3 parent,
+    # whose first-order inventory limiter applies over this one-hour step.
+    # Algebra uses k = (requested parent kg / interval h) / available parent kg
+    # [h^-1], then committed/raw = (1-exp(-k*dt))/(k*dt), evaluated with
+    # expm1 for the small-k limit. Units cancel in the ratio, leaving kg/h on
+    # both rates. Limit: other parent-oxide groups have their own k and are not
+    # folded into this Al2O3 rate.
+    parent_limit = sim._last_evaporation_flux_diagnostic[
+        "parent_oxide_limited_vapor"
+    ]["Al2O"]
+    assert parent_limit["parent_oxide"] == "Al2O3"
+    interval_hr = float(parent_limit["interval_hr"])
+    available_parent_kg = float(parent_limit["available_parent_kg"])
+    requested_parent_kg = float(parent_limit["requested_parent_kg"])
+    assert interval_hr == pytest.approx(1.0, rel=0.0, abs=0.0)
+    assert available_parent_kg > 0.0 and requested_parent_kg > 0.0
+    k_per_hr = requested_parent_kg / interval_hr / available_parent_kg
+    depletion_exponent = k_per_hr * interval_hr
+    expected_committed_rate_kg_hr = raw_al2o * (
+        -math.expm1(-depletion_exponent) / depletion_exponent
     )
     assert committed_rate_kg_hr == pytest.approx(
-        AL2O_COMMITTED_RATE_KG_HR_REGEN, rel=1.0e-8, abs=0.0
+        expected_committed_rate_kg_hr, rel=1.0e-12, abs=0.0
     )
 
 

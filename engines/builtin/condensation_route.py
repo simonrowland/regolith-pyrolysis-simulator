@@ -146,7 +146,10 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         # init -- see engines/builtin/__init__.py for the cycle
         # description.
         from simulator.accounting.formulas import resolve_species_formula
-        from simulator.accounting.lots import EMPTY_KG_TOLERANCE
+        from simulator.accounting.lots import (
+            EMPTY_KG_TOLERANCE,
+            _is_full_stock_kg_request,
+        )
         from simulator.vapour_rail.nasa_cea import WallSaturationLawRefusal
 
         wrong_intent = reject_wrong_intent(
@@ -182,14 +185,11 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             )
         )
         overhead_species_kg = overhead_species_mol * vapor_molar_mass
-        condensed_kg_ulp = max(
-            math.ulp(current_condensed_kg), math.ulp(overhead_species_kg)
-        )
         canonical_full_stock_mol = (
             overhead_species_mol
-            if overhead_species_mol > 0.0
-            and abs(current_condensed_kg - overhead_species_kg)
-            <= 4.0 * condensed_kg_ulp
+            if _is_full_stock_kg_request(
+                current_condensed_kg, overhead_species_kg
+            )
             else None
         )
         if canonical_full_stock_mol is not None:
@@ -916,54 +916,50 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             mapped_wall_mol: dict[str, float] = {}
             mapped_wall_vapour_mol = 0.0
             if reaction_legs and not wall_diag.get("materialization_adjustment"):
-                # Premise: the proposal has one aggregate credit lot per
-                # wall account/species, while the wall substrate debit is
-                # also aggregated by account. Algebra maps the aggregate
-                # products to exactly that account's vapor + O2 + substrate
-                # debit totals; omitting substrate O would falsely assign
-                # its product atoms to overhead SiO. Units are mol species
-                # and mol element-atoms. Limit: account aggregation is the
-                # finest source split carried by this transition; materialized
-                # adjustments retain the explicit remainder path below.
-                mapped_wall_vapour_mol = math.fsum(
-                    float(leg.get("vapour_mol") or 0.0)
-                    for leg in reaction_legs
-                )
-                wall_o2_debit_mol = math.fsum(
-                    float(leg.get("oxygen_debit_mol") or 0.0)
-                    for leg in reaction_legs
-                )
-                wall_o2_credit_mol = math.fsum(
-                    float(leg.get("oxygen_credit_mol") or 0.0)
-                    for leg in reaction_legs
-                )
-                wall_sources = [
-                    (
-                        "process.overhead_gas",
-                        species,
-                        mapped_wall_vapour_mol,
+                # Premise: each booking row is one reaction leg, while the
+                # proposal later combines same-species products into one lot.
+                # Algebra maps each leg's products only to that leg's vapour
+                # and O2 reactants before rows are combined. Units are mol
+                # species and mol element-atoms. Limit: SiO disproportionation
+                # and oxidation consume no wall substrate; only the separate
+                # _wall_reaction_plan substrate-draw path may add such sources.
+                mapped_products: dict[str, list[float]] = {}
+                mapped_vapour: list[float] = []
+                for leg in reaction_legs:
+                    leg_products = {
+                        str(product): float(mol)
+                        for product, mol in dict(
+                            leg.get("products_mol") or {}
+                        ).items()
+                        if float(mol) > 0.0
+                    }
+                    leg_vapour_mol = float(leg.get("vapour_mol") or 0.0)
+                    if not leg_products or leg_vapour_mol <= 0.0:
+                        continue
+                    leg_sources = [(
+                        "process.overhead_gas", species, leg_vapour_mol
+                    )]
+                    leg_o2_debit_mol = float(
+                        leg.get("oxygen_debit_mol") or 0.0
                     )
-                ]
-                if wall_o2_debit_mol > 0.0:
-                    wall_sources.append((
-                        "process.overhead_gas", "O2", wall_o2_debit_mol
-                    ))
-                for substrate, mol in dict(
-                    wall_plan["substrate_debit_mol_by_account"].get(
-                        account, {}
+                    if leg_o2_debit_mol > 0.0:
+                        leg_sources.append((
+                            "process.overhead_gas", "O2", leg_o2_debit_mol
+                        ))
+                    map_reaction_origin_credits(
+                        {str(account): leg_products},
+                        leg_sources,
+                        oxygen_credit_mol=float(
+                            leg.get("oxygen_credit_mol") or 0.0
+                        ),
                     )
-                ).items():
-                    if float(mol) > 0.0:
-                        wall_sources.append((str(account), str(substrate), float(mol)))
-                map_reaction_origin_credits(
-                    {str(account): product_moles},
-                    wall_sources,
-                    oxygen_credit_mol=wall_o2_credit_mol,
-                )
+                    mapped_vapour.append(leg_vapour_mol)
+                    for product, mol in leg_products.items():
+                        mapped_products.setdefault(product, []).append(mol)
+                mapped_wall_vapour_mol = math.fsum(mapped_vapour)
                 mapped_wall_mol = {
-                    str(product): float(mol)
-                    for product, mol in product_moles.items()
-                    if float(mol) > 0.0
+                    product: math.fsum(amounts)
+                    for product, amounts in mapped_products.items()
                 }
 
             origin_reaction = wall_diag.get("origin_reaction")

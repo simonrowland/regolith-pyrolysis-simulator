@@ -24,6 +24,24 @@ POOL_WITHDRAWAL_ABSOLUTE_TOLERANCE = 0.0
 POOL_WITHDRAWAL_RELATIVE_TOLERANCE = 5.0e-14
 
 
+def _is_full_stock_kg_request(requested_kg: float, stored_kg: float) -> bool:
+    """Recognize a kg identity request within four representable kg steps.
+
+    Premise: identity transfers may round once on the caller's kg projection.
+    Algebra: compare the request with canonical stored kg using four ULPs of
+    those kg values, without mixing in a mol or atom tolerance. Units are kg.
+    Limit: requests farther than four kg ULPs remain partial, regardless of
+    the ledger's wider relative conservation gate.
+    """
+    requested = float(requested_kg)
+    stored = float(stored_kg)
+    return (
+        stored > 0.0
+        and abs(requested - stored)
+        <= 4.0 * max(math.ulp(requested), math.ulp(stored))
+    )
+
+
 def _close_largest_bucket_residue(
     shares: Mapping[str, float],
     total: float,

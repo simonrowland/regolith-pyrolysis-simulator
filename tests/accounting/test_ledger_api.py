@@ -12,6 +12,7 @@ from simulator.accounting.ledger import (
     AccountPolicy,
     AtomLedger,
     KNOWN_LEDGER_ACCOUNTS,
+    LedgerTransition,
     _apply_lot,
 )
 from simulator.accounting.ledger_api import LEDGER_SCHEMA_VERSION, LedgerAPI
@@ -184,7 +185,7 @@ def test_full_raw_feedstock_na_move_does_not_leave_unattributed_float_dust():
     assert ledger.origin_atom_moles_by_account().get(source, {}).get(
         "Na", {}
     ) == {}
-    assert ledger.origin_unattributed_atom_moles_by_account().get(
+    assert ledger.unresolved_origin_atom_moles_by_account().get(
         source, {}
     ).get("Na", 0.0) == 0.0
     assert ledger.physical_mol_by_account("terminal.offgas")["Na"] == 1.0
@@ -209,7 +210,9 @@ def test_near_full_mixed_overhead_sio_debit_keeps_species_origin_shares():
         {species: debit_mol * formula.molar_mass_kg_per_mol()},
     )
 
-    remaining_mol = ledger.physical_mol_by_account(account)[species]
+    # physical_mol_by_account applies the outward reporting cutoff; the raw
+    # canonical balance is the value that must retain this sub-floor remainder.
+    remaining_mol = ledger.mol_by_account(account)[species]
     book = ledger._overhead_species_o_origin_moles[species]
     # Premise: a 2e-14 mol physical remainder is a real partial debit, not a
     # full drain. Algebra: well-mixed pro-rata depletion leaves each origin at
@@ -223,6 +226,164 @@ def test_near_full_mixed_overhead_sio_debit_keeps_species_origin_shares():
         remaining_mol * fractions["reagent"], rel=1.0e-12, abs=1.0e-29
     )
     assert ledger._overhead_species_o_unresolved_moles.get(species, 0.0) == 0.0
+
+
+def test_small_overhead_o2_debit_closes_against_large_mixed_stock():
+    ledger = AtomLedger()
+    account = "process.overhead_gas"
+    species = "O2"
+    formula = resolve_species_formula(species, ledger.registry)
+    stock_by_origin_mol = {"feedstock": 5_000.0, "reagent": 5_000.0}
+    for origin, stock_mol in stock_by_origin_mol.items():
+        ledger.load_external_mol(
+            account,
+            {species: stock_mol},
+            source=f"large O2 reservoir {origin}",
+            material_origin=origin,
+        )
+
+    debit_mol = 7.73509693387e-7
+    ledger.move(
+        "small_mixed_o2_partial_debit",
+        account,
+        "terminal.offgas",
+        {species: debit_mol * formula.molar_mass_kg_per_mol()},
+    )
+
+    debit = ledger.transitions[-1].debits[0]
+    physical_o_atoms = debit.atom_moles_for(ledger.registry)["O"]
+    origin_o_atoms = debit.origin_atom_moles
+    tracked_o_atoms = math.fsum(
+        origin_o_atoms[origin]["O"]
+        for origin in ("feedstock", "reagent")
+    )
+    # Premise: a small partial draw from a large well-mixed O2 tank removes
+    # each input origin in its 1:1 share. Algebra closes the directly allocated
+    # origin withdrawals to the transition's O atoms; subtracting a rounded
+    # remainder from a 10,000 mol stock could lose low bits of this 7.7e-7 mol
+    # debit. Units are mol O-atoms. Limit: the 5e-14 relative gate applies to
+    # this transition, with no absolute floor.
+    assert tracked_o_atoms == pytest.approx(
+        physical_o_atoms, rel=5.0e-14, abs=0.0
+    )
+    assert origin_o_atoms["feedstock"]["O"] == pytest.approx(
+        physical_o_atoms / 2.0, rel=5.0e-14, abs=0.0
+    )
+    assert origin_o_atoms["reagent"]["O"] == pytest.approx(
+        physical_o_atoms / 2.0, rel=5.0e-14, abs=0.0
+    )
+    remaining = ledger._overhead_species_o_origin_moles[species]
+    for origin, input_o2_mol in stock_by_origin_mol.items():
+        assert remaining[origin] == pytest.approx(
+            2.0 * input_o2_mol - physical_o_atoms / 2.0,
+            rel=0.0,
+            abs=2.0e-12,
+        )
+
+
+def test_partial_mixed_overhead_sio_debit_uses_species_origins():
+    ledger = AtomLedger()
+    account = "process.overhead_gas"
+    species = "SiO"
+    formula = resolve_species_formula(species, ledger.registry)
+    for origin in ("feedstock", "reagent"):
+        ledger.load_external_mol(
+            account,
+            {species: 1.0},
+            source=f"overhead SiO {origin}",
+            material_origin=origin,
+        )
+
+    ledger.move(
+        "partial_mixed_overhead_sio_debit",
+        account,
+        "terminal.offgas",
+        {species: 0.5 * formula.molar_mass_kg_per_mol()},
+    )
+
+    debit = ledger.transitions[-1].debits[0]
+    # Premise: overhead SiO is one species pool with 1 mol of each input
+    # origin. Algebra draws 0.5 mol SiO * 1 Si/SiO = 0.5 mol Si-atoms, split
+    # 0.25 mol per origin; units are mol atoms. Limit: this is a well-mixed
+    # species draw and does not model spatially selective wall capture.
+    assert debit.origin_atom_moles["feedstock"]["Si"] == pytest.approx(
+        0.25, rel=5.0e-14, abs=0.0
+    )
+    assert debit.origin_atom_moles["reagent"]["Si"] == pytest.approx(
+        0.25, rel=5.0e-14, abs=0.0
+    )
+
+
+def test_small_cleaned_melt_debit_maps_shuttle_origins_without_cancellation():
+    ledger = AtomLedger()
+    account = "process.cleaned_melt"
+    oxide = "Na2O"
+    parent_mol_by_origin = {"feedstock": 5_000.0, "reagent": 5_000.0}
+    for origin, parent_mol in parent_mol_by_origin.items():
+        ledger.load_external_mol(
+            account,
+            {oxide: parent_mol},
+            source=f"large Na2O parent {origin}",
+            material_origin=origin,
+        )
+
+    # INPUTS: each source contributes 5,000 mol Na2O. The small draw is the
+    # RH03 runner's diagnosed 7.73509693387e-7 mol parent amount.
+    parent_draw_mol = 7.73509693387e-7
+    na_mol = 2.0 * parent_draw_mol
+    o2_mol = 0.5 * parent_draw_mol
+    transition = LedgerTransition(
+        name="small_shuttle_sodium_evaporation",
+        debits=(ledger.debit_mol(account, {oxide: parent_draw_mol}),),
+        credits=(
+            ledger.credit_mol(
+                "process.overhead_gas",
+                {"Na2": na_mol, "O2": o2_mol},
+                meta={
+                    "origin_credit_sources": {
+                        "process.overhead_gas": {
+                            "Na2": {
+                                "Na": [{
+                                    "account": account,
+                                    "species": oxide,
+                                    "mol_atoms": na_mol,
+                                }]
+                            },
+                            "O2": {
+                                "O": [{
+                                    "account": account,
+                                    "species": oxide,
+                                    "mol_atoms": parent_draw_mol,
+                                }]
+                            },
+                        }
+                    }
+                },
+            ),
+        ),
+    )
+
+    applied = ledger.apply(transition)
+    debit_origins = applied.debits[0].origin_atom_moles
+    credits = applied.credits[0]
+    # Premise: cleaned_melt is a well-mixed element pool and the Na2O debit is
+    # split 1:1 by the supplied INPUTS. Algebra directly allocates W*I_i/sum(I)
+    # for Na (2W mol-atoms) and O (W mol-atoms); products inherit those same
+    # parent-species shares. Units are mol element-atoms. Limit: only this
+    # well-mixed account is covered; local melt zoning is not modelled.
+    for element, amount in (("Na", na_mol), ("O", parent_draw_mol)):
+        for origin in ("feedstock", "reagent"):
+            assert debit_origins[origin][element] == pytest.approx(
+                amount / 2.0, rel=5.0e-14, abs=0.0
+            )
+    for species, element, amount in (
+        ("Na2", "Na", na_mol),
+        ("O2", "O", parent_draw_mol),
+    ):
+        for origin in ("feedstock", "reagent"):
+            assert credits.origin_atom_moles[origin][element] == pytest.approx(
+                amount / 2.0, rel=5.0e-14, abs=0.0
+            ), species
 
 
 def test_near_full_mixed_overhead_na2_debit_keeps_origin_shares_in_species_book():
@@ -248,7 +409,9 @@ def test_near_full_mixed_overhead_na2_debit_keeps_origin_shares_in_species_book(
         {species: debit_mol * formula.molar_mass_kg_per_mol()},
     )
 
-    remaining_mol = ledger.physical_mol_by_account(account)[species]
+    # physical_mol_by_account applies the outward reporting cutoff; the raw
+    # canonical balance is the value that must retain this sub-floor remainder.
+    remaining_mol = ledger.mol_by_account(account)[species]
     book = ledger._overhead_species_na_origin_moles[species]
     na_atoms_per_molecule = float(formula.elements["Na"])
     # Premise: Na2 carries two Na atoms per molecule and its remaining
@@ -296,7 +459,9 @@ def test_near_full_mixed_overhead_atomic_na_debit_keeps_origin_shares():
         },
     )
 
-    remaining_mol = ledger.physical_mol_by_account(account)[species]
+    # physical_mol_by_account applies the outward reporting cutoff; the raw
+    # canonical balance is the value that must retain this sub-floor remainder.
+    remaining_mol = ledger.mol_by_account(account)[species]
     book = ledger._overhead_species_na_origin_moles[species]
     # Premise: a near-full partial Na draw leaves a positive species stock.
     # Algebra computes that remainder before subtracting the pro-rata origin
@@ -312,53 +477,48 @@ def test_near_full_mixed_overhead_atomic_na_debit_keeps_origin_shares():
     assert ledger._overhead_species_na_unresolved_moles.get(species, 0.0) == 0.0
 
 
-def test_near_full_mixed_retained_holdup_debit_preserves_pool_ratio():
+def test_retained_holdup_debit_uses_species_origins_not_account_mix():
     ledger = AtomLedger()
     account = CONDENSATION_RETAINED_HOLDUP_ACCOUNT
-    species = "SiO"
-    formula = resolve_species_formula(species, ledger.registry)
-    input_shares = {"feedstock": 0.7, "reagent": 0.3}
-    stock_mol = 1.0
-    requested_debit_mol = stock_mol - 2.0e-14
-    for origin, share in input_shares.items():
-        ledger.load_external_mol(
-            account,
-            {species: stock_mol * share},
-            source=f"retained SiO {origin}",
-            material_origin=origin,
-        )
-
+    ledger.load_external_mol(
+        account, {"SiO": 1.0}, source="retained feedstock SiO",
+        material_origin="feedstock",
+    )
+    ledger.load_external_mol(
+        account, {"CrO3": 1.0}, source="retained reagent CrO3",
+        material_origin="reagent",
+    )
+    requested_debit_mol = 0.5
+    formula = resolve_species_formula("SiO", ledger.registry)
     ledger.move(
-        "near_full_retained_sio_debit",
+        "partial_retained_sio_debit",
         account,
         "terminal.offgas",
         {
-            species: requested_debit_mol
+            "SiO": requested_debit_mol
             * formula.molar_mass_kg_per_mol()
         },
     )
 
-    remaining_mol = ledger.physical_mol_by_account(account)[species]
-    remaining_origins = ledger.origin_atom_moles_by_account()[account]["O"]
-    unresolved = ledger.unresolved_origin_atom_moles_by_account().get(
-        account, {}
-    ).get("O", 0.0)
-    # Premise: the 2e-14 mol remainder is a positive partial draw from a
-    # well-mixed retained-vapor reservoir. Algebra assigns W*I_origin/sum(I)
-    # to the debit and (stock-W)*I_origin/sum(I) to the remainder. Units are
-    # mol O-atoms; limits are inlet-only, coproduct-only, and zero draws, where
-    # all molecules keep their single origin and no bucket is consumed.
-    assert remaining_mol > 0.0
-    assert remaining_origins["feedstock"] == pytest.approx(
-        remaining_mol * input_shares["feedstock"], rel=1.0e-12, abs=1.0e-29
+    applied = ledger.transitions[-1]
+    debit = applied.debits[0].origin_atom_moles
+    # Premise: holdup parks SiO and CrO3 side by side, not as one mixed
+    # oxygen reservoir. Algebra, 0.5 mol SiO * 1 O/SiO = 0.5 mol O-atoms,
+    # all from the feedstock SiO; the reagent CrO3 oxygen is not a donor.
+    # Units are mol O-atoms. Limit: each retained species keeps its own origin
+    # mix; this does not model within-species spatial zoning.
+    assert debit["feedstock"]["O"] == pytest.approx(
+        0.5, rel=1.0e-12, abs=1.0e-15
     )
-    assert remaining_origins["reagent"] == pytest.approx(
-        remaining_mol * input_shares["reagent"], rel=1.0e-12, abs=1.0e-29
+    assert debit.get("reagent", {}).get("O", 0.0) == pytest.approx(
+        0.0, rel=0.0, abs=1.0e-15
     )
-    assert unresolved == 0.0
-    assert ledger.origin_attribution_methods_by_account()[account]["O"] == (
-        "pool_ratio"
-    )
+    assert ledger._retained_holdup_species_origin_moles["O"]["SiO"][
+        "feedstock"
+    ] == pytest.approx(0.5, rel=1.0e-12, abs=1.0e-15)
+    assert ledger._retained_holdup_species_origin_moles["O"]["CrO3"][
+        "reagent"
+    ] == pytest.approx(3.0, rel=1.0e-12, abs=1.0e-15)
 
 
 def test_cro3_species_origin_book_reanchors_each_commit_and_keeps_gate():
@@ -370,6 +530,13 @@ def test_cro3_species_origin_book_reanchors_each_commit_and_keeps_gate():
         account,
         {species: 1.0},
         source="CrO3 species-book closure fixture",
+        material_origin="feedstock",
+    )
+    sibling_o2 = 1.0e6
+    ledger.load_external_mol(
+        account,
+        {"O2": sibling_o2},
+        source="large same-commit sibling oxygen flow",
         material_origin="feedstock",
     )
 
@@ -402,9 +569,20 @@ def test_cro3_species_origin_book_reanchors_each_commit_and_keeps_gate():
     )
     with pytest.raises(
         OriginUnresolvedError,
-        match="overhead species provenance is out of sync",
-    ):
-        ledger.transfer("cro3_single_commit_drift", (), ())
+        match="gross_species_element_atoms=",
+    ) as error:
+        ledger.move(
+            "cro3_single_commit_drift_with_sibling_o2",
+            account,
+            "terminal.offgas",
+            {
+                species: 0.5 * molar_mass,
+                "O2": sibling_o2
+                * resolve_species_formula("O2", ledger.registry)
+                .molar_mass_kg_per_mol(),
+            },
+        )
+    assert "gross_species_element_atoms=1.5" in str(error.value)
 
 
 def test_opt_in_origin_invariant_names_transition_account_element_and_sums(

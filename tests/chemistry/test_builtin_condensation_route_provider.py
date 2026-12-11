@@ -2492,6 +2492,92 @@ def test_provider_booked_sio_wall_plan_keeps_leg_notices(
     },)
 
 
+def test_sio_wall_credit_sources_are_mapped_by_reaction_leg(
+    vapor_pressure_data, feedstocks_data, setpoints_data
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    sio_molar_mass = resolve_species_formula(
+        "SiO", sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    booking = {
+        "baffle_products_mol": {},
+        "wall_products_mol_by_account": {
+            "process.wall_deposit": {"Si": 1.0, "SiO2": 2.0},
+        },
+        "reaction_legs": [
+            {
+                "surface": "wall",
+                "account": "process.wall_deposit",
+                "reaction_id": "disproportionation",
+                "vapour_mol": 2.0,
+                "products_mol": {"Si": 1.0, "SiO2": 1.0},
+                "oxygen_debit_mol": 0.0,
+                "oxygen_credit_mol": 0.0,
+            },
+            {
+                "surface": "wall",
+                "account": "process.wall_deposit",
+                "reaction_id": "oxidation",
+                "vapour_mol": 1.0,
+                "products_mol": {"SiO2": 1.0},
+                "oxygen_debit_mol": 0.5,
+                "oxygen_credit_mol": 0.0,
+            },
+        ],
+    }
+    result = BuiltinCondensationRouteProvider().dispatch(IntentRequest(
+        intent=ChemistryIntent.CONDENSATION_ROUTE,
+        account_view=ProviderAccountView(
+            accounts={
+                "process.overhead_gas": {"SiO": 3.0, "O2": 0.5},
+                "process.condensation_train": {},
+                "process.wall_deposit": {},
+                "terminal.chromium_condensed_oxide_stored": {},
+            },
+            species_formula_registry=sim.species_formula_registry,
+        ),
+        temperature_C=1100.0,
+        pressure_bar=1e-6,
+        control_inputs={
+            "species": "SiO",
+            "condensed_kg": 3.0 * sio_molar_mass,
+            "sp_data": {},
+            "wall_deposit_fraction": 1.0,
+            "wall_deposit_account_fractions": {
+                "process.wall_deposit": 1.0,
+            },
+            "wall_temperature_K": 1100.0,
+            "wall_deposit_account_temperatures_K": {
+                "process.wall_deposit": 1100.0,
+            },
+            "wall_reaction_booking": booking,
+            "dt_hr": 1.0,
+        },
+    ))
+
+    assert result.status == "ok"
+    assert result.transition is not None
+    source_map = result.diagnostic["_origin_credit_sources"][
+        "process.wall_deposit"
+    ]
+    # Premise: the first leg is 2 mol SiO -> 1 Si + 1 SiO2; the second is
+    # 1 mol SiO + 0.5 mol O2 -> 1 SiO2. Algebra maps both oxygen atoms in the
+    # first SiO2 to that leg's 2 mol SiO, then maps the second SiO2's two O
+    # atoms to 1 mol SiO + 1 mol O2. Units are mol element-atoms. Limit: the
+    # ledger applies each source species' recorded origin mix; this booking
+    # carries source species per leg, not separate spatial parcels of one gas.
+    assert source_map["Si"]["Si"] == [
+        {"account": "process.overhead_gas", "species": "SiO", "mol_atoms": 1.0}
+    ]
+    assert source_map["SiO2"]["O"] == [
+        {"account": "process.overhead_gas", "species": "SiO", "mol_atoms": 2.0},
+        {"account": "process.overhead_gas", "species": "SiO", "mol_atoms": 1.0},
+        {"account": "process.overhead_gas", "species": "O2", "mol_atoms": 1.0},
+    ]
+
+
 def test_provider_cro_wall_plan_uses_its_declared_free_reaction(
     vapor_pressure_data, feedstocks_data, setpoints_data
 ):

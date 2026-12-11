@@ -102,7 +102,7 @@ def test_campaign_snapshot_captures_only_condensation_origin_state() -> None:
 
 @pytest.mark.parametrize("element, dimer", [("Na", "Na2"), ("K", "K2")])
 @pytest.mark.parametrize("corrupt_origin", [False, True])
-def test_campaign_snapshot_closure_retains_signed_species_roundoff(
+def test_campaign_snapshot_closure_after_canonical_full_stock_snap(
     element, dimer, corrupt_origin,
 ) -> None:
     ledger = AtomLedger()
@@ -112,14 +112,18 @@ def test_campaign_snapshot_closure_retains_signed_species_roundoff(
         source="feedstock", material_origin="feedstock",
     )
     molar_kg = resolve_species_formula(element, ledger.registry).molar_mass_kg_per_mol()
-    # A full withdrawal can leave a few negative ulps in one species while
-    # its dimer keeps the element total positive. Origins follow the signed
-    # total; dropping the residue changes the snapshot being validated.
+    # Premise: the request is (1 + 2*ulp(1 mol))*M kg. For Na and K, that
+    # difference, 2*ulp(1 mol)*M kg, is within four ULPs of the stored kg
+    # value M, so the shared kg-identity rule canonicalizes a full drain.
+    # Algebra carries exactly 1 mol of the atom species to offgas, leaving 0
+    # mol there while 5e-10 mol of the dimer remains. Units are kg/mol, kg,
+    # and mol species. Limit: requests beyond four kg ULPs remain ordinary.
     ledger.move(
         "near_full_withdrawal", account, "terminal.offgas",
         {element: (1.0 + 2 * math.ulp(1.0)) * molar_kg},
     )
-    assert ledger.mol_by_account(account)[element] < 0.0
+    assert ledger.mol_by_account(account).get(element, 0.0) == 0.0
+    assert ledger.mol_by_account(account)[dimer] == pytest.approx(5.0e-10)
     sim = _sim(ledger)
     capture_ledger_snapshot(sim, SimpleNamespace(hour=1, campaign="C2A", campaign_hour=1))
     # A later refill makes this a historical snapshot, as in the C0 run.
