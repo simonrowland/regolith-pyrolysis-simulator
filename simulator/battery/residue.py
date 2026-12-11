@@ -3928,7 +3928,6 @@ def _mass_loss_duration_provenance(
     return duration_s, duration_source, provenance
 
 
-@_isolated_law_disclosure
 def _ozawa_forsterite_pressures(
     temperature_K: float, flags: set[str],
 ) -> tuple[tuple[ResidueChannel, ...], Callable[[Mapping[str, float], float], Mapping[str, float]], bool]:
@@ -4104,6 +4103,7 @@ def _predict_ozawa_forsterite(
     })
 
 
+@_isolated_law_disclosure
 def predict_mass_loss_fraction(
     engine: str,
     experiment: object,
@@ -5843,6 +5843,13 @@ def _predict_hashimoto_residue_cohort(
                             "times initial sample oxide moles, floored at 16 ULPs; "
                             "the rounded remainder is retained in atom-closure accounting"
                         ),
+                        "component_exhaustion_floor_mol": _component_exhaustion_floor_mol(
+                            math.fsum(run_initial_mol.values())
+                        ),
+                        "engine_nonconvergence_retry": (
+                            "retry the failed interval as two half steps; a second "
+                            "failure stops this geometry run with a partial diagnostic"
+                        ),
                         "alpha_assumed_common_unity_sensitivity": (
                             alpha_arm == "alpha_common_unity_sensitivity"
                         ),
@@ -6406,6 +6413,7 @@ def _predict_sossi_residue_cohort(
     engine_binding_identity: dict[str, str] | None = None
     if engine == "openimcc":
         try:
+            import openimcc
             from openimcc import load_gas_datapack
             from openimcc.kernel import ImccNonconvergenceError
             from simulator.melt_backend import openimcc_bridge
@@ -6525,6 +6533,10 @@ def _predict_sossi_residue_cohort(
             melt_activity_input_policy: dict[str, Any] = {}
             melt_activity_extensions: dict[str, dict[str, Any]] = {}
             if engine == "openimcc":
+                from simulator.diagnostic_helpers.binary_pot_battery import (
+                    _ENGINE_OUTER_TIMEOUT_S,
+                )
+
                 pO2_exponents = {
                     species: (1.0 if species == "O2" else -reaction_o2 / reaction_parent)
                     for species, _parent, reaction_parent, reaction_o2 in gas_channels
@@ -6533,19 +6545,106 @@ def _predict_sossi_residue_cohort(
                     parent == "MnO"
                     for _species, parent, _reaction_parent, _reaction_o2 in gas_channels
                 )
-                pressure_model = _sossi_openimcc_pressure_model(
-                    pressure_cache,
-                    temperature_K=temperature_K,
-                    gas_channels=gas_channels,
-                    gas_pack=gas_pack,
-                    pO2_exponents=pO2_exponents,
-                    mno_channel_active=mno_channel_active,
-                    melt_pack_identity=melt_pack_identity,
-                    melt_activity_input_policy=melt_activity_input_policy,
-                    melt_activity_extensions=melt_activity_extensions,
-                    openimcc_bridge=openimcc_bridge,
-                    nonconvergence_error=ImccNonconvergenceError,
-                )
+
+                def pressure_model(
+                    composition: Mapping[str, float], log10_pO2_bar: float
+                ) -> Mapping[str, float]:
+                    key = tuple(sorted((str(k), float(v)) for k, v in composition.items()))
+                    base = pressure_cache.get(key)
+                    if base is None:
+                        try:
+                            activity_composition, activity_input_policy = (
+                                openimcc_bridge._cleaned_melt_policy(composition)
+                            )
+                            melt_activity_input_policy.update(activity_input_policy)
+                            timeout_s = _ENGINE_OUTER_TIMEOUT_S["openimcc"]
+                            state = _cached_isolated_openimcc_state(
+                                activity_composition,
+                                temperature_K,
+                                timeout_s=timeout_s,
+                                allow_extrapolation=True,
+                                allow_out_of_envelope=True,
+                            )
+                        except ImccNonconvergenceError as exc:
+                            raise ResidueEngineNonconvergence("openimcc", str(exc)) from exc
+                        except TimeoutError as exc:
+                            raise ResidueEngineNonconvergence(
+                                "openimcc",
+                                f"Sossi residue cohort OpenIMCC timeout: {exc}",
+                                reason="engine_timeout:openimcc:sossi_residue_cohort",
+                            ) from exc
+                        gas_parent_oxide_activities = dict(
+                            state.parent_oxide_activities
+                        )
+                        gas_parent_oxides = tuple(state.parent_oxides)
+                        if mno_channel_active:
+                            from simulator.chemistry.melt_activity import (
+                                melt_oxide_activity,
+                            )
+
+                            mno_activity = melt_oxide_activity(
+                                "MnO", composition, temperature_K=temperature_K
+                            )
+                            if mno_activity is None:
+                                raise ResidueInventoryRefusal(
+                                    "melt_activity_unavailable",
+                                    "OpenIMCC Mn gas channel needs a caller-supplied MnO activity",
+                                )
+                            mno_parent_activity = (
+                                mno_activity.thermodynamic_parent_activity()
+                            )
+                            if (
+                                not math.isfinite(mno_parent_activity)
+                                or mno_parent_activity < 0.0
+                            ):
+                                raise ResidueInventoryRefusal(
+                                    "melt_activity_invalid",
+                                    f"MnO activity extension returned {mno_parent_activity!r}",
+                                )
+                            gas_parent_oxide_activities["MnO"] = mno_parent_activity
+                            gas_parent_oxides += ("MnO",)
+                            melt_activity_extensions.setdefault(
+                                "MnO",
+                                {
+                                    "reason": (
+                                        "MnO is outside the IMCC-SF04 melt-activity domain; "
+                                        "the simulator constant-gamma extension supplies the "
+                                        "activity required by the new Mn gas channel"
+                                    ),
+                                    "authority_level": mno_activity.evidence_tier,
+                                    "certified_band_K": mno_activity.valid_range_K,
+                                    "activity_provenance": mno_activity.provenance(),
+                                },
+                            )
+                        gas_result = openimcc_bridge.evaluate_gas(
+                            gas_parent_oxide_activities,
+                            temperature_K,
+                            1.0,
+                            gas_pack,
+                            parent_oxides=gas_parent_oxides,
+                            allow_extrapolation=True,
+                            gas_pack_selection=(
+                                openimcc_bridge.DEFAULT_GAS_PACK_SELECTION
+                            ),
+                        )
+                        melt_pack_identity.update(
+                            {
+                                "model_id": str(state.pack_model_id),
+                                "datapack_version": str(state.pack_version),
+                                "pack_digest": str(state.pack_digest),
+                                "openimcc_version": str(state.openimcc_version),
+                            }
+                        )
+                        base = dict(gas_result)
+                        pressure_cache[key] = base
+                    pO2_bar = 10.0**log10_pO2_bar
+                    return {
+                        species: float(base.get(species, 0.0))
+                        * pO2_bar ** pO2_exponents[species]
+                        * PA_PER_BAR
+                        for species, _parent, _n, _o2 in gas_channels
+                        if species in pO2_exponents
+                    }
             else:
                 from simulator.diagnostic_helpers.binary_pot_battery import (
                     PO2_COMMANDED,
@@ -6615,10 +6714,6 @@ def _predict_sossi_residue_cohort(
                 for element, parent in _SOSSI_TRACE_PARENTS.items()
                 if parent in missing_parent_oxides
             ]
-            if not channels:
-                raise ResidueInventoryRefusal(
-                    "channel_missing", ",".join(missing_elements)
-                )
             tracked_elements = tuple(_SOSSI_TRACE_PARENTS)
             initial_melt_mass_kg = math.fsum(
                 amount * _formula_terms(oxide)[1]
@@ -6662,38 +6757,31 @@ def _predict_sossi_residue_cohort(
                     current_inventory = dict(inventory)
                     evaporated_mol: defaultdict[str, float] = defaultdict(float)
                     buffer_exchange = 0.0
-                    while True:
-                        current_inventory = dict(inventory)
-                        buffer_exchange = 0.0
-                        initial_total_mass = initial_melt_mass_kg
-                        dt = duration_s / steps
-                        for _step in range(steps):
-                            current_mass = math.fsum(
-                                amount * _formula_terms(oxide)[1]
-                                for oxide, amount in current_inventory.items()
-                            ) + min(0.0, buffer_exchange) * _formula_terms("O")[1]
-                            if geometry == "pt_loop_bead_sphere_shrinking":
-                                area = _self_similar_area_m2(
-                                    areas[geometry], current_mass, initial_total_mass
-                                )
-                            else:
-                                area = areas[geometry]
-                            try:
-                                step_result = integrate_residue_inventory(
-                                    current_inventory,
-                                    channels,
-                                    pressure_model,
-                                    temperature_K=temperature_K,
-                                    duration_s=dt,
-                                    area_evolution_m2=(area,),
-                                    buffered_fO2_log=buffered_logp,
-                                )
-                            except ResidueEngineNonconvergence as exc:
-                                run_refusal = exc
-                                break
-                            current_inventory = dict(step_result.residue_mol)
-                            buffer_exchange += step_result.buffer_oxygen_exchange_mol
-                        if run_refusal is not None:
+                    initial_total_mass = initial_melt_mass_kg
+                    dt = duration_s / steps
+                    for _step in range(steps):
+                        current_mass = math.fsum(
+                            amount * _formula_terms(oxide)[1]
+                            for oxide, amount in current_inventory.items()
+                        ) + min(0.0, buffer_exchange) * _formula_terms("O")[1]
+                        if geometry == "pt_loop_bead_sphere_shrinking":
+                            area = _self_similar_area_m2(
+                                areas[geometry], current_mass, initial_total_mass
+                            )
+                        else:
+                            area = areas[geometry]
+                        try:
+                            step_result = integrate_residue_inventory(
+                                current_inventory,
+                                channels,
+                                pressure_model,
+                                temperature_K=temperature_K,
+                                duration_s=dt,
+                                area_evolution_m2=(area,),
+                                buffered_fO2_log=buffered_logp,
+                            )
+                        except ResidueEngineNonconvergence as exc:
+                            run_refusal = exc
                             break
                         current_inventory = dict(step_result.residue_mol)
                         buffer_exchange += step_result.buffer_oxygen_exchange_mol
@@ -6736,118 +6824,21 @@ def _predict_sossi_residue_cohort(
                     ),
                 }
 
-                if run_refusal is not None:
-                    prediction_rows.append(
-                        _sossi_prediction(
-                            experiment_id=experiment_id,
-                            primary_element_ppm={},
-                            geometry_element_ppm=geometry_predictions,
-                            sensitivity_band_ppm={},
-                            channel_missing_elements=tuple(missing_elements),
-                            provenance={
-                                "source_id": _SOSSI_SOURCE_ID,
-                                "experiment_id": experiment_id,
-                                "engine": engine,
-                                "run_refusal": {
-                                    **run_refusal.as_record(),
-                                    "cohort": "sossi_residue_cohort",
-                                },
-                            },
-                        )
-                    )
-                    continue
-
-                bands = {
-                    element: (
-                        min(row[element] for row in geometry_predictions.values()),
-                        max(row[element] for row in geometry_predictions.values()),
-                    )
-                    for element in supported_elements
-                }
-                primary_inventory = geometry_inventory_mol[_SOSSI_PRIMARY_GEOMETRY]
-                primary_buffer_exchange = geometry_buffer_exchange[_SOSSI_PRIMARY_GEOMETRY]
-                printed_composition = sample.get("printed_composition", {})
+            if run_refusal is not None:
                 prediction_rows.append(
                     _sossi_prediction(
                         experiment_id=experiment_id,
-                        primary_element_ppm=dict(geometry_predictions[_SOSSI_PRIMARY_GEOMETRY]),
+                        primary_element_ppm={},
                         geometry_element_ppm=geometry_predictions,
-                        sensitivity_band_ppm=bands,
+                        sensitivity_band_ppm={},
                         channel_missing_elements=tuple(missing_elements),
                         provenance={
                             "source_id": _SOSSI_SOURCE_ID,
                             "experiment_id": experiment_id,
                             "engine": engine,
-                            "sample_mass_kg": sample_mass_kg,
-                            "total_pressure_Pa": total_pressure_Pa,
-                            "temperature_K": temperature_K,
-                            "duration_s": duration_s,
-                            "buffered_fO2_log": buffered_logp,
-                            "buffered_boundary": "printed log10 fO2; reservoir oxygen exchange included",
-                            "buffer_oxygen_exchange_mol_by_geometry": geometry_buffer_exchange,
-                            "host_composition_wt_pct": dict(
-                                printed_composition.get("state", {}).get("value", {})
-                            ),
-                            "host_composition_source": printed_composition.get("locator"),
-                            "apparatus_source": (experiment.get("apparatus") or {}).get(
-                                "cell_material_and_liner", {}
-                            ).get("locator"),
-                            "geometry_model_note": (
-                                "Pt wire-loop bead from the printed apparatus; spherical bead, "
-                                "shrinking sphere, and equal-volume disk are declared sensitivity assumptions"
-                            ),
-                            "starting_trace_ppm": dict(
-                                starting_trace_ppm_by_experiment.get(experiment_id, {})
-                            ),
-                            "starting_trace_basis": "element ppm on the printed approximately 25 mg chemical basis",
-                            "geometry_policy_id": _SOSSI_PRIMARY_GEOMETRY,
-                            "geometry_areas_m2": areas,
-                            "integrated_inventory_mol": primary_inventory,
-                            "initial_inventory_mol": dict(inventory),
-                            "area_m2_initial_by_geometry": areas,
-                            "area_evolution_by_geometry": {
-                                _SOSSI_GEOMETRIES[0]: "constant sphere area",
-                                _SOSSI_GEOMETRIES[1]: "sphere area scales with remaining mass to 2/3",
-                                _SOSSI_GEOMETRIES[2]: "constant equal-volume disk area",
-                            },
-                            "density_kg_m3": _HASHIMOTO_DENSITY_KG_M3,
-                            "density_source": _SOSSI_DENSITY_SOURCE,
-                            "alpha_arm": "alpha_runtime_catalog",
-                            "alpha_by_channel": [
-                                {
-                                    "species": channel.species,
-                                    "parent_oxide": channel.parent_oxide,
-                                    "alpha_value": channel.alpha,
-                                    "alpha_assumed": True,
-                                    "alpha_source": channel.alpha_source,
-                                }
-                                for channel in channels
-                            ],
-                            "geometry_sensitivity_band_ppm": bands,
-                            "integration": geometry_refinement,
-                            "gas_channel_omissions": omissions,
-                            "channel_missing_elements": tuple(missing_elements),
-                            **(
-                                {"engine_binding_identity": engine_binding_identity}
-                                if engine_binding_identity is not None
-                                else {}
-                            ),
-                            "liquid_rows_used": liquid_rows_used,
-                            "melt_pack_identity": dict(melt_pack_identity),
-                            **(
-                                {"melt_activity_input_policy": dict(melt_activity_input_policy)}
-                                if melt_activity_input_policy
-                                else {}
-                            ),
-                            **(
-                                {"melt_activity_extensions": dict(melt_activity_extensions)}
-                                if melt_activity_extensions
-                                else {}
-                            ),
-                            "assumption_flags": {
-                                "pt_wire_loop_bead_geometry_assumed": True,
-                                "density_fallback_2700_kg_m3": True,
-                                "bc_open_furnace_langmuir_limit_diagnostic": True,
+                            "run_refusal": {
+                                **run_refusal.as_record(),
+                                "cohort": "sossi_residue_cohort",
                             },
                         },
                     )
