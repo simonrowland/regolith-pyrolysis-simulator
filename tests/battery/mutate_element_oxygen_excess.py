@@ -16,6 +16,8 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts._pytest_env import pytest_child_environment
 
 SEAT = Path(__file__).resolve().parents[2]
 SOURCE = SEAT / "simulator" / "battery" / "composition.py"
@@ -78,7 +80,7 @@ def _mutate(original: str, marker: str, broken: str, select: str, label: str) ->
                 select,
             ],
             cwd=SEAT,
-            env=_env(),
+            env=pytest_child_environment(_env()),
             capture_output=True,
             text=True,
             timeout=300,

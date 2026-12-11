@@ -7,6 +7,7 @@ import textwrap
 from pathlib import Path
 
 import pytest
+from tests._pytest_subprocess import run_pytester_subprocess
 
 pytest_plugins = ("pytester",)
 
@@ -102,7 +103,8 @@ def test_suite_shape_collection_audit_catches_deselected_phantom_and_unrostered_
         ),
     )
 
-    result = pytester.runpytest_subprocess(
+    result = run_pytester_subprocess(
+        pytester,
         "--collect-only",
         "-m",
         "not nightly",
@@ -142,7 +144,7 @@ def test_suite_shape_collection_audit_skips_phantoms_for_focused_run(
         source="def test_real_node():\n    pass\n",
     )
 
-    result = pytester.runpytest_subprocess("--collect-only", *run_args)
+    result = run_pytester_subprocess(pytester, "--collect-only", *run_args)
 
     assert result.ret == pytest.ExitCode.OK
     assert "phantom row" not in result.stderr.str()
@@ -163,7 +165,8 @@ def test_suite_shape_uses_cpu_budget_instead_of_wall_timeout(pytester) -> None:
         ),
     )
 
-    result = pytester.runpytest_subprocess(
+    result = run_pytester_subprocess(
+        pytester,
         "--collect-only",
         "tests/test_synthetic.py",
     )
@@ -181,7 +184,7 @@ def test_suite_shape_collection_audit_skips_phantoms_for_dot_from_subdirectory(
     )
     monkeypatch.chdir(pytester.path / "tests" / "sub")
 
-    result = pytester.runpytest_subprocess("--collect-only", ".")
+    result = run_pytester_subprocess(pytester, "--collect-only", ".")
 
     assert result.ret == pytest.ExitCode.OK
     assert "phantom row" not in result.stderr.str()
