@@ -1518,17 +1518,17 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
 
 
 @pytest.mark.parametrize(
-    ('recorded', 'expected_pressure_bar'),
-    [(True, 0.050), (False, None)],
-    ids=('refresh-evaluation', 'no-evaluation'),
+    ('recorded', 'stamp_pressure_bar', 'expected_pressure_bar'),
+    [(True, 0.050, 0.050), (True, None, None)],
+    ids=('refresh-evaluation', 'recorded-absence'),
 )
 def test_interval_transport_without_closure_uses_only_recorded_refresh(
-    recorded, expected_pressure_bar
+    recorded, stamp_pressure_bar, expected_pressure_bar
 ):
     from simulator.evaporation import attach_evaluated_transport_pO2
 
     host = SimpleNamespace(
-        _evaluated_transport_pO2_bar=0.050,
+        _evaluated_transport_pO2_bar=stamp_pressure_bar,
         _evaluated_transport_pO2_recorded=recorded,
         _vapour_closure_transport_pO2_recorded=False,
     )

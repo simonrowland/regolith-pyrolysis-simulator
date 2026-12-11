@@ -866,12 +866,15 @@ def attach_evaluated_transport_pO2(flux: Any, host: Any) -> None:
     closure_recorded = getattr(
         host, "_vapour_closure_transport_pO2_recorded", False
     )
+    evaluated_recorded = getattr(
+        host, "_evaluated_transport_pO2_recorded", False
+    )
+    if not closure_recorded and not evaluated_recorded:
+        return
     if closure_recorded:
         pressure = getattr(host, "_vapour_closure_transport_pO2_bar", None)
-    elif getattr(host, "_evaluated_transport_pO2_recorded", False):
-        pressure = getattr(host, "_evaluated_transport_pO2_bar", None)
     else:
-        pressure = None
+        pressure = getattr(host, "_evaluated_transport_pO2_bar", None)
     if pressure is not None and _positive_transport_pO2_bar(pressure) is None:
         pressure = None
     setattr(
