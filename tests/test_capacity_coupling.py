@@ -1493,6 +1493,10 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     assert (fresh_result.diagnostic or {})['pO2_bar'] == pytest.approx(
         expected_pO2_bar
     )
+    assert sim._evaluated_transport_pO2_recorded is True
+    assert sim._evaluated_transport_pO2_bar == pytest.approx(
+        expected_pO2_bar
+    )
 
 
 # Independently expected pass-0 dispatch counts are 0/0/1/1 for the four

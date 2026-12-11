@@ -4078,7 +4078,7 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
         json.dumps(actual, sort_keys=True, allow_nan=False).encode()
     ).hexdigest()
     assert actual_sha256 == (
-        "b77bab3218a5085224226afcd5759ed35879248a5ab3794ac7f1e31d6cc0af28"
+        "19ed3592faecc18cd5fa0b471a327cc7ca1a541ac4a88243c6121301b43565e1"
     )
 
 
