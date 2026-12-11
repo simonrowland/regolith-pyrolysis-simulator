@@ -68,9 +68,6 @@ pytestmark = [pytest.mark.serial, pytest.mark.xdist_group("serial")]
 
 ROOT = Path(__file__).resolve().parents[1]
 _TEST_OWNED_SIMULATORS: list[PyrolysisSimulator] = []
-C6_AVAILABLE_O2_MOL_REGEN: float | None = None
-C6_APPLIED_O2_MOL_REGEN: float | None = None
-C6_UNFUNDED_O2_MOL_REGEN: float | None = None
 
 
 def _create_test_owned_simulator(*args, **kwargs) -> PyrolysisSimulator:
@@ -1073,7 +1070,7 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     sim = session.simulator
     hot_hours = set()
     c6_releases = []
-    c6_partial_o2_rows = []
+    c6_oxidizing_o2_rows = []
     initial_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -1121,14 +1118,9 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                 required_o2_mol = float(
                     diagnostic.get("required_o2_mol", 0.0) or 0.0
                 )
-                if diagnostic.get("respeciation_status") == "partial":
-                    # Premise: the C6 row partially oxidizes FeO against the
-                    # committed same-hour overhead O2. Algebra: applied O2 is
-                    # the gas-funded part of Kress demand; unfunded is demand
-                    # minus applied. Units are mol O2. Limit: pin the first
-                    # partial C6 row; later rows can have different pressure
-                    # and melt inventory.
-                    c6_partial_o2_rows.append((
+                if diagnostic.get("direction") == "oxidizing":
+                    c6_oxidizing_o2_rows.append((
+                        str(diagnostic.get("respeciation_status")),
                         available_o2_mol,
                         applied_o2_mol,
                         unfunded_o2_mol,
@@ -1137,41 +1129,26 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
         transition_count = len(sim.atom_ledger.transitions)
     assert sim.is_complete()
     assert hot_hours == {167, 168}
-    # C6's Kress target may exceed same-hour committed overhead O2. Native Fe0
-    # evaporation is Fe(l)->Fe(g) and releases none; Na shuttle oxygen is in
-    # Na2O. The studio pins below capture the first partial row, where applied
-    # plus unfunded O2 equals the Kress request (0.5 mol O2 per mol Fe2O3).
+    # C6's oxidizing rows are fully funded to the provider's no-op resolution:
+    # producer-first accounting makes committed overhead O2 available before
+    # the post-batch Kress settle. The provider marks partial only when the
+    # Fe2O3 shortfall exceeds NOOP_MOL=1e-12 mol, corresponding to at most
+    # 5e-13 mol O2 resolution. Units are mol O2. Limit: assert this run's typed
+    # status and balance, not changing absolute inventory values.
     from tests.chemistry.test_condensation_green_pins import (
         deterministic_gate_payload,
     )
 
     deterministic_gate_payload(sim)
-    assert c6_partial_o2_rows
-    assert C6_AVAILABLE_O2_MOL_REGEN is not None, (
-        "controller regen pending: pin C6 available_o2_mol"
-    )
-    assert C6_APPLIED_O2_MOL_REGEN is not None, (
-        "controller regen pending: pin C6 applied_o2_mol"
-    )
-    assert C6_UNFUNDED_O2_MOL_REGEN is not None, (
-        "controller regen pending: pin C6 unfunded_o2_mol"
-    )
-    first_c6_partial = c6_partial_o2_rows[0]
-    # Premise: the overhead pool funds only the applied part of the Kress
-    # request. Algebra: applied + unfunded = required, all in mol O2; this is
-    # the partial-funding identity, not an extra source of oxygen.
-    assert first_c6_partial[1] + first_c6_partial[2] == pytest.approx(
-        first_c6_partial[3], rel=1.0e-12, abs=1.0e-12
-    )
-    assert first_c6_partial[0] == pytest.approx(
-        C6_AVAILABLE_O2_MOL_REGEN, rel=1.0e-12, abs=1.0e-15
-    )
-    assert first_c6_partial[1] == pytest.approx(
-        C6_APPLIED_O2_MOL_REGEN, rel=1.0e-12, abs=1.0e-15
-    )
-    assert first_c6_partial[2] == pytest.approx(
-        C6_UNFUNDED_O2_MOL_REGEN, rel=1.0e-12, abs=1.0e-15
-    )
+    assert c6_oxidizing_o2_rows
+    assert all(status == "ok" for status, *_ in c6_oxidizing_o2_rows)
+    for _status, available, applied, unfunded, required in c6_oxidizing_o2_rows:
+        assert available + 1.0e-12 >= required
+        assert applied == pytest.approx(required, rel=1.0e-12, abs=1.0e-12)
+        assert unfunded == pytest.approx(0.0, rel=0.0, abs=1.0e-12)
+        assert applied + unfunded == pytest.approx(
+            required, rel=1.0e-12, abs=1.0e-12
+        )
     assert not c6_releases
     final_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)

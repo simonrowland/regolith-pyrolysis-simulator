@@ -1240,17 +1240,20 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
 
     pins = capacity_pin_values(snapshot)
     flux_diagnostic = sim._last_evaporation_flux_diagnostic
-    zero_net_rates = flux_diagnostic["zero_net_evaporation_flux"]
-    # Premise: the typed zero-net bucket records a zero committed kg/h rate;
-    # absence from below_threshold_evaporation_flux proves it was not withheld
-    # as a positive sub-floor rate. Units are kg/h. Limit: this says nothing
-    # about the sign of the unreported drive or a universal TiO direction.
-    assert zero_net_rates["TiO"] == pytest.approx(0.0, rel=0.0, abs=0.0)
-    assert "TiO" not in flux_diagnostic["evaporation_flux_kg_hr"]
-    assert "TiO" not in (
-        flux_diagnostic.get("below_threshold_evaporation_flux", {})
-        .get("fluxes_kg_hr", {})
+    zero_net_rates = flux_diagnostic.get("zero_net_evaporation_flux", {})
+    below_threshold = flux_diagnostic["below_threshold_evaporation_flux"]
+    # Premise: the publisher emits zero_net_evaporation_flux only when a
+    # species has a computed non-positive series rate; a positive rate at or
+    # below the kg/h debit floor is instead in below_threshold_evaporation_flux.
+    # Units: the stored value and threshold are kg/h. Limit: this identifies
+    # TiO's classification for this hour; it does not infer the sign of its
+    # unreported thermodynamic drive.
+    ti_o_subfloor_kg_hr = float(below_threshold["fluxes_kg_hr"]["TiO"])
+    assert 0.0 < ti_o_subfloor_kg_hr <= float(
+        below_threshold["threshold_kg_hr"]
     )
+    assert "TiO" not in flux_diagnostic["evaporation_flux_kg_hr"]
+    assert "TiO" not in zero_net_rates
     # Premise: 2dd36665f9 routes evaporation coproduct O2 into the same-hour
     # gas, changing surface pO2 and each oxide's P_eq. Algebra: the published
     # carrier law solves q=K(P_eq-p)=C(p-p_sink), hence
@@ -1759,12 +1762,14 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert na_collector["Mg"] > 0.0
     assert k_trap["K"] > 0.0
     offgas = sim.atom_ledger.project_account_kg("terminal.offgas")
-    # Premise: the studio row's Al2O parent and coproduct legs both clear the
-    # 1e-12 kg floor, so the analytical rate is committed. Algebra: at dt=1 h,
-    # rate [kg/h] times O2/product [kg/kg] is the O2 credit [kg]. The finite
-    # train partitions input into stage capture + wall deposit + uncaptured
-    # offgas. Limit: this is the single C4 step below, so terminal offgas is
-    # compared to this step's route residual.
+    # Premise: the production transition and route record a committed Al2O
+    # flux, while stage UI collection applies an independent 1e-12 kg floor to
+    # each stage visit. Algebra: summed subfloor stage pieces can make a
+    # positive route_stage total while every individual booking is omitted;
+    # the exact collector rule is stage_product_kg <= 1e-12 kg. Units are kg/h
+    # for routed flux and kg for each one-hour stage booking. Limit: this
+    # assertion describes stage projection only; the ledger and route retain
+    # the subfloor mass and close it to wall plus uncaptured offgas.
     flux_diagnostic = getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
     raw_al2o = float(
         (flux_diagnostic.get("evaporation_flux_kg_hr") or {}).get("Al2O", 0.0)
@@ -1786,6 +1791,7 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         if lot.account == "process.overhead_gas"
     )
     committed_rate_kg_hr = float(al2o_overhead_credit.species_kg["Al2O"])
+    assert committed_rate_kg_hr > 0.0
     oxygen_leg_kg = float(al2o_overhead_credit.species_kg["O2"])
     al2o_stoich = sim._evaporation_stoich(
         "Al2O", sim.vapor_pressures["oxide_vapors"]["Al2O"]
@@ -1837,9 +1843,8 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert recorded_wall_kg == pytest.approx(
         route_wall, rel=1.0e-12, abs=1.0e-24
     )
-    assert recorded_stage_kg == pytest.approx(
-        route_stage, rel=1.0e-12, abs=1.0e-24
-    )
+    assert route_stage > 0.0
+    assert recorded_stage_kg == 0.0
     assert float(al2o_route["mass_closure_error_kg_hr"]) <= 1.0e-24
     assert offgas.get("Al2O", 0.0) == pytest.approx(
         route_remaining, rel=1.0e-12, abs=1.0e-24
