@@ -794,53 +794,6 @@ def _positive_transport_pO2_bar(raw: Any) -> float | None:
     return pressure
 
 
-def _live_vapour_transport_operand(
-    host: Any,
-    partials_Pa: Mapping[str, Any],
-    *,
-    caller_supplied_trial_partials: bool,
-) -> tuple[float | None, bool]:
-    """Return the live transport pO2 and whether to pass it as observation.
-
-    The persisted headspace O2 partial is the live operand when present. The
-    caller-supplied vector has priority; otherwise the transport reader is the
-    fallback. Comparison and provider dispatch share this one selection.
-    """
-
-    if caller_supplied_trial_partials and 'O2' in partials_Pa:
-        raw_o2_partial = partials_Pa['O2']
-        try:
-            o2_partial_pa = float(raw_o2_partial)
-        except (TypeError, ValueError, OverflowError):
-            o2_partial_pa = math.nan
-        if math.isfinite(o2_partial_pa) and o2_partial_pa >= 0.0:
-            # PA_PER_BAR is 1e5 Pa/bar, so 2500 Pa is 0.025 bar.
-            return o2_partial_pa / PA_PER_BAR, o2_partial_pa > 0.0
-    elif not caller_supplied_trial_partials:
-        raw_o2_partial = partials_Pa.get('O2')
-        try:
-            o2_partial_pa = float(raw_o2_partial)
-        except (TypeError, ValueError, OverflowError):
-            o2_partial_pa = math.nan
-        if math.isfinite(o2_partial_pa) and o2_partial_pa > 0.0:
-            # PA_PER_BAR is 1e5 Pa/bar, so 2500 Pa is 0.025 bar.
-            return o2_partial_pa / PA_PER_BAR, True
-
-    transport_reader = getattr(host, '_vapor_pressure_dispatch_pO2_bar', None)
-    if not callable(transport_reader):
-        return None, False
-    raw_transport_pO2_bar = transport_reader()
-    if isinstance(raw_transport_pO2_bar, bool):
-        return None, False
-    try:
-        transport_pO2_bar = float(raw_transport_pO2_bar)
-    except (TypeError, ValueError, OverflowError):
-        return None, False
-    if not math.isfinite(transport_pO2_bar):
-        return None, False
-    return transport_pO2_bar, False
-
-
 def pressure_vapour_evaluation_consumed(
     diagnostic: Any,
     *,
@@ -3964,6 +3917,12 @@ class EvaporationMixin:
         initial_transport_pO2 = _positive_transport_pO2_bar(
             initial_transport_pO2
         )
+        transport_reader = getattr(
+            self, '_vapor_pressure_dispatch_pO2_bar', None
+        )
+        live_transport_pO2_bar = (
+            transport_reader() if callable(transport_reader) else None
+        )
         effective_pressure_source = _pre_rg_effective_pressure_source(
             self.vapor_pressures,
             equilibrium,
@@ -3977,7 +3936,6 @@ class EvaporationMixin:
             equilibrium,
             temperature_K=temperature_K,
             effective_pressure_source=effective_pressure_source,
-            evaluated_transport_pO2_bar=initial_transport_pO2,
         )
         resolve_error = dict(
             getattr(self, '_last_vapour_batch_resolve_error', {}) or {}
@@ -4424,8 +4382,7 @@ class EvaporationMixin:
         max_closure_passes = max(1, len(requested_candidates) + 1)
 
         converged = False
-        redispatched_transport_pO2 = None
-        redispatched_transport_pO2_recorded = False
+        redispatched_publication = None
         for _pass in range(max_closure_passes):
             if not active_species:
                 converged = True
@@ -4483,20 +4440,20 @@ class EvaporationMixin:
                 and math.isfinite(trial_o2_partial)
                 and trial_o2_partial == 0.0
             )
-            trial_transport_pO2, live_operand_is_observation = (
-                _live_vapour_transport_operand(
-                    self,
-                    partials,
-                    caller_supplied_trial_partials=(
-                        caller_supplied_trial_partials
-                    ),
-                )
-            )
             # The provider's observed-pO2 transport input must be strictly
             # positive. A zero trial is an explicit but unsupported transport
             # observation; its dependent channels are refused below.
-            if live_operand_is_observation and not zero_trial_o2_observation:
-                dispatch_kwargs['observation_pO2_bar'] = trial_transport_pO2
+            if (
+                caller_supplied_trial_partials
+                and math.isfinite(trial_o2_partial)
+                and trial_o2_partial > 0.0
+            ):
+                # Convert the explicit trial even when this host cannot
+                # redispatch: 1 bar = 1e5 Pa, so p_bar = p_Pa / 1e5;
+                # 100 Pa is 1e-3 bar, not 1 bar.
+                dispatch_kwargs['observation_pO2_bar'] = (
+                    trial_o2_partial / PA_PER_BAR
+                )
 
             provider_result = None
             fresh_diagnostic: Mapping[str, Any] = {}
@@ -4576,8 +4533,13 @@ class EvaporationMixin:
                         'required_input': 'positive_observation_pO2_bar',
                         'provided_value_bar': 0.0,
                     }
-            if zero_trial_o2_observation:
+            trial_transport_pO2 = None
+            if 'observation_pO2_bar' in dispatch_kwargs:
+                trial_transport_pO2 = dispatch_kwargs['observation_pO2_bar']
+            elif zero_trial_o2_observation:
                 trial_transport_pO2 = 0.0
+            else:
+                trial_transport_pO2 = live_transport_pO2_bar
             transport_operand_is_finite = (
                 isinstance(trial_transport_pO2, Real)
                 and not isinstance(trial_transport_pO2, bool)
@@ -4585,8 +4547,7 @@ class EvaporationMixin:
             )
             explicit_positive_trial = (
                 caller_supplied_trial_partials
-                and math.isfinite(trial_o2_partial)
-                and trial_o2_partial > 0.0
+                and 'observation_pO2_bar' in dispatch_kwargs
             )
             no_recorded_batch_pass = (
                 _pass == 0
@@ -4608,10 +4569,12 @@ class EvaporationMixin:
                 and (
                     (
                         initial_transport_pO2_recorded
-                        and initial_transport_pO2_bar is not None
-                        and transport_operand_is_finite
-                        and initial_transport_pO2_bar
-                        == trial_transport_pO2
+                        and initial_transport_pO2_stamp is not None
+                        and isinstance(live_transport_pO2_bar, Real)
+                        and not isinstance(live_transport_pO2_bar, bool)
+                        and math.isfinite(float(live_transport_pO2_bar))
+                        and initial_transport_pO2_stamp
+                        == live_transport_pO2_bar
                     )
                     or (
                         not initial_transport_pO2_recorded
@@ -4660,6 +4623,7 @@ class EvaporationMixin:
             elif (
                 _pass == 0
                 and not zero_trial_o2_observation
+                and not initial_transport_pO2_recorded
                 and not callable(dispatch_current)
                 and not callable(getattr(
                     self, '_vapor_pressure_dispatch_pO2_bar', None
@@ -4725,9 +4689,19 @@ class EvaporationMixin:
                     iteration_transport_pO2 = _positive_transport_pO2_bar(
                         consumed_transport_pO2
                     )
-                    if not capacity_solve:
-                        redispatched_transport_pO2 = consumed_transport_pO2
-                        redispatched_transport_pO2_recorded = True
+                    publication_status = (
+                        getattr(provider_result, 'status', None)
+                        or fresh_diagnostic.get('status')
+                    )
+                    if (
+                        not capacity_solve
+                        and str(publication_status or '').lower() == 'ok'
+                    ):
+                        redispatched_publication = (
+                            dict(fresh_diagnostic),
+                            dict(fresh_pressures),
+                            consumed_transport_pO2,
+                        )
             if zero_trial_o2_observation:
                 # A zero observation is not sent to the provider. Re-evaluate
                 # peers without that unsupported operand, and let the current
@@ -5167,6 +5141,28 @@ class EvaporationMixin:
             raise EvaporationFluxRefusal(
                 'vapour_batch_active_set_did_not_converge', diagnostic
             )
+        if redispatched_publication is not None:
+            (
+                redispatched_diagnostic,
+                redispatched_pressures,
+                redispatched_pO2_bar,
+            ) = (
+                redispatched_publication
+            )
+            redispatched_sources = redispatched_diagnostic.get(
+                'vapor_pressures_source', {}
+            )
+            if not isinstance(redispatched_sources, Mapping):
+                redispatched_sources = {}
+            equilibrium.vapor_pressures_Pa = redispatched_pressures
+            equilibrium.vapor_pressures_source = dict(redispatched_sources)
+            self._last_vapor_pressure_diagnostic = redispatched_diagnostic
+            self._last_vapor_pressures_source = dict(redispatched_sources)
+            vapor_pressure_diagnostic = redispatched_diagnostic
+            remember_evaluated_transport_pO2(
+                self,
+                redispatched_pO2_bar,
+            )
         published_pressures = dict(
             closed_pressures if langmuir_surface is not None else {}
         )
@@ -5206,11 +5202,6 @@ class EvaporationMixin:
                     vapor_pressure_diagnostic=vapor_pressure_diagnostic,
                     carrier_snapshots=snapshots,
                 )
-            )
-        if not capacity_solve and redispatched_transport_pO2_recorded:
-            remember_evaluated_transport_pO2(
-                self,
-                redispatched_transport_pO2,
             )
         if langmuir_surface is not None and langmuir_surface.applied:
             diagnostic = langmuir_surface.as_diagnostic()
@@ -9573,7 +9564,6 @@ class EvaporationMixin:
         *,
         temperature_K: float,
         effective_pressure_source: EffectivePressureSource,
-        evaluated_transport_pO2_bar: float | None,
     ) -> Any:
         """Exact-key VapourBatch for VR-11 flux consumer + instrumentation.
 
@@ -9594,7 +9584,16 @@ class EvaporationMixin:
         vapor_pressure_diagnostic = dict(
             getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
         )
-        transport_pO2_bar = evaluated_transport_pO2_bar
+        # Keep green's diagnostic operand for the initial batch. The d-401
+        # stamp supplies it only when the restored diagnostic omits pO2.
+        transport_pO2_bar = pressure_vapour_evaluation_consumed(
+            vapor_pressure_diagnostic,
+            dispatch_pO2_bar=(
+                getattr(self, '_evaluated_transport_pO2_bar', None)
+                if getattr(self, '_evaluated_transport_pO2_recorded', False)
+                else None
+            ),
+        )
         source_reaction_fO2_bar = vapor_pressure_diagnostic.get(
             'source_reaction_fO2_bar'
         )

@@ -1439,17 +1439,16 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
-    batch_pO2_bar = 0.001
+    transport_owner = {'pO2_bar': 0.001}
     monkeypatch.setattr(
         sim,
         '_vapor_pressure_dispatch_pO2_bar',
-        lambda: batch_pO2_bar,
+        lambda: transport_owner['pO2_bar'],
     )
     equilibrium = copy.deepcopy(sim._get_equilibrium())
     evaluated_pO2_bar = sim._evaluated_transport_pO2_bar
-    assert evaluated_pO2_bar == pytest.approx(batch_pO2_bar)
+    assert evaluated_pO2_bar == pytest.approx(0.001)
     sim._last_vapor_pressure_diagnostic.pop('pO2_bar', None)
-    # 1 mbar x 100 Pa/mbar / 1e5 Pa/bar is the batch's 0.001 bar operand.
     sim._melt_headspace_composition_mbar = {'O2': 1.0}
 
     original_dispatch = sim._dispatch_vapor_pressure_kernel_at_current_state
@@ -1464,31 +1463,36 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
 
     def capture_provider_operand(intent, *args, **kwargs):
         if intent == ChemistryIntent.VAPOR_PRESSURE:
-            provider_operands.append(
-                kwargs['control_inputs']['pO2_bar']
-            )
+            provider_operands.append(kwargs['control_inputs']['pO2_bar'])
         return original_provider_dispatch(intent, *args, **kwargs)
 
     monkeypatch.setattr(
-        sim, '_dispatch_vapor_pressure_kernel_at_current_state', capture_dispatch
+        sim,
+        '_dispatch_vapor_pressure_kernel_at_current_state',
+        capture_dispatch,
     )
     monkeypatch.setattr(sim, '_dispatch_only', capture_provider_operand)
+
+    # Changing only the raw film partial does not change the transport
+    # owner's 0.001 bar operand, so the initial publication is reused.
     sim._resolve_evaporation_batch_flux_state(
         equilibrium,
         temperature_K=equilibrium.temperature_C + 273.15,
         overhead_partials_Pa=None,
     )
     assert fresh_results == []
-
-    # 25 mbar x 100 Pa/mbar / 1e5 Pa/bar is an independent 0.025 bar.
-    expected_pO2_bar = 0.025
     sim._melt_headspace_composition_mbar = {'O2': 25.0}
-    assert (
-        sim._melt_headspace_composition_mbar['O2'] * 100.0 / 100000.0
-        == pytest.approx(expected_pO2_bar)
+    sim._resolve_evaporation_batch_flux_state(
+        equilibrium,
+        temperature_K=equilibrium.temperature_C + 273.15,
+        overhead_partials_Pa=None,
     )
-    assert expected_pO2_bar != batch_pO2_bar
+    assert fresh_results == []
+    assert sim._evaluated_transport_pO2_bar == pytest.approx(0.001)
 
+    # The owner now reads 25 mbar x 100 Pa/mbar / 1e5 Pa/bar = 0.025 bar.
+    expected_pO2_bar = 0.025
+    transport_owner['pO2_bar'] = expected_pO2_bar
     sim._resolve_evaporation_batch_flux_state(
         equilibrium,
         temperature_K=equilibrium.temperature_C + 273.15,
@@ -1497,9 +1501,7 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
 
     assert len(fresh_results) == 1
     fresh_kwargs, fresh_result = fresh_results[0]
-    assert fresh_kwargs['observation_pO2_bar'] == pytest.approx(
-        expected_pO2_bar
-    )
+    assert 'observation_pO2_bar' not in fresh_kwargs
     assert len(provider_operands) == 1
     assert provider_operands[0] == pytest.approx(expected_pO2_bar)
     assert (fresh_result.diagnostic or {})['pO2_bar'] == pytest.approx(
@@ -1509,6 +1511,10 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     assert sim._evaluated_transport_pO2_bar == pytest.approx(
         expected_pO2_bar
     )
+    assert equilibrium.vapor_pressures_Pa == (
+        fresh_result.diagnostic['vapor_pressures_Pa']
+    )
+    assert sim._last_vapor_pressure_diagnostic == fresh_result.diagnostic
 
 
 # Independently expected pass-0 dispatch counts are 0/0/1/1 for the four
@@ -1536,6 +1542,10 @@ def test_batch_resolver_pass_zero_dispatches_by_recorded_operand(
     sim._last_vapor_pressure_diagnostic.pop('pO2_bar', None)
     sim._evaluated_transport_pO2_recorded = recorded
     sim._evaluated_transport_pO2_bar = stamp_bar
+    if recorded and stamp_bar is None:
+        # The diagnostic still has a price operand, but d-401 recorded this
+        # cache replay as absent; the absent stamp must force redispatch.
+        sim._last_vapor_pressure_diagnostic['pO2_bar'] = live_bar
     monkeypatch.setattr(
         sim, '_vapor_pressure_dispatch_pO2_bar', lambda: live_bar
     )
