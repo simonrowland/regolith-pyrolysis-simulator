@@ -714,6 +714,249 @@ def test_openimcc_pack_refusal_stays_on_the_row(monkeypatch):
     assert caught.value.reason == "imcc_sp_extension_required"
 
 
+def _openimcc_pressure_model(monkeypatch, flags: set[str]):
+    """Real pressure model, with the worker and the gas law replaced."""
+
+    import simulator.battery.residue as residue
+    from simulator.melt_backend import openimcc_bridge
+
+    seen: list[dict[str, float]] = []
+
+    def fake_state(composition, _temperature_K, **_kwargs):
+        copied = {str(name): float(amount) for name, amount in composition.items()}
+        seen.append(copied)
+        if "P2O5" in copied or "S" in copied:
+            raise residue.IsolatedOpenImccWorkerError(
+                "ImccSPComponentRequiresExtensionError",
+                "P2O5 belong to the S/P EXT component class",
+            )
+        if float(copied.get("Fe2O3", 0.0) or 0.0) != 0.0:
+            raise residue.IsolatedOpenImccWorkerError(
+                "ImccFerricInputUnsupportedError",
+                "Fe2O3 input is unsupported",
+            )
+        return SimpleNamespace(
+            flags=(),
+            extrapolated=False,
+            pack_model_id="m",
+            pack_version="v",
+            pack_digest="d",
+            openimcc_version="o",
+            parent_oxide_activities={str(name): 0.2 for name in composition},
+            parent_oxides=tuple(str(name) for name in composition),
+        )
+
+    monkeypatch.setattr(residue, "_cached_isolated_openimcc_state", fake_state)
+    monkeypatch.setattr(
+        openimcc_bridge,
+        "evaluate_gas",
+        lambda activities, *_args, **_kwargs: {
+            str(name): 1e-6 for name in activities
+        },
+    )
+    model = residue._make_residue_pressure_model(
+        "openimcc",
+        (("Si", ("SiO2", 1.0, -0.5)), ("O2", (None, 0.0, 1.0))),
+        object(),
+        temperature_K=1800.0,
+        total_pressure_Pa=1e-4,
+        engine_metadata={},
+        engine_flags=flags,
+        missing_channels_reason="residue_pressure_channels_missing",
+        caller="omission owner",
+    )
+    return seen, model
+
+
+def test_omitting_nothing_returns_the_sp_refusal(monkeypatch):
+    """Emptying the omission set sends P2O5 through and the refusal returns."""
+
+    import simulator.battery.residue as residue
+
+    seen, model = _openimcc_pressure_model(monkeypatch, set())
+    monkeypatch.setattr(
+        residue, "_OPENIMCC_CORE_PACK_UNREPRESENTABLE", frozenset()
+    )
+    inventory = {"SiO2": 1.0, "P2O5": 0.01}
+    with pytest.raises(residue.ResidueInventoryRefusal) as caught:
+        model(dict(inventory), -10.0)
+    assert caught.value.reason == "imcc_sp_extension_required"
+    assert "P2O5" in seen[-1]
+
+
+def test_unsupported_component_stays_on_the_analysed_total(monkeypatch):
+    """Engine moles are not rescaled. The compared wt% keeps the omitted mass.
+
+    predict_knudsen scores `_compared_residue_wt_pct` of the inventory that
+    still holds S and P2O5. Projecting the engine composition instead is a
+    different number, and this test fails on that basis.
+    """
+
+    import simulator.battery.residue as residue
+
+    sio2_mass = residue._formula_terms("SiO2")[1]
+    p2o5_mass = residue._formula_terms("P2O5")[1]
+    inventory = {
+        "SiO2": 99.79 / sio2_mass,
+        "P2O5": 0.21 / p2o5_mass,
+    }
+    before = dict(inventory)
+    flags: set[str] = set()
+    seen, model = _openimcc_pressure_model(monkeypatch, flags)
+    model(dict(inventory), -10.0)
+    assert inventory == before
+    assert seen[-1]["SiO2"] == inventory["SiO2"]
+    assert "P2O5" not in seen[-1]
+    flag = next(
+        item for item in flags if item.startswith("unsupported_component_omitted")
+    )
+    assert flag.startswith("unsupported_component_omitted: P2O5=")
+    omitted_wt = float(flag.split("P2O5=")[1].split(" wt%")[0])
+    total_wt = float(flag.split("total=")[1].split(" wt%")[0])
+    assert omitted_wt == pytest.approx(0.21)
+    assert total_wt == pytest.approx(0.21)
+    full = residue._compared_residue_wt_pct(inventory)
+    supported_only = residue._hashimoto_project_oxide_wt_pct(seen[-1])
+    assert full["SiO2"] == pytest.approx(99.79)
+    assert full["P2O5"] == pytest.approx(0.21)
+    assert supported_only["SiO2"] == pytest.approx(100.0)
+    assert full["SiO2"] != pytest.approx(supported_only["SiO2"])
+    notices: list = []
+    residue._attach_unsupported_component_notices(notices, flags)
+    residue._attach_unsupported_component_notices(notices, flags)
+    assert len(notices) == 1
+    assert notices[0].reason == flag
+
+
+def test_ferric_blocker_still_refuses_after_the_omission(monkeypatch):
+    """P2O5 is removed. Fe2O3 is not folded, so the ferric refusal returns."""
+
+    import simulator.battery.residue as residue
+
+    flags: set[str] = set()
+    seen, model = _openimcc_pressure_model(monkeypatch, flags)
+    inventory = {"SiO2": 1.0, "Fe2O3": 0.2, "P2O5": 0.01, "MnO": 0.01}
+    before = dict(inventory)
+    with pytest.raises(residue.ResidueInventoryRefusal) as caught:
+        model(dict(inventory), -10.0)
+    assert inventory == before
+    assert caught.value.reason == "imcc_ferric_input_unsupported"
+    assert "P2O5" not in seen[-1]
+    assert seen[-1]["Fe2O3"] == 0.2
+    assert "MnO" in seen[-1]
+    assert any(
+        item.startswith("unsupported_component_omitted") for item in flags
+    )
+
+
+def test_phosphate_with_manganese_holds_the_spectator(monkeypatch):
+    import simulator.battery.residue as residue
+
+    flags: set[str] = set()
+    seen, model = _openimcc_pressure_model(monkeypatch, flags)
+    model({"SiO2": 1.0, "MnO": 0.01, "P2O5": 0.01}, -10.0)
+    assert seen[-1] == {"SiO2": 1.0}
+    assert any(item.startswith("residue_spectator:") for item in flags)
+    assert any(
+        item.startswith("unsupported_component_omitted") for item in flags
+    )
+
+
+def test_analytical_channel_parents_keep_what_openimcc_drops():
+    """The analytical catalog omission is a different rule. Do not merge them."""
+
+    import simulator.battery.residue as residue
+
+    charge = {"SiO2": 1.0, "P2O5": 0.01, "S": 0.02}
+    assert residue._openimcc_channel_parents("openimcc", charge) == ("SiO2",)
+    assert residue._openimcc_channel_parents("internal-analytical", charge) == (
+        "SiO2",
+        "P2O5",
+        "S",
+    )
+    assert residue._openimcc_channel_parents(
+        "openimcc", {"SiO2": 1.0}
+    ) == ("SiO2",)
+
+
+def test_omitted_names_are_the_core_pack_sp_parents():
+    pytest.importorskip("openimcc")
+    from openimcc.model import _SP_EXTENSION_PARENTS
+    import simulator.battery.residue as residue
+
+    assert residue._OPENIMCC_CORE_PACK_UNREPRESENTABLE == frozenset(
+        _SP_EXTENSION_PARENTS
+    )
+
+
+def test_predicted_residue_keeps_the_omitted_mass_in_the_total(monkeypatch):
+    """A scored residue wt% still divides by the omitted mass."""
+
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    reference = _observation(
+        "row-low", Quantity.RESIDUE_COMPONENT_COMPOSITION, "2000", "40"
+    )
+    loss = _observation(
+        "row-low::mass_loss_fraction", Quantity.MASS_LOSS_FRACTION, "2000", "0.2"
+    )
+    experiment = _experiment(
+        State.unknown("method unprinted"),
+        regime="vacuum_chamber_pyrolysis",
+    )
+    composition = Composition(
+        "synthetic",
+        (("SiO2", Decimal("99.79")), ("P2O5", Decimal("0.21"))),
+        AmountBasis.MASS_PERCENT,
+    )
+    experiment = replace(
+        experiment,
+        sample=replace(
+            experiment.sample,
+            initial_composition=Located(State.of(composition), _locator()),
+        ),
+    )
+    offered: list[tuple[str, ...]] = []
+
+    def channels(parent_oxides, datapack, gas_result=None):
+        offered.append(tuple(parent_oxides))
+        # Si(g) from SiO2 has pO2 exponent -1; O2 has +1. The pressures
+        # follow those exponents so the vacuum root exists. A flat pair
+        # stays negative across the bracket and the balance refuses.
+        return ([("Si", ("SiO2", 1.0, -1.0)), ("O2", (None, 0.0, 1.0))], ())
+
+    monkeypatch.setitem(
+        sys.modules, "openimcc", SimpleNamespace(load_gas_datapack=lambda: object())
+    )
+    monkeypatch.setattr(
+        battery, "_openimcc_gas_channels_and_omission_notices", channels
+    )
+    monkeypatch.setattr(
+        residue,
+        "_make_residue_pressure_model",
+        lambda *_args, **_kwargs: (
+            lambda _inventory, logp: {
+                "Si": 1.0e-4 * 10.0 ** (-float(logp)),
+                "O2": 1.0e5 * 10.0 ** float(logp),
+            }
+        ),
+    )
+    result = predict_knudsen_residue_composition(
+        "openimcc", reference, experiment, (reference, loss)
+    )
+    assert offered
+    assert "P2O5" not in offered[0]
+    final = result["final_inventory_mol"]
+    assert final["P2O5"] == pytest.approx(result["initial_inventory_mol"]["P2O5"])
+    reported = result["composition_wt_pct"]
+    assert reported == pytest.approx(residue._compared_residue_wt_pct(final))
+    without = {name: amount for name, amount in final.items() if name != "P2O5"}
+    assert reported["SiO2"] != pytest.approx(
+        residue._hashimoto_project_oxide_wt_pct(without)["SiO2"]
+    )
+
+
 def test_figure_read_half_width_lands_on_the_loss_child_only(tmp_path):
     result = _migrate_document(
         tmp_path, _series_document(po_torr=None, half_width=True, p_sat=False)

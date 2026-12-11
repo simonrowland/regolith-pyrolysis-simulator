@@ -1642,6 +1642,7 @@ def _make_residue_pressure_model(
         # Frozen on the first out-of-domain inventory so later steps, whose
         # in-domain moles have moved, do not mint a second wt% flag.
         frozen_spectator_flag: list[str] = []
+        frozen_omission_flag: list[str] = []
 
         def pressure_model(
             inventory: Mapping[str, float], log10_pO2_bar: float
@@ -1656,10 +1657,22 @@ def _make_residue_pressure_model(
                 }
                 # Same object when every positive oxide is in the parent basis,
                 # so an in-domain charge keeps today's cache key and floats.
-                engine_composition, spectators = (
+                engine_composition, spectators, omitted = (
                     _partition_openimcc_residue_composition(current_composition)
                 )
-                if spectators and not engine_composition:
+                if omitted:
+                    # The starting omitted wt% is the disclosed fraction.
+                    # Freeze it before the call so a later ferric refusal
+                    # still carries it. Do not mint a second flag after
+                    # the supported moles have moved.
+                    if not frozen_omission_flag:
+                        frozen_omission_flag.append(
+                            _unsupported_component_omitted_flag(
+                                current_composition, omitted
+                            )
+                        )
+                    engine_flags.add(frozen_omission_flag[0])
+                if not engine_composition and (spectators or omitted):
                     raise ResidueInventoryRefusal(
                         "initial_composition_invalid",
                         "no oxide inside the IMCC-SF04 parent basis",
@@ -1684,7 +1697,9 @@ def _make_residue_pressure_model(
                 except ImccNonconvergenceError as exc:
                     raise ResidueEngineNonconvergence("openimcc", str(exc)) from exc
                 except IsolatedOpenImccWorkerError as exc:
-                    # A P2O5 or ferric melt is outside the core pack. The
+                    # S and P2O5 are omitted before this call. A ferric
+                    # charge, an unknown component, or a pack that still
+                    # names extension parents is outside the call. The
                     # bridge already names that refusal. Leaving the worker
                     # error uncaught aborts the whole score instead of the row.
                     code = ISOLATED_OPENIMCC_CACHEABLE_ERRORS.get(exc.error_name)
@@ -3592,6 +3607,7 @@ def _without_unpriced_analytical_channels(
     temperature_K: float,
     total_pressure_Pa: float,
     caller: str,
+    omission_flags: set[str] | None = None,
 ) -> tuple[tuple[Any, ...], tuple[str, ...]]:
     """Drop channels the shared pressure owner cannot price.
 
@@ -3601,11 +3617,20 @@ def _without_unpriced_analytical_channels(
     of them would otherwise refuse the whole residue. Those names leave
     the relative-rate sum. The parent oxide is drawn only by channels the
     engine priced.
+
+    This is not the S/P2O5 component omission. That owner removes those
+    names from the activity call. This one keeps the parent and drops
+    unpriced gas names. There is no shared rule to unify.
     """
 
     channels = tuple(gas_channels)
     if not channels:
         return channels, ()
+    # Private set: this probe must not publish the engine's other flags.
+    # An unsupported-component flag is the exception. The pressure model
+    # records it before a ferric refusal, and that refusal used to drop
+    # the flag with this set.
+    probe_flags: set[str] = set()
     model = _make_residue_pressure_model(
         engine,
         channels,
@@ -3613,10 +3638,11 @@ def _without_unpriced_analytical_channels(
         temperature_K=temperature_K,
         total_pressure_Pa=total_pressure_Pa,
         engine_metadata={},
-        engine_flags=set(),
+        engine_flags=probe_flags,
         missing_channels_reason="residue_pressure_channels_missing",
         caller=caller,
     )
+    outcome = (channels, ())
     try:
         model(inventory, -10.0 if log10_pO2 is None else float(log10_pO2))
     except ResidueInventoryRefusal as exc:
@@ -3631,8 +3657,13 @@ def _without_unpriced_analytical_channels(
         )
         if not missing or not kept or len(kept) == len(channels):
             raise
-        return kept, missing
-    return channels, ()
+        outcome = (kept, missing)
+    finally:
+        if omission_flags is not None:
+            for flag in probe_flags:
+                if str(flag).startswith("unsupported_component_omitted"):
+                    omission_flags.add(flag)
+    return outcome
 
 
 def predict_knudsen_residue_composition(
@@ -3801,6 +3832,8 @@ def predict_knudsen_residue_composition(
         if extent.anchor_uncertainty is not None:
             provenance["anchor_uncertainty"] = dict(extent.anchor_uncertainty)
     pressure_callbacks: dict[float, Callable[..., Mapping[str, float]]] = {}
+    flags: set[str] = set()
+    metadata: dict[str, str] = {}
     try:
         try:
             from openimcc import load_gas_datapack
@@ -3809,10 +3842,15 @@ def predict_knudsen_residue_composition(
         from simulator.diagnostic_helpers.binary_pot_battery import _openimcc_gas_channels_and_omission_notices
 
         gas_pack = load_gas_datapack()
-        gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(tuple(initial), gas_pack)
+        # OpenIMCC channel parents drop S and P2O5. Leaving them in selects
+        # phosphorus and sulfur gases, and a missing activity is then a zero
+        # pressure. The moles stay in `initial`. The analytical engine is
+        # not filtered: its unpriced-channel drop is a different rule.
+        gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(
+            _openimcc_channel_parents(engine, initial), gas_pack
+        )
         if omissions:
             raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
-        flags, metadata = set(), {}
         if decision.route == "vacuum_free_evaporation":
             total_pressure_Pa, pressure_flag = _vacuum_loss_indexed_total_pressure(
                 experiment, reference,
@@ -3830,6 +3868,7 @@ def predict_knudsen_residue_composition(
                 target_temperature,
                 total_pressure_Pa,
                 pressure_caller,
+                omission_flags=flags,
             )
             if omitted_channels:
                 notices.append(Notice(
@@ -3882,16 +3921,17 @@ def predict_knudsen_residue_composition(
         kwargs = dict(temperature_path=path, measured_mass_loss_fraction=target,
                       near_saturated=True, source_fO2_log_by_interval=source_logs)
         primary = integrate_knudsen_residue_inventory(initial, channels, pressure_model, **kwargs)
-        composition = _hashimoto_project_oxide_wt_pct(primary.residue_mol)
+        composition = _compared_residue_wt_pct(primary.residue_mol)
         diagnostic = {}
         try:
             linear = integrate_knudsen_residue_inventory(initial, channels, pressure_model, **kwargs, linear_temperature=True)
-            linear_composition = _hashimoto_project_oxide_wt_pct(linear.residue_mol)
+            linear_composition = _compared_residue_wt_pct(linear.residue_mol)
             diagnostic = {"composition_wt_pct": linear_composition,
                           "difference_from_step_hold_wt_pct": {k: linear_composition[k] - v for k, v in composition.items()}}
         except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
             diagnostic = {"refusal": getattr(exc, "reason", str(exc))}
         _append_omission_notices(notices, pressure_callbacks)
+        _attach_unsupported_component_notices(notices, flags)
         formula_oxygen_atoms_mol = math.fsum(
             amount * _formula_terms(oxide)[0].get("O", 0.0)
             for oxide, amount in primary.residue_mol.items()
@@ -3924,6 +3964,7 @@ def predict_knudsen_residue_composition(
         }
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
         _append_omission_notices(notices, pressure_callbacks)
+        _attach_unsupported_component_notices(notices, flags)
         exc.provenance = provenance
         exc.notices = tuple(notices)
         raise
@@ -5230,7 +5271,7 @@ def _predict_mass_loss_fraction_after_duration(
 
     gas_pack = load_gas_datapack()
     gas_channels, omissions = _openimcc_gas_channels_and_omission_notices(
-        tuple(initial_inventory_mol), gas_pack
+        _openimcc_channel_parents(engine, initial_inventory_mol), gas_pack
     )
     if omissions and not use_bounds:
         raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
@@ -5246,10 +5287,21 @@ def _predict_mass_loss_fraction_after_duration(
     )
     metadata: dict[str, str] = {}
     modelled_parents = {parent for _species, (parent, *_rest) in gas_channels}
+    # S and P2O5 are omitted from the activity call. They are not a
+    # missing-channel uncertainty retained inside that call.
+    withheld = (
+        _OPENIMCC_CORE_PACK_UNREPRESENTABLE
+        if engine == "openimcc"
+        else frozenset()
+    )
     not_modelled = {
         oxide: amount * _formula_terms(oxide)[1]
         for oxide, amount in initial_inventory_mol.items()
-        if amount > 0.0 and oxide not in modelled_parents
+        if (
+            amount > 0.0
+            and oxide not in modelled_parents
+            and str(oxide) not in withheld
+        )
     }
     unsupported_mass = math.fsum(not_modelled.values())
     if not_modelled:
@@ -5857,6 +5909,25 @@ def _hashimoto_project_oxide_wt_pct(inventory_mol: Mapping[str, float]) -> dict[
     }
 
 
+def _compared_residue_wt_pct(
+    inventory_mol: Mapping[str, float],
+) -> dict[str, float]:
+    """Residue wt% on the analysed total, omitted mass included.
+
+    The OpenIMCC call drops S and P2O5, and the pack normalises the
+    remaining moles, so that call is the supported subset. Observed wt%
+    are not renormalised onto that subset. A printed residue row is one
+    oxide over the analysed residue. The omitted mass stays in this
+    inventory with no vapor channel, so the denominator is that same
+    analysed total. Dividing by only the supported mass would raise every
+    supported oxide by 1/(1 - w_omitted) and would not match the printed
+    row. A single-oxide row does not carry the siblings a re-closure
+    would need.
+    """
+
+    return _hashimoto_project_oxide_wt_pct(inventory_mol)
+
+
 def _self_similar_area_m2(
     initial_area_m2: float, remaining_mass_kg: float, initial_mass_kg: float
 ) -> float:
@@ -6142,7 +6213,7 @@ def _hashimoto_run_setup(
         for oxide, wt_pct in run_wt_pct.items()
     }
     gas_channels, channel_omissions = _openimcc_gas_channels_and_omission_notices(
-        tuple(initial_inventory_mol), gas_pack
+        _openimcc_channel_parents(engine, initial_inventory_mol), gas_pack
     )
     if channel_omissions:
         raise ResidueInventoryRefusal(
@@ -7784,6 +7855,40 @@ def _predict_sossi_residue_cohort(
 #   the mass and does not call that projection.
 _NEGLIGIBLE_OPENIMCC_SPECTATORS = frozenset({"Cr2O3", "MnO"})
 RESIDUE_SPECTATOR_FLAG_PREFIX = "residue_spectator:"
+# openimcc.model._SP_EXTENSION_PARENTS for the core pack. evaluate()
+# raises ImccSPComponentRequiresExtensionError when either name is
+# nonzero and the pack has no extension parents. Fe2O3 is not here:
+# this path does not fold it onto FeO, and a positive ferric amount
+# remains that kernel refusal. This is not
+# `_without_unpriced_analytical_channels`: that helper drops unpriced
+# gas names and keeps the parent in the activity call.
+_OPENIMCC_CORE_PACK_UNREPRESENTABLE = frozenset({"S", "P2O5"})
+
+
+def _openimcc_channel_parents(
+    engine: str, composition: Mapping[str, float]
+) -> tuple[str, ...]:
+    """Parents offered to the gas-channel selector.
+
+    A channel is included only when its parent is in this list. S and
+    P2O5 on an OpenIMCC call would select phosphorus and sulfur gases.
+    The activity call does not carry those parents, so the missing
+    activity would be stored as zero pressure. Drop the names here.
+    The moles stay in the inventory. Any other engine, including the
+    analytical catalog, keeps the full list.
+    """
+
+    names = tuple(composition)
+    if engine != "openimcc":
+        return names
+    blocked = _OPENIMCC_CORE_PACK_UNREPRESENTABLE
+    # Drop the name even at zero moles. Channel selection is by name,
+    # and a present key would request phosphorus or sulfur gases the
+    # activity call does not supply. The kernel itself refuses only
+    # a nonzero amount; that is the omission flag's test.
+    if not any(str(name) in blocked for name in composition):
+        return names
+    return tuple(str(name) for name in composition if str(name) not in blocked)
 
 
 def _certified_openimcc_parent_oxides() -> frozenset[str]:
@@ -7798,48 +7903,132 @@ def _certified_openimcc_parent_band() -> str:
 
 def _partition_openimcc_residue_composition(
     composition: Mapping[str, float],
-) -> tuple[Mapping[str, float], dict[str, float]]:
-    """Hold Cr2O3 and MnO when they are the only oxides outside the basis.
+) -> tuple[Mapping[str, float], dict[str, float], dict[str, float]]:
+    """Split a charge into the engine call, spectators, and omitted names.
 
     Premise: the IMCC-SF04 parent basis is the certified composition domain.
     The kernel raises on any other component, and the activity basis must
     match the parent-mole sum, so a held oxide cannot be diluted inside the
     call. Cr2O3 and MnO at the printed Neuman weights have catalog partial
     pressures orders of magnitude below Na, K and Fe, so holding them does
-    not invent a zero for a major flux. Any other positive oxide outside
-    the basis, including Rb2O and Fe2O3, is returned on the original mapping
-    so the engine's own refusal still fires.
+    not invent a zero for a major flux. Nonzero S and P2O5 are the core
+    pack's S/P extension class. They leave the engine input. Their moles
+    are not rescaled onto the supported oxides: the pack normalises the
+    remaining moles itself. The caller inventory is not modified.
+
+    Any other positive oxide outside the basis, including Rb2O and Fe2O3,
+    is a blocker. With no omitted name, the original mapping is returned
+    so the engine's own refusal still fires. With an omitted name as well,
+    only S and P2O5 are removed, and spectators are not held: the blocker
+    path does not pretend the extra oxide was partitioned.
 
     Effect on the other components: the activity call sees
-    x_i = n_i / sum(n_domain), larger than the true melt fraction by
-    1 / (1 - x_spectator). Reported residue wt% still divides by the total
-    mass, so the held mass is kept and not renormalised away.
+    x_i = n_i / sum(n_domain). Reported residue wt% still divides by the
+    total mass, including spectators and omitted mass, so that mass is
+    kept and not renormalised away.
 
     Limiting case: no non-parent key returns the same composition object.
-    A non-positive extra key is omitted and the engine composition equals
-    the in-domain charge, with no flag. x_spectator -> 0 recovers that call.
+    A non-positive extra key is dropped from the engine composition and
+    is not a flag. x_spectator -> 0 recovers the in-domain call.
     """
 
     certified = _certified_openimcc_parent_oxides()
+    # Read at call time so a test can empty the set and recover the refusal.
+    unrepresentable = _OPENIMCC_CORE_PACK_UNREPRESENTABLE
     has_extra = False
+    blockers = False
     spectators: dict[str, float] = {}
+    omitted: dict[str, float] = {}
     for oxide, amount in composition.items():
         name = str(oxide)
         if name in certified:
             continue
         has_extra = True
-        if float(amount) > 0.0:
-            if name not in _NEGLIGIBLE_OPENIMCC_SPECTATORS:
-                return composition, {}
-            spectators[name] = float(amount)
+        amount_f = float(amount)
+        if amount_f == 0.0:
+            continue
+        if name in unrepresentable:
+            omitted[name] = amount_f
+            continue
+        if amount_f > 0.0 and name in _NEGLIGIBLE_OPENIMCC_SPECTATORS:
+            spectators[name] = amount_f
+            continue
+        if amount_f > 0.0:
+            blockers = True
     if not has_extra:
-        return composition, {}
+        return composition, {}, {}
+    if blockers and not omitted:
+        return composition, {}, {}
+    if blockers:
+        engine = {
+            str(oxide): amount
+            for oxide, amount in composition.items()
+            if str(oxide) not in unrepresentable and float(amount) != 0.0
+        }
+        return engine, {}, omitted
     domain = {
         str(oxide): amount
         for oxide, amount in composition.items()
         if str(oxide) in certified and float(amount) > 0.0
     }
-    return domain, spectators
+    return domain, spectators, omitted
+
+
+def _unsupported_component_omitted_flag(
+    composition: Mapping[str, float],
+    omitted: Mapping[str, float],
+) -> str:
+    """Name the omitted species and their share of the analysed total.
+
+    No cutoff. A trace and a large fraction use the same flag; the total
+    wt% is the visibility. The weight percent is the full-inventory
+    projection, not the supported-subset renormalisation.
+    """
+
+    projected = _hashimoto_project_oxide_wt_pct(
+        {
+            str(oxide): float(amount)
+            for oxide, amount in composition.items()
+            if float(amount) > 0.0
+        }
+    )
+    named = [
+        f"{oxide}={projected[oxide]:.6g} wt%"
+        for oxide in sorted(omitted)
+        if oxide in projected
+    ]
+    total = math.fsum(projected[oxide] for oxide in sorted(omitted) if oxide in projected)
+    return (
+        "unsupported_component_omitted: "
+        + ", ".join(named)
+        + f"; total={total:.6g} wt%"
+    )
+
+
+def _attach_unsupported_component_notices(
+    notices: list[Any], flags: set[str]
+) -> None:
+    """Copy the omission flag onto the score notices once.
+
+    The knudsen prediction publishes `notices`, not `engine_flags`.
+    The mass-loss scorer already translates engine flags itself, so
+    this copy is only the knudsen/loss-indexed notice list.
+    """
+
+    from simulator.battery.enums import NoticeKind, Quantity
+    from simulator.battery.records import Notice
+
+    for flag in sorted(flags):
+        if not str(flag).startswith("unsupported_component_omitted"):
+            continue
+        notice = Notice(
+            kind=NoticeKind.INPUT_OMITTED,
+            affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+            reason=str(flag),
+            origin="openimcc residue composition",
+        )
+        if notice not in notices:
+            notices.append(notice)
 
 
 def _format_residue_spectator_flag(
