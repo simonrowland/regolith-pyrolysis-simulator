@@ -1,0 +1,5096 @@
+schema_version: battery_observations.v2.1
+sources:
+- data/literature/extracts/jung-fruehan-2001-isij-tiox-ladle-slags.yaml
+observations:
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_01_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.30
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.39'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_01_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 3-3
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=1; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 3-3
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=1; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.30 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 3-3
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_01_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.30
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.51'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_01_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 3-3
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=1; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 3-3
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=1; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.30 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 3-3
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_02_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=0.86
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.81'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_02_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 4-4
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=2; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 4-4
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=2; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=0.86 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 4-4
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_02_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=0.86
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '1.11'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_02_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 4-4
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=2; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 4-4
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=2; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=0.86 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 4-4
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_03_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.06
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '1.48'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_03_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 5-5
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=3; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 5-5
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=3; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.06 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 5-5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_03_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.06
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '1.27'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_03_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 5-5
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=3; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 5-5
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=3; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.06 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 5-5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_04_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.04
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.53'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_04_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 6-6
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=4; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 6-6
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=4; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.04 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 6-6
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_04_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.04
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '1.51'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_04_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 6-6
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=4; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 6-6
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=4; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.04 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 6-6
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_05_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=0.95
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.62'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_05_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 7-7
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=5; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 7-7
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=5; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=0.95 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 7-7
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_05_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=0.95
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '2.13'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_05_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 7-7
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=5; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 7-7
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=5; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=0.95 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 7-7
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_06_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=0.95
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.41'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_06_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 8-8
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=6; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 8-8
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=6; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=0.95 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 8-8
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_06_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=0.95
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '2.3'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_06_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 8-8
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=6; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 8-8
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=6; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=0.95 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 8-8
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_07_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.44
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.27'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_07_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 9-9
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=7; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 9-9
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=7; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.44 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 9-9
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_07_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.44
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '1.01'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_07_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 9-9
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=7; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 9-9
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=7; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.44 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 9-9
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_08_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=0.86
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.41'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_08_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 10-10
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=8; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 10-10
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=8; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=0.86 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 10-10
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_08_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=0.86
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '2.32'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_08_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 10-10
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=8; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 10-10
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=8; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=0.86 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 10-10
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_09_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.08
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.39'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_09_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 11-11
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=9; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 11-11
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=9; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.08 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 11-11
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_09_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.08
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.94'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_09_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 11-11
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=9; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 11-11
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=9; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.08 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 11-11
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_10_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.28
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.77'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_10_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 12-12
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=10; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 12-12
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=10; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.28 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 12-12
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_10_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.28
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '1.73'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_10_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 12-12
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=10; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 12-12
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=10; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.28 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 12-12
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_11_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.11
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.85'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_11_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 13-13
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=11; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 13-13
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=11; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.11 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 13-13
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_11_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.11
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '1.92'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_11_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 13-13
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=11; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 13-13
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=11; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.11 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 13-13
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_12_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.12
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.73'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_12_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 14-14
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=12; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 14-14
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=12; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.12 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 14-14
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_12_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.12
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '2.09'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table2_row_12_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '2'
+    line_range: 14-14
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=12; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 14-14
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=12; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.12 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '2'
+        line_range: 14-14
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_01_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.50
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.78'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_01_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 15-15
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=1; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 15-15
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=1; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.50 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 15-15
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_01_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.50
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '1.71'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_01_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 15-15
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=1; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 15-15
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=1; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.50 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 15-15
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_02_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.53
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.45'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_02_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 16-16
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=2; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 16-16
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=2; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.53 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 16-16
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_02_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.53
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.64'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_02_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 16-16
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=2; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 16-16
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=2; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.53 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 16-16
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_03_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.73
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '1.37'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_03_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 17-17
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=3; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 17-17
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=3; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.73 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 17-17
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_03_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.73
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '3.48'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_03_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 17-17
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=3; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 17-17
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=3; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.73 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 17-17
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_04_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.41
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.77'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_04_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 18-18
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=4; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 18-18
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=4; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.41 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 18-18
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_04_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=1.41
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.8'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_04_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 18-18
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=4; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 18-18
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=4; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=1.41 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 18-18
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_05_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=2.37
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.39'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_05_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 19-19
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=5; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 19-19
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=5; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=2.37 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 19-19
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_05_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=2.37
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.77'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_05_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 19-19
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=5; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 19-19
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=5; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=2.37 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 19-19
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_06_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=3.48
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.47'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_06_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 20-20
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=6; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 20-20
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=6; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=3.48 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 20-20
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_06_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=3.48
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '2.85'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_06_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 20-20
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=6; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 20-20
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=6; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=3.48 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 20-20
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_07_gamma_tio1_5
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO1.5
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO1.5
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=3.93
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.42'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_07_gamma_tio1_5
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 21-21
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=7; column=gamma TiO1.5
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 21-21
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=7; column=gamma TiO1.5
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=3.93 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 21-21
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l
+- observation_id: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_07_gamma_tio2
+  experiment_id: d1a64ba11e15573f94017b6906282213b8ca07e6149cf73089509a59c945abbd::jung-fruehan-2001-isij-tiox-ladle-slags
+  identity:
+    quantity:
+      tag: value
+      value: activity_coefficient
+    species:
+      formula: TiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: TiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: not_stated
+            rejection_kind: omitted
+          charge:
+            tag: unknown
+            reason: source does not state formal charge
+        component_basis: TiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use reservoir
+    composition:
+      tag: unknown
+      reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%: TiO1.5=3.93
+        wt%'
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity_coefficient does not use wall
+  value:
+    kind: point
+    point: '0.63'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: admission_defaulted
+    affected_quantities:
+    - activity_coefficient
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: jung-fruehan-2001-isij-tiox-ladle-slags::jung2001_table3_row_07_gamma_tio2
+  source_id: jung-fruehan-2001-isij-tiox-ladle-slags
+  locator:
+    page: 3
+    published_page: 1449
+    pdf_page_index: 2
+    table: '3'
+    line_range: 21-21
+    note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=7; column=gamma TiO2
+    source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  read_from: tables:jung-fruehan-2001-isij-tiox-ladle-slags
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 21-21
+        note: source_sha256=0cf2a39e69be8a77a6fa37cea9e28350e5ab530f6d7457e951f225d804f72ed0; row=7; column=gamma TiO2
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+    composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: partial analysis contains unsupported component(s) above 0.5 wt%:
+          TiO1.5=3.93 wt%'
+      locator:
+        page: 3
+        published_page: 1449
+        pdf_page_index: 2
+        table: '3'
+        line_range: 21-21
+        source_path: tables/jung-fruehan-2001-isij-tiox-ladle-slags/table2-3-printed-cell-transcription.txt
+  provenance:
+    printed_phase: l

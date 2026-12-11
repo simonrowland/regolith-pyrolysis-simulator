@@ -3512,8 +3512,7 @@ observations:
       reason: profile cp does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped cp field selected; source fields: quantity, method_class, equation_as_printed, formula_variable_as_printed,
-      attribution, method_as_printed, temperature_as_printed'
+    unavailable_reason: 'no mapped cp field selected; source fields: quantity, method_class, attribution'
     approximate: false
   uncertainty:
     kind: none

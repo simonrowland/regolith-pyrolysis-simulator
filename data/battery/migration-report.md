@@ -1,16 +1,16 @@
 # Battery v2.1 migration report
 
-rows in: 95408
-records out (observations): 194655
-works: 869
-experiments: 8158
-queue size: 125549
-queue backlog: 101143
-reference inputs: 24406
+rows in: 95896
+records out (observations): 195916
+works: 873
+experiments: 8211
+queue size: 125824
+queue backlog: 101550
+reference inputs: 24274
 identical-payload dedupe aliases: 342
 metadata files: 51
-index sources: 868
-hard issues: 542
+index sources: 872
+hard issues: 656
 
 ## Unavailable input work census
 
@@ -28,7 +28,7 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | `unavailable_missing_input:sample_area_not_printed` | 21 |
 | `unavailable_missing_input:no mapped activity_coefficient field selected; source fields: run, temperature_C, logfO2, logKstar_Cu` | 20 |
 | `unavailable_missing_input:declared quantity is unknown; source cells/headers report enthalpy, not delta_fG; refusing to pick a number` | 12 |
-| `unavailable_missing_input:no mapped activity_coefficient field selected; source fields: quantity, method_class, admission_status, caption, axes_as_printed, temperature_as_printed, note` | 11 |
+| `unavailable_missing_input:no mapped activity_coefficient field selected; source fields: quantity, method_class, admission_status, caption, note` | 12 |
 | `unavailable_missing_input:no mapped activity_coefficient field selected; source fields: quantity, method_class, model, gamma_Co_o_1873K, gamma_Co_o_1973K_binary, gamma_Co_o_1973K_ternary, gamma_Co_o_1973K_abstract_and_conclusion, N_Co, composition_basis, gamma_binary_1873K, gamma_ternary_O_1873K, delta_pct_1873K, gamma_binary_1973K, gamma_ternary_O_1973K, delta_pct_1973K, composition_mol` | 11 |
 | `unavailable_missing_input:no mapped activity_coefficient field selected; source fields: quantity, method_class, model, gamma_Ti_o_1873K_liquid, gamma_Ti_o_1973K_liquid, N_Co, composition_basis, gamma_binary_1873K, gamma_ternary_O_1873K, delta_pct_1873K, gamma_binary_1973K, gamma_ternary_O_1973K, delta_pct_1973K, composition_mol` | 11 |
 | `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'quadratic_formalism_interaction_energy_alpha_H_i'; refusing to pick a number` | 10 |
@@ -42,7 +42,7 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'vant_hoff_log_IT_slope'; refusing to pick a number` | 6 |
 | `unavailable_missing_input:no mapped transition_temperature field selected; source fields: temperature_C_as_published, Fe2SiO4_wt_pct_as_published, locator, printed_quote` | 6 |
 | `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'raoultian_activity_coefficient_infinite_dilution'; refusing to pick a number` | 5 |
-| `unavailable_missing_input:no mapped p_partial field selected; source fields: T_K, without_atm_as_printed, without_atm, with_atm_as_printed, with_atm, enhancement_pct` | 5 |
+| `unavailable_missing_input:no mapped p_partial field selected; source fields: T_K, without_atm, with_atm, enhancement_pct` | 5 |
 | `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'clausius_clapeyron_averaged_log10_P_kPa'; refusing to pick a number` | 4 |
 | `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'infinite_dilution_activity_coefficient'; refusing to pick a number` | 4 |
 | `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'partial_and_integral_mixing_thermodynamic_properties_as_printed'; refusing to pick a number` | 4 |
@@ -65,11 +65,11 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'third_law_reaction_enthalpy_298K'; refusing to pick a number` | 2 |
 | `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'water_vapor_solubility_deltaG'; refusing to pick a number` | 2 |
 | `unavailable_missing_input:figure_not_digitized` | 2 |
-| `unavailable_missing_input:no mapped activity field selected; source fields: quantity, method_class, admission_status, caption, axes_as_printed, temperature_as_printed, note` | 2 |
+| `unavailable_missing_input:no mapped activity field selected; source fields: quantity, method_class, admission_status, caption, note` | 2 |
 | `unavailable_missing_input:no mapped evaporation_coefficient_alpha field selected; source fields: logfO2, alpha_65Cu_63Cu, uncertainty, N, intercept_delta65Cu_per_mil, intercept_2SD_per_mil` | 2 |
 | `unavailable_missing_input:no mapped evaporation_coefficient_alpha field selected; source fields: logfO2, alpha_66Zn_64Zn, N, intercept_forced_through_origin` | 2 |
 | `unavailable_missing_input:no mapped evaporation_coefficient_alpha field selected; source fields: logfO2, alpha_66Zn_64Zn, uncertainty, N, intercept_delta66Zn_per_mil, intercept_2SD_per_mil` | 2 |
-| `unavailable_missing_input:no mapped log10_Kf field selected; source fields: quantity, method_class, model, generator, equilibrium, expression_as_printed, intercept, inverse_temperature_coefficient_K, standard_state` | 2 |
+| `unavailable_missing_input:no mapped log10_Kf field selected; source fields: quantity, method_class, model, generator, equilibrium, intercept, inverse_temperature_coefficient_K, standard_state` | 2 |
 | `unavailable_missing_input:declared quantity is unknown; no observable selected; T_range_K [1068, 1285] is a temperature domain, not the observable` | 1 |
 | `unavailable_missing_input:declared quantity is unknown; no observable selected; T_range_K [1100, 1450] is a temperature domain, not the observable` | 1 |
 | `unavailable_missing_input:declared quantity is unknown; no observable selected; T_range_K [1150, 1450] is a temperature domain, not the observable` | 1 |
@@ -178,19 +178,18 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'validation_case_parameters_and_runtime'; refusing to pick a number` | 1 |
 | `unavailable_missing_input:declared quantity is unknown; unsupported quantity 'vapor_to_saturation_pressure_ratio'; refusing to pick a number` | 1 |
 | `unavailable_missing_input:no mapped activity field selected; source fields: quantity, label, method_as_published, method_class, method_locator, references_as_published, reason, admission_status, value_cells_printed` | 1 |
-| `unavailable_missing_input:no mapped activity_coefficient field selected; source fields: quantity, method_class, admission_status, caption, axes_as_printed, temperature_as_printed, source_data_attribution_as_printed, note` | 1 |
 | `unavailable_missing_input:no mapped activity_coefficient field selected; source fields: quantity, method_class, generator, evidence_class, composition, ln_gamma_NaO05, ln_gamma_KO05, gamma_KO05_over_gamma_NaO05, model_comparison` | 1 |
 | `unavailable_missing_input:no mapped activity_coefficient field selected; source fields: quantity, method_class, generator, evidence_class, illite, SRM_621, model_comparison` | 1 |
 | `unavailable_missing_input:no mapped activity_coefficient field selected; source fields: quantity, method_class, model, note, selected_rows` | 1 |
 | `unavailable_missing_input:no mapped cp field selected; source fields: method_class, generator, quantity, fit_segments` | 1 |
-| `unavailable_missing_input:no mapped evaporation_coefficient_alpha field selected; source fields: quantity, method_class, model_generator, alpha_assumption, surface_area_assumption, alpha_pe_obtained_by, alpha_bound_as_printed, equilibrium_pressure_source, reaction_as_printed, numerical_alpha_values_printed, numerical_activity_coefficients_printed, numerical_equilibrium_pressures_printed` | 1 |
+| `unavailable_missing_input:no mapped evaporation_coefficient_alpha field selected; source fields: quantity, method_class, model_generator, alpha_assumption, surface_area_assumption, alpha_pe_obtained_by, equilibrium_pressure_source, numerical_alpha_values_printed, numerical_activity_coefficients_printed, numerical_equilibrium_pressures_printed` | 1 |
 | `unavailable_missing_input:no mapped evaporation_coefficient_alpha field selected; source fields: run, logfO2, time_min, element, D0_m2_s, D0_uncertainty_m2_s, f_surface, f_bulk, logKstar_surface, logKstar_bulk, tevap_s, delta65Cu_per_mil_calc, alpha_surface_assumed, alpha_bulk_calc` | 1 |
 | `unavailable_missing_input:no mapped evaporation_rate field selected; source fields: system_class, quantity, method_class, generator, gas_species, evaporation_coefficient_symbol, variables, note` | 1 |
-| `unavailable_missing_input:no mapped interaction_parameter field selected; source fields: quantity, method_class, model_or_data_source, T_K, epsilon_Mo_Mo, epsilon_Mo_Mo_as_printed, epsilon_Mo_Mo2, epsilon_Mo_Mo2_as_printed, e_Mo_Mo, e_Mo_Mo_as_printed, e_Mo_Mo2, e_Mo_Mo2_as_printed` | 1 |
-| `unavailable_missing_input:no mapped p_partial field selected; source fields: system_class, quantity, method_class, generator, gas_species, source_form_as_printed, reference_temperature_K, rows, table_transcription` | 1 |
-| `unavailable_missing_input:no mapped p_sat field selected; source fields: method_class, generator, quantity, pressure_expression, concentration_expression, P_boil_Pa, T_boil_K, DeltaH_options_J_per_mol, DeltaH_used_J_per_mol, reference_pressure_as_printed, DeltaH_from_reference_point_J_per_mol, reference_point_semantics, R_gas_J_per_mol_K` | 1 |
+| `unavailable_missing_input:no mapped interaction_parameter field selected; source fields: quantity, method_class, model_or_data_source, T_K, epsilon_Mo_Mo, epsilon_Mo_Mo2, e_Mo_Mo, e_Mo_Mo2` | 1 |
+| `unavailable_missing_input:no mapped p_partial field selected; source fields: system_class, quantity, method_class, generator, gas_species, reference_temperature_K, rows, table_transcription` | 1 |
+| `unavailable_missing_input:no mapped p_sat field selected; source fields: method_class, generator, quantity, pressure_expression, concentration_expression, P_boil_Pa, T_boil_K, DeltaH_options_J_per_mol, DeltaH_used_J_per_mol, DeltaH_from_reference_point_J_per_mol, reference_point_semantics, R_gas_J_per_mol_K` | 1 |
 | `unavailable_missing_input:no mapped transition_temperature field selected; source fields: method_class, generator, quantity, coalescence_lower_limit_K, upper_limit_semantics, semantics` | 1 |
-| `unavailable_missing_input:no mapped transition_temperature field selected; source fields: method_class, generator, quantity, melting_temperature_as_printed, semantics, disagreement` | 1 |
+| `unavailable_missing_input:no mapped transition_temperature field selected; source fields: method_class, generator, quantity, semantics, disagreement` | 1 |
 | `unavailable_missing_input:printed field p_K_at_1273_K_Pa is not numeric: '(1.40±0.24)·10-3'` | 1 |
 | `unavailable_missing_input:printed field p_K_at_1273_K_Pa is not numeric: '(2.57±0.88)·10-3'` | 1 |
 | `unavailable_missing_input:printed field p_K_at_1273_K_Pa is not numeric: '(2.6±1.1)·10-2'` | 1 |
@@ -204,21 +203,21 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 
 | count | spec | measured |
 |---|---:|---:|
-| citations | 147 | 862 (mismatch) |
-| doi_works | 56 | 464 (mismatch) |
-| no_doi_works | 91 | 405 (mismatch) |
-| admission_statuses | 374 | 32915 (mismatch) |
+| citations | 147 | 866 (mismatch) |
+| doi_works | 56 | 465 (mismatch) |
+| no_doi_works | 91 | 408 (mismatch) |
+| admission_statuses | 374 | 32977 (mismatch) |
 | supersedes | 422 | 649 (mismatch) |
 | series | 60 | 2422 (mismatch) |
 | gibbs_reference_pressures | 1617 | 1941 (mismatch) |
 | gibbs_reference_100000 | 1023 | 1242 (mismatch) |
 | gibbs_reference_101325 | 594 | 659 (mismatch) |
-| formulas | 1625 | 23432 (mismatch) |
+| formulas | 1625 | 23559 (mismatch) |
 | equipment_payloads | 670 | 940 (mismatch) |
-| absent_admissions | 3511 | 19123 (mismatch) |
+| absent_admissions | 3511 | 19384 (mismatch) |
 | absent_classes | 2174 | 2095 (mismatch) |
 | range_only_T | 3125 | 3091 (mismatch) |
-| system_like_phases | 1065 | 2948 (mismatch) |
+| system_like_phases | 1065 | 2957 (mismatch) |
 | missing_phases | 237 | 1492 (mismatch) |
 | tabulated_lists | — | 6 |
 
@@ -16428,7 +16427,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p190.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p191.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p192.json` | 1 | 10 | 0 | 5 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p193.json` | 1 | 10 | 0 | 5 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p194.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p195.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p196.json` | 1 | 5 | 0 | 0 |
@@ -16462,7 +16461,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p224.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p225.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p226.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p227.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p227.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p228.json` | 1 | 10 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p229.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p230.json` | 1 | 5 | 0 | 0 |
@@ -16516,7 +16515,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p278.json` | 1 | 15 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p279.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p280.json` | 1 | 5 | 0 | 5 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p281.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p281.json` | 1 | 10 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p282.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p283.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p284.json` | 1 | 5 | 0 | 0 |
@@ -16525,12 +16524,12 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p287.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p288.json` | 1 | 15 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p289.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p290.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p291.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p290.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p291.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p292.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p293.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p294.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p295.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p295.json` | 1 | 20 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p296.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p297.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p298.json` | 1 | 5 | 0 | 0 |
@@ -16538,23 +16537,23 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p300.json` | 1 | 10 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p301.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p302.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p303.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p303.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p304.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p305.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p306.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p307.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p307.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p308.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p309.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p310.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p311.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p312.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p313.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p311.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p312.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p313.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p314.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p315.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p316.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p315.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p316.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p317.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p318.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p319.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p319.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p320.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p321.json` | 1 | 10 | 0 | 5 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p322.json` | 1 | 5 | 0 | 0 |
@@ -16562,17 +16561,17 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p324.json` | 1 | 15 | 0 | 5 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p325.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p326.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p327.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p328.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p329.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p330.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p327.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p328.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p329.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p330.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p331.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p332.json` | 1 | 10 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p333.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p333.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p334.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p335.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p336.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p336.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p337.json` | 1 | 5 | 0 | 5 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p338.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p339.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p340.json` | 1 | 5 | 0 | 0 |
@@ -16583,7 +16582,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p345.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p346.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p347.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p348.json` | 1 | 5 | 0 | 5 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p349.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p350.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p351.json` | 1 | 5 | 0 | 0 |
@@ -16593,14 +16592,14 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p355.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p356.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p357.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p358.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p358.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p359.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p360.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p361.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p361.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p362.json` | 1 | 10 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p364.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p365.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p363.json` | 1 | 5 | 0 | 5 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p364.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p365.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p366.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p367.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p368.json` | 1 | 5 | 0 | 5 |
@@ -16616,22 +16615,22 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p378.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p379.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p380.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p381.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p381.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p382.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p383.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p384.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p385.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p386.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p387.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p388.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p389.json` | 1 | 2 | 0 | 4 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p390.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p383.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p384.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p385.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p386.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p387.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p388.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p389.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p390.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p391.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p392.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p393.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p393.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p394.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p395.json` | 1 | 5 | 0 | 0 |
-| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p396.json` | 1 | 2 | 0 | 4 |
+| `data/literature/compilations/robie-hemingway-1995-usgs-b2131/records/high-temperature-p396.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/source/sidecar.yaml` | 0 | 0 | 0 | 0 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/summary/cp-p041-01.json` | 1 | 1 | 0 | 3 |
 | `data/literature/compilations/robie-hemingway-1995-usgs-b2131/summary/cp-p041-02.json` | 1 | 1 | 0 | 3 |
@@ -19281,6 +19280,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/jaggi-2021-mercury-atmosphere.yaml` | 3 | 7 | 4 | 0 |
 | `data/literature/extracts/jakobsson-tangstad-2015-ca-mg-activities.yaml` | 68 | 68 | 0 | 0 |
 | `data/literature/extracts/janaf-4th.yaml` | 51 | 98 | 219 | 0 |
+| `data/literature/extracts/jang-et-al-2016-cmas-feo-15-20-phase-equilibria.yaml` | 378 | 1065 | 165 | 0 |
 | `data/literature/extracts/janz-1979-nsrds61-part2-molten-salt-properties.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/jayasuriya-2004-iron-mossbauer.yaml` | 3 | 38 | 6 | 0 |
 | `data/literature/extracts/jeon-2025-metal-slag-refractory-thesis.yaml` | 330 | 0 | 330 | 0 |
@@ -19293,6 +19293,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/jsc-lunar-catalog-12023.yaml` | 12 | 16 | 52 | 0 |
 | `data/literature/extracts/jugo-2010-sulfur-xanes.yaml` | 2 | 8 | 4 | 0 |
 | `data/literature/extracts/jugo-luth-richards-2005-basaltic-sulfur-sulfate-saturation.yaml` | 198 | 198 | 0 | 0 |
+| `data/literature/extracts/jung-fruehan-2001-isij-tiox-ladle-slags.yaml` | 38 | 38 | 114 | 0 |
 | `data/literature/extracts/kale-srikanth-2000-sodium-ferrite-gibbs.yaml` | 8 | 8 | 24 | 0 |
 | `data/literature/extracts/kambayashi-kato-1984-mgo-sio2-1973k.yaml` | 77 | 77 | 15 | 0 |
 | `data/literature/extracts/kang-2007-sio2-activity-cas-low-silica.yaml` | 66 | 66 | 110 | 0 |
@@ -19506,6 +19507,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/morita-1999-chromium-oxide-activity.yaml` | 210 | 210 | 280 | 0 |
 | `data/literature/extracts/morita-2000-sio2-activity-si-alloys.yaml` | 172 | 172 | 172 | 0 |
 | `data/literature/extracts/morita-sano-2004-cr-oxide-activity-cao-sio2.yaml` | 0 | 0 | 1 | 0 |
+| `data/literature/extracts/morizane-1999-tiox-blast-furnace-slags.yaml` | 10 | 10 | 30 | 0 |
 | `data/literature/extracts/morris-2006-gusev-mossbauer.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/morris-2006-meridiani-mossbauer.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/muan-1959-manganese-silica-air.yaml` | 57 | 57 | 7 | 0 |
@@ -19561,6 +19563,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/pak-ito-fruehan-1989-isij-na2o-activity-cao-slags.yaml` | 46 | 46 | 160 | 0 |
 | `data/literature/extracts/panda-2019-ten-oxide-thermodynamics.yaml` | 2 | 2 | 2 | 0 |
 | `data/literature/extracts/pankratz-1968-ri7201-sodium-calcium-silicates.yaml` | 83 | 186 | 202 | 0 |
+| `data/literature/extracts/park-2009-tio2-activity-steel-slag.yaml` | 9 | 9 | 45 | 0 |
 | `data/literature/extracts/park-2021-vanadium-thermodynamics-thesis.yaml` | 14 | 14 | 0 | 0 |
 | `data/literature/extracts/park-min-2004-carbide-capacity-fluoride-soda-slags.yaml` | 111 | 111 | 0 | 0 |
 | `data/literature/extracts/park-morita-2025-vanadium-activity.yaml` | 56 | 56 | 0 | 0 |
@@ -19626,7 +19629,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/rzehak-2021-ti-isotope-redox-lunar-melts.yaml` | 3 | 18 | 0 | 0 |
 | `data/literature/extracts/sack-2021-melilite-thermochemistry.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/sack-ghiorso-2017-fassaite-thermodynamics.yaml` | 0 | 0 | 1 | 0 |
-| `data/literature/extracts/saini-2023-sulfur-vanadium-borosilicate-structure.yaml` | 6 | 59 | 6 | 0 |
+| `data/literature/extracts/saini-2023-sulfur-vanadium-borosilicate-structure.yaml` | 59 | 59 | 59 | 0 |
 | `data/literature/extracts/saito-2021-fexo-cao-silica-activity.yaml` | 84 | 84 | 84 | 0 |
 | `data/literature/extracts/saito-2025-transition-metal-oxide-criteria.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/sakao-sano-1962-oxygen-ni-cr-co-cr.yaml` | 0 | 0 | 1 | 0 |
@@ -19929,20 +19932,20 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `pankratz-1984-usbm-b677` | 2004 |
 | `pankratz-1987-usbm-b689` | 1177 |
 | `pankratz-1994-usbm-b696` | 54 |
-| `robie-hemingway-1995-usgs-b2131` | 3701 |
+| `robie-hemingway-1995-usgs-b2131` | 3569 |
 | `robie-waldbaum-1968-usgs-b1259` | 628 |
 | `sgte-unary-5.0` | 1203 |
 
 ## Hard issue census
 
-hard issues: 542
+hard issues: 656
 
 MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointers are not fabricated. Unstated derived_from / derivation is a hard conditional_field queued for page-grounding.
 
 | kind | count |
 |---|---:|
-| `conditional_field:derived_from` | 386 |
-| `conditional_field:derivation` | 133 |
+| `conditional_field:derived_from` | 443 |
+| `conditional_field:derivation` | 190 |
 | `conditional_field:inputs` | 20 |
 | `invalid_source:initial_composition` | 3 |
 
@@ -20001,11 +20004,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 310250
+advisory issues: 311545
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 310250 |
+| `identity_incomplete` | 311545 |
 
 ## Notices
 

@@ -1026,8 +1026,8 @@ observations:
       reason: profile activity_coefficient does not use wall
   value:
     kind: unavailable
-    unavailable_reason: 'no mapped activity_coefficient field selected; source fields: quantity, method_class, cited, equation_as_printed,
-      gamma0_V, N_V_less_than, V_wt_percent_greater_than'
+    unavailable_reason: 'no mapped activity_coefficient field selected; source fields: quantity, method_class, cited, gamma0_V,
+      N_V_less_than, V_wt_percent_greater_than'
     approximate: false
   uncertainty:
     kind: printed
