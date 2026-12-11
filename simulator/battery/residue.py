@@ -5557,6 +5557,27 @@ def _predict_mass_loss_fraction_after_duration(
     initial_inventory_mol = _mass_loss_initial_inventory_mol(
         wt_pct, sample_mass_kg
     )
+    ferric_fold_mass_loss_kg = 0.0
+    if engine == "openimcc":
+        from simulator.melt_backend import openimcc_bridge
+
+        initial_mass_kg = math.fsum(
+            amount * _formula_terms(oxide)[1]
+            for oxide, amount in initial_inventory_mol.items()
+        )
+        initial_inventory_mol, ferric_fold_notices = (
+            openimcc_bridge.fold_ferric_to_feot(initial_inventory_mol)
+        )
+        if ferric_fold_notices:
+            folded_mass_kg = math.fsum(
+                amount * _formula_terms(oxide)[1]
+                for oxide, amount in initial_inventory_mol.items()
+            )
+            ferric_fold_mass_loss_kg = initial_mass_kg - folded_mass_kg
+            flags.update(
+                "openimcc_ferric_fold:" + json.dumps(notice, sort_keys=True)
+                for notice in ferric_fold_notices
+            )
     try:
         from openimcc import load_gas_datapack
     except ImportError as exc:
@@ -5858,8 +5879,8 @@ def _predict_mass_loss_fraction_after_duration(
                 flags.add(f"mass_loss_preheat_bound_unavailable:{exc.reason}; retention envelope spans the full remaining mass")
         inventory = initial_inventory_mol
         joint_inventory = initial_inventory_mol
-        documented_loss_kg = 0.0
-        joint_loss_kg = 0.0
+        documented_loss_kg = ferric_fold_mass_loss_kg
+        joint_loss_kg = ferric_fold_mass_loss_kg
         joint_refusal = None
         trajectory = []
         elapsed = 0.0

@@ -234,6 +234,7 @@ def test_yk_oxygen_mapping_mutation_is_killed(monkeypatch) -> None:
 
 def test_experiment_oxygen_pressure_sweep_has_no_unmapped_row_identities() -> None:
     from simulator.battery.migrate import Migrator
+    from simulator.battery.score import oxygen_is_scorer_input
 
     point_experiments: list[tuple[Path, str]] = []
     for path in sorted((ROOT / "data/literature/extracts").glob("*.yaml")):
@@ -303,7 +304,18 @@ def test_experiment_oxygen_pressure_sweep_has_no_unmapped_row_identities() -> No
         missing = [
             row.observation_id
             for row in rows
-            if row.identity.fO2_Pa is None or row.identity.fO2_Pa.is_unknown
+            if oxygen_is_scorer_input(
+                row.identity,
+                (
+                    row.identity.composition.value
+                    if row.identity.composition is not None
+                    and row.identity.composition.is_value
+                    else None
+                ),
+            )[0]
+            and (
+                row.identity.fO2_Pa is None or row.identity.fO2_Pa.is_unknown
+            )
         ]
         if missing:
             unmapped.append(

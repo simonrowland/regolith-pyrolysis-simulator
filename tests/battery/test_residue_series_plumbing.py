@@ -1065,8 +1065,8 @@ def test_sample_token_consumer_copy_mutations_are_killed(
     def assert_migration_uses_owner(root_dir: Path) -> None:
         calls.clear()
         result = _migrate_document(root_dir, _spaced_run_document())
-        assert "HCHPM 1-1" in _residue_tokens(result)
         assert calls
+        assert "HCHPM 1-1" in _residue_tokens(result)
 
     assert_migration_uses_owner(tmp_path / "owner")
     monkeypatch.setattr(

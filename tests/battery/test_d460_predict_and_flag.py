@@ -1791,6 +1791,10 @@ def test_yakovlev_1972_scored_openimcc_duration_range_receipt() -> None:
         if rows_by_id[residual.reference].identity.species.formula == "Fe2O3":
             ferric_rows += 1
             assert any(
+                "openimcc_ferric_fold:" in notice.reason
+                for notice in residual.notices
+            )
+            assert any(
                 notice.stated_default is not None
                 and notice.stated_default.axis == "duration_s"
                 for notice in residual.notices
