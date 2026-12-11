@@ -14926,6 +14926,105 @@ def test_initial_composition_leaf_fidelity_pin_rejects_mutated_value():
     assert errors and any("mismatch" in error for error in errors), errors
 
 
+def test_printed_trace_start_fidelity_pin_is_source_evidence(tmp_path, monkeypatch):
+    """Printed element and oxide trace leaves are pinnable; metadata is not."""
+    source = b"component,value\nCu,45.2\nAg2O,353\n"
+    artifact = tmp_path / "tables" / "trace-start.csv"
+    artifact.parent.mkdir()
+    artifact.write_bytes(source)
+    digest = hashlib.sha256(source).hexdigest()
+    element_locator = {
+        "source_path": "tables/trace-start.csv",
+        "source_sha256": digest,
+        "line_range": "2-2",
+    }
+    oxide_locator = {
+        "source_path": "tables/trace-start.csv",
+        "source_sha256": digest,
+        "line_range": "3-3",
+    }
+    doc = _minimal_extract()
+    doc["species"] = {}
+    doc["experiments"] = [
+        {
+            "sample": {
+                "printed_trace_composition_ppm": {
+                    "state": {"tag": "value", "value": {"Cu": "45.2"}},
+                },
+                "printed_trace_oxide_composition_ug_per_g": {
+                    "state": {"tag": "value", "value": {"Ag2O": "353"}},
+                },
+                "metadata_note": {
+                    "state": {"tag": "value", "value": {"Cu": "45.2"}},
+                },
+            },
+        },
+    ]
+    element_sample = {
+        "path": "experiments[0].sample.printed_trace_composition_ppm.state.value.Cu",
+        "value": "45.2",
+        "reviewed_by": "independent reader",
+        "reviewed_on": "2026-12-10",
+        "locator": element_locator,
+    }
+    oxide_sample = {
+        "path": (
+            "experiments[0].sample.printed_trace_oxide_composition_ug_per_g."
+            "state.value.Ag2O"
+        ),
+        "value": "353",
+        "reviewed_by": "independent reader",
+        "reviewed_on": "2026-12-10",
+        "locator": oxide_locator,
+    }
+    doc["fidelity_samples"] = [element_sample, oxide_sample]
+
+    errors = vle.validate_extract_document(
+        doc,
+        expected_source_id="fixture-source",
+        pre_policy_ids=set(),
+        check_fidelity_match=True,
+        artifact_root=tmp_path,
+    )
+    assert errors == [], errors
+    warnings = vle.fidelity_source_warnings(
+        doc, label="trace-start", artifact_root=tmp_path
+    )
+    assert not any(warning.kind == "source_blind_pin" for warning in warnings)
+    assert not any(warning.kind == "unattested_sample" for warning in warnings)
+    assert element_locator["source_sha256"] == hashlib.sha256(
+        artifact.read_bytes()
+    ).hexdigest()
+    assert vle.check_fidelity_sample_matches(doc, element_sample) == []
+    assert vle.check_fidelity_sample_matches(doc, oxide_sample) == []
+
+    metadata_pin = copy.deepcopy(element_sample)
+    metadata_pin["path"] = (
+        "experiments[0].sample.metadata_note.state.value.Cu"
+    )
+    doc["fidelity_samples"] = [metadata_pin]
+    metadata_errors = vle.validate_extract_document(
+        doc,
+        expected_source_id="fixture-source",
+        pre_policy_ids=set(),
+        check_fidelity_match=True,
+        artifact_root=tmp_path,
+    )
+    assert any("metadata-only paths refused" in error for error in metadata_errors)
+
+    doc["fidelity_samples"] = [element_sample, oxide_sample]
+    with monkeypatch.context() as mutation:
+        mutation.setattr(vle, "_path_is_initial_composition_evidence", lambda _: False)
+        reverted_errors = vle.validate_extract_document(
+            doc,
+            expected_source_id="fixture-source",
+            pre_policy_ids=set(),
+            check_fidelity_match=True,
+            artifact_root=tmp_path,
+        )
+    assert sum("metadata-only paths refused" in error for error in reverted_errors) == 2
+
+
 def test_fidelity_sample_mutation_reds():
     """Prove the gate: mutate one extract value in memory → match test REDS.
 

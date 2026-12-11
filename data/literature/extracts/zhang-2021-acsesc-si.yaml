@@ -23,27 +23,58 @@ fidelity_samples:
 - path: species.unknown.observations[zhang_si_table_s1_published_weights].values.runs[0].mass_before_mg
   value: 40.4
   locator:
+    source_path: raw/zhang-2021-acsesc-si/zhang-2021-acsesc-si.pdf
+    source_sha256: c0499ea7d6b5bae37e72b81f5474c9e00a8c159855086fff9847e582dbd95d7b
     page: 9
+    pdf_page_index: 8
     table: S1
     row: Bas1400C0m1
+    column: Weight Before Exp. (mg)
+    note: Table S1 mass token checked against 300 dpi page render.
 - path: species.unknown.observations[zhang_2021_table1_bas1400c15m_residue_composition].values.printed_residue_oxide_wt_pct.composition_wt_pct.Na2O
   value: 0.66
   locator:
+    source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+    source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
     page: 71
+    pdf_page_index: 70
     table: '1'
     row: Bas1400C15m
+    column: Na2O
+    note: Table 1 token checked against 300 dpi page render.
 - path: species.unknown.observations[zhang_2021_table1_bas1200c40h_residue_composition].values.printed_residue_oxide_wt_pct.composition_wt_pct.Rb2O
   value: 0.67
   locator:
+    source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+    source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
     page: 71
+    pdf_page_index: 70
     table: '1'
     row: Bas1200C40h
-- path: species.unknown.observations[zhang_si_table_s1_bas1200c40h_mass_loss].values.mass_loss_wt_pct
-  value: 5.539
+    column: Rb2O
+    note: Table 1 token checked against 300 dpi page render.
+- path: species.unknown.observations[zhang_si_table_s1_published_weights].values.runs[11].mass_after_mg
+  value: 32.4
   locator:
+    source_path: raw/zhang-2021-acsesc-si/zhang-2021-acsesc-si.pdf
+    source_sha256: c0499ea7d6b5bae37e72b81f5474c9e00a8c159855086fff9847e582dbd95d7b
     page: 9
+    pdf_page_index: 8
     table: S1
     row: Bas1200C40h
+    column: Weight After Exp. (mg)
+    note: Table S1 mass token checked against 300 dpi page render.
+- path: species.unknown.observations[zhang_2021_table1_bas1400c15m_residue_composition].values.duration_min_as_published
+  value: 15
+  locator:
+    source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+    source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+    page: 71
+    pdf_page_index: 70
+    table: '1'
+    row: Bas1400C15m
+    column: Time (min.)
+    note: Table 1 time token checked against 300 dpi page render.
 scope_assessment:
   document_type: supporting information for experimental and theoretical study of alkali evaporation from basaltic
     melt
@@ -214,6 +245,21 @@ species:
       phase: glass
       units: wt%
       point_conditions:
+        duration_s:
+          state:
+            tag: value
+            value:
+              kind: point
+              point: '0'
+          locator:
+            source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+            source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+            page: 71
+            pdf_page_index: 70
+            table: '1'
+            row: Bas1400C0m1
+            column: Time (min.)
+            note: 'Printed Table 1 time = 0 min.; stored in seconds'
         temperature_C:
           state:
             tag: value
@@ -302,6 +348,21 @@ species:
       phase: glass
       units: wt%
       point_conditions:
+        duration_s:
+          state:
+            tag: value
+            value:
+              kind: point
+              point: '0'
+          locator:
+            source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+            source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+            page: 71
+            pdf_page_index: 70
+            table: '1'
+            row: Bas1400C0m2
+            column: Time (min.)
+            note: 'Printed Table 1 time = 0 min.; stored in seconds'
         temperature_C:
           state:
             tag: value
@@ -372,6 +433,21 @@ species:
       phase: glass
       units: wt%
       point_conditions:
+        duration_s:
+          state:
+            tag: value
+            value:
+              kind: point
+              point: '900'
+          locator:
+            source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+            source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+            page: 71
+            pdf_page_index: 70
+            table: '1'
+            row: Bas1400C15m
+            column: Time (min.)
+            note: 'Printed Table 1 time = 15 min.; stored in seconds'
         temperature_C:
           state:
             tag: value
@@ -441,6 +517,21 @@ species:
       phase: glass
       units: wt%
       point_conditions:
+        duration_s:
+          state:
+            tag: value
+            value:
+              kind: point
+              point: '1800'
+          locator:
+            source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+            source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+            page: 71
+            pdf_page_index: 70
+            table: '1'
+            row: Bas1400C30m
+            column: Time (min.)
+            note: 'Printed Table 1 time = 30 min.; stored in seconds'
         temperature_C:
           state:
             tag: value
@@ -510,6 +601,21 @@ species:
       phase: glass
       units: wt%
       point_conditions:
+        duration_s:
+          state:
+            tag: value
+            value:
+              kind: point
+              point: '3600'
+          locator:
+            source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+            source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+            page: 71
+            pdf_page_index: 70
+            table: '1'
+            row: Bas1400C60m
+            column: Time (min.)
+            note: 'Printed Table 1 time = 60 min.; stored in seconds'
         temperature_C:
           state:
             tag: value
@@ -579,6 +685,21 @@ species:
       phase: glass
       units: wt%
       point_conditions:
+        duration_s:
+          state:
+            tag: value
+            value:
+              kind: point
+              point: '5400'
+          locator:
+            source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+            source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+            page: 71
+            pdf_page_index: 70
+            table: '1'
+            row: Bas1400C90m
+            column: Time (min.)
+            note: 'Printed Table 1 time = 90 min.; stored in seconds'
         temperature_C:
           state:
             tag: value
@@ -648,6 +769,21 @@ species:
       phase: glass
       units: wt%
       point_conditions:
+        duration_s:
+          state:
+            tag: value
+            value:
+              kind: point
+              point: '0'
+          locator:
+            source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+            source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+            page: 71
+            pdf_page_index: 70
+            table: '1'
+            row: Bas1200C0h1
+            column: Time (min.)
+            note: 'Printed Table 1 time = 0 min.; stored in seconds'
         temperature_C:
           state:
             tag: value
@@ -718,6 +854,21 @@ species:
       phase: glass
       units: wt%
       point_conditions:
+        duration_s:
+          state:
+            tag: value
+            value:
+              kind: point
+              point: '0'
+          locator:
+            source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+            source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+            page: 71
+            pdf_page_index: 70
+            table: '1'
+            row: Bas1200C0h2
+            column: Time (min.)
+            note: 'Printed Table 1 time = 0 min.; stored in seconds'
         temperature_C:
           state:
             tag: value
@@ -788,6 +939,21 @@ species:
       phase: glass
       units: wt%
       point_conditions:
+        duration_s:
+          state:
+            tag: value
+            value:
+              kind: point
+              point: '3300'
+          locator:
+            source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+            source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+            page: 71
+            pdf_page_index: 70
+            table: '1'
+            row: Bas1200C1h
+            column: Time (min.)
+            note: 'Printed Table 1 time = 55 min.; stored in seconds'
         temperature_C:
           state:
             tag: value
@@ -857,6 +1023,21 @@ species:
       phase: glass
       units: wt%
       point_conditions:
+        duration_s:
+          state:
+            tag: value
+            value:
+              kind: point
+              point: '14100'
+          locator:
+            source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+            source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+            page: 71
+            pdf_page_index: 70
+            table: '1'
+            row: Bas1200C4h
+            column: Time (min.)
+            note: 'Printed Table 1 time = 235 min.; stored in seconds'
         temperature_C:
           state:
             tag: value
@@ -926,6 +1107,21 @@ species:
       phase: glass
       units: wt%
       point_conditions:
+        duration_s:
+          state:
+            tag: value
+            value:
+              kind: point
+              point: '35700'
+          locator:
+            source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+            source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+            page: 71
+            pdf_page_index: 70
+            table: '1'
+            row: Bas1200C10h
+            column: Time (min.)
+            note: 'Printed Table 1 time = 595 min.; stored in seconds'
         temperature_C:
           state:
             tag: value
@@ -995,6 +1191,21 @@ species:
       phase: glass
       units: wt%
       point_conditions:
+        duration_s:
+          state:
+            tag: value
+            value:
+              kind: point
+              point: '143700'
+          locator:
+            source_path: raw/kems-006-zhang-2021/kems-006-zhang-2021.pdf
+            source_sha256: c25927f3cebace1ff65afd7d20ad17bbbf1b9d0ecf37a6ce916449688b4f251e
+            page: 71
+            pdf_page_index: 70
+            table: '1'
+            row: Bas1200C40h
+            column: Time (min.)
+            note: 'Printed Table 1 time = 2395 min.; stored in seconds'
         temperature_C:
           state:
             tag: value

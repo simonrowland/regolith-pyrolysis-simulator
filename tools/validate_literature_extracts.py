@@ -2090,21 +2090,33 @@ def _path_is_observation_evidence(path: str) -> bool:
 
 
 def _path_is_initial_composition_evidence(path: str) -> bool:
-    """True for an exact amount leaf in a sample's starting oxide composition."""
+    """True for an exact amount leaf in a sample's starting composition."""
     if not path or not isinstance(path, str):
         return False
     parts = path.split(".")
     if len(parts) != 6:
         return False
     experiment_seg = _parse_path_segment(parts[0])
-    return bool(
+    if not (
         experiment_seg
         and experiment_seg[0] == "experiments"
         and len(experiment_seg[1]) == 1
         and re.fullmatch(r"\d+", experiment_seg[1][0])
-        and parts[1:5]
-        == ["sample", "initial_composition", "state", "value"]
-        and _COMPONENT_AMOUNT_PATH_SEGMENT_RE.fullmatch(parts[5])
+    ):
+        return False
+    if parts[1:5] == ["sample", "initial_composition", "state", "value"]:
+        return _COMPONENT_AMOUNT_PATH_SEGMENT_RE.fullmatch(parts[5]) is not None
+    if parts[1:5] == ["sample", "printed_trace_composition_ppm", "state", "value"]:
+        return re.fullmatch(r"[A-Z][a-z]?", parts[5]) is not None
+    return bool(
+        parts[1:5]
+        == [
+            "sample",
+            "printed_trace_oxide_composition_ug_per_g",
+            "state",
+            "value",
+        ]
+        and re.fullmatch(r"(?:[A-Z][a-z]?\d*)+O\d*", parts[5])
     )
 
 
@@ -5623,9 +5635,12 @@ def _check_fidelity_sample_shape(
         ):
             errors.append(
                 f"{sp}: path-based fidelity sample on new extracts must pin "
-                f"observation or sample initial-composition evidence "
-                f"(species.*.(observations|context)[id].(values|equipment|<condition>)... "
-                f"or experiments[index].sample.initial_composition.state.value.components[index][1]); "
+                f"observation or sample starting-composition evidence "
+                f"(species.*.(observations|context)[id].(values|equipment|<condition>)..., "
+                f"experiments[index].sample.initial_composition.state.value.components[index][1], "
+                f"experiments[index].sample.printed_trace_composition_ppm.state.value.<element>, "
+                f"or experiments[index].sample.printed_trace_oxide_"
+                f"composition_ug_per_g.state.value.<oxide>); "
                 f"got path={path!r} (metadata-only paths refused)"
             )
     if "value" not in sample and "draft_value" not in sample:

@@ -18,6 +18,38 @@ from tools.validate_literature_extracts import check_all_fidelity_samples_match
 
 SID = "zhang-2024-alkali-evaporation-ti-thesis"
 EXTRACT = REPO_ROOT / "data/literature/extracts" / f"{SID}.yaml"
+SOURCE_SHA256 = "c77267dd6edf95ef61591d3f74b70379646935cee939de3bd6eba07fae5e5c54"
+STARTING_COMPOSITIONS = {
+    "basaltic glass": {
+        "Na2O": "2.27", "MgO": "7.09", "CaO": "11.21", "TiO2": "1.79", "SiO2": "45.94",
+        "Al2O3": "16.00", "FeO": "10.67", "K2O": "2.49", "Rb2O": "1.86",
+    },
+    "HCHPM": {
+        "Li2O": "0.99", "Na2O": "1.39", "MgO": "5.93", "Al2O3": "13.91", "SiO2": "60.64",
+        "K2O": "0.88", "CaO": "7.02", "TiO2": "0.55", "MnO2": "0.63", "FeO": "7.89",
+        "Cs2O": "1.15", "Rb2O": "0.73",
+    },
+    "HCHMg": {
+        "Li2O": "0.94", "Na2O": "0.87", "MgO": "12.16", "Al2O3": "13.75", "SiO2": "65.21",
+        "K2O": "0.48", "CaO": "6.70", "Cs2O": "0.83", "Rb2O": "0.33",
+    },
+    "EuKRb": {
+        "Li2O": "0.87", "Na2O": "0.81", "MgO": "7.26", "Al2O3": "13.26", "SiO2": "48.56",
+        "K2O": "0.63", "CaO": "9.49", "TiO2": "0.48", "FeO": "17.37", "Cs2O": "0.73", "Rb2O": "0.53",
+    },
+}
+STARTING_COMPOSITION_COUNTS = {
+    "basaltic glass": 10,
+    "HCHPM": 125,
+    "HCHMg": 20,
+    "EuKRb": 65,
+}
+STARTING_COMPOSITION_LOCATORS = {
+    "basaltic glass": (144, 143, 126, "2.1", "Initial glass", "EPMA oxide columns"),
+    "HCHPM": (152, 151, 134, "3.1", "Fe-bearing andesite", "oxide columns"),
+    "HCHMg": (152, 151, 134, "3.1", "Fe-free andesite", "oxide columns"),
+    "EuKRb": (152, 151, 134, "3.1", "Eucrite", "oxide columns"),
+}
 
 TABLE_3_4_GRID = {
     "HCHMg 2-2": {"Li2O":"0.93","Na2O":"0.85","MgO":"13.01","Al2O3":"13.98","SiO2":"64.06","K2O":"0.43","CaO":"7.01","Cs2O":"0.66","Rb2O":"0.33"},
@@ -51,8 +83,38 @@ def _assert_table34_grid(document: dict, expected: dict[str, dict[str, str]]) ->
     assert _table34_grid(document) == expected
 
 
+def _assert_starting_compositions(document: dict) -> None:
+    points = [
+        point
+        for container in document["species"].values()
+        for observation in container.get("observations", [])
+        if observation.get("values", {}).get("quantity")
+        == Quantity.RESIDUE_COMPONENT_COMPOSITION.value
+        for point in observation["values"].get("points", [])
+    ]
+    assert len(points) == 220
+    assert Counter(point["composition_id"] for point in points) == STARTING_COMPOSITION_COUNTS
+    for point in points:
+        composition_id = point["composition_id"]
+        starting = point["point_conditions"]["starting_composition"]
+        assert starting["state"]["tag"] == "value"
+        assert starting["state"]["value"] == STARTING_COMPOSITIONS[composition_id]
+        locator = starting["locator"]
+        assert locator["source_sha256"] == SOURCE_SHA256
+        assert (
+            locator["page"],
+            locator["pdf_page_index"],
+            locator["published_page"],
+            locator["table"],
+            locator["row"],
+            locator["column"],
+        ) == STARTING_COMPOSITION_LOCATORS[composition_id]
+        assert "wt%" in locator["note"]
+
+
 def test_zhang_thesis_residues_migrate_with_species_temperature_and_conditions() -> None:
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    _assert_starting_compositions(document)
     migrator = migrate_one_extract(REPO_ROOT, EXTRACT, index={}, aliases={})
     migrator.finalize()
     result = migrator.result
@@ -62,6 +124,22 @@ def test_zhang_thesis_residues_migrate_with_species_temperature_and_conditions()
     counts = Counter((row.identity.species.formula, row.identity.quantity.value) for row in source_observations)
     assert sum(n for (_, quantity), n in counts.items() if quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION) == 220
     assert sum(n for (_, quantity), n in counts.items() if quantity is Quantity.ISOTOPE_DELTA) == 37
+    expected_start_assignments = Counter()
+    for formula, container in document["species"].items():
+        for source_row in container["observations"]:
+            if source_row["values"]["quantity"] != Quantity.RESIDUE_COMPONENT_COMPOSITION.value:
+                continue
+            for point in source_row["values"]["points"]:
+                starting = STARTING_COMPOSITIONS[point["composition_id"]]
+                expected_start_assignments[
+                    (
+                        formula,
+                        Decimal(point[f"{formula}_wt_pct"]),
+                        Decimal(point["T_C"]) + Decimal("273.15"),
+                        point["locator"]["page"],
+                        tuple(sorted((oxide, Decimal(amount)) for oxide, amount in starting.items())),
+                    )
+                ] += 1
     expected_points = Counter()
     for formula, container in document["species"].items():
         for row in container["observations"]:
@@ -77,6 +155,7 @@ def test_zhang_thesis_residues_migrate_with_species_temperature_and_conditions()
         if row.value.kind is ValueKind.POINT
     )
     assert migrated_points == expected_points
+    actual_start_assignments = Counter()
     for observation in source_observations:
         assert observation.value.kind is ValueKind.POINT, observation.observation_id
         assert observation.identity.species.formula
@@ -91,6 +170,21 @@ def test_zhang_thesis_residues_migrate_with_species_temperature_and_conditions()
         assert "duration_min" in conditions, observation.observation_id
         assert conditions["duration_min"].state.is_value
         assert conditions["duration_min"].locator is not None
+        if observation.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION:
+            starting = conditions["starting_composition"]
+            assert starting.state.is_value
+            assert starting.locator is not None
+            actual_start_assignments[
+                (
+                    observation.identity.species.formula,
+                    observation.value.point,
+                    observation.identity.temperature_K.value,
+                    observation.locator.page,
+                    tuple(sorted(dict(starting.state.value.items()).items())),
+                )
+            ] += 1
+
+    assert actual_start_assignments == expected_start_assignments
 
     vacuum_residues = [
         observation
@@ -185,6 +279,17 @@ def test_table_3_4_full_grid_is_render_pinned_and_both_mutations_fail() -> None:
     next(point for point in points if point["sample_id"] == "HCHMg 1-8")["composition_wt_pct_as_published"]["Na2O"] = "999"
     with pytest.raises(AssertionError):
         _assert_table34_grid(changed_extract, TABLE_3_4_GRID)
+
+
+def test_starting_composition_maps_are_page_pinned_and_mutation_detected() -> None:
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    _assert_starting_compositions(document)
+
+    changed = deepcopy(document)
+    point = changed["species"]["SiO2"]["observations"][0]["values"]["points"][0]
+    point["point_conditions"]["starting_composition"]["state"]["value"]["MgO"] = "999"
+    with pytest.raises(AssertionError):
+        _assert_starting_compositions(changed)
 
 
 def test_context_links_prior_paper_and_figures_remain_deferred() -> None:

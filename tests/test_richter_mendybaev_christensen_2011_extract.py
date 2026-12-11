@@ -15,6 +15,7 @@ from simulator.battery.records import ApproxPressure, BandBasis
 
 
 SID = "richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation"
+SOURCE_SHA256 = "f6c51536305f01d66e20bfad5acfda082d9a51768801f0b3e70f552eddbe05ce"
 EXTRACT = REPO_ROOT / f"data/literature/extracts/{SID}.yaml"
 AUDIT_MAPPING = (
     REPO_ROOT
@@ -53,6 +54,21 @@ def _observations(document: dict) -> dict[str, tuple[str, dict]]:
 def _assert_render_pins(document: dict) -> None:
     observations = _observations(document)
     assert len(observations) == 388
+    assert len(document["fidelity_samples"]) == 6
+    assert all(
+        pin["locator"]["source_sha256"] == SOURCE_SHA256
+        for pin in document["fidelity_samples"]
+    )
+    iiab2_assay_pins = {
+        pin["path"]: pin["value"]
+        for pin in document["fidelity_samples"]
+        if "iiab2-13_residue_k2o" in pin["path"]
+        or "iiab2-15_residue_k2o" in pin["path"]
+    }
+    assert iiab2_assay_pins == {
+        "species.K2O.observations[richter_2011_table1_iiab2-13_residue_k2o].values.series[0].K2O_wt_pct": "0.51",
+        "species.K2O.observations[richter_2011_table1_iiab2-15_residue_k2o].values.series[0].K2O_wt_pct": "0.45",
+    }
 
     residue_rows = {
         observation_id: observation
@@ -300,6 +316,27 @@ def test_later_iiab2_starting_composition_is_unknown_and_zero_time_assays_remain
             "FeO": "12.62",
         },
     }
+    relative_spreads = {
+        oxide: abs(
+            Decimal(assay_compositions["IIAB2-13"][oxide])
+            - Decimal(assay_compositions["IIAB2-15"][oxide])
+        )
+        / (
+            (
+                Decimal(assay_compositions["IIAB2-13"][oxide])
+                + Decimal(assay_compositions["IIAB2-15"][oxide])
+            )
+            / 2
+        )
+        for oxide in assay_compositions["IIAB2-13"]
+    }
+    assert all(
+        spread <= Decimal("0.05")
+        for oxide, spread in relative_spreads.items()
+        if oxide != "K2O"
+    )
+    assert relative_spreads["K2O"] == Decimal("0.125")
+    assert relative_spreads["K2O"] > Decimal("0.05")
 
 
 def test_render_audit_has_one_entry_per_nonempty_cell() -> None:

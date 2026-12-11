@@ -14,6 +14,19 @@ EXTRACT = ROOT / "data/literature/extracts/lu-2024-mgsio3-levitation.yaml"
 
 
 def test_table_1_m01_residue_values_and_conditions_migrate() -> None:
+    extract = yaml.safe_load(EXTRACT.read_text())
+    sample = extract["experiments"][0]["sample"]
+    assert sample["printed_composition"]["state"]["value"] == {
+        "SiO2": "63.26",
+        "MgO": "35.19",
+        "CaO": "1.27",
+    }
+    trace = sample["initial_elemental_composition_ppm"]
+    assert trace["state"]["value"] == {"Nb": "84", "Ta": "204"}
+    assert trace["locator"]["source_sha256"] == extract["source"]["corpus_sha256"]
+    assert trace["locator"]["table"] == "1"
+    assert trace["locator"]["row"] == "Starting"
+
     migrator = Migrator(root=ROOT, index={}, aliases={})
     migrator._migrate_extract(EXTRACT)
     migrator.finalize()
@@ -32,6 +45,13 @@ def test_table_1_m01_residue_values_and_conditions_migrate() -> None:
     assert all(o.point_conditions["duration_s"].state.value == Decimal("120") for o in m01)
     assert all(o.locator.published_page == 1195 and o.locator.table == "1" for o in m01)
     assert not migrator.result.validation.hard_issues
+    for observation in observations:
+        assert observation.identity.temperature_K is not None
+        assert observation.identity.temperature_K.is_value
+        assert observation.point_conditions["duration_s"].state.is_value
+        starting = observation.point_conditions["starting_composition"]
+        assert starting.state.is_value
+        assert starting.state.value == sample["printed_composition"]["state"]["value"]
 
 
 def test_all_figure_captions_are_deferred_without_numeric_points() -> None:

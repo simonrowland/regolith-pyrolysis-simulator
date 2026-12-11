@@ -9,10 +9,22 @@ from tests.battery.factories import migrate_one_extract
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = ROOT / "data/literature/extracts/ivanova-2018-spinel-rich-cai-evaporation.yaml"
+STARTING_OXIDES = {
+    "MgO": Decimal("16.02"),
+    "Al2O3": Decimal("37.72"),
+    "SiO2": Decimal("33.71"),
+    "CaO": Decimal("12.56"),
+}
 
 
 def test_ivanova_2018_residue_series_migrates_and_pins_table_1_values():
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    source_row = document["species"]["CaO"]["observations"][0]["values"]["series"][0]
+    source_locator = source_row["point_conditions"]["starting_composition"]["locator"]
+    assert source_locator["source_sha256"] == (
+        "8a0f1ed3c4073a5d4e28813a4abf40136be29cba7a8dc6c7fe5e7d2ad763ca4f"
+    )
+    assert source_locator["record"] == "5aN-3"
     migrator = migrate_one_extract(
         ROOT,
         EXTRACT,
@@ -43,6 +55,13 @@ def test_ivanova_2018_residue_series_migrates_and_pins_table_1_values():
         printed_composition = observation.point_conditions["printed_composition"]
         assert printed_composition.state.is_value
         assert printed_composition.locator is not None
+        starting = observation.point_conditions["starting_composition"]
+        assert starting.state.is_value
+        assert starting.state.value == STARTING_OXIDES
+        assert starting.locator is not None
+        assert starting.locator.page == 1
+        assert starting.locator.table == "1"
+        assert starting.locator.record == "5aN-3"
         elapsed = observation.point_conditions["time_min"]
         assert elapsed.state.is_value
         assert elapsed.locator is not None

@@ -38,8 +38,6 @@ experiments:
           SiO2: '63.26'
           MgO: '35.19'
           CaO: '1.27'
-          Nb_ppm: '84'
-          Ta_ppm: '204'
       locator:
         page: 2
         published_page: 1194
@@ -47,6 +45,18 @@ experiments:
         section: Methods
         note: Random pieces of synthetic starting silicate; major oxides ± values and trace-element uncertainty
           are reported in the source.
+    initial_elemental_composition_ppm:
+      state:
+        tag: value
+        value: {Nb: '84', Ta: '204'}
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        row: Starting
+        source_sha256: 9d088a7c655b0a6e44643681be9f3a79a4ec985f8d302d65c682ff778af5015f
+        note: Table 1 reports Nb and Ta as elemental ppm; these are retained separately from the oxide wt% map.
   pressure_environment:
     total_pressure_Pa:
       state:

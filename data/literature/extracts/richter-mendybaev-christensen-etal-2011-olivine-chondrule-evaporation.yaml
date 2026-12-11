@@ -21,6 +21,8 @@ fidelity_samples:
 - path: species.SiO2.observations[richter_2011_table1_iiab1-1_residue_sio2].values.series[0].SiO2_wt_pct
   value: '62.21'
   locator:
+    source_path: raw/richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation/richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation.pdf
+    source_sha256: f6c51536305f01d66e20bfad5acfda082d9a51768801f0b3e70f552eddbe05ce
     page: 39
     pdf_page_index: 38
     published_page: 38
@@ -31,6 +33,8 @@ fidelity_samples:
 - path: species.Na2O.observations[richter_2011_table1_iiab1-3_residue_na2o].values.series[0].Na2O_wt_pct
   value: <0.01
   locator:
+    source_path: raw/richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation/richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation.pdf
+    source_sha256: f6c51536305f01d66e20bfad5acfda082d9a51768801f0b3e70f552eddbe05ce
     page: 39
     pdf_page_index: 38
     published_page: 38
@@ -41,6 +45,8 @@ fidelity_samples:
 - path: species.K.observations[richter_2011_table1_iiab5-18_delta41k].values.series[0].isotope_delta_isotope_delta
   value: '10.6'
   locator:
+    source_path: raw/richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation/richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation.pdf
+    source_sha256: f6c51536305f01d66e20bfad5acfda082d9a51768801f0b3e70f552eddbe05ce
     page: 39
     pdf_page_index: 38
     published_page: 38
@@ -51,6 +57,8 @@ fidelity_samples:
 - path: species.K.observations[richter_2011_table2_iiab-1_gamma_k].values.alpha
   value: '0.051'
   locator:
+    source_path: raw/richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation/richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation.pdf
+    source_sha256: f6c51536305f01d66e20bfad5acfda082d9a51768801f0b3e70f552eddbe05ce
     page: 40
     pdf_page_index: 39
     published_page: 39
@@ -58,6 +66,30 @@ fidelity_samples:
     row: IIAB-1
     column: γK
     note: 600 dpi page render
+- path: species.K2O.observations[richter_2011_table1_iiab2-13_residue_k2o].values.series[0].K2O_wt_pct
+  value: '0.51'
+  locator:
+    source_path: raw/richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation/richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation.pdf
+    source_sha256: f6c51536305f01d66e20bfad5acfda082d9a51768801f0b3e70f552eddbe05ce
+    page: 39
+    pdf_page_index: 38
+    published_page: 38
+    table: '1'
+    row: IIAB2-13
+    column: K2O wt%
+    note: 300 dpi render; zero-minute Table 1 residue analysis.
+- path: species.K2O.observations[richter_2011_table1_iiab2-15_residue_k2o].values.series[0].K2O_wt_pct
+  value: '0.45'
+  locator:
+    source_path: raw/richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation/richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation.pdf
+    source_sha256: f6c51536305f01d66e20bfad5acfda082d9a51768801f0b3e70f552eddbe05ce
+    page: 39
+    pdf_page_index: 38
+    published_page: 38
+    table: '1'
+    row: IIAB2-15
+    column: K2O wt%
+    note: 300 dpi render; zero-minute Table 1 residue analysis.
 benches:
 - id: richter-2011-vacuum-furnace
   identity:

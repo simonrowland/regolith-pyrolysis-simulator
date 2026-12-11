@@ -22,6 +22,44 @@ from tools.validate_literature_extracts import check_all_fidelity_samples_match
 SID = "georges-2000-potassium-evaporation-thesis"
 EXTRACT = REPO_ROOT / "data/literature/extracts" / f"{SID}.yaml"
 COMPONENTS = ("MgO", "Al2O3", "SiO2", "K2O", "CaO")
+SOURCE_SHA256 = "edd9d5c9a507f6113f166ee00e80b9838930f443438c627de9834f6ff6651462"
+STARTING_COMPOSITIONS = {
+    "CMAS1": {"MgO": "11.23", "Al2O3": "14.53", "SiO2": "57.76", "CaO": "14.48"},
+    "CMASK1": {
+        "MgO": "10.08",
+        "Al2O3": "14.67",
+        "SiO2": "43.59",
+        "K2O": "17.81",
+        "CaO": "12.58",
+    },
+    "CS": {"SiO2": "36.30", "Al2O3": "11.80", "MgO": "5.90", "CaO": "46.00"},
+    "Cs": {"SiO2": "36.30", "Al2O3": "11.80", "MgO": "5.90", "CaO": "46.00"},
+}
+STARTING_COMPOSITION_COUNTS = {"CMAS1": 200, "CMASK1": 128, "CS": 48, "Cs": 4}
+APPROXIMATE_SAMPLE_MASS_KG = "0.000020"
+TABLE_III_1_STARTING_CELLS = {
+    ("CMAS1", "MgO"): "11.23",
+    ("CMAS1", "Al2O3"): "14.53",
+    ("CMAS1", "SiO2"): "57.76",
+    ("CMAS1", "CaO"): "14.48",
+    ("CMASK1", "MgO"): "10.08",
+    ("CMASK1", "Al2O3"): "14.67",
+    ("CMASK1", "SiO2"): "43.59",
+    ("CMASK1", "K2O"): "17.81",
+    ("CMASK1", "CaO"): "12.58",
+}
+CS_THEORETICAL_STARTING_CELLS = {
+    "SiO2": "36.53",
+    "Al2O3": "12.00",
+    "MgO": "5.97",
+    "CaO": "45.50",
+}
+CS_SYNTHETIC_STARTING_CELLS = {
+    "SiO2": "36.30",
+    "Al2O3": "11.80",
+    "MgO": "5.90",
+    "CaO": "46.00",
+}
 POTASSIUM_PRESSURE_QUANTITY = "potassium_partial_pressure_as_published"
 ANNEX_III_SAMPLES = {
     "CS": "georges-2000-annex-iii-19CMS-n-198.48-CS-r003",
@@ -442,3 +480,203 @@ def test_restoring_a_georges_chapter_reprint_fails() -> None:
     restored["species"]["MgO"]["observations"][0]["values"]["points"].append(reprint)
     with pytest.raises(AssertionError):
         _assert_no_chapter_reprints_in_annexe_ii(restored)
+
+
+def _georges_residue_points(document: dict) -> list[tuple[dict, dict]]:
+    return [
+        (observation, point)
+        for container in document["species"].values()
+        for observation in container.get("observations", [])
+        if observation.get("values", {}).get("quantity")
+        == Quantity.RESIDUE_COMPONENT_COMPOSITION.value
+        for point in observation["values"].get("points", [])
+    ]
+
+
+def _assert_georges_starting_inputs_match_source(document: dict) -> None:
+    residue_points = _georges_residue_points(document)
+    assert len(residue_points) == 380
+    actual_counts = Counter(point["composition_id"] for _observation, point in residue_points)
+    assert actual_counts == STARTING_COMPOSITION_COUNTS
+
+    for _observation, point in residue_points:
+        composition_id = point["composition_id"]
+        conditions = point["point_conditions"]
+        starting = conditions["starting_composition"]
+        assert starting["state"]["tag"] == "value"
+        assert starting["state"]["value"] == STARTING_COMPOSITIONS[composition_id]
+        locator = starting["locator"]
+        assert locator["source_sha256"] == SOURCE_SHA256
+        if composition_id in {"CMAS1", "CMASK1"}:
+            assert (locator["page"], locator["pdf_page_index"], locator["published_page"]) == (
+                76,
+                75,
+                60,
+            )
+            assert locator["table"] == "III.1"
+            assert locator["row"] == composition_id
+            assert "wt%" in locator["note"]
+        else:
+            assert (locator["page"], locator["pdf_page_index"], locator["published_page"]) == (
+                65,
+                64,
+                49,
+            )
+            assert locator["table"] == "II.6"
+            assert locator["row"] == "SiO2, Al2O3, MgO, CaO"
+            assert locator["column"] == "synthétique"
+            assert "wt%" in locator["note"]
+
+        mass = conditions["sample_mass_kg"]
+        assert mass["state"]["tag"] == "value"
+        assert mass["state"]["value"] == {
+            "kind": "point",
+            "point": APPROXIMATE_SAMPLE_MASS_KG,
+            "approximate": True,
+        }
+        mass_locator = mass["locator"]
+        assert mass_locator["source_sha256"] == SOURCE_SHA256
+        assert (mass_locator["page"], mass_locator["pdf_page_index"], mass_locator["published_page"]) == (
+            65,
+            64,
+            49,
+        )
+        assert mass_locator["section"] == "II.5.3"
+        assert "about 20 mg" in mass_locator["note"]
+
+        duration = conditions["duration_min"]
+        assert duration["state"]["tag"] == "value"
+        assert duration["state"]["value"] == point["duration_min"]
+        assert duration["locator"]["page"] == point["locator"]["page"]
+
+    context_rows = [
+        row
+        for container in document["species"].values()
+        for row in container.get("context", [])
+        if row.get("type") == "starting_composition_analysis"
+    ]
+    assert len(context_rows) == 19
+    actual_cells = {}
+    for row in context_rows:
+        values = row["values"]
+        locator = row["locator"]
+        assert locator["source_sha256"] == SOURCE_SHA256
+        assert locator["page"] == (76 if locator["table"] == "III.1" else 65)
+        assert locator["pdf_page_index"] == locator["page"] - 1
+        if values["component_as_printed"] == "NBO/T":
+            assert values["value_as_printed"] == (
+                "0.63" if values["composition_id_as_printed"] == "CMAS1" else "0.84"
+            )
+            assert locator["table"] == "III.1"
+            continue
+        analysis = values.get("analysis_as_printed", "measured")
+        key = (
+            values["composition_id_as_printed"],
+            analysis,
+            values["component_as_printed"],
+        )
+        actual_cells[key] = values["value_as_printed"]
+        assert values["basis_as_printed"] == "wt%"
+        if locator["table"] == "III.1":
+            assert locator["row"] == values["composition_id_as_printed"]
+            assert locator["column"] == values["component_as_printed"]
+        else:
+            assert locator["table"] == "II.6"
+            assert locator["row"] == values["component_as_printed"]
+            assert locator["column"] == analysis
+
+    expected_cells = {
+        (composition_id, "measured", component): value
+        for (composition_id, component), value in TABLE_III_1_STARTING_CELLS.items()
+    }
+    expected_cells.update(
+        {
+            ("CS", "théorique", component): value
+            for component, value in CS_THEORETICAL_STARTING_CELLS.items()
+        }
+    )
+    expected_cells.update(
+        {
+            ("CS", "synthétique", component): value
+            for component, value in CS_SYNTHETIC_STARTING_CELLS.items()
+        }
+    )
+    assert actual_cells == expected_cells
+
+
+def test_georges_starting_compositions_mass_and_durations_are_pinned_with_mutations() -> None:
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    _assert_georges_starting_inputs_match_source(document)
+
+    changed_start = deepcopy(document)
+    residue_points = _georges_residue_points(changed_start)
+    residue_points[0][1]["point_conditions"]["starting_composition"]["state"]["value"][
+        "MgO"
+    ] = "999"
+    with pytest.raises(AssertionError):
+        _assert_georges_starting_inputs_match_source(changed_start)
+
+    changed_mass = deepcopy(document)
+    _georges_residue_points(changed_mass)[0][1]["point_conditions"]["sample_mass_kg"][
+        "state"
+    ]["value"]["point"] = "0.000021"
+    with pytest.raises(AssertionError):
+        _assert_georges_starting_inputs_match_source(changed_mass)
+
+    changed_duration = deepcopy(document)
+    _georges_residue_points(changed_duration)[0][1]["point_conditions"]["duration_min"][
+        "state"
+    ]["value"] = "999"
+    with pytest.raises(AssertionError):
+        _assert_georges_starting_inputs_match_source(changed_duration)
+
+    changed_analysis = deepcopy(document)
+    synthetic_sio2 = next(
+        row
+        for row in changed_analysis["species"]["SiO2"]["context"]
+        if row.get("observation_id") == "georges_2000_table_ii_6_cs_synthetic_sio2"
+    )
+    synthetic_sio2["values"]["value_as_printed"] = "999"
+    with pytest.raises(AssertionError):
+        _assert_georges_starting_inputs_match_source(changed_analysis)
+
+
+def test_georges_starting_compositions_mass_and_durations_reach_all_residue_observations() -> None:
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    _assert_georges_starting_inputs_match_source(document)
+    migrator = migrate_one_extract(REPO_ROOT, EXTRACT, index={}, aliases={})
+    migrator.finalize()
+    migrated = [
+        observation
+        for observation in migrator.result.observations.values()
+        if observation.source_id == SID
+        and observation.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    ]
+    assert len(migrated) == 380
+    expected_maps = {
+        composition_id: {formula: Decimal(amount) for formula, amount in composition.items()}
+        for composition_id, composition in STARTING_COMPOSITIONS.items()
+    }
+    expected_map_counts = Counter()
+    for composition_id, count in STARTING_COMPOSITION_COUNTS.items():
+        expected_map_counts[tuple(sorted(expected_maps[composition_id].items()))] += count
+    actual_map_counts = Counter()
+    for observation in migrated:
+        conditions = observation.point_conditions or {}
+        starting = conditions["starting_composition"]
+        assert starting.state.is_value
+        assert starting.locator is not None
+        actual_start = dict(starting.state.value.items())
+        actual_map_counts[tuple(sorted(actual_start.items()))] += 1
+
+        mass = conditions["sample_mass_kg"]
+        assert mass.state.is_value
+        assert mass.locator is not None
+        assert mass.state.value.kind is ValueKind.POINT
+        assert mass.state.value.point == Decimal(APPROXIMATE_SAMPLE_MASS_KG)
+        assert mass.state.value.approximate is True
+
+        duration = conditions["duration_min"]
+        assert duration.state.is_value
+        assert duration.locator is not None
+    assert actual_map_counts == expected_map_counts
