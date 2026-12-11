@@ -8,7 +8,7 @@ from pathlib import Path
 import yaml
 import pytest
 
-from simulator.battery.enums import PerBasis
+from simulator.battery.enums import Engine, PerBasis, ResidualStatus, UncertaintyKind
 from simulator.battery.migrate import (
     Migrator,
     wt_pct_to_mole_fraction,
@@ -430,6 +430,18 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row(monkeypatch
             expected_condition_keys.update({
                 "composition", "sample_mass_g", "exposed_area_cm2", "sample_length_cm"
             })
+            assert observation.uncertainty.kind is UncertaintyKind.DERIVED
+            assert observation.uncertainty.derivation is not None
+            assert observation.uncertainty.derivation.relation == (
+                "tachibana_2002_balance_precision_mass_loss_fraction_uncertainty"
+            )
+            precision = dict(observation.uncertainty.derivation.parameters)[
+                "microbalance_precision_mg"
+            ]
+            assert precision.state.value == Decimal("0.1")
+            assert precision.locator is not None
+            assert precision.locator.published_page == 716
+            assert precision.locator.pdf_page_index == 3
         assert set(conditions) == expected_condition_keys
         expected_row = observation.locator.note.removeprefix("row=")
         assert observation.locator.note == f"row={expected_row}"
@@ -469,6 +481,7 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row(monkeypatch
                 )
     from simulator.battery.residue import (
         _mass_loss_area_inputs,
+        _mass_loss_fraction_uncertainty_from_independent_weighings,
         _duration_seconds_with_source,
         predict_mass_loss_fraction,
     )
@@ -487,6 +500,9 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row(monkeypatch
         "tachibana-2002-enstatite-evaporation-kinetics::"
         "tachibana_2002_table3_h2_6p1e6_mass_loss_fraction_row_01::"
     )
+    assert _mass_loss_fraction_uncertainty_from_independent_weighings(
+        0.0, 10.0, 0.1
+    ) == pytest.approx(0.0141421356)
     duration_s, duration_source = _duration_seconds_with_source(
         result.experiments[tachibana_row.experiment_id], tachibana_row
     )
@@ -516,13 +532,26 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row(monkeypatch
             temperature_K=float(tachibana_row.identity.temperature_K.value),
             observation=tachibana_row,
         )
-        assert any(
-            flag.startswith("unsupported_component_omitted: V2O5=")
+        omission_flag = next(
+            flag
             for flag in prediction.engine_flags
+            if flag.startswith("unsupported_component_omitted: V2O5=")
         )
+        omitted_wt_pct = Decimal(
+            omission_flag.split("V2O5=", 1)[1].split(" wt%", 1)[0]
+        )
+        assert float(omitted_wt_pct) == pytest.approx(0.120012)
         assert any(
             flag.startswith("hydrogen_reduction_not_modelled: pH2=")
             and "authority=extrapolated" in flag
+            for flag in prediction.engine_flags
+        )
+        assert any(
+            flag.startswith(
+                "mass_loss_uncertainty_derived_from_printed_instrument_precision: "
+            )
+            and "precision=0.1 mg" in flag
+            and "published_page=716" in flag
             for flag in prediction.engine_flags
         )
     import simulator.battery.composition as composition_module
@@ -552,6 +581,14 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row(monkeypatch
             observation=tachibana_row,
         )
     assert mutated_projection.value.reason == "internal_analytical_invalid_composition"
+    with pytest.raises(ResidueInventoryRefusal) as mutated_openimcc_projection:
+        predict_mass_loss_fraction(
+            "openimcc",
+            result.experiments[tachibana_row.experiment_id],
+            temperature_K=float(tachibana_row.identity.temperature_K.value),
+            observation=tachibana_row,
+        )
+    assert mutated_openimcc_projection.value.reason == "imcc_component_outside_domain"
     assert duration_s == 28800.0
     assert duration_source == (
         "point_conditions.duration_h (published_page=721, "
@@ -591,6 +628,73 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row(monkeypatch
         per = observation.identity.per
         assert per is not None and per.is_value
         assert per.value is PerBasis.INITIAL_MASS
+
+
+@pytest.fixture(scope="module")
+def tachibana_table3_score_data():
+    from simulator.battery.enums import Quantity
+    from tests.battery.factories import migrate_one_extract
+
+    migrator = migrate_one_extract(ROOT, EXTRACT)
+    migrator.finalize()
+    result = migrator.result
+    observations = {
+        row.locator.note.removeprefix("row="): row
+        for row in result.observations.values()
+        if row.locator is not None
+        and row.locator.note is not None
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.MASS_LOSS_FRACTION
+    }
+    assert set(observations) == {str(row) for row in range(1, 28)}
+    return result, observations
+
+
+@pytest.mark.parametrize("row_number", range(1, 28))
+@pytest.mark.parametrize("engine", (Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC))
+def test_tachibana_table3_fraction_scores_with_each_supported_engine(
+    row_number,
+    engine,
+    tachibana_table3_score_data,
+) -> None:
+    from simulator.battery.enums import Rail
+    from simulator.battery.score import ScoreContext, residual_key_slots, score_store
+
+    result, observations = tachibana_table3_score_data
+    observation = observations[str(row_number)]
+    context = ScoreContext(
+        works=result.works,
+        experiments=result.experiments,
+        observations={observation.observation_id: observation},
+        root=ROOT,
+    )
+    residuals, _candidates = score_store(
+        context,
+        engines=(engine,),
+        rail=Rail.PYROLYSIS_YIELD,
+    )
+    assert len(residuals) == 1
+    residual = residuals[0]
+    assert Engine(residual_key_slots(residual.key)[2]) is engine
+    assert residual.numeric is not None, (
+        row_number,
+        engine.value,
+        residual.status.value,
+        residual.refusal,
+    )
+    assert residual.status is ResidualStatus.NO_BAND, (
+        row_number,
+        engine.value,
+        residual.status.value,
+    )
+
+
+def test_tachibana_scoring_prints_the_imported_openimcc_module(capsys) -> None:
+    import openimcc
+
+    assert openimcc.__file__
+    with capsys.disabled():
+        print(f"OPENIMCC_IMPORTED_FILE={openimcc.__file__}")
 
 
 def test_tachibana_2002_deferred_figures_are_context_only() -> None:

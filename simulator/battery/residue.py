@@ -46,6 +46,10 @@ from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
 
 _SECONDS_PER_HOUR = 3_600.0
 _OZAWA_FORSTERITE = "ozawa-2012-forsterite-vacuum-evaporation"
+_TACHIBANA_BALANCE_PRECISION_RELATION = (
+    "tachibana_2002_balance_precision_mass_loss_fraction_uncertainty"
+)
+_TACHIBANA_BALANCE_PRECISION_PARAMETER = "microbalance_precision_mg"
 _OXYGEN_CHANNELS = frozenset({"O", "O2"})
 _HASHIMOTO_PRIMARY_ALPHA_ARM = "alpha_common_unity_sensitivity"
 _HASHIMOTO_PRIMARY_GEOMETRY = "sphere_shrinking"
@@ -5341,6 +5345,103 @@ def _predict_ozawa_forsterite(
     })
 
 
+def _mass_loss_fraction_uncertainty_from_independent_weighings(
+    mass_loss_fraction: float,
+    initial_mass_mg: float,
+    precision_mg: float,
+) -> float:
+    """Propagate independent before/after balance precision into F."""
+    if (
+        not all(math.isfinite(value) for value in (
+            mass_loss_fraction, initial_mass_mg, precision_mg
+        ))
+        or not 0.0 <= mass_loss_fraction <= 1.0
+        or initial_mass_mg <= 0.0
+        or precision_mg <= 0.0
+    ):
+        raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_invalid")
+    # For F=(m0-m1)/m0, propagate the independent ±sigma_m weighings and
+    # initial-mass denominator: sigma_F = sqrt((sigma_m/m0)^2 +
+    # (sigma_m/m0)^2 + (F*sigma_m/m0)^2). Both masses are in mg, so each
+    # ratio and sigma_F are dimensionless. At m0=10 mg and F=0, sigma_m=0.1
+    # mg gives sqrt(2)*(0.1/10) ≈ 0.01414.
+    precision_ratio = precision_mg / initial_mass_mg
+    return math.sqrt(
+        precision_ratio**2
+        + precision_ratio**2
+        + (mass_loss_fraction * precision_ratio) ** 2
+    )
+
+
+def _tachibana_mass_loss_fraction_uncertainty(
+    observation: object | None,
+    *,
+    sample_mass_kg: float,
+) -> tuple[float, str] | None:
+    uncertainty = getattr(observation, "uncertainty", None)
+    derivation = getattr(uncertainty, "derivation", None)
+    if getattr(derivation, "relation", None) != _TACHIBANA_BALANCE_PRECISION_RELATION:
+        return None
+
+    parameters = dict(getattr(derivation, "parameters", ()))
+    precision = parameters.get(_TACHIBANA_BALANCE_PRECISION_PARAMETER)
+    precision_state = getattr(precision, "state", None)
+    precision_value = (
+        getattr(precision_state, "value", None)
+        if getattr(precision_state, "is_value", False)
+        else None
+    )
+    precision_locator = getattr(precision, "locator", None)
+    conditions = getattr(observation, "point_conditions", None)
+    mass = conditions.get("sample_mass_g") if isinstance(conditions, Mapping) else None
+    mass_state = getattr(mass, "state", None)
+    initial_mass_g = (
+        getattr(mass_state, "value", None)
+        if getattr(mass_state, "is_value", False)
+        else None
+    )
+    value = getattr(observation, "value", None)
+    mass_loss_fraction = getattr(value, "point", None)
+    if (
+        precision_value is None
+        or precision_locator is None
+        or initial_mass_g is None
+        or getattr(mass, "locator", None) is None
+        or mass_loss_fraction is None
+    ):
+        raise ResidueInventoryRefusal(
+            "bulk_mass_loss_uncertainty_not_numeric",
+            "derived Tachibana precision requires located precision, W0, and F",
+        )
+
+    try:
+        precision_mg = float(precision_value)
+        initial_mass_mg = float(initial_mass_g) * 1000.0
+        row_mass_kg = float(initial_mass_g) / 1000.0
+        observed_fraction = float(mass_loss_fraction)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ResidueInventoryRefusal(
+            "bulk_mass_loss_uncertainty_not_numeric",
+            "derived Tachibana precision inputs are not numeric",
+        ) from exc
+    if not math.isclose(row_mass_kg, sample_mass_kg, rel_tol=1e-12, abs_tol=0.0):
+        raise ResidueInventoryRefusal(
+            "bulk_mass_loss_uncertainty_initial_mass_conflict",
+            "predictor mass differs from the located Table 3 W0",
+        )
+    sigma_F = _mass_loss_fraction_uncertainty_from_independent_weighings(
+        observed_fraction,
+        initial_mass_mg,
+        precision_mg,
+    )
+    flag = (
+        "mass_loss_uncertainty_derived_from_printed_instrument_precision: "
+        f"sigma_F={sigma_F:.12g} dimensionless; precision={precision_mg:g} mg; "
+        f"m0={initial_mass_mg:g} mg; locator={precision_locator!r}"
+    )
+    return sigma_F, flag
+
+
 def predict_mass_loss_fraction(
     engine: str,
     experiment: object,
@@ -5720,6 +5821,7 @@ def _predict_mass_loss_fraction_after_duration(
     # This path keeps those notices and retargets only the mass-loss quantity.
     omission_notices: list[Any] = []
     omission_records: dict[str, list[dict[str, Any]]] = {}
+    frozen_openimcc_projection_flag: list[str] = []
 
     def retain_omissions(pressure_model: object) -> None:
         from simulator.battery.enums import Quantity
@@ -5828,6 +5930,40 @@ def _predict_mass_loss_fraction_after_duration(
             caller="Mass-loss residue prediction",
             refused_components=refused_components,
         )
+        omission_source = pressure_model
+        if engine == "openimcc":
+            from simulator.battery.composition import partition_engine_components
+
+            parent_basis = tuple(sorted(_certified_openimcc_parent_oxides()))
+            spectator_basis = tuple(sorted(_NEGLIGIBLE_OPENIMCC_SPECTATORS))
+            base_pressure_model = pressure_model
+            omission_source = base_pressure_model
+
+            def pressure_model(
+                inventory: Mapping[str, float], log10_pO2_bar: float
+            ) -> Mapping[str, float]:
+                engine_inventory, excluded = (
+                    partition_engine_components(
+                        inventory,
+                        engine_components=parent_basis,
+                        retain_components=spectator_basis,
+                    )
+                )
+                excluded_positive = {
+                    str(name): float(amount)
+                    for name, amount in excluded
+                    if float(amount) > 0.0
+                }
+                if excluded_positive:
+                    if not frozen_openimcc_projection_flag:
+                        frozen_openimcc_projection_flag.append(
+                            _unsupported_component_omitted_flag(
+                                initial_inventory_mol, excluded_positive
+                            )
+                        )
+                    flags.add(frozen_openimcc_projection_flag[0])
+                return base_pressure_model(dict(engine_inventory), log10_pO2_bar)
+
         def measure(incoming, active_channels, area, duration):
             segment_unsourced = tuple(
                 channel.species for channel in active_channels
@@ -5892,7 +6028,7 @@ def _predict_mass_loss_fraction_after_duration(
                     assumed_alpha_loss_by_channel[species] += parent_loss.get(species, 0.0)
             return result.inventory_mol, math.fsum(parent_loss.values())
         finally:
-            retain_omissions(pressure_model)
+            retain_omissions(omission_source)
 
     # The unknown preheat is an upper rectangle only: do not debit it as a
     # measured trajectory. All its removal, not just unsourced channels, joins B.
@@ -6004,16 +6140,25 @@ def _predict_mass_loss_fraction_after_duration(
             not project_composition
             and getattr(getattr(uncertainty, "kind", None), "value", "none") != "none"
         ):
-            value = getattr(uncertainty, "value", None)
-            basis = getattr(uncertainty, "basis", None)
-            if value is None or isinstance(value, tuple):
-                raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_not_numeric")
-            if basis in {"absolute", "absolute_fraction_of_initial_mass"}:
-                uncertainty_kg = float(value) * sample_mass_kg
-            elif basis in {"relative", "fraction"}:
-                uncertainty_kg = float(value) * float(observation.value.point) * sample_mass_kg
+            tachibana_uncertainty = _tachibana_mass_loss_fraction_uncertainty(
+                observation,
+                sample_mass_kg=sample_mass_kg,
+            )
+            if tachibana_uncertainty is not None:
+                uncertainty_fraction, uncertainty_flag = tachibana_uncertainty
+                uncertainty_kg = uncertainty_fraction * sample_mass_kg
+                flags.add(uncertainty_flag)
             else:
-                raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_basis_not_stated")
+                value = getattr(uncertainty, "value", None)
+                basis = getattr(uncertainty, "basis", None)
+                if value is None or isinstance(value, tuple):
+                    raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_not_numeric")
+                if basis in {"absolute", "absolute_fraction_of_initial_mass"}:
+                    uncertainty_kg = float(value) * sample_mass_kg
+                elif basis in {"relative", "fraction"}:
+                    uncertainty_kg = float(value) * float(observation.value.point) * sample_mass_kg
+                else:
+                    raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_basis_not_stated")
             if not math.isfinite(uncertainty_kg) or uncertainty_kg <= 0.0:
                 raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_invalid")
         evidence = {

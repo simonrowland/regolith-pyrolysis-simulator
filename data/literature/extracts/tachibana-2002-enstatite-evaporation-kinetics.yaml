@@ -423,11 +423,25 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: &tachibana_h2_mass_loss_uncertainty
+          kind: derived
+          verbatim: >-
+            The weight change of the sample (ΔW) was measured by an electronic
+            microbalance with a precision of ±0.1 mg.
+          locator: &tachibana_h2_balance_precision_locator
+            published_page: 716
+            pdf_page_index: 3
+            section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+          derivation:
+            relation: tachibana_2002_balance_precision_mass_loss_fraction_uncertainty
+            inputs:
+              - observation.value.point
+              - point_conditions.sample_mass_g
+            parameters:
+              - - microbalance_precision_mg
+                - state: {tag: value, value: '0.1'}
+                  locator: *tachibana_h2_balance_precision_locator
+            output_unit: dimensionless
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -477,11 +491,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -531,11 +541,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -585,11 +591,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -639,11 +641,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -693,11 +691,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -747,11 +741,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -801,11 +791,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -855,11 +841,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -909,11 +891,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -963,11 +941,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1017,11 +991,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1071,11 +1041,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1125,11 +1091,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1179,11 +1141,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1233,11 +1191,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1287,11 +1241,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1341,11 +1291,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. The text reports an
-            approximately 30% surface-area measurement uncertainty and a
-            microbalance precision of ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1418,10 +1364,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. Surface-area measurement
-            uncertainty is estimated at about 30%; microbalance precision is ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1440,10 +1383,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. Surface-area measurement
-            uncertainty is estimated at about 30%; microbalance precision is ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1462,10 +1402,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. Surface-area measurement
-            uncertainty is estimated at about 30%; microbalance precision is ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1484,10 +1421,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. Surface-area measurement
-            uncertainty is estimated at about 30%; microbalance precision is ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1506,10 +1440,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. Surface-area measurement
-            uncertainty is estimated at about 30%; microbalance precision is ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1528,10 +1459,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. Surface-area measurement
-            uncertainty is estimated at about 30%; microbalance precision is ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1550,10 +1478,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. Surface-area measurement
-            uncertainty is estimated at about 30%; microbalance precision is ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1572,10 +1497,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. Surface-area measurement
-            uncertainty is estimated at about 30%; microbalance precision is ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
@@ -1594,10 +1516,7 @@ species:
         phase: cr
         units: '%'
         per: initial_mass
-        uncertainty:
-          note: >-
-            Table 3 gives no per-run uncertainty for F. Surface-area measurement
-            uncertainty is estimated at about 30%; microbalance precision is ±0.1 mg.
+        uncertainty: *tachibana_h2_mass_loss_uncertainty
         values:
           quantity: mass_loss_fraction
           method_class: measured_tabulated
