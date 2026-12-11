@@ -1338,7 +1338,7 @@ def test_evaporation_control_inputs_pack_batch_flux_key() -> None:
         vapor_pressures_source={"Na": "test"},
         activity_coefficients={},
     )
-    controls, _ = EvaporationMixin._evaporation_flux_control_inputs(
+    controls = EvaporationMixin._evaporation_flux_control_inputs(
         host,
         equilibrium,
         overhead_partials_Pa={"Na": 0.0},

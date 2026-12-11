@@ -427,6 +427,45 @@ def resolve_species_formula(
         raise UnknownSpeciesError(f"unknown species {species!r}") from exc
 
 
+def resolve_catalog_species_formula(
+    species: str,
+    catalog: Mapping[str, Any] | None,
+    registry: Mapping[str, Any] | None = None,
+) -> SpeciesFormula:
+    """Resolve a catalog species alias to the one canonical formula value.
+
+    Premise: catalog aliases may differ from the chemical formula used by the
+    ledger (for example ``TiO2_gas`` declares ``TiO2``). Resolve that declared
+    formula before consulting the formula registry; a ``_gas`` alias without
+    a declaration fails typed even if an alias-shaped registry key exists.
+    Units are the registry's molar formula units. Limit: this does not infer
+    aliases by editing identifier strings or apply catalog molar-mass fields.
+    """
+    species_id = str(species)
+    row: Mapping[str, Any] | None = None
+    if isinstance(catalog, Mapping):
+        for family in ("metals", "oxide_vapors"):
+            rows = catalog.get(family) or {}
+            candidate = rows.get(species_id) if isinstance(rows, Mapping) else None
+            if isinstance(candidate, Mapping):
+                row = candidate
+                break
+    formula_id = species_id
+    if row is not None:
+        declared = row.get("formula") or row.get("formula_alias")
+        if declared:
+            formula_id = str(declared)
+    if species_id.endswith("_gas") and formula_id == species_id:
+        # An alias key in a registry is not itself a declaration of what the
+        # gas formula means. Require the catalog's explicit formula mapping;
+        # otherwise different callers could resolve the same identifier by
+        # parsing, stripping, or trusting an alias-shaped registry key.
+        raise UnknownSpeciesError(
+            f"gas alias {species_id!r} has no declared catalog formula"
+        )
+    return resolve_species_formula(formula_id, registry)
+
+
 def project_oxide_composition(
     values: Mapping[str, Any],
     *,

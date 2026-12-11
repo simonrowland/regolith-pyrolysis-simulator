@@ -142,7 +142,10 @@ from simulator.accounting.queries import (
     wall_deposit_candidates_by_segment_kg as query_wall_deposit_candidates_by_segment_kg,
 )
 from simulator.config import load_config_bundle
-from simulator.accounting.formulas import resolve_species_formula
+from simulator.accounting.formulas import (
+    resolve_catalog_species_formula,
+    resolve_species_formula,
+)
 from simulator.accounting.exceptions import AccountingError
 from simulator.coating_rate import continuous_wall_deposition_flux
 from simulator.scalar_boundary import is_declared_real_scalar
@@ -2893,6 +2896,7 @@ class CondensationModel:
                 candidate_total_pressure_mbar * 100.0,
                 reported_partial_pressures_mbar=species_partial_pressures_mbar,
                 species_formula_registry=self.species_formula_registry,
+                species_formula_catalog=self.vapor_pressure_data,
             )
         if carrier_gas is not None:
             _canonical_carrier_gas_key(carrier_gas)
@@ -3874,6 +3878,7 @@ class CondensationModel:
                 self.overhead_pressure_mbar * 100.0,
                 reported_partial_pressures_mbar=self.species_partial_pressures_mbar,
                 species_formula_registry=self.species_formula_registry,
+                species_formula_catalog=self.vapor_pressure_data,
             )
             if self._species_partial_pressures_configured
             else {}
@@ -3886,6 +3891,7 @@ class CondensationModel:
                 carrier_mol_s, _ = _inlet_carrier_molar_flow_mol_s(
                     evap_flux.species_kg_hr, inlet_partials, total_pa,
                     species_formula_registry=self.species_formula_registry,
+                    species_formula_catalog=self.vapor_pressure_data,
                 )
                 # The existing parcel interval is one hour. Committed O2
                 # mol / 3600 s and vapour kg/hr / M / 3600 are mol/s.
@@ -3894,6 +3900,7 @@ class CondensationModel:
                     sp: _species_molar_flow_mol_s(
                         sp, rate,
                         species_formula_registry=self.species_formula_registry,
+                        species_formula_catalog=self.vapor_pressure_data,
                     ) for sp, rate in source_rates.items()
                 }
                 if wall_pO2_known:
@@ -4038,8 +4045,8 @@ class CondensationModel:
             inlet_rates,
             self.wall_species_partial_pressures_pa,
             overhead_pressure_pa,
-            vapor_pressure_data=self.vapor_pressure_data,
             species_formula_registry=self.species_formula_registry,
+            species_formula_catalog=self.vapor_pressure_data,
         )
         stage_sherwood = _stirring_enhanced_sherwood(
             self.stir_factor,
@@ -4186,6 +4193,7 @@ class CondensationModel:
                 flowing_rates,
                 vapour_species,
                 species_formula_registry=self.species_formula_registry,
+                species_formula_catalog=self.vapor_pressure_data,
             )
             heat_transfer_notice = None
             if stage_area_m2 is None or stage_area_m2 == 0.0:
@@ -7942,6 +7950,7 @@ def _species_molar_flow_mol_s(
     rate_kg_hr: float,
     *,
     species_formula_registry: Mapping[str, Any] | None = None,
+    species_formula_catalog: Mapping[str, Any] | None = None,
 ) -> float:
     """Convert kg/h to mol/s with the account's canonical formula mass."""
 
@@ -7951,14 +7960,13 @@ def _species_molar_flow_mol_s(
         return 0.0
     if not math.isfinite(rate) or rate <= 0.0:
         return 0.0
-    try:
-        molar_mass_kg_per_mol = resolve_species_formula(
-            species, species_formula_registry
-        ).molar_mass_kg_per_mol()
-    except AccountingError:
-        return 0.0
+    molar_mass_kg_per_mol = resolve_catalog_species_formula(
+        species, species_formula_catalog, species_formula_registry
+    ).molar_mass_kg_per_mol()
     if not math.isfinite(molar_mass_kg_per_mol) or molar_mass_kg_per_mol <= 0.0:
-        return 0.0
+        raise AccountingError(
+            f"molar mass for flowing species {species!r} is not positive"
+        )
     return rate / molar_mass_kg_per_mol / 3600.0
 
 
@@ -7967,6 +7975,7 @@ def _tracked_molar_flow_mol_s(
     species_names: tuple[str, ...] | None,
     *,
     species_formula_registry: Mapping[str, Any] | None = None,
+    species_formula_catalog: Mapping[str, Any] | None = None,
 ) -> float:
     if species_names is None:
         pairs = species_kg_hr.items()
@@ -7980,6 +7989,7 @@ def _tracked_molar_flow_mol_s(
             str(species),
             rate,
             species_formula_registry=species_formula_registry,
+            species_formula_catalog=species_formula_catalog,
         )
         for species, rate in pairs
     )
@@ -7991,6 +8001,7 @@ def _inlet_carrier_molar_flow_mol_s(
     total_pressure_pa: float,
     *,
     species_formula_registry: Mapping[str, Any] | None = None,
+    species_formula_catalog: Mapping[str, Any] | None = None,
 ) -> tuple[float, tuple[str, ...] | None]:
     """Carrier mol/s, and which species count as the condensing vapour.
 
@@ -8012,6 +8023,7 @@ def _inlet_carrier_molar_flow_mol_s(
         inlet_species_kg_hr,
         species_names,
         species_formula_registry=species_formula_registry,
+        species_formula_catalog=species_formula_catalog,
     )
     partial_sum_pa = math.fsum(
         float(inlet_partials_pa[species]) for species in species_names
@@ -9488,6 +9500,7 @@ def _flowing_species_partial_pressures_pa(
     *,
     reported_partial_pressures_mbar: Mapping[str, float] | None = None,
     species_formula_registry: Mapping[str, Any] | None = None,
+    species_formula_catalog: Mapping[str, Any] | None = None,
 ) -> dict[str, float]:
     try:
         if not is_declared_real_scalar(
@@ -9529,14 +9542,6 @@ def _flowing_species_partial_pressures_pa(
         molar_flow_by_species: dict[str, float] = {}
         for species, raw_rate_kg_hr in species_kg_hr.items():
             try:
-                molar_mass_kg_per_mol = resolve_species_formula(
-                    str(species), species_formula_registry
-                ).molar_mass_kg_per_mol()
-            except AccountingError:
-                continue
-            if molar_mass_kg_per_mol <= 0.0:
-                continue
-            try:
                 if not is_declared_real_scalar(
                     raw_rate_kg_hr,
                     allow_numeric_str=True,
@@ -9547,6 +9552,13 @@ def _flowing_species_partial_pressures_pa(
                 continue
             if not math.isfinite(rate_kg_hr) or rate_kg_hr <= 0.0:
                 continue
+            molar_mass_kg_per_mol = resolve_catalog_species_formula(
+                str(species), species_formula_catalog, species_formula_registry
+            ).molar_mass_kg_per_mol()
+            if not math.isfinite(molar_mass_kg_per_mol) or molar_mass_kg_per_mol <= 0.0:
+                raise AccountingError(
+                    f"molar mass for flowing species {species!r} is not positive"
+                )
             molar_flow_by_species[str(species)] = (
                 rate_kg_hr / molar_mass_kg_per_mol
             )
@@ -9943,19 +9955,9 @@ def _molecular_mass_kg_per_molecule(
     vapor_pressure_data: Mapping[str, Any] | None = None,
     species_formula_registry: Mapping[str, Any] | None = None,
 ) -> float:
-    formula_id = str(species)
-    if isinstance(vapor_pressure_data, Mapping):
-        for family in ("metals", "oxide_vapors"):
-            rows = vapor_pressure_data.get(family) or {}
-            row = rows.get(species) if isinstance(rows, Mapping) else None
-            if isinstance(row, Mapping):
-                formula_id = str(
-                    row.get("formula") or row.get("formula_alias") or species
-                )
-                break
     try:
-        molar_mass_g_mol = resolve_species_formula(
-            formula_id, species_formula_registry
+        molar_mass_g_mol = resolve_catalog_species_formula(
+            species, vapor_pressure_data, species_formula_registry
         ).molar_mass_g_mol
     except AccountingError as exc:
         raise MolarMassUnavailable(

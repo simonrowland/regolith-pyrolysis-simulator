@@ -35,8 +35,6 @@ from simulator.core import (
     MeltState,
     PyrolysisSimulator,
 )
-from simulator.state import MOLAR_MASS
-
 _TRAIN = "process.condensation_train"
 
 
@@ -217,18 +215,25 @@ def test_swing_closes_mass_and_keeps_solids_off_the_alkali_train():
     assert liquid + solid == pytest.approx(sum(captured.values()))
 
 
-def test_swing_partially_withdraws_mixed_origin_sio_from_the_train():
+@pytest.mark.parametrize(
+    ("species", "swing_mol", "elements"),
+    [("SiO", 0.5, ("Si", "O")), ("K", 1.0, ("K",))],
+    ids=["sio", "potassium"],
+)
+def test_swing_partially_withdraws_mixed_origin_species_from_the_train(
+    species, swing_mol, elements
+):
     ledger = AtomLedger()
     ledger.load_external_mol(
         _TRAIN,
-        {"SiO": 1.0},
-        source="feedstock SiO",
+        {species: 1.0},
+        source=f"feedstock {species}",
         material_origin="feedstock",
     )
     ledger.load_external_mol(
         _TRAIN,
-        {"SiO": 1.0},
-        source="recovered SiO",
+        {species: 1.0},
+        source=f"recovered {species}",
         material_origin="reagent",
     )
 
@@ -241,11 +246,46 @@ def test_swing_partially_withdraws_mixed_origin_sio_from_the_train():
         index for index, stage in enumerate(sim.train.stages)
         if stage.stage_key == K_TRAP_STAGE_KEY
     )
-    swing_kg = 0.5 * MOLAR_MASS["SiO"] / 1000.0
+    formula = resolve_species_formula(species, ledger.registry)
+    swing_kg = swing_mol * formula.molar_mass_kg_per_mol()
 
-    sim._swing_alkali_freeze_out_cartridge(stage_idx, {"SiO": swing_kg})
-    assert ledger.kg_by_account(_TRAIN)["SiO"] == pytest.approx(
-        1.5 * MOLAR_MASS["SiO"] / 1000.0
+    before = len(ledger.transitions)
+    sim._swing_alkali_freeze_out_cartridge(stage_idx, {species: swing_kg})
+    swing = next(
+        transition for transition in ledger.transitions[before:]
+        if any(lot.account == _TRAIN for lot in transition.debits)
+    )
+    debit = next(lot for lot in swing.debits if lot.account == _TRAIN)
+    # INPUTS: 1 mol feedstock + 1 mol reagent of the named species. The
+    # cartridge transition draws `swing_mol` from that species' 50:50 pool;
+    # each element debit is swing_mol * formula coefficient / 2. Units are
+    # mol-atoms. Limit: other train species have independent share vectors.
+    for element in elements:
+        expected_each = swing_mol * float(formula.elements[element]) / 2.0
+        assert debit.attribution_method_by_element[element] == "tracked"
+        for origin in ("feedstock", "reagent"):
+            assert debit.origin_atom_moles[origin][element] == pytest.approx(
+                expected_each, rel=0.0, abs=1.0e-15
+            )
+    assert ledger.mol_by_account(_TRAIN)[species] > 0.0
+
+
+def test_cartridge_constructor_seeds_species_share_book_for_initial_stock():
+    molar_mass = resolve_species_formula("K").molar_mass_kg_per_mol()
+    ledger = AtomLedger(initial_balances={ALKALI_CARTRIDGE_ACCOUNT: {"K": molar_mass}})
+
+    shares = ledger._species_origin_shares[ALKALI_CARTRIDGE_ACCOUNT]["K"]["K"]
+    assert shares == {"unresolved": 1.0}
+    transition = ledger.move(
+        "draw_initial_cartridge_k",
+        ALKALI_CARTRIDGE_ACCOUNT,
+        _TRAIN,
+        {"K": 0.5 * molar_mass},
+    )
+    debit = transition.debits[0]
+    assert debit.attribution_method_by_element["K"] == "tracked"
+    assert ledger.mol_by_account(ALKALI_CARTRIDGE_ACCOUNT)["K"] == pytest.approx(
+        0.5, rel=0.0, abs=1.0e-15
     )
 
 
@@ -284,11 +324,11 @@ def test_alkali_cartridge_partial_debit_tracks_origins_per_species():
     assert debit.origin_atom_moles["reagent"]["Na"] == pytest.approx(
         1.0, rel=0.0, abs=0.0
     )
-    remaining = ledger._species_origin_atom_moles[ALKALI_CARTRIDGE_ACCOUNT]["Na"][
+    remaining = ledger._species_origin_shares[ALKALI_CARTRIDGE_ACCOUNT]["Na"][
         "Na2O"
     ]
     assert remaining == pytest.approx(
-        {"feedstock": 1.0, "reagent": 1.0}, rel=0.0, abs=0.0
+        {"feedstock": 0.5, "reagent": 0.5}, rel=0.0, abs=0.0
     )
 
 

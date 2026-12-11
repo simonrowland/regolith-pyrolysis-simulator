@@ -324,12 +324,24 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 # this keeps debit and credit extents identical. Units are mol
                 # vapor. Limit: only a positive booked extent is capped; the
                 # unbooked kg route below retains its existing conversion.
-                factor = (
-                    overhead_species_mol / requested_booked_mol
-                    if requested_booked_mol > 0.0 else 0.0
-                )
+                # booked_total_mol is positive above and reactive_mol is
+                # nonnegative, so this denominator is strictly positive.
+                factor = overhead_species_mol / requested_booked_mol
                 original_withheld_mol = requested_booked_mol - overhead_species_mol
                 booking = copy.deepcopy(dict(booking))
+                closure_leg = max(
+                    (
+                        leg for leg in booking.get("reaction_legs") or ()
+                        if isinstance(leg, dict)
+                        and float(leg.get("vapour_mol") or 0.0) > 0.0
+                    ),
+                    key=lambda leg: float(leg.get("vapour_mol") or 0.0),
+                    default=None,
+                )
+                closure_leg_original_extent = (
+                    float(closure_leg.get("vapour_mol") or 0.0)
+                    if closure_leg is not None else 0.0
+                )
                 for field in (
                     "baffle_products_mol",
                     "baffle_products_mol_by_stage",
@@ -377,6 +389,80 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 reactive_mol *= factor
                 oxygen_mol *= factor
                 oxide_mol *= factor
+                # The independent leg multiplications above can round their
+                # sum one ULP above live stock. Premise: one leg is the final
+                # closure bucket; algebra sets its extent to stock minus the
+                # fsum of every other booked extent and the reactive extent.
+                # Units are mol parent vapor. The selected leg's own products
+                # and O2 terms receive the same adjustment ratio. Limit: this
+                # only closes an already-scaled over-stock booking; it does
+                # not alter unbooked captures or the other legs.
+                scaled_legs = [
+                    leg for leg in booking.get("reaction_legs") or ()
+                    if isinstance(leg, dict)
+                    and float(leg.get("vapour_mol") or 0.0) > 0.0
+                ]
+                if scaled_legs:
+                    largest_leg = closure_leg
+                    old_extent = float(largest_leg.get("vapour_mol") or 0.0)
+                    other_extents = math.fsum(
+                        float(leg.get("vapour_mol") or 0.0)
+                        for leg in scaled_legs
+                        if leg is not largest_leg
+                    )
+                    target_extent = overhead_species_mol - math.fsum(
+                        (other_extents, reactive_mol)
+                    )
+                    if (
+                        target_extent < 0.0
+                        or target_extent > closure_leg_original_extent
+                    ):
+                        raise OriginUnresolvedError(
+                            "booked condensation closure leg is outside its "
+                            f"booked extent: stock={overhead_species_mol!r}, "
+                            f"other={other_extents!r}, reactive={reactive_mol!r}, "
+                            f"largest_scaled={old_extent!r}, "
+                            f"largest_booked={closure_leg_original_extent!r}"
+                        )
+                    leg_factor = target_extent / old_extent
+                    largest_leg["vapour_mol"] = target_extent
+                    for field in ("oxygen_debit_mol", "oxygen_credit_mol"):
+                        old_amount = float(largest_leg.get(field) or 0.0)
+                        delta = old_amount * leg_factor - old_amount
+                        largest_leg[field] = old_amount + delta
+                        aggregate = (
+                            "wall_" if str(largest_leg.get("surface") or "") == "wall"
+                            else "baffle_"
+                        ) + field
+                        booking[aggregate] = float(booking.get(aggregate) or 0.0) + delta
+                    products = dict(largest_leg.get("products_mol") or {})
+                    scaled_products = {
+                        str(product): float(amount) * leg_factor
+                        for product, amount in products.items()
+                    }
+                    account = str(largest_leg.get("account") or "")
+                    if str(largest_leg.get("surface") or "") == "wall":
+                        aggregate_products = booking.setdefault(
+                            "wall_products_mol_by_account", {}
+                        ).setdefault(account, {})
+                    else:
+                        aggregate_products = booking.setdefault(
+                            "baffle_products_mol", {}
+                        )
+                        stage_products = booking.setdefault(
+                            "baffle_products_mol_by_stage", {}
+                        ).setdefault(str(largest_leg.get("stage_key") or ""), {})
+                    for product, old_amount in products.items():
+                        new_amount = scaled_products[str(product)]
+                        delta = new_amount - float(old_amount)
+                        aggregate_products[str(product)] = (
+                            float(aggregate_products.get(str(product), 0.0)) + delta
+                        )
+                        if str(largest_leg.get("surface") or "") != "wall":
+                            stage_products[str(product)] = (
+                                float(stage_products.get(str(product), 0.0)) + delta
+                            )
+                    largest_leg["products_mol"] = scaled_products
                 booked_withheld = {
                     "kind": "booked_condensation_capped_to_live_stock",
                     "species": species,
@@ -395,11 +481,6 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                         booked_baffle_vapour_parts.append(vapour_mol)
                 booked_wall_vapour_mol = math.fsum(booked_wall_vapour_parts)
                 booked_baffle_vapour_mol = math.fsum(booked_baffle_vapour_parts)
-                booked_total_mol = math.fsum((
-                    booked_wall_vapour_mol,
-                    booked_baffle_vapour_mol,
-                ))
-
             # Premise: the booking is the molecule ledger that produced these
             # product lots. Algebra uses its reaction extents directly; adding
             # a kg-derived residual would debit molecules with no booked
@@ -414,6 +495,13 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 wall_deposit_mol,
                 baffle_condensed_mol,
             ))
+            if booked_withheld is not None:
+                # This is the exact debit operand used by the transition; the
+                # largest leg above absorbs the floating-point closure residue.
+                current_condensed_mol = overhead_species_mol
+                baffle_condensed_mol = max(
+                    0.0, current_condensed_mol - wall_deposit_mol
+                )
             wall_deposit_kg = wall_deposit_mol * vapor_molar_mass
             baffle_condensed_kg = baffle_condensed_mol * vapor_molar_mass
             current_condensed_kg = current_condensed_mol * vapor_molar_mass

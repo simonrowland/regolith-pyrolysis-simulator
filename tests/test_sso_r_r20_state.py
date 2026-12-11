@@ -602,12 +602,10 @@ def test_mixed_origin_overhead_oxygen_allows_partial_respeciation_withdrawal(
     assert sim.atom_ledger.mol_by_account("process.overhead_gas").get(
         "O2", 0.0
     ) == pytest.approx(0.0, rel=0.0, abs=1.0e-14)
-    assert sim.atom_ledger._species_origin_atom_moles[
+    assert sim.atom_ledger._species_origin_shares[
         "process.overhead_gas"
-    ]["O"]["SiO"]["feedstock"] == pytest.approx(
-        0.40, rel=0.0, abs=1.0e-14
-    )
-    assert "O2" not in sim.atom_ledger._species_origin_atom_moles[
+    ]["O"]["SiO"] == {"feedstock": 1.0}
+    assert "O2" not in sim.atom_ledger._species_origin_shares[
         "process.overhead_gas"
     ].get("O", {})
     total_o_after = math.fsum(
@@ -746,7 +744,7 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
         observed["species_o_before_settle"] = {
             species: dict(origins)
             for species, origins in (
-                sim.atom_ledger._species_origin_atom_moles[
+                sim.atom_ledger._species_origin_shares[
                     "process.overhead_gas"
                 ]["O"].items()
             )
@@ -755,7 +753,7 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
         observed["species_o_after_settle"] = {
             species: dict(origins)
             for species, origins in (
-                sim.atom_ledger._species_origin_atom_moles[
+                sim.atom_ledger._species_origin_shares[
                     "process.overhead_gas"
                 ]["O"].items()
             )
@@ -779,14 +777,12 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
     )
     before_settle = observed["species_o_before_settle"]
     assert before_settle["O2"]["reagent"] == pytest.approx(
-        0.10, rel=0.0, abs=1.0e-14
+        0.20, rel=0.0, abs=1.0e-14
     )
     assert before_settle["O2"]["feedstock"] == pytest.approx(
-        0.40, rel=0.0, abs=1.0e-14
+        0.80, rel=0.0, abs=1.0e-14
     )
-    assert before_settle["SiO"]["feedstock"] == pytest.approx(
-        0.40, rel=0.0, abs=1.0e-14
-    )
+    assert before_settle["SiO"] == {"feedstock": 1.0}
     redox_transition = next(
         transition
         for transition in reversed(sim.atom_ledger.transitions)
@@ -804,9 +800,7 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
         0.40, rel=0.0, abs=1.0e-14
     )
     after_settle = observed["species_o_after_settle"]
-    assert after_settle["SiO"]["feedstock"] == pytest.approx(
-        0.40, rel=0.0, abs=1.0e-14
-    )
+    assert after_settle["SiO"] == {"feedstock": 1.0}
     assert after_settle.get("O2", {}) == {}
     total_o_after = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("O", 0.0)
@@ -1465,12 +1459,9 @@ def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
     overhead_mol = sim.atom_ledger.mol_by_account().get(
         "process.overhead_gas", {}
     )
-    species_na_origins = sim.atom_ledger._species_origin_atom_moles[
+    species_na_shares = sim.atom_ledger._species_origin_shares[
         "process.overhead_gas"
     ]["Na"]
-    species_na_unresolved = sim.atom_ledger._species_unresolved_atom_moles.get(
-        "process.overhead_gas", {}
-    ).get("Na", {})
     for species in ("Na", "Na2"):
         atoms_per_molecule = float(
             resolve_species_formula(
@@ -1478,17 +1469,16 @@ def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
             ).elements["Na"]
         )
         physical_atoms = float(overhead_mol.get(species, 0.0)) * atoms_per_molecule
-        tracked_atoms = math.fsum(
-            (*species_na_origins.get(species, {}).values(),
-             species_na_unresolved.get(species, 0.0))
+        shares = species_na_shares[species]
+        # Premise: the share book stores composition, not a second atom stock.
+        # Algebra: sum(origin shares)=1, and physical Na atoms are species mol
+        # × Na coefficient. Units are dimensionless shares and mol Na-atoms.
+        # Limit: only Na and Na2 are asserted in this isolated C3 test.
+        assert math.fsum(shares.values()) == pytest.approx(
+            1.0, rel=0.0, abs=4.0 * math.ulp(1.0)
         )
-        # Premise: the overhead species book stores Na atoms, not Na-bearing
-        # molecules. Algebra multiplies each physical species mole count by
-        # its Na coefficient (1 for Na, 2 for Na2); tracked atom origins must
-        # equal that value. Units are mol Na-atoms. Limit: only these two vapor
-        # species are asserted in this isolated C3 transition test.
-        assert tracked_atoms == pytest.approx(
-            physical_atoms, rel=5.0e-14, abs=0.0
+        assert physical_atoms * math.fsum(shares.values()) == pytest.approx(
+            physical_atoms, rel=0.0, abs=0.0
         )
 
 

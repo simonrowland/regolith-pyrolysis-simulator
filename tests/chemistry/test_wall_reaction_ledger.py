@@ -947,7 +947,7 @@ def test_uncommitted_reductive_credit_is_not_lent_to_next_capture() -> None:
 def test_transport_does_not_promote_complete_map_roundoff_to_carrier() -> None:
     partials = _molar_flow_partials_pa({"Fe": 5.0, "Na": 3.14159}, 900.0)
     carrier, _ = _inlet_carrier_molar_flow_mol_s(
-        {"Fe": 1.0, "Na": 1.0}, partials, 900.0, vapor_pressure_data=None,
+        {"Fe": 1.0, "Na": 1.0}, partials, 900.0,
     )
     assert carrier == 0.0
 

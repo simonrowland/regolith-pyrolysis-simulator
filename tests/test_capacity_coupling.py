@@ -22,7 +22,7 @@ from engines.builtin.overhead_bleed import (
     OXYGEN_SPECIES,
     compressible_pressure_capacity_fraction,
 )
-from simulator.accounting import AtomLedger, resolve_species_formula
+from simulator.accounting import AccountingError, AtomLedger, resolve_species_formula
 from simulator.accounting.completeness import (
     _account_species_formula,
     _species_mol,
@@ -48,6 +48,7 @@ from simulator.evaporation import (
     production_vapor_molar_mass_g_per_mol,
 )
 from simulator.condensation import (
+    _flowing_species_partial_pressures_pa,
     _molecular_mass_kg_per_molecule,
     _species_molar_flow_mol_s,
 )
@@ -133,7 +134,11 @@ def test_evaporation_condensation_and_ledger_share_formula_registry_masses():
     }
     assert species_rows
     for species in sorted(species_rows):
-        formula_text = str(species_rows[species].get("formula") or species)
+        formula_text = str(
+            species_rows[species].get("formula")
+            or species_rows[species].get("formula_alias")
+            or species
+        )
         formula = resolve_species_formula(formula_text, registry)
         formula_mass_g_mol = formula.molar_mass_g_mol
         completeness_formula = _account_species_formula(species)
@@ -143,7 +148,9 @@ def test_evaporation_condensation_and_ledger_share_formula_registry_masses():
         assert _species_mol(
             species, formula.molar_mass_kg_per_mol()
         ) == pytest.approx(1.0, rel=1.0e-15, abs=0.0)
-        assert _registry_species_molar_mass_kg_mol(species, registry) == (
+        assert _registry_species_molar_mass_kg_mol(
+            species, registry, vapor_catalog
+        ) == (
             formula.molar_mass_kg_per_mol()
         )
         assert production_vapor_molar_mass_g_per_mol(
@@ -171,7 +178,30 @@ def test_evaporation_condensation_and_ledger_share_formula_registry_masses():
             species,
             one_mol_per_second_rate,
             species_formula_registry=registry,
+            species_formula_catalog=vapor_catalog,
         ) == pytest.approx(1.0, rel=1.0e-15, abs=0.0)
+
+    # ROR13's caller-mismatch reproduction: these declared aliases must also
+    # resolve when the local mass registry is empty. The catalog formula is
+    # the only alias bridge; M*3600 kg/h gives 1 mol/s and 100 Pa for a sole
+    # species in a 100 Pa mixture.
+    for alias in ("CaO_gas", "Al2O3_gas", "TiO2_gas"):
+        row = species_rows[alias]
+        formula_id = str(row.get("formula") or row.get("formula_alias"))
+        formula = resolve_species_formula(formula_id, {})
+        rate_kg_hr = formula.molar_mass_kg_per_mol() * 3600.0
+        assert _species_molar_flow_mol_s(
+            alias,
+            rate_kg_hr,
+            species_formula_registry={},
+            species_formula_catalog=vapor_catalog,
+        ) == pytest.approx(1.0, rel=1.0e-15, abs=0.0)
+        assert _flowing_species_partial_pressures_pa(
+            {alias: rate_kg_hr},
+            100.0,
+            species_formula_registry={},
+            species_formula_catalog=vapor_catalog,
+        )[alias] == pytest.approx(100.0, rel=1.0e-15, abs=0.0)
 
         lot = ledger.load_external(
             "process.cleaned_melt",
@@ -183,8 +213,36 @@ def test_evaporation_condensation_and_ledger_share_formula_registry_masses():
             1.0, rel=1.0e-15, abs=0.0
         )
     assert _registry_species_molar_mass_kg_mol(
-        "Unobtainium", registry
+        "Unobtainium", registry, vapor_catalog
     ) is None
+    # An alias must resolve through its declared catalog formula. Algebra is
+    # not allowed to strip `_gas` and reuse a base species; an undeclared
+    # positive-flow alias therefore raises the formula resolver's typed error.
+    with pytest.raises(AccountingError, match="declared catalog formula"):
+        _species_molar_flow_mol_s(
+            "H2O_gas",
+            1.0,
+            species_formula_registry={},
+            species_formula_catalog={},
+        )
+    # A registry key named like an alias does not declare its chemistry; the
+    # conversion still requires the catalog's alias -> formula mapping.
+    with pytest.raises(AccountingError, match="declared catalog formula"):
+        _species_molar_flow_mol_s(
+            "H2O_gas",
+            1.0,
+            species_formula_registry={"H2O_gas": "H2O"},
+            species_formula_catalog={},
+        )
+    with pytest.raises(AccountingError, match="declared catalog formula"):
+        _account_species_formula("H2O_gas")
+    with pytest.raises(AccountingError, match="declared catalog formula"):
+        _flowing_species_partial_pressures_pa(
+            {"H2O_gas": 1.0},
+            100.0,
+            species_formula_registry={},
+            species_formula_catalog={},
+        )
 
 
 def _record_transport_estimates(sim):
@@ -840,7 +898,7 @@ def test_flux_activity_operands_retain_every_pressure_carrier(temperature_K):
     equilibrium = sim._get_equilibrium()
     diagnostic = sim._last_vapor_pressure_diagnostic
 
-    controls, _ = sim._evaporation_flux_control_inputs(
+    controls = sim._evaporation_flux_control_inputs(
         equilibrium,
         overhead_partials_Pa={},
         vapour_batch_flux_pressures_Pa={},
@@ -1966,7 +2024,7 @@ def test_live_and_picard_share_evaporation_control_construction(monkeypatch):
     expected_partials = dict(partials)
     for species in batch_pressures:
         expected_partials.setdefault(species, 0.0)
-    expected, _ = sim._evaporation_flux_control_inputs(
+    expected = sim._evaporation_flux_control_inputs(
         equilibrium,
         overhead_partials_Pa=expected_partials,
         overhead_pressure_pa=sim._evaporation_overhead_total_pressure_Pa(

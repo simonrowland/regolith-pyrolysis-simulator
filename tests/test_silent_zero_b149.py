@@ -325,7 +325,7 @@ def test_evaporation_partial_channel_refusal_notes_survive_dispatch(
     monkeypatch.setattr(
         EvaporationMixin,
         "_evaporation_flux_control_inputs",
-        lambda self, eq, **kw: ({}, {}),
+        lambda self, eq, **kw: {},
     )
 
     flux = EvaporationMixin._calculate_evaporation(sim, equilibrium)

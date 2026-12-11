@@ -16,6 +16,7 @@ from simulator.alpha_kinetics import (
     parse_alpha_contract,
 )
 from simulator.accounting import AccountingError, resolve_species_formula
+from simulator.accounting.formulas import resolve_catalog_species_formula
 from simulator.account_ids import (
     CHROMIUM_CONDENSED_OXIDE_ACCOUNT,
     SPENT_REDUCTANT_RESIDUE_ACCOUNT,
@@ -101,31 +102,8 @@ def production_vapor_molar_mass_g_per_mol(
     available, so the flux publisher must refuse rather than invent a mass.
     """
 
-    row: Mapping[str, Any] | None = None
-    if isinstance(catalog, Mapping):
-        # Same group order as ``_build_evaporation_aux_maps``: a metals
-        # row wins even when its molar mass is absent. The oxide row is
-        # the fallback only when the metals entry is missing.
-        metals = catalog.get("metals") or {}
-        oxides = catalog.get("oxide_vapors") or {}
-        if isinstance(metals, Mapping):
-            candidate = metals.get(str(species))
-            if isinstance(candidate, Mapping) and candidate:
-                row = candidate
-        if row is None and isinstance(oxides, Mapping):
-            candidate = oxides.get(str(species))
-            if isinstance(candidate, Mapping) and candidate:
-                row = candidate
     try:
-        if registry is not None and str(species) in registry:
-            formula = resolve_species_formula(str(species), registry)
-        else:
-            formula_text = (
-                str(row.get("formula"))
-                if row is not None and row.get("formula")
-                else str(species)
-            )
-            formula = resolve_species_formula(formula_text, registry)
+        formula = resolve_catalog_species_formula(species, catalog, registry)
         return formula.molar_mass_g_mol
     except AccountingError:
         return None
@@ -280,17 +258,18 @@ def _project_evaporation_overhead_source_mol_hr(
     rates_kg_hr: Mapping[str, float],
     stoich_by_species: Mapping[str, Mapping[str, Any]],
     registry: Mapping[str, Any],
+    species_formula_catalog: Mapping[str, Any] | None = None,
 ) -> dict[str, float]:
     source_mol_hr: dict[str, float] = {}
-    o2_molar_mass = resolve_species_formula(
-        'O2', registry
+    o2_molar_mass = resolve_catalog_species_formula(
+        'O2', species_formula_catalog, registry
     ).molar_mass_kg_per_mol()
     for species, raw_rate in rates_kg_hr.items():
         rate_kg_hr = max(0.0, float(raw_rate))
         if rate_kg_hr <= 0.0:
             continue
-        formula = resolve_species_formula(
-            species, registry
+        formula = resolve_catalog_species_formula(
+            species, species_formula_catalog, registry
         )
         source_mol_hr[species] = (
             source_mol_hr.get(species, 0.0)
@@ -7057,6 +7036,7 @@ class EvaporationMixin:
             'pO2_bar': vapor_pressure_diagnostic.get('pO2_bar'),
             'overhead_partials_Pa': dict(overhead_partials_Pa),
             'stoich_by_species': stoich_by_species,
+            'species_formula_catalog': getattr(self, 'vapor_pressures', None),
             'available_oxide_kg': available_oxide_kg,
             'melt_surface_area_m2': float(self.melt.melt_surface_area_m2),
             'stir_factor': {
@@ -7137,7 +7117,11 @@ class EvaporationMixin:
             if sp_data:
                 resolved_stoich[species] = self._evaporation_stoich(species, sp_data)
         return _project_evaporation_overhead_source_mol_hr(
-            rates_kg_hr, resolved_stoich, self.species_formula_registry)
+            rates_kg_hr,
+            resolved_stoich,
+            self.species_formula_registry,
+            self.vapor_pressures,
+        )
 
     def _scale_wall_supply_computed(self, scale: float) -> None:
         """Apply one physical scale to every computed supply rate.
@@ -7953,9 +7937,9 @@ class EvaporationMixin:
                     )
             source_species = {
                 sp for sp in species_order
-                if _project_evaporation_overhead_source_mol_hr(
+                if self._project_evaporation_overhead_source_mol_hr(
                     {sp: evap_flux.species_kg_hr[sp]}, stoich_by_species,
-                    self.species_formula_registry).get('O2', 0.0) > 0.0
+                ).get('O2', 0.0) > 0.0
             }
             species_order = tuple(sorted(species_order, key=lambda sp: sp not in source_species))
         residual_species_kg_hr = {
@@ -8497,11 +8481,23 @@ class EvaporationMixin:
                 'dt_hr': 1.0,
             },
         )
+        diagnostic = dict(kernel_result.diagnostic or {})
+        withheld = diagnostic.get("condensation_withheld")
+        if isinstance(withheld, Mapping):
+            flux_diagnostic = getattr(
+                self, "_last_evaporation_flux_diagnostic", None
+            )
+            if not isinstance(flux_diagnostic, dict):
+                flux_diagnostic = {}
+                self._last_evaporation_flux_diagnostic = flux_diagnostic
+            flux_diagnostic.setdefault("condensation_withheld", {})[
+                str(species)
+            ] = copy.deepcopy(dict(withheld))
         if kernel_result.transition is None:
             # A condensed parcel at or below 1e-12 kg is not booked.
             # The vapour stays in overhead for the typed bleed. Record
             # the unbooked parcel. Do not invent a retain. Units kg.
-            skipped = dict(kernel_result.diagnostic or {})
+            skipped = diagnostic
             if skipped.get("reason_skipped") == "below numerical floor":
                 flux_diagnostic = getattr(
                     self, "_last_evaporation_flux_diagnostic", None
@@ -8519,7 +8515,6 @@ class EvaporationMixin:
                         }
             return 0.0
 
-        diagnostic = dict(kernel_result.diagnostic or {})
         reaction = dict(diagnostic.get('stage3_reactive_alkali') or {})
         if reaction:
             route_result.stage3_reactive_alkali_by_species[species] = reaction

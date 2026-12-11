@@ -460,13 +460,13 @@ def test_stage3_alkali_credit_keeps_alkali_and_well_mixed_o2_origins(
     assert na2o.origin_atom_moles["feedstock"]["O"] == pytest.approx(
         0.75, rel=0.0, abs=1.0e-14
     )
-    remaining_o2_origins = sim.atom_ledger._species_origin_atom_moles["process.overhead_gas"]["O"][
+    remaining_o2_shares = sim.atom_ledger._species_origin_shares["process.overhead_gas"]["O"][
         "O2"
     ]
-    assert remaining_o2_origins["reagent"] == pytest.approx(
+    assert remaining_o2_shares["reagent"] == pytest.approx(
         0.25, rel=0.0, abs=1.0e-14
     )
-    assert remaining_o2_origins["feedstock"] == pytest.approx(
+    assert remaining_o2_shares["feedstock"] == pytest.approx(
         0.75, rel=0.0, abs=1.0e-14
     )
 
@@ -2658,7 +2658,7 @@ def test_sio_wall_credit_sources_are_mapped_by_reaction_leg(
     assert wall_credit.origin_atom_moles["feedstock"]["Si"] == pytest.approx(
         expected_feedstock_si, rel=5.0e-14, abs=0.0
     )
-    assert wall_credit.origin_atom_moles["reagent"]["Si"] == pytest.approx(
+    assert wall_credit.origin_atom_moles.get("reagent", {}).get("Si", 0.0) == pytest.approx(
         expected_reagent_si, rel=5.0e-14, abs=0.0
     )
 
@@ -2882,6 +2882,139 @@ def test_booked_condensation_extent_caps_to_stock_and_matches_products(
         ),
     ))
     applied.validate_conservation(sim.species_formula_registry)
+    assert ledger.mol_by_account("process.overhead_gas")[species] == 0.0
+
+
+def test_multi_leg_booked_condensation_cap_closes_largest_leg_to_live_stock(
+    vapor_pressure_data, feedstocks_data, setpoints_data
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    species = "Na2O_gas"
+    product = "Na2O"
+    molar_mass = resolve_species_formula(
+        species, sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
+    wall_mol = 1.0 / 17.0
+    baffle_mol = 18.0 / 19.0
+    booking = {
+        "baffle_products_mol": {product: baffle_mol},
+        "baffle_products_mol_by_stage": {"stage-1": {product: baffle_mol}},
+        "baffle_oxygen_debit_mol": 0.0,
+        "baffle_oxygen_credit_mol": 0.0,
+        "wall_products_mol_by_account": {
+            "process.wall_deposit": {product: wall_mol},
+        },
+        "wall_oxygen_debit_mol": 0.0,
+        "wall_oxygen_credit_mol": 0.0,
+        "reaction_legs": [
+            {
+                "surface": "wall",
+                "account": "process.wall_deposit",
+                "stage_key": "wall-1",
+                "reaction_id": "wall",
+                "vapour_mol": wall_mol,
+                "products_mol": {product: wall_mol},
+                "oxygen_debit_mol": 0.0,
+                "oxygen_credit_mol": 0.0,
+            },
+            {
+                "surface": "baffle",
+                "stage_key": "stage-1",
+                "reaction_id": "baffle",
+                "vapour_mol": baffle_mol,
+                "products_mol": {product: baffle_mol},
+                "oxygen_debit_mol": 0.0,
+                "oxygen_credit_mol": 0.0,
+            },
+        ],
+    }
+    result = BuiltinCondensationRouteProvider().dispatch(IntentRequest(
+        intent=ChemistryIntent.CONDENSATION_ROUTE,
+        account_view=ProviderAccountView(
+            accounts={
+                "process.overhead_gas": {species: 1.0},
+                "process.condensation_train": {},
+                "process.wall_deposit": {},
+                "terminal.chromium_condensed_oxide_stored": {},
+            },
+            species_formula_registry=sim.species_formula_registry,
+        ),
+        temperature_C=1100.0,
+        pressure_bar=1e-6,
+        control_inputs={
+            "species": species,
+            "condensed_kg": 1.1 * molar_mass,
+            "sp_data": {},
+            "wall_deposit_fraction": wall_mol,
+            "wall_deposit_account_fractions": {
+                "process.wall_deposit": 1.0,
+            },
+            "wall_temperature_K": 1100.0,
+            "wall_deposit_account_temperatures_K": {
+                "process.wall_deposit": 1100.0,
+            },
+            "wall_reaction_booking": booking,
+        },
+    ))
+
+    assert result.status == "ok"
+    proposal = result.transition
+    assert proposal is not None
+    # INPUTS: wall 1/17 + baffle 18/19 mol exceed the 1 mol live stock.
+    # The largest baffle extent is adjusted to 1 - 1/17; its product follows
+    # the same factor, so both the debit and sum of product credits are exactly
+    # the available mol. Units are mol Na2O_gas / Na2O; no kg residual is added.
+    assert proposal.debits["process.overhead_gas"][species] == 1.0
+    assert math.fsum((
+        proposal.credits["process.wall_deposit"][product],
+        proposal.credits["process.condensation_train"][product],
+    )) == pytest.approx(1.0, rel=0.0, abs=2.0e-16)
+    notice = result.diagnostic["condensation_withheld"]
+    assert notice["kind"] == "booked_condensation_capped_to_live_stock"
+    assert notice["withheld_mol"] == pytest.approx(
+        wall_mol + baffle_mol - 1.0, rel=0.0, abs=2.0e-16
+    )
+
+    sim._last_evaporation_flux_diagnostic = {}
+    sim._dispatch_and_commit = lambda *_args, **_kwargs: IntentResult(
+        intent=ChemistryIntent.CONDENSATION_ROUTE,
+        status="ok",
+        diagnostic={"condensation_withheld": notice},
+    )
+    sim._dispatch_condensation_route(
+        species, 1.1 * molar_mass, {}, CondensationRouteResult()
+    )
+    # Premise: the kernel's d-460 notice is the condensation caller's hour
+    # diagnostic. Copying it under the species preserves its withheld mol/kg;
+    # units are mol and kg vapor. Limit: this checks diagnostic forwarding,
+    # while the production proposal and atom balance are checked below.
+    assert sim._last_evaporation_flux_diagnostic["condensation_withheld"][
+        species
+    ] == notice
+
+    ledger = AtomLedger(registry=sim.species_formula_registry)
+    ledger.load_external_mol(
+        "process.overhead_gas", {species: 1.0},
+        source="multi-leg booked cap", material_origin="feedstock",
+    )
+    origin_meta = {
+        "origin_credit_sources": result.diagnostic["_origin_credit_sources"]
+    }
+    applied = ledger.apply(LedgerTransition(
+        name="multi_leg_booked_condensation_cap",
+        debits=tuple(
+            ledger.debit_mol(account, molecules)
+            for account, molecules in proposal.debits.items()
+        ),
+        credits=tuple(
+            ledger.credit_mol(account, molecules, meta=origin_meta)
+            for account, molecules in proposal.credits.items()
+        ),
+    ))
+    applied.validate_conservation(sim.species_formula_registry)
+    assert ledger.mol_by_account("process.overhead_gas").get(species, 0.0) == 0.0
 
 
 def test_provider_cro_wall_plan_uses_its_declared_free_reaction(

@@ -72,7 +72,9 @@ from simulator.config_flags import bool_feature_flag
 from simulator.physical_constants import PA_PER_BAR
 from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.accounting.exceptions import AccountingError
-from simulator.accounting.formulas import resolve_species_formula
+from simulator.accounting.formulas import (
+    resolve_catalog_species_formula,
+)
 
 
 _DEFAULT_EVAPORATION_ALPHA = {
@@ -132,24 +134,13 @@ _EVAPORATION_LJ_COLLISION_MASS_PROXY_G_MOL = {
 def _registry_species_molar_mass_kg_mol(
     species: str,
     registry: Mapping[str, Any],
+    catalog: Mapping[str, Any] | None = None,
 ) -> float | None:
-    """Resolve formula mass from the canonical species formula registry.
-
-    Catalog gas aliases use their declared formula IDs (for example,
-    ``CaO_gas`` declares ``CaO``). The registry entry wins; the suffix
-    fallback supports callers with a base-only formula registry. An unknown
-    species remains a typed missing-mass condition.
-    """
+    """Resolve a declared catalog alias through the canonical formula registry."""
     try:
-        formula = resolve_species_formula(str(species), registry)
+        formula = resolve_catalog_species_formula(species, catalog, registry)
     except AccountingError:
-        name = str(species)
-        if not name.endswith("_gas"):
-            return None
-        try:
-            formula = resolve_species_formula(name[:-4], registry)
-        except AccountingError:
-            return None
+        return None
     mass = formula.molar_mass_kg_per_mol()
     return mass if math.isfinite(mass) and mass > 0.0 else None
 
@@ -1122,6 +1113,7 @@ def _solid_host_bakeout_result(
     """
     intent = ChemistryIntent.EVAPORATION_FLUX
     empty_flux = {"evaporation_flux_kg_hr": {}}
+    species_formula_catalog = controls.get("species_formula_catalog")
 
     def _done(status: str, reason: str | None, **extra: Any) -> IntentResult:
         diagnostic: dict[str, Any] = {"solid_host_bakeout": True, **empty_flux}
@@ -1233,7 +1225,7 @@ def _solid_host_bakeout_result(
             continue
         driver_mass = _solid_host_positive(
             _registry_species_molar_mass_kg_mol(
-                driver, species_formula_registry
+                driver, species_formula_registry, species_formula_catalog
             )
         )
         if driver_mass is None:
@@ -1248,7 +1240,7 @@ def _solid_host_bakeout_result(
             if phase == "gas" and nu > 0.0:
                 product_mass = _solid_host_positive(
                     _registry_species_molar_mass_kg_mol(
-                        species, species_formula_registry
+                        species, species_formula_registry, species_formula_catalog
                     )
                 )
                 if product_mass is None:
@@ -1710,7 +1702,8 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     if available_parent_kg <= 1.0e-12:
                         continue
                 M_kg_mol = _registry_species_molar_mass_kg_mol(
-                    str(species), species_formula_registry
+                    str(species), species_formula_registry,
+                    controls.get("species_formula_catalog"),
                 )
                 if M_kg_mol is None:
                     continue
@@ -1848,7 +1841,8 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 named = str(species)
                 computable_mass = (
                     _registry_species_molar_mass_kg_mol(
-                        named, species_formula_registry
+                        named, species_formula_registry,
+                        controls.get("species_formula_catalog"),
                     ) is not None
                 )
                 if not computable_mass:
@@ -1870,7 +1864,8 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             # formulas are typed below; no caller map or state table may
             # substitute a different kg-to-mol conversion.
             M_kg_mol = _registry_species_molar_mass_kg_mol(
-                str(species), species_formula_registry
+                str(species), species_formula_registry,
+                controls.get("species_formula_catalog"),
             )
             if M_kg_mol is None:
                 missing_molar_mass[str(species)] = {

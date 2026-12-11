@@ -679,7 +679,10 @@ from simulator.accounting.stage0_inventory import (
     depletion_record,
     initial_c0_gas_inventory_kg,
 )
-from simulator.accounting.formulas import ATOMIC_WEIGHTS_G_PER_MOL
+from simulator.accounting.formulas import (
+    ATOMIC_WEIGHTS_G_PER_MOL,
+    resolve_catalog_species_formula,
+)
 from simulator.alphamelts_reference_pressure import (
     alphamelts_condensed_phase_pressure_bar,
     annotate_alphamelts_reference_pressure,
@@ -3823,18 +3826,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         balances_before: Mapping[str, Mapping[str, float]],
     ) -> None:
         del intent, transition, balances_before
-        # The O2 species pool is molecule-specific in the ledger. Its reagent
-        # oxygen therefore is the external O2 inventory directly; dividing
-        # mol O-atoms by 2 returns mol O2. This also carries inlet origin
-        # through reservoir.fo2_buffer and back, because OXYGEN_RESERVOIR_EXCHANGE
-        # credits inherit the debited O2 source mapping.
-        reagent_o_atoms = float(
-            getattr(self.atom_ledger, "_species_origin_atom_moles", {})
-            .get("process.overhead_gas", {})
-            .get("O", {})
-            .get(OXYGEN_SPECIES, {})
-            .get("reagent", 0.0)
-        )
+        # The O2 species share is the reagent fraction of its well-mixed
+        # molecule pool. Multiplying live O2 [mol] by 2 O atoms/molecule and
+        # that dimensionless share yields reagent O [mol-atoms]. The origin
+        # follows OXYGEN_RESERVOIR_EXCHANGE into and out of the buffer.
         live_overhead_o2_mol = max(
             0.0,
             float(
@@ -3844,6 +3839,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 or 0.0
             ),
         )
+        reagent_o2_share = float(
+            getattr(self.atom_ledger, "_species_origin_shares", {})
+            .get("process.overhead_gas", {})
+            .get("O", {})
+            .get(OXYGEN_SPECIES, {})
+            .get("reagent", 0.0)
+        )
+        reagent_o_atoms = 2.0 * live_overhead_o2_mol * reagent_o2_share
         self._o2_bubbler_external_o2_in_overhead_mol = min(
             max(0.0, reagent_o_atoms / 2.0),
             live_overhead_o2_mol,
@@ -7629,7 +7632,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         from engines.builtin.evaporation_flux import (
             BuiltinEvaporationFluxProvider,
         )
-        from simulator.accounting.formulas import resolve_species_formula
         from simulator.capacity_coupling import solve_capacity_shadow
         from simulator.chemistry.kernel.account_filters import (
             build_provider_account_view,
@@ -7675,26 +7677,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     temperature_K=temperature_K,
                 )
             )
-        controls, molar_masses = self._evaporation_flux_control_inputs(
+        controls = self._evaporation_flux_control_inputs(
             equilibrium,
             overhead_partials_Pa=initial_partials,
             vapour_batch_flux_pressures_Pa=batch_flux_pressures,
         )
-        for species in pre_holdup:
-            molar_masses.setdefault(
+        # Capacity-shadow molar masses come directly from the same registry
+        # used for the control inputs; the publisher returns controls only.
+        mass_species = set(pre_holdup) | {OXYGEN_SPECIES, "Fe"}
+        molar_masses = {
+            species: resolve_catalog_species_formula(
                 species,
-                resolve_species_formula(
-                    species,
-                    self.species_formula_registry,
-                ).molar_mass_kg_per_mol(),
-            )
-        molar_masses.setdefault(
-            OXYGEN_SPECIES,
-            resolve_species_formula(
-                OXYGEN_SPECIES,
+                controls.get("species_formula_catalog"),
                 self.species_formula_registry,
-            ).molar_mass_kg_per_mol(),
-        )
+            ).molar_mass_kg_per_mol()
+            for species in mass_species
+        }
 
         provider = BuiltinEvaporationFluxProvider()
         profile = provider.capability_profile()

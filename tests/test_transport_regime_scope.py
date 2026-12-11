@@ -62,7 +62,7 @@ def test_c0_sim_threads_campaign_name_into_evaporation_flux_controls():
         vapor_pressures_source={},
         activity_coefficients={},
     )
-    controls, _ = sim._evaporation_flux_control_inputs(
+    controls = sim._evaporation_flux_control_inputs(
         equilibrium,
         overhead_partials_Pa={"Na": 0.0},
         overhead_pressure_pa=_TRANSITIONAL_PA,
@@ -168,7 +168,7 @@ def test_c0_production_controls_drive_provider_mark_not_refusal():
         vapor_pressures_source={},
         activity_coefficients={},
     )
-    controls, _ = sim._evaporation_flux_control_inputs(
+    controls = sim._evaporation_flux_control_inputs(
         equilibrium,
         overhead_partials_Pa={"Na": 0.0},
         overhead_pressure_pa=_TRANSITIONAL_PA,

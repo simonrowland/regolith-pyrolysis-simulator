@@ -15,6 +15,7 @@ from simulator.accounting.formulas import (
     ATOMIC_WEIGHTS_G_PER_MOL,
     load_species_formulas,
     parse_formula,
+    resolve_catalog_species_formula,
     resolve_species_formula,
 )
 from simulator.account_ids import (
@@ -31,6 +32,7 @@ from simulator.accounting.queries import (
     TERMINAL_RUMP_SILICATE_RESIDUAL,
     TERMINAL_RUMP_UNEXTRACTED_METALS,
 )
+from simulator.config import load_config_bundle
 from simulator.accounting.yield_disposition import (
     YIELD_DISPOSITION_MELT_BOUNDARY_PARTITION,
 )
@@ -1381,21 +1383,18 @@ def _completeness_species_formula_registry():
     return load_species_formulas(catalog)
 
 
-def _account_species_formula(species: str):
-    """Parse an inventory key. A trailing ``_gas`` suffix counts as the oxide.
+@lru_cache(maxsize=1)
+def _completeness_vapor_pressure_catalog():
+    """Use the validated vapor catalog for declared gas-species aliases."""
+    return load_config_bundle().vapor_pressures
 
-    The shared formula parser does not strip ``_gas``. Stripping it there makes
-    thermal-train treat ``CaO_gas`` as a known species and adds its mass to the
-    hot-vapor total.
-    """
-    text = str(species)
+
+def _account_species_formula(species: str):
+    """Resolve inventory formula keys without guessing gas aliases."""
     registry = _completeness_species_formula_registry()
-    if text in registry:
-        return resolve_species_formula(text, registry)
-    suffix = "_gas"
-    if text.endswith(suffix) and text != suffix:
-        text = text[: -len(suffix)]
-    return resolve_species_formula(text, registry)
+    return resolve_catalog_species_formula(
+        str(species), _completeness_vapor_pressure_catalog(), registry
+    )
 
 
 def _target_equivalent_mol(target: str, species: str, kg: Any) -> float:
