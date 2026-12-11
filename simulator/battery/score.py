@@ -22046,6 +22046,7 @@ def _langmuir_residue_prediction(
     from simulator.battery.residue import (
         ResidueEngineNonconvergence,
         ResidueInventoryRefusal,
+        ResidueMassLossPrediction,
         _mass_loss_initial_inventory_mol,
     )
     from simulator.vapour_rail.run_disclosure import (
@@ -22292,13 +22293,20 @@ def _langmuir_residue_prediction(
                         formula, initial_inventory_mol, not_modelled_oxides
                     )
                 )
-                if not has_engine_metadata or target_has_no_channel:
+                if not has_engine_metadata:
                     law_disclosures = ()
                 elif isinstance(engine_metadata, Mapping):
-                    law_disclosures = parse_stored_disclosure_field(
-                        engine_metadata.get("law_disclosures"),
-                        present="law_disclosures" in engine_metadata,
-                    )
+                    if (
+                        target_has_no_channel
+                        and not isinstance(result, ResidueMassLossPrediction)
+                        and "law_disclosures" not in engine_metadata
+                    ):
+                        law_disclosures = ()
+                    else:
+                        law_disclosures = parse_stored_disclosure_field(
+                            engine_metadata.get("law_disclosures"),
+                            present="law_disclosures" in engine_metadata,
+                        )
                 else:
                     law_disclosures = None
                 if law_disclosures is None:

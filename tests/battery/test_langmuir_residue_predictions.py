@@ -1637,3 +1637,74 @@ def test_langmuir_projection_replays_only_complete_law_disclosures(
     assert unknown.execution.state is ExecutionState.ATTEMPTED_UNAVAILABLE
     assert unknown.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
     assert unknown.refusal_detail["reason"] == "law_disclosures_unknown"
+
+
+def test_langmuir_shared_cache_keeps_integration_disclosures_across_cell_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+    from dataclasses import replace
+
+    import simulator.battery.residue as residue
+    from simulator.battery.enums import ExecutionState
+    from simulator.battery.score import _langmuir_residue_prediction
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    no_channel = context.observations[NEUMAN_CAO]
+    modeled = replace(
+        no_channel,
+        observation_id=f"{no_channel.observation_id}::modeled-sibling",
+        identity=replace(
+            no_channel.identity,
+            species=replace(no_channel.identity.species, formula="SiO2"),
+        ),
+    )
+    expected_disclosure = {
+        "law_id": "SiO2:shared-langmuir-integration",
+        "provenance": "fixture:shared-residue-integration",
+        "authority": "cited",
+        "certified_band_K": [1500.0, 2200.0],
+        "anchor_gaps_dex": {"anchor-a": 0.125},
+        "closer": "fixture-table-1",
+        "certification_route": ["d-test-1"],
+        "evaluation_count": 1,
+    }
+    calls: list[dict[str, object]] = []
+
+    def predict(_engine, _experiment, **kwargs):
+        calls.append(kwargs)
+        return residue.ResidueMassLossPrediction(
+            mass_loss_fraction=0.1,
+            engine_flags=(),
+            engine_metadata={
+                "not_modelled_oxides": '["CaO"]',
+                "law_disclosures": json.dumps([expected_disclosure]),
+            },
+            composition_wt_pct={"CaO": 12.5, "SiO2": 45.0},
+            final_inventory_mol={"CaO": 1.0, "SiO2": 1.0},
+        )
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict)
+
+    def score_order(no_channel_first: bool):
+        cache = {}
+        ordered = (
+            (no_channel, modeled) if no_channel_first else (modeled, no_channel)
+        )
+        predictions = {
+            observation.identity.species.formula: _langmuir_residue_prediction(
+                context, observation, Engine.INTERNAL_ANALYTICAL, cache
+            )
+            for observation in ordered
+        }
+        assert predictions["CaO"].refusal_detail["reason"] == "channel_missing"
+        return predictions["SiO2"]
+
+    no_channel_first = score_order(True)
+    modeled_first = score_order(False)
+
+    assert len(calls) == 2
+    assert no_channel_first.execution.state is ExecutionState.PRODUCED
+    assert modeled_first.execution.state is ExecutionState.PRODUCED
+    assert no_channel_first.law_disclosures == (expected_disclosure,)
+    assert modeled_first.law_disclosures == (expected_disclosure,)
