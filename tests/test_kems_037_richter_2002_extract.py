@@ -1,7 +1,6 @@
 """Source fidelity and migration pins for Richter et al. (2002), Table 1."""
 
 from copy import deepcopy
-from decimal import Decimal
 from pathlib import Path
 
 from simulator.battery.enums import Quantity

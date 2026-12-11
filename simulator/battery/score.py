@@ -20882,19 +20882,19 @@ def _residue_sample_token(observation: Observation) -> str | None:
                 values = row.get("values")
                 if not isinstance(values, Mapping):
                     continue
-                for field in ("sample", "sample_id"):
-                    token = sample_token(values.get(field))
+                for field_name in ("sample", "sample_id"):
+                    token = sample_token(values.get(field_name))
                     if token is not None:
                         sample_tokens.add(token)
-                for field in ("series", "rows", "runs"):
-                    for point in values.get(field) or ():
+                for field_name in ("series", "rows", "runs"):
+                    for point in values.get(field_name) or ():
                         if not isinstance(point, Mapping):
                             continue
                         token = locator_sample_token(point.get("locator"))
                         if token is not None:
                             sample_tokens.add(token)
-                        for sample_field in ("sample", "sample_id"):
-                            token = sample_token(point.get(sample_field))
+                        for sample_field_name in ("sample", "sample_id"):
+                            token = sample_token(point.get(sample_field_name))
                             if token is not None:
                                 sample_tokens.add(token)
     if len(sample_tokens) > 1:
@@ -20903,8 +20903,8 @@ def _residue_sample_token(observation: Observation) -> str | None:
         return next(iter(sample_tokens))
     if not isinstance(sample, Mapping):
         return None
-    for field in ("sample_id", "sample_name", "id"):
-        token = sample_token(sample.get(field))
+    for field_name in ("sample_id", "sample_name", "id"):
+        token = sample_token(sample.get(field_name))
         if token is not None:
             return token
     return _migrate._sample_start_token(experiment_id)

@@ -218,7 +218,7 @@ import argparse
 import csv
 import hashlib
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field as dataclass_field
 from decimal import (
     Decimal,
     DecimalException,
@@ -2716,7 +2716,7 @@ class CorpusMountTally:
 
     verified_opens: int = 0
     unverified_pins: int = 0
-    unverified_by_prefix: dict[str, int] = field(default_factory=dict)
+    unverified_by_prefix: dict[str, int] = dataclass_field(default_factory=dict)
 
 
 def _note_reason(reasons: list[str], extra: list[int], text: str) -> None:
