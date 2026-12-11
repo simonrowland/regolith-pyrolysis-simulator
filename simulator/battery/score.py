@@ -19893,9 +19893,12 @@ def _cached_hashimoto_cohort(
     from simulator.battery.residue import _HashimotoResiduePrediction
 
     for row in cohort.values():
-        if not isinstance(row, _HashimotoResiduePrediction):
-            continue
         provenance = getattr(row, "provenance", None)
+        if not isinstance(row, _HashimotoResiduePrediction) and (
+            not isinstance(provenance, Mapping)
+            or "law_disclosures" not in provenance
+        ):
+            continue
         if not isinstance(provenance, Mapping) or "law_disclosures" not in provenance:
             cache.pop(cache_key, None)
             return None
@@ -19905,9 +19908,12 @@ def _cached_hashimoto_cohort(
     selected_provenances: list[Mapping[str, object]] = []
     for key in selected_keys:
         row = cohort.get(key)
-        if not isinstance(row, _HashimotoResiduePrediction):
-            continue
         provenance = getattr(row, "provenance", None)
+        if not isinstance(row, _HashimotoResiduePrediction) and (
+            not isinstance(provenance, Mapping)
+            or "law_disclosures" not in provenance
+        ):
+            continue
         if not stored_disclosures_known(
             provenance if isinstance(provenance, Mapping) else None
         ):
