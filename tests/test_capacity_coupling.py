@@ -1434,6 +1434,8 @@ def test_batch_resolver_freezes_removed_carrier_snapshot_across_next_pass(
 def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     monkeypatch,
 ):
+    from simulator.chemistry.kernel import ChemistryIntent
+
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
@@ -1446,18 +1448,39 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     equilibrium = copy.deepcopy(sim._get_equilibrium())
     evaluated_pO2_bar = sim._evaluated_transport_pO2_bar
     assert evaluated_pO2_bar == pytest.approx(batch_pO2_bar)
-    # Test d-401's stamp rather than a diagnostic that independently repeats
-    # the old value; the changed persisted headspace must force redispatch.
     sim._last_vapor_pressure_diagnostic.pop('pO2_bar', None)
-    monkeypatch.setattr(
-        sim,
-        '_vapor_pressure_dispatch_pO2_bar',
-        PyrolysisSimulator._vapor_pressure_dispatch_pO2_bar.__get__(sim),
-    )
+    # 1 mbar x 100 Pa/mbar / 1e5 Pa/bar is the batch's 0.001 bar operand.
+    sim._melt_headspace_composition_mbar = {'O2': 1.0}
 
-    # The resolver reads this persisted projection in mbar. 25 mbar is
-    # 2500 Pa, hence the independent provider operand is 2500 / 100000
-    # Pa/bar = 0.025 bar.
+    original_dispatch = sim._dispatch_vapor_pressure_kernel_at_current_state
+    original_provider_dispatch = sim._dispatch_only
+    fresh_results = []
+    provider_operands = []
+
+    def capture_dispatch(*args, **kwargs):
+        result = original_dispatch(*args, **kwargs)
+        fresh_results.append((dict(kwargs), result[0]))
+        return result
+
+    def capture_provider_operand(intent, *args, **kwargs):
+        if intent == ChemistryIntent.VAPOR_PRESSURE:
+            provider_operands.append(
+                kwargs['control_inputs']['pO2_bar']
+            )
+        return original_provider_dispatch(intent, *args, **kwargs)
+
+    monkeypatch.setattr(
+        sim, '_dispatch_vapor_pressure_kernel_at_current_state', capture_dispatch
+    )
+    monkeypatch.setattr(sim, '_dispatch_only', capture_provider_operand)
+    sim._resolve_evaporation_batch_flux_state(
+        equilibrium,
+        temperature_K=equilibrium.temperature_C + 273.15,
+        overhead_partials_Pa=None,
+    )
+    assert fresh_results == []
+
+    # 25 mbar x 100 Pa/mbar / 1e5 Pa/bar is an independent 0.025 bar.
     expected_pO2_bar = 0.025
     sim._melt_headspace_composition_mbar = {'O2': 25.0}
     assert (
@@ -1466,19 +1489,6 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     )
     assert expected_pO2_bar != batch_pO2_bar
 
-    original_dispatch = sim._dispatch_vapor_pressure_kernel_at_current_state
-    fresh_results = []
-
-    def capture_dispatch(*args, **kwargs):
-        result = original_dispatch(*args, **kwargs)
-        fresh_results.append((dict(kwargs), result[0]))
-        return result
-
-    monkeypatch.setattr(
-        sim,
-        '_dispatch_vapor_pressure_kernel_at_current_state',
-        capture_dispatch,
-    )
     sim._resolve_evaporation_batch_flux_state(
         equilibrium,
         temperature_K=equilibrium.temperature_C + 273.15,
@@ -1490,6 +1500,8 @@ def test_batch_resolver_redispatches_when_headspace_changes_after_evaluation(
     assert fresh_kwargs['observation_pO2_bar'] == pytest.approx(
         expected_pO2_bar
     )
+    assert len(provider_operands) == 1
+    assert provider_operands[0] == pytest.approx(expected_pO2_bar)
     assert (fresh_result.diagnostic or {})['pO2_bar'] == pytest.approx(
         expected_pO2_bar
     )
