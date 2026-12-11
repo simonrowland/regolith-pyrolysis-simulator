@@ -8075,8 +8075,9 @@ def _pinned_openimcc_refused_components(
     There is no species list here. The unsupported_component_omitted
     flag still reports their share of the analysed total.
 
-    A different worker error is not an omission. The caller still sends
-    that composition, and the pressure model keeps the engine's refusal.
+    A different worker error is not an omission. Timeout, transport, and
+    nonconvergence are left for the pressure-model call, which still
+    raises them. The caller still sends that composition.
     """
 
     positive = {
@@ -8103,6 +8104,8 @@ def _pinned_openimcc_refused_components(
         if named is None:
             return frozenset()
         return frozenset(name for name in named if name in positive)
+    except (TimeoutError, ResidueEngineNonconvergence):
+        return frozenset()
     return frozenset()
 
 

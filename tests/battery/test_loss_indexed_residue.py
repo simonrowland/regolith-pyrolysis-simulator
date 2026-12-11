@@ -822,6 +822,42 @@ def test_omission_and_engine_caveat_leave_the_clean_tier():
     assert flagged_strata((ferric,)) == (FLAGGED_STRATUM_ENGINE_MODEL_CAVEAT,)
 
 
+def test_generic_omission_and_caveat_reasons_stay_clean():
+    """A kind-wide map of these notice kinds fails this test.
+
+    d-492 keeps the kind as the kind. Only the residue omission reason
+    and the ferric-release sentence leave the clean tier. Mapping every
+    INPUT_OMITTED and every ENGINE_MODEL_CAVEAT flags the rows below.
+    """
+
+    from simulator.battery.enums import NoticeKind
+    from simulator.battery.records import Notice
+    from simulator.battery.score import flagged_strata
+
+    omitted = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+        reason="input_composition_from_analysed_melt: excluded=none",
+        origin="test",
+    )
+    caveat = Notice(
+        kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+        affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+        reason="melt_well_mixed_assumed: the integrator treats the melt as uniform",
+        origin="test",
+    )
+    confidence = Notice(
+        kind=NoticeKind.INPUT_OMITTED,
+        affected_quantities=(Quantity.P_PARTIAL,),
+        reason="uncertainty_confidence_level_assumed_1sigma",
+        origin="test",
+    )
+    assert flagged_strata((omitted,)) == ()
+    assert flagged_strata((caveat,)) == ()
+    assert flagged_strata((confidence,)) == ()
+    assert flagged_strata((omitted, caveat, confidence)) == ()
+
+
 def test_openimcc_pack_refusal_stays_on_the_row(monkeypatch):
     """A core-pack input refusal is the row's typed reason, not a store crash."""
 

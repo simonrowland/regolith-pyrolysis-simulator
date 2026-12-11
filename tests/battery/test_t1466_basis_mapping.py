@@ -812,7 +812,6 @@ def test_stated_default_and_near_transition_are_flagged_strata() -> None:
 
     from simulator.battery.records import Notice
     from simulator.battery.score import (
-        FLAGGED_STRATUM_ENGINE_MODEL_CAVEAT,
         FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION,
         FLAGGED_STRATUM_STATED_DEFAULT_JANAF,
         flagged_strata,
@@ -834,7 +833,7 @@ def test_stated_default_and_near_transition_are_flagged_strata() -> None:
         reason="engine applies a documented limit that is not an element-reference default",
         origin="test",
     )
-    assert flagged_strata((other,)) == (FLAGGED_STRATUM_ENGINE_MODEL_CAVEAT,)
+    assert flagged_strata((other,)) == ()
 
 
 def test_cited_value_reason_survives_plain_reload() -> None:

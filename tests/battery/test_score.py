@@ -1447,7 +1447,6 @@ def test_auxiliary_unpublished_calibration_does_not_flag_printed_standard(
 def test_uncalibrated_kems_residual_matches_between_oxygen_balance_engines() -> None:
     from simulator.battery.score import (
         FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
-        FLAGGED_STRATUM_INPUT_OMITTED,
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
         flagged_strata,
     )
@@ -1499,12 +1498,14 @@ def test_uncalibrated_kems_residual_matches_between_oxygen_balance_engines() -> 
         for notice in openimcc.notices
     )
     # d-055/d-488 preserve both apparatus reasons and their printed band.
-    # d-460 also flags the uncertainty-confidence omission on this row.
-    strata = flagged_strata(openimcc.notices)
-    assert FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED in strata
-    assert FLAGGED_STRATUM_UNVERIFIED_APPARATUS in strata
-    assert FLAGGED_STRATUM_INPUT_OMITTED in strata
-    assert flagged_strata(internal_analytical.notices) == strata
+    # uncertainty_confidence_level_assumed_1sigma adds no input-omitted stratum.
+    assert flagged_strata(openimcc.notices) == (
+        FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+        FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+    )
+    assert flagged_strata(internal_analytical.notices) == flagged_strata(
+        openimcc.notices
+    )
 
 
 def test_plante_k_partial_pressure_rows_keep_registered_band_after_fresh_migration(
