@@ -202,6 +202,46 @@ def _select_synthetic_gate_curve_binding(
     )
     provenance = {
         "binding_provenance_verifiable": True,
+        "runtime_artifacts": {
+            "magemin_selected_binary": {"sha256": "a" * 64},
+        },
+    }
+    install_synthetic_binding_receipt(
+        tmp_path,
+        monkeypatch,
+        bind_direct_backend=True,
+        identity_override=identity,
+        provenance_override=provenance,
+    )
+    monkeypatch.setattr(
+        admission,
+        "selected_binding_identities",
+        lambda _sim, *, artifact, provider_role=None: (
+            (identity,) if artifact == "freeze_gate_curve" else ()
+        ),
+    )
+    monkeypatch.setattr(
+        admission,
+        "selected_binding_provenance",
+        lambda _identity, _sim: provenance,
+    )
+
+
+def _select_car_synthetic_gate_curve_binding(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator import engine_binding_admission as admission
+    from tests.binding_admission_fixtures import install_synthetic_binding_receipt
+
+    identity = admission.BindingIdentity(
+        engine_id="magemin",
+        model_id="ig",
+        binding_revision="magemin-ig-r1",
+        transport="subprocess",
+    )
+    provenance = {
+        "binding_provenance_verifiable": True,
         "runtime_version": {
             "tag": "value",
             "value": "MAGEMin fixture runtime",
@@ -228,7 +268,7 @@ def _select_synthetic_gate_curve_binding(
     monkeypatch.setattr(
         admission,
         "selected_binding_provenance",
-        lambda _identity, _sim: provenance,
+        lambda _identity, _sim, _backend=None: provenance,
     )
 
 
@@ -2875,7 +2915,7 @@ def test_same_hour_buffer_replay_refresh_keeps_redox_descriptor(
 ) -> None:
     from simulator.engine_binding_admission import write_gate_curve_memo_record
 
-    _select_synthetic_gate_curve_binding(tmp_path, monkeypatch)
+    _select_car_synthetic_gate_curve_binding(tmp_path, monkeypatch)
     scalar_fO2_log = -9.0
     state, _other_state = _freeze_gate_redox_state_pair(
         distinct_buffers=True,
@@ -4419,7 +4459,7 @@ def test_gate_replay_uses_evaluated_silica_verdict_for_flag_requirement(
     from simulator.accounting.formulas import resolve_species_formula
     from simulator.accounting.ledger import AtomLedger
 
-    _select_synthetic_gate_curve_binding(tmp_path, monkeypatch)
+    _select_car_synthetic_gate_curve_binding(tmp_path, monkeypatch)
     db_path = tmp_path / "evaluated-silica-gate-replay.db"
     composition_wt_pct = {
         "SiO2": 29.999,
@@ -4520,7 +4560,7 @@ def test_retained_replayed_gate_curve_redispatches_and_flags_changed_identity(
     from simulator.accounting.ledger import AtomLedger
     from simulator.physical_constants import MBAR_PER_BAR
 
-    _select_synthetic_gate_curve_binding(tmp_path, monkeypatch)
+    _select_car_synthetic_gate_curve_binding(tmp_path, monkeypatch)
     db_path = tmp_path / "retained-domain-identity.db"
     composition_wt_pct = {
         "SiO2": 79.999,
@@ -8584,7 +8624,7 @@ def test_pt1_capture_rejects_unproven_primary_with_admitted_binding(
     sim.start_campaign(CampaignPhase.C2A_STAGED)
     sim._liquid_fraction_provider = "magemin"
     register_synthetic_gate_curve_producer(sim)
-    _select_synthetic_gate_curve_binding(tmp_path, monkeypatch)
+    _select_car_synthetic_gate_curve_binding(tmp_path, monkeypatch)
     curve = {
         "source": "gate_liquid_fraction:fallback:magemin-shadow",
         "solidus_T_C": 1200.0,
@@ -8752,7 +8792,7 @@ def test_qualified_floor_keeps_provider_diagnostics_out_of_curve_identity(
     persistent: bool,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _select_synthetic_gate_curve_binding(tmp_path, monkeypatch)
+    _select_car_synthetic_gate_curve_binding(tmp_path, monkeypatch)
     db_path = tmp_path / "qualified-floor-diagnostics.sqlite" if persistent else None
     store = PT0DeterminismStore("capture", db_path=db_path)
     sim = _build_pt0_sim(store)
@@ -9821,7 +9861,7 @@ def test_legacy_magemin_gate_curve_replays_with_d447_feo_flag(
     from simulator.accounting.formulas import resolve_species_formula
     from simulator.accounting.ledger import AtomLedger
 
-    _select_synthetic_gate_curve_binding(tmp_path, monkeypatch)
+    _select_car_synthetic_gate_curve_binding(tmp_path, monkeypatch)
     composition_wt_pct = {
         "SiO2": 79.9,
         "MgO": 14.6,
@@ -9933,7 +9973,7 @@ def test_projected_magemin_step_down_replay_keeps_d447_feo_flag(
     from simulator.accounting.formulas import resolve_species_formula
     from simulator.accounting.ledger import AtomLedger
 
-    _select_synthetic_gate_curve_binding(tmp_path, monkeypatch)
+    _select_car_synthetic_gate_curve_binding(tmp_path, monkeypatch)
     composition_wt_pct = {
         "SiO2": 79.9,
         "MgO": 14.6,
