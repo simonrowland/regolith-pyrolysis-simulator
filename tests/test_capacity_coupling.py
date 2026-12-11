@@ -42,7 +42,11 @@ from simulator.evaporation import (
     _STAGE0_PHOSPHORUS_VAPOUR_CARRIERS,
     _pre_rg_effective_pressure_source,
 )
-from simulator.physical_constants import GAS_CONSTANT, PA_PER_BAR
+from simulator.physical_constants import (
+    CELSIUS_TO_KELVIN_OFFSET,
+    GAS_CONSTANT,
+    PA_PER_BAR,
+)
 from simulator.state import CampaignPhase, EvaporationFlux
 from simulator.vapour_rail.activity import ActivityVerdictKind
 from simulator.vapour_rail.batch import (
@@ -1586,7 +1590,9 @@ def test_interval_transport_without_closure_uses_only_recorded_refresh(
     )
     sim._resolve_evaporation_batch_flux_state(
         equilibrium,
-        temperature_K=equilibrium.temperature_C + 273.15,
+        temperature_K=(
+            equilibrium.temperature_C + CELSIUS_TO_KELVIN_OFFSET
+        ),
     )
 
     # Fe is a typed upper-bound non-debit, so the real resolver starts with
@@ -1617,6 +1623,7 @@ def test_interval_transport_without_closure_uses_only_recorded_refresh(
         'mixed-publication-different-operand',
         'single-evaluation',
         'single-evaluation-out-of-domain',
+        'single-evaluation-out-of-domain-partial',
     ),
 )
 def test_batch_resolver_publishes_coherent_evaluation_for_closure(
@@ -1654,6 +1661,10 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         'net_driving_force_by_species': {},
         'notices': [],
     }
+    if publication_case == 'single-evaluation-out-of-domain-partial':
+        overlay['batch_channel_states'].update(
+            {'SiO': 'upper_bound', 'Na': 'upper_bound'}
+        )
     monkeypatch.setattr(
         sim, '_resolve_evaporation_vapour_batch',
         lambda *_args, **_kwargs: batch,
@@ -1713,6 +1724,11 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
             and publication_case in {'mixed-partial-ok', 'mixed-out-of-domain'}
         ):
             prices = partial_final_pressures
+        elif (
+            response_index == 0
+            and publication_case == 'single-evaluation-out-of-domain-partial'
+        ):
+            prices = {'Fe': 1200.0}
         else:
             prices = provider_prices[len(provider_results)]
         final_pO2_bar = (
@@ -1729,7 +1745,10 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
                 'out_of_domain'
                 if (
                     response_index == 0
-                    and publication_case == 'single-evaluation-out-of-domain'
+                    and publication_case in {
+                        'single-evaluation-out-of-domain',
+                        'single-evaluation-out-of-domain-partial',
+                    }
                 )
                 or (
                     response_index == 2
@@ -1783,6 +1802,7 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         if classify_calls == 1 and publication_case not in {
             'single-evaluation',
             'single-evaluation-out-of-domain',
+            'single-evaluation-out-of-domain-partial',
         }:
             if publication_case == 'mixed-cap-zero-proof':
                 flux_overlay['batch_channel_states']['Fe'] = 'zero_by_physics'
@@ -1840,6 +1860,22 @@ def test_batch_resolver_publishes_coherent_evaluation_for_closure(
         }
         assert sim._last_vapor_pressure_diagnostic['vapor_pressures_Pa'] == (
             expected_prices
+        )
+        assert sim._evaluated_transport_pO2_bar == pytest.approx(0.025)
+        return
+
+    if publication_case == 'single-evaluation-out-of-domain-partial':
+        # SiO and Na are typed upper bounds, so the sole provider call prices
+        # only Fe; the final publication still requested all three carriers.
+        assert len(provider_calls) == 1
+        assert provider_results[0].diagnostic['vapor_pressures_Pa'] == {
+            'Fe': 1200.0
+        }
+        assert equilibrium.vapor_pressures_Pa == initial_equilibrium_pressures
+        assert equilibrium.vapor_pressures_source == initial_equilibrium_sources
+        assert (
+            sim._last_vapor_pressure_diagnostic
+            == initial_equilibrium_diagnostic
         )
         assert sim._evaluated_transport_pO2_bar == pytest.approx(0.025)
         return

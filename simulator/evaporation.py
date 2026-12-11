@@ -2408,6 +2408,43 @@ def _is_cap_proof_evaluation_for_closure(
     )
 
 
+def _complete_publishable_vapor_pressure_diagnostic(
+    response: Any,
+    diagnostic: Mapping[str, Any],
+    expected_species: Iterable[str],
+) -> dict[str, Any] | None:
+    accepted = dict(diagnostic) if isinstance(diagnostic, Mapping) else {}
+    status = str(
+        getattr(response, 'status', None) or accepted.get('status') or ''
+    ).lower()
+    flags = accepted.get('flags') or getattr(response, 'flags', None)
+    pressures = accepted.get('vapor_pressures_Pa')
+    if not isinstance(pressures, Mapping):
+        pressures = getattr(response, 'vapor_pressures_Pa', None)
+    if status != 'ok' and not (
+        status == 'out_of_domain' and flags
+    ):
+        return None
+    if not isinstance(pressures, Mapping) or not all(
+        isinstance(pressures.get(species), Real)
+        and not isinstance(pressures.get(species), bool)
+        and math.isfinite(float(pressures[species]))
+        and float(pressures[species]) >= 0.0
+        for species in expected_species
+    ):
+        return None
+    accepted['status'] = status
+    accepted['vapor_pressures_Pa'] = dict(pressures)
+    if flags:
+        accepted['flags'] = flags
+    sources = accepted.get('vapor_pressures_source')
+    if not isinstance(sources, Mapping):
+        sources = getattr(response, 'vapor_pressures_source', None)
+    if isinstance(sources, Mapping):
+        accepted['vapor_pressures_source'] = dict(sources)
+    return accepted
+
+
 def _capacity_provider_trial_decision(
     host: Any,
     status: Any,
@@ -3854,12 +3891,15 @@ class EvaporationMixin:
         )
         # Preserve the backend observation from the initial refresh; later
         # kernel publications must not become evidence for their own parity.
-        initial_backend_vp = dict(
-            vapor_pressure_diagnostic.get('backend_vapor_pressures_Pa') or {}
-        )
-        initial_backend_sources = dict(
-            vapor_pressure_diagnostic.get('backend_vapor_pressures_source') or {}
-        )
+        with compatibility_pressure_read_context('shadow_comparison'):
+            initial_backend_vp = dict(
+                vapor_pressure_diagnostic.get('backend_vapor_pressures_Pa') or {}
+            )
+            initial_backend_sources = dict(
+                vapor_pressure_diagnostic.get(
+                    'backend_vapor_pressures_source'
+                ) or {}
+            )
         # Keep the diagnostic operand when present, as green did; d-401's
         # stamp supplies it when a replayed diagnostic omits pO2. Pass-0
         # reuse separately checks whether d-401 recorded a known operand.
@@ -4452,6 +4492,8 @@ class EvaporationMixin:
         closure_evaluation_ids: set[int] = set()
         closure_transport_pO2_bar = None
         closure_succeeded = False
+        closure_evaluated = False
+        closure_price_supplied = False
         for _pass in range(max_closure_passes):
             if not active_species:
                 converged = True
@@ -4774,12 +4816,6 @@ class EvaporationMixin:
                     evaluation_diagnostic['vapor_pressures_Pa'] = dict(
                         fresh_pressures
                     )
-                    evaluation_flags = (
-                        evaluation_diagnostic.get('flags')
-                        or getattr(provider_result, 'flags', None)
-                    )
-                    if evaluation_flags:
-                        evaluation_diagnostic['flags'] = evaluation_flags
                     response_sources = evaluation_diagnostic.get(
                         'vapor_pressures_source'
                     )
@@ -4800,6 +4836,7 @@ class EvaporationMixin:
                             or evaluation_diagnostic.get('status')
                             or ''
                         ).lower(),
+                        provider_result,
                     )
             if zero_trial_o2_observation:
                 # A zero observation is not sent to the provider. Re-evaluate
@@ -4823,6 +4860,10 @@ class EvaporationMixin:
                 and not isinstance(iteration_transport_pO2, bool)
                 and math.isfinite(float(iteration_transport_pO2))
             )
+            if provider_result is not None:
+                closure_evaluated = True
+                if not closure_price_supplied:
+                    closure_transport_pO2_bar = iteration_transport_pO2
 
             iteration_snapshots: dict[str, _VapourCarrierSnapshot] = {}
             missing_provider_species: dict[str, str] = {}
@@ -4857,6 +4898,8 @@ class EvaporationMixin:
                     and math.isfinite(float(pressure))
                     and float(pressure) >= 0.0
                 ):
+                    closure_price_supplied = True
+                    closure_transport_pO2_bar = iteration_transport_pO2
                     species_provenance = (
                         fresh_provenance.get(species)
                         if isinstance(fresh_provenance, Mapping)
@@ -4895,6 +4938,8 @@ class EvaporationMixin:
                 ):
                     # Keep a batch-admitted flagged continuation only when
                     # this current evaluation supplied no replacement value.
+                    closure_price_supplied = True
+                    closure_transport_pO2_bar = iteration_transport_pO2
                     iteration_snapshots[species] = replace(
                         previous_snapshot, closed_pressure_Pa=None
                     )
@@ -4916,6 +4961,8 @@ class EvaporationMixin:
                     # ordinary peer whose complete snapshot was already
                     # resolved. Its pressure, provenance and operands remain
                     # the same evaluation for this closure pass.
+                    closure_price_supplied = True
+                    closure_transport_pO2_bar = iteration_transport_pO2
                     iteration_snapshots[species] = replace(
                         previous_snapshot, closed_pressure_Pa=None
                     )
@@ -5323,18 +5370,23 @@ class EvaporationMixin:
                         evaluation_warnings,
                         evaluation_consumed_pO2_bar,
                         evaluation_status,
+                        evaluation_result,
                     ) = provider_evaluations[evaluation_id]
-                    if evaluation_status == 'ok' or (
-                        evaluation_status == 'out_of_domain'
-                        and evaluation_diagnostic.get('flags')
-                    ):
-                        evaluation_diagnostic = dict(evaluation_diagnostic)
-                        evaluation_diagnostic['status'] = evaluation_status
+                    evaluation_diagnostic = dict(evaluation_diagnostic)
+                    evaluation_diagnostic['status'] = evaluation_status
+                    publishable_diagnostic = (
+                        _complete_publishable_vapor_pressure_diagnostic(
+                            evaluation_result,
+                            evaluation_diagnostic,
+                            requested_candidates,
+                        )
+                    )
+                    if publishable_diagnostic is not None:
                         vapor_pressure_diagnostic = (
                             _publish_vapor_pressure_kernel_result(
                                 self,
                                 equilibrium,
-                                evaluation_diagnostic,
+                                publishable_diagnostic,
                                 consumed_transport_pO2_bar=(
                                     evaluation_consumed_pO2_bar
                                 ),
@@ -5369,65 +5421,17 @@ class EvaporationMixin:
                         if isinstance(final_raw_diagnostic, Mapping)
                         else {}
                     )
-                    final_pressures = final_diagnostic.get(
-                        'vapor_pressures_Pa'
-                    )
-                    if not isinstance(final_pressures, Mapping):
-                        final_pressures = getattr(
-                            final_result, 'vapor_pressures_Pa', {}
-                        )
-                    if isinstance(final_pressures, Mapping):
-                        final_diagnostic['vapor_pressures_Pa'] = dict(
-                            final_pressures
-                        )
-                    final_sources = final_diagnostic.get(
-                        'vapor_pressures_source'
-                    )
-                    if not isinstance(final_sources, Mapping):
-                        final_sources = getattr(
-                            final_result, 'vapor_pressures_source', {}
-                        )
-                    if isinstance(final_sources, Mapping):
-                        final_diagnostic['vapor_pressures_source'] = dict(
-                            final_sources
-                        )
-                    final_status = str(
-                        getattr(final_result, 'status', None)
-                        or final_diagnostic.get('status')
-                        or ''
-                    ).lower()
-                    final_flags = final_diagnostic.get('flags') or getattr(
-                        final_result, 'flags', None
-                    )
-                    full_final_map = (
-                        isinstance(final_pressures, Mapping)
-                        and all(
-                            isinstance(
-                                final_pressures.get(species), Real
-                            )
-                            and not isinstance(
-                                final_pressures.get(species), bool
-                            )
-                            and math.isfinite(
-                                float(final_pressures[species])
-                            )
-                            and float(final_pressures[species]) >= 0.0
-                            for species in requested_candidates
+                    publishable_diagnostic = (
+                        _complete_publishable_vapor_pressure_diagnostic(
+                            final_result,
+                            final_diagnostic,
+                            requested_candidates,
                         )
                     )
-                    if isinstance(final_pressures, Mapping) and full_final_map and (
-                        final_status == 'ok'
-                        or (
-                            final_status == 'out_of_domain'
-                            and final_flags
-                        )
-                    ):
-                        final_diagnostic['status'] = final_status
-                        if final_status == 'out_of_domain':
-                            final_diagnostic['flags'] = final_flags
+                    if publishable_diagnostic is not None:
                         final_consumed_pO2_bar = (
                             pressure_vapour_evaluation_consumed(
-                                final_diagnostic,
+                                publishable_diagnostic,
                                 dispatch_pO2_bar=final_dispatch_pO2_bar,
                             )
                         )
@@ -5435,7 +5439,7 @@ class EvaporationMixin:
                             _publish_vapor_pressure_kernel_result(
                                 self,
                                 equilibrium,
-                                final_diagnostic,
+                                publishable_diagnostic,
                                 consumed_transport_pO2_bar=(
                                     final_consumed_pO2_bar
                                 ),
@@ -5451,9 +5455,9 @@ class EvaporationMixin:
                     # The previously published map remains intact, but its
                     # operand can no longer certify it after mixed closure.
                     remember_evaluated_transport_pO2(self, None)
-        if not capacity_solve and closure_succeeded:
+        if not capacity_solve and closure_evaluated:
             self._vapour_closure_transport_pO2_bar = (
-                closure_transport_pO2_bar if closure_evaluation_ids else None
+                closure_transport_pO2_bar if closure_price_supplied else None
             )
             self._vapour_closure_transport_pO2_recorded = True
         published_pressures = dict(
