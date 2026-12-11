@@ -1,10 +1,28 @@
 from __future__ import annotations
 
-from pathlib import Path
+from dataclasses import replace
+from decimal import Decimal
 
+import pytest
 import yaml
 
+from simulator.battery.enums import (
+    Engine,
+    Quantity,
+    Rail,
+    ResidualStatus,
+    UncertaintyKind,
+    ValueKind,
+)
+from simulator.battery.identity import celsius_to_kelvin
 from simulator.battery.migrate import REPO_ROOT
+from simulator.battery.score import (
+    FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION,
+    ScoreContext,
+    flagged_strata,
+    residual_key_slots,
+    score_store,
+)
 from simulator.battery.validate import validate_corpus
 from simulator.yaml_cache import YAML12SafeLoader, yaml_mapping_source_issues
 from tests.battery.test_migrate import _migrate_real_extract
@@ -12,11 +30,69 @@ from tests.battery.test_migrate import _migrate_real_extract
 
 EXTRACT_NAME = "toguri-1961-mgo-silicon-reduction.yaml"
 EXTRACT = REPO_ROOT / "data/literature/extracts" / EXTRACT_NAME
-SOURCE_PREFIX = "toguri-1961-mgo-silicon-reduction::"
+CSV_PATH = "tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv"
+CURVES = (
+    (
+        "A",
+        10,
+        "2-8",
+        ((1155, "0.2"), (1240, "3.4"), (1255, "4.2"), (1280, "4.6"),
+         (1335, "13.6"), (1395, "18.4"), (1460, "28.7")),
+    ),
+    (
+        "B",
+        20,
+        "9-15",
+        ((1155, "0.6"), (1240, "6.0"), (1255, "7.0"), (1280, "8.7"),
+         (1335, "22.3"), (1395, "28.3"), (1460, "37.3")),
+    ),
+    (
+        "C",
+        30,
+        "16-22",
+        ((1155, "1.4"), (1240, "8.1"), (1255, "8.9"), (1280, "12.0"),
+         (1335, "28.9"), (1395, "34.1"), (1460, "40.6")),
+    ),
+)
 
 
-def test_reaction_table_and_deferred_figures_remain_context_only(
-    tmp_path: Path,
+@pytest.fixture(scope="module")
+def toguri_result(tmp_path_factory):
+    result = _migrate_real_extract(
+        tmp_path_factory.mktemp("toguri-figure3-migration"), EXTRACT_NAME
+    )
+    return result
+
+
+def _mass_loss_observations(result):
+    return {
+        observation.locator.line_range: observation
+        for observation in result.observations.values()
+        if observation.source_id == "toguri-1961-mgo-silicon-reduction"
+        and observation.locator is not None
+        and observation.locator.source_path == CSV_PATH
+        and observation.locator.line_range in {str(line) for line in range(2, 23)}
+        and observation.identity.quantity.is_value
+        and observation.identity.quantity.value is Quantity.MASS_LOSS_FRACTION
+    }
+
+
+def _assert_silicothermic_prediction_is_flagged(residual) -> None:
+    assert residual.numeric is not None
+    assert residual.status in {
+        ResidualStatus.MATCH,
+        ResidualStatus.MISMATCH,
+        ResidualStatus.NO_BAND,
+    }
+    assert any(
+        "silicothermic_reduction_not_modelled" in notice.reason
+        for notice in residual.notices
+    )
+    assert FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION in flagged_strata(residual.notices)
+
+
+def test_reaction_context_and_undigitized_figures_remain_context_only(
+    toguri_result,
 ) -> None:
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
     context = document["species"]["SiO2"]["context"]
@@ -81,19 +157,52 @@ def test_reaction_table_and_deferred_figures_remain_context_only(
     assert [item["locator"]["figure"] for item in figures] == ["1", "2", "3", "4"]
     assert [item["locator"]["pdf_page_index"] for item in figures] == [1, 2, 3, 4]
     assert [len(item["values"]["series"]) for item in figures] == [0, 8, 3, 1]
-    for figure in figures:
+    for index, figure in enumerate(figures):
         values = figure["values"]
-        assert values["digitisation"] == "deferred to a figure pass"
+        if index == 2:
+            assert "digitized" in values["digitisation"]
+            assert "points" not in values
+        else:
+            assert values["digitisation"] == "deferred to a figure pass"
+            assert "points" not in values
         assert all(series["marker_count"] >= 0 for series in values["series"])
-        assert "points" not in values
     assert [
-        series["marker_count"]
-        for series in figures[1]["values"]["series"]
+        series["marker_count"] for series in figures[1]["values"]["series"]
     ] == [9, 9, 9, 9, 9, 9, 8, 0]
     assert [
-        series["marker_count"]
-        for series in figures[2]["values"]["series"]
+        series["marker_count"] for series in figures[2]["values"]["series"]
     ] == [7, 7, 7]
+
+    observations = document["species"]["MgO"]["observations"]
+    assert len(observations) == 3
+    assert [len(row["values"]["points"]) for row in observations] == [7, 7, 7]
+    assert [row["locator"]["line_range"] for row in observations] == [
+        "2-8",
+        "9-15",
+        "16-22",
+    ]
+    for row in observations:
+        assert row["uncertainty"]["kind"] == "derived"
+        assert row["uncertainty"]["value"] == "0.005"
+        assert row["uncertainty"]["basis"] == "dimensionless"
+        assert "verbatim" not in row["uncertainty"]
+        assert row["provenance"]["digitization"][
+            "uncertainty_origin"
+        ] == "derived_digitizer_estimate_not_printed"
+        assert row["provenance"]["digitization"][
+            "temperature_read_uncertainty_C"
+        ] == 5
+        assert row["provenance"]["digitization"][
+            "weight_loss_read_uncertainty_pct_point"
+        ] == 0.5
+        for point in row["values"]["points"]:
+            assert point["locator"]["source_path"] == CSV_PATH
+            assert point["point_conditions"]["temperature_K"]["locator"][
+                "source_path"
+            ] == CSV_PATH
+            assert point["point_conditions"]["duration_min"]["locator"][
+                "source_path"
+            ] == CSV_PATH
 
     source = EXTRACT.read_text(encoding="utf-8")
     loader = YAML12SafeLoader(source)
@@ -105,12 +214,117 @@ def test_reaction_table_and_deferred_figures_remain_context_only(
     finally:
         loader.dispose()
 
-    result = _migrate_real_extract(tmp_path / "isolated", EXTRACT_NAME)
-    assert not any(key.startswith(SOURCE_PREFIX) for key in result.observations)
+    observations_by_line = _mass_loss_observations(toguri_result)
+    assert set(observations_by_line) == {str(line) for line in range(2, 23)}
+    for curve, duration_min, line_range, points in CURVES:
+        first_line, last_line = (int(part) for part in line_range.split("-"))
+        curve_observations = [
+            observations_by_line[str(line)]
+            for line in range(first_line, last_line + 1)
+        ]
+        assert all(
+            observation.provenance["series_id"]
+            == f"toguri_1961_figure3_curve_{curve}_{duration_min}min"
+            for observation in curve_observations
+        )
+        assert all(
+            observation.point_conditions["duration_min"].state.value
+            == Decimal(duration_min)
+            for observation in curve_observations
+        )
+        for point_index, (observation, (temperature_C, mass_loss_pct)) in enumerate(
+            zip(curve_observations, points, strict=True)
+        ):
+            assert observation.value.kind is ValueKind.POINT
+            assert observation.value.point == Decimal(mass_loss_pct) / 100
+            assert observation.identity.temperature_K.value == celsius_to_kelvin(
+                Decimal(temperature_C)
+            )
+            assert observation.point_conditions["temperature_K"].state.value == (
+                celsius_to_kelvin(Decimal(temperature_C))
+            )
+            assert observation.locator.line_range == str(first_line + point_index)
+            assert observation.uncertainty.kind is UncertaintyKind.DERIVED
+            assert observation.uncertainty.value == Decimal("0.005")
+            assert observation.uncertainty.basis == "dimensionless"
+            assert observation.uncertainty.derivation.relation == (
+                "toguri_1961_figure3_digitizer_y_read_uncertainty_to_fraction"
+            )
+            assert (
+                observation.point_conditions["temperature_K"].locator.source_path
+                == CSV_PATH
+            )
+            assert (
+                observation.point_conditions["duration_min"].locator.source_path
+                == CSV_PATH
+            )
+
     validation = validate_corpus(
-        result.works,
-        result.experiments,
-        result.observations,
+        toguri_result.works,
+        toguri_result.experiments,
+        toguri_result.observations,
         residuals=None,
     )
     assert validation.hard_issues == ()
+
+
+@pytest.mark.parametrize("line", range(2, 23))
+@pytest.mark.parametrize("engine", (Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC))
+def test_toguri_figure3_points_score_with_flagged_silicothermic_extension(
+    line,
+    engine,
+    toguri_result,
+) -> None:
+    observation = _mass_loss_observations(toguri_result)[str(line)]
+    context = ScoreContext(
+        works=toguri_result.works,
+        experiments=toguri_result.experiments,
+        observations={observation.observation_id: observation},
+        root=REPO_ROOT,
+    )
+    residuals, _candidates = score_store(
+        context,
+        engines=(engine,),
+        rail=Rail.PYROLYSIS_YIELD,
+    )
+    assert len(residuals) == 1
+    residual = residuals[0]
+    assert Engine(residual_key_slots(residual.key)[2]) is engine
+    _assert_silicothermic_prediction_is_flagged(residual)
+
+
+def test_silicothermic_flag_removal_fails_the_prediction_contract(
+    monkeypatch,
+    toguri_result,
+) -> None:
+    import simulator.battery.residue as residue
+
+    observation = _mass_loss_observations(toguri_result)["2"]
+    experiment = toguri_result.experiments[observation.experiment_id]
+    original = residue._mass_loss_method_for_prediction
+
+    def without_silicothermic_flag(*args, **kwargs):
+        decision = original(*args, **kwargs)
+        return replace(
+            decision,
+            flags=tuple(
+                flag
+                for flag in decision.flags
+                if "silicothermic_reduction_not_modelled" not in flag
+            ),
+        )
+
+    monkeypatch.setattr(
+        residue,
+        "_mass_loss_method_for_prediction",
+        without_silicothermic_flag,
+    )
+    decision = residue._mass_loss_method_for_prediction(
+        experiment,
+        observation=observation,
+    )
+    with pytest.raises(AssertionError):
+        assert any(
+            "silicothermic_reduction_not_modelled" in flag
+            for flag in decision.flags
+        )

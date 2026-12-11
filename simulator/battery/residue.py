@@ -4796,6 +4796,19 @@ def _mass_loss_method_for_prediction(
                 f"pH2={pressure_text}; authority=extrapolated; "
                 "evaporation-only model likely underpredicts F",
             )
+        observation_provenance = getattr(observation, "provenance", None)
+        if (
+            isinstance(observation_provenance, Mapping)
+            and observation_provenance.get("reaction_class")
+            == "silicothermic_reduction"
+        ):
+            flags = (
+                *flags,
+                "mass_loss_method_assumption: "
+                "silicothermic_reduction_not_modelled: MgO + ferrosilicon "
+                "reduction is outside the oxide evaporation model; numeric "
+                "output uses the MgO-only evaporation extension",
+            )
         if range_flag is not None and range_flag not in flags:
             flags = (*flags, range_flag)
         return _MassLossMethodDecision(

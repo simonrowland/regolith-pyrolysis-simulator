@@ -11,13 +11,97 @@ extraction:
     (zero body rows); its reaction-specific calculated quantities do not map safely
     to scored profiles, so they remain context. Table I was checked against a 600 dpi
     render of PDF page 6. The MinerU and pdftotext pressure for reaction V disagree;
-    the rendered cell reads 2.27 × 10^-1 mm Hg. Figures 1–4 are recorded without
-    numeric points; the measured curves in Figures 2–3 are deferred to a figure pass.
+    the rendered cell reads 2.27 × 10^-1 mm Hg. Figure 3's 21 read markers are
+    migrated as three yield series; the other figure records remain without numeric
+    points.
   date: '2026-10-18'
   worker: fam4-1018
   provenance_path: raw/toguri-1961-mgo-silicon-reduction/toguri-1961-mgo-silicon-reduction.pdf
 review_status: draft
 corrections: []
+experiments:
+  - experiment_id: toguri_1961_figure3_curve_A_10min
+    method:
+      state: {tag: value, value: vacuum_chamber_pyrolysis}
+      locator: {page: 2, published_page: 541, pdf_page_index: 1, section: Experimental Procedures}
+    method_as_printed: High-temperature vacuum furnace with thermobalance
+    locator: {page: 2, published_page: 541, pdf_page_index: 1, section: Experimental Procedures}
+    regime: vacuum
+    pressure_environment:
+      total_pressure_Pa:
+        state: {tag: value, value: {kind: point, point: '0.133322', approximate: true}}
+        locator: {page: 3, published_page: 542, pdf_page_index: 2, section: Experimental Procedures, note: approximately one micron of mercury}
+      sweep_gas:
+        state: {tag: not_applicable, reason: vacuum furnace}
+        locator: {page: 3, published_page: 542, pdf_page_index: 2, section: Experimental Procedures}
+      regime:
+        regime_class: {tag: unknown, reason: flow regime not reported}
+    sample: &toguri_figure3_sample
+      mass_kg:
+        state: {tag: value, value: {kind: point, point: '0.030', approximate: true}}
+        locator: {page: 2, published_page: 541, pdf_page_index: 1, section: Experimental Procedures, note: derived from three briquettes of about 10 g each}
+      initial_composition:
+        state:
+          tag: value
+          value:
+            basis: reported_initial_charge_mass_percent
+            amount_basis: mass_percent
+            components:
+              - [MgO, '82']
+              - [Si, '17.406']
+            proxy_flag: initial_charge_only
+            proxy_source: Toguri and Pidgeon (1961), Experimental Procedures
+            analysis_selection_rule: >-
+              MgO is the reported 82 wt% charge component; Si is derived from
+              18 wt% ferrosilicon containing 96.7 wt% Si. The remaining 0.594
+              wt% of the charge is uncharacterized and is not assigned a formula.
+        locator: {page: 2, published_page: 541, pdf_page_index: 1, section: Experimental Procedures}
+    conditions:
+      duration_min:
+        state: {tag: value, value: 10}
+        locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '2-8', figure: '3'}
+  - experiment_id: toguri_1961_figure3_curve_B_20min
+    method:
+      state: {tag: value, value: vacuum_chamber_pyrolysis}
+      locator: {page: 2, published_page: 541, pdf_page_index: 1, section: Experimental Procedures}
+    method_as_printed: High-temperature vacuum furnace with thermobalance
+    locator: {page: 2, published_page: 541, pdf_page_index: 1, section: Experimental Procedures}
+    regime: vacuum
+    pressure_environment:
+      total_pressure_Pa:
+        state: {tag: value, value: {kind: point, point: '0.133322', approximate: true}}
+        locator: {page: 3, published_page: 542, pdf_page_index: 2, section: Experimental Procedures, note: approximately one micron of mercury}
+      sweep_gas:
+        state: {tag: not_applicable, reason: vacuum furnace}
+        locator: {page: 3, published_page: 542, pdf_page_index: 2, section: Experimental Procedures}
+      regime:
+        regime_class: {tag: unknown, reason: flow regime not reported}
+    sample: *toguri_figure3_sample
+    conditions:
+      duration_min:
+        state: {tag: value, value: 20}
+        locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '9-15', figure: '3'}
+  - experiment_id: toguri_1961_figure3_curve_C_30min
+    method:
+      state: {tag: value, value: vacuum_chamber_pyrolysis}
+      locator: {page: 2, published_page: 541, pdf_page_index: 1, section: Experimental Procedures}
+    method_as_printed: High-temperature vacuum furnace with thermobalance
+    locator: {page: 2, published_page: 541, pdf_page_index: 1, section: Experimental Procedures}
+    regime: vacuum
+    pressure_environment:
+      total_pressure_Pa:
+        state: {tag: value, value: {kind: point, point: '0.133322', approximate: true}}
+        locator: {page: 3, published_page: 542, pdf_page_index: 2, section: Experimental Procedures, note: approximately one micron of mercury}
+      sweep_gas:
+        state: {tag: not_applicable, reason: vacuum furnace}
+        locator: {page: 3, published_page: 542, pdf_page_index: 2, section: Experimental Procedures}
+      regime:
+        regime_class: {tag: unknown, reason: flow regime not reported}
+    sample: *toguri_figure3_sample
+    conditions:
+      duration_min:
+        state: {tag: value, value: 30}
+        locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '16-22', figure: '3'}
 species:
   SiO2:
     observations: []
@@ -274,7 +358,10 @@ species:
               marker_count: 0
               method_class: model_derived
           attribution: Toguri and Pidgeon (1961)
-          digitisation: deferred to a figure pass
+          digitisation: >-
+            Twenty-one manually digitized points are migrated as three mass-loss
+            yield series under species.MgO observations. The read method and
+            estimated uncertainty are recorded in the landed table README.
       - observation_id: toguri_1961_figure_3
         type: figure_only
         locator:
@@ -334,3 +421,90 @@ species:
               marker_count: 0
           attribution: Toguri and Pidgeon (1961)
           digitisation: deferred to a figure pass
+  MgO:
+    observations:
+      - observation_id: toguri_1961_figure3_curve_A_mass_loss_fraction
+        type: mass_loss
+        experiment: toguri_1961_figure3_curve_A_10min
+        locator: {published_page: 543, pdf_page_index: 3, figure: '3', source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '2-8'}
+        provenance:
+          series_id: toguri_1961_figure3_curve_A_10min
+          reaction_class: silicothermic_reduction
+          digitization:
+            method: manual_marker_centres_on_250_dpi_page_render
+            temperature_read_uncertainty_C: 5
+            weight_loss_read_uncertainty_pct_point: 0.5
+            uncertainty_origin: derived_digitizer_estimate_not_printed
+            read_method_locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/README.md, line_range: '6-10'}
+        phase: cr
+        units: '%'
+        per: initial_mass
+        uncertainty: &toguri_figure3_read_uncertainty
+          kind: derived
+          value: '0.005'
+          basis: dimensionless
+          derivation:
+            relation: toguri_1961_figure3_digitizer_y_read_uncertainty_to_fraction
+            inputs: [figure3_csv.weight_loss_pct]
+            parameters:
+              - - digitized_weight_loss_read_uncertainty_pct_point
+                - state: {tag: value, value: '0.5'}
+                  locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/README.md, line_range: '9-10'}
+            output_unit: dimensionless
+        values:
+          quantity: mass_loss_fraction
+          method_class: measured_direct
+          points:
+            - {marker: 1, T_C: 1155, mass_loss_pct: 0.2, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '2'}, point_conditions: {temperature_K: {state: {tag: value, value: '1428.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '2', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 10}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '2'}}}}
+            - {marker: 2, T_C: 1240, mass_loss_pct: 3.4, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '3'}, point_conditions: {temperature_K: {state: {tag: value, value: '1513.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '3', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 10}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '3'}}}}
+            - {marker: 3, T_C: 1255, mass_loss_pct: 4.2, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '4'}, point_conditions: {temperature_K: {state: {tag: value, value: '1528.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '4', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 10}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '4'}}}}
+            - {marker: 4, T_C: 1280, mass_loss_pct: 4.6, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '5'}, point_conditions: {temperature_K: {state: {tag: value, value: '1553.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '5', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 10}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '5'}}}}
+            - {marker: 5, T_C: 1335, mass_loss_pct: 13.6, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '6'}, point_conditions: {temperature_K: {state: {tag: value, value: '1608.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '6', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 10}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '6'}}}}
+            - {marker: 6, T_C: 1395, mass_loss_pct: 18.4, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '7'}, point_conditions: {temperature_K: {state: {tag: value, value: '1668.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '7', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 10}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '7'}}}}
+            - {marker: 7, T_C: 1460, mass_loss_pct: 28.7, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '8'}, point_conditions: {temperature_K: {state: {tag: value, value: '1733.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '8', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 10}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '8'}}}}
+      - observation_id: toguri_1961_figure3_curve_B_mass_loss_fraction
+        type: mass_loss
+        experiment: toguri_1961_figure3_curve_B_20min
+        locator: {published_page: 543, pdf_page_index: 3, figure: '3', source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '9-15'}
+        provenance:
+          series_id: toguri_1961_figure3_curve_B_20min
+          reaction_class: silicothermic_reduction
+          digitization: {method: manual_marker_centres_on_250_dpi_page_render, temperature_read_uncertainty_C: 5, weight_loss_read_uncertainty_pct_point: 0.5, uncertainty_origin: derived_digitizer_estimate_not_printed, read_method_locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/README.md, line_range: '6-10'}}
+        phase: cr
+        units: '%'
+        per: initial_mass
+        uncertainty: *toguri_figure3_read_uncertainty
+        values:
+          quantity: mass_loss_fraction
+          method_class: measured_direct
+          points:
+            - {marker: 1, T_C: 1155, mass_loss_pct: 0.6, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '9'}, point_conditions: {temperature_K: {state: {tag: value, value: '1428.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '9', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 20}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '9'}}}}
+            - {marker: 2, T_C: 1240, mass_loss_pct: 6.0, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '10'}, point_conditions: {temperature_K: {state: {tag: value, value: '1513.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '10', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 20}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '10'}}}}
+            - {marker: 3, T_C: 1255, mass_loss_pct: 7.0, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '11'}, point_conditions: {temperature_K: {state: {tag: value, value: '1528.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '11', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 20}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '11'}}}}
+            - {marker: 4, T_C: 1280, mass_loss_pct: 8.7, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '12'}, point_conditions: {temperature_K: {state: {tag: value, value: '1553.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '12', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 20}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '12'}}}}
+            - {marker: 5, T_C: 1335, mass_loss_pct: 22.3, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '13'}, point_conditions: {temperature_K: {state: {tag: value, value: '1608.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '13', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 20}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '13'}}}}
+            - {marker: 6, T_C: 1395, mass_loss_pct: 28.3, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '14'}, point_conditions: {temperature_K: {state: {tag: value, value: '1668.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '14', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 20}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '14'}}}}
+            - {marker: 7, T_C: 1460, mass_loss_pct: 37.3, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '15'}, point_conditions: {temperature_K: {state: {tag: value, value: '1733.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '15', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 20}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '15'}}}}
+      - observation_id: toguri_1961_figure3_curve_C_mass_loss_fraction
+        type: mass_loss
+        experiment: toguri_1961_figure3_curve_C_30min
+        locator: {published_page: 543, pdf_page_index: 3, figure: '3', source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '16-22'}
+        provenance:
+          series_id: toguri_1961_figure3_curve_C_30min
+          reaction_class: silicothermic_reduction
+          digitization: {method: manual_marker_centres_on_250_dpi_page_render, temperature_read_uncertainty_C: 5, weight_loss_read_uncertainty_pct_point: 0.5, uncertainty_origin: derived_digitizer_estimate_not_printed, read_method_locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/README.md, line_range: '6-10'}}
+        phase: cr
+        units: '%'
+        per: initial_mass
+        uncertainty: *toguri_figure3_read_uncertainty
+        values:
+          quantity: mass_loss_fraction
+          method_class: measured_direct
+          points:
+            - {marker: 1, T_C: 1155, mass_loss_pct: 1.4, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '16'}, point_conditions: {temperature_K: {state: {tag: value, value: '1428.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '16', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 30}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '16'}}}}
+            - {marker: 2, T_C: 1240, mass_loss_pct: 8.1, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '17'}, point_conditions: {temperature_K: {state: {tag: value, value: '1513.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '17', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 30}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '17'}}}}
+            - {marker: 3, T_C: 1255, mass_loss_pct: 8.9, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '18'}, point_conditions: {temperature_K: {state: {tag: value, value: '1528.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '18', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 30}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '18'}}}}
+            - {marker: 4, T_C: 1280, mass_loss_pct: 12.0, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '19'}, point_conditions: {temperature_K: {state: {tag: value, value: '1553.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '19', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 30}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '19'}}}}
+            - {marker: 5, T_C: 1335, mass_loss_pct: 28.9, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '20'}, point_conditions: {temperature_K: {state: {tag: value, value: '1608.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '20', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 30}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '20'}}}}
+            - {marker: 6, T_C: 1395, mass_loss_pct: 34.1, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '21'}, point_conditions: {temperature_K: {state: {tag: value, value: '1668.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '21', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 30}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '21'}}}}
+            - {marker: 7, T_C: 1460, mass_loss_pct: 40.6, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '22'}, point_conditions: {temperature_K: {state: {tag: value, value: '1733.15'}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '22', note: digitized estimate with ±5 °C read uncertainty}}, duration_min: {state: {tag: value, value: 30}, locator: {source_path: tables/toguri-1961-mgo-silicon-reduction/fig3-yield-vs-temperature.csv, line_range: '22'}}}}
