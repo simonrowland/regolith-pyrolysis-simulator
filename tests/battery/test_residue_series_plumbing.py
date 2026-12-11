@@ -25,7 +25,13 @@ from simulator.battery.migrate import (
     migrate,
     wt_pct_to_mole_fraction,
 )
-from simulator.battery.records import Composition, Located, Locator, Value
+from simulator.battery.records import (
+    INITIAL_CHARGE_ONLY_PROXY_FLAG,
+    Composition,
+    Located,
+    Locator,
+    Value,
+)
 from simulator.battery.residue import (
     IsolatedOpenImccWorkerError,
     ResidueInventoryRefusal,
@@ -87,11 +93,12 @@ def _bare_observation(**identity_fields: object) -> SimpleNamespace:
     )
 
 
-def _mole_composition() -> Composition:
+def _mole_composition(*, proxy_flag: str | None = None) -> Composition:
     return Composition(
         basis="oxide",
         components=(("SiO2", Decimal("0.5")), ("MgO", Decimal("0.5"))),
         amount_basis=AmountBasis.MOLE_FRACTION,
+        proxy_flag=proxy_flag,
     )
 
 
@@ -361,9 +368,11 @@ def test_removing_the_named_lookup_leaves_the_prose_start_unknown(
     assert _start_map(rows[0]) is None
 
 
-def test_identity_mole_composition_is_the_residue_start() -> None:
+def test_initial_charge_identity_proxy_is_the_residue_start() -> None:
     observation = _bare_observation(
-        composition=State.of(_mole_composition()),
+        composition=State.of(
+            _mole_composition(proxy_flag=INITIAL_CHARGE_ONLY_PROXY_FLAG)
+        ),
     )
     weights, _locator, field = _starting_oxide_weights(observation)
     assert field == "identity.composition"
@@ -373,19 +382,31 @@ def test_identity_mole_composition_is_the_residue_start() -> None:
     assert fractions["MgO"] == pytest.approx(Decimal("0.5"))
 
 
-def test_without_the_identity_composition_read_the_start_is_unstated(
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(
-        "simulator.battery.score._identity_oxide_weights",
-        lambda *_args, **_kwargs: None,
-    )
+def test_untyped_identity_composition_is_not_the_residue_start() -> None:
     observation = _bare_observation(
         composition=State.of(_mole_composition()),
     )
     with pytest.raises(ResidueInventoryRefusal) as exc:
         _starting_oxide_weights(observation)
     assert exc.value.reason == "initial_composition_not_stated"
+
+
+def test_located_point_start_precedes_identity_charge_proxy() -> None:
+    observation = _bare_observation(
+        composition=State.of(
+            _mole_composition(proxy_flag=INITIAL_CHARGE_ONLY_PROXY_FLAG)
+        ),
+    )
+    observation.point_conditions = {
+        "starting_composition": Located(
+            State.of({name: Decimal(value) for name, value in _OXIDES.items()}),
+            _locator(),
+        )
+    }
+    weights, locator, field = _starting_oxide_weights(observation)
+    assert field == "point_conditions.starting_composition"
+    assert locator == _locator()
+    assert weights["FeO"] == Decimal("36.7")
 
 
 def test_a_prose_starting_composition_is_not_parsed() -> None:

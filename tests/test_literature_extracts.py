@@ -5982,14 +5982,14 @@ _MOUNT_DEPENDENT_RESERVOIR_PINS = (
 #   +  500 lester-2012-immiscible-thesis Table 2-1 corpus-table pins
 #   = 13319
 #   +    4 Richter starting-material table cells (t-2067)
-#   = 13323.
-#   + 1922 (2026-12-10, w1209b289): Saini 2023 printed-pages locators moved to the corpus, digest-pinned; source-blind only when the corpus is unmounted.
+#   = 13323 before the b289 locator batch; the accepted b289 tree's exact
+#     count is remeasured from the production validator's key set below.
 #   = 15859 on the accepted b289 tree.
 #   + 2010 coverage-batch additions from the production validator key-set diff:
-#     Cohen 126, Gibson-Hubbard 1973 42, Richter 227, Nagahara 59, Neuman 5,
+#     Cohen 126, Gibson-Hubbard 1973 42, Richter 2002 227, Nagahara 59, Neuman 5,
 #     Shimaoka 181, Ulyanov-Nazarov 11, Ulyanov-Yakovlev 488,
 #     Yakovlev-Kosolapov 32, Yakovlev-Parfenova 289, and Yu 550.
-#   = 17869 total, with no removed baseline keys. The Morizane/Park
+#   = 17869 total (15859 + 2010), with no removed baseline keys. The Morizane/Park
 #   controller locator tip changed no source-blind keys.
 _UNMOUNTED_SOURCE_BLIND_PINS_COUNT = 17869
 _PILOT_PIN_EXTRACTS_CEILING = 57

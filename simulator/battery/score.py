@@ -21495,14 +21495,17 @@ def _weights_from_engine_composition(
 def _identity_oxide_weights(
     observation: Observation,
 ) -> tuple[dict[str, Decimal], Locator | None] | None:
-    """identity.composition when it is a typed composition. None if absent."""
+    """An identity composition explicitly marked as an initial-charge proxy."""
 
     identity = getattr(observation, "identity", None)
     state = getattr(identity, "composition", None)
     if state is None or not getattr(state, "is_value", False):
         return None
     composition = getattr(state, "value", None)
-    if not isinstance(composition, Composition):
+    if (
+        not isinstance(composition, Composition)
+        or composition.proxy_flag != INITIAL_CHARGE_ONLY_PROXY_FLAG
+    ):
         return None
     return _weights_from_engine_composition(composition), None
 
@@ -21526,9 +21529,10 @@ def _starting_oxide_weights(
 ) -> tuple[dict[str, Decimal], Locator | None, str]:
     """Starting oxide wt% and the field that supplied the map.
 
-    The point's starting_composition wins, including the map the migrator
-    copied from a named printed field. A prose or unknown starting state
-    is not a number, so the typed identity or sample composition is next.
+    A located point start wins, including the map the migrator copied from a
+    named printed field. The typed sample initial is next. An identity
+    composition is admitted only when its explicit initial_charge_only proxy
+    says it is a charge; an untagged identity may be the measured residue.
     point_conditions.printed_composition is not a start: on a residue series
     that field is the measured assay cell (ThO2_wt_pct and the same shape
     for an allowlisted oxide). Reading it would score the residue as the charge.
@@ -21552,14 +21556,14 @@ def _starting_oxide_weights(
                 getattr(located, "locator", None),
                 "point_conditions.starting_composition",
             )
-    identity_weights = _identity_oxide_weights(observation)
-    if identity_weights is not None:
-        weights, locator = identity_weights
-        return weights, locator, "identity.composition"
     sample_weights = _sample_initial_oxide_weights(experiment)
     if sample_weights is not None:
         weights, locator = sample_weights
         return weights, locator, "experiment.sample.initial_composition"
+    identity_weights = _identity_oxide_weights(observation)
+    if identity_weights is not None:
+        weights, locator = identity_weights
+        return weights, locator, "identity.composition"
     raise ResidueInventoryRefusal(
         "initial_composition_not_stated",
         "point_conditions.starting_composition",
