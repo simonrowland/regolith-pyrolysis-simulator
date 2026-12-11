@@ -66,6 +66,12 @@ _ACCOUNT_ORIGIN_SHARE_BOOK_ACCOUNTS = frozenset({
     "process.cleaned_melt",
     "reservoir.fo2_buffer",
 })
+
+
+def _is_reagent_reservoir_account(account: str) -> bool:
+    return str(account).startswith("reservoir.reagent.")
+
+
 TERMINAL_ACCOUNT_ALLOWED_SPECIES = {
     OXYGEN_CISTERN_LIQUID_INVENTORY_ACCOUNT: frozenset({"O2"}),
     "terminal.oxygen_stage0_stored": frozenset({"O2"}),
@@ -391,7 +397,12 @@ class AtomLedger:
             )
             if not physical_atoms:
                 continue
-            if account in _ACCOUNT_ORIGIN_SHARE_BOOK_ACCOUNTS:
+            if _is_reagent_reservoir_account(str(account)):
+                for element in physical_atoms:
+                    self._origin_attribution_methods.setdefault(
+                        str(account), {}
+                    )[str(element)] = "tracked"
+            elif account in _ACCOUNT_ORIGIN_SHARE_BOOK_ACCOUNTS:
                 self._origin_shares[str(account)] = {
                     element: {"unresolved": 1.0}
                     for element in physical_atoms
@@ -409,13 +420,14 @@ class AtomLedger:
                             ).setdefault(str(element), {})[str(species)] = {
                                 "unresolved": 1.0
                             }
-            self._origin_unattributed_debt_atom_moles_by_account[
-                str(account)
-            ] = dict(physical_atoms)
-            _merge_element_amounts(
-                self._cumulative_origin_unattributed_atom_moles,
-                physical_atoms,
-            )
+            if not _is_reagent_reservoir_account(str(account)):
+                self._origin_unattributed_debt_atom_moles_by_account[
+                    str(account)
+                ] = dict(physical_atoms)
+                _merge_element_amounts(
+                    self._cumulative_origin_unattributed_atom_moles,
+                    physical_atoms,
+                )
         self.assert_balanced()
 
     @property
@@ -1017,6 +1029,16 @@ class AtomLedger:
                     element
                 ] = "tracked"
             return
+        if _is_reagent_reservoir_account(account):
+            # A reagent credit-line reservoir has one ruled origin, even if
+            # its physical stock is zero or negative. Its debit path supplies
+            # reagent attribution directly, so storing a second share book
+            # here would be both redundant and wrong below zero.
+            for element in physical_atoms:
+                self._origin_attribution_methods.setdefault(account, {})[
+                    str(element)
+                ] = "tracked"
+            return
         else:
             current = balances_before.get(account, {})
             species_atoms_by_element: dict[str, dict[str, float]] = {}
@@ -1224,9 +1246,10 @@ class AtomLedger:
                 # debit over only the species physically in this debit lot.
                 # Multiplying by a dimensionless species fraction keeps tiny
                 # (e.g. 1e-180 mol) transfers representable.
-                for origin, amount in origin_atoms.items():
+                for origin, by_element in origin_atoms.items():
+                    amount = float(by_element.get(element, 0.0))
                     for species, physical in by_species.items():
-                        source_amount = float(amount) * (float(physical) / total)
+                        source_amount = amount * (float(physical) / total)
                         if source_amount > 0.0:
                             key = (account, species)
                             per_element = debit_species_origin_atoms.setdefault(
@@ -1268,7 +1291,25 @@ class AtomLedger:
             }
             unresolved_allocation: dict[str, float] = {}
             methods: dict[str, str] = {}
-            if account in _ACCOUNT_ORIGIN_SHARE_BOOK_ACCOUNTS:
+            if _is_reagent_reservoir_account(account):
+                # Rule 11: an authorised reagent credit line is single-origin
+                # by definition, including a negative balance. Every drawn
+                # atom is reagent; no share book is needed for this account.
+                for raw_element, amount in physical_atoms.items():
+                    element = str(raw_element)
+                    origin_allocation["reagent"][element] = float(amount)
+                    debit_origin_totals["reagent"][element] += float(amount)
+                    methods[element] = "tracked"
+                record_species_debit(
+                    account,
+                    species_atoms_by_element,
+                    {"reagent": {
+                        element: float(amount)
+                        for element, amount in physical_atoms.items()
+                    }},
+                    {},
+                )
+            elif account in _ACCOUNT_ORIGIN_SHARE_BOOK_ACCOUNTS:
                 for raw_element, amount in physical_atoms.items():
                     element = str(raw_element)
                     shares = origin_shares.get(account, {}).get(element)
@@ -1306,13 +1347,7 @@ class AtomLedger:
                         unresolved_allocation[element] = float(amount) * float(
                             shares.get("unresolved", 0.0)
                         )
-                    live = sum(
-                        origin_allocation[origin].get(element, 0.0) > 0.0
-                        for origin in MATERIAL_ORIGINS
-                    )
-                    methods[element] = (
-                        "pool_ratio" if live > 1 else "tracked"
-                    )
+                    methods[element] = "tracked"
                     origin_methods.setdefault(account, {})[element] = methods[element]
                 record_species_debit(
                     account,
@@ -1680,6 +1715,9 @@ class AtomLedger:
                         )
                     )
                     account_share_stock[key] = prior_stock + float(credit_stock)
+            elif _is_reagent_reservoir_account(account):
+                for element in physical_atoms:
+                    origin_methods.setdefault(account, {})[str(element)] = "tracked"
             else:
                 shares_by_element = species_origin_shares.setdefault(account, {})
                 for element, by_species in target_species_physical.items():

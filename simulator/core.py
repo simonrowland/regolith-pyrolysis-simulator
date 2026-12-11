@@ -7554,10 +7554,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
     def _project_overhead_bleed_partition(self, result: IntentResult) -> None:
         diagnostic = dict(result.diagnostic or {})
-        admitted_mol = max(0.0, float(diagnostic.get('o2_stored_mol', 0.0) or 0.0))
+        admitted_mol = max(0.0, float(diagnostic.get('o2_admitted_mol', 0.0) or 0.0))
         vented_mol = max(
             0.0,
-            float(diagnostic.get('melt_o2_vented_mol', 0.0) or 0.0),
+            float(diagnostic.get('o2_relieved_mol', 0.0) or 0.0),
         )
         self.overhead.turbine_flow_mol_hr = admitted_mol
         self.overhead.turbine_flow_kg_hr = (
@@ -7569,7 +7569,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         self.overhead.melt_offgas_O2_mol_hr = max(
             0.0,
-            float(diagnostic.get('melt_o2_bled_mol', 0.0) or 0.0),
+            float(diagnostic.get('physical_o2_debited_mol', 0.0) or 0.0),
         )
         self.overhead.turbine_limited = any(
             float(diagnostic.get(name, 0.0) or 0.0) > 0.0
@@ -7578,10 +7578,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # Utilization keeps the legacy consumer contract (state.OverheadGas
         # .turbine_utilization_pct: "load as % of max O2 throughput (0-100+)",
         # read by the Loop-3b >120% overload ramp throttle): it exceeds 100%
-        # exactly when melt-side O2 demand exceeds the cold train's per-tick
+        # exactly when physical O2 demand exceeds the cold train's per-tick
         # capacity. DERIVATION: demand_mol = admitted + accumulated +
-        # relieved + held (the four melt-side partition legs; external O2
-        # never transits the cold train), capacity_mol = C[kg/hr] x dt[hr]
+        # relieved + held (the four physical partition legs, regardless of
+        # origin), capacity_mol = C[kg/hr] x dt[hr]
         # / M_O2[kg/mol]. Units: kg/hr x hr / (kg/mol) = mol.
         # turbine_limited deliberately keys on relieved/held ONLY:
         # accumulation is DESIGNED absorption (the cistern cold-battery
@@ -16467,8 +16467,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         if self.paused_for_decision:
             return self._make_snapshot()
         self._last_imcc_activity_shadow = {}
-        # Per-hour flux notices must not leak into an hour with no new flux.
-        self._last_evaporation_flux_diagnostic = {}
+        # A route notice belongs to one hour, while the evaporation diagnostic
+        # also carries other committed telemetry that survives an early return.
+        flux_diagnostic = self._last_evaporation_flux_diagnostic
+        if isinstance(flux_diagnostic, dict):
+            flux_diagnostic.pop('condensation_withheld', None)
         o2_bubbler_refusal = self._o2_bubbler_control_refusal()
         if o2_bubbler_refusal is not None:
             self._last_o2_bubbler_diagnostic = o2_bubbler_refusal
@@ -16917,7 +16920,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._attribute_o2_bubbler_vented_from_bleed(bleed_result)
             bleed_diag = dict(bleed_result.diagnostic or {})
             melt_offgas_O2_kg_hr = (
-                float(bleed_diag.get('melt_o2_bled_mol', 0.0) or 0.0)
+                float(bleed_diag.get('physical_o2_debited_mol', 0.0) or 0.0)
                 * OXYGEN_MOLAR_MASS_KG_PER_MOL
                 if isinstance(configured_capacity, FiniteCapacity)
                 else float(bleed_diag.get('bled_o2_kg', 0.0) or 0.0)

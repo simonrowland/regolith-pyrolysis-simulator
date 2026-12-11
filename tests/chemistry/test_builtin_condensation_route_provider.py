@@ -2924,7 +2924,12 @@ def test_booked_condensation_extent_caps_to_stock_and_matches_products(
         ),
     ))
     applied.validate_conservation(sim.species_formula_registry)
-    assert ledger.mol_by_account("process.overhead_gas")[species] == 0.0
+    # Premise: the ledger began with 1 mol and commits only the booked debit.
+    # Algebra: remaining stock = 1 mol − expected booked extent. Units are mol
+    # Na2O_gas. Limit: a 0.99 mol booking must leave 0.01 mol available.
+    assert ledger.mol_by_account("process.overhead_gas").get(
+        species, 0.0
+    ) == pytest.approx(1.0 - expected_mol, rel=0.0, abs=0.0)
 
 
 def test_multi_leg_booked_condensation_cap_closes_largest_leg_to_live_stock(

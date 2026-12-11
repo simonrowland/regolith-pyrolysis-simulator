@@ -527,15 +527,15 @@ def test_cleaned_melt_pool_uses_input_ratio_and_closes_exactly(
     ]
     assert balance["feedstock"] / sum(balance.values()) == pytest.approx(2.0 / 3.0)
     assert balance["reagent"] / sum(balance.values()) == pytest.approx(1.0 / 3.0)
-    assert _row(payload, element)["attribution_method"] == "pool_ratio"
-    assert payload["reagent_cycle"]["rows"][0]["attribution_method"] == "pool_ratio"
+    assert _row(payload, element)["attribution_method"] == "tracked"
+    assert payload["reagent_cycle"]["rows"][0]["attribution_method"] == "tracked"
     assert {
         row["attribution_method"] for row in payload["links"]
-    } == {"pool_ratio"}
+    } == {"tracked"}
     assert {
         row["attribution_method"]
         for row in payload["terminal_species_streams"]
-    } == {"pool_ratio"}
+    } == {"tracked"}
     assert payload["closure"]["maximum_residual_fraction"] == pytest.approx(0.0)
     assert payload["reagent_cycle"]["closure_residual_fraction"] == pytest.approx(0.0)
 
@@ -773,16 +773,16 @@ def test_condensation_campaign_pool_withdrawal_uses_input_ratio(
     assert fractions["cleanup_volatile_product"] == pytest.approx(0.375)
     assert fractions["product_condensed"] == pytest.approx(0.375)
     assert fractions["offgas_vented"] == pytest.approx(0.25)
-    assert _row(payload, element)["attribution_method"] == "pool_ratio"
+    assert _row(payload, element)["attribution_method"] == "tracked"
     assert {
         row["attribution_method"]
         for row in payload["terminal_species_streams"]
         if row["account"] == "process.condensation_train"
-    } == {"pool_ratio"}
+    } == {"tracked"}
     assert payload["closure"]["maximum_residual_fraction"] == pytest.approx(0.0)
 
 
-def test_condensation_dust_edge_ratio_allocation_stays_pool_ratio() -> None:
+def test_condensation_dust_edge_uses_tracked_share_book() -> None:
     ledger = AtomLedger()
     ledger.load_external_mol(
         "process.cleaned_melt",
@@ -836,31 +836,15 @@ def test_condensation_dust_edge_ratio_allocation_stays_pool_ratio() -> None:
 
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
 
-    assert _row(payload, "Na")["attribution_method"] == "pool_ratio"
+    assert _row(payload, "Na")["attribution_method"] == "tracked"
     assert {
         row["attribution_method"]
         for row in payload["terminal_species_streams"]
         if row["account"] == "process.condensation_train"
-    } == {"pool_ratio"}
+    } == {"tracked"}
 
 
-@pytest.mark.parametrize(
-    ("missing_key", "message"),
-    (
-        (
-            "material_origin_atom_moles_by_account",
-            "missing typed-origin snapshot",
-        ),
-        (
-            "origin_attribution_methods_by_account",
-            "missing attribution snapshot",
-        ),
-    ),
-)
-def test_nonzero_condensation_snapshot_requires_typed_origin_evidence(
-    missing_key: str,
-    message: str,
-) -> None:
+def test_condensation_campaign_uses_live_species_share_book_when_snapshot_origins_absent() -> None:
     ledger = AtomLedger()
     ledger.load_external(
         "process.raw_feedstock",
@@ -880,26 +864,41 @@ def test_nonzero_condensation_snapshot_requires_typed_origin_evidence(
         SimpleNamespace(hour=0, campaign="C0", campaign_hour=0),
     )
     snapshot = ledger_snapshots_from_sim(sim)[0]
-    snapshot.pop(missing_key)
+    snapshot.pop("material_origin_atom_moles_by_account")
+    snapshot.pop("origin_attribution_methods_by_account")
+    payload = build_yield_disposition(sim, (snapshot,))
 
-    with pytest.raises(OriginUnresolvedError, match=message):
-        build_yield_disposition(sim, (snapshot,))
+    # Campaign physical retention comes from the gross species journal; typed
+    # origin is debit × the live species share and does not need an absolute
+    # origin snapshot to be reconstructed.
+    assert _row(payload, "Na")["destination_fractions"][
+        "cleanup_volatile_product"
+    ] == pytest.approx(1.0)
+    assert _row(payload, "Na")["attribution_method"] == "tracked"
+    assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
 
 
-def test_condensation_campaign_split_requires_origin_atoms_to_match_species() -> None:
+def test_condensation_campaign_origin_uses_live_species_share_book() -> None:
     ledger = AtomLedger()
-    ledger.load_external(
+    ledger.load_external_mol(
         "process.raw_feedstock",
-        {"Na": 1.0},
-        source="feedstock",
+        {"Na": 0.4},
+        source="cleanup feedstock Na",
         material_origin="feedstock",
     )
+    ledger.load_external_mol(
+        "process.raw_feedstock",
+        {"Na": 0.6},
+        source="main reagent Na",
+        material_origin="reagent",
+    )
     sim = _sim(ledger)
+    na_mass = resolve_species_formula("Na").molar_mass_kg_per_mol()
     ledger.move(
         "cleanup_capture",
         "process.raw_feedstock",
         "process.condensation_train",
-        {"Na": 0.4},
+        {"Na": 0.4 * na_mass},
     )
     capture_ledger_snapshot(
         sim,
@@ -909,52 +908,40 @@ def test_condensation_campaign_split_requires_origin_atoms_to_match_species() ->
         "main_capture",
         "process.raw_feedstock",
         "process.condensation_train",
-        {"Na": 0.6},
+        {"Na": 0.6 * na_mass},
     )
     capture_ledger_snapshot(
         sim,
         SimpleNamespace(hour=1, campaign="C2A", campaign_hour=0),
     )
-    snapshots = ledger_snapshots_from_sim(sim)
-    total_mol = 1.0 / resolve_species_formula(
-        "Na",
-        {},
-    ).molar_mass_kg_per_mol()
-    snapshots[1]["material_origin_atom_moles_by_account"][
-        "process.condensation_train"
-    ]["Na"] = {
-        "feedstock": 0.2 * total_mol,
-        "reagent": 0.8 * total_mol,
-    }
-    snapshots[0]["gross_inputs"][
-        "material_origin_atom_moles_by_account"
-    ]["process.condensation_train"]["Na"] = {
-        "feedstock": 0.2 * total_mol,
-        "reagent": 0.2 * total_mol,
-    }
-    snapshots[1]["gross_inputs"][
-        "material_origin_atom_moles_by_account"
-    ]["process.condensation_train"]["Na"] = {
-        "feedstock": 0.8 * total_mol,
-        "reagent": 0.2 * total_mol,
-    }
-    snapshots[0]["gross_events"][0]["material_origin_atom_moles"]["Na"] = {
-        "feedstock": 0.2 * total_mol,
-        "reagent": 0.2 * total_mol,
-    }
-    snapshots[1]["gross_events"][0]["material_origin_atom_moles"]["Na"] = {
-        "feedstock": 0.2 * total_mol,
-        "reagent": 0.2 * total_mol,
-    }
-    snapshots[1]["gross_events"][1]["material_origin_atom_moles"]["Na"] = {
-        "feedstock": 0.6 * total_mol,
-    }
 
-    with pytest.raises(
-        OriginUnresolvedError,
-        match="condensation cleanup split typed origin does not close",
-    ):
-        build_yield_disposition(sim, snapshots)
+    payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
+
+    # Premise: cleanup and main Na share one well-mixed tracked species pool.
+    # The move API takes kg, so each request is mol × MM_Na[kg/mol]. Algebra
+    # gives cleanup 0.4 mol × (0.4 feedstock, 0.6 reagent), and main 0.6 mol ×
+    # the same shares. Units are mol Na-atoms; campaign class affects physical
+    # retention, not molecule origin.
+    rows = [
+        row for row in payload["terminal_species_streams"]
+        if row["account"] == "process.condensation_train"
+    ]
+    assert {row["destination"]: row["terminal_mol"] for row in rows} == {
+        "cleanup_volatile_product": pytest.approx(0.4),
+        "product_condensed": pytest.approx(0.6),
+    }
+    assert {row["attribution_method"] for row in rows} == {"tracked"}
+    assert _row(payload, "Na")["destination_fractions"][
+        "cleanup_volatile_product"
+    ] == pytest.approx(0.4)
+    destination_feedstock_atoms = _row(payload, "Na")["destination_mol_atoms"]
+    assert destination_feedstock_atoms["cleanup_volatile_product"] == pytest.approx(
+        0.16, rel=0.0, abs=1.0e-15
+    )
+    assert destination_feedstock_atoms["product_condensed"] == pytest.approx(
+        0.24, rel=0.0, abs=1.0e-15
+    )
+    assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
 
 
 def test_same_interval_pool_input_and_withdrawal_use_gross_counters() -> None:
@@ -999,7 +986,7 @@ def test_same_interval_pool_input_and_withdrawal_use_gross_counters() -> None:
     assert fractions["cleanup_volatile_product"] == pytest.approx(1.6 / 3.0)
     assert fractions["product_condensed"] == pytest.approx(0.8 / 3.0)
     assert fractions["offgas_vented"] == pytest.approx(0.6 / 3.0)
-    assert _row(payload, "Na")["attribution_method"] == "pool_ratio"
+    assert _row(payload, "Na")["attribution_method"] == "tracked"
 
 
 def test_same_interval_withdrawal_before_input_preserves_event_order() -> None:
@@ -1047,32 +1034,21 @@ def test_same_interval_withdrawal_before_input_preserves_event_order() -> None:
     assert _row(payload, "Na")["attribution_method"] == "tracked"
 
 
-@pytest.mark.parametrize(
-    ("dust_factor", "should_refuse"),
-    ((0.5, False), (1.0, False), (1.1, True)),
-)
-def test_nonpoolable_campaign_dust_liveness_uses_attribution_band(
+@pytest.mark.parametrize("dust_factor", (0.5, 1.0, 1.1))
+def test_condensation_campaign_dust_is_pro_rata_without_commingling_refusal(
     dust_factor: float,
-    should_refuse: bool,
 ) -> None:
     main_mol = 1.0e6
-    dust_mol = (
-        dust_factor
-        * main_mol
-        * AtomLedger().relative_tolerance
-    )
+    dust_mol = dust_factor * main_mol * AtomLedger().relative_tolerance
     ledger = AtomLedger()
     ledger.load_external_mol(
         "process.raw_feedstock",
         {"Fe": main_mol + dust_mol},
-        source="feedstock",
+        source="feedstock iron",
         material_origin="feedstock",
     )
     sim = _sim(ledger)
-    iron_molar_kg = resolve_species_formula(
-        "Fe",
-        {},
-    ).molar_mass_kg_per_mol()
+    iron_molar_kg = resolve_species_formula("Fe", {}).molar_mass_kg_per_mol()
     ledger.move(
         "cleanup_capture",
         "process.raw_feedstock",
@@ -1100,18 +1076,9 @@ def test_nonpoolable_campaign_dust_liveness_uses_attribution_band(
         SimpleNamespace(hour=1, campaign="C2A", campaign_hour=0),
     )
 
-    if should_refuse:
-        with pytest.raises(
-            OriginUnresolvedError,
-            match="condensation withdrawal commingles cleanup/main Fe",
-        ):
-            build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
-    else:
-        payload = build_yield_disposition(
-            sim,
-            ledger_snapshots_from_sim(sim),
-        )
-        assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
+    payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
+    assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
+    assert _row(payload, "Fe")["attribution_method"] == "tracked"
 
 
 def test_origin_unattributed_salami_sequence_refuses_cumulatively() -> None:

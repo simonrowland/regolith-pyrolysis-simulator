@@ -908,11 +908,23 @@ def test_retained_holdup_debit_uses_species_origins_not_account_mix():
     assert public_o["reagent"] == pytest.approx(3.0, rel=0.0, abs=1e-15)
 
 
-def test_species_book_flow_uses_only_the_debit_from_that_species():
+def test_species_book_flow_uses_committed_gross_from_that_species():
     ledger = AtomLedger()
     account = "process.overhead_gas"
     species = "CrO3"
     sibling_o2 = 1.0e6
+    ledger.load_external_mol(
+        account,
+        {species: 0.5},
+        source="feedstock CrO3",
+        material_origin="feedstock",
+    )
+    ledger.load_external_mol(
+        account,
+        {"O2": sibling_o2},
+        source="feedstock O2",
+        material_origin="feedstock",
+    )
     transition = LedgerTransition(
         name="species_book_gross_scope",
         debits=(ledger.debit_mol(account, {species: 0.5, "O2": sibling_o2}),),
@@ -922,21 +934,27 @@ def test_species_book_flow_uses_only_the_debit_from_that_species():
         }),),
     )
 
-    # Premise: only the debit touches the overhead species book; the O-bearing
-    # product credit is terminal.offgas. Algebra: the debit lot itself is
-    # 0.5 mol CrO3 × 3 O atoms per molecule = 1.5 mol O-atoms; the 1e6 mol
-    # sibling O2 has a different species key. Units are mol O-atoms. Limit:
-    # this reads the debit, not a broader account-level gross-flow scale.
-    assert transition.debits[0].atom_moles_for(ledger.registry)["O"] == pytest.approx(
-        1.5, rel=0.0, abs=0.0
-    )
+    # Premise: only committed withdrawals enter this book-scoped journal.
+    # Algebra: 0.5 mol CrO3 × 3 O atoms/molecule = 1.5 mol O-atoms; the 1e6
+    # mol O2 sibling has a separate species key. Units are mol O-atoms. Limit:
+    # this reads a committed species flow, not account-wide gross oxygen.
+    ledger.apply(transition)
+    gross = ledger.gross_account_flows()["withdrawals"]["species_mol_by_account"][account]
+    assert gross[species] == pytest.approx(0.5, rel=0.0, abs=0.0)
+    assert gross["O2"] == pytest.approx(sibling_o2, rel=0.0, abs=0.0)
+    assert gross[species] * resolve_species_formula(
+        species, ledger.registry
+    ).elements["O"] == pytest.approx(1.5, rel=0.0, abs=0.0)
 
 
 @pytest.mark.parametrize(
-    "account", ["process.overhead_gas", "process.cleaned_melt"]
+    "account",
+    ["process.overhead_gas", "process.cleaned_melt", "reservoir.fo2_buffer"],
 )
 def test_tiny_identity_transfer_preserves_both_origin_shares(account):
     ledger = AtomLedger()
+    if account == "reservoir.fo2_buffer":
+        ledger.set_account_policy(account, AccountPolicy.reservoir(account))
     for origin in ("feedstock", "reagent"):
         ledger.load_external_mol(
             account, {"Na": 1.0e-180}, source=f"tiny {origin} Na",
@@ -960,6 +978,105 @@ def test_tiny_identity_transfer_preserves_both_origin_shares(account):
         assert lot.origin_atom_moles["reagent"]["Na"] == pytest.approx(
             5.0e-181, rel=1.0e-15, abs=0.0
         )
+
+
+@pytest.mark.parametrize("account", ["process.cleaned_melt", "reservoir.fo2_buffer"])
+def test_single_origin_na_debit_from_element_share_pool(account):
+    ledger = AtomLedger()
+    if account == "reservoir.fo2_buffer":
+        ledger.set_account_policy(account, AccountPolicy.reservoir(account))
+    ledger.load_external_mol(
+        account,
+        {"Na": 1.0},
+        source="single-origin Na",
+        material_origin="feedstock",
+    )
+
+    applied = ledger.move(
+        "single_origin_na_debit",
+        account,
+        "terminal.offgas",
+        {"Na": resolve_species_formula("Na").molar_mass_kg_per_mol()},
+    )
+
+    assert applied.debits[0].origin_atom_moles["feedstock"]["Na"] == pytest.approx(
+        1.0, rel=0.0, abs=0.0
+    )
+    assert applied.credits[0].origin_atom_moles["feedstock"]["Na"] == pytest.approx(
+        1.0, rel=0.0, abs=0.0
+    )
+
+
+def test_authorized_unseeded_reagent_reservoir_draw_is_reagent_origin():
+    ledger = AtomLedger()
+    reservoir = "reservoir.reagent.Na"
+    molar_mass = resolve_species_formula("Na").molar_mass_kg_per_mol()
+    ledger.set_account_policy(
+        reservoir,
+        AccountPolicy.reservoir(reservoir, {"Na": molar_mass}),
+    )
+
+    applied = ledger.move(
+        "authorized_reagent_credit_line_draw",
+        reservoir,
+        "process.reagent_inventory",
+        {"Na": molar_mass},
+        material_origin="reagent",
+    )
+
+    assert ledger.mol_by_account(reservoir)["Na"] == pytest.approx(
+        -1.0, rel=0.0, abs=0.0
+    )
+    assert ledger.mol_by_account("process.reagent_inventory")["Na"] == pytest.approx(
+        1.0, rel=0.0, abs=0.0
+    )
+    assert applied.credits[0].origin_atom_moles["reagent"]["Na"] == pytest.approx(
+        1.0, rel=0.0, abs=0.0
+    )
+
+
+@pytest.mark.parametrize("account", ["process.cleaned_melt", "reservoir.fo2_buffer"])
+def test_cleaned_pool_same_transition_cro3_to_cro_and_o2(account):
+    ledger = AtomLedger()
+    if account == "reservoir.fo2_buffer":
+        ledger.set_account_policy(account, AccountPolicy.reservoir(account))
+    ledger.load_external_mol(
+        account,
+        {"CrO3": 1.0},
+        source="feedstock CrO3",
+        material_origin="feedstock",
+    )
+    source = {"account": account, "species": "CrO3"}
+    credits = (
+        ledger.credit_mol(
+            account,
+            {"CrO": 1.0},
+            meta={"origin_credit_sources": {account: {"CrO": {
+                "Cr": [{**source, "mol_atoms": 1.0}],
+                "O": [{**source, "mol_atoms": 1.0}],
+            }}}},
+        ),
+        ledger.credit_mol(
+            account,
+            {"O2": 1.0},
+            meta={"origin_credit_sources": {account: {"O2": {
+                "O": [{**source, "mol_atoms": 2.0}],
+            }}}},
+        ),
+    )
+    applied = ledger.apply(LedgerTransition(
+        name="cleaned_pool_cro3_reduction",
+        debits=(ledger.debit_mol(account, {"CrO3": 1.0}),),
+        credits=credits,
+    ))
+
+    assert ledger.mol_by_account(account) == {"CrO": 1.0, "O2": 1.0}
+    assert applied.credits[0].origin_atom_moles["feedstock"] == {
+        "Cr": pytest.approx(1.0), "O": pytest.approx(1.0)
+    }
+    assert applied.credits[1].origin_atom_moles["feedstock"]["O"] == pytest.approx(
+        2.0, rel=0.0, abs=0.0
+    )
 
 
 def test_opt_in_origin_invariant_names_transition_account_element_and_sums(

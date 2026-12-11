@@ -424,9 +424,15 @@ def test_relief_is_capped_by_post_admission_remainder():
         molar_mass_kg_mol=M_O2,
     )
 
+    # INPUTS: 10 mol total contains 2 mol inlet and 8 mol evolved. Admission
+    # and relief are physical first (1 + 9 mol); each product credit is then
+    # split by 8/10 feedstock and 2/10 reagent shares. Units are mol O2; the
+    # origin split cannot change capacity admission or relief.
     assert partition.external_mol == pytest.approx(2.0)
-    assert partition.admitted_mol == pytest.approx(1.0)
-    assert partition.relieved_mol == pytest.approx(7.0)
+    assert partition.admitted_mol == pytest.approx(0.8)
+    assert partition.relieved_mol == pytest.approx(7.2)
+    assert partition.physical_admitted_mol == pytest.approx(1.0)
+    assert partition.physical_relieved_mol == pytest.approx(9.0)
     assert partition.held_mol == 0.0
     assert partition.debited_mol == pytest.approx(10.0)
 

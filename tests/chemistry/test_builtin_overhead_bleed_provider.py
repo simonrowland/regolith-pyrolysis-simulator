@@ -641,16 +641,13 @@ def test_external_o2_bleed_is_not_stored_as_melt_offgas_product(
         feedstocks_data,
         setpoints_data,
     )
-    o2_molar_mass = resolve_species_formula(
-        "O2",
-        sim.species_formula_registry,
-    ).molar_mass_kg_per_mol()
-    sim.atom_ledger.load_external(
-        "process.overhead_gas",
-        {"O2": 10.0 * o2_molar_mass},
-        source="test mixed overhead oxygen",
-        material_origin="feedstock",
-    )
+    for origin, amount in (("feedstock", 6.0), ("reagent", 4.0)):
+        sim.atom_ledger.load_external_mol(
+            "process.overhead_gas",
+            {"O2": amount},
+            source=f"test mixed overhead {origin} oxygen",
+            material_origin=origin,
+        )
 
     result = sim._dispatch_and_commit(
         ChemistryIntent.OVERHEAD_BLEED,
@@ -686,12 +683,13 @@ def test_finite_capacity_commits_admission_and_continuous_relief_once(
     o2_molar_mass = resolve_species_formula(
         "O2", sim.species_formula_registry
     ).molar_mass_kg_per_mol()
-    sim.atom_ledger.load_external(
-        "process.overhead_gas",
-        {"O2": 12.0 * o2_molar_mass},
-        source="test finite-capacity overhead oxygen",
-        material_origin="feedstock",
-    )
+    for origin, amount in (("feedstock", 10.0), ("reagent", 2.0)):
+        sim.atom_ledger.load_external_mol(
+            "process.overhead_gas",
+            {"O2": amount},
+            source=f"test finite-capacity {origin} overhead oxygen",
+            material_origin=origin,
+        )
     before_transitions = len(sim.atom_ledger.transitions)
     mre_before = sim.atom_ledger.mol_by_account(
         "terminal.oxygen_mre_anode_stored"
@@ -718,21 +716,21 @@ def test_finite_capacity_commits_admission_and_continuous_relief_once(
     assert len(sim.atom_ledger.transitions) == before_transitions + 1
     assert diagnostic["o2_admitted_mol"] == pytest.approx(1.0)
     assert diagnostic["o2_relieved_mol"] == pytest.approx(1.0)
-    assert diagnostic["external_o2_bled_mol"] == pytest.approx(2.0)
-    assert diagnostic["o2_held_mol"] == pytest.approx(8.0)
-    assert diagnostic["bled_o2_mol"] == pytest.approx(4.0)
+    assert diagnostic["external_o2_bled_mol"] == pytest.approx(1.0 / 3.0)
+    assert diagnostic["o2_held_mol"] == pytest.approx(10.0)
+    assert diagnostic["bled_o2_mol"] == pytest.approx(2.0)
     assert sim.atom_ledger.mol_by_account("process.overhead_gas")[
         "O2"
-    ] == pytest.approx(8.0)
+    ] == pytest.approx(10.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_melt_offgas_stored"
-    )["O2"] == pytest.approx(1.0)
+    )["O2"] == pytest.approx(5.0 / 6.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_melt_offgas_vented_to_vacuum"
-    )["O2"] == pytest.approx(1.0)
+    )["O2"] == pytest.approx(5.0 / 6.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_bubbler_external_vented_to_vacuum"
-    )["O2"] == pytest.approx(2.0)
+    )["O2"] == pytest.approx(1.0 / 3.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_mre_anode_stored"
     ).get("O2", 0.0) == pytest.approx(mre_before)
@@ -740,6 +738,81 @@ def test_finite_capacity_commits_admission_and_continuous_relief_once(
         (abs(value) for value in result.transition.atom_balance_proof.values()),
         default=0.0,
     ) <= 1e-12
+
+
+def test_finite_capacity_physical_bleed_is_independent_of_o2_origin(
+    vapor_pressure_data, feedstocks_data, setpoints_data
+):
+    outcomes = []
+    o2_molar_mass = resolve_species_formula("O2").molar_mass_kg_per_mol()
+    for origin_moles in (
+        {"feedstock": 10.0},
+        {"feedstock": 8.0, "reagent": 2.0},
+    ):
+        sim = _build_sim(
+            "lunar_mare_low_ti",
+            vapor_pressure_data,
+            feedstocks_data,
+            setpoints_data,
+        )
+        for origin, amount in origin_moles.items():
+            sim.atom_ledger.load_external_mol(
+                "process.overhead_gas",
+                {"O2": amount},
+                source=f"{origin} O2 in overhead",
+                material_origin=origin,
+            )
+        result = sim._dispatch_and_commit(
+            ChemistryIntent.OVERHEAD_BLEED,
+            control_inputs={
+                "force_drain_all": True,
+                "bleed_conductance_kg_s": 1.0,
+                "p_total_bar": 1.0,
+                "p_downstream_bar": 0.0,
+                "external_o2_in_overhead_mol": origin_moles.get("reagent", 0.0),
+                "cold_train_capacity": FiniteCapacity(0.1 * o2_molar_mass),
+                "dt_hr": 1.0,
+                # With p_ref == p_open the valid positive relief coefficient
+                # has no pressure excess to act on; admission alone sets the
+                # 0.1 mol physical draw in this origin-independence case.
+                "p_ref_Pa": 900.0,
+                "p_open_Pa": 900.0,
+                "vessel_rating_Pa": 2000.0,
+                "k_relief_kg_hr_Pa": o2_molar_mass / 100.0,
+            },
+        )
+
+        assert result.status == "ok"
+        assert result.transition is not None
+        diagnostic = dict(result.diagnostic or {})
+        assert diagnostic["physical_o2_debited_mol"] == pytest.approx(
+            0.1, rel=0.0, abs=1.0e-15
+        )
+        assert diagnostic["o2_admitted_mol"] == pytest.approx(
+            0.1, rel=0.0, abs=1.0e-15
+        )
+        assert sim.atom_ledger.mol_by_account("process.overhead_gas")["O2"] == pytest.approx(
+            9.9, rel=0.0, abs=2.0e-15
+        )
+        origins = sim.atom_ledger.origin_atom_moles_by_account()
+        expected_feedstock_o = 2.0 * (0.1 * origin_moles["feedstock"] / 10.0)
+        expected_reagent_o = 2.0 * (0.1 * origin_moles.get("reagent", 0.0) / 10.0)
+        stored = origins.get("terminal.oxygen_melt_offgas_stored", {}).get("O", {})
+        external = origins.get(
+            "terminal.oxygen_bubbler_external_vented_to_vacuum", {}
+        ).get("O", {})
+        assert stored.get("feedstock", 0.0) == pytest.approx(
+            expected_feedstock_o, rel=0.0, abs=1.0e-15
+        )
+        assert external.get("reagent", 0.0) == pytest.approx(
+            expected_reagent_o, rel=0.0, abs=1.0e-15
+        )
+        outcomes.append(diagnostic["physical_o2_debited_mol"])
+
+    # Premise: identical physical O2 stock and cold-train capacity determine
+    # the physical debit before provenance. Algebra gives 0.1 kg/h × 1 h / M_O2
+    # = 0.1 mol; units are mol O2. Limit: only the origin split changes.
+    assert outcomes == pytest.approx([0.1, 0.1], rel=0.0, abs=1.0e-15)
 
 
 def test_finite_capacity_relief_flows_with_zero_ordinary_conductance(
@@ -754,12 +827,13 @@ def test_finite_capacity_relief_flows_with_zero_ordinary_conductance(
     o2_molar_mass = resolve_species_formula(
         "O2", sim.species_formula_registry
     ).molar_mass_kg_per_mol()
-    sim.atom_ledger.load_external(
-        "process.overhead_gas",
-        {"O2": 12.0 * o2_molar_mass},
-        source="zero-conductance relief fixture",
-        material_origin="feedstock",
-    )
+    for origin, amount in (("feedstock", 10.0), ("reagent", 2.0)):
+        sim.atom_ledger.load_external_mol(
+            "process.overhead_gas",
+            {"O2": amount},
+            source=f"zero-conductance relief {origin} O2",
+            material_origin=origin,
+        )
 
     result = sim._dispatch_and_commit(
         ChemistryIntent.OVERHEAD_BLEED,
@@ -782,14 +856,17 @@ def test_finite_capacity_relief_flows_with_zero_ordinary_conductance(
     assert diagnostic["candidate_bled_o2_mol"] == 0.0
     assert diagnostic["o2_admitted_mol"] == 0.0
     assert diagnostic["o2_relieved_mol"] == pytest.approx(1.0)
-    assert diagnostic["external_o2_bled_mol"] == 0.0
-    assert diagnostic["o2_held_mol"] == pytest.approx(9.0)
+    assert diagnostic["external_o2_bled_mol"] == pytest.approx(1.0 / 6.0)
+    assert diagnostic["o2_held_mol"] == pytest.approx(11.0)
     assert sim.atom_ledger.mol_by_account("process.overhead_gas")[
         "O2"
     ] == pytest.approx(11.0)
     assert sim.atom_ledger.mol_by_account(
         "terminal.oxygen_melt_offgas_vented_to_vacuum"
-    )["O2"] == pytest.approx(1.0)
+    )["O2"] == pytest.approx(5.0 / 6.0)
+    assert sim.atom_ledger.mol_by_account(
+        "terminal.oxygen_bubbler_external_vented_to_vacuum"
+    )["O2"] == pytest.approx(1.0 / 6.0)
     assert max(
         (abs(value) for value in result.transition.atom_balance_proof.values()),
         default=0.0,

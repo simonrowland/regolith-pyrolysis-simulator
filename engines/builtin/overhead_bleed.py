@@ -288,10 +288,14 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
             else 0.0
         )
         melt_o2_bled_mol = max(0.0, bled_o2_mol - external_o2_bled_mol)
+        actual_o2_debit_mol = bled_o2_mol
         capacity = controls.get("cold_train_capacity")
         o2_held_mol = 0.0
         o2_accumulated_mol = 0.0
         cistern_fill_kg = 0.0
+        physical_o2_admitted_mol = 0.0
+        physical_o2_accumulated_mol = 0.0
+        physical_o2_relieved_mol = 0.0
         accumulator_enabled = controls.get("accumulator_enabled") is True
         from simulator.thermal_train import FiniteCapacity
 
@@ -350,6 +354,10 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
                 o2_accumulated_mol = partition.accumulated_mol
                 melt_o2_vented_mol = partition.relieved_mol
                 o2_held_mol = partition.held_mol
+                actual_o2_debit_mol = partition.debited_mol
+                physical_o2_admitted_mol = partition.physical_admitted_mol
+                physical_o2_accumulated_mol = partition.physical_accumulated_mol
+                physical_o2_relieved_mol = partition.physical_relieved_mol
                 melt_o2_bled_mol = (
                     o2_stored_mol
                     + o2_accumulated_mol
@@ -361,14 +369,9 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
         else:
             melt_o2_vented_mol = 0.0
             o2_stored_mol = melt_o2_bled_mol
+            physical_o2_admitted_mol = o2_stored_mol
         o2_vented_mol = melt_o2_vented_mol + external_o2_bled_mol
         debited_mol = dict(candidate_bled_mol)
-        actual_o2_debit_mol = (
-            external_o2_bled_mol
-            + o2_stored_mol
-            + o2_accumulated_mol
-            + melt_o2_vented_mol
-        )
         if actual_o2_debit_mol > 0.0:
             debited_mol[OXYGEN_SPECIES] = actual_o2_debit_mol
         else:
@@ -466,12 +469,14 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
                     for species, mol in debited_mol.items()
                 ),
                 "bled_o2_mol": debited_mol.get(OXYGEN_SPECIES, 0.0),
+                "physical_o2_debited_mol": actual_o2_debit_mol,
                 "bled_o2_kg": debited_mol.get(OXYGEN_SPECIES, 0.0)
                 * molar_mass.get(OXYGEN_SPECIES, 0.0),
                 "candidate_bled_o2_mol": bled_o2_mol,
                 "o2_stored_mol": o2_stored_mol,
-                "o2_admitted_mol": o2_stored_mol,
-                "o2_relieved_mol": melt_o2_vented_mol,
+                "o2_admitted_mol": physical_o2_admitted_mol,
+                "o2_relieved_mol": physical_o2_relieved_mol,
+                "o2_accumulated_mol": physical_o2_accumulated_mol,
                 "o2_held_mol": o2_held_mol,
                 "o2_vented_mol": o2_vented_mol,
                 "o2_vented_kg": o2_vented_mol * molar_mass.get(
@@ -489,18 +494,17 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
                 "p_ref_Pa": controls.get("p_ref_Pa"),
                 **(
                     {
-                        "o2_accumulated_mol": o2_accumulated_mol,
                         "cistern_fill_kg": cistern_fill_kg,
                         "cistern_fill_after_kg": (
                             cistern_fill_kg
-                            + o2_accumulated_mol
+                            + physical_o2_accumulated_mol
                             * molar_mass.get(OXYGEN_SPECIES, 0.0)
                         ),
                         "cavern_capacity_kg": controls[
                             "cavern_capacity_kg"
                         ],
                         "refreeze_duty_kWh_deferred": (
-                            o2_accumulated_mol
+                            physical_o2_accumulated_mol
                             * OXYGEN_VAPORIZATION_ENTHALPY_J_PER_MOL
                             / 3_600_000.0
                         ),

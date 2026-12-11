@@ -29,15 +29,14 @@ class OxygenShadowPartition:
     accumulated_mol: float
     relieved_mol: float
     held_mol: float
+    physical_debited_mol: float
+    physical_admitted_mol: float
+    physical_accumulated_mol: float
+    physical_relieved_mol: float
 
     @property
     def debited_mol(self) -> float:
-        return (
-            self.external_mol
-            + self.admitted_mol
-            + self.accumulated_mol
-            + self.relieved_mol
-        )
+        return self.physical_debited_mol
 
 
 @dataclass(frozen=True)
@@ -104,58 +103,62 @@ def partition_melt_oxygen(
     cistern_fill_kg: float = 0.0,
     cavern_capacity_kg: float = 0.0,
 ) -> OxygenShadowPartition:
-    # O2 molecules leave a well-mixed headspace, so destinations on the
-    # feedstock side determine the committed feedstock share; the accompanying
-    # inlet share is then sized from the same O2 pool ratio. If F is feedstock
-    # O2 and R is reagent O2, a feedstock debit M implies total debit
-    # M*(F+R)/F and reagent debit M*R/F. Units are mol O2; the fractions are
-    # dimensionless. With 10 mol total (8 feedstock, 2 reagent), a 0.1 mol
-    # capacity admission therefore debits 0.125 mol total, including 0.025
-    # reagent mol. Inlet-only pools debit the requested bleed entirely as
-    # reagent; coproduct-only pools debit only feedstock; zero O2 debits zero.
+    # O2 molecules leave a well-mixed headspace. First solve physical admission,
+    # cistern fill and relief using total stock and capacity only; then split
+    # each physical exit by the inlet share. Units are mol O2 and dimensionless
+    # fractions. Thus 10 mol with 0.1 mol admission always admits 0.1 mol,
+    # whether 0 or 2 mol came from inlet. Inlet-only exits are reagent, evolved
+    # only exits are feedstock, and zero O2 gives zero in every bucket.
     external_holdup = min(
         max(0.0, external_o2_holdup_mol), max(0.0, overhead_o2_mol)
     )
-    melt_inventory = max(0.0, overhead_o2_mol - external_holdup)
-    melt_bled = (
-        min(
-            melt_inventory,
-            max(0.0, bled_o2_mol) * melt_inventory / overhead_o2_mol,
-        )
-        if overhead_o2_mol > 0.0
-        else 0.0
-    )
-    admitted = min(
-        melt_bled,
+    physical_stock = max(0.0, overhead_o2_mol)
+    physical_bled = min(physical_stock, max(0.0, bled_o2_mol))
+    physical_admitted = min(
+        physical_bled,
         capacity.value_kg_hr * dt_hr / molar_mass_kg_mol,
     )
-    remainder = max(0.0, melt_inventory - admitted)
-    accumulated = 0.0
+    remainder = max(0.0, physical_stock - physical_admitted)
+    physical_accumulated = 0.0
     if accumulator_enabled:
         available_cistern_kg = max(0.0, cavern_capacity_kg - cistern_fill_kg)
-        accumulated = min(
+        physical_accumulated = min(
             remainder,
             available_cistern_kg / molar_mass_kg_mol,
         )
-        remainder = max(0.0, remainder - accumulated)
+        remainder = max(0.0, remainder - physical_accumulated)
     relief_law_mol = (
         k_relief_kg_hr_Pa
         * max(0.0, p_o2_Pa - p_open_Pa)
         * dt_hr
         / molar_mass_kg_mol
     )
-    relieved = min(remainder, max(0.0, relief_law_mol))
-    held = max(0.0, remainder - relieved)
-    feedstock_debit = admitted + accumulated + relieved
-    if melt_inventory > 0.0:
-        external = min(
-            external_holdup,
-            feedstock_debit * external_holdup / melt_inventory,
-        )
-    else:
-        external = min(external_holdup, max(0.0, bled_o2_mol))
+    physical_relieved = min(remainder, max(0.0, relief_law_mol))
+    physical_debited = math.fsum((
+        physical_admitted, physical_accumulated, physical_relieved
+    ))
+    held = max(0.0, physical_stock - physical_debited)
+    external_share = (
+        external_holdup / physical_stock if physical_stock > 0.0 else 0.0
+    )
+    feedstock_share = 1.0 - external_share
+    admitted = physical_admitted * feedstock_share
+    accumulated = physical_accumulated * feedstock_share
+    relieved = physical_relieved * feedstock_share
+    # Close the last origin bucket against the physical debit. This keeps the
+    # two explicit credit sides summing to the same mol quantity without
+    # letting a share-dependent roundoff alter capacity or relief.
+    external = physical_debited - math.fsum((admitted, accumulated, relieved))
     return OxygenShadowPartition(
-        external, admitted, accumulated, relieved, held
+        external,
+        admitted,
+        accumulated,
+        relieved,
+        held,
+        physical_debited,
+        physical_admitted,
+        physical_accumulated,
+        physical_relieved,
     )
 
 
@@ -253,7 +256,9 @@ def solve_capacity_shadow(
             0,
         )
     if not isinstance(capacity, FiniteCapacity):
-        oxygen = OxygenShadowPartition(0.0, 0.0, 0.0, 0.0, 0.0)
+        oxygen = OxygenShadowPartition(
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+        )
         return CapacityShadowResult(
             capacity=capacity,
             partial_pressures_Pa={},
@@ -282,7 +287,9 @@ def solve_capacity_shadow(
     delta_history: list[float] = []
     final_bled: dict[str, float] = {}
     final_offgas: dict[str, float] = {}
-    final_oxygen = OxygenShadowPartition(0.0, 0.0, 0.0, 0.0, 0.0)
+    final_oxygen = OxygenShadowPartition(
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+    )
     final_flux: dict[str, float] = {}
     final_source_mol_hr: dict[str, float] = {}
     final_evolved: dict[str, float] = {}

@@ -437,14 +437,43 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     closure_products: dict[str, float] = {}
                     for raw_product in closure_leg_products_original:
                         product = str(raw_product)
-                        expected_total = math.fsum(
-                            (
-                                float(products.get(raw_product, 0.0)) / original_extent
-                            ) * float(leg.get("vapour_mol") or 0.0)
-                            for leg, original_extent, products
+                        product_coefficients = [
+                            float(products.get(raw_product, 0.0)) / original_extent
+                            for _, original_extent, products
                             in original_leg_stoichiometry
+                        ]
+                        common_coefficient = (
+                            product_coefficients[0]
+                            if product_coefficients
+                            and all(
+                                coefficient == product_coefficients[0]
+                                for coefficient in product_coefficients
+                            )
+                            else None
                         )
-                        other_products = math.fsum(
+                        if common_coefficient is not None:
+                            # Premise: every booked leg makes this product at
+                            # the same stoichiometric coefficient. Algebra
+                            # derives its target from the already-closed debit
+                            # extent (live stock minus reactive debit), not a
+                            # rounded sum of four independently scaled legs.
+                            # Units are mol product = mol vapor × mol/mol.
+                            # Limit: differing leg stoichiometries use the
+                            # individual booked-leg sum below.
+                            closed_debit_extent = overhead_species_mol - reactive_mol
+                            expected_total = (
+                                common_coefficient * closed_debit_extent
+                            )
+                        else:
+                            expected_total = math.fsum(
+                                (
+                                    float(products.get(raw_product, 0.0))
+                                    / original_extent
+                                ) * float(leg.get("vapour_mol") or 0.0)
+                                for leg, original_extent, products
+                                in original_leg_stoichiometry
+                            )
+                        other_product_terms = [
                             float(
                                 dict(leg.get("products_mol") or {}).get(
                                     product, 0.0
@@ -452,8 +481,39 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                             )
                             for leg, _, _ in original_leg_stoichiometry
                             if leg is not closure_leg
-                        )
+                        ]
+                        other_products = math.fsum(other_product_terms)
                         closed_product = expected_total - other_products
+                        committed_product_total = math.fsum((
+                            *other_product_terms,
+                            closed_product,
+                        ))
+                        if committed_product_total != expected_total:
+                            # Premise: subtracting a rounded sum can produce a
+                            # residual whose re-sum lands one ULP beside the
+                            # stoichiometric product target. Algebra moves the
+                            # closure product by one representable step toward
+                            # that target until fsum is exact. Units are mol
+                            # product. Limit: this only closes floating-point
+                            # representation; a non-adjacent mismatch refuses.
+                            direction = (
+                                math.inf
+                                if committed_product_total < expected_total
+                                else 0.0
+                            )
+                            closed_product = math.nextafter(
+                                closed_product, direction
+                            )
+                            if math.fsum((
+                                *other_product_terms,
+                                closed_product,
+                            )) != expected_total:
+                                raise OriginUnresolvedError(
+                                    "booked condensation product cannot close "
+                                    "on one representable step: "
+                                    f"target={expected_total!r}, "
+                                    f"other={other_products!r}"
+                                )
                         if closed_product < 0.0:
                             raise OriginUnresolvedError(
                                 "booked condensation product closure is negative: "

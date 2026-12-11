@@ -434,11 +434,10 @@ def resolve_catalog_species_formula(
 ) -> SpeciesFormula:
     """Resolve a catalog species alias to the one canonical formula value.
 
-    Premise: catalog aliases may differ from the chemical formula used by the
-    ledger (for example ``TiO2_gas`` declares ``TiO2``). Resolve that declared
-    formula before consulting the formula registry; a ``_gas`` alias without
-    a declaration fails typed even if an alias-shaped registry key exists.
-    Units are the registry's molar formula units. Limit: this does not infer
+    Premise: a catalog declaration is authoritative, then the formula
+    registry's own alias/species entry is authoritative. Resolve in that order
+    so a registry-backed species works even when the optional catalog row is
+    absent. Units are the registry's molar formula units. Limit: do not infer
     aliases by editing identifier strings or apply catalog molar-mass fields.
     """
     species_id = str(species)
@@ -455,13 +454,13 @@ def resolve_catalog_species_formula(
         declared = row.get("formula") or row.get("formula_alias")
         if declared:
             formula_id = str(declared)
-    if species_id.endswith("_gas") and formula_id == species_id:
-        # An alias key in a registry is not itself a declaration of what the
-        # gas formula means. Require the catalog's explicit formula mapping;
-        # otherwise different callers could resolve the same identifier by
-        # parsing, stripping, or trusting an alias-shaped registry key.
+    if row is not None and formula_id != species_id:
+        return resolve_species_formula(formula_id, registry)
+    if registry is not None and species_id in registry:
+        return resolve_species_formula(species_id, registry)
+    if species_id.endswith("_gas"):
         raise UnknownSpeciesError(
-            f"gas alias {species_id!r} has no declared catalog formula"
+            f"gas alias {species_id!r} has no declared formula or registry entry"
         )
     return resolve_species_formula(formula_id, registry)
 

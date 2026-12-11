@@ -1733,6 +1733,27 @@ def _configure_o2_bubbler(
     })
 
 
+def test_no_flux_bubbler_refusal_only_resets_condensation_withheld_notice() -> None:
+    sim = _make_sim()
+    sim.melt.campaign = CampaignPhase.C0
+    sim.campaign_mgr.overrides.setdefault(CampaignPhase.C0.name, {}).update({
+        "o2_bubbler_kg_per_hr": -1.0,
+    })
+    sim._last_evaporation_flux_diagnostic = {
+        "evaporation_series_resistance": {"status": "prior committed row"},
+        "condensation_withheld": {"old_hour": True},
+    }
+    hour_before = sim.melt.hour
+
+    snapshot = sim._step_one_hour()
+
+    assert sim.melt.hour == hour_before
+    assert snapshot.hour == hour_before
+    assert sim._last_evaporation_flux_diagnostic == {
+        "evaporation_series_resistance": {"status": "prior committed row"},
+    }
+
+
 def _seed_o2_bubbler_redox_state(
     sim: PyrolysisSimulator,
     *,
