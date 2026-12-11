@@ -542,9 +542,11 @@ def test_cro3_species_origin_book_reanchors_each_commit_and_keeps_gate():
 
     # Premise: repeated species transfers can each round by a few ulps.
     # Algebra: every commit re-anchors the CrO3 O-origin sum to 3*n(CrO3),
-    # preventing those bounded per-commit residues from accumulating. Units
-    # are mol O-atoms. Limit: a single discrepancy above 5e-14 relative still
-    # refuses instead of being scaled into a plausible origin allocation.
+    # preventing those bounded per-commit residues from accumulating. In the
+    # later move, the 0.5 mol CrO3 is both debited and credited, so its gross
+    # same-commit O flow is 2 * 0.5 * 3 = 3 mol-atoms; the 1e6 mol sibling O2
+    # flow is excluded from this species-book gate. Units are mol O-atoms.
+    # Limit: a single discrepancy above 5e-14 * 3 still refuses.
     step_mol = 1.0e-4
     molar_mass = formula.molar_mass_kg_per_mol()
     for index in range(100):
@@ -582,7 +584,7 @@ def test_cro3_species_origin_book_reanchors_each_commit_and_keeps_gate():
                 .molar_mass_kg_per_mol(),
             },
         )
-    assert "gross_species_element_atoms=1.5" in str(error.value)
+    assert "gross_species_element_atoms=3.0" in str(error.value)
 
 
 def test_opt_in_origin_invariant_names_transition_account_element_and_sums(
