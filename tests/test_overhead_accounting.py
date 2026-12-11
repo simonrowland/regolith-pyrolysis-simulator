@@ -4649,7 +4649,9 @@ def test_hourly_vacuum_trace_is_the_stock_not_the_command(monkeypatch):
     # Kress call could consume that stock before the wall snapshot; skip only
     # that reaction here so the wall reader sees the loaded mol O2 unchanged.
     # Limit: the production hour path and wall snapshot still run normally.
-    monkeypatch.setattr(sim, "_apply_fe_redox_respeciation", lambda: None)
+    monkeypatch.setattr(
+        sim, "_apply_fe_redox_respeciation", lambda **_kwargs: None
+    )
     sim.melt.campaign = CampaignPhase.C2B
     sim.melt.atmosphere = Atmosphere.HARD_VACUUM
     sim.melt.p_total_mbar = 0.2
@@ -4725,7 +4727,9 @@ def test_hourly_small_stock_segment_law_is_the_stock_not_the_share(monkeypatch):
     # headspace stock. Pre-batch Kress respeciation can consume some of that
     # stock, which would test redox instead of the wall segment law; isolate
     # the loaded mol O2 for this reader check. Limit: step and wall routing run.
-    monkeypatch.setattr(sim, "_apply_fe_redox_respeciation", lambda: None)
+    monkeypatch.setattr(
+        sim, "_apply_fe_redox_respeciation", lambda **_kwargs: None
+    )
     sim.melt.campaign = CampaignPhase.C2B
     sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
     sim.melt.p_total_mbar = 0.2

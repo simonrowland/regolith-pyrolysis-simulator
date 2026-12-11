@@ -1587,6 +1587,19 @@ class EvaporationMixin:
         if not species_ids:
             from simulator.overhead import read_hour_wall_oxygen_partial_Pa
 
+            prior_mapping = prior if isinstance(prior, Mapping) else {}
+            prior_wall_rows = [
+                dict(row)
+                for row in list(
+                    prior_mapping.get('sink_wall_pO2_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            prior_flags = [
+                str(flag)
+                for flag in list(prior_mapping.get('flags') or [])
+                if isinstance(flag, str)
+            ]
             self._surface_backpressure_partials_Pa = dict(cover)
             diagnostic = {
                 'partial_pressures_Pa': dict(cover),
@@ -1595,11 +1608,16 @@ class EvaporationMixin:
                 'duct_wall_pO2_Pa': read_hour_wall_oxygen_partial_Pa(
                     self.melt
                 ),
+                'sink_wall_pO2_unavailable': prior_wall_rows,
                 'residual_Pa': 0.0,
                 'tolerance_Pa': 0.0,
                 'iterations': 0,
                 'status': 'ok',
             }
+            if prior_wall_rows and 'sink_wall_pO2_unavailable' not in prior_flags:
+                prior_flags.append('sink_wall_pO2_unavailable')
+            if prior_flags:
+                diagnostic['flags'] = prior_flags
             if retained_terms:
                 diagnostic['closed_form_terms'] = retained_terms
             self._surface_backpressure_diagnostic = diagnostic

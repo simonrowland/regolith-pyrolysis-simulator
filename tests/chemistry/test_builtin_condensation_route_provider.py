@@ -67,6 +67,29 @@ from simulator.state import (
 from tests.chemistry.conftest import _build_sim
 
 
+def test_wall_account_roundoff_does_not_overdraw_vapor_species():
+    provider = BuiltinCondensationRouteProvider()
+    wall_mol = 1.0
+    fractions = {
+        "process.wall_deposit_segment_a": 0.5,
+        "process.wall_deposit_segment_b": 0.5000000005,
+    }
+
+    by_account = provider._wall_deposit_mol_by_account(wall_mol, fractions)
+
+    # Premise: route validation accepts account fractions within 1e-9 of one.
+    # Algebra: normalize each fraction by their fsum before multiplying the
+    # 1 mol SiO wall share; the shares then total the source exactly. Units are
+    # mol SiO. Limit: materially invalid sums are rejected by route validation.
+    assert math.fsum(by_account.values()) == wall_mol
+    assert by_account["process.wall_deposit_segment_a"] == pytest.approx(
+        wall_mol * fractions["process.wall_deposit_segment_a"]
+        / math.fsum(fractions.values()),
+        rel=0.0,
+        abs=1.0e-16,
+    )
+
+
 # Cr/Fe wall-segment deposits rebased 2026-06-20 (BUG-013 + BUG-153):
 # grounding the N2 collision diameter to the BSL Table E.1 LJ sigma shifted
 # viscous-regime deposits; BUG-153 routes condensation through the shared vapor
@@ -1643,20 +1666,31 @@ def test_subfloor_holdup_persists_one_tick_then_accumulates_and_drains(
         },
         route_result,
     )
-    assert second_credit_kg == pytest.approx(0.0, rel=0.0, abs=1e-24)
+    # Premise: prior holdup plus this tick's parcel gives two SiO parcels.
+    # Algebra: their 1:1 SiO disproportionation products each clear the
+    # component debit floor when combined, so both parcels commit as products.
+    # Units are kg SiO. Limit: one parcel alone remains held below the floor.
+    assert second_credit_kg == pytest.approx(total_kg, rel=0.0, abs=1e-24)
     assert sim.atom_ledger.kg_by_account("process.overhead_gas").get(
         "SiO", 0.0
     ) == pytest.approx(0.0, rel=0.0, abs=1e-24)
     assert sim.atom_ledger.kg_by_account(
         "process.condensation_retained_holdup"
-    )["SiO"] == pytest.approx(total_kg, rel=0.0, abs=1e-24)
-    assert sim.atom_ledger.kg_by_account("process.condensation_train") == {}
+    ).get("SiO", 0.0) == pytest.approx(0.0, rel=0.0, abs=1e-24)
+    assert sum(
+        sim.atom_ledger.kg_by_account("process.condensation_train").values()
+    ) == pytest.approx(total_kg, rel=0.0, abs=1e-24)
     assert seen_diagnostics[-1]["retained_holdup_retry_route"] == (
         "stable_baffle_chemistry"
     )
     assert seen_diagnostics[-1]["retained_holdup_drained_kg"] == pytest.approx(
-        0.0, rel=0.0, abs=1e-24
+        parcel_kg, rel=0.0, abs=1e-24
     )
+    assert set(seen_transitions[-1].debits) == {
+        "process.overhead_gas",
+        "process.condensation_retained_holdup",
+    }
+    assert "process.condensation_train" in seen_transitions[-1].credits
 
     for origin, fraction in input_origin_fraction.items():
         sim.atom_ledger.load_external_mol(
@@ -1676,7 +1710,7 @@ def test_subfloor_holdup_persists_one_tick_then_accumulates_and_drains(
         },
         route_result,
     )
-    assert third_credit_kg == pytest.approx(total_kg, rel=0.0, abs=1e-24)
+    assert third_credit_kg == pytest.approx(0.0, rel=0.0, abs=1e-24)
     assert sim.atom_ledger.kg_by_account("process.overhead_gas").get(
         "SiO", 0.0
     ) == pytest.approx(0.0, rel=0.0, abs=1e-24)
@@ -1693,28 +1727,28 @@ def test_subfloor_holdup_persists_one_tick_then_accumulates_and_drains(
         parcel_kg, rel=0.0, abs=1e-24
     )
     assert seen_diagnostics[-1]["retained_holdup_drained_kg"] == pytest.approx(
-        total_kg, rel=0.0, abs=1e-24
+        0.0, rel=0.0, abs=1e-24
     )
     assert seen_diagnostics[-1]["retained_holdup_retry_route"] == (
         "stable_baffle_chemistry"
     )
     assert seen_transitions[-1] is not None
-    assert set(seen_transitions[-1].debits) == {
-        "process.overhead_gas",
-        "process.condensation_retained_holdup",
+    assert set(seen_transitions[-1].debits) == {"process.overhead_gas"}
+    assert set(seen_transitions[-1].credits) == {
+        "process.condensation_retained_holdup"
     }
-    drained_mol = seen_transitions[-1].debits[
+    held_mol = seen_transitions[-1].credits[
         "process.condensation_retained_holdup"
     ]["SiO"]
-    assert drained_mol * resolve_species_formula(
+    assert held_mol * resolve_species_formula(
         "SiO", sim.species_formula_registry
     ).molar_mass_kg_per_mol() == pytest.approx(
-        total_kg, rel=0.0, abs=1e-24
+        parcel_kg, rel=0.0, abs=1e-24
     )
-    # Premise: the retry drains the two prior SiO parcels and holds the third.
-    # Algebra: 2 SiO -> Si + SiO2 conserves two mol-atoms per element, so the
-    # product accounts inherit 2*parcel_mol in the loaded 60/40 origin shares.
-    # Units are mol-atoms. Limit: the current parcel remains in holdup.
+    # Premise: the two-parcel retry has drained; the third one-parcel arrival
+    # remains subfloor. Algebra: 2 SiO -> Si + SiO2 conserves one mol of each
+    # element per mol SiO, so products retain the first two parcels' loaded
+    # 60/40 origin shares. Units are mol-atoms. Limit: the last parcel is held.
     drained_origins = sim.atom_ledger.origin_atom_moles_by_account()[
         "process.condensation_train"
     ]

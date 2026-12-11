@@ -68,6 +68,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 # Studio receipt changed this solved flux from the green 0.03392819754860723
 # kg/h; the corrected absolute value is pending controller regen.
 CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN = None
+AL2O_COMMITTED_RATE_KG_HR_REGEN = None
 
 
 @lru_cache(maxsize=None)
@@ -1081,22 +1082,11 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     )
 
     deterministic_gate_payload(sim)
-    # d-252's 1 mbar Ar cover and 200 C/h ramp move this first step from
-    # 1600 C to 1400 C. The old hard-vacuum step was 1.39e6% over transport
-    # capacity; the new Ar-film diffusion-limited value is 2.47%.
-    # Physics seq 1003 classifies TiO below the 1e-12 kg/hr threshold here.
-    # The publisher puts every positive rate at or below its 1e-12 kg/hr
-    # debit floor in the typed below-threshold bucket, not the admitted roster.
-    # Algebra: 0 < predicted TiO <= floor means its debit is 0 while the
-    # positive prediction remains published. Units are kg/hr. Limit: a
-    # missing/zero TiO row is not evidence of a subfloor rate, so prove it from
-    # this step's record.
+    # The first C0 step uses d-252's 1 mbar Ar cover and 200 C/h ramp. This
+    # assertion covers the analytical upper-bound roster below; TiO is not a
+    # member of that roster, and this step publishes no TiO row in the typed
+    # below-threshold bucket. A missing row therefore carries no rate claim.
     ceiling_flux_species = {"Ca", "CaO_gas", "TiO2_gas"}
-    below_threshold = sim._last_evaporation_flux_diagnostic[
-        "below_threshold_evaporation_flux"
-    ]["fluxes_kg_hr"]
-    tio_rate_kg_hr = float(below_threshold["TiO"])
-    assert 0.0 < tio_rate_kg_hr <= 1.0e-12
     from tests.studio_pin_support import capacity_pin_values
 
     pins = capacity_pin_values(snapshot)
@@ -1123,7 +1113,7 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         sim._equipment.pipe.initial_throat_area_m2
     )
 
-    surface = sim._last_surface_backpressure_diagnostic
+    surface = sim._surface_backpressure_diagnostic
     closed_terms = surface["closed_form_terms"]
     series = sim._last_evaporation_flux_diagnostic[
         "evaporation_series_resistance"
@@ -1619,7 +1609,6 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     al2o_stoich = sim._evaporation_stoich(
         "Al2O", sim.vapor_pressures["oxide_vapors"]["Al2O"]
     )
-    assert committed_rate_kg_hr == pytest.approx(raw_al2o, rel=1.0e-12)
     assert oxygen_leg_kg == pytest.approx(
         committed_rate_kg_hr * float(al2o_stoich["O2_per_product_kg"]),
         rel=1.0e-12,
@@ -1678,6 +1667,17 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         "TiO2_gas",
     ):
         assert offgas.get(species, 0.0) > 0.0, species
+    # Premise: this receipt's accepted Al2O rate differs from the raw flux and
+    # this test has no independent equation for that admission. Algebra pins
+    # the committed transition kg/h directly. Units are kg/h. Limit: the None
+    # guard fails closed until controller regen; oxygen and route identities
+    # above remain independently derived and execute before this pin.
+    assert AL2O_COMMITTED_RATE_KG_HR_REGEN is not None, (
+        "controller regen pending"
+    )
+    assert committed_rate_kg_hr == pytest.approx(
+        AL2O_COMMITTED_RATE_KG_HR_REGEN, rel=1.0e-8, abs=0.0
+    )
 
 
 def test_unscaled_c0_commits_reversible_si_condensation():

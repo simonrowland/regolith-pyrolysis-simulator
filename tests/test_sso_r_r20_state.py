@@ -1293,6 +1293,14 @@ def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
     monkeypatch,
 ) -> None:
     sim = _make_sim(additives_kg={"Na": 12.0})
+    # Premise: this production-hour case drives the finite-headspace carrier
+    # path during the shuttle. Algebra requires V>0 for nRT/V; choose an
+    # explicit 1 m^3 test vessel. Units are m^3. Limit: this config is local to
+    # the test and does not imply a plant-volume default.
+    headspace = dict(sim._overhead_headspace_config)
+    headspace["enabled"] = True
+    headspace["volume_m3"] = 1.0
+    sim._configure_overhead_headspace(headspace_config=headspace)
     sim._init_shuttle_inventory(CampaignPhase.C3_NA)
     sim.melt.campaign = CampaignPhase.C3_NA
     sim.melt.campaign_hour = 1
@@ -1444,6 +1452,33 @@ def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
             expected_atoms,
             rel_tol=5.0e-14,
             abs_tol=0.0,
+        )
+
+    overhead_mol = sim.atom_ledger.mol_by_account().get(
+        "process.overhead_gas", {}
+    )
+    species_na_origins = sim.atom_ledger._overhead_species_na_origin_moles
+    species_na_unresolved = (
+        sim.atom_ledger._overhead_species_na_unresolved_moles
+    )
+    for species in ("Na", "Na2"):
+        atoms_per_molecule = float(
+            resolve_species_formula(
+                species, sim.species_formula_registry
+            ).elements["Na"]
+        )
+        physical_atoms = float(overhead_mol.get(species, 0.0)) * atoms_per_molecule
+        tracked_atoms = math.fsum(
+            (*species_na_origins.get(species, {}).values(),
+             species_na_unresolved.get(species, 0.0))
+        )
+        # Premise: the overhead species book stores Na atoms, not Na-bearing
+        # molecules. Algebra multiplies each physical species mole count by
+        # its Na coefficient (1 for Na, 2 for Na2); tracked atom origins must
+        # equal that value. Units are mol Na-atoms. Limit: only these two vapor
+        # species are asserted in this isolated C3 transition test.
+        assert tracked_atoms == pytest.approx(
+            physical_atoms, rel=5.0e-14, abs=0.0
         )
 
 
