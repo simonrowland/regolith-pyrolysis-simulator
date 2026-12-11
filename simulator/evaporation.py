@@ -3814,6 +3814,7 @@ class EvaporationMixin:
         vapor_pressure_diagnostic = dict(
             getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
         )
+        initial_transport_pO2 = vapor_pressure_diagnostic.get('pO2_bar')
         self._last_vapour_batch_terminal_outcome = None
         self._last_vapour_batch_selector_overlay = None
         self._last_vapour_carrier_snapshots = {}
@@ -3896,6 +3897,39 @@ class EvaporationMixin:
                 vapor_pressure_diagnostic,
                 effective_pressure_source,
             )
+
+        if isinstance(initial_transport_pO2, bool):
+            initial_transport_pO2 = None
+        else:
+            try:
+                initial_transport_pO2 = float(initial_transport_pO2)
+            except (TypeError, ValueError, OverflowError):
+                initial_transport_pO2 = None
+            if (
+                initial_transport_pO2 is not None
+                and not math.isfinite(initial_transport_pO2)
+            ):
+                initial_transport_pO2 = None
+        if initial_transport_pO2 is None:
+            # The initial batch uses the live transport operand at entry when
+            # its diagnostic omits or cannot provide a finite pO2. Preserve
+            # that operand with its prices; a later pass must compare against
+            # the live reading, not infer absence from a numerical floor.
+            transport_reader = getattr(
+                self, '_vapor_pressure_dispatch_pO2_bar', None
+            )
+            if callable(transport_reader):
+                live_transport_pO2 = transport_reader()
+                if not isinstance(live_transport_pO2, bool):
+                    try:
+                        live_transport_pO2 = float(live_transport_pO2)
+                    except (TypeError, ValueError, OverflowError):
+                        live_transport_pO2 = None
+                    if (
+                        live_transport_pO2 is not None
+                        and math.isfinite(live_transport_pO2)
+                    ):
+                        initial_transport_pO2 = live_transport_pO2
 
         effective_pressure_source = _pre_rg_effective_pressure_source(
             self.vapor_pressures,
@@ -4063,7 +4097,6 @@ class EvaporationMixin:
         initial_source_fO2 = vapor_pressure_diagnostic.get(
             'source_reaction_fO2_bar'
         )
-        initial_transport_pO2 = vapor_pressure_diagnostic.get('pO2_bar')
         snapshots: dict[str, _VapourCarrierSnapshot] = {}
         snapshot_species = set(str(s) for s in requested_species_ids)
         if not snapshot_species:
@@ -4190,7 +4223,7 @@ class EvaporationMixin:
                     continue
                 if math.isfinite(number):
                     partials[str(species)] = number
-        initial_transport_pO2_bar = vapor_pressure_diagnostic.get('pO2_bar')
+        initial_transport_pO2_bar = initial_transport_pO2
         # One film. The publisher reads these two fields. It does not
         # rebuild the vector from the vapor-map keys.
         partials = EvaporationMixin._langmuir_partials_with_zero_species(
@@ -4511,34 +4544,7 @@ class EvaporationMixin:
                     self, '_vapor_pressure_dispatch_pO2_bar', None
                 )
                 if callable(transport_reader):
-                    live_transport_pO2 = transport_reader()
-                    numerical_floor_reader = getattr(
-                        self, '_oxygen_numerical_floor_bar', None
-                    )
-                    try:
-                        numerical_floor = (
-                            float(numerical_floor_reader())
-                            if callable(numerical_floor_reader)
-                            else None
-                        )
-                        live_transport_value = float(live_transport_pO2)
-                    except (TypeError, ValueError, OverflowError):
-                        numerical_floor = None
-                        live_transport_value = math.nan
-                    if (
-                        initial_transport_pO2_bar is None
-                        and numerical_floor is not None
-                        and math.isfinite(numerical_floor)
-                        and math.isfinite(live_transport_value)
-                        and live_transport_value <= numerical_floor
-                    ):
-                        # The transport reader returns its numerical guard
-                        # floor when no O2 is present. With no pO2 recorded
-                        # for the batch, that floor is not a new observation;
-                        # preserve green's direct initial-batch closure.
-                        trial_transport_pO2 = None
-                    else:
-                        trial_transport_pO2 = live_transport_pO2
+                    trial_transport_pO2 = transport_reader()
                 else:
                     # An absent live operand cannot validate a batch
                     # snapshot. A current provider dispatch may still resolve
@@ -4579,7 +4585,47 @@ class EvaporationMixin:
                 iteration_transport_pO2 = initial_transport_pO2_bar
             elif (
                 _pass == 0
+                and not zero_trial_o2_observation
+                and not callable(dispatch_current)
+                and not callable(getattr(
+                    self, '_vapor_pressure_dispatch_pO2_bar', None
+                ))
+                and isinstance(initial_transport_pO2_bar, Real)
+                and not isinstance(initial_transport_pO2_bar, bool)
+                and math.isfinite(float(initial_transport_pO2_bar))
+                and all(
+                    isinstance(
+                        snapshots.get(species), _VapourCarrierSnapshot
+                    )
+                    and snapshots[species].pressure_Pa is not None
+                    and not snapshots[species].fresh_required
+                    and snapshots[species].transport_pO2_bar
+                    == initial_transport_pO2_bar
+                    for species in active_species
+                )
+            ):
+                # Namespace hosts without either a provider dispatcher or a
+                # live pO2 reader have no new provider evaluation to request.
+                # Preserve green's initial batch publication, with each
+                # carrier's recorded operands intact; the explicit partial
+                # vector remains the closure film, not a rewritten snapshot.
+                provider_result = vapor_pressure_diagnostic
+                fresh_diagnostic = vapor_pressure_diagnostic
+                fresh_pressures = {
+                    species: snapshots[species].pressure_Pa
+                    for species in active_species
+                }
+                iteration_transport_pO2 = initial_transport_pO2_bar
+            elif (
+                _pass == 0
                 and trial_transport_pO2 is None
+                and not any(
+                    isinstance(
+                        snapshots.get(species), _VapourCarrierSnapshot
+                    )
+                    and snapshots[species].fresh_required
+                    for species in active_species
+                )
             ):
                 # Green closes the initial batch evaluation directly when
                 # this trial has no O2 operand; it does not dispatch a second

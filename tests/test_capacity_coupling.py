@@ -975,7 +975,7 @@ def test_b1318_disabled_gas_film_does_not_prove_zero_from_partial(monkeypatch):
     assert provider_pressures["SiO"] == pytest.approx(
         equilibrium.vapor_pressures_Pa["SiO"]
     )
-    assert series["P_bulk_Pa"] == pytest.approx(partials["SiO"])
+    assert series["P_bulk_Pa"] == pytest.approx(0.0)
     assert provider_diagnostic["evaporation_flux_kg_hr"]["SiO"] == pytest.approx(
         expected_sio_rate
     )
@@ -1293,6 +1293,24 @@ def test_batch_resolver_freezes_removed_carrier_snapshot_across_next_pass(
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
     equilibrium = copy.deepcopy(sim._get_equilibrium())
+    floor_bar = sim._oxygen_numerical_floor_bar()
+    trace_o2_mol = sim._headspace_o2_mol_for_pO2_bar(floor_bar / 2.0)
+    assert trace_o2_mol > 0.0
+    sim.atom_ledger.load_external_mol(
+        'process.overhead_gas',
+        {'O2': trace_o2_mol},
+        source='R56 positive trace oxygen at numerical floor',
+        material_origin='reagent',
+    )
+    sim._refresh_oxygen_reservoir_transport_pO2_for_vapor()
+    assert sim.atom_ledger.physical_mol_by_account(
+        'process.overhead_gas'
+    )['O2'] > 0.0
+    assert sim._vapor_pressure_dispatch_pO2_bar() == floor_bar
+    # The batch diagnostic omits pO2 on this path. The resolver must record
+    # the live floor-clamped operand rather than treat positive trace O2 as
+    # absent based on its numerical value.
+    sim._last_vapor_pressure_diagnostic.pop('pO2_bar', None)
     sim.setpoints.setdefault('chemistry_kernel', {})[
         'evaporation_series_resistance'
     ] = {'gas_resistance_enabled': True}
@@ -1407,6 +1425,7 @@ def test_batch_resolver_freezes_removed_carrier_snapshot_across_next_pass(
     assert closure_publications == [prices, {'SiO': prices['SiO']}]
     assert len(snapshots_by_pass) == 2
     assert snapshots_by_pass[0][1].channel_state == 'zero_by_physics'
+    assert snapshots_by_pass[0][1].transport_pO2_bar == floor_bar
     assert snapshots_by_pass[1][0] == {'SiO': prices['SiO']}
     assert snapshots_by_pass[1][1] == snapshots_by_pass[0][1]
     assert pressures == {'SiO': prices['SiO']}
@@ -1460,6 +1479,29 @@ def test_batch_resolver_revalidates_all_cap_zero_without_positive_peer(
         '_langmuir_melt_redox_capacity_mol_per_ln_fO2',
         lambda **_kwargs: None,
     )
+    fresh_required_at_dispatch = []
+
+    def fresh_provider(**_kwargs):
+        fresh_required_at_dispatch.append(
+            sim._last_vapour_carrier_snapshots['Fe'].fresh_required
+        )
+        return (
+            SimpleNamespace(
+                status='ok',
+                diagnostic={
+                    'status': 'ok',
+                    'vapor_pressures_Pa': {},
+                },
+            ),
+            1.0e-6,
+        )
+
+    monkeypatch.setattr(
+        sim,
+        '_dispatch_vapor_pressure_kernel_at_current_state',
+        fresh_provider,
+    )
+    monkeypatch.setattr(sim, '_vapor_pressure_dispatch_pO2_bar', None)
     surface = SimpleNamespace(
         pressures_Pa={},
         applied=False,
@@ -1512,6 +1554,7 @@ def test_batch_resolver_revalidates_all_cap_zero_without_positive_peer(
 
     assert controls_calls == [{}]
     assert pressures == {}
+    assert fresh_required_at_dispatch == [True]
 
 
 @pytest.mark.parametrize(
@@ -2008,11 +2051,13 @@ def test_vapor_pressure_redispatch_keeps_missing_intrinsic_fo2_absent():
 @pytest.mark.parametrize(
     ("liquidus_status", "temperature_C", "expected_liquid", "notice_type"),
     [
+        # d-503 item 3: this fixture has 44.5 wt% SiO2, so the in-band
+        # Kress91 floor fallback outranks d-498 even at 1947 C.
         (
             "unavailable",
             1947.0,
             True,
-            "presumed_melt_above_ferric_oxide_melting",
+            "kress91_floor_liquidus_presumption",
         ),
         (
             "not_converged",

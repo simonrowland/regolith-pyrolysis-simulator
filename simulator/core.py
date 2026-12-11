@@ -877,7 +877,7 @@ def _canonicalize_condenser_geometry_stage_keys(
 # Restating the ranked tokens here is what test_backend_status_owner flags, and
 # the reason it could not be avoided before is that dto.py exported the ORDERING
 # but no TYPE -- so a caller needing the type had nowhere to get it.
-_MeltRedoxLiquidusStatus = BackendStatusRanked | Literal['invalid', 'fallback']
+_MeltRedoxLiquidusStatus = BackendStatusRanked | Literal['invalid']
 
 
 class _NoAdmissibleLiquidusAuthorityNotice(TypedDict):
@@ -6346,6 +6346,23 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if callable(redox_identity_reader)
             else None
         )
+        if current_redox_state is None and not callable(redox_identity_reader):
+            # Minimal hosts may expose only the absolute scalar reader. The
+            # simulator's own identity method remains authoritative so a
+            # buffer-relative state is never reconstructed as absolute.
+            scalar_reader = getattr(self, '_current_melt_redox_fO2_log', None)
+            if callable(scalar_reader):
+                raw_fO2_log = None
+                try:
+                    raw_fO2_log = scalar_reader()
+                    fO2_log = float(raw_fO2_log)
+                except (TypeError, ValueError, OverflowError):
+                    fO2_log = math.nan
+                if (
+                    not isinstance(raw_fO2_log, bool)
+                    and math.isfinite(fO2_log)
+                ):
+                    current_redox_state = RedoxState.absolute(fO2_log)
         held_domain_identity = (
             previous.get('magemin_domain_identity')
             if isinstance(previous, Mapping)
@@ -6535,12 +6552,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             liquidus_status: _MeltRedoxLiquidusStatus,
         ) -> tuple[_MeltRedoxGateAuthority, bool] | None:
             temperature_C = float(T_K) - CELSIUS_TO_KELVIN_OFFSET
-            # The calibration floor supports this presumption only above its
-            # own threshold and below d-498's separate high-temperature rule.
-            if not (
-                KRESS91_LIQUID_CALIBRATION_MIN_T_C < temperature_C
-                < D498_PRESUMED_MELT_MINIMUM_T_C
-            ):
+            # d-503 item 3 ranks an admissible in-band Kress91 floor above
+            # d-498 at every temperature; the calibration threshold remains
+            # the only temperature bound on this presumption.
+            if temperature_C <= KRESS91_LIQUID_CALIBRATION_MIN_T_C:
                 return None
             composition_reader = getattr(
                 getattr(self, 'melt', None), 'composition_wt_pct', None,
@@ -6585,6 +6600,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         self, '_melt_redox_gate_runtime_redox_state', None,
                     ),
                 )
+            # Use the admitted floor as the authority supplied to the shared
+            # predicate. This records the same curve that makes the decision
+            # and avoids resolving a second gate curve.
+            is_liquid = self._melt_redox_temperature_shift_is_liquid(
+                T_K,
+                gate_authority=fallback,
+                gate_authority_is_resolved=True,
+            )
             notice = {
                 'type': 'kress91_floor_liquidus_presumption',
                 'status': 'flagged_extrapolation',
@@ -6598,8 +6621,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     'be only partly molten (t-2084 certification scope).'
                 ),
             }
-            # The admitted authority is this Kress floor itself, so its liquid
-            # bit is the floor predicate; do not re-enter gate resolution.
             regime_diagnostic = dict(
                 getattr(self, '_last_melt_regime_diagnostic', {}) or {}
             )
@@ -6613,11 +6634,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     KRESS91_LIQUID_CALIBRATION_MIN_T_C
                 ),
                 'temperature_C': temperature_C,
-                'is_liquid': True,
+                'is_liquid': is_liquid,
                 'liquidus_authority_notice': notice,
             })
             self._last_melt_regime_diagnostic = regime_diagnostic
-            return fallback, True
+            return fallback, is_liquid
 
         if curve is None:
             notice = PyrolysisSimulator._no_admissible_liquidus_authority_notice(
@@ -6725,7 +6746,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                             else notice.get('message')
                             or notice.get('reason')
                         ),
-                        liquidus_status='fallback',
+                        liquidus_status=(
+                            str(gate_refusal.get('status') or 'unavailable').lower()
+                            if isinstance(gate_refusal, Mapping)
+                            and str(gate_refusal.get('status') or '').lower()
+                            in BACKEND_STATUS_PRECEDENCE
+                            else 'unavailable'
+                        ),
                     )
                     if admitted is not None:
                         return admitted
@@ -6798,9 +6825,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         gate_authority: _MeltRedoxGateAuthority | object = (
             _RESOLVE_MELT_REDOX_GATE_AUTHORITY
         ),
+        gate_authority_is_resolved: bool = False,
     ) -> bool:
         self._last_melt_regime_diagnostic = {}
-        curve = self._resolved_melt_redox_gate_authority(gate_authority)
+        curve = (
+            gate_authority
+            if gate_authority_is_resolved
+            else self._resolved_melt_redox_gate_authority(gate_authority)
+        )
         if curve is None:
             return False
         if isinstance(curve, _MeltRedoxLiquidusFloorFallback):
@@ -18538,7 +18570,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     for species, status in (
                         live_effective_flux.alpha_authority_status_by_species.items()
                     )
-                    if species in evap_flux.species_kg_hr
                 }
                 evap_flux.carrier_authority_by_species = copy.deepcopy(
                     live_effective_flux.carrier_authority_by_species
@@ -18621,13 +18652,38 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 or {}
             )
-            # Authority remains engaged even if the joint scale or a cutoff
-            # reduces this carrier's committed rate to zero.
-            engaged_alpha_authority.update(
-                evap_flux.alpha_authority_status_by_species
+            cut_alpha_authority = dict(
+                getattr(
+                    self,
+                    '_alpha_authority_status_by_species_cut',
+                    {},
+                )
+                or {}
             )
+            for species, status in (
+                evap_flux.alpha_authority_status_by_species.items()
+            ):
+                try:
+                    committed_rate = float(
+                        evap_flux.species_kg_hr.get(species, 0.0)
+                    )
+                except (TypeError, ValueError, OverflowError):
+                    committed_rate = 0.0
+                if math.isfinite(committed_rate) and committed_rate > 0.0:
+                    engaged_alpha_authority[species] = status
+                    cut_alpha_authority.pop(species, None)
+                else:
+                    engaged_alpha_authority.pop(species, None)
+                    cut_alpha_authority[species] = {
+                        'status': 'cut',
+                        'reason': 'zero_rate',
+                        'alpha_authority_status': status,
+                    }
             self._alpha_authority_status_by_species_engaged = dict(
                 sorted(engaged_alpha_authority.items())
+            )
+            self._alpha_authority_status_by_species_cut = dict(
+                sorted(cut_alpha_authority.items())
             )
         self._pending_knudsen_zero_overhead_flow_marker = None
 
