@@ -76,7 +76,7 @@ def _score_builtin(result, rail: Rail | None, source: str):
         rail=rail,
     )
     reasons = Counter(
-        str(row.refusal.detail["reason"])
+        row.refusal.reason.value
         for row in rows
         if row.refusal is not None
     )
