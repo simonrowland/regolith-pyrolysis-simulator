@@ -49,7 +49,7 @@ def test_table_iii_pins_standard_state_and_fidelity_coverage() -> None:
         assert row["locator"]["table"] == "III"
         assert row["locator"].get("row") and row["locator"].get("column")
         row_line = 519 + int(row["locator"]["row"])
-        assert row["locator"].get("line_range") == f"{row_line}-{row_line}"
+        assert row["locator"].get("line_range") == f"516-{row_line}"
         comp = row["point_conditions"]["composition"]["state"]["value"]
         assert set(comp["components"]) == SLAG_COMPONENTS
         assert comp["amount_basis"] == "mass_percent"

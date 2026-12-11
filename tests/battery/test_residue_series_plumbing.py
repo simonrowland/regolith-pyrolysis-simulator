@@ -599,15 +599,15 @@ def test_v1_duration_minutes_are_already_seconds(monkeypatch) -> None:
     assert source == "duration_min_as_published"
 
 
-def test_point_printed_wt_percent_feeds_the_yield_start() -> None:
+def test_point_starting_wt_percent_feeds_the_yield_start() -> None:
     sample = SimpleNamespace(initial_composition=None, printed_composition=None)
     observation = _bare_observation()
     observation.point_conditions = {
-        "printed_composition": Located(State.of(dict(_OXIDES)), _locator())
+        "starting_composition": Located(State.of(dict(_OXIDES)), _locator())
     }
     weights = _initial_oxide_wt_percent(sample, observation)
     assert weights["SiO2"] == pytest.approx(33.8)
-    assert getattr(weights, "field", None) == "point_conditions.printed_composition"
+    assert getattr(weights, "field", None) == "point_conditions.starting_composition"
 
 
 def test_without_the_point_start_read_the_yield_charge_is_unstated(
@@ -615,10 +615,6 @@ def test_without_the_point_start_read_the_yield_charge_is_unstated(
 ) -> None:
     monkeypatch.setattr(
         "simulator.battery.residue._point_start_oxide_wt_percent",
-        lambda *_args, **_kwargs: None,
-    )
-    monkeypatch.setattr(
-        "simulator.battery.residue._identity_yield_oxide_wt_percent",
         lambda *_args, **_kwargs: None,
     )
     sample = SimpleNamespace(initial_composition=None, printed_composition=None)
