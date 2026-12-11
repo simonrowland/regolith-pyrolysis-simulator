@@ -143,6 +143,7 @@ from simulator.accounting.queries import (
 )
 from simulator.config import load_config_bundle
 from simulator.accounting.formulas import resolve_species_formula
+from simulator.accounting.exceptions import AccountingError
 from simulator.coating_rate import continuous_wall_deposition_flux
 from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.yaml_cache import load_cached_safe_yaml
@@ -171,7 +172,6 @@ from simulator.condensation_routing import (
 from simulator.state import (
     CampaignPhase,
     MAX_STIR_FACTOR,
-    MOLAR_MASS,
     PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNTS,
     PipeSegment,
     clamp_stir_factor,
@@ -2516,7 +2516,7 @@ class CondensationRouteResult:
         booking = self.wall_reaction_booking_by_species.get('SiO')
         if booking:
             # The booked SiO2 mol is the winner's product, not the static
-            # 0.5 factor. MOLAR_MASS is g/mol, so mol * g/mol / 1000 is kg.
+            # 0.5 factor. Formula mass [g/mol] converts mol to kg by /1000.
             if stage_number is None:
                 sio2_mol = float(
                     booking.get('baffle_products_mol', {}).get('SiO2', 0.0)
@@ -2528,7 +2528,8 @@ class CondensationRouteResult:
                     .get(stage_key, {})
                     .get('SiO2', 0.0)
                 )
-            return sio2_mol * MOLAR_MASS['SiO2'] / 1000.0
+            sio2_mass = resolve_species_formula('SiO2').molar_mass_g_mol
+            return sio2_mol * sio2_mass / 1000.0
         if stage_number is None:
             sio_condensed_kg = self.condensed_for_species('SiO')
         else:
@@ -2537,7 +2538,9 @@ class CondensationRouteResult:
                 self.condensed_by_stage_species.get(stage_key, {}).get('SiO', 0.0)
                 if stage_key is not None else 0.0
             )
-        return sio_condensed_kg * 0.5 * MOLAR_MASS['SiO2'] / MOLAR_MASS['SiO']
+        sio2_mass = resolve_species_formula('SiO2').molar_mass_g_mol
+        sio_mass = resolve_species_formula('SiO').molar_mass_g_mol
+        return sio_condensed_kg * 0.5 * sio2_mass / sio_mass
 
     def silica_fume_fraction_of_feedstock(self, feedstock_kg: float) -> float:
         """Return SiO-derived SiO2 condensate mass divided by feedstock mass."""
@@ -2889,6 +2892,7 @@ class CondensationModel:
                 {},
                 candidate_total_pressure_mbar * 100.0,
                 reported_partial_pressures_mbar=species_partial_pressures_mbar,
+                species_formula_registry=self.species_formula_registry,
             )
         if carrier_gas is not None:
             _canonical_carrier_gas_key(carrier_gas)
@@ -3869,6 +3873,7 @@ class CondensationModel:
                 evap_flux.species_kg_hr,
                 self.overhead_pressure_mbar * 100.0,
                 reported_partial_pressures_mbar=self.species_partial_pressures_mbar,
+                species_formula_registry=self.species_formula_registry,
             )
             if self._species_partial_pressures_configured
             else {}
@@ -3881,6 +3886,7 @@ class CondensationModel:
                 carrier_mol_s, _ = _inlet_carrier_molar_flow_mol_s(
                     evap_flux.species_kg_hr, inlet_partials, total_pa,
                     vapor_pressure_data=self.vapor_pressure_data,
+                    species_formula_registry=self.species_formula_registry,
                 )
                 # The existing parcel interval is one hour. Committed O2
                 # mol / 3600 s and vapour kg/hr / M / 3600 are mol/s.
@@ -3888,6 +3894,7 @@ class CondensationModel:
                 mixture_mol_s = {
                     sp: _species_molar_flow_mol_s(
                         sp, rate, vapor_pressure_data=self.vapor_pressure_data,
+                        species_formula_registry=self.species_formula_registry,
                     ) for sp, rate in source_rates.items()
                 }
                 if wall_pO2_known:
@@ -4033,6 +4040,7 @@ class CondensationModel:
             self.wall_species_partial_pressures_pa,
             overhead_pressure_pa,
             vapor_pressure_data=self.vapor_pressure_data,
+            species_formula_registry=self.species_formula_registry,
         )
         stage_sherwood = _stirring_enhanced_sherwood(
             self.stir_factor,
@@ -4078,6 +4086,7 @@ class CondensationModel:
                     self.overhead_pressure_mbar * 100.0,
                     inlet_rates, {segment.name: flowing_rates},
                     inlet_molar_flows=inlet_molar_flows,
+                    species_formula_registry=self.species_formula_registry,
                 )[segment.name]
                 if wall_oxygen_pa is not None:
                     # One partial for the hour: the stored stock. The
@@ -4163,6 +4172,7 @@ class CondensationModel:
                 self.overhead_pressure_mbar * 100.0,
                 inlet_rates, {stage_key: flowing_rates},
                 inlet_molar_flows=inlet_molar_flows,
+                species_formula_registry=self.species_formula_registry,
             )[stage_key]
             if wall_oxygen_pa is not None:
                 # Same stored stock as the segment wall above.
@@ -4177,6 +4187,7 @@ class CondensationModel:
                 flowing_rates,
                 vapour_species,
                 vapor_pressure_data=self.vapor_pressure_data,
+                species_formula_registry=self.species_formula_registry,
             )
             heat_transfer_notice = None
             if stage_area_m2 is None or stage_area_m2 == 0.0:
@@ -6009,6 +6020,7 @@ class CondensationModel:
                     overhead_pressure_pa=overhead_pressure_pa,
                     carrier_gas=self.carrier_gas,
                     diffusivity_temperature_K=film_T_K,
+                    species_formula_registry=self.species_formula_registry,
                     **pressure_options,
                 )
             except WallSaturationPressureRefusal:
@@ -6072,7 +6084,11 @@ class CondensationModel:
                 reference_flux=band_flux,
             )
         molar_mass = (
-            _molecular_mass_kg_per_molecule(species, vapor_pressure_data=self.vapor_pressure_data)
+            _molecular_mass_kg_per_molecule(
+                species,
+                vapor_pressure_data=self.vapor_pressure_data,
+                species_formula_registry=self.species_formula_registry,
+            )
             * AVOGADRO_MOL
         )
         # Premise: each band strip has J_i=k_i*max(p-P_sat,i,0), and all
@@ -7928,8 +7944,9 @@ def _species_molar_flow_mol_s(
     rate_kg_hr: float,
     *,
     vapor_pressure_data: Mapping[str, Any] | None,
+    species_formula_registry: Mapping[str, Any] | None = None,
 ) -> float:
-    """mol/s from a kg/hr rate. Unknown molar mass contributes nothing."""
+    """Convert kg/h to mol/s with the account's canonical formula mass."""
 
     try:
         rate = float(rate_kg_hr)
@@ -7938,13 +7955,11 @@ def _species_molar_flow_mol_s(
     if not math.isfinite(rate) or rate <= 0.0:
         return 0.0
     try:
-        mass_kg_per_molecule = _molecular_mass_kg_per_molecule(
-            species,
-            vapor_pressure_data=vapor_pressure_data,
-        )
-    except MolarMassUnavailable:
+        molar_mass_kg_per_mol = resolve_species_formula(
+            species, species_formula_registry
+        ).molar_mass_kg_per_mol()
+    except AccountingError:
         return 0.0
-    molar_mass_kg_per_mol = mass_kg_per_molecule * AVOGADRO
     if not math.isfinite(molar_mass_kg_per_mol) or molar_mass_kg_per_mol <= 0.0:
         return 0.0
     return rate / molar_mass_kg_per_mol / 3600.0
@@ -7955,6 +7970,7 @@ def _tracked_molar_flow_mol_s(
     species_names: tuple[str, ...] | None,
     *,
     vapor_pressure_data: Mapping[str, Any] | None,
+    species_formula_registry: Mapping[str, Any] | None = None,
 ) -> float:
     if species_names is None:
         pairs = species_kg_hr.items()
@@ -7968,6 +7984,7 @@ def _tracked_molar_flow_mol_s(
             str(species),
             rate,
             vapor_pressure_data=vapor_pressure_data,
+            species_formula_registry=species_formula_registry,
         )
         for species, rate in pairs
     )
@@ -7979,6 +7996,7 @@ def _inlet_carrier_molar_flow_mol_s(
     total_pressure_pa: float,
     *,
     vapor_pressure_data: Mapping[str, Any] | None,
+    species_formula_registry: Mapping[str, Any] | None = None,
 ) -> tuple[float, tuple[str, ...] | None]:
     """Carrier mol/s, and which species count as the condensing vapour.
 
@@ -8000,6 +8018,7 @@ def _inlet_carrier_molar_flow_mol_s(
         inlet_species_kg_hr,
         species_names,
         vapor_pressure_data=vapor_pressure_data,
+        species_formula_registry=species_formula_registry,
     )
     partial_sum_pa = math.fsum(
         float(inlet_partials_pa[species]) for species in species_names
@@ -9475,6 +9494,7 @@ def _flowing_species_partial_pressures_pa(
     total_pressure_pa: float,
     *,
     reported_partial_pressures_mbar: Mapping[str, float] | None = None,
+    species_formula_registry: Mapping[str, Any] | None = None,
 ) -> dict[str, float]:
     try:
         if not is_declared_real_scalar(
@@ -9515,8 +9535,13 @@ def _flowing_species_partial_pressures_pa(
     else:
         molar_flow_by_species: dict[str, float] = {}
         for species, raw_rate_kg_hr in species_kg_hr.items():
-            molar_mass_g_mol = MOLAR_MASS.get(species)
-            if molar_mass_g_mol is None or molar_mass_g_mol <= 0.0:
+            try:
+                molar_mass_kg_per_mol = resolve_species_formula(
+                    str(species), species_formula_registry
+                ).molar_mass_kg_per_mol()
+            except AccountingError:
+                continue
+            if molar_mass_kg_per_mol <= 0.0:
                 continue
             try:
                 if not is_declared_real_scalar(
@@ -9530,7 +9555,7 @@ def _flowing_species_partial_pressures_pa(
             if not math.isfinite(rate_kg_hr) or rate_kg_hr <= 0.0:
                 continue
             molar_flow_by_species[str(species)] = (
-                rate_kg_hr / (molar_mass_g_mol / 1000.0)
+                rate_kg_hr / molar_mass_kg_per_mol
             )
         if not molar_flow_by_species:
             return {}
@@ -9827,6 +9852,7 @@ def _segment_species_partial_pressures_pa(
     species_kg_hr_by_segment: Mapping[str, Mapping[str, float]],
     *,
     inlet_molar_flows: Mapping[str, float] | None = None,
+    species_formula_registry: Mapping[str, Any] | None = None,
 ) -> dict[str, dict[str, float]]:
     # Premise: carrier molar flow persists while upstream capture reduces each
     # vapor flow. On a unit inlet-total-molar-flow basis, y_c=1-sum_i(y_i,0)
@@ -9842,6 +9868,7 @@ def _segment_species_partial_pressures_pa(
             species: float(partial_pressure_pa) / 100.0
             for species, partial_pressure_pa in inlet_partial_pressures_pa.items()
         },
+        species_formula_registry=species_formula_registry,
     )
     pressure_pa = float(total_pressure_pa)
     if pressure_pa == 0.0:
@@ -9921,14 +9948,17 @@ def _molecular_mass_kg_per_molecule(
     species: str,
     *,
     vapor_pressure_data: Mapping[str, Any] | None = None,
+    species_formula_registry: Mapping[str, Any] | None = None,
 ) -> float:
-    data = _species_vapor_data(
-        species,
-        vapor_pressure_data=vapor_pressure_data,
-    )
-    value = data.get('molar_mass_g_mol') if isinstance(data, Mapping) else None
-    if value is None:
-        value = MOLAR_MASS.get(species)
+    try:
+        molar_mass_g_mol = resolve_species_formula(
+            species, species_formula_registry
+        ).molar_mass_g_mol
+    except AccountingError as exc:
+        raise MolarMassUnavailable(
+            f"no formula-registry molar mass for {species!r}; the HKL "
+            "impingement flux cannot be computed without one"
+        ) from exc
     # b-193. This used to substitute 50.0 g/mol for any species whose molar
     # mass was missing or unusable, and hand that invented number to the HKL
     # impingement flux below. Hertz-Knudsen-Langmuir gives
@@ -9955,17 +9985,6 @@ def _molecular_mass_kg_per_molecule(
     # species on the exercised path resolves honestly (SiO, Na, K, Fe, Mg, O2,
     # SiO2 all have masses). So this closes a fabrication that was latent
     # rather than one that was corrupting numbers today.
-    try:
-        molar_mass_g_mol = float(value)
-    except (TypeError, ValueError):
-        raise MolarMassUnavailable(
-            f"no usable molar mass for {species!r} (got {value!r}); the HKL "
-            "impingement flux cannot be computed without it. Add the species "
-            "to MOLAR_MASS or give its vapour-pressure row a "
-            "'molar_mass_g_mol'. This refuses rather than substituting a "
-            "placeholder because a wrong mass silently rescales the "
-            "wall-deposit rate by sqrt(m_true/m_assumed)."
-        ) from None
     if not math.isfinite(molar_mass_g_mol) or molar_mass_g_mol <= 0.0:
         raise MolarMassUnavailable(
             f"molar mass for {species!r} is not a positive finite number "
@@ -9981,6 +10000,7 @@ def _hkl_impingement_flux_mol_m2_s(
     T_K: float,
     *,
     vapor_pressure_data: Mapping[str, Any] | None = None,
+    species_formula_registry: Mapping[str, Any] | None = None,
 ) -> float:
     if (
         not math.isfinite(pressure_pa)
@@ -9992,6 +10012,7 @@ def _hkl_impingement_flux_mol_m2_s(
     molecule_kg = _molecular_mass_kg_per_molecule(
         species,
         vapor_pressure_data=vapor_pressure_data,
+        species_formula_registry=species_formula_registry,
     )
     denominator = math.sqrt(
         2.0 * math.pi * molecule_kg * BOLTZMANN_CONSTANT_J_K * T_K
@@ -10420,6 +10441,7 @@ def _hkl_surface_deposition_flux_mol_m2_s(
     antoine_extrapolations: MutableMapping[str, Dict[str, Any]] | None = None,
     antoine_extrapolation_warnings: list[str] | None = None,
     wall_pO2_Pa: float | None = None,
+    species_formula_registry: Mapping[str, Any] | None = None,
 ) -> float:
     # b-304: same category-1 gate as the series-resistance helper below.
     # Pre-fix this helper had NO input gate: alpha_s multiplies the flux
@@ -10455,6 +10477,7 @@ def _hkl_surface_deposition_flux_mol_m2_s(
             driving_pressure_pa,
             T_surface_K,
             vapor_pressure_data=vapor_pressure_data,
+            species_formula_registry=species_formula_registry,
         )
     )
 
@@ -10495,6 +10518,7 @@ def _series_resistance_deposition_flux_mol_m2_s(
     equilibrium_pressure_pa: float | None = None,
     diffusivity_temperature_K: float | None = None,
     wall_pO2_Pa: float | None = None,
+    species_formula_registry: Mapping[str, Any] | None = None,
 ) -> float:
     """Series-resistance deposition flux (Bird/Stewart/Lightfoot canonical
     form), regime-aware: ``1/k_total = 1/(α_s · k_HKL) + (1 − f) / k_MT``,
@@ -10665,6 +10689,7 @@ def _series_resistance_deposition_flux_mol_m2_s(
         1.0,
         effective_T_gas_K,
         vapor_pressure_data=vapor_pressure_data,
+        species_formula_registry=species_formula_registry,
     )
     k_hkl_per_pa = alpha_s * collision_coefficient_per_pa
     if not math.isfinite(k_hkl_per_pa) or k_hkl_per_pa <= 0.0:

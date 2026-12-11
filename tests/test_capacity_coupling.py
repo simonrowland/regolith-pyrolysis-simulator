@@ -19,7 +19,7 @@ from engines.builtin.overhead_bleed import (
     OXYGEN_SPECIES,
     compressible_pressure_capacity_fraction,
 )
-from simulator.accounting import resolve_species_formula
+from simulator.accounting import AtomLedger, resolve_species_formula
 from simulator.alpha_kinetics import ANALYTICAL_UPPER_BOUND_ALPHA_STATUS
 from simulator.capacity_coupling import (
     CapacityCouplingRefusalError,
@@ -38,7 +38,9 @@ from simulator.evaporation import (
     EvaporationFluxRefusal,
     _STAGE0_PHOSPHORUS_VAPOUR_CARRIERS,
     _pre_rg_effective_pressure_source,
+    production_vapor_molar_mass_g_per_mol,
 )
+from simulator.condensation import _species_molar_flow_mol_s
 from simulator.physical_constants import GAS_CONSTANT, PA_PER_BAR
 from simulator.state import CampaignPhase, EvaporationFlux
 from simulator.vapour_rail.activity import ActivityVerdictKind
@@ -99,6 +101,53 @@ def _real_capacity_sim():
         _load_yaml("feedstocks.yaml"),
         _load_yaml("setpoints.yaml"),
     )
+
+
+def test_evaporation_condensation_and_ledger_share_formula_registry_masses():
+    sim = _real_capacity_sim()
+    registry = sim.species_formula_registry
+    ledger = AtomLedger(registry=registry)
+    vapor_catalog = sim.vapor_pressures
+
+    # Every species row admitted by the evaporation catalog must feed all
+    # kg/mol conversions from the same registry formula. The inputs below are
+    # one formula-mass kilogram per second for condensation (M*3600 kg/h),
+    # and one formula-mass kilogram for the ledger; each therefore resolves
+    # to exactly 1 mol/s and 1 mol. This catches metadata copies that drift
+    # from the registry (including aliases such as TiO2_gas) at the boundary.
+    species_rows = {
+        str(species): row
+        for family in ("metals", "oxide_vapors")
+        for species, row in dict(vapor_catalog.get(family, {}) or {}).items()
+        if isinstance(row, dict)
+    }
+    assert species_rows
+    for species in sorted(species_rows):
+        formula = resolve_species_formula(species, registry)
+        formula_mass_g_mol = formula.molar_mass_g_mol
+        assert production_vapor_molar_mass_g_per_mol(
+            vapor_catalog, species, registry
+        ) == formula_mass_g_mol
+
+        one_mol_per_second_rate = (
+            formula.molar_mass_kg_per_mol() * 3600.0
+        )
+        assert _species_molar_flow_mol_s(
+            species,
+            one_mol_per_second_rate,
+            vapor_pressure_data=vapor_catalog,
+            species_formula_registry=registry,
+        ) == pytest.approx(1.0, rel=1.0e-15, abs=0.0)
+
+        lot = ledger.load_external(
+            "process.cleaned_melt",
+            {species: formula.molar_mass_kg_per_mol()},
+            source="formula-registry molar-mass contract",
+            material_origin="feedstock",
+        )
+        assert lot.species_moles_for(registry)[species] == pytest.approx(
+            1.0, rel=1.0e-15, abs=0.0
+        )
 
 
 def _record_transport_estimates(sim):

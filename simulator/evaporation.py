@@ -56,7 +56,6 @@ from simulator.melt_regime import (
 from simulator.physical_constants import PA_PER_BAR, PA_PER_MBAR
 from simulator.state import (
     GAS_CONSTANT,
-    MOLAR_MASS,
     OXIDE_TO_METAL,
     PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNT_PREFIX,
     STOICH_RATIOS,
@@ -91,16 +90,15 @@ PRE_RG_EFFECTIVE_PRESSURE_SOURCE_ID = (
 def production_vapor_molar_mass_g_per_mol(
     catalog: Mapping[str, Any] | None,
     species: str,
+    registry: Mapping[str, Any] | None = None,
 ) -> Any:
-    """Molar mass in g/mol the flux publisher emits for ``species``.
+    """Return the formula-registry mass used by every vapor mass conversion.
 
-    ``_build_evaporation_aux_maps`` is this lookup: the legacy-view
-    ``molar_mass_g_mol``, else ``MOLAR_MASS``. The surface closure's
-    conductance uses the same operand. Catalog Ca is 40.08 g/mol; the
-    formula-derived CIAAW mass is 40.078 g/mol. A root weighted by the
-    formula mass reports a residual the emitted flux does not have.
-    ``None`` means the publisher raises and emits no flux. The closure
-    must not substitute a formula mass in that case.
+    Catalog ``molar_mass_g_mol`` fields are metadata copies, not conversion
+    inputs: the Ti row's 47.87 g/mol differs from the registry's 47.867 g/mol.
+    Resolve the canonical species first, then its declared formula for
+    compatibility aliases such as ``TiO2_gas``. ``None`` means no formula is
+    available, so the flux publisher must refuse rather than invent a mass.
     """
 
     row: Mapping[str, Any] | None = None
@@ -118,9 +116,19 @@ def production_vapor_molar_mass_g_per_mol(
             candidate = oxides.get(str(species))
             if isinstance(candidate, Mapping) and candidate:
                 row = candidate
-    if row is not None and row.get("molar_mass_g_mol") is not None:
-        return row.get("molar_mass_g_mol")
-    return MOLAR_MASS.get(str(species))
+    try:
+        if registry is not None and str(species) in registry:
+            formula = resolve_species_formula(str(species), registry)
+        else:
+            formula_text = (
+                str(row.get("formula"))
+                if row is not None and row.get("formula")
+                else str(species)
+            )
+            formula = resolve_species_formula(formula_text, registry)
+        return formula.molar_mass_g_mol
+    except AccountingError:
+        return None
 
 
 PRE_RG_EFFECTIVE_PRESSURE_CHEAP_ZERO_BELOW_C = 1050.0
@@ -4780,8 +4788,13 @@ class EvaporationMixin:
     ) -> dict[str, float]:
         account_mol: dict[str, float] = {}
         for species, wt in wt_pct.items():
-            molar_mass = MOLAR_MASS.get(str(species))
-            if molar_mass is None or molar_mass <= 0.0:
+            try:
+                molar_mass = resolve_species_formula(
+                    str(species), self.species_formula_registry
+                ).molar_mass_g_mol
+            except AccountingError:
+                continue
+            if molar_mass <= 0.0:
                 continue
             value = self._optional_float(wt)
             if value is None or value <= 0.0:
@@ -6636,7 +6649,7 @@ class EvaporationMixin:
                 sp_data = oxide_vapors_data.get(species, {})
 
             M_g_mol = production_vapor_molar_mass_g_per_mol(
-                self.vapor_pressures, species
+                self.vapor_pressures, species, self.species_formula_registry
             )
             if M_g_mol is None:
                 raise AccountingError(
@@ -8209,13 +8222,15 @@ class EvaporationMixin:
             requested_parent_kg > available_kg
             or requested_parent_mol > available_parent_mol
         ):
-            # Premise: this route's prediction was priced before an earlier
-            # same-hour transition reduced the live parent pool. Algebra:
-            # cap product kg/h so the provider's oxide_removed/M_parent debit
-            # is at most live parent mol. Scale remaining kg/h by the same
-            # product-rate ratio. Units are kg product/h, kg parent/kg product,
-            # and mol parent. Limit: step toward zero only when conversion
-            # rounds above stock; retain the withheld rate in the typed bucket.
+            # Premise: the provider and this transition now use the same
+            # formula-registry masses, so its shared-parent depletion normally
+            # funds this request; retain this as a final guard for a real
+            # earlier same-hour debit or conversion roundoff. Algebra caps
+            # product kg/h so oxide_removed/M_parent cannot exceed live parent
+            # mol, scaling the remaining product flow by the same ratio.
+            # Units: kg product/h, kg parent/kg product, and mol parent.
+            # Limit: only withheld mass is flagged; this is not a second rate
+            # model and must not hide a systematic formula-mass mismatch.
             rate_kg_hr = available_kg / oxide_per_product_kg
             while (
                 rate_kg_hr * oxide_per_product_kg > available_kg

@@ -1106,7 +1106,9 @@ BACKEND_ACCOUNT_SCOPED_ONLY = (
     'process.metal_phase',
     'process.overhead_gas',
 )
-OXYGEN_MOLAR_MASS_KG_PER_MOL = MOLAR_MASS[OXYGEN_SPECIES] / 1000.0
+OXYGEN_MOLAR_MASS_KG_PER_MOL = resolve_species_formula(
+    OXYGEN_SPECIES
+).molar_mass_kg_per_mol()
 # Premise (owner-ratified t-325 / REF-020 NIST-JANAF/Chase 1998): the C/CO
 # Ellingham line lies below Fe/FeO above ~700 C, so FeO + C -> Fe + CO is
 # thermodynamically favorable at melt temperatures. Algebra: 1:1 molar
@@ -8423,12 +8425,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             field='P_reference_Pa',
         )
 
-        molar_mass_g_mol = float(fe_row.get('molar_mass_g_mol', 0.0) or 0.0)
-        if molar_mass_g_mol <= 0.0:
-            raise AccountingError(
-                'native Fe vapor partition requires metals.Fe.molar_mass_g_mol'
-            )
-        molar_mass_kg_mol = molar_mass_g_mol / 1000.0
+        # Evaporation, condensation and the ledger share the formula registry:
+        # convert Fe's resolved formula mass from g/mol to kg/mol here too.
+        # The vapor-row mass is descriptive metadata, not a conversion source.
+        molar_mass_kg_mol = resolve_species_formula(
+            'Fe', self.species_formula_registry
+        ).molar_mass_kg_per_mol()
 
         alpha_data = fe_row.get('evaporation_alpha') or {}
         if not isinstance(alpha_data, Mapping) or 'value' not in alpha_data:
