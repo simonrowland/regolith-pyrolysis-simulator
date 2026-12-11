@@ -265,7 +265,7 @@ def test_reaction_context_and_undigitized_figures_remain_context_only(
         toguri_result.observations,
         residuals=None,
     )
-    assert validation.hard_issues == ()
+    assert validation.hard_issues == (), validation.hard_issues
 
 
 @pytest.mark.parametrize("line", range(2, 23))
@@ -290,6 +290,13 @@ def test_toguri_figure3_points_score_with_flagged_silicothermic_extension(
     assert len(residuals) == 1
     residual = residuals[0]
     assert Engine(residual_key_slots(residual.key)[2]) is engine
+    assert residual.numeric is not None, (
+        line,
+        engine.value,
+        residual.status.value,
+        residual.refusal,
+        tuple(notice.reason for notice in residual.notices),
+    )
     _assert_silicothermic_prediction_is_flagged(residual)
 
 
