@@ -1632,6 +1632,9 @@ def _make_residue_pressure_model(
             _ENGINE_OUTER_TIMEOUT_S,
         )
         from simulator.melt_backend import openimcc_bridge
+        from simulator.melt_backend.openimcc_bridge import (
+            ISOLATED_OPENIMCC_CACHEABLE_ERRORS,
+        )
 
         pressure_state_cache: dict[
             tuple[tuple[str, float], ...], Mapping[str, float]
@@ -1680,6 +1683,14 @@ def _make_residue_pressure_model(
                     )
                 except ImccNonconvergenceError as exc:
                     raise ResidueEngineNonconvergence("openimcc", str(exc)) from exc
+                except IsolatedOpenImccWorkerError as exc:
+                    # A P2O5 or ferric melt is outside the core pack. The
+                    # bridge already names that refusal. Leaving the worker
+                    # error uncaught aborts the whole score instead of the row.
+                    code = ISOLATED_OPENIMCC_CACHEABLE_ERRORS.get(exc.error_name)
+                    if code is None:
+                        raise
+                    raise ResidueInventoryRefusal(code, exc.detail) from exc
                 except TimeoutError as exc:
                     raise ResidueEngineNonconvergence(
                         "openimcc",

@@ -679,6 +679,41 @@ def test_po_torr_promotes_to_total_pressure_pa(tmp_path):
         assert located is None or nominal_pressure_pa(located) != expected
 
 
+def test_openimcc_pack_refusal_stays_on_the_row(monkeypatch):
+    """A core-pack input refusal is the row's typed reason, not a store crash."""
+
+    from simulator.battery.residue import (
+        IsolatedOpenImccWorkerError,
+        ResidueInventoryRefusal,
+        _make_residue_pressure_model,
+    )
+
+    def boom(*_args, **_kwargs):
+        raise IsolatedOpenImccWorkerError(
+            "ImccSPComponentRequiresExtensionError",
+            "P2O5 belong to the S/P EXT component class",
+        )
+
+    monkeypatch.setattr(
+        "simulator.battery.residue._cached_isolated_openimcc_state",
+        boom,
+    )
+    model = _make_residue_pressure_model(
+        "openimcc",
+        (("Fe", ("FeO", 1.0, 0.0)),),
+        object(),
+        temperature_K=2000.0,
+        total_pressure_Pa=0.1,
+        engine_metadata={},
+        engine_flags=set(),
+        missing_channels_reason="residue_pressure_channels_missing",
+        caller="loss-indexed free evaporation",
+    )
+    with pytest.raises(ResidueInventoryRefusal) as caught:
+        model({"FeO": 1.0}, -10.0)
+    assert caught.value.reason == "imcc_sp_extension_required"
+
+
 def test_figure_read_half_width_lands_on_the_loss_child_only(tmp_path):
     result = _migrate_document(
         tmp_path, _series_document(po_torr=None, half_width=True, p_sat=False)
