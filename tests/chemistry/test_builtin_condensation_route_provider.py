@@ -50,6 +50,7 @@ from simulator.chemistry.kernel import (
 )
 from simulator.chemistry.kernel.dto import ProviderAccountView
 from simulator.accounting.formulas import resolve_species_formula
+from simulator.accounting.ledger import AtomLedger, LedgerTransition
 from simulator.condensation import (
     C4B_WALL_ROUTE_ORDER,
     CondensationRouteResult,
@@ -2492,8 +2493,25 @@ def test_provider_booked_sio_wall_plan_keeps_leg_notices(
     },)
 
 
+@pytest.mark.parametrize(
+    ("sio_origin_moles", "expected_feedstock_o", "expected_reagent_o"),
+    [
+        pytest.param({"feedstock": 3.0}, 3.0, 1.0, id="feedstock-sio"),
+        pytest.param(
+            {"feedstock": 1.8, "reagent": 1.2},
+            1.8,
+            2.2,
+            id="mixed-sio-60-40",
+        ),
+    ],
+)
 def test_sio_wall_credit_sources_are_mapped_by_reaction_leg(
-    vapor_pressure_data, feedstocks_data, setpoints_data
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+    sio_origin_moles,
+    expected_feedstock_o,
+    expected_reagent_o,
 ):
     sim = _build_sim(
         "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data,
@@ -2562,20 +2580,87 @@ def test_sio_wall_credit_sources_are_mapped_by_reaction_leg(
     source_map = result.diagnostic["_origin_credit_sources"][
         "process.wall_deposit"
     ]
-    # Premise: the first leg is 2 mol SiO -> 1 Si + 1 SiO2; the second is
-    # 1 mol SiO + 0.5 mol O2 -> 1 SiO2. Algebra maps both oxygen atoms in the
-    # first SiO2 to that leg's 2 mol SiO, then maps the second SiO2's two O
-    # atoms to 1 mol SiO + 1 mol O2. Units are mol element-atoms. Limit: the
-    # ledger applies each source species' recorded origin mix; this booking
-    # carries source species per leg, not separate spatial parcels of one gas.
+    # Premise: molecules of one species share one well-mixed origin pool, so
+    # both legs' SiO draws inherit the same ratio. Algebra maps the first
+    # SiO2's 2 mol O only to SiO; the second SiO2 receives 1 mol O from SiO
+    # and 1 mol O from O2. Units are mol element-atoms. Limit: this preserves
+    # source proportions through one wall-account commit, not parcel identity.
     assert source_map["Si"]["Si"] == [
         {"account": "process.overhead_gas", "species": "SiO", "mol_atoms": 1.0}
+    ]
+    assert source_map["SiO2"]["Si"] == [
+        {"account": "process.overhead_gas", "species": "SiO", "mol_atoms": 1.0},
+        {"account": "process.overhead_gas", "species": "SiO", "mol_atoms": 1.0},
     ]
     assert source_map["SiO2"]["O"] == [
         {"account": "process.overhead_gas", "species": "SiO", "mol_atoms": 2.0},
         {"account": "process.overhead_gas", "species": "SiO", "mol_atoms": 1.0},
         {"account": "process.overhead_gas", "species": "O2", "mol_atoms": 1.0},
     ]
+
+    # Commit the provider's exact per-leg source map against the specified
+    # species-origin pools. In the all-feedstock case, the first product's O
+    # comes only from SiO and the oxidation product has one O from each pool;
+    # with 60:40 SiO, both legs use that ratio for their SiO-derived atoms.
+    # Algebra: O(feedstock)=3 or 0.60*3=1.8 mol, while O(reagent)=1 from O2
+    # or 0.40*3+1=2.2 mol. Units are mol O-atoms. Limit: SiO molecules in the
+    # same pool are indistinguishable, so origin cannot differ by leg.
+    ledger = AtomLedger(registry=sim.species_formula_registry)
+    for origin, amount in sio_origin_moles.items():
+        ledger.load_external_mol(
+            "process.overhead_gas",
+            {"SiO": amount},
+            source=f"{origin} SiO pool",
+            material_origin=origin,
+        )
+    ledger.load_external_mol(
+        "process.overhead_gas",
+        {"O2": 0.5},
+        source="reagent O2 pool",
+        material_origin="reagent",
+    )
+    proposal = result.transition
+    assert dict(proposal.debits["process.overhead_gas"]) == {
+        "SiO": 3.0,
+        "O2": 0.5,
+    }
+    origin_meta = {
+        "origin_credit_sources": result.diagnostic["_origin_credit_sources"]
+    }
+    applied = ledger.apply(LedgerTransition(
+        name="sio_wall_two_leg_origin_regression",
+        debits=tuple(
+            ledger.debit_mol(account, species_moles)
+            for account, species_moles in proposal.debits.items()
+        ),
+        credits=tuple(
+            ledger.credit_mol(account, species_moles, meta=origin_meta)
+            for account, species_moles in proposal.credits.items()
+        ),
+    ))
+    wall_credit = next(
+        lot for lot in applied.credits if lot.account == "process.wall_deposit"
+    )
+    assert wall_credit.origin_atom_moles["feedstock"]["O"] == pytest.approx(
+        expected_feedstock_o, rel=5.0e-14, abs=0.0
+    )
+    assert wall_credit.origin_atom_moles["reagent"]["O"] == pytest.approx(
+        expected_reagent_o, rel=5.0e-14, abs=0.0
+    )
+    expected_feedstock_si = math.fsum(sio_origin_moles.values()) * (
+        sio_origin_moles.get("feedstock", 0.0)
+        / math.fsum(sio_origin_moles.values())
+    )
+    expected_reagent_si = math.fsum(sio_origin_moles.values()) * (
+        sio_origin_moles.get("reagent", 0.0)
+        / math.fsum(sio_origin_moles.values())
+    )
+    assert wall_credit.origin_atom_moles["feedstock"]["Si"] == pytest.approx(
+        expected_feedstock_si, rel=5.0e-14, abs=0.0
+    )
+    assert wall_credit.origin_atom_moles["reagent"]["Si"] == pytest.approx(
+        expected_reagent_si, rel=5.0e-14, abs=0.0
+    )
 
 
 def test_provider_cro_wall_plan_uses_its_declared_free_reaction(
