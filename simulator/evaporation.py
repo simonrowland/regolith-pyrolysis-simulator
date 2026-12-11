@@ -857,24 +857,21 @@ def attach_evaluated_transport_pO2(flux: Any, host: Any) -> None:
 
     Both headspace branches refresh the oxygen reservoir after the
     bleed, and the snapshot copies that later reservoir. The ceiling
-    must not read it as the pressure the flux used. When this hour did
-    not evaluate, the attribute stays unset so a fixture can still name
-    its own recorded pressure. A production hour that evaluated writes
-    the record even when the pressure is absent. When closure ran, its
-    consumed operand is Record A; the final publication stamp is Record B.
+    must not read it as the pressure the flux used. When closure did not
+    record an operand, write absence instead of falling back to the
+    equilibrium publication stamp. Closure's consumed operand is Record
+    A; the final publication stamp is Record B.
     """
 
     closure_recorded = getattr(
         host, "_vapour_closure_transport_pO2_recorded", False
     )
-    if not closure_recorded and not getattr(
-        host, "_evaluated_transport_pO2_recorded", False
-    ):
-        return
+    # The interval records only closure evidence (Record A). An evaluated
+    # equilibrium publication without a closure remains recorded absence.
     pressure = (
         getattr(host, "_vapour_closure_transport_pO2_bar", None)
         if closure_recorded
-        else getattr(host, "_evaluated_transport_pO2_bar", None)
+        else None
     )
     if pressure is not None and _positive_transport_pO2_bar(pressure) is None:
         pressure = None
@@ -2395,6 +2392,18 @@ class _VapourCarrierSnapshot:
     source_reaction_fO2_bar: float | None
     transport_pO2_bar: float | None
     fresh_required: bool = False
+
+
+def _is_cap_proof_evaluation_for_closure(
+    species: str,
+    snapshot: _VapourCarrierSnapshot,
+    evaluation_id_by_species: Mapping[str, int],
+) -> bool:
+    return (
+        snapshot.channel_state == 'zero_by_physics'
+        and isinstance(snapshot.cap_proof, Mapping)
+        and species in evaluation_id_by_species
+    )
 
 
 def _capacity_provider_trial_decision(
@@ -5220,9 +5229,9 @@ class EvaporationMixin:
                 closure_evaluation_ids.update(
                     evaluation_id_by_species[species]
                     for species, snapshot in snapshots.items()
-                    if snapshot.channel_state == 'zero_by_physics'
-                    and isinstance(snapshot.cap_proof, Mapping)
-                    and species in evaluation_id_by_species
+                    if _is_cap_proof_evaluation_for_closure(
+                        species, snapshot, evaluation_id_by_species
+                    )
                 )
                 closure_transport_pO2_bar = iteration_transport_pO2
                 closure_succeeded = True
@@ -5275,9 +5284,9 @@ class EvaporationMixin:
                 closure_evaluation_ids.update(
                     evaluation_id_by_species[species]
                     for species, snapshot in snapshots.items()
-                    if snapshot.channel_state == 'zero_by_physics'
-                    and isinstance(snapshot.cap_proof, Mapping)
-                    and species in evaluation_id_by_species
+                    if _is_cap_proof_evaluation_for_closure(
+                        species, snapshot, evaluation_id_by_species
+                    )
                 )
                 closure_transport_pO2_bar = iteration_transport_pO2
                 closure_succeeded = True
@@ -5354,7 +5363,7 @@ class EvaporationMixin:
                     )
                     if not isinstance(final_pressures, Mapping):
                         final_pressures = getattr(
-                            final_result, 'vapor_pressures_Pa', None
+                            final_result, 'vapor_pressures_Pa', {}
                         )
                     if isinstance(final_pressures, Mapping):
                         final_diagnostic['vapor_pressures_Pa'] = dict(
@@ -5395,12 +5404,11 @@ class EvaporationMixin:
                             for species in requested_candidates
                         )
                     )
-                    if isinstance(final_pressures, Mapping) and (
+                    if isinstance(final_pressures, Mapping) and full_final_map and (
                         final_status == 'ok'
                         or (
                             final_status == 'out_of_domain'
                             and final_flags
-                            and full_final_map
                         )
                     ):
                         final_diagnostic['status'] = final_status
